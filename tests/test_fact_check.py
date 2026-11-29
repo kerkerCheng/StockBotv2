@@ -137,6 +137,22 @@ def test_our_own_deadlines_conditions_and_schedule_are_not_checked_as_facts(tmp_
     assert "number_missing" not in _kinds(command)
 
 
+def test_the_bet_line_visibility_clause_is_schedule_but_a_base_number_beside_it_is_still_a_fact() -> None:
+    """failure log #180（11-29）：賭注句「翻倍要」照寫入規則寫「最晚哪一份文件看得到」，切句後那一截單獨成句——6 檔各一句
+    綁不上錨點、⑤ 恆亮。它跟何時格同一種；同一句裡有基期的數（年化約 6.3 億）照樣是事實句，別的格寫「年報看得到」也照舊是。"""
+    def claims(text: str, where: str = "story:bet.doubling") -> fcm.SentenceClaims:
+        return fcm.sentence_claims(fcm.Sentence(n=1, where=where, text=text, refs=()), self_names=(),
+                                   as_of=date(2026, 11, 29))
+
+    for text in ("2028 年 3 月底前的 2027 年報看得到", "每月營收與 2026 年報看得到", "2027 年第二季 MD&A 看得到",
+                 "2027 年 6 月底前的季報看得到。", "2028 年 5 月的 FY28 年度結果看得到", "2028 年 2 月的 2027 年 10-K 看得到",
+                 "2027 上半年的月營收與第二季季報看得到"):
+        assert not claims(text).is_fact, text
+    assert claims("營收從前三季年化約 6.3 億元走到 12 億元以上，2027 年報看得到").is_fact
+    assert claims("要 2028 財年營收再翻一倍、淨利率守兩成，2028 年下半年的年度財報看得到").is_fact
+    assert claims("2026 年報看得到", where="position").is_fact
+
+
 def test_every_item_of_a_wrong_signal_list_is_a_condition_and_file_refs_may_carry_an_anchor(tmp_path: Path) -> None:
     """COHR 11-12：「錯的訊號…：A（第 1 條）；B」——第二條沒有開頭也沒有編號，被當成事實句標「名稱不在、沒對到」；
     引用 `thesis/lifecycle.json#…` 帶段落錨，被當成找不到檔。"""

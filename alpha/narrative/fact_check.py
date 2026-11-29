@@ -1018,6 +1018,20 @@ class CheckContext:
 
 #: 講之後會發生什麼的格（何時知道）：只核引號裡的字。
 SCHEDULE_WHERES: tuple[str, ...] = ("when", "story:when")
+#: 賭注句「翻倍要」的寫入規則要求寫「最晚哪一份文件看得到」（`alpha.narrative.story.bet_problems`）；切句後單獨成句的那一截
+#: 講之後哪份文件會出來，跟何時格同一種。拿掉時點字還有數量的（基期的數）照樣是事實句（failure log #180）。
+_BET_VISIBLE = re.compile(r"看得到\s*[。．.]?\s*$")
+#: `doubling_kind` 的時點字沒收的三種（11-29 真資料：FY28、10-K、「2027 上半年」）——只在這裡先拿掉，不動 doubling_kind
+_BET_FILING_TIME = re.compile(r"FY\s*\d{2,4}|(?<![A-Za-z0-9])(?:10-K|10-Q|20-F|40-F|8-K|6-K)(?![A-Za-z0-9])|20\d{2}\s*(?=[上下]半年)",
+                              re.IGNORECASE)
+
+
+def _bet_visibility_clause(sentence: Sentence) -> bool:
+    if sentence.where != "story:bet.doubling" or not _BET_VISIBLE.search(sentence.text):
+        return False
+    from .story import doubling_kind  # 與 hero_plain 同樣延後引用（story 在模組層引用 contracts）
+
+    return doubling_kind(_BET_FILING_TIME.sub(" ", sentence.text)) != "number"
 
 
 #: 月份、日期緊挨著一份文件（「11 月的財報稿」「科創板日報 2026-08-22」「8-K 2026-11-10」「11-11 重讀」）：講的是文件的日子，
@@ -1113,7 +1127,7 @@ def sentence_claims(sentence: Sentence, *, self_names: Sequence[str], as_of: dat
     quotes_present = bool(_QUOTE.search(strip_placeholders(sentence.text)))
     names = latin_names(sentence.text, skip=self_names)
     attribution = _ATTRIBUTION.search(squash(strip_placeholders(sentence.text)))
-    schedule_like = sentence.where in SCHEDULE_WHERES or condition
+    schedule_like = sentence.where in SCHEDULE_WHERES or condition or _bet_visibility_clause(sentence)
     if schedule_like:
         # 何時格講的是之後會發生什麼（下一份財報、法說、到期）；反證與錯的訊號是我們設的條件——都只核引號裡的字。
         # 何時格的日期由裁決點那一套核（候選板「裁決點過了」）
