@@ -1,0 +1,25 @@
+SOURCE: Soitec S.A. — 新聞稿「Soitec Reports Second Quarter Revenue And Half-Year Results Of Fiscal Year 2027」（Bernin (Grenoble), France, 2026-11-18；公司官網英文版）
+URL: https://www.soitec.com/home/group/corporate/newsroom/press-releases/content/2026/11/18/soitec-reports-second-quarter-revenue-and-half-year-results-of-fiscal-year-2027
+PUBLISHED: 2026-11-18
+RETRIEVED: 2026-11-29
+STORAGE: repo_excerpt（上市公司公開新聞稿有限節錄；HTML 轉文字後逐字照抄）
+NOTE: 發行人自述（L8：供應商的話）。補同一份新聞稿前兩份節錄（soitec_h1fy27_results_2026_11_18_excerpt、soitec_h1_fy27_20261118_photonics_soi_reservations_excerpt）沒收的句子：它自稱產能跟得上需求、毛利改善歸因、Bernin 4 由碳化矽改做光子（減損）與新加坡擴建廠房減損迴轉、光子合約的客戶預付。全文逐字搜尋 booked／fully／allocation／lead time／shortage／sold out／constrain／tight 命中兩個，都不是供給吃緊的意思：fully 只出現在「successfully」裡，allocation 只出現在「capital allocation decision」裡。新聞稿另有一句 Capital Markets Day 2027-03-24。
+節錄：逐字（空白已正規化）；每段以錨句為準，取到錨句後一句。
+
+[Soitec H1'27 新聞稿 2026-11-18｜anchor] ability to optimize production to meet this demand
+The acceleration in Photonics-SOI reflects sustained customer demand and the Group’s ability to optimize production to meet this demand. Mobile Communications (c.
+
+[Soitec H1'27 新聞稿 2026-11-18｜anchor] its ability to rapidly ramp up production to meet increasing customer demand
+This performance reflects the Group’s growing exposure to AI-driven markets and its ability to rapidly ramp up production to meet increasing customer demand. Photonics-SOI revenue reached approximately $75 million in Q2’27.
+
+[Soitec H1'27 新聞稿 2026-11-18｜anchor] primarily reflects higher volumes and a favorable product mix
+Gross profit came in at €106 million in H1’27 (33.3% of revenue), up from €58 million in H1’26 (25.1% of revenue). This significant improvement primarily reflects higher volumes and a favorable product mix, driven by the growing contribution of Photonics-SOI, and lower D&A from extending the useful life of the production tools from eight to ten years, to better reflect their actual operating lifespan. These positive effects were partly offset by higher compensation-related expenses, lower government funding and unfavorable FX.
+
+[Soitec H1'27 新聞稿 2026-11-18｜anchor] repurpose capacity at Bernin 4 toward expanding Photonics-SOI demand
+These include a €46 million impairment charge related to SmartSiC™ assets, reflecting a disciplined capital allocation decision to repurpose capacity at Bernin 4 toward expanding Photonics-SOI demand, in light of a more competitive silicon carbide environment. This was partly offset by a €30 million reversal of a previously recognized impairment on Singapore’s fab extension (PR1A building), reflecting revised expectations for its utilization in support of Photonics-SOI activities.
+
+[Soitec H1'27 新聞稿 2026-11-18｜anchor] customer advance payments associated with Photonics-SOI contracts
+Capital expenditure amounted to €22 million in H1’27, compared with €56 million in H1’26, reflecting the phasing of investments, with expenditure expected to be weighted towards the second half of the year. This, combined with disciplined working capital management and customer advance payments associated with Photonics-SOI contracts, contributed to strong Free Cash Flow generation in H1’27. This performance reflects the Group’s continued progress in strengthening operational efficiency and cash generation, demonstrating the impact of its disciplined execution and supporting its ambition to restore sustainable and profitable growth.
+
+[Soitec H1'27 新聞稿 2026-11-18｜anchor] Capital Markets Day on March 24, 2027
+Beyond the current fiscal year, growth should broaden beyond Photonics-SOI and POI, with FD-SOI expected to benefit from strong momentum in Edge AI and Automotive applications, and RF-SOI and Power-SOI recovering as customer inventory corrections ease. The Group will host a Capital Markets Day on March 24, 2027.
