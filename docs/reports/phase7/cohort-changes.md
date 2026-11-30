@@ -161,3 +161,14 @@
 - **改了什麼**：敘事 ledger append 41 筆撤回紀錄（created_at 都是 2026-10-20T14:56Z＝台北 22:56；note 寫「使用者 2026-10-20 決定撤回（「第2題 撤回」）…撤回不是改判：候選板照舊把它列在非倍率」）。41 檔：009150.KS、012330.KS、2301.TW、2308.TW、300308.SZ、3017.TW、3105.TWO、3653.TW、5016.T、5802.T、6594.T、688836.SS、AAPL、AMAT、AMD、ANET、AVGO、CRWV、FN、GFS、GLW、GOOGL、GXO、HEXA-B.ST、INTC、IREN、JBL、LITE、LRCX、META、MRVL、MSFT、MTSI、NBIS、NVDA、ORCL、TSEM、TSLA、TSM、TTMI、UMC。ledger 不進 Git，沒有對應的 commit。
 - **為什麼**：research-drain 規定不替非倍率（非邊緣）公司寫「不要」敘事；這批隨讀圖換版一直亮「該重寫」、有過時句（failure log #93 的調查）。
 - **影響哪些量測**：**paper lane 的母體不變**——`paper_lane_plan` 取每檔最早一筆**未撤回**的 v2，原本那幾筆沒被改，所以 41 檔仍是 paper 列（錨點狀態都是「不要」），現行狀態變成 retracted；2026-10-21 實算 114 列＝缺 26、不要 44、retracted 41、已定價等回落 3。三量、等權、追高計數仍含這 41 列（36%），它們的錨是 filter 的結果（非邊緣）、不是研究判斷——7.5 照實並列兩欄：全部 114 列、去掉現行狀態 retracted 的列（只印不比、不改判讀線）。主題等權組成員（光互連 v2 的 LITE、FN、300308.SZ；散熱 v2 的 3017.TW、3653.TW；PCB 組的 TTMI）與 R3 母體（2308.TW、009150.KS 等）都不受撤回影響——組是價格籃子，不看敘事。plan 驗收⑤（A8）的 Q3 名單只收現行敘事。case 段引用的敘事若之後被撤回，照 registration §0 第 4 條仍評開題那一版。
+
+## 2026-11-30　補記：外部雷達 10-28 改版（10-29 daily 起，56 天報告稱 v2.1）——當時本檔沒記
+
+> 寫「第 56 天報告」（`radar-day56.md`）時發現。時間為台北。
+
+- **改了什麼**：
+  1. `50c892ad`（10-28 09:05，10-29 daily 起）：`claude -p` 一律帶 `--effort`。之前只帶 `--model sonnet`，CLI 10-28 自動由 2.1.281 升到 2.1.311 後，別名變成 sonnet 5.5、預設 effort 由 high 變 medium——**10-28 那一輪雷達實際跑在 sonnet 5.5＋medium，只收 1 則**（10-07～10-23 每天 4–9 則；failure log #107）。另修短版雷達句子被千分位切斷。
+  2. `1bf197d3`（10-28 10:47，**10-29 daily 起**；使用者「A B go」）：五個 LLM 步驟（含雷達與分類）由 sonnet＋high 改 opus＋xhigh；雷達市場層 6 → 10 題（加四題「瓶頸供應鏈財報與法說」：電力設備、光通訊上游、先進封裝與測試、散熱），`max_market_items` 6 → 10、搜尋上限 32 → 36、timeout 16 → 18 分。10-29 之後到 11-29 沒有 commit 再動雷達（`git log --since=2026-10-29 -- engine_b/radar.py crons/radar_prompt.md crons/radar_schema.json config/daily_routine.json` 為空）。
+- **為什麼**：10-27 Corning、Teradyne、Wärtsilä 同一天發財報，雷達沒有任何一題問供應鏈財報（Wärtsilä 完全沒撈到）；10-28 雷達只收 1 則，查到是 CLI 自動升級換了模型與 effort。
+- **影響哪些量測**：56 天報告在 10-21 那幾筆的切點之外**再切一段 v2.1（10-29～11-29）**；v2.1 的收穫同時來自換模型與多四題，兩者分不開。v2 段（10-22～10-28）裡 10-28 那一天的儀器跟同段其他天不同。分類（⑦a）也在 10-29 改 opus＋xhigh，雷達 lead 的「判 go」與其他管道一樣受影響（基準：10-28 分類 go 49%）。不回溯。
+- ⚠ **本檔 10-21 之後沒有任何新記錄，這一筆只補雷達。** 同期至少還有：`469f4297`（11-07，EDGAR 監看多兩個推導來源，failure log #133）、`e9fb18f5`（11-10，台股重訊每日回補與新進範圍回補 90 天，#148）、主題等權組 ledger 新寫入 6 筆（10-22、10-28 兩筆、10-30、11-12 兩筆；不進 Git）；名冊增減、decompose 新鏈開題、敘事撤回都還沒盤點。**12-22 檢查點前要照 10-21 那次（A11）的方法補齊**——查證：`git log --since=2026-10-21 -- crons/harvest_config.json config/signal_sources.json config/themes.txt fetchers/`、主題組 ledger 用本檔 10-21 補記的那條命令。
