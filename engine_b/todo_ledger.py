@@ -107,6 +107,17 @@ LEDGER: tuple[LedgerRow, ...] = (
     LedgerRow("todo.no_check_day", "沒有對帳日", "檔",
               "何時格沒有寫得出是哪一天的日子、名冊也沒有今天以後的檢核點：重述這一版敘事的何時格——寫出帶年份的日期與"
               "那一份文件（`python -m alpha brief <T> --add spec.json`）"),
+    # 2026-11-30 使用者看亞泰的個股頁「會死嗎 going concern 這一格為什麼還沒做」「我們雕了這麼久頁面 居然看到一個還沒做？」——
+    # 頁上印的「還沒做」有兩種沒有任何一格排（INV-4：產生端指不出消費端）：會計師意見（可開與已持有 48 檔 43 檔沒讀）、
+    # 主題等權組（17 檔不在任何一組，已定價②③印還沒做）。使用者同日「好 這邊補掉吧」
+    LedgerRow("todo.going_concern", "會計師意見還沒讀", "檔",
+              "research-drain「會計師意見」段：讀最新一份年度查核報告、看有沒有繼續經營重大不確定性段 → "
+              "`engine_c.pending_observations.propose`（Python 呼叫，JSON 不經 PowerShell 傳參）→ `python -m engine_b.todo sync` "
+              "鑄號 → 使用者 go → `python -m engine_b.todo complete-observation <n>`"),
+    LedgerRow("todo.no_cohort", "不在任何主題組", "檔",
+              "research-drain「主題組」段：照它騎的鏈判屬於哪一組、或寫明為什麼不歸組 → 那一組的新一版 spec（supersedes 現行版；"
+              "members 加它，或 excluded 寫理由與 company_ids）→ `python -m engine_b.todo add-theme-cohort --spec <file>` → "
+              "使用者 go → `python -m engine_b.todo complete-theme-cohort <n>`"),
 )
 LEDGER_KEYS: tuple[str, ...] = tuple(r.key for r in LEDGER)
 LEDGER_BY_KEY: Mapping[str, LedgerRow] = {r.key: r for r in LEDGER}
@@ -244,6 +255,15 @@ COVERAGE: Mapping[str, str] = {
     "depth_check:unchecked": "todo.addon_unchecked",
     # 可開／已持有、有敘事卻帶不出下一個對帳日（`alpha.bet_line.no_check_day_rows`；2026-11-22）
     "check_day:none": "todo.no_check_day",
+    # --- 會死嗎第四盞（alpha.candidates.GOING_CONCERN_STATES；可開與已持有才算欠，2026-11-30）
+    "going_concern:read": "terminal",             # 紅綠都算讀過：紅由起始門處理（可開失效進 todo.narrative）
+    "going_concern:unread": "todo.going_concern",
+    "going_concern:conflict": "todo.going_concern",   # 同一天多筆判讀：提取代關係（engine_c.observation_relations）
+    "going_concern:unknown": "mechanical",        # 三題整份取不到＝取數問題（物化重試、首屏印未讀到），不是還沒讀查核報告——⑤ 那一格另印
+    # --- 主題等權組（alpha.providers.theme_cohorts.COHORT_STATES；可開與已持有才算欠，2026-11-30）
+    "cohort:member": "terminal",
+    "cohort:excluded": "terminal",                # 某一組現行版以 company_ids 排除、附理由：刻意不歸組
+    "cohort:none": "todo.no_cohort",
     "registry:stale_lead_entities": "todo.registry_rescan",
     "thesis:due_not_minted": "todo.thesis_due",
     "disproof:touched": "todo.disproof_touched",
@@ -389,7 +409,8 @@ def collect(*, today: date, leads_store: Mapping[str, Any], watches: Sequence[Ma
             loaders: Mapping[str, Callable[[], Any]] | None = None) -> list[LedgerCount]:
     """⑤ 每一格的計數。注入的值是呼叫端讀過的 authority（心跳讀 artifact 與 ledger）；None＝那個 authority 沒讀到。
     `loaders`：要另外讀檔才算得出的格（停放未處置對照、名冊重算、缺分類、故事還沒寫、故事頁該對版、頁首還沒寫
-    〔`current_stories`、`story_page_companies`〕、入圖包抽查帳、敘事還沒逐句核對）——測試可換掉。"""
+    〔`current_stories`、`story_page_companies`〕、入圖包抽查帳、敘事還沒逐句核對、不在任何主題組〔`theme_cohorts`：
+    回 `(現行的組, 壞行)`〕）——測試可換掉。"""
     from engine_b import event_watch as ew
     from engine_b import queue_segments as qs
 
@@ -772,21 +793,26 @@ def collect(*, today: date, leads_store: Mapping[str, Any], watches: Sequence[Ma
 
     guarded("todo.fact_anchor", fact_anchor)
 
-    def bet_groups(key: str) -> Mapping[str, Sequence[Mapping[str, Any]]] | None:
-        # 賭注句三格共用的輸入：候選板的列（`bet_line` 是候選列每次物化重算的加法欄）。板沒讀到、持股沒讀到（已持有那一半
-        # 數不到）、舊板（列上沒有這一格）都是未讀到，不是 0（INV-3）——與「加碼條件還沒查」同一套
-        from alpha.bet_line import BET_GROUPS
+    def board_scope(key: str, field: str | None, label: str | None = None) -> list[Mapping[str, Any]] | None:
+        # 可開與已持有的列（賭注句三格、會計師意見、主題組共用；與「加碼條件還沒查」同一套）：板沒讀到、持股沒讀到（已持有
+        # 那一半數不到）、舊板（列上沒有 `field`——候選列每次物化重算的加法欄）都是未讀到，不是 0（INV-3）
+        from alpha.candidates import ADDON_GROUPS
 
         groups = (candidates or {}).get("groups") or {}
+        scope = [r for g in ADDON_GROUPS for r in groups.get(g) or ()]
         if candidates is None:
             rows[key].reason = "候選板未讀到"
         elif ((candidates.get("holdings") or {}).get("status") or "ok") != "ok":
             rows[key].reason = "持股沒讀到——已持有那一半數不到"
-        elif any("bet_line" not in r for g in BET_GROUPS for r in groups.get(g) or ()):
-            rows[key].reason = "候選板是舊版（列上沒有賭注句那一格）"
+        elif field is not None and any(field not in r for r in scope):
+            rows[key].reason = f"候選板是舊版（列上沒有{label or f' {field} '}那一格）"
         else:
-            return groups
+            return scope
         return None
+
+    def bet_groups(key: str) -> Mapping[str, Sequence[Mapping[str, Any]]] | None:
+        # 賭注句三格共用的輸入：候選板的列（`BET_GROUPS` 就是可開與已持有）；讀不到的判法同 `board_scope`
+        return None if board_scope(key, "bet_line", "賭注句") is None else (candidates or {}).get("groups") or {}
 
     def tickers(found: Sequence[Mapping[str, Any]]) -> str | None:
         return "、".join(str(r.get("ticker")) for r in found) or None
@@ -824,6 +850,76 @@ def collect(*, today: date, leads_store: Mapping[str, Any], watches: Sequence[Ma
         put("todo.no_check_day", len(found), work=tickers(found))
 
     guarded("todo.no_check_day", no_check_day)
+
+    def going_concern() -> None:
+        # 會死嗎第四盞還沒讀或判讀打架（`alpha.candidates.going_concern_gap_rows`——候選列照那一盞燈抄，L16）；
+        # 燈整份沒讀到（unknown）是取數問題，另印、不算進來（L12）
+        from alpha.candidates import going_concern_gap_rows
+
+        if (scope := board_scope("todo.going_concern", "going_concern")) is None:
+            return
+        found = going_concern_gap_rows((candidates or {}).get("groups") or {})
+        # 等你核准（比照「邊緣卻沒敘事」扣等入圖）：判讀已提案、還在 pq2 的檔，session 那一側做完了——扣掉、點名在註記
+        # （`engine_c.pending_observations.pending_field_tickers`；觀測與取代關係提案都算）。讀不到就照舊全數計
+        try:
+            from engine_c.pending_observations import pending_field_tickers
+
+            proposed = (loaders.get("pending_going_concern")                 # 沒有要扣的就不讀提案目錄
+                        or (lambda: pending_field_tickers("going_concern_opinion")))() if found else {}
+            number = {str(i.get("ref_id")): i.get("n") for i in todo_items
+                      if not i.get("resolved_at") and i.get("type") == "engine_c_observation"}
+            waiting = [r for r in found if str(r.get("ticker") or "").upper() in proposed]
+
+            def label(r: Mapping[str, Any]) -> str:
+                pid = proposed[str(r.get("ticker") or "").upper()]
+                return f"{r.get('ticker')} [{number[pid]}]" if pid in number else f"{r.get('ticker')}（提案未鑄號——跑 todo sync）"
+
+            wait_note = f"等你核准 {len(waiting)} 檔：{'、'.join(map(label, waiting))}" if waiting else None
+            found = [r for r in found if r not in waiting]
+        except Exception as exc:  # noqa: BLE001 — 讀不到待核提案就照舊全數計，不讓整格未讀到
+            wait_note = f"待核提案讀不到（{type(exc).__name__}），照舊全數計"
+        conflict = [r for r in found if r.get("going_concern") == "conflict"]
+        unknown = [r for r in scope if r.get("going_concern") == "unknown"]
+        work = tickers(found)
+        if work and conflict:
+            work += f"；其中判讀打架 {len(conflict)}（{tickers(conflict)}）"
+        unknown_note = f"另有燈沒讀到 {len(unknown)} 檔（{tickers(unknown)}）——取數問題，不算在這一格" if unknown else None
+        put("todo.going_concern", len(found), work=work,
+            note="；".join(x for x in (wait_note, unknown_note) if x) or None)
+
+    guarded("todo.going_concern", going_concern)
+
+    def no_cohort() -> None:
+        # 不是任何一組的組員、也沒被任何一組的排除名單點名（`alpha.providers.theme_cohorts.cohort_state`——組員比對與
+        # 已定價②③取組同一支 `memberships`，L16）。主題組帳有壞行＝未讀到：壞的那一行可能就是它那一組（INV-3）
+        from alpha.providers.theme_cohorts import cohort_state, current_cohorts
+
+        if (scope := board_scope("todo.no_cohort", None)) is None:
+            return
+        if not scope:                                    # 沒有可開與已持有：沒有要比的，不讀帳
+            put("todo.no_cohort", 0)
+            return
+        cohorts, errors = (loaders.get("theme_cohorts") or (lambda: current_cohorts(as_of=today)))()
+        if errors:
+            rows["todo.no_cohort"].reason = f"主題組帳有壞行 {len(errors)} 行"
+            return
+        found = [r for r in scope if cohort_state(str(r.get("ticker") or ""), r.get("company_id"), cohorts) == "none"]
+        # 等主題組（同「邊緣卻沒敘事」那一格的對稱面）：組提案還在 pq2、點名了它（組員或排除名單）——session 那一側做完了，扣掉、點名
+        try:
+            from alpha.closure import pending_cohort_members
+            from alpha.providers.closure import _research_ticker
+
+            pending = (loaders.get("pending_cohort")
+                       or (lambda: pending_cohort_members({"items": todo_items}, _research_ticker)))() if found else {}
+            waiting = [r for r in found if str(r.get("ticker") or "").upper() in pending]
+            wait_note = ("等主題組 " + "、".join(f"{r.get('ticker')} [{pending[str(r.get('ticker')).upper()]}]"
+                                               for r in waiting)) if waiting else None
+            found = [r for r in found if r not in waiting]
+        except Exception as exc:  # noqa: BLE001 — 讀不到等主題組就照舊全數計
+            wait_note = f"等主題組讀不到（{type(exc).__name__}），照舊全數計"
+        put("todo.no_cohort", len(found), work=tickers(found), note=wait_note)
+
+    guarded("todo.no_cohort", no_cohort)
     return [rows[r.key] for r in LEDGER]
 
 

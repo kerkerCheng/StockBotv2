@@ -244,6 +244,16 @@ fetchers/{edgar,mops,mfn,rns}.py ↑      engine_c/etl_yfinance.py → SQLite
 > **涵蓋登記表 `COVERAGE`**：lead、佇列段、watch、到期類型、pq2 派工、假說、thesis、
 > 候選組、讀圖狀態的每一個值都登記去處（⑤ 的格，或 ③／等事件／機械段／終局／研究題庫／Phase plan），測試從各字彙 SSOT 列舉
 > 比對——新狀態沒登記就紅。SessionStart 的 Phase 提示與 ⑤ 最後一行「下一步貼」是同一個函式（`next_prompt`）。
+> **2026-11-30（使用者看亞泰個股頁：「going concern 這一格為什麼還沒做」→「好 這邊補掉吧」）** 涵蓋表多兩個字彙：會死嗎第四盞的
+> 讀取狀態（`alpha.candidates.GOING_CONCERN_STATES`，照燈的缺席種類抄——燈的唯一判定仍是 `alpha.wipeout.going_concern_flag`；
+> 候選列加法欄 `going_concern`）與一檔對主題等權組的關係（`alpha.providers.theme_cohorts.COHORT_STATES`：組員／被某一組現行版的
+> `excluded` 以 `company_ids` 點名／都不是）。可開與已持有裡 going concern 還沒讀或判讀打架的進 ⑤「會計師意見還沒讀」
+> （`todo.going_concern`；燈整份沒讀到另印、不算），兩者都不是的進 ⑤「不在任何主題組」（`todo.no_cohort`，心跳多讀一個主題組帳）。
+> 提案已交、還在 pq2 的檔扣掉、註記點名（「等你核准 [n]」讀 `engine_c.pending_observations.pending_field_tickers`；「等主題組 [n]」
+> 讀 `alpha.closure.pending_cohort_members`，與「邊緣卻沒敘事」同一支）——等你決定的不算 session 的待做。
+> 兩格都不是進展格；候選板或持股讀不到、舊板、主題組帳有壞行＝未讀到，不是 0。清法住 `skills/research-drain/SKILL.md`
+> 「段『會計師意見』」「段『主題組』」（寫入仍各走 pq2：`engine_c_observation`、`add-theme-cohort`）。查證：
+> `python -m pytest tests/test_todo_going_concern_cohort.py`；現況讀短版 ⑤ 那兩格。
 
 > **2026-09-24（Phase 1 Step 1.8）心跳改版**：五段不增不減。段 2 第一行是**較昨變動**——⑱ 帶 `--write-snapshot` 寫
 > `library/private/heartbeat/snapshots/<日期>.json`（鍵是封閉清單 `crons/heartbeat.SNAPSHOT_KEYS`、留 14 天；derived、只給 diff，

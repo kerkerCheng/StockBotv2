@@ -26,7 +26,8 @@ CHECKPOINT_OK = {"status": "ok", "filings": "ok", "calendar": "ok", "reason": No
 
 def _vocabularies() -> dict[str, set[str]]:
     from alpha.bet_line import BET_LINE_STATES
-    from alpha.candidates import GROUPS, SIDE_GROUPS
+    from alpha.candidates import GOING_CONCERN_STATES, GROUPS, SIDE_GROUPS
+    from alpha.providers.theme_cohorts import COHORT_STATES
     from alpha.narrative.story import DOUBLING_KINDS
     from alpha.providers.fact_anchors import ANCHOR_SCOPE
     from alpha.providers.fact_checks import FACT_CHECK_GAP_KINDS
@@ -56,12 +57,14 @@ def _vocabularies() -> dict[str, set[str]]:
         "admission_audit": set(admission_audit.AUDIT_STATES),
         "bet_line": set(BET_LINE_STATES),
         "doubling": set(DOUBLING_KINDS),
+        "going_concern": set(GOING_CONCERN_STATES),
+        "cohort": set(COHORT_STATES),
     }
 
 
 @pytest.mark.parametrize("prefix", ["lead", "segment", "watch", "expiry", "dispatch", "hypothesis", "thesis",
                                     "candidate", "reading", "story", "story_page", "fact_check", "fact_anchor",
-                                    "admission_audit", "bet_line", "doubling"])
+                                    "admission_audit", "bet_line", "doubling", "going_concern", "cohort"])
 def test_every_state_in_every_vocabulary_has_a_registered_destination(prefix: str) -> None:
     missing = sorted(v for v in _vocabularies()[prefix] if f"{prefix}:{v}" not in tl.COVERAGE)
     assert not missing, (f"{prefix} 有狀態沒登記去處：{missing}——新增狀態時先在 engine_b/todo_ledger.py 的 COVERAGE "
@@ -116,7 +119,7 @@ def _collect(**over):
     loaders = {"classification_gaps": lambda: [], "undisposed": lambda: [], "parked_without_expiry": lambda: [],
                "stale_lead_entities": lambda: 0, "story_gaps": lambda: [], "pending_admission": lambda: {},
                "pending_cohort": lambda: {}, "fact_check_gaps": lambda: [], "fact_anchor_gaps": lambda: [],
-               "story_page_gaps": lambda: []}
+               "story_page_gaps": lambda: [], "theme_cohorts": lambda: ([], []), "pending_going_concern": lambda: {}}
     loaders.update(over.pop("loaders", {}))       # 只換掉測試點名的那幾個；其餘不讀真的 ledger
     params.update(over, loaders=loaders)
     return {row.key: row for row in tl.collect(**params)}

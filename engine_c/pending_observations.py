@@ -18,7 +18,7 @@ import os
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterator, Mapping
+from typing import Any, Iterable, Iterator, Mapping
 
 from engine_c.manual_observations import normalize_as_of, validate_field_value
 from engine_c.observation_fields import validate_field_name
@@ -200,6 +200,21 @@ def iter_pending() -> Iterator[dict[str, Any]]:
             continue
         if record.get("state") == "pending":
             yield record
+
+
+def pending_field_tickers(field_name: str, records: Iterable[Mapping[str, Any]] | None = None) -> dict[str, str]:
+    """還沒落 ledger 的提案裡、點名這個欄位的檔（ticker 大寫）→ proposal_id。觀測提案與取代關係提案都算（同一道 gate）；
+    同一檔有兩筆取先讀到的那一筆——只用來點名「這一檔在等你核准」，不決定哪一筆算數。
+
+    ⑤「會計師意見還沒讀」讀它（2026-11-30）：提案已交、還在 pq2 的檔，session 那一側已做完——從待做扣掉、點名在註記，
+    不讓「等你決定」混進「要做的」（AGENTS 等待分離）。`records` 給測試用；預設讀 `iter_pending()`。"""
+    out: dict[str, str] = {}
+    for record in iter_pending() if records is None else records:
+        payload = record.get("payload") or {}
+        ticker = str(payload.get("ticker") or "").strip().upper()
+        if ticker and payload.get("field_name") == field_name:
+            out.setdefault(ticker, str(record.get("proposal_id")))
+    return out
 
 
 def mark_applied(proposal_id: str, *, observation_id: str | None = None,

@@ -25,7 +25,7 @@ from ..candidates import (
     cited_identities, edge_note, held_index, judgment_version, new_edge_reason, not_edge_pending_note,
     on_threshold_entries, priced_since, rewrite_words, rides_reason, rollup,
     squash, stall_since, three_words, unread_new_edges, wipeout_worst,
-    BODY_BEHIND_KINDS, body_behind_readings, body_behind_reasons,
+    BODY_BEHIND_KINDS, body_behind_readings, body_behind_reasons, going_concern_state,
 )
 from ..edge import not_edge_confirmed
 from ..narrative.checkpoints import PLACEHOLDER, checkpoint_passed, checkpoint_reason, reckoning_days, when_text_since
@@ -389,6 +389,9 @@ def _derive_row(ticker: str, company_id: str | None, *, records: Sequence[Invest
         "shared_bet": shared_bet(company_id, ticker, held=held, bets=bets, registry=registry),
         "three_words": three_words(three_questions, brief, not_read=f"未讀到（{three_questions_note}）"
                                    if three_questions_note else "未讀到"),
+        # 會死嗎第四盞的狀態（2026-11-30；`alpha.candidates.going_concern_state`）：⑤「會計師意見還沒讀」數可開與已持有裡的
+        # unread／conflict。加法欄、不升版：舊板沒有這一格，⑤ 照「候選板是舊版」印未讀到（INV-3）
+        "going_concern": going_concern_state(three_questions),
         "note": None,
     }
     if brief is not None:

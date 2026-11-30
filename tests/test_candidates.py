@@ -225,6 +225,13 @@ def test_a_clean_open_stays_open() -> None:
     assert row["three_words"] == {"will_it_die": "黃（灰 1）", "priced_in": "是", "in_numbers": "是"}
 
 
+def test_the_row_carries_the_going_concern_state() -> None:
+    """⑤「會計師意見還沒讀」讀這一格（2026-11-30）；列上沒有它，⑤ 整格印「候選板是舊版」而不是數。"""
+    assert _derive([_brief()])["going_concern"] == "unread"                  # 預設第四盞沒有紀錄
+    assert _derive([_brief()], tq=_tq(lights=("amber", "green", "amber", "red")))["going_concern"] == "read"
+    assert _derive([_brief()], tq=None, note="boom")["going_concern"] == "unknown"   # 三題整份沒讀到：取數問題
+
+
 @pytest.mark.parametrize("kw, reason", [
     ({"rows": _rows(status="stale")}, "狀態 stale"),
     ({"rows": _rows(reading_id="sr_" + "b" * 16)}, "已不是現行"),

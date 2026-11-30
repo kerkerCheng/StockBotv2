@@ -595,6 +595,24 @@ def wipeout_worst(three_questions: Mapping[str, Any] | None) -> tuple[str | None
     return next((c for c in LIGHT_ORDER if c in values), None), grey
 
 
+#: 會死嗎第四盞（going concern）在候選列上的狀態（2026-11-30 使用者「好 這邊補掉吧」：亞泰那一格「還沒做」，可開與已持有
+#: 48 檔裡 43 檔沒讀過——這一格要讀會計師查核報告、經 pq2 寫進 Engine C，卻沒有任何一格排它，INV-4）。照那一行的有值／缺席種類抄，
+#: 不自己判（燈的唯一判定是 `alpha.wipeout.going_concern_flag`，L16）：read＝有顏色（紅綠都算讀過——紅由起始門處理）；
+#: unread＝還沒人讀或登記了「還沒讀」（not_yet_recorded）；conflict＝同一天多筆判讀（insufficient_evidence）；
+#: unknown＝這一行沒讀到（三題或歸零旗標整份取不到）——那是取數問題，不是「還沒讀查核報告」（L12）。
+GOING_CONCERN_STATES: tuple[str, ...] = ("read", "unread", "conflict", "unknown")
+_GOING_CONCERN_BY_ABSENCE: Mapping[str, str] = {"not_yet_recorded": "unread", "insufficient_evidence": "conflict"}
+
+
+def going_concern_state(three_questions: Mapping[str, Any] | None) -> str:
+    line = next((r for r in (three_questions or {}).get("will_it_die") or () if r.get("key") == "wipeout_going_concern"), None)
+    if line is None:
+        return "unknown"
+    if line.get("value") is not None:
+        return "read"
+    return _GOING_CONCERN_BY_ABSENCE.get(str(line.get("absence_kind")), "unknown")
+
+
 #: ⑤「加碼條件還沒查」數的組：可開與已持有——要決定加不加碼的檔。缺 X 還沒過起始門、「不要」沒有加碼這件事，都不數
 #: （已持有而敘事宣告不要的列，`derive_row` 給空清單）。
 ADDON_GROUPS: tuple[str, ...] = ("open", "held")
@@ -604,6 +622,12 @@ def addon_unchecked_rows(groups: Mapping[str, Sequence[Mapping[str, Any]]]) -> l
     """可開與已持有裡、深挖清單還有沒查項目的列（`row["addon_unchecked"]` 非空；已持有沒有 v2 敘事＝十項都還沒查）——
     ⑤ 待做清單「加碼條件還沒查」與候選板計數共用這一份（L16）。順序照組、組內照板（ticker 字母），不是名次。"""
     return [r for g in ADDON_GROUPS for r in groups.get(g) or () if r.get("addon_unchecked")]
+
+
+def going_concern_gap_rows(groups: Mapping[str, Sequence[Mapping[str, Any]]]) -> list[Mapping[str, Any]]:
+    """可開與已持有裡、going concern 還沒讀（unread）或判讀打架（conflict）的列——⑤「會計師意見還沒讀」數它（L16）。
+    順序照組、組內照板（ticker 字母），不是名次。"""
+    return [r for g in ADDON_GROUPS for r in groups.get(g) or () if r.get("going_concern") in ("unread", "conflict")]
 
 
 def no_deadline_rows(groups: Mapping[str, Sequence[Mapping[str, Any]]]) -> list[Mapping[str, Any]]:
@@ -768,4 +792,5 @@ __all__ = ["ADDON_GROUPS", "ANSWER_WORDS", "CANDIDATES_THIS_IS_NOT", "CHECKPOINT
            "rewrite_words", "rides_reason", "rollup", "squash", "stall_since", "stall_version", "three_words",
            "unread_new_edges", "wipeout_worst",
            "BODY_BEHIND_KINDS", "READING_KIND_CHANGED_PREFIX", "SUPPLY_COUNT_CHANGED_PREFIX", "body_behind_readings",
-           "body_behind_reasons", "supply_side_companies"]
+           "body_behind_reasons", "supply_side_companies",
+           "GOING_CONCERN_STATES", "going_concern_gap_rows", "going_concern_state"]

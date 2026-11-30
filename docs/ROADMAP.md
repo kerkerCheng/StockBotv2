@@ -80,6 +80,7 @@
 
 > 日期＝交付日。這裡只留落點，讓程式註解裡的 `ROADMAP「標題」` 找得到；要看做了什麼、數字怎麼變，讀封存列。
 
+- 2026-11-30 **⑤ 多兩格：會計師意見還沒讀、不在任何主題組**（使用者看亞泰個股頁問「going concern 這一格為什麼還沒做」→「好 這邊補掉吧」，沒有 ROADMAP 列、這一行就是紀錄）——會死嗎第四盞與已定價②③都有「還沒做」卻沒有任何一格排它（INV-4）：候選列加法欄 `going_concern`（`alpha.candidates.going_concern_state`）、`alpha.providers.theme_cohorts.cohort_state`、⑤ `todo.going_concern`／`todo.no_cohort`（交付當天 42／16 檔；已提案在 pq2 的扣掉點名）；亞泰當天經 [950] 讀完；清法見 research-drain「段『會計師意見』」「段『主題組』」；機制見 ARCHITECTURE「待做清單」；`tests/test_todo_going_concern_cohort.py`
 - 2026-11-30 **賭注句與今天的一頁**（使用者 11-30「收掉吧」；設計稿第三版 §4–§5）——賭注句與對帳日曆（故事紀錄選填鍵、⑤ 三格「賭注句還沒寫／翻倍條件還沒寫成數字／沒有對帳日」，S4 2026-11-28 寫完）、H16 判讀與表 A（[`reports/phase7/replay-h16-results.md`](reports/phase7/replay-h16-results.md)）；表 B 只交過私有第一版（2026-11-23），不做成 APP 頁，要看時點名、照當天資料出一份；機制見 ARCHITECTURE §6.11；`tests/test_bet_line.py`
 - 2026-11-28 **個股頁沒有「系統裡的它」那一節：系統現值拆進講同一件事的那一節**（使用者「系統裡的它就融合進整個報告裡面啊…系統裡的它就是報告內容啊…變成一段不知道為什麼突然出現的一坨文字」，沒有 ROADMAP 列、這一行就是紀錄）——一張表 `SYSTEM_PLACES`（故事頁照節、沒做深的檔照短故事的格）、元件 `systemPieces`、一節一個灰框「系統現值・每天更新」（`liveBox`）、三題的數字各一個展開（`questionNumbers`）；`systemBlock`／`storySystemBlock`／`systemNumbers` 拿掉；Sivers 故事頁第 1 題一句「照頁尾『系統裡的它』那張示意圖」指錯位置，換一版改掉；機制見 ARCHITECTURE §6.12；`tests/test_story_hero.py -k spread`
 - 2026-11-28 **刪舊版個股頁（`#/old/`，頁首＋十三塊）**（使用者「2 go」，沒有 ROADMAP 列、這一行就是紀錄）——`briefCard` 與只有它用的八個函式拿掉；需求錨與「吃到多少」兩張圖搬進新版（同日起在講市場多大的那一節，見上一行）；存著的舊連結轉到新版；機制見 ARCHITECTURE §6.12；`tests/test_webapp_api.py -k story_page_only`

@@ -124,6 +124,16 @@ Get-Content library\private\heartbeat\daily_task.log -Tail 30
 `StockBotv2-Daily` 的 ⑱⑲ 取代（1.2a 停用、2026-09-25 1.2b 刪除）；它們的理由（LLM 失敗心跳照發、永遠 exit 0、Python 不用 `.cmd`、
 發送走 subprocess）搬進 `crons/daily_task.py` 的 docstring，守它們的測試改主詞搬進 `tests/test_daily_task.py`「無人值守入口」節。
 
+### Sandbox impact review 結論（2026-11-30：⑤ 多兩格「會計師意見還沒讀」「不在任何主題組」——使用者「好 這邊補掉吧」）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | 不新增命令、不改 daily 的 argv。daily ⑬ materialize：候選列多一個加法欄 `going_concern`（照三題「會死嗎」第四行抄；不多讀檔、不連外、不跑 LLM、不寫 ledger）。daily ⑱ 心跳：⑤ 多兩格，讀它本來就讀的候選板與待辦池，另外唯讀兩處本機私有檔——主題組帳 `library/private/alpha/theme_cohorts/*.jsonl`（可開與已持有是空的就不讀）與 Engine C 待核提案目錄 `library/private/engine_c_observations/`（那一格有要扣的檔才讀）；不連外、不跑 LLM、不寫任何東西。板或持股沒讀到、舊板、主題組帳壞行＝未讀到，不是 0。APP 不動。寫入面不變：判讀照舊走 pq2 `engine_c_observation`、組照舊走 `add-theme-cohort`（互動 session 手跑） |
+| **2 canonical skill／prompt／本檔** | 本節；research-drain SKILL「段『會計師意見』」「段『主題組』」；ARCHITECTURE 待做清單段（2026-11-30）。無人值守 prompt 不動 |
+| **3 最窄 rule** | daily argv 不變；不新增 step、allowlist、rule；`.codex/rules` 仍 0 條 |
+| **4 contract test** | `tests/test_todo_going_concern_cohort.py`（第四盞的四種狀態照燈的缺席種類抄、與 `going_concern_flag` 每種紀錄一致；組員／排除／都不是；兩格只數可開與已持有、讀不到不是 0、主題組帳壞行未讀到、空母體不讀帳；已提案等你核准、等主題組的扣掉並點名編號，讀不到照舊全數計；兩格不是進展格）；`tests/test_todo_ledger.py` 涵蓋登記表多兩個字彙；`tests/test_candidates.py` 候選列帶 `going_concern` |
+| **5 端到端 smoke** | 11-30 真資料：`materialize --candidates`（可開 46／已持有 2）後用心跳同一支 `collect_ledger` 現算 ⑤——「會計師意見還沒讀 42 檔」與唯讀腳本直查 Engine C（可開＋已持有 48 檔、有判讀 6）逐檔相同；「不在任何主題組 16 檔」與另算的 `cohort_state` 逐檔相同；兩格都不在未讀到。變異 16 種各自變紅（第一輪「持股沒讀到」那一種樣式不唯一沒跑——它和賭注句三格的判法是同一段複本，併成一支 `board_scope` 後補跑變紅；併完用真資料重算 ⑤，賭注句三格照舊讀得到）；候選板、個股頁、待做清單、daily 相關 21 檔 678 過（併完之後跑）、心跳與 daily 心跳 5 檔 187 過（併之前跑）、文件 10 檔 86 過 |
+
 ### Sandbox impact review 結論（2026-11-27：淺寫頁首＋新個股頁加回會不會死一行——使用者「走2」「會不會死的總結加回去就夠了」）
 
 | 步 | 結論 |

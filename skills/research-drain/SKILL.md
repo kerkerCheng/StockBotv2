@@ -276,6 +276,52 @@ Lumentum、住友並列，協議也是非獨家。它和別家不同在六吋磷
 & '.venv\Scripts\python.exe' -m webapp materialize <T>                           # 個股頁才看得到
 ```
 
+**段「會計師意見」（⑤「會計師意見還沒讀」；2026-11-30 使用者看亞泰個股頁：「會死嗎 going concern 這一格為什麼還沒做」）**：
+會死嗎第四盞燈要讀**最新一份年度查核報告**，經 pq2 寫進 Engine C（`going_concern_opinion`，judgment）——可開與已持有每檔都要有；
+判讀打架（同一天多筆）也落在這一格，處置是提取代關係，不是再寫一筆。一段做幾檔、同市場的一起做；每檔一個提案，收尾摘要逐號列
+（`engine_c_observation` 不收裸 `go`，常規授權也不含它）。哪幾檔：⑤ 那一格點名（物化候選板後才是現值）；單檔看 `alpha lights <T>`。
+提案交了，這一格就扣掉那一檔、註記印「等你核准 [n]」（還沒 sync 的印「提案未鑄號」）——session 這一側到此算做完。
+
+- **哪一份**：最新會計年度的年報或合併財報裡的會計師查核報告。台股 MOPS 電子書 `t57sb01`（`mtype=A`、第四季 IFRSs 合併財報
+  `<年>04_<代號>_AI1.pdf`，兩步下載；自己組標頭、UA 用 `research-reader/1.0`——`fetchers/mops.py` 的 UA 帶信箱，不用它）；
+  美股 10-K 的 Report of Independent Registered Public Accounting Firm（找 "substantial doubt"）；A 股年报审计报告
+  （「与持续经营相关的重大不确定性」）；日股有報 監査報告書（「継続企業の前提に関する重要な不確実性」）；其他市場年報的
+  "Material Uncertainty Related to Going Concern"。下載檔放新的空資料夾，讀它的 Python 加 `-I`。
+- **判什麼**：查核報告**有沒有那一段**——有＝`substantial_doubt`，沒有＝`no_substantial_doubt`。責任段的制式文字也會出現
+  「繼續經營」，不算；強調事項或其他事項段提到繼續經營，照實寫進 `source_ref`，判讀照那一段的原文。
+- **寫什麼**：`quote` 逐字抄查核意見段（有重大不確定性段就抄那一段），`page` 寫 PDF 第幾頁與查核報告的頁區間，`report_date`＝
+  會計師簽署日，`as_of` 同簽署日；`source_ref` 寫檔名與網址、事務所與會計師、意見類型、查核報告有哪幾段、「沒有那一段」憑什麼
+  ——照 [950] 亞泰那一筆的寫法。讀不到報告（沒有一手、要付費）就不提案，照「來源拿不到要開口要」鑄文件請求，不拿新聞或二手補。
+
+```powershell
+& '.venv\Scripts\python.exe' -m alpha lights <T…>                    # 第四盞燈的現值（還沒讀／打架）
+# 提案：寫一支 Python 呼叫（value 是 JSON，不經 PowerShell 傳參）——
+#   from engine_c import pending_observations
+#   pending_observations.propose(ticker=..., field_name="going_concern_opinion", value=json.dumps({opinion, quote, page, report_date}),
+#                                source_ref=..., as_of=<簽署日>, author="session")
+& '.venv\Scripts\python.exe' -m engine_b.todo sync                    # 鑄號
+& '.venv\Scripts\python.exe' -m engine_b.todo recommend <n> --verb go --reason "…"
+& '.venv\Scripts\python.exe' -m engine_b.todo complete-observation <n>        # 使用者 go 之後
+& '.venv\Scripts\python.exe' -m webapp materialize <T…> --candidates  # 燈與 ⑤ 才看得到
+```
+
+**段「主題組」（⑤「不在任何主題組」；同日同一個起因：已定價②③在 17 檔印「還沒做」）**：可開與已持有每一檔都要對得上一組——
+**組員**（已定價②③取那一組的中位數與相對漲幅），或被某一組現行版的 `excluded` 用 `company_ids` 點名（刻意不歸組、附理由，
+已定價②③照印「不在組」是終局）。兩者都不是就是這一格。判準照各組 `reason` 寫的選員準則（主業就是這一層、名冊解析得到、
+有價格歷史；需求端、替代路、綜合集團不入組）；**沒有一組合適＝它騎的是一條還沒有組的鏈**，照上面段 5「等主題組」先鑄新組。
+
+- 照它的敘事押的那一條鏈，判它屬於哪一組；新一版 spec 從現行那一版抄起、`supersedes_id` 指現行版，`members` 加它（`reason` 寫主業
+  憑哪份一手），或 `excluded` 加一項寫理由並帶 `company_ids`。同一組要動的幾檔併成**一版**（一組一個號）；
+  鑄號後這一格扣掉它們、註記印「等主題組 [n]」。
+- 組只是已定價的脈絡，不當錨、不設門檻——**不為了讓這一格歸零把不合準則的檔塞進組**，排除並寫理由同樣是終局。
+
+```powershell
+& '.venv\Scripts\python.exe' -m alpha theme-cohort <T>                # 它在哪幾組（空＝這一格）
+& '.venv\Scripts\python.exe' -m alpha theme-cohort --format json      # 各組現行版全文（抄 spec 的起點）
+& '.venv\Scripts\python.exe' -m engine_b.todo add-theme-cohort --spec <file>  # 鑄號；身分與排除名單不對會在這裡拒收
+& '.venv\Scripts\python.exe' -m engine_b.todo complete-theme-cohort <n>       # 使用者 go 之後
+```
+
 以下是**三段固定**：
 
 1. **所有「使用者已授權、還沒做完」的項目** — 放著不動是本 skill 要修的那個 bug。

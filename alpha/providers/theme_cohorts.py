@@ -218,5 +218,19 @@ def memberships(ticker: str, cohorts: list[ThemeCohort]) -> list[ThemeCohort]:
     return [c for c in cohorts if t in c.tickers]
 
 
-__all__ = ["THEME_COHORT_DIR", "append_cohort_record", "current_cohorts", "ledger_path", "memberships",
-           "read_cohort_records", "resolve_excluded", "resolve_members", "slug"]
+#: 一檔對主題等權組的三種關係（2026-11-30 使用者「好 這邊補掉吧」：已定價②③在 17 檔可開印「還沒做」，卻沒有任何一格排它，INV-4）。
+#: member＝某一組現行版的組員（`memberships`——已定價②③取組的同一支，L16）；excluded＝某一組現行版的 `excluded` 以
+#: `company_ids` 點名了這家（刻意不歸組，附理由——是終局，不是待做）；none＝兩者都不是：⑤「不在任何主題組」數它。
+COHORT_STATES: tuple[str, ...] = ("member", "excluded", "none")
+
+
+def cohort_state(ticker: str, company_id: str | None, cohorts: list[ThemeCohort]) -> str:
+    if memberships(ticker, cohorts):
+        return "member"
+    if company_id and any(company_id in (entry.get("company_ids") or ()) for c in cohorts for entry in c.excluded):
+        return "excluded"
+    return "none"
+
+
+__all__ = ["COHORT_STATES", "THEME_COHORT_DIR", "append_cohort_record", "cohort_state", "current_cohorts", "ledger_path",
+           "memberships", "read_cohort_records", "resolve_excluded", "resolve_members", "slug"]
