@@ -1630,7 +1630,7 @@ watch 新登 11（另 1 條換對象）／程式修 1（#180）。**
   「缺哪一格才能判」、五成市占那句綁年報原文（自行測算）與客戶獎項（88/88）。其餘只缺 1–3 句的十檔逐句看過：都是不能綁的句型（見發現）。
 - 量測抽樣③（影子重寫）：種子「2026-12」抽中 AEHR、3081.TWO、1519.TW、2768.T、3234.TWO，凍結成 WORK_REQUEST
   （`docs/reports/phase7/shadow-rewrite-2026-12.md`）——要乾淨 context 的新 session 盲讀，這個 session 讀過其中幾檔，不自己做。量測抽樣①今天在五十六已做（INIO）。
-- 收尾：⑤ 剩「事實句還沒錨點」與「會計師意見還沒讀 1（VNP.TO）」，其餘全 0；closure-gate exit 0。
+- 收尾：⑤ 剩「事實句還沒錨點」39 檔 644 句（AXTI、NVTS、301200.SZ 之後）與「會計師意見還沒讀 1（VNP.TO）」，其餘全 0；closure-gate exit 0。
 
 **自己的錯（當下改）**：
 ①11-30 用 `run_in_background` 起的 APP serve 兩小時後被砍，APP 停了一段——改用 PowerShell `Start-Process` 隱藏視窗起（記憶已更新）。
