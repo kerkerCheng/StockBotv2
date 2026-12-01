@@ -1,6 +1,6 @@
 SOURCE: AXT, Inc. 2026 年第三季法說會逐字稿（第三方轉錄：gloom.sh；機器轉錄）
 URL: https://gloom.sh/stocks/axti/transcripts/q3-2026
-CROSS-CHECK: https://www.investing.com/news/transcripts/earnings-call-transcript-axt-tops-q3-2026-estimates-but-shares-fall-93CH-4985374（全文逐字稿；本機下載 403，只經 WebFetch 讀到，數字與講者句意一致，未逐字核對）；https://www.marketbeat.com/instant-alerts/transcript-what-axt-axti-said-on-its-q3-earnings-call-2026-10-29/（摘要，非逐字）
+CROSS-CHECK: https://www.investing.com/news/transcripts/earnings-call-transcript-axt-tops-q3-2026-estimates-but-shares-fall-93CH-4985374（全文逐字稿；本機下載 403，只經 WebFetch 讀到，數字與講者句意一致，未逐字核對）；https://www.marketbeat.com/instant-alerts/transcript-what-axt-axti-said-on-its-q3-earnings-call-2026-10-29/（摘要，不是逐字稿）
 PUBLISHED: 2026-10-29（法說會日期＝8-K 財報發布日 2026-10-29，美東盤後）
 RETRIEVED: 2026-10-30
 STORAGE: repo_excerpt（逐字稿有限節錄）

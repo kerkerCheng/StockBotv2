@@ -53,3 +53,18 @@ China 40,284／13,145（+206.5%，占 55%）；Taiwan 7,367／9,045（−18.6%�
 "…Lumentum shall pay Supplier an initial deposit in the amount of Forty-Three Million Five Hundred Thousand U.S. Dollars (US$43,500,000) (the "Initial Deposit"). The Initial Deposit shall be due within thirty (30) business days following the Effective Date. The Parties acknowledge that the Initial Deposit is intended to support Supplier's capacity expansion and reservation activities contemplated during the first half of the Term under this Agreement."
 "…Supplier shall promptly refund to Lumentum the portion of the Initial Deposit (or Second Deposit, as applicable) that has not previously been applied as shipment credits as of the effective date of termination."
 "…deliveries of Products will be made FCA Supplier's Facility, China (Incoterms 2020)."
+
+【2026-12-01 補節錄】（同一份 10-Q 與附件 10.1，2026-12-01 自 SEC 原文重抓、HTML 攤平、空白正規化，逐字；補產品別、主要客戶、地區別原表與合約期間四段）
+
+【附註｜產品別營收（千美元；三個月 2026／2025、九個月 2026／2025）】
+"Product Type: Substrates $ 63,750 $ 21,259 $ 120,594 $ 43,633 Raw Materials and Other 9,660 6,696 27,329 21,652 Total $ 73,410 $ 27,955 $ 147,923 $ 65,285"
+
+【附註｜主要客戶】
+"One customer represented 12% of our revenue for the three months ended September 30, 2026 and two customers represented 19% and 13%, respectively of our revenue for the three months ended September 30, 2025. Our top five customers, although not the same five customers for each period, represented 35% and 45% of our revenue for the three months ended September 30, 2026 and 2025, respectively. No customers represented 10% of our revenue for the nine months ended September 30, 2026 and 2025. Our top five customers, although not the same five customers for each period, represented 31% and 32% of our revenue for nine months ended September 30, 2026 and 2025, respectively."
+
+【MD&A｜地區別原表（三個月，千美元：2026、2025、增減、% Change；% of total revenue）】
+"China $ 40,284 $ 13,145 $ 27,139 206.5 % % of total revenue 55 % 47 % Taiwan 7,367 9,045 (1,678 ) (18.6 )% % of total revenue 10 % 32 % Japan 535 1,854 (1,319 ) (71.1 )% % of total revenue 1 % 7 % Asia Pacific (excluding China, Taiwan and Japan) 9,722 347 9,375 2701.7 % % of total revenue 13 % 1 % Europe 14,823 3,424 11,399 332.9 % % of total revenue 20 % 12 % North America 679 140 539 385.0 % % of total revenue 1 % 1 % Total revenue $ 73,410 $ 27,955 $ 45,455 162.6 %"
+"Revenue in China increased $27.1 million for the three months ended September 30, 2026, primarily due to higher demand for our InP wafer substrates, GaAs and raw gallium sold by one of our consolidated subsidiaries and pBN crucibles sold by one of our consolidated subsidiaries, partially offset by lower demand for our Ge wafer substrates."
+
+【Exhibit 10.1｜合約期間】
+"During calendar year 2028, and in light of the six (6) year Term of this Agreement, the Parties shall meet and confer in good faith to review the Parties' performance under this Agreement, forecasted demand, available capacity, market conditions, pricing, technology roadmap, and other relevant business considerations."
