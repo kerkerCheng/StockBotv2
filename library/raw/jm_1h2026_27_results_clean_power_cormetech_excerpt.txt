@@ -1,0 +1,35 @@
+SOURCE: Johnson Matthey plc, "Half year results for the six months ended 30th September 2026"（新聞頁＋55 頁 Announcement PDF）
+URL: https://matthey.com/documents/161599/9445942/Announcement+1H+2026-27.pdf/0c047df9-1625-b598-bc9c-35a5b60f9cdd
+URL_PR: https://matthey.com/media/2026/half-year-results-2026-27
+PUBLISHED: 2026-11-19
+RETRIEVED: 2026-12-01
+STORAGE: repo_excerpt（上市公司公開半年報有限節錄；PDF 本機 pypdf 抽字後逐字照抄，空白已正規化、抽字造成的斷詞已還原（例：「o rders」→「orders」、「mid -teens」→「mid-teens」）；表格只收要用的列）
+NOTE: 發行人自述。發電觸媒（Clean Air Solutions＋Cormetech）在這份半年報仍併在 Clean Air 部門的 heavy duty diesel 列裡；2026/27 年報起拆成「Clean Power」部門（年報 2027-05-26）。全文沒有寫 SCR 觸媒的交期、配額、漲價或預付。
+同一份公告 2026-11-27 已有一份較短的節錄 library/raw/jmat_1h_2026_27_results_cormetech_clean_power_excerpt.txt（叫醒反證 ew_1743 時存的，含 Cormetech 上半年營業利益 600 萬英鎊）；這份多收 Clean Air Solutions 營收、Clean Air 部門表、集團營收與資料中心需求那幾句。兩份並存，引文以原文為準。
+
+【p4 Strategic update——Clean Air Solutions and Cormetech ("Clean Power")】
+"Johnson Matthey completed the acquisition of Cormetech in July 2026 for an enterprise value of $360 million, representing a 10.3x acquisition multiple based on Cormetech's expected 2026 EBITDA as at May 2026"
+"The combination of Johnson Matthey's Clean Air Solutions business with Cormetech creates a large scale leader in the high growth stationary emissions control market, with a strong presence in the US power generation market, a diverse client base and a highly complementary portfolio of products."
+"On an annualised basis, the combined business is now expected to achieve sales in excess of £250 million (previously in excess of £200 million) and an operating margin of at least mid-teens in 2026/27."
+"leveraging our strong market position – particularly in the structurally growing US data centre market – and delivering synergies. In the two months since completion, we have already secured our first joint business win with a leading manufacturer of heat recovery steam generators. Together, Cormetech's SCR catalysts and JM's oxidation catalysts will be supplied into the emissions control system for gas turbines used in data centres."
+"This demonstrates the potential for our combined offering and strong commercial proposition, reflected in a c.$350 million orderbook which underpins sales to 31st March 2028."
+"3. Represents Cormetech's orders due for delivery to 31st March 2028. Previously $300m orderbook representing orders due for delivery in calendar years 2026 and 2027 (May 2026 guidance)."
+"An additional earn-out consideration of up to $100 million in total may be payable in cash during calendar years 2028 and 2029, conditional on Cormetech achieving certain financial performance targets."
+"For 2027/28, Clean Air (including Clean Air Solutions) is expected to deliver sales of more than £2 billion (of which over 95% is already won) and an improved operating margin of 16 to 18%."
+
+【p9 Business reviews——Clean Air 表（£ million；上半年 2026｜2025｜變動｜固定匯率變動）】
+"Heavy duty diesel 500 373 +34 +35"
+"Total sales 1,161 1,061 +9 +10"
+"Underlying operating profit 165 132 +25 +26"
+"1H 2026/27 includes two months' contribution from Cormetech following completion of the acquisition on 23rd July 2026. Cormetech is currently included within heavy duty diesel."
+
+【p10 Performance commentary——Heavy duty diesel】
+"Clean Air Solutions delivered sales of £59 million, which more than doubled from the prior year. This reflected high demand for stationary applications including power generation for data centres in North America. Following completion of the acquisition on 23rd July 2026, Cormetech contributed £33 million sales in the half."
+
+【p1 集團摘要表（上半年 2026｜2025｜變動）】
+"Sales excl. precious metals £m 1,390 1,279 +9 +9"
+
+【新聞頁 Upgraded guidance／New reporting structure】
+"We expect an eight month contribution to operating profit from Cormetech of around £20 million in 2026/27."
+"we will report Clean Air Solutions and Cormetech (both currently reported as part of Clean Air heavy duty) in a single separate segment – "Clean Power". 2025/26 pro forma financials for Clean Power will be provided in advance of our full year 2026/27 results."
+"We will provide a broader strategic update on Johnson Matthey as part of our full year 2026/27 results on Wednesday 26th May 2027."

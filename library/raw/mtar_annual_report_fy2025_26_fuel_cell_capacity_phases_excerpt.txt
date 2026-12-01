@@ -1,0 +1,19 @@
+Source URL: https://mtar.in/wp-content/uploads/2026/11/Annual-Report-2025-26.pdf
+
+Excerpt:
+[EXCERPT — 有限逐字引文] MTAR Technologies Limited Annual Report FY 2025-26（308 頁；第 27 屆股東會 2026-09-28 以視訊召開，公司官網 2026-11 上傳）
+RETRIEVED: 2026-12-01（PDF 本機 pypdf 抽字、空白正規化後逐字照抄；廠區表照抽字的列序）
+NOTE: 發行人自述（L8 弱主張）。燃料電池擴產分三期；寫給股東的時程是第二期 2026 年 11 月、第三期 2027 年 3 月。查證到 2026-12-01：公司官網的投資人頁 10–11 月上傳的公告裡沒有第二期投產或開始商業生產的公告；BSE 公告 API 對本機請求回 403（沒有繞過），所以「查無公告」只代表官網沒有，不代表沒投產。
+
+【p5 Corporate Overview】
+"Further, capacity augmentation plan for Fuel Cells, being implemented in three phases, remains on track. Phase 2 of the expansion will be undertaken within our new Oil & Gas facility by Nov 2026, while Phase 3, which is a multi-fold expansion, will be housed in a new dedicated facility, with the overall expansion expected to be completed by March 2027."
+
+【p37 廠區表（Plant｜Products Manufactured｜Sectors catered to｜Facilities offered）】
+"Oil & Gas Assemblies for Oil & gas, Clean Energy - Fuel cells Oil & Gas and Fuel Cells (phase 2 to be be commissioned in FY 27) Advanced Machining, fabrication, Assembly and integration"
+"Dedicated Clean Energy - Fuel Cells Assemblies for fuel cells Fuel Cells (to be operational by March 2027) Advanced Machining, fabrication, Assembly and integration"
+
+【p40 Capacity Augmentation】
+"In Clean Energy – Fuel Cells, capacity augmentation is being undertaken in phases. Phase 1 was completed by March 2026, augmenting the baseline capacity by approximately 50%. Phase 2 is planned within the new Oil & Gas facility by November 2026, while Phase 3 is targeted for completion by March 2027 in a new facility, resulting in a multifold increase in overall capacity."
+
+【p47】
+"Phase 2 of the expansion is expected to be completed within the Oil & Gas facility by November, while Phase 3 is targeted for completion by March in a new facility, resulting in a multi-fold increase in our overall capacity."

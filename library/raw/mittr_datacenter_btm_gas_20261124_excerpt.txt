@@ -1,0 +1,12 @@
+SOURCE: MIT Technology Review「Data centers are getting their own natural gas power plants」（By Casey Crownhart）
+URL: https://www.technologyreview.com/2026/11/24/1149622/data-centers-natural-gas/
+PUBLISHED: 2026-11-24
+RETRIEVED: 2026-12-01
+STORAGE: repo_excerpt（媒體報導有限逐字節錄；HTML 去標籤後照抄）
+NOTE: 第三方媒體，數字引用 Cleanview（市場情報公司）與 BloombergNEF；沒有具名任何設備商或買方的新事實（xAI Memphis 是舊聞）。給表後燃氣發電層（tech:onsite_gas_power）讀圖下次重讀時當「宣布量對施工與運轉量」的對照：美國宣布超過 115 GW、運轉 4.9 GW、施工中 15.8 GW。不觸及 ew_1712（要買方或整合商一手寫延後、取消）。線索：web_radar:power（lead_d344dc8d9e0c78efbe82588218bb3c5f）。
+
+"As of October 2026, data center developers have announced plans for more than 100 behind-the-meter gas power plants at facilities in the US, according to data from Cleanview, a market intelligence company. The facilities have a combined planned capacity of over 115 gigawatts, more than double the peak power demand of California."
+"Equipment manufacturers are struggling to keep up with the surge, and it’s pushing developers of behind-the-meter plants toward less-efficient alternatives."
+"Very few of the planned behind-the-meter facilities, however, will use combined-cycle turbines, Mishi says."
+"BloombergNEF is also tracking on-site natural gas plants at data centers, finding 181 gigawatts’ worth of announced projects globally, with 90% of that capacity designated for the US."
+"Today, just 4.9 gigawatts of behind-the-meter gas projects tied to data centers are operating, and 15.8 gigawatts are under construction, according to Cleanview’s data."

@@ -1,0 +1,23 @@
+SOURCE: Enablence Technologies Inc. — 新聞稿「Enablence Technologies Announces First Quarter Fiscal Year 2027 Financial Results」（Ottawa, Ontario, Newsfile Corp., 2026-11-24 16:01 EST；截至 2026-09-30 的第一季，公司會計年度止於 6 月 30 日）
+URL: https://www.stocktitan.net/news/ENAFF/enablence-technologies-announces-first-quarter-fiscal-year-2027-mpmxzrlezqc5.html
+PUBLISHED: 2026-11-24
+RETRIEVED: 2026-11-30
+STORAGE: repo_excerpt（上市公司公開新聞稿有限節錄；StockTitan 轉載 Newsfile 原稿全文，HTML 轉文字後逐字照抄；摘要段是該站 AI 寫的，不收）
+NOTE: 發行人自述（L8）。新聞稿只寫營收、毛利率、全年指引與執行長、財務長的話；沒有現金餘額、融資、負債、客戶名稱，也沒有 ELS、O-Net、Sivers 的字（現金與負債在 SEDAR+ 的未經查核季報，本機沒有）。
+節錄：逐字（空白已正規化）；每段以錨句為準，取到錨句後一句。
+
+[Enablence Q1 FY27 新聞稿 2026-11-24｜anchor] today reported results for its first quarter ended September 30, 2026
+Enablence Technologies Inc. (TSXV: ENA) ("Enablence" or the "Company"), a leading provider of optical chips and subsystems that perform communications, sensing and computing for datacom, telecom, automotive and artificial intelligence (AI) applications, today reported results for its first quarter ended September 30, 2026. The Company has filed its unaudited financial statements and related management's discussion and analysis, and certifications (collectively, the "Financial Statements"), which are available on SEDAR+ ( www.sedarplus.ca ).
+
+[Enablence Q1 FY27 新聞稿 2026-11-24｜anchor] our first quarter results exceeded guidance with revenue of $4.2 million
+Commenting on the Company's first quarter fiscal 2027 results, Enablence CEO Todd Haugen said, "I am delighted to report that our first quarter results exceeded guidance with revenue of $4.2 million , representing growth of approximately 400% year over year. We also saw significant improvement in gross margin, which was 13.2% , representing our third consecutive quarter of positive gross margin.
+
+[Enablence Q1 FY27 新聞稿 2026-11-24｜anchor] Our strategic growth plan is well on track, and we remain confident in our guidance for fiscal 2027.
+Supporting this expansion is our new end-to-end supply chain platform, operating outside of China, which offers significant value to our North American hyperscalers and Tier 1 module makers seeking to mitigate geopolitical risk. Our strategic growth plan is well on track, and we remain confident in our guidance for fiscal 2027."
+
+[Enablence Q1 FY27 新聞稿 2026-11-24｜anchor] the Company expects revenue of between US $19.0 million and US $21.0 million
+For full fiscal year 2027, the Company expects revenue of between US $19.0 million and US $21.0 million , representing growth of almost 150% at the midpoint and reflecting the scalability of the Company's model with growing wafer capacity and higher production volumes.
+The Company expects gross margin for fiscal 2027 to be between 25% and 35% , an improvement of approximately 46 percentage points year over year.
+
+[Enablence Q1 FY27 新聞稿 2026-11-24｜anchor] as we add wafer capacity and improve yields to push production volumes higher
+"This was a record first quarter, driven by a strong order book, better supply chain management and solid execution as we add wafer capacity and improve yields to push production volumes higher," said Steve Cohn, Enablence, CFO.

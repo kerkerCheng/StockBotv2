@@ -1,0 +1,48 @@
+Source URL: https://mopsov.twse.com.tw/nas/STR/181520261130E001.pdf
+Source URL (中文版): https://mopsov.twse.com.tw/nas/STR/181520261130M001.pdf
+
+Excerpt:
+[EXCERPT — 有限逐字引文] 富喬工業（1815）法人說明會簡報（群益金鼎證券舉辦；Investor Conference 2026.11.30；中、英文版各 17 頁）
+PUBLISHED: 2026-11-30（公開資訊觀測站法說會專區上傳）
+RETRIEVED: 2026-12-01（原文 PDF 本機 pypdf 抽字、空白正規化後逐字照抄；圖表頁的數字照抽字順序，括號內標的是本節錄自己的讀法）
+NOTE: 合併口徑；發行人文件是自述。全文沒有拆第二代低介電布（FLD2）的營收或占比——第二代仍只在產品線表出現（FLD2 只列 D520 紗對 1078 布、D1040 紗對 1035 布，與 2025-12-31 那份相同）。
+
+【英文版 p4 Company Overview——Company Profile】
+"FFG Group operates vertically integrated production lines in Taiwan and China, primarily manufacturing both industrial-grade and electronic-grade fiberglass yarn and fabric, with upcoming expansion in Thailand."
+"We focus on advanced PCB materials—including E-glass for M6 and higher, Low-DK (FLD), and Low-CTE (FLE)—which are widely applied in AI servers, high-end switches, LEO satellites, and IC substrates."
+"Fiberglass Fabric #3(U/C)"（廠別表：泰國 Chachoengsao 布三廠，U/C＝興建中）
+
+【英文版 p6 Product Line——Low Dk/Df（FLD1、FLD2）】
+"FLD2Fine Yarns / Thin FabricsD520 1078High-End Servers,High-End Switches,D1040 1035"
+
+【英文版 p8 Operational Highlights——Diversified End-Market Growth: Jan-Sep 2026】
+"32%19%1%1%16%14%3%12%48%54%Jan-Sep 2025 Jan-Sep 2026"
+"Revenue YoY+NTD 2,380 Million(+55%)"
+"43.4Unit: NTD 100 MillionRevenue Share by ApplicationYoYChange%Networking, High-end Server/Switch+6%Low-Earth Orbit Satellites+9%Consumer electronics-2%Automotive-Industrial Grade Applications(Construction/Environmental/Medical/Aerospace)-13%"
+（本節錄的讀法：數字兩兩一組是 2025、2026 年 1–9 月的占比——工業級 32%→19%、車用 1%→1%、消費電子 16%→14%、低軌衛星 3%→12%、網通／高階伺服器與交換器 48%→54%；兩年各加總 100%，與右側的變動百分點一致。前三季合併營收 43.4 → 67.2 億元）
+
+【英文版 p9 Financial Highlights——Revenue Trend】
+"32%31%26%68%69%74%18.8 21.3 27.1"
+"2026Q1 2026Q2 2026Q3"
+（讀法：2026 年各季合併營收 18.8、21.3、27.1 億元；紗／布占比第一季 32%／68%、第二季 31%／69%、第三季 26%／74%）
+
+【英文版 p10 Financial Highlights——Profitability】
+"10%27%42%(2%)17%29%Jan-Sep 2024 Jan-Sep 2025 Jan-Sep 2026"
+"36%40%49%21%26%38%2026Q1 2026Q2 2026Q3"
+（讀法：前三季毛利率 10%、27%、42%，營業利益率 −2%、17%、29%；2026 年各季毛利率 36%、40%、49%，營業利益率 21%、26%、38%）
+
+【英文版 p12 Financial Highlights——Debt Ratio and EBITDA】
+"8.82 13.17 13.40 32.4%36.2%36.8%2026Q1 2026Q2 2026Q3"
+（讀法：2026 年各季 EBITDA 8.82、13.17、13.40 億元，負債比 32.4%、36.2%、36.8%）
+
+【英文版 p16 Future Prospects】
+"1. Driven by the continued growth of AI, HPC, and LEO satellite applications—alongside long-term expansion in AI infrastructure and CapEx—demand and specification upgrades for M6+ advanced fiberglass materials are accelerating. To capture this momentum, FFG is steadily expanding capacity for FLD (Low DK) and FLE (Low CTE), which are projected to account for more than 60% of total annual revenue in 2027."
+"2. FFG's Dongguan plant is scheduled to introduce advanced fiberglass products, FLD (Low DK) and FLE (Low CTE), in 2027 to expand penetration in the high-end market."
+"3. In response to global supply chain restructuring and the need to diversify production risks, FFG is actively advancing new capacity construction at its Fiberglass Fabric Plant 3 in Thailand, with commercial production expected to commence in 2H 2027."
+"Overall, FFG maintains a cautiously optimistic outlook for 2027."
+
+【中文版 p16 未來展望】
+"富喬持續擴充FLD (Low DK)及FLE (Low CTE)產能，預估2027年全年銷售額占比可望超過六成。"
+"富喬東莞廠計劃2027年導入先進製程產品FLD (Low DK)及FLE (LowCTE)，提升高階市場滲透率"
+"富喬積極推動泰國新產能建設，預計於2027年下半年正式投入生產"
+"整體而言，公司對2027年展望維持審慎正向看法。"

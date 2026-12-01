@@ -1,0 +1,21 @@
+SOURCE: Global Electronics Association（IPC International Inc. DBA）Industry Alert 新聞稿「Global Electronics Association: Growing Shortages Across the PCB Supply Chain Threaten the Next Wave of AI and Electronics」＋同站說明頁「The PCB Squeeze: A Wake-Up Call for Global Electronics」
+URL: https://www.electronics.org/news-release/global-electronics-association-growing-shortages-across-pcb-supply-chain-threaten-next
+URL_NOTE: https://www.electronics.org/pcb-global-advisory-explanatory-note
+PUBLISHED: 2026-11-18（新聞稿頁面日期 Nov 18, 2026）
+RETRIEVED: 2026-12-01
+STORAGE: repo_excerpt（產業協會公開新聞稿有限逐字節錄；HTML 去標籤後照抄）
+NOTE: 第三方（產業協會，附協會自己的訂單、出貨、交期數據）。沒有點名任何公司。講的是一般 PCB 與標準材料（玻纖布、樹脂、銅箔、基板材料）——不等於 IC 載板用的低熱膨脹 T ガラス（3110.T 那一層），也沒有提鑽針。給 PCB 與材料相關敘事（8021.TW 鑽針、3110.T 玻纖布）下次換版時當第三方脈絡；不觸及任何在盯條件（那些要點名的買方一手）。線索：x:jukan05 2026-12-01（lead_7b2954dd82f975128e6993c5f892888b；推文寫的報告標題「PCB Shortages: A Warning for the Global Electronics Industry」不是協會頁面上的標題）。
+
+【新聞稿 The Demand Shift】
+"A typical PC board has about 12 layers, while AI-server boards are moving to 40-60+ layers, and every added layer draws more glass fabric, resin, copper foil, and laminate."
+"Bookings rose 56.1% in the year to September while shipments rose 13.3%, and lead times for high-layer boards run 16–20 weeks or more, according to Association data."
+
+【新聞稿 Why New Capacity Isn’t Enough】
+"Still, supply is not keeping pace. Fabrication capacity is expanding, but new lines depend on glass fabric, resin, copper foil, and laminate; materials that are themselves constrained. More board capacity alone cannot resolve the shortage."
+
+【新聞稿 Outlook: Through 2027 and Beyond】
+"Against this backdrop, strong demand, increasing complexity, and slower capacity additions across the supply chain will keep the PCB shortage going through at least the first half of 2027. Meaningful relief is unlikely before mid-2028."
+"In the meantime, hyperscalers, the largest buyers, are locking up what supply there is, and automotive, industrial, medical, and defense customers are falling to the back of the queue."
+
+【說明頁】
+"Fabrication capacity is growing, particularly in Asia, but the limits that matter are upstream: glass, resin, foil, and equipment. The Association assesses that standard materials will stay constrained through at least the first half of 2027, and that meaningful relief is unlikely before mid-2028."

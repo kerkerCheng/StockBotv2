@@ -1,0 +1,95 @@
+SOURCE: Sivers Semiconductors AB (publ), "Interim Report Q3 2026"（27 頁 PDF，MFN／Cision 公告附件）＋同一則公告的新聞稿「Sivers Semiconductors Reports Q3 2026 Results and reaffirms Q4 2026 revenue inflection」
+URL: https://mb.cision.com/Main/11695/4431239/4398076.pdf
+URL_PR: https://mfn.se/cis/a/sivers-semiconductors/sivers-semiconductors-reports-q3-2026-results-and-reaffirms-q4-2026-revenue-inflection-7fbd5a21
+PUBLISHED: 2026-11-30（MFN 18:00 CET；報告簽署 Kista, November 30, 2026, The Board）
+RETRIEVED: 2026-12-01
+STORAGE: repo_excerpt（上市公司公開中期報告有限節錄；PDF 本機 pypdf 抽字後逐字照抄，空白已正規化、抽字造成的斷詞已還原（例：「L iDAR」→「LiDAR」、「Tier -1」→「Tier-1」、「liquid ity」→「liquidity」）、彎引號改直引號；表格只收要用的列）
+NOTE: 發行人自述（L8 弱主張）；中期報告未經查核，但附 EY 的核閱報告（ISRE 2410，2026-11-30 簽，結論無保留；核閱範圍遠小於查核、不表示查核意見——查核報告要等 2026 年度年報，由 EY 簽）。2026-12-01 早上第一版節錄漏了第 8 頁的核閱報告與第 6 頁的兩段股份發行，同日下午補上（L11①：查核用語的精度本身是主張）。全文 27 頁零次出現 Ayar、O-Net、ELS（2026 Q2 季報也是零次）。給 SIVE 敘事（會死嗎、需求、何時）與 thesis sivers v4 §6 複查（pq2 [947]）。
+
+【新聞稿 Financial Highlights 與 Highlights After the Period（節錄）】
+"Of the company's USD 1.6B opportunity pipeline at the end of October 2026, approximately USD 175M (11% of pipeline) has progressed to design-win/ramp-start or production stages supported by USD 16.4M in disclosed first orders, with another USD 345M (21% of pipeline) in evaluation and design-in."
+"* The opportunity pipeline consists of identified customer opportunities with estimated revenue potential over the period 2027-2031. The pipeline is non-binding and subject to timing changes, customer decisions and other uncertainties."
+"NRE revenue recognition timing moved from over-time to point-in-time for most projects. Comparative figures have been restated"
+"Announced a USD 3.4M program with SemiNex to develop next-generation InP light sources for AI data center applications."
+"Production execution: Advanced four customer programs, LiDAR, SemiNex, Tachyon Networks, and ALL.SPACE, supported by a combined USD 16.4M in previously disclosed production orders. Manufacturing activities are underway, with product deliveries scheduled across Q4 2026 and 2027."
+"LiDAR: Received a USD 1.8M production order from a strategic LiDAR customer, with manufacturing underway and deliveries starting Q4 2026."
+"Jabil:Continued progress with Jabil on next-generation 1.6T optical connectivity, with beta builds on track for December 2026 and customer qualification activities expected to begin in Q1 2027."
+"Global distribution and customer engagement: Signed a worldwide distribution agreement with WT Microelectronics. Six potential pluggable module customers are engaged, with three in advanced product evaluation stage."
+
+【p2 第三季與前九月摘要】
+"Revenue amounted to SEK 30.8 m (93.0), equivalent to a decrease of 67% YoY."
+"Adjusted EBITDA totaled SEK -49.5 m (-23.6), equivalent to a decrease by SEK 25.9 m"
+"Cash flow from operating activities was SEK -83.8 m (17.5)"
+"Revenue amounted to SEK 140.3 m (230.3), equivalent to a decrease of 39% YoY"
+"Cash flow from operating activities was SEK -202.9 m (-20.8)"
+
+【p3 CEO's statement】
+"In Q3 2026, Revenue amounted to SEK 30.8m and AEBITDA came in at SEK -49.5m. As indicated before, we continued to reallocate engineering resources from NRE projects to our own products and enabling production ramps for 2027. Additionally, we have changed many of our existing NRE contracts to point in time. Given our conscious resource reallocation, fewer NRE milestones were accepted in the quarter and accordingly NRE revenues contributed less. We expect revenue inflection in Q4 2026, and strong step-up in 2027 product revenues. With SEK 631 m in cash and no debt, our transformation is well funded."
+"With initial orders from our LiDAR customer for first-half of 2027 demand, four opportunities are now lined up for production ramps in 2027."
+"Given market momentum and supply imbalances, our strategic pivot in AI datacenters to service pluggables and NPO opportunities over CPO is bearing fruit. Jabil Beta builds are planned for December, followed by qualification efforts. We expect first production orders towards the end of Q2 2027."
+"Three module makers are already evaluating Sivers' 100 mW InP laser performance at system level, and we have several more in discussions. We expect a couple of these to enter into production H2 2027."
+"Our customer Seminex is also making excellent inroads with their AI datacenter opportunities at Tier-1 pluggable module makers. We are actively supporting them with their first production PO ($3.4M) and anticipating new production wins and associated orders."
+"We have received initial interest from a Hyperscaler, as well as another Tier-1 module maker, to secure significant capacity for Sivers' 100mW lasers from our factories."
+"While our development work for in-cavity lasers on the GlobalFoundries GF Fotonics TM platform continues, joint efforts have begun on identifying the first wave of potential customers interested in this approach for their NPO opportunities."
+"Our expansion plan in Glasgow remains on track, with orders placed for long lead-time tools. We are working diligently to operationalize the factory in 2027 for expanded production starting Q1 2028."
+"We have experienced delays of one to two quarters on the Tier-1 Telecom customer program due to modem vendor delays."
+"Our preparations for a potential U.S. dual listing are progressing according to plan, and we expect to be ready in the first half of 2027, while watching market conditions."
+
+【p5 Revenue and results】
+"Wireless' Revenue decreased by SEK 56.8 m, corresponding to 77 percent, and Photonics' Revenue decreased by SEK 5.4 m, corresponding to 28 percent."
+"Gross profit was SEK -6.3 m (0.4), a decrease of SEK 6.7 m, primarily due to lower revenue while fixed costs remained constant and social security costs on employee stock option plans were higher."
+"Wireless' Revenue decreased by SEK 72.8 m, corresponding to 43 percent, while Photonics' Revenue decreased by SEK 17.3 m, corresponding to 29 percent."
+"Gross profit was SEK -25.4 m (12.6), a decrease of SEK 38 m"
+
+【p5–6 Liquidity and cash flow／Investments／Shares】
+"As at September 30, 2026, the Group's total available cash position was SEK 631.1 m (73.6)."
+"On July 3, 2026, Bootstrap exercised its right to convert the full outstanding principal of the USD 12.0 million convertible loan into 22,847,044 new ordinary shares at the conversion price of SEK 4.77 per share."
+"On August 25, 2026, the Company completed the repayment of its secured term loan from Bootstrap, paying a total amount of USD 5.4 million."
+"The Group maintains several levers to further extend its liquidity runway when needed, including the ability to utilize equity-based financing to support future growth initiatives."
+"The Group's total investments in the period January to September amounted to SEK 29.4 m (39.4) comprising acquisitions of intangible assets including the investments in capitalized development expenses of SEK 23.6 m (38.4) and acquisitions of property, plant and equipment of SEK 5.8 m (1.0)."
+"Sivers Semiconductors' share capital was divided over 356,740,332 (311,333,572) shares with a quotient value of SEK 0.50 as of September 30, 2026."
+"On June 30, 2026, the Company's Board of Directors, pursuant to the authorization granted by the Annual General Meeting on June 15, 2026, approved a directed share issue of 12,280,701 ordinary shares at a subscription price of SEK 57 per share for aggregate gross proceeds of approximately SEK 700 million before transaction costs."
+"The directed share issue closed on July 31, 2026."
+"On August 13, 2026, Bootstrap exercised all 1,659,015 outstanding warrants held by it and subscribed for an equivalent number of ordinary shares at SEK 4.53 per share, providing approximately SEK 7.5 million in proceeds to the Company."
+
+【p8 Review report（核閱報告；THIS IS A TRANSLATION FROM THE SWEDISH ORIGINAL）】
+"We have reviewed the condensed interim report for Sivers Semiconductors AB (publ) per 30 September 2026 and for the nine months period then ended."
+"We conducted our review in accordance with the International Standard on Review Engagements, ISRE 2410 Review of Interim Financial Statements Performed by the Independent Auditor of the Entity."
+"A review is substantially less in scope than an audit conducted in accordance with International Standards on Auditing and other generally accepted auditing standards in Sweden. The procedures performed in a review do not enable us to obtain assurance that we would become aware of all significant matters that might be identified in an audit. Accordingly, we do not express an audit opinion."
+"The annual report for the financial year 2025 was audited by another auditor, who expressed an unmodified opinion on the annual report in an auditor's report dated 13 May 2026."
+"Based on our review, nothing has come to our attention that causes us to believe that the interim report is not prepared, in all material respects, in accordance with IAS 34 and the Swedish Annual Accounts Act regarding the Group, and in accordance with the Swedish Annual Accounts Act regarding the Parent Company."
+"Stockholm, 30 November 2026"
+"Ernst & Young AB"
+
+【p16–17 Note 2 Revenue from customer contracts／Revenue and profit by segment（表格列）】
+客戶合約營收（SEK m；欄＝Jul-Sep 2026 的 Wireless｜Photonics｜Total，再接 Jul-Sep 2025 restated 的同三欄）：
+"Hardware processing sales - 14.2 14.2 - 19.6 19.6"
+"Revenue from NRE contracts 9.8 - 9.8 63.5 - 63.5"
+"Total 16.6 14.2 30.8 73.4 19.6 93.0"
+分部損益 Jul-Sep 2026（SEK m；欄＝Wireless｜Photonics｜Corporate｜Total）：
+"Revenue 16.6 14.2 - 30.8"
+"Cost of sales -20.1 -17.1 0.0 -37.1"
+
+【p15 Note 1 Going concern basis of accounting】
+"As of 31 December 2025, the Group had limited cash resources and net current liabilities, which resulted in the disclosure of a material uncertainty related to going concern in the 2025 annual report."
+"Accordingly, management concludes that no material uncertainty exists that may cast significant doubt on the Group's ability to continue as a going concern."
+"Under these downside scenarios, the Group's liquidity over the twelve-month period following approval of the Q3 interim report would depend on management's ability to defer discretionary capital expenditure and/or secure additional financing."
+
+【p20–24 Note 8 Correction of errors】
+"In 2026, the financial information was first restated in the Q2 2026 interim report, primarily for corrections in revenue recognition on non-recurring engineering (NRE) contracts for foreign currency accounting and the translation of foreign operations. Following further analysis during Q3 2026, the Group identified additional errors to be corrected. The financial year 2025 financial information have therefore been restated again in this report and replaces those presented in the Q2 2026 interim report."
+"The corrections are material and are accounted for as prior-period errors in accordance with IAS 8 Accounting Policies, Changes in Accounting Estimates and Errors, retrospectively through the restatement of the affected financial statement line items."
+2025 年損益表（SEK m；欄＝2025 (Restated in Q2 2026)｜Adjustment｜2025 (Restated)）：
+"Revenue (a), (b) 302.8 -32.6 270.3"
+"Gross profit 17.5 -0.6 16.9"
+"Net profit/loss for the year -226.7 -17.4 -244.1"
+"(a) In the Wireless segment, the Group reassessed the application of the criteria in IFRS 15 for recognising revenue over time on certain non-recurring engineering (NRE) contracts, which had previously been recognised over time. Based on the contractual terms, management concluded that these contracts do not meet the requirements for over-time recognition."
+"The correction decreased Revenue by SEK 27.1 million and Cost of sales by SEK 16.2 million for the year ended 31 December 2025."
+"(b) In the Photonics segment, the Group reassessed its arrangements for epitaxy and mask procurement services provided to a customer and concluded that the Group acts as an agent and not as a principal."
+"In addition, the Grant funding of SEK 3.1M was incorrectly recognized as net sales and the related development costs were expensed in cost of sales."
+"(h) The Group reassessed that there was an error in measurement of expected credit losses on contract assets and concluded that the loss allowance had been understated. The correction decreased Contract assets by SEK 10.9 million and increased Selling, administrative and other expenses by SEK 10.9 million."
+2025-09-30 資產負債表（SEK m；欄＝Reported｜Adjustment｜Restated）：
+"Total equity 1,139.8 -120.4 1,019.4"
+"The corrections described above (a)–(h) also affected the results reported in the Q1 and Q2 2026 interim reports, as the same errors continued to affect the 2026 periods."
+2026 期中重編（SEK m；欄＝Q1 Reported｜Adjustment｜Q1 restated｜Q2 Reported｜Adjustment｜Q2 restated｜H1 Reported｜Adjustment｜H1 restated）：
+"Revenue 61.9 -6.4 55.5 53.8 0.2 54.0 115.6 -6.1 109.5"
+"Operating profit/loss -41.5 -16.7 -58.2 -116.9 -11.4 -128.3 -158.4 -28.1 -186.5"

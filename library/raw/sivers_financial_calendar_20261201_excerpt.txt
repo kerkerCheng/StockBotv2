@@ -1,0 +1,17 @@
+SOURCE: Sivers Semiconductors 官網 Investors → Financial Calendar（「Publication dates for Interim Reports, General Meetings and Annual Reports.」）
+URL: https://www.sivers-semiconductors.com/investors/financial-calendar/
+RETRIEVED: 2026-12-01
+STORAGE: repo_excerpt（公司官網頁面有限逐字節錄；HTML 去標籤後照抄，同一筆的日期與名稱是頁面上相鄰的兩行）
+NOTE: 發行人自己的日曆（會改：第三季報告原訂 2026-11-26，2026-11-20 公告改到 11-30）。第四季報告是期中報告、不附查核報告；2026 年度年報（查核報告）去年是 5-13 發布（2025 年報那一筆）。給 SIVE.ST 敘事何時格與深挖清單（最新一份定期報告）。
+
+"February 25, 2027"
+"Q4 2026 Interim Report"
+
+"November 30, 2026"
+"Q3 2026 Interim Report"
+
+"May 13, 2026"
+"Annual Report 2025 Published"
+
+"February 26, 2026"
+"Q4 2025 Interim Report Published"

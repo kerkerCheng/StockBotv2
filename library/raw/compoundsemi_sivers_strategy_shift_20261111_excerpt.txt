@@ -1,0 +1,19 @@
+SOURCE: Compound Semiconductor（CS Magazine）專題「Sivers: Strategy shifts to target AI data centres」（BY RICHARD STEVENSON, EDITOR, CS MAGAZINE）
+URL: https://compoundsemiconductor.net/article/125842/Sivers_Strategy_shifts_to_target_AI_data_centres
+PUBLISHED: 2026-11-11（頁面日期 Wednesday 11th November 2026）
+RETRIEVED: 2026-12-01
+STORAGE: repo_excerpt（業界雜誌專題有限逐字節錄；HTML 去標籤、空白攤平後照抄）
+NOTE: 第三方媒體，但內容是 Sivers 自己的說法（COO Neeraj Chopra、光子事業 MD Alex McCann）——L8 弱主張。基板那一段是記者轉述、不在引號裡；基板供應商沒有具名。給：InP 基板層（mat:inp_substrate）讀圖下次重讀時當一筆「買方（Sivers 自己）說基板供應商很少、受出口管制、已對中國內外的基板大廠下量的承諾」；SIVE 敘事的產能（Glasgow 2027 年底前年產 1 億顆 CW DFB）。線索：x:carrioresearch（lead_dcc0e5dff01c5eef283194063a82d900，前次 partial：當時沒有全文）。
+
+【擴產】
+"Already underway, the expansion programme should be over before the end of next year, by which time the facility should be capable of producing 100 million continuous-wave distributed feedback (DFB) InP lasers per annum."
+
+【供應鏈】
+"“For the last year we have fortified our supply chain resilience with new partners, both internally and externally,” says Chopra."
+"To enhance Sivers’ resilience, it is working with suppliers of InP substrates and epiwafers."
+"For the former, there are very, very few suppliers, and supply chains are hampered by export controls. To navigate these choppy waters, Sivers is working with the leading InP substrate manufacturers inside and outside China, and making commitments for volumes. Some substrates are shipped to Sivers’ epiwafer suppliers, and a smaller proportion are employed for in-house production of epiwafers."
+
+【產品路線】
+"The company’s flagship DFB lasers have output powers of 70 mW and 100 mW."
+"According to Alex McCann, Managing Director of the Photonics business at Sivers Semiconductors, customers are keen to move to 200 mW lasers, and then on to 400 mW. “Customers are asking for those types of roadmaps.”"
+"“But if I provide an array with eight lasers, they only have to align the two outside ones, and they get six for free. So, there's a big push for laser arrays, which we also produce.”"
