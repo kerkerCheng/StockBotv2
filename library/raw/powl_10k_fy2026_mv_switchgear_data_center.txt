@@ -1,0 +1,98 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/80420/000008042026000143/powl-20260930.htm
+
+Excerpt:
+[EXCERPT — 有限逐字引文] Powell Industries, Inc. Form 10-K（fiscal year ended 2026-09-30；EDGAR 申報日 2026-11-17，accession 0000080420-26-000143）：中壓開關設備與 PCR、資料中心案、競爭、零件供應、產能、訂單與預收
+PUBLISHED: 2026-11-17（EDGAR 申報日）
+RETRIEVED: 2026-12-02（本機直接抓 www.sec.gov/Archives 被擋；改由 WebFetch 分段讀原文，每段是不超過約 125 字元的逐字片段。
+  下列 34 段引文（表格列除外）另以 EDGAR 全文搜尋 efts.sec.gov 限定 CIK 0000080420、10-K、申報日 2026-11-17 逐段當片語查詢，
+  共 36 個片語全部命中 accession 0000080420-26-000143（efts 會略過 ® 與彎撇號：含「(PCRs®)」的兩段拆成前後兩個片語、
+  含「Powell’s」的一段去掉這個字查；® 與撇號字形照 WebFetch 片段，未獨立核對）。
+  合併資產負債表的合約負債兩個數另以 data.sec.gov XBRL companyconcept us-gaap/ContractWithCustomerLiabilityCurrent 核對：
+  2026-09-30 為 578,717,000、2025-09-30 為 297,949,000 美元，同一 accession。）
+NOTE: 發行人文件是自述（L8）。原文沒有單獨列資料中心占營收或在手訂單的比例；資料中心客戶買的是開關設備單品還是整間預製電力機房，原文沒寫；
+  真空滅弧室（vacuum interrupter）、保護電驛、比流器／比壓器原文都沒有點名。收入表「Commercial and other industrial」那一列的百分比沒有逐字核對到，不收。
+  2026-12-02 research-drain 用（[1001] decompose R1 lead_15f33d0f：資料中心中壓開關設備層的供給側）。
+
+【全文——公司名稱（EDGAR 全文搜尋逐字命中同一 accession；EDGAR 申報人名稱 POWELL INDUSTRIES INC、Nasdaq 代號 POWL）】
+"Powell Industries, Inc."
+
+【Item 1 Business——Competition】
+"Our principal competitors include ABB, Eaton, Schneider Electric, and Siemens Industries, Inc."
+
+【Item 1 Business——Competition】
+"We compete with a small number of multinational competitors that sell to a broad industrial and geographic market"
+
+【Item 1 Business——Competition（競爭基礎）】
+"Ultimately, our competitive position is dependent upon our ability to provide quality custom-engineered products,"
+
+【Item 1 Business——產品（電壓範圍）】
+"These products are designed for application voltages ranging from 480 volts to 38,000 volts."
+
+【Item 1 Business——產品列表】
+"integrated power control room substations (PCRs®), custom-engineered modules, electrical houses (E-Houses),"
+"traditional and arc-resistant distribution switchgear and control gear,"
+"medium-voltage circuit breakers"
+
+【Item 1 Business——Research and Development】
+"Powell’s expertise in vacuum circuit breaker engineering is internationally recognized"
+
+【Item 7 MD&A——Revenue Recognition（單品與機房的關係）】
+"These enclosures are referred to as power control room substations (PCRs®), custom-engineered modules"
+"These products may be sold separately as an engineered solution"
+"but are typically integrated into custom-built enclosures that we also build."
+
+【Item 1 Business——銷售對象】
+"Products and services are principally sold directly to the end user"
+
+【Item 1 Business——Markets（商業與其他工業市場）】
+"Demand in this market continues to be supported by investments in data center infrastructure,"
+"cloud computing and artificial intelligence, as well as ongoing activity across a broad range of other industrial end markets."
+
+【Item 7 MD&A——Market Overview：Commercial and other industrial】
+"primarily driven by the rapid expansion of data centers to meet increasing demand for cloud computing"
+
+【Item 7 MD&A——Market Overview：FY2026 資料中心案金額】
+"During Fiscal 2026, we were awarded over $900 million in data center infrastructure projects,"
+"including a mega order valued at greater than $400 million secured during the third fiscal quarter"
+"and three additional mega orders secured in Fiscal 2026, each exceeding $75 million in contract value."
+
+【Item 7 MD&A——Backlog（市場別）】
+"As of September 30, 2026, the commercial and other industrial market represented 35% of total backlog,"
+
+【Item 1A Risk Factors——資料中心比重上升的風險】
+"The increasing significance of data center projects to our business could have a material adverse impact thereon."
+"as such projects will likely require less custom engineered-to-order equipment and systems than other end markets;"
+
+【Item 1A Risk Factors——Cyclicality】
+"While increased exposure to the data center end market has reduced the cyclicality of our business,"
+
+【Item 1 Business——客戶集中度】
+"In both Fiscal 2026 and Fiscal 2025, no single customer accounted for more than 10% of our consolidated revenues."
+
+【Item 7 MD&A——Bookings 與 Backlog】
+"Bookings, net of cancellations and scope reductions, increased 124% to $2.6 billion in Fiscal 2026,"
+"Order backlog at September 30, 2026 totaled $2.7 billion, representing a 96% increase"
+
+【Consolidated Balance Sheets（千美元；欄＝2026-09-30｜2025-09-30；表格儲存格依欄序併成一行，數字已以 XBRL 核對）】
+"Contract liabilities 578,717 297,949"
+
+【Note B——Contract Balances（合約負債定義）】
+"Contract liabilities typically represent advance payments from contractual billing milestones"
+"and billings in excess of revenue recognized."
+
+【Item 1 Business——Raw Materials（零件供應）】
+"Many of our products require raw materials and components supplied by a limited number of suppliers,"
+
+【Item 1A Risk Factors——Supplier concentration】
+"We rely on a limited number of suppliers for certain of our components and raw materials and, in some instances, a single supplier."
+"Switching suppliers can be costly and disruptive to business operations."
+
+【Item 7 MD&A——Market Overview（零件延遲）】
+"ongoing supply chain delays for specific engineered components remained a persistent challenge for us."
+
+【Item 1 Business——Recent Developments：Jacintoport 擴產】
+"The investment adds an incremental 335,000 square feet of productive capacity for power control room laydown area,"
+
+【Item 1 Business——Other Expansion Projects：Houston 新廠】
+"our Board of Directors recently authorized the lease of a new manufacturing facility"
+"comprising approximately 275,000 square feet in the Houston area."

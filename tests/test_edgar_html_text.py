@@ -54,3 +54,20 @@ def test_refetching_a_different_text_never_overwrites_an_existing_raw(tmp_path: 
     # 內容相同就照常寫（冪等）
     monkeypatch.setattr(edgar, "fetch_filing_text", lambda *_a: "old text that quotes in the graph point to")
     assert "kept_existing_raw" not in edgar.fetch_ticker("MRVL", ["10-Q"], 1, tmp_path)[0]
+
+
+def test_two_same_day_filings_of_one_form_get_their_own_doc_ids(tmp_path: Path, monkeypatch) -> None:
+    """2026-12-02：AXTI 同日兩份 8-K（24882 章程修正、24883 Lumentum）共用 axti_8_k_20260729——抽取指 24883、raw 是 24882。"""
+    filings = [{"cik": "0001051627", "accession": acc, "primary_doc": doc, "form_type": "8-K",
+                "filed_date": "2026-07-29", "company_name": "AXT INC"}
+               for acc, doc in (("000143774926024882", "bylaws.htm"), ("000143774926024883", "lumentum.htm"))]
+    monkeypatch.setattr(edgar, "get_cik", lambda _t: "0001051627")
+    monkeypatch.setattr(edgar, "get_filings", lambda *_a, **_k: filings)
+    monkeypatch.setattr(edgar, "fetch_filing_text", lambda _c, _a, doc: f"text of {doc}")
+    results = edgar.fetch_ticker("AXTI", ["8-K"], 2, tmp_path)
+    assert [r["doc_id"] for r in results] == ["axti_8_k_20260729", "axti_8_k_20260729_024883"]
+    assert (tmp_path / "axti_8_k_20260729.txt").read_text(encoding="utf-8") == "text of bylaws.htm"
+    assert (tmp_path / "axti_8_k_20260729_024883.txt").read_text(encoding="utf-8") == "text of lumentum.htm"
+    # 重抓同一份（同 accession）沿用原 doc_id，不再加尾碼
+    assert [r["doc_id"] for r in edgar.fetch_ticker("AXTI", ["8-K"], 2, tmp_path)] == [
+        "axti_8_k_20260729", "axti_8_k_20260729_024883"]

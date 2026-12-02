@@ -1,0 +1,16 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/4904/000000490426000011/a4q20258kpressreleaseex991.htm
+
+Excerpt:
+[EXCERPT — 有限逐字引文] American Electric Power 2025 年第四季業績新聞稿（Form 8-K 附件 99.1；accession 0000004904-26-000011）
+PUBLISHED: 2026-02-12（申報日）
+RETRIEVED: 2026-12-02（抓頁子代理讀；每句另以 EDGAR 全文搜尋限定這份 accession 逐字核過）
+NOTE: 買方（AEP）一手；全文只有這一處提到 Bloom／fuel cell（「Generational Load Growth Drives Investment」段）。整句是：AEP was proactive in securing Bloom Energy fuel cells, which has positioned … Wyoming, backed by $2.65 billion in fuel cell purchase commitments（逗號與金額照抓頁子代理的轉錄，全文搜尋核的是下面三段）。2026-12-02 research-drain 用（lead_8b3fc8fb）。
+
+【買方自己說】
+"AEP was proactive in securing Bloom Energy fuel cells"
+
+【同一句】
+"which has positioned the company very well to pursue early development of a generation facility project in Wyoming"
+
+【同一句的尾巴（前面是 $2.65 billion）】
+"in fuel cell purchase commitments"

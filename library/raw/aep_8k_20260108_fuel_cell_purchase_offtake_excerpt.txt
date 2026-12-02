@@ -1,0 +1,31 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/4904/000000490426000003/aep-20260104.htm
+
+Excerpt:
+[EXCERPT — 有限逐字引文] American Electric Power Form 8-K（Item 8.01；事件日 2026-01-04；accession 0000004904-26-000003）
+PUBLISHED: 2026-01-08（申報日）
+RETRIEVED: 2026-12-02（抓頁子代理讀；每句另以 EDGAR 全文搜尋限定這份 accession 逐字核過）
+NOTE: 買方（AEP）一手。這份 8-K 全文沒有「Bloom」一字（供應商沒具名；2026-02-12 業績新聞稿才寫 Bloom Energy fuel cells，見 library/raw/aep_q4_2025_pr_20260212_bloom_fuel_cells_excerpt.txt）；買電的一方只寫「a high investment grade third party customer」，沒具名（媒體 10 月報導是 Google，二手）；這一次的 MW、交期沒寫。2026-12-02 research-drain 用（lead_8b3fc8fb）。
+
+【2024 年 11 月的第一張單】
+"a subsidiary of AEP executed a purchase agreement to acquire 100 MWs of solid oxide fuel cells"
+
+【同一張單的選擇權】
+"with an option to purchase an additional 900 MWs"
+
+【2026-01-04：無條件採購】
+"an unconditional purchase agreement to acquire a substantial portion of its option for solid oxide fuel cells"
+
+【用途與金額（金額寫 approximately $2.65 billion）】
+"for the development and construction of a fuel cell generation facility for approximately"
+
+【購電】
+"a 20 year offtake arrangement with a high investment grade third party customer for 100% of the output"
+
+【地點】
+"of the fuel cell generation facility expected to be located near Cheyenne, Wyoming"
+
+【條件】
+"The offtake arrangement is subject to certain conditions which AEP expects to be satisfied by second quarter 2026"
+
+【條件沒成就時】
+"AEP will be financially compensated for all capital and costs incurred"

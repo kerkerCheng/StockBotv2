@@ -1,0 +1,27 @@
+SOURCE: Applied Optoelectronics, Inc.（AAOI）2026 年第三季財報法說會逐字稿——tradingkey.com 第三方轉錄（非發行人文件）
+URL: https://www.tradingkey.com/news/transcripts/262288674-
+PUBLISHED: 2026-11-05（法說日，美東時間）
+RETRIEVED: 2026-12-02（通用 UA；HTML 抽字、空白攤平後逐字照抄）
+STORAGE: repo_excerpt（只取講者原話；頁首的 AI 摘要不取；段名為摘錄者所加）
+NOTE: 第三方轉錄（tier 2）——講者照轉錄稿，執行長在轉錄稿被標成「Chih-Hsiang Lin」（即 Thompson Lin 林正軒）；每段的講者以抓下的全文往前找最近的講者標籤核過。同一份逐字稿的長約、DSP、基板段落已在 aaoi_q3_2026_call_transcript_tradingkey_excerpt.txt（2026-11-07 抓）。這份補擴廠：延的是第二期（Phase II）、晚幾個月，原因是取得電力與其他工程問題——講者沒說第二期在哪裡（新聞稿寫「2027 capacity expansion plan in the US」；頁首 AI 摘要寫「Phase II Sugar Land」，不取），第一期在 Sugar Land 新廠、12 月開始營運；2026 年底的產能目標由每月 65 萬個下修到 50 萬個以上，2027 年底由 93 萬個上修到 100 萬個以上；台灣的擴產兩位講者都說是第四季放量的助力，沒說延誤。用途：AAOI 敘事何時格的更正（2026-12-02 量測抽樣①），一手見 aaoi_8k_20261105_ex991_capacity_delay_q4_outlook_excerpt.txt。
+
+[執行長 Thompson Lin（轉錄稿標 Chih-Hsiang Lin），準備稿：第四季放量靠台灣擴產與雷射產能]
+We continue to anticipate a significant revenue ramp in Q4 and for the next several quarters as we continue to see the benefit of our expansion in Taiwan as well as expansion in our laser manufacturing capacity in Sugar Land.
+
+[執行長 Thompson Lin（轉錄稿標 Chih-Hsiang Lin），準備稿：第一期在 Sugar Land 新廠、第二期延後幾個月]
+Our Phase I expansion is set to begin operation in December at our new facility in Sugar Land. However, our Phase II capacity expansion plan is now expected to be delayed by several months due to anticipated longer-than-expected time to obtain necessary electrical power, among other construction-related issues.
+
+[執行長 Thompson Lin（轉錄稿標 Chih-Hsiang Lin），準備稿：同一段]
+While we are disappointed by the anticipated Phase II construction delay, demand fundamentals remains strong, and we remain committed to grow our revenue and profitability, albeit on a slightly delayed schedule.
+
+[財務長 Stefan Murry，準備稿：2026 年底產能目標下修]
+By the end of this year, we now expect to be capable of producing more than 500,000 units of 800G and 1.6 terabit products per month compared with our previous expectation of 650,000 units per month due to the construction delays, which I will discuss in a moment.
+
+[財務長 Stefan Murry，準備稿：2027 年底產能目標上修]
+By the end of 2027, we now expect to be capable of producing more than 1 million units of 800G and 1.6 terabit products per month, up from our previous expectation of 930,000 units per month, reflecting additional demand from our customers.
+
+[財務長 Stefan Murry，準備稿：第二期延後與月營收目標]
+As Thompson mentioned, we now anticipate that Phase II will be delayed by several months, and we believe our goal of a monthly revenue run rate of $471 million is achievable towards the end of 2027.
+
+[財務長 Stefan Murry，準備稿：第四季放量靠台灣擴產與美國第一期]
+In the meantime, we expect a significant revenue ramp in Q4 and over the next several quarters as we benefit from our expansion in Taiwan and our Phase I U.S. expansion.

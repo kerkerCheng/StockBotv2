@@ -1,0 +1,34 @@
+Source URL: https://www.aboutamazon.com/news/aws/aws-trainium3sr-ai-inference-chip
+
+Excerpt:
+[EXCERPT — 有限逐字引文] Amazon 官方新聞頁〈Amazon unveils Trainium3SR, a faster AI inference chip, plus new Trainium, Graviton, and Nitro advancements〉（aboutamazon.com，AWS re:Invent 2026）
+PUBLISHED: 2026-12-01（頁面 <time dateTime="2026-12-01T17:45:06.665Z">）
+RETRIEVED: 2026-12-02（官網 HTML 本機去標籤、空白正規化；每段整段照抄）
+NOTE: 買方（HBM 與晶片的使用者 Amazon）自己的發表。SRAM 晶片誰設計、誰代工、用什麼記憶體容量都沒寫；Trainium4 的規格是相對 Trainium3 的倍數。營收年化、OpenAI 2 GW 承諾是時變數字（L4，不入圖）。2026-12-02 research-drain 用（lead_1086b484：re:Invent 總覽頁）。
+
+【自研晶片營收】
+"Amazon has been designing its own chips for more than a decade, and that work has become one of the fastest-growing parts of its business. Its custom-silicon portfolio, spanning Trainium for AI, Graviton for general-purpose computing, and Nitro for security and networking, exceeded a $25 billion annual revenue run rate in the second quarter of 2026 and has continued growing at triple-digit percentages year over year in the third quarter."
+
+【Trainium3SR 是什麼】
+"Today, Amazon is advancing every one of those chip families at once. It is introducing Trainium3SR, a new system that pairs Trainium3 with a new SRAM-based chip to make AI inference faster and more power efficient. It is launching six new Graviton5 instances and Nitro v7, bringing better price-performance to the everyday workloads that run on the cloud. Amazon also shared that Trainium4, announced last year, is already exceeding its performance goals ahead of a 2027 launch (more on this below)."
+
+【decode 的瓶頸（HBM 與 SRAM）】
+"Decode is different: for every new token that’s generated, the chip has to read all of the model’s weights from memory, so its speed depends on how fast you can move data. That data movement is the bottleneck. High-end AI chips use high-bandwidth memory (HBM) to move data quickly, but even the fastest HBM limits how fast a model can generate tokens. On-chip memory, called static random-access memory ( SRAM), largely removes that bottleneck."
+
+【為什麼做 Trainium3SR】
+"That’s why we built Trainium3SR: a new system with a specialized SRAM-based chip that works alongside Trainium3. Trainium3 handles prefill, and the new chip takes over the decode step, speeding up token generation significantly. It all runs on one fully integrated inference stack: two chips, one high-speed scale-out network, and one software development kit (SDK) tying it all together. Because the whole stack is integrated, Amazon can optimize inference in entirely new ways."
+
+【供貨狀態】
+"Trainium3SR is available today in limited preview, with more capacity to be added over the next few months. Over time, Amazon will optimize more models in Amazon Bedrock to run on Trainium3SR, including models from its partners."
+
+【Trainium4 規格目標】
+"While Trainium3SR speeds up inference today, Trainium4 is designed to push both training and inference performance further. When Amazon announced Trainium4 in December 2025 , it set a goal of at least 6x the compute and 4x the memory bandwidth of Trainium3. Trainium4 is now on track for 10x the compute, 5x the memory bandwidth, and 2x the memory capacity of Trainium3."
+
+【Trainium4 時程】
+"Trainium4 will be available in the second half of 2027."
+
+【客戶與承諾】
+"Trainium powers the majority of traffic on Amazon Bedrock, and nearly 80% of Fortune 100 companies already use Trainium through Bedrock. The world's leading AI labs are building on it too: Anthropic's Claude models run on more than 1 million Trainium2 chips , and OpenAI has committed to 2 gigawatts of Trainium capacity starting in 2027."
+
+【規模】
+"Amazon builds the whole system: the chip is designed alongside the data centers, networking, and software it runs in. Amazon is delivering that system at a scale few can match, manufacturing more than 50,000 server racks a week and installing an AI chip about every 14 seconds. That foundation will carry Amazon’s chips into the next generation of AI."

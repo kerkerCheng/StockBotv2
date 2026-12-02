@@ -1,0 +1,34 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/1664703/000162828026066931/be-20260930.htm
+
+Excerpt:
+[EXCERPT — 有限逐字引文] Bloom Energy Form 10-Q（2026 年第三季；accession 0001628280-26-066931）——只收片段
+PUBLISHED: 2026-10-22（申報日）
+RETRIEVED: 2026-12-02（抓頁子代理讀；每句另以 EDGAR 全文搜尋限定這份 accession 逐字核過）
+NOTE: ⚠ 只有片段、不是整句：抓頁子代理只讀到這份 10-Q 前約 4 萬字的原文（到資產負債表之後），後半段是工具摘要。下面每個字串都用 EDGAR 全文搜尋限定這份 accession 逐字命中，但它們在原文裡怎麼連成句子沒讀到——「2026-05-01 以無現金方式行使 Oracle 認股權證、發 1,905,433 股、另 248,798 股」是工具摘要的讀法，不是原文。資產負債表那一行是前半段原文（子代理轉錄）：Customer consideration asset 2026-09-30 流動 90,967、非流動 215,533（千美元），2025-12-31 為零。2026-12-02 research-drain 用（lead_8b3fc8fb）。
+
+【片段】
+"exercise of the Warrant"
+
+【片段】
+"cashless exercise"
+
+【片段】
+"May 1, 2026"
+
+【片段】
+"1,905,433 shares"
+
+【片段】
+"248,798 shares"
+
+【片段】
+"Customer consideration asset"
+
+【片段】
+"upfront share-based consideration"
+
+【片段】
+"Brookfield-affiliated"
+
+【片段】
+"financing framework"

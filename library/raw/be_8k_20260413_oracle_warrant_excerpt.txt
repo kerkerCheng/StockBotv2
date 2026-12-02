@@ -1,0 +1,31 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/1664703/000162828026024896/be-20260413.htm
+
+Excerpt:
+[EXCERPT — 有限逐字引文] Bloom Energy Corporation Form 8-K（Date of report: April 13, 2026；Items 1.01、3.02、9.01；accession 0001628280-26-024896；附件 4.1：Warrant to Purchase Shares of Class A Common Stock, dated April 9, 2026, between Bloom Energy Corporation and Oracle Corporation）
+PUBLISHED: 2026-04-13（申報日）
+RETRIEVED: 2026-12-02（抓頁子代理讀原頁；每句另以 EDGAR 全文搜尋限定這份 accession 逐字核過）
+NOTE: 供應商（Bloom）發給最大具名買方（Oracle）的認股權證——頁面沒有與採購量、部署量或里程碑掛鉤的條件（寫的是已全部歸屬、隨時可行使），沒有 MW／GW、期間或金額，沒有 exclusive、preferred。只收短句，不是整段。2026-12-02 research-drain 用（lead_8b3fc8fb：SOFC 現場發電層買方與議價力）。
+
+【合作（Item 1.01）】
+"to provide on-site solid state power for AI data centers"
+
+【先前的 8-K（2025-10-30）寫的條件】
+"subject to the negotiation of a warrant mutually acceptable"
+
+【發行】
+"On April 9, 2026, the Company issued the Warrant to Oracle"
+
+【股數】
+"to purchase up to an aggregate of 3,531,073 shares"
+
+【履約價】
+"an exercise price of $113.28 per share"
+
+【履約價的來源】
+"the closing price of the Class A Common Stock on the New York Stock Exchange on October 28, 2025"
+
+【歸屬】
+"The Warrant is fully vested and immediately exercisable"
+
+【到期】
+"at any time until 5:00 p.m. (Eastern time) on October 9, 2026"

@@ -1,0 +1,25 @@
+Source URL: https://www.ibiden.com/ir/items/en_QA_FY2026Q2.pdf
+
+Excerpt:
+[EXCERPT — 有限逐字引文] IBIDEN CO., LTD.（4062）Key Q&A: Financial Presentation for the 2nd Quarter Year Ended March 31, 2027（2026-10-30 10:00–11:00 JST，webcast；公司 IR 網站英文版問答摘要）
+PUBLISHED: 2026-10-30（問答摘要首頁日期 Oct 30, 2026）
+RETRIEVED: 2026-12-02（PDF 本機抽字；英文換行處以一個空白接起、去掉頁碼標記與行尾空白；其餘逐字）
+NOTE: 載板廠（玻纖布、極薄銅箔的買方；NVIDIA、Intel 的載板供應商）自己的問答摘要，公司整理、不是逐字稿。EMIB 是 Intel 的封裝技術；問答只寫「our customer」，沒有點名客戶。2026-12-02 research-drain 用（lead_e05eaab9：X 帖轉述台媒「Ibiden 把部分產能轉去做 Intel EMIB、NVIDIA 把部分 Rubin 載板單轉給欣興、景碩」）。
+
+【提問者 1：蒲郡（Gama）約 1,500 億日圓追加投資的時程】
+"[Q] Regarding the approximately JPY 150 billion additional investment in the Gama Plant announced this time, could you please tell us about the timing of the ramp-up and its contribution to sales and operating profit margins? [A] The ramp-up is scheduled for the second half of FY2029, and we expect the investment to contribute to our performance from FY2030 onward. The additional investment is not included in our FY2030 targets of JPY 1 trillion in sales and JPY 300 billion in operating profit, so there is potential upside to these targets. As for the operating profit margin, we expect it to exceed 30%, as with our other products."
+
+【提問者 1：為什麼投 EMIB 而不是 EMIB-T】
+"[Q] Why did you decide to invest in capacity expansion for EMIB rather than EMIB-T this time? Could you please explain the background behind this decision? Was it affected by any delay in EMIB-T demand or the competitive landscape? Also, could you please provide your forecast for EMIB-T demand going forward? [A] We make capital investment decisions based on customer requirements. Demand for both EMIB and EMIB-T is very strong. In particular, EMIB is currently a product in which our customer has a significant competitive advantage, and therefore this investment is for EMIB."
+
+【提問者 2：競爭環境與市占】
+"[Q] As competitors move to expand capacity and acquire new plants, have you seen any changes in the competitive environment? Also, regarding the launch of EMIB-T in the second half of next fiscal year, has your forecast for your market share or competitive position changed, or do you believe you can maintain a high market share? [A] In the high-end-AI-related market, there will be a change in the competitive landscape with the addition of a Korean manufacturer, bringing the total number of suppliers to three. However, even the combined capacity of our competitors will not be sufficient to meet overall demand, so we do not expect any change in our position. For CPUs as well, competitors are expanding capacity, including through acquisitions of existing plants from other companies. However, the combined capacity of all suppliers is still insufficient to meet demand. Therefore, we expect the capacity that has been built to be fully utilized, and do not anticipate any significant change in our market share or competitive position."
+
+【提問者 3：新廠房的前置時間】
+"[Q] Regarding investments in new buildings at the Gama Plant and Ono Plant, how do you view the lead time required? [A] We believe it takes at least four years from the investment decision."
+
+【提問者 3：EMIB-T 的技術難點與量產時程】
+"[Q] Regarding EMIB-T, what is the most technically challenging aspect? Also, has there been any significant change to the schedule for the start of mass production in the second half of next fiscal year? [A] The most technically challenging aspect of EMIB-T is establishing the electrical connection underneath the bridge chip, which we believe is a common challenge for all manufacturers. There has been no significant change to our ramp-up plan or mass-production schedule, and we expect to proceed as planned."
+
+【提問者 5：供給短缺到 2030 年前後】
+"[Q] You have indicated that the supply shortage is expected to persist until around 2030. From a customer's perspective, however, it would be difficult to accept a prolonged supply shortage. If the supply-demand gap is not closed, what changes do you expect to occur, and where? Also, how do you intend to respond to such changes? [A] Based on customer demand information and other factors, including the additional capacity required as products evolve, there is a significant shortage of capacity. Under such circumstances, a shift to alternative technologies would normally be considered a risk. However, we believe there is currently no technology that can replace leading-edge IC package substrates. As a result, we believe demand will ultimately have to be constrained."

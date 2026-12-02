@@ -3619,6 +3619,51 @@
         "昆山竞名机械有限公司",
         "昆山竞名"
       ]
+    },
+    {
+      "company_id": "co:grand_process",
+      "research_ticker": "3131.TWO",
+      "market_currency": "TWD",
+      "execution_currency": "TWD",
+      "execution_venue": "TPEX",
+      "display_name": "弘塑科技股份有限公司",
+      "_display_name_source": "MOPS 114 年度年報封面逐字「弘塑科技股份有限公司 Grand Process Technology Corporation」；股票代碼 3131（櫃買）",
+      "_note": "隨先進封裝濕製程設備入圖包 staged（2026-12-02，drop 即回退；入圖包見 gptc_advanced_packaging_wet_process_2026_12_02_action.json）：CoWoS／SoIC 等先進封裝的清洗、蝕刻、去光阻濕製程設備與化學品；系統口徑邊緣（市值約 14.1 億美元、分析師 10 家，2026-12-02 alpha edge）。別名：弘塑＝MOPS 公司簡稱；GPTC＝lead_922410a0（dnystedt 2026-12-01）寫法「Grand Process Technology (GPTC)」",
+      "name_aliases": [
+        "弘塑",
+        "弘塑科技",
+        "Grand Process Technology",
+        "GPTC"
+      ]
+    },
+    {
+      "company_id": "co:powell_industries",
+      "research_ticker": "POWL",
+      "market_currency": "USD",
+      "execution_currency": "USD",
+      "execution_venue": "NASDAQ",
+      "display_name": "Powell Industries, Inc.",
+      "_display_name_source": "SEC 10-K 2026-11-17（accession 0000080420-26-000143）內文「Powell Industries, Inc.」（EDGAR 全文搜尋逐字命中）；EDGAR 申報人名稱 POWELL INDUSTRIES INC、data.sec.gov submissions 交易所 Nasdaq、代號 POWL",
+      "_note": "隨配電開關設備層入圖包 staged（2026-12-02，drop 即回退；入圖包見 powl_distribution_switchgear_2026_12_02_action.json）：480 V–38 kV 配電開關設備與控制設備、中壓真空斷路器、PCR／E-House；FY2026 資料中心案逾 9 億美元；系統口徑邊緣（市值約 66.5 億美元、分析師 4 家，2026-12-02 alpha edge）。不放單詞「Powell」（Fed 主席、META 高管 Dina Powell 等人名會誤認）",
+      "name_aliases": [
+        "Powell Industries"
+      ]
+    },
+    {
+      "company_id": "co:quanta_computer",
+      "research_ticker": "2382.TW",
+      "market_currency": "TWD",
+      "execution_currency": "TWD",
+      "execution_venue": "TWSE",
+      "display_name": "廣達電腦股份有限公司",
+      "_display_name_source": "MOPS 公司基本資料（新版 API t05st03，2026-12-02）companyName「廣達電腦股份有限公司」、companyEnglishName「QUANTA COMPUTER INC.」、companyAbbreviation「廣達」、marketName「上市公司」",
+      "_note": "隨 SOFC 現場發電買方入圖包 staged（2026-12-02，drop 即回退；入圖包見 quanta_bloom_fuel_cell_microgrid_2026_12_02_action.json）：伺服器代工廠；子公司 QMN（Quanta Manufacturing Nashville LLC）2026-11-25 向 Bloom Energy 取得兩組燃料電池微電網（約 3.67 億美元）。系統口徑非邊緣（市值約 340 億美元、分析師 20 家，2026-12-02 alpha edge）——只當買方實體，不進倍率母體。不放單詞「Quanta」（美國電力工程商 Quanta Services 會誤認）、不放「QCI」（Quantum Computing Inc. 會誤認）",
+      "name_aliases": [
+        "廣達",
+        "廣達電腦",
+        "Quanta Computer",
+        "Quanta Manufacturing Nashville"
+      ]
     }
   ]
 }

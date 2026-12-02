@@ -1,0 +1,37 @@
+Source URL: https://www.aehr.com/2026/12/aehr-test-systems-receives-first-fox-xp-production-wafer-level-burn-in-order-from-openlight-photonics/
+
+Excerpt:
+[EXCERPT — 有限逐字引文] Aehr Test Systems 官網新聞稿〈Aehr Test Systems Receives First FOX-XP Production Wafer-Level Burn-In Order from OpenLight Photonics - Aehr Test Systems〉
+PUBLISHED: 2026-12-01（新聞稿首段日期 December 1, 2026）
+RETRIEVED: 2026-12-02（官網 HTML 本機去標籤、空白正規化；每段整段照抄）
+NOTE: 供應商自述（L8 弱主張）；客戶具名 OpenLight Photonics，並引 OpenLight 執行長 Adam Carter 的話（引在供應商的新聞稿裡，不是客戶自己的文件）。EDGAR 全文搜尋 2026-11-20～12-02 查「OpenLight」零筆——這則沒有同步交 8-K。2026-12-02 research-drain 用（lead_e69b943d：X 帖轉述這則新聞稿）。
+
+【標題】
+"Collaboration Advances Wafer-Level Reliability Testing for Silicon Photonics Used in Next-Generation AI Optical Interconnects"
+
+【首段】
+"FREMONT, CA (December 1, 2026) – Aehr Test Systems (NASDAQ: AEHR) , a leading provider of semiconductor test and burn-in solutions, today announced its first order from OpenLight Photonics, a leader in heterogeneous silicon photonics integration and custom photonic application-specific integrated circuit (PASIC) design, for a complete FOX-XP® wafer-level test and burn-in cell. The order includes a production FOX-XP multi-wafer test and burn-in system configured to burn in up to nine wafers simultaneously, and a full set of FOX WaferPak Contactors. The system is scheduled for installation at OpenLight’s facilities in the second calendar quarter of 2027."
+
+【第二段（技術合作）】
+"The order follows a technical collaboration between Aehr and OpenLight to develop scalable, repeatable wafer-level burn-in and reliability screening processes for silicon photonics devices incorporating integrated lasers. Performing this reliability screening at the wafer level enables potential early-life failures to be identified before devices are assembled into high-value optical modules, helping improve manufacturing efficiency, quality, and reliability."
+
+【第三段（OpenLight 平台）】
+"OpenLight’s heterogeneous silicon photonics platform enables lasers and other active optical components to be integrated directly with silicon photonics at wafer scale. Through its open process design kit (PDK), custom PASIC design capabilities, and growing manufacturing ecosystem, OpenLight enables customers to develop and scale highly integrated photonic solutions for AI infrastructure, data centers, and high-speed optical communications."
+
+【第四段】
+"The collaboration creates an opportunity to support broader adoption of wafer-level burn-in and reliability screening across the expanding silicon photonics ecosystem."
+
+【Aehr 執行長（一）】
+"“We are very pleased to announce our first FOX-XP production test cell order from OpenLight, an innovator in silicon photonics and integrated laser technology. As AI data centers demand faster, more efficient optical interconnects, we believe wafer-level burn-in and reliability screening will become an important part of the manufacturing process for these advanced devices."
+
+【Aehr 執行長（二）】
+"“Our collaboration with OpenLight has focused on developing standardized processes to stabilize integrated laser performance and detect early-life failures before devices are assembled into expensive optical modules. Our FOX-XP platform enables these processes to be performed efficiently at the wafer level, helping manufacturers improve device quality, reliability, and manufacturing economics."
+
+【Aehr 執行長（三）】
+"“We believe this collaboration represents an important step toward establishing scalable, production-ready reliability screening processes for silicon photonics. Importantly, OpenLight’s IP licensing model and expanding ecosystem of customers and licensees create the potential for broader adoption of these processes as next-generation optical interconnect technologies move toward high-volume production.”"
+
+【OpenLight 執行長】
+"“Integrating lasers and other active optical components directly with silicon photonics at wafer scale enables highly integrated photonic solutions with greater performance and scalability, while placing new demands on manufacturing test processes. Our collaboration with Aehr builds on proven wafer-level burn-in capabilities, helping improve manufacturing efficiency, product quality, and reliability. We look forward to continuing our collaboration to advance the production of next-generation optical devices.”"
+
+【FOX-XP 技術段（矽光子）】
+"For silicon photonics, these capabilities enable manufacturers to stabilize integrated laser sources and screen for early-life failures before singulation and assembly. Performing these processes at the wafer level can significantly reduce manufacturing costs while improving device quality and reliability."

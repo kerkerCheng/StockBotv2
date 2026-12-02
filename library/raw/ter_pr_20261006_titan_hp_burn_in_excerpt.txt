@@ -1,11 +1,10 @@
-Source URL: https://www.businesswire.com/news/home/20251002549708/en/Teradyne-Unveils-Titan-HP
-Retrieved via: https://finviz.com/news/399372/teradyne-introduces-titan-hp-platform-with-burn-in-capabilities-for-advanced-ai-data-center-devices（Business Wire 原稿轉載頁）
+Source URL: https://finviz.com/news/399372/teradyne-introduces-titan-hp-platform-with-burn-in-capabilities-for-advanced-ai-data-center-devices
 
 Excerpt:
 [EXCERPT — 有限逐字引文] Teradyne 新聞稿「Teradyne Introduces Titan HP Platform with Burn-In Capabilities for Advanced AI Data Center Devices」（Business Wire，2026-10-06）
 DATE: 2026-10-06
 RETRIEVED: 2026-11-20（轉載頁 HTML 以 fetchers.utils.html_to_text 去標籤後逐字切出）
-NOTE: 發行人新聞稿（供應商自述，L8 弱證據）；沒有具名客戶、沒有台數或金額。上面第一個網址是 2025-10 Titan HP 首發稿（同產品線），2026-10-06 這一則以轉載頁為準。Teradyne 是 Aehr 執行長在 2026-11-02 法說點名的封裝級替代者之一（系統級測試機）。
+NOTE: 發行人新聞稿（供應商自述，L8 弱證據）；沒有具名客戶、沒有台數或金額。上面第一個網址是 2025-10 Titan HP 首發稿（同產品線），2026-10-06 這一則以轉載頁為準。Teradyne 是 Aehr 執行長在 2026-11-02 法說點名的封裝級替代者之一（系統級測試機）。（2026-12-02 檔頭改成標準版型：Source URL 改為實際讀的 Business Wire 原稿轉載頁；原檔頭的 Source URL 是 2025-10 首發稿 https://www.businesswire.com/news/home/20251002549708/en/Teradyne-Unveils-Titan-HP；引文一字未動）
 
 【首段】
 "Teradyne, Inc. (NASDAQ: TER), a leading provider of automated test equipment and advanced robotics, today announced a production-ready system that delivers enhanced burn-in capabilities on its Titan™ HP platform. Traditional burn-in holds devices in banks of dedicated ovens at a controlled air temperature for hours before they move on to functional test. Teradyne Titan HP instead holds each device at its target junction temperature while running a realistic device workload, so reliability stress functions are optimized and thermal controls are enabled at the per-device level. Titan HP can be used for system level test or reliability testing, optimizing capital cost investments."

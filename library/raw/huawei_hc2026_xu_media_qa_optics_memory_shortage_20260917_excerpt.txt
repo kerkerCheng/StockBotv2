@@ -1,0 +1,22 @@
+Source URL: https://www.geopolitechs.org/p/huawei-rotating-chairman-ascend-has
+
+Excerpt:
+[EXCERPT — 有限逐字引文] 華為輪值董事長徐直軍（Eric Xu）與海思首席科學家廖恒，HUAWEI CONNECT 2026-09-17 國際媒體圓桌 Q&A（geopolitechs 2026-10-02 轉載全文）
+PUBLISHED: 2026-09-17（圓桌日期）；官方摘要 2026-09-30 由 Media OutReach／EQS 發布；轉載頁 2026-10-02
+RETRIEVED: 2026-12-02（轉載頁 HTML 本機去標籤、空白正規化；每段整段照抄）
+NOTE: 官方摘要（EQS 轉發 https://www.boersennews.de/nachrichten/meldungen/eqs/huawei-pioneers-a-new-computing-architecture-for-the-ai-era-making-one-million-processors-work-as-one-computer-summary-of-roundtable-meeting-between-eric-xu-and-international-media-outlets-on-september-17/5295817/）只有前半段，與本頁重疊的四段逐字一致（950DT 測試結果、海外市場、6～7 家前沿實驗室、市占超過 NVIDIA）；官方全文頁（apmultimedianewsroom.com）對通用 UA 回 403。光模組與 2029 那一段只在轉載頁讀到——以官方 Q&A 的轉載看待，不是華為新聞稿原頁。華為同時是光模組的買方與自製者。2026-12-02 research-drain 用（lead_0e28c696：X 帖 12-01 把九月的話翻出來）。
+
+【場合（轉載者導言）】
+"Geopolitechs Oct 02, 2026 8 2 5 Share During HUAWEI CONNECT on September 17, 2026, Eric Xu (Huawei’s Rotating Chairman) and Dr. Liao Heng (Chief Scientist of HiSilicon) had a Q&A session with journalists of media outlets to discuss Huawei’s Peerium Computing Architecture for the AI era as well as UnifiedBus (UB)."
+
+【昇騰 950DT 供貨（與官方摘要重疊、逐字一致）】
+"Eric Xu: For the Ascend 950, we first launched the 950PR to the market. It’s primarily used for AI inference, and currently the total volume of supply available in the market is not very big. The SuperPoDs based upon the Ascend 950DT are mainly used for AI training. Right now, they are under testing, and their large-scale supply will start at the end of this year or early next year. We are having extensive dialogues and discussions with AI model providers. The testing result of using the Ascend 950DT for training is pretty good. I believe that starting from next year, a lot of AI model training will be based upon SuperPoDs that use the Ascend 950DT. I think at the end of the day, it’s not about how hard we are going to push model providers, but about how much supply capacity we will have. We can only supply based on how much that’s produced. And we hope the value chain will expand its capacity faster to increase supply."
+
+【海外市場（與官方摘要重疊、逐字一致）】
+"Eric Xu: Since we don’t have enough capacity to even satisfy the demand in China, we don’t have plans to expand to the international market in a fully-fledged way. But indeed, there are several countries that have very strong demand. We are doing some testing, and we are providing some supply to those countries, but the volume is quite limited."
+
+【瓶頸：光模組與記憶體、2029 年前後供需平衡】
+"Eric Xu: The bottleneck in China’s mainland is basically the same as the bottleneck around the world. The global industry is not prepared for the AI surge that we are seeing. When we look at providers of optical modules and storage products, they are selling at a very high premium not necessarily because they have very good products, but because of a very severe shortage of supply compared to market demand. Only when we see balance in supply and demand in China’s mainland and throughout the world, can this bottleneck be fully addressed. As I look at it, the supply-demand balance on a global basis will be achieved somewhere around 2029. And in China’s mainland, it’s probably gonna be even slower. As we look at this supply-demand balance, we have to take into account constantly evolving technologies in the AI landscape, such as NPO (near-packaged optics) and CPO (co-packaged optics)."
+
+【NPO 而不是 CPO】
+"Eric Xu: It seems there was no debate within Huawei on this. Huawei works on optical devices, optical modules, and Ascend chips, so we know which is the best choice for us. So the consensus within Huawei was reached very early-on. We just went for NPO, rather than CPO. On top of that, we think NPO will be the best choice for a long period of time, from several perspectives like engineering implementation, cost, maintainability, and yield."

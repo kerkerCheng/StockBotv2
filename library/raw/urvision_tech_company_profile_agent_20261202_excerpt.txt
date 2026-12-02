@@ -1,0 +1,28 @@
+Source URL: https://www.urvision-tech.com/en/company-profile/
+
+Excerpt:
+[EXCERPT — 有限逐字引文] 友景科技（UR-Vision Technology Corporation）官網：公司自述、代理的設備類別與半導體設備品項（五頁，各錄短句）
+PUBLISHED: 不明（官網常設頁面，沒有日期）
+RETRIEVED: 2026-12-02（抓頁子代理讀過；主 session 另以通用 UA 下載同幾頁，去標籤後逐句核過）
+NOTE: 公司自己的網站（自述）。客戶名單、主要廠商、企業沿革在頁面上是圖片，文字讀不到；網站文字沒有寫臻鼎、禮鼎或任何客戶。統一編號 27423621、登記地址桃園市中壢區是第三方公司登記彙整站寫的（二手，沒有到經濟部商工登記核）；官網寫的地址是桃園市桃園區經國一路與崑山市玉山鎮。用途：臻鼎子公司取得機器設備重訊的交易相對人「UR-VISION TECHNOLOGY CORPORATION」是誰（library/raw/mops_4958_ann_202608_202611_equipment_counterparties.txt，4 則）。它是代理商：重訊只寫「機器設備」，禮鼎、慶鼎向它買的是哪一個原廠的哪一種設備，這幾頁讀不出來。
+
+【繁中公司簡介（頁面標題與正文）】https://www.urvision-tech.com/zh-hant/%e5%85%ac%e5%8f%b8%e7%b0%a1%e4%bb%8b/
+"公司簡介 - 友景科技"
+"專業代理的設備有： 印刷電路板設備、半導體設備以及上述設備之應用軟體"
+
+【英文公司簡介】https://www.urvision-tech.com/en/company-profile/
+"UR-Vision is the specialized agent for electronics equipment and services, include: Printed Circuit Board equipment, Semiconductor equipment and include above equipment application software."
+
+【設備總覽（半導體設備那一格）】https://www.urvision-tech.com/en/products-equipment/
+"Provide inspection devices for conducting and short-circuit insulation (OPEN/LEAK) testing of semiconductor packages such as MCM, CSP, and BGA, as well as solder ball flattening devices for semiconductor packages such as FC-BGA/CSP."
+
+【半導體設備產品頁的品項列表】https://www.urvision-tech.com/en/equipment-nidec-semiconductor-package-inspection-system/
+"Nidec Semiconductor Package Inspection System"
+"Nidec 3D Bump Inspection Machine"
+"Maxis Bump Flattening Machine"
+"Bruker 3D Optical Profilometer"
+
+【服務項目（它自己的代工設備，不是代理品牌）】https://www.urvision-tech.com/en/service-items/
+"NIDEC S-REC M6 SW x6 Sets"
+"Mitsubishi Laser Drilling x 8 Sets"
+"Hitachi Laser Drilling x 2 Sets"

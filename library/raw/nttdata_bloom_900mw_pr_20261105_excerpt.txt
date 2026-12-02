@@ -1,0 +1,28 @@
+Source URL: https://www.nttdata.com/en-us/news/2026/11/ntt-data-announces-agreement-with-bloom-energy
+
+Excerpt:
+[EXCERPT — 有限逐字引文] NTT DATA 新聞稿〈NTT DATA Announces Agreement with Bloom Energy〉（2026-11-05）
+PUBLISHED: 2026-11-05
+RETRIEVED: 2026-12-02（抓頁子代理讀全文；主 session 以通用 UA 下載、去標籤後逐句核過）
+NOTE: 買方（NTT DATA／NTT Global Data Centers）自己發的新聞稿——買方一手。頁面沒有金額、沒有站點數與國家、沒有 exclusive 或 preferred，也沒寫為什麼不用往復式引擎或渦輪；900 MW 是多個資料中心專案合計。只收短句。2026-12-02 research-drain 用（lead_8b3fc8fb：SOFC 現場發電的買方一手）。
+
+【協議與規模】
+"to deploy 900 megawatts (MW) of onsite power across multiple data center projects, globally"
+
+【誰用、怎麼用】
+"NTT DATA will use Bloom’s ready-to-deploy fuel cell technology as primary power"
+
+【出貨時點】
+"with initial shipments starting in 2027"
+
+【買方（NTT Global Data Centers 執行長）說為什麼】
+"Our clients are building AI capabilities at a pace the grid alone cannot always match"
+
+【同一句的後半】
+"speed to power has become one of the defining factors in delivering capacity when and where it’s needed"
+
+【說話的人】
+"said Doug Adams, CEO of NTT Global Data Centers"
+
+【Bloom 的說法】
+"The agreement is Bloom Energy’s largest international project to date"

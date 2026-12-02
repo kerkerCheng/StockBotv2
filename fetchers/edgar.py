@@ -429,6 +429,12 @@ def fetch_ticker(
             )
 
         doc_id = make_doc_id(ticker, f["form_type"], f["filed_date"])
+        prior_meta = out_dir / f"{doc_id}.meta.json"
+        prior_acc = json.loads(prior_meta.read_text(encoding="utf-8")).get("accession") if prior_meta.exists() else None
+        if prior_acc and prior_acc != f["accession"]:
+            # 同一天同表單的另一份申報：doc_id 帶 accession 尾碼，不共用（2026-12-02：AXTI 8-K 0001437749-26-024882
+            # 章程修正與 -024883 Lumentum 產能保留同日申報，共用 axti_8_k_20260729，圖上抽取指 24883、raw 卻是 24882）
+            doc_id = f"{doc_id}_{f['accession'][-6:]}"
         meta = {
             "doc_id": doc_id,
             "source_type": "filing",
