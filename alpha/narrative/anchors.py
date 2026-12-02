@@ -234,6 +234,12 @@ def derive_problems(derive: Any, *, quote: str, sentences: Sequence[str]) -> lis
             out.append(f"derive.shown「{shown}」讀不出數字")
         if not any(squash(shown) in squash(s) for s in sentences):
             out.append(f"derive.shown「{shown}」不在句子裡")
+    # 2026-12-02（L17：寫入端只驗形狀、不驗算）：跟 brief-check 同一個算法算一次——4979.TWO 四個、4971.TWO 三個年增錨點把 of 寫成
+    # [去年, 今年]，算出負數，旗標在 brief-check 掛著、寫入端照收。回放有效衍生錨點 289 個：算不回 7 個（順序反 6、跨單位 2 與「兩倍」差一點的歸這裡擋）。
+    if not out:
+        _shown, flags = _derived([Anchor("fa_write_check", "", quote, dict(derive))])
+        out.extend(f"derive 算不回句子寫的數：{f.detail}——growth 的 of 是 [這一期, 對照期]；of 與 shown 的單位要一致"
+                   for f in flags)
     return out
 
 

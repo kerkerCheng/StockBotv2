@@ -162,6 +162,12 @@ def test_derive_is_validated_at_write_time() -> None:
                                    sentences=["資料中心占營收 75%。"])
     joined = "；".join(problems)
     assert "derive.op" in joined and "不在 quote 裡" in joined and "不在句子裡" in joined
+    # 2026-12-02：寫入端也算一次——4979.TWO 四個年增錨點把 of 寫成 [去年, 今年]，算出負數、旗標掛著沒人處理
+    q = "商品銷售收入 $1,629,417 $1,076,094 $4,112,003 $3,230,486"
+    flipped = {"op": "growth", "of": ["1,076,094", "1,629,417"], "shown": "五成一"}
+    assert any("算不回" in p for p in anc.derive_problems(flipped, quote=q, sentences=["單季營收年增約五成一。"]))
+    assert anc.derive_problems({"op": "growth", "of": ["1,629,417", "1,076,094"], "shown": "五成一"}, quote=q,
+                               sentences=["單季營收年增約五成一。"]) == []
 
 
 def test_the_term_check_only_compares_chinese_sources_and_skips_our_framing_words() -> None:
