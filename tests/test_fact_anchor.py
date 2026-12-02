@@ -102,6 +102,8 @@ def test_hedges_are_not_triggered_by_nouns_months_or_object_markers() -> None:
     assert "may" in anc.source_hedges("Shipments may slip.") and "预计" in anc.source_hedges("公司預計明年量產")
     assert anc.sentence_hedged("公司預計明年量產") and anc.sentence_hedged("要等下一季財報")
     assert not anc.sentence_hedged("董事會通過主要客戶的訂單")      # 「會」「要」單字不算
+    # 2026-12-02 光環：台灣寫法「計畫」摺成「计画」——原文端認得、句子端原本不認得，兩邊都寫「計畫」也誤報
+    assert "计画" in anc.source_hedges("本次計畫所需資金總額") and anc.sentence_hedged("資金運用計畫連同自有資金共 17.49 億元")
 
 
 def test_one_against_an_english_singular_is_found_but_a_different_count_is_still_flagged() -> None:
