@@ -23,7 +23,7 @@ from datetime import date
 from typing import Mapping
 
 from .contracts import (FORBIDDEN_TERMS, PARAM_PLACEHOLDER, PLACEHOLDERS_V2, SIMPLE_PLACEHOLDER, SLOT_LABELS_V2,
-                        lamp_colour_claims, undated_position_claims, undated_price_move_claims)
+                        lamp_colour_claims, latest_period_claims, undated_position_claims, undated_price_move_claims)
 
 #: 只有故事、敘事裡沒有對應格的兩格（個股頁 B3、B5；F13：十三塊有 4 塊在敘事裡沒有格，首屏永遠印「還沒寫」）。
 #: 它們沒有依據那一格可以指回，所以這兩格的故事**自己帶引用**（`evidence_refs`）。
@@ -115,6 +115,10 @@ def story_problems(key: str, text: object, *, limit: int = STORY_MAX) -> list[st
                        f"位置的判斷留在依據（敘事那一格寫明日期）：{sentence[:24]}")
     # 股價走勢沒寫截至（2026-11-19，ROADMAP 旁支）：股價會繼續動、這句不會——EFXT 10-29 寫的「回落約一成五」11-09 換版照抄。
     # 每一格都查（事件格也寫走勢，ATS.VI）；截至只到月份，日子照舊擋在下面的日期檢查。
+    # 期別寫死在最新一期的佔位字旁（2026-12-02，failure log #137 同族；敘事端同一份 `latest_period_claims`）
+    for frag in latest_period_claims(text):
+        out.append(f"{where} 把期別寫死在最新一期的佔位字旁：「{frag}」——佔位字每天重填、期別不會；"
+                   "寫「最新一個月／最新一季」讓數字自己說")
     for sentence in undated_price_move_claims(text):
         out.append(f"{where} 寫了股價走勢卻沒寫截至——股價會繼續動、這句不會；同一句帶月份粒度的截至，"
                    f"例：脈絡（11 月中）：…或「截至 11 月中」：{sentence[:24]}")

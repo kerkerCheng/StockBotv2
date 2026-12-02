@@ -14,8 +14,8 @@ from typing import Any, Mapping, Sequence
 from shared.redaction import sensitive_payload_path
 
 from ..narrative.contracts import (CANDIDATE_STATES_RETIRED, LINKABLE_SOURCE_PREFIXES, RAW_EXCERPT_PREFIX,
-                                   InvestorBrief, explains_no_disproof, lamp_colour_claims, parse_brief_record,
-                                   price_quote_claims, undated_position_claims, wrong_signal_items)
+                                   InvestorBrief, explains_no_disproof, lamp_colour_claims, latest_period_claims,
+                                   parse_brief_record, price_quote_claims, undated_position_claims, wrong_signal_items)
 from ..errors import ContractViolation
 
 _ROOT = Path(__file__).resolve().parents[2]
@@ -414,6 +414,10 @@ def v2_write_problems(parsed: InvestorBrief, *, ctx: WriteContext, existing: Seq
         for sentence in lamp_colour_claims(text):
             problems.append(f"{label}：寫死了燈色——會死嗎的燈每天重算、首屏另有一行；改寫成燈背後的事實"
                             f"（本業在燒錢、欠的比手上的現金多…）：{sentence[:40]}")
+        # ⑩b 期別寫死在最新一期的佔位字旁（2026-12-02，failure log #137 同族：3081.TWO「9 月營收年增 {in_numbers_latest}」）
+        for frag in latest_period_claims(text):
+            problems.append(f"{label}：「{frag}」把期別寫死在最新一期的佔位字旁——佔位字每天重填、期別不會；"
+                            "改用 {in_numbers_as_of}，或寫明那一期的數字與日期、不用佔位字")
 
     # ⑪ 只改字面值的換版宣告重述哪一版（2026-10-31 使用者「修吧」；failure log #121）
     if parsed.restates is not None:

@@ -225,6 +225,12 @@ def test_a_handwritten_snapshot_is_refused(tmp_path: Path) -> None:
     ("reason", "價格在自家歷史最貴那一端不是改判理由", True),
     ("reason", "缺：Q2 營益率落在指引下緣以上的證據", False),                  # 理由沒講價格的句子不檢查（R2）
     ("priced", "已定價：法說會當天之後股價在高檔，第 {own_history_pctile}。", True),       # 單獨的「當天」不是寫入日
+    # 2026-12-02 同義詞（L16）：4991.TWO「落在自己三年區間的上段」過了寫入端；回放時 3563.TW「低段」、七處「偏高」同型
+    ("priced", "已定價：自家三年的第 {own_history_pctile} 百分位——落在自己三年區間的上段。", True),
+    ("priced", "沒有已定價：第 {own_history_pctile} 百分位，營收在加速、倍數卻在自己歷史的低段。", True),
+    ("reason", "已定價寫成一句（倍數在自己的歷史裡偏高，翻倍條件寫得更嚴）", True),
+    ("reason", "已定價寫成一句（寫這句的 2026-11-20 當天倍數在自己的歷史裡偏高）", False),
+    ("priced", "已定價：第 {own_history_pctile} 百分位；CPO 光纖套件 2026 下半年開始量產，量還沒出現在數字裡。", False),  # 上半／下半講時間
 ])
 def test_an_undated_position_word_is_refused_only_where_the_percentile_is_judged(tmp_path, field, text, refused) -> None:
     ctx, wid = _ctx()
@@ -232,6 +238,24 @@ def test_an_undated_position_word_is_refused_only_where_the_percentile_is_judged
     record = _fresh(wid, **kw)
     if refused:
         with pytest.raises(ContractViolation, match="位置結論"):
+            write_brief(record, ctx=ctx, directory=tmp_path / "b", watches_path=tmp_path / "w.json")
+    else:
+        write_brief(record, ctx=ctx, directory=tmp_path / "b", watches_path=tmp_path / "w.json")
+
+
+@pytest.mark.parametrize("text, refused", [
+    ("9 月營收年增 {in_numbers_latest}（{in_numbers_as_of}），三家供應。", True),          # 3081.TWO 12-02：佔位字已填 10 月
+    ("第三季營收年增 {in_numbers_latest}（{in_numbers_as_of} 那一季），三家供應。", True),   # 420770.KQ
+    ("最新一期（2026 年 3 月止的半年）年增 {in_numbers_latest}，三家供應。", True),       # 4182.T
+    ("營收年增 {in_numbers_latest}（{in_numbers_as_of}），2026 年 7 到 9 月的年增一月比一月高。", False),  # 期別在後、講的是過去
+    ("本季總營收年增 {in_numbers_latest}（{in_numbers_as_of}），三家供應。", False),       # 相對說法跟著最新一期走
+])
+def test_a_period_written_next_to_the_latest_placeholder_is_refused(tmp_path, text, refused) -> None:
+    """failure log #137 同族（2026-12-02）：佔位字每天重填最新一期，旁邊寫死的期別凍在寫入那天——每一格都查。"""
+    ctx, wid = _ctx()
+    record = _fresh(wid, bottleneck=text)
+    if refused:
+        with pytest.raises(ContractViolation, match="把期別寫死"):
             write_brief(record, ctx=ctx, directory=tmp_path / "b", watches_path=tmp_path / "w.json")
     else:
         write_brief(record, ctx=ctx, directory=tmp_path / "b", watches_path=tmp_path / "w.json")

@@ -128,6 +128,18 @@ def test_a_position_word_next_to_the_daily_percentile_is_refused_in_the_story() 
     assert any("位置詞「偏貴」" in p for p in story_problems(
         "priced_in", "已定價嗎：在自己三年歷史偏貴的那一端，第三季的放量價格先走了一段。"))
     assert any("位置詞「中段」" in p for p in story_problems("priced_in", "還沒定價：在自己三年的中段。"))
+    # 2026-12-02 同義詞（L16）：2768.T「在自己三年的中上段」、3563.TW「倍數在自己歷史的低段」、4991.TWO「在三年區間的上段」
+    assert any("位置詞「上段」" in p for p in story_problems(
+        "priced_in", "還沒定價：自家三年 {own_history_basis} 第 {own_history_pctile} 百分位，在自己三年的中上段。"))
+    assert any("位置詞「低段」" in p for p in story_problems(
+        "priced_in", "沒有已定價：自家三年 {own_history_basis} 第 {own_history_pctile} 百分位，倍數在自己歷史的低段。"))
+
+
+def test_a_period_written_next_to_the_latest_placeholder_is_refused_in_the_story() -> None:
+    """failure log #137 同族（2026-12-02）：4979.TWO 故事「9 月營收年增 {in_numbers_latest}」——佔位字 11-10 起已填 10 月。"""
+    assert any("把期別寫死" in p for p in story_problems(
+        "position", "9 月營收年增 {in_numbers_latest}，但 2025 年 9 月基期低。"))
+    assert not any("把期別寫死" in p for p in story_problems("position", "最新一個月營收年增 {in_numbers_latest}。"))
     assert any("位置詞「高檔」" in p for p in story_problems("candidate", "就算補齊，價格已在高檔。",
                                                           limit=CANDIDATE_STORY_MAX))
     assert story_problems("priced_in", "已定價：自家三年 {own_history_basis} 第 {own_history_pctile} 百分位。") == []

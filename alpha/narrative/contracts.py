@@ -626,8 +626,13 @@ class PricedSnapshot:
 #: 高處／低處（「這三年的低處是一家…公司」講歷史）、高端（產品等級）。2026-10-21 回放（R2 補「最貴」後）：priced_in
 #: 命中 12 份、理由命中 8 份、聯集 15 份，逐句人工看過沒有誤報；有日期的寫法（1815「寫這句的 2026-10-18 當天…頂部」）放行。
 #: 「最便宜」由「便宜」涵蓋。
+#: 2026-12-02 補同義詞（L16；failure log #94／#137 同族）：4991.TWO 的已定價寫「第 {own_history_pctile} 百分位——落在自己三年
+#: 區間的上段」過了寫入端（詞表有「中段」沒有「上段」）。回放現行 115 份 v2 敘事＋故事：上段 1（2768.T 故事「中上段」）、
+#: 低段 3（3563.TW）、偏高 7（3167.TW、5801.T、6278.T、6327.T、6727.TWO、8021.TW×2「倍數在自己的歷史裡偏高」），逐句看過
+#: 都是沒寫日期的位置結論、沒有誤報；下段、高段 0（對稱面一起收）。不收：上半／下半（「2025 下半年」講時間，6 處全是）、
+#: 單獨的「貴」（1519.TW「不貴只是相對它自己」講量測口徑）。
 PRICED_POSITION_WORDS: tuple[str, ...] = ("高檔", "低檔", "頂部", "底部", "上緣", "下緣", "偏貴", "最貴", "便宜", "中段",
-                                          "中間", "偏上", "偏下")
+                                          "中間", "偏上", "偏下", "上段", "下段", "高段", "低段", "偏高")
 #: 日期標記：寫出的日子，或「寫這／寫入時／寫時」（候選板印判斷日，寫入時＝那一天）。單獨的「當天」不算——
 #: 「法說會當天之後股價在高檔」不是寫入日（R2 2026-10-21）。
 PRICED_DATE_MARK = re.compile(r"\d{4}-\d{1,2}-\d{1,2}|\d{1,2}-\d{1,2}\s*收盤|\d{1,2}\s*月\s*\d{1,2}\s*日|寫這|寫入時|寫時")
@@ -647,6 +652,20 @@ def undated_position_claims(text: str, *, require_price_word: bool = False) -> l
         if words and not PRICED_DATE_MARK.search(sentence):
             out.append((words, sentence.strip()))
     return out
+
+
+#: 期別寫死在最新一期的佔位字旁（failure log #137 同族：佔位字每天重填最新一期、旁邊的期別凍在寫入那天）——CECO「第二季營收年增
+#: {in_numbers_latest}」、4971.TWO「8 月營收年增 {in_numbers_latest}」（11-10）、3081.TWO「9 月營收年增 {in_numbers_latest}
+#: （{in_numbers_as_of}）」（12-02 錨點回填才看到：11-10 起佔位字已填 10 月）。只認絕對期別（月份、第幾季、Q、上下半年、前幾季）
+#: 在同一個子句裡接到佔位字；相對說法（本季、這一季）跟著最新一期走，不收。2026-12-02 回放現行 115 份 v2 敘事＋故事：命中 5 處
+#: （4979.TWO×2、420770.KQ×2、4182.T「2026 年 3 月止的半年」），逐句看過都是寫死的期別；ENS「本季」2 處不收。只在寫入端擋。
+LATEST_PERIOD_CLAIM = re.compile(r"(?:\d{1,2}\s*月|第\s*[一二三四1-4]\s*季|Q\s*[1-4]|[上下]半年|前[一二三]季)[^。；，{}]{0,8}?"
+                                 r"\{in_numbers_(?:mix_)?latest\}")
+
+
+def latest_period_claims(text: str) -> list[str]:
+    """期別寫死在 {in_numbers_latest}／{in_numbers_mix_latest} 前面的那幾段字（寫入端拒收；舊紀錄照讀）。"""
+    return [m.group(0) for m in LATEST_PERIOD_CLAIM.finditer(text or "")]
 
 
 #: 寫死的燈色（2026-10-31 使用者「都做」；failure log #120；ROADMAP「首屏敘事不寫死燈色與價格報酬」）：會死嗎的四盞燈由
@@ -1096,6 +1115,7 @@ __all__ = [
     "REOPEN_NOT_APPLICABLE_PREFIX", "Reopen",
     "NarrativeConfirm", "NarrativeDisproof", "PLACEHOLDERS_V2", "PRICED_DATE_MARK", "PRICED_POSITION_WORDS",
     "PricedSnapshot", "RECORD_VERSION_V1", "RECORD_VERSION_V2", "RECORD_VERSIONS", "undated_position_claims",
+    "LATEST_PERIOD_CLAIM", "latest_period_claims",
     "LAMP_COLOUR_CLAIM", "PRICE_QUOTE_CLAIM", "lamp_colour_claims", "price_quote_claims",
     "PRICE_AS_OF_MONTH", "PRICE_MOVE_CLAIM", "undated_price_move_claims",
     "WRONG_SIGNAL_MARK", "explains_no_disproof", "wrong_signal_items",
