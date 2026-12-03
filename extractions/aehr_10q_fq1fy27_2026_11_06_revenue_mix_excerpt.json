@@ -1,0 +1,104 @@
+{
+  "claims": [
+    {
+      "confidence": 0.75,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "條件：Aehr 之後的 10-Q／10-K 把營收成長歸給 AI 以外，或寫出封裝級燒機系統、晶圓級 contactor 的營收較前一季少三成以上，或寫出主要 AI 客戶取消、延後燒機訂單。核查頻率：每季（10-Q）。觸發後 48 小時：更正這條 claim，重讀 AI 處理器燒機層與 AEHR 敘事。",
+      "id": "aehr_10q_fq1fy27_2026_11_06_revenue_mix_excerpt_cl1",
+      "source_ids": [
+        "aehr_10q_fq1fy27_2026_11_06_revenue_mix_excerpt_s1",
+        "aehr_10q_fq1fy27_2026_11_06_revenue_mix_excerpt_s2",
+        "aehr_10q_fq1fy27_2026_11_06_revenue_mix_excerpt_s3"
+      ],
+      "statement": "Supplier filing (Aehr Test Systems Form 10-Q for the quarter ended 2026-09-25, filed 2026-11-06): revenue rose $22.0 million year over year, primarily driven by significantly higher shipments of systems and contactors due to strong demand in the AI market; revenue from package level burn-in systems increased by $10.9 million, while revenue from wafer-level burn-in contactors and package level burn-in boards and modules increased by a combined $10.9 million. Quarterly revenue by product: systems $17.3 million, contactors $13.5 million, services $2.2 million (total $33.0 million). Customers are not named in this excerpt.",
+      "subject_id": "e1"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.8,
+      "dst_id": "tech:ai_processor_burn_in",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "aehr_10q_fq1fy27_2026_11_06_revenue_mix_excerpt_s1",
+        "aehr_10q_fq1fy27_2026_11_06_revenue_mix_excerpt_s2",
+        "aehr_10q_fq1fy27_2026_11_06_revenue_mix_excerpt_s3"
+      ],
+      "src_id": "co:aehr_test_systems"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "test_yield",
+      "aliases": [
+        "AEHR",
+        "FOX-XP"
+      ],
+      "attributes": {
+        "ticker": "AEHR"
+      },
+      "confidence": 0.85,
+      "id": "co:aehr_test_systems",
+      "name": "Aehr Test Systems",
+      "role": null,
+      "source_ids": [
+        "aehr_10q_fq1fy27_2026_11_06_revenue_mix_excerpt_s1"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "test_yield",
+      "aliases": [
+        "AI processor burn-in",
+        "production burn-in",
+        "wafer-level burn-in",
+        "package-level burn-in",
+        "WLBI",
+        "PLBI",
+        "燒機"
+      ],
+      "attributes": {},
+      "confidence": 0.8,
+      "id": "tech:ai_processor_burn_in",
+      "name": "AI 處理器量產燒機（晶圓級 WLBI／封裝級 PLBI）",
+      "role": null,
+      "source_ids": [
+        "aehr_10q_fq1fy27_2026_11_06_revenue_mix_excerpt_s2"
+      ],
+      "type": "TechNode"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "aehr_10q_fq1fy27_2026_11_06_revenue_mix_excerpt",
+    "evidence_tier": 1,
+    "origin_entity": "Aehr Test Systems",
+    "permission_basis": "SEC EDGAR 公開申報（10-Q）；只保留研究必要的有限逐字節錄（2026-11-20 EDGAR HTML 本機去標籤逐字切出）。published_at 取 EDGAR 申報日 2026-11-06。同一份 10-Q 的客戶集中度節錄（aehr_10q_fq1fy27_2026_11_06_excerpt）沒入包。",
+    "published_at": "2026-11-06",
+    "publisher": "SEC EDGAR",
+    "retrieved_at": "2026-11-20",
+    "source_type": "filing",
+    "storage_permission": "repo_excerpt",
+    "title": "Aehr Test Systems Form 10-Q（2026-09-25 止的季度，2026-11-06 申報）：營收年增 2,200 萬美元，主因 AI 市場需求帶動系統與 contactor 出貨；封裝級燒機系統 +1,090 萬、晶圓級燒機 contactor 與封裝級燒機板／模組合計 +1,090 萬；產品別營收系統 1,732 萬、contactor 1,349 萬、服務 220 萬",
+    "url": "https://www.sec.gov/Archives/edgar/data/1040470/000165495426009601/aehr_10q.htm"
+  },
+  "sources": [
+    {
+      "id": "aehr_10q_fq1fy27_2026_11_06_revenue_mix_excerpt_s1",
+      "locator": "Item 2 MD&A — Revenue（three months ended September 25, 2026）",
+      "quote": "For the three months ended September 25, 2026 revenue increased by $22.0 million, compared to the three months ended August 29, 2025, primarily driven by significantly higher shipments of systems and contactors due to strong demand in the AI market."
+    },
+    {
+      "id": "aehr_10q_fq1fy27_2026_11_06_revenue_mix_excerpt_s2",
+      "locator": "Item 2 MD&A — Revenue",
+      "quote": "Revenue from package level burn-in systems increased by $10.9 million, while revenue from wafer-level burn-in contactors and package level burn-in boards and modules increased by a combined $10.9 million."
+    },
+    {
+      "id": "aehr_10q_fq1fy27_2026_11_06_revenue_mix_excerpt_s3",
+      "locator": "Notes — Disaggregation of revenue（千美元；三欄：三個月至 2026-09-25｜三個月至 2025-08-29｜過渡月至 2026-06-26）",
+      "quote": "Systems $ 17,316 $ 6,764 $ - Contactors 13,489 2,613 240 Services 2,202 1,592 398 $ 33,007 $ 10,969 $ 638"
+    }
+  ]
+}

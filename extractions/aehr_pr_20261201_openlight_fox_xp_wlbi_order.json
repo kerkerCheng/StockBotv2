@@ -1,0 +1,114 @@
+{
+  "claims": [
+    {
+      "confidence": 0.7,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "條件：Aehr 的 10-Q、法說或新聞稿寫出 OpenLight 這筆訂單取消或延後（2027 年第二季沒裝機），或 OpenLight 自己的一手寫出改用其他晶圓級燒機方案。核查頻率：每季（Aehr 10-Q 與法說）。觸發後 48 小時：更正這條 claim。",
+      "id": "aehr_pr_20261201_openlight_fox_xp_wlbi_order_cl1",
+      "source_ids": [
+        "aehr_pr_20261201_openlight_fox_xp_wlbi_order_s1",
+        "aehr_pr_20261201_openlight_fox_xp_wlbi_order_s2",
+        "aehr_pr_20261201_openlight_fox_xp_wlbi_order_s3",
+        "aehr_pr_20261201_openlight_fox_xp_wlbi_order_s4",
+        "aehr_pr_20261201_openlight_fox_xp_wlbi_order_s5"
+      ],
+      "statement": "Supplier press release naming the customer (Aehr Test Systems, 2026-12-01): Aehr received its first order from OpenLight Photonics for a complete FOX-XP wafer-level test and burn-in cell — a production FOX-XP multi-wafer system configured to burn in up to nine wafers simultaneously plus a full set of FOX WaferPak Contactors — scheduled for installation at OpenLight's facilities in the second calendar quarter of 2027. The order follows a technical collaboration to develop wafer-level burn-in and reliability screening processes for silicon photonics devices incorporating integrated lasers; OpenLight's CEO is quoted in the release saying the collaboration builds on proven wafer-level burn-in capabilities. Aehr notes OpenLight's IP licensing model and ecosystem of customers and licensees could broaden adoption. Order value is not disclosed; this is a silicon photonics (not AI processor) order.",
+      "subject_id": "e1"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.75,
+      "dst_id": "co:openlight_photonics",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "aehr_pr_20261201_openlight_fox_xp_wlbi_order_s1",
+        "aehr_pr_20261201_openlight_fox_xp_wlbi_order_s2",
+        "aehr_pr_20261201_openlight_fox_xp_wlbi_order_s3",
+        "aehr_pr_20261201_openlight_fox_xp_wlbi_order_s4"
+      ],
+      "src_id": "co:aehr_test_systems"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "test_yield",
+      "aliases": [
+        "AEHR",
+        "FOX-XP"
+      ],
+      "attributes": {
+        "ticker": "AEHR"
+      },
+      "confidence": 0.85,
+      "id": "co:aehr_test_systems",
+      "name": "Aehr Test Systems",
+      "role": null,
+      "source_ids": [
+        "aehr_pr_20261201_openlight_fox_xp_wlbi_order_s3"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "device_chip",
+      "aliases": [
+        "OpenLight Photonics",
+        "OpenLight"
+      ],
+      "attributes": {
+        "ticker": null
+      },
+      "confidence": 0.9,
+      "id": "co:openlight_photonics",
+      "name": "OpenLight",
+      "role": "disruptor",
+      "source_ids": [
+        "aehr_pr_20261201_openlight_fox_xp_wlbi_order_s1"
+      ],
+      "type": "Company"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "aehr_pr_20261201_openlight_fox_xp_wlbi_order",
+    "evidence_tier": 2,
+    "origin_entity": "Aehr Test Systems",
+    "permission_basis": "公司官方新聞稿公開頁面（aehr.com）；只保存有限逐字節錄與 canonical URL。published_at 取新聞稿首段日期。EDGAR 全文搜尋 2026-11-20～12-02 查 OpenLight 零筆（沒交 8-K）。",
+    "published_at": "2026-12-01",
+    "publisher": "Aehr Test Systems",
+    "retrieved_at": "2026-12-02",
+    "source_type": "news",
+    "storage_permission": "repo_excerpt",
+    "title": "Aehr 官網新聞稿 2026-12-01：OpenLight Photonics 第一筆訂單——一整套 FOX-XP 晶圓級測試與燒機單元（一次九片）＋WaferPak contactor，2027 年第二季裝在 OpenLight；先前雙方合作開發整合雷射矽光子元件的晶圓級燒機與可靠度篩檢流程；引 OpenLight 執行長的話",
+    "url": "https://www.aehr.com/2026/12/aehr-test-systems-receives-first-fox-xp-production-wafer-level-burn-in-order-from-openlight-photonics/"
+  },
+  "sources": [
+    {
+      "id": "aehr_pr_20261201_openlight_fox_xp_wlbi_order_s1",
+      "locator": "首段",
+      "quote": "today announced its first order from OpenLight Photonics, a leader in heterogeneous silicon photonics integration and custom photonic application-specific integrated circuit (PASIC) design, for a complete FOX-XP® wafer-level test and burn-in cell."
+    },
+    {
+      "id": "aehr_pr_20261201_openlight_fox_xp_wlbi_order_s2",
+      "locator": "首段",
+      "quote": "The order includes a production FOX-XP multi-wafer test and burn-in system configured to burn in up to nine wafers simultaneously, and a full set of FOX WaferPak Contactors. The system is scheduled for installation at OpenLight’s facilities in the second calendar quarter of 2027."
+    },
+    {
+      "id": "aehr_pr_20261201_openlight_fox_xp_wlbi_order_s3",
+      "locator": "第二段",
+      "quote": "The order follows a technical collaboration between Aehr and OpenLight to develop scalable, repeatable wafer-level burn-in and reliability screening processes for silicon photonics devices incorporating integrated lasers."
+    },
+    {
+      "id": "aehr_pr_20261201_openlight_fox_xp_wlbi_order_s4",
+      "locator": "OpenLight 執行長",
+      "quote": "Our collaboration with Aehr builds on proven wafer-level burn-in capabilities, helping improve manufacturing efficiency, product quality, and reliability."
+    },
+    {
+      "id": "aehr_pr_20261201_openlight_fox_xp_wlbi_order_s5",
+      "locator": "Aehr 執行長（三）",
+      "quote": "Importantly, OpenLight’s IP licensing model and expanding ecosystem of customers and licensees create the potential for broader adoption of these processes as next-generation optical interconnect technologies move toward high-volume production."
+    }
+  ]
+}

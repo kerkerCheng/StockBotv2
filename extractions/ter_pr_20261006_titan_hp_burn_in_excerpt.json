@@ -1,0 +1,123 @@
+{
+  "claims": [
+    {
+      "confidence": 0.55,
+      "demand_proof_level": "guided",
+      "disproof_condition": "條件：Teradyne 的 10-Q／10-K 或法說到 2027-06-30 都沒有再提 Titan HP 燒機出貨或客戶，或寫出撤回；或客戶一手寫出 AI 處理器燒機採用的是別家方案。核查頻率：每季（Teradyne 10-Q）。觸發後 48 小時：調降這條供貨邊的信心，重讀燒機層的供給側。",
+      "id": "ter_pr_20261006_titan_hp_burn_in_excerpt_cl1",
+      "source_ids": [
+        "ter_pr_20261006_titan_hp_burn_in_excerpt_s1",
+        "ter_pr_20261006_titan_hp_burn_in_excerpt_s2",
+        "ter_pr_20261006_titan_hp_burn_in_excerpt_s3",
+        "ter_pr_20261006_titan_hp_burn_in_excerpt_s4",
+        "ter_pr_20261006_titan_hp_burn_in_excerpt_s5",
+        "ter_pr_20261006_titan_hp_burn_in_excerpt_s6"
+      ],
+      "statement": "Supplier press release (Teradyne via Business Wire, 2026-10-06): a production-ready system delivering enhanced burn-in capabilities on Teradyne's Titan HP platform is available today and deployed in production; per-site thermal control with high per-device kilowatt power lets it sustain reliability-stress conditions on parts that strain a conventional oven flow, and it can be used for system level test or reliability testing. Teradyne says AI accelerators and cloud infrastructure devices are now entering the burn-in category, driven by the high cost of a single failed accelerator in a deployed rack, as capital, floor space and handling capacity for dedicated oven banks come under pressure in high-volume manufacturing and OSAT facilities. No customer, unit count or revenue is disclosed.",
+      "subject_id": "e1"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.6,
+      "dst_id": "tech:ai_processor_burn_in",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "ter_pr_20261006_titan_hp_burn_in_excerpt_s1",
+        "ter_pr_20261006_titan_hp_burn_in_excerpt_s4",
+        "ter_pr_20261006_titan_hp_burn_in_excerpt_s6"
+      ],
+      "src_id": "co:teradyne"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "test_yield",
+      "aliases": [
+        "TER",
+        "Teradyne, Inc."
+      ],
+      "attributes": {
+        "ticker": "TER"
+      },
+      "confidence": 0.9,
+      "id": "co:teradyne",
+      "name": "Teradyne",
+      "role": "test",
+      "source_ids": [
+        "ter_pr_20261006_titan_hp_burn_in_excerpt_s1"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "test_yield",
+      "aliases": [
+        "AI processor burn-in",
+        "production burn-in",
+        "wafer-level burn-in",
+        "package-level burn-in",
+        "WLBI",
+        "PLBI",
+        "燒機"
+      ],
+      "attributes": {},
+      "confidence": 0.8,
+      "id": "tech:ai_processor_burn_in",
+      "name": "AI 處理器量產燒機（晶圓級 WLBI／封裝級 PLBI）",
+      "role": null,
+      "source_ids": [
+        "ter_pr_20261006_titan_hp_burn_in_excerpt_s1",
+        "ter_pr_20261006_titan_hp_burn_in_excerpt_s4"
+      ],
+      "type": "TechNode"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "ter_pr_20261006_titan_hp_burn_in_excerpt",
+    "evidence_tier": 2,
+    "origin_entity": "Teradyne",
+    "permission_basis": "公司新聞稿（Business Wire 原稿，讀的是 finviz 轉載頁）；只保存有限逐字節錄與實際讀的 URL。published_at 取新聞稿日期。",
+    "published_at": "2026-10-06",
+    "publisher": "Business Wire（finviz 轉載頁）",
+    "retrieved_at": "2026-11-20",
+    "source_type": "news",
+    "storage_permission": "repo_excerpt",
+    "title": "Teradyne 新聞稿 2026-10-06（Business Wire）：Titan HP 平台加強燒機功能已量產部署——逐顆控溫到目標接面溫度跑實際負載，可做系統級測試或可靠度測試；自述 AI 加速器與雲端基礎設施晶片正進入燒機類別，燒機爐的資本、廠房與搬運產能吃緊",
+    "url": "https://finviz.com/news/399372/teradyne-introduces-titan-hp-platform-with-burn-in-capabilities-for-advanced-ai-data-center-devices"
+  },
+  "sources": [
+    {
+      "id": "ter_pr_20261006_titan_hp_burn_in_excerpt_s1",
+      "locator": "首段",
+      "quote": "Teradyne, Inc. (NASDAQ: TER), a leading provider of automated test equipment and advanced robotics, today announced a production-ready system that delivers enhanced burn-in capabilities on its Titan™ HP platform."
+    },
+    {
+      "id": "ter_pr_20261006_titan_hp_burn_in_excerpt_s2",
+      "locator": "首段",
+      "quote": "Titan HP can be used for system level test or reliability testing, optimizing capital cost investments."
+    },
+    {
+      "id": "ter_pr_20261006_titan_hp_burn_in_excerpt_s3",
+      "locator": "逐顆控溫段",
+      "quote": "Per-site thermal control, tuned to each device's thermal and force zones, and paired with high per-device kilowatt power delivery, lets Titan HP sustain reliability-stress conditions on parts whose power draw and heat dissipation strain a conventional oven flow."
+    },
+    {
+      "id": "ter_pr_20261006_titan_hp_burn_in_excerpt_s4",
+      "locator": "需求段",
+      "quote": "AI accelerators and cloud infrastructure devices are now entering the same category, driven by the high cost of a single failed accelerator in a deployed rack."
+    },
+    {
+      "id": "ter_pr_20261006_titan_hp_burn_in_excerpt_s5",
+      "locator": "需求段",
+      "quote": "That demand is arriving as capital, floor space, and handling capacity for dedicated oven banks come under pressure in high-volume manufacturing and OSAT facilities."
+    },
+    {
+      "id": "ter_pr_20261006_titan_hp_burn_in_excerpt_s6",
+      "locator": "供貨狀態",
+      "quote": "Teradyne Titan HP with enhanced burn-in is available today and deployed in production."
+    }
+  ]
+}

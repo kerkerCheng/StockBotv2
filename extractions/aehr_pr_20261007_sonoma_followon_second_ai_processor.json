@@ -1,0 +1,171 @@
+{
+  "claims": [
+    {
+      "confidence": 0.6,
+      "demand_proof_level": "guided",
+      "disproof_condition": "條件：Aehr 在 2027-08-31 前沒有以申報、法說或新聞稿寫出這顆第二處理器進入量產燒機（同題已登記 ew_4005），或寫出這位客戶改用其他燒機方式（晶圓測試加應力、系統級測試平台燒機）。核查頻率：每季（10-Q 與法說）。觸發後 48 小時：更正這條 claim，重讀燒機層的需求面與 AEHR 敘事。",
+      "id": "aehr_pr_20261007_sonoma_followon_second_ai_processor_cl1",
+      "source_ids": [
+        "aehr_pr_20261007_sonoma_followon_second_ai_processor_s1",
+        "aehr_pr_20261007_sonoma_followon_second_ai_processor_s2",
+        "aehr_pr_20261007_sonoma_followon_second_ai_processor_s3",
+        "aehr_pr_20261007_sonoma_followon_second_ai_processor_s4",
+        "aehr_pr_20261007_sonoma_followon_second_ai_processor_s5",
+        "aehr_pr_20261007_sonoma_followon_second_ai_processor_s6",
+        "aehr_pr_20261007_sonoma_followon_second_ai_processor_s7"
+      ],
+      "statement": "Supplier press release (Aehr Test Systems, 2026-10-07): approximately $6 million in follow-on production orders from its lead hyperscale customer for package-level burn-in (PLBI) of its next-generation AI processor for data center training and inference; systems and consumables will be deployed at one of the customer's OSAT partners in Taiwan, with deliveries over the next six months. It is the second processor from this customer to use Aehr's Sonoma platform for production burn-in, with a production ramp expected in calendar 2027. Aehr says the processor requires independently controlled thermal zones within each package for effective production burn-in and early-life failure screening. Aehr also writes that WLBI screens die before assembly while PLBI stresses the completed device, and that customers may choose either approach or use both. The customer is not named.",
+      "subject_id": "e1"
+    },
+    {
+      "confidence": 0.5,
+      "demand_proof_level": "inferred",
+      "disproof_condition": "條件：客戶或第三方的一手寫出 AI 處理器改在晶圓測試時加應力再統計挑、或切割後逐顆測，取代長時間燒機（同題已登記 ew_4010），或 Aehr 寫出雲端客戶的下一代處理器不做量產燒機。核查頻率：每季。觸發後 48 小時：調降或拿掉這條依賴邊，重讀燒機層。",
+      "id": "aehr_pr_20261007_sonoma_followon_second_ai_processor_cl2",
+      "source_ids": [
+        "aehr_pr_20261007_sonoma_followon_second_ai_processor_s1",
+        "aehr_pr_20261007_sonoma_followon_second_ai_processor_s3",
+        "aehr_pr_20261007_sonoma_followon_second_ai_processor_s5"
+      ],
+      "statement": "Inferred dependency: a hyperscaler's in-house AI processor is a custom AI accelerator (XPU), and per Aehr's 2026-10-07 release its lead hyperscale customer runs production burn-in and early-life failure screening of its first and second AI processors on Aehr's Sonoma platform. The customer is unnamed and the release does not say every XPU is burned in; this edge records only that at least one hyperscaler XPU program depends on production burn-in.",
+      "subject_id": "e2"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.7,
+      "dst_id": "tech:ai_processor_burn_in",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "aehr_pr_20261007_sonoma_followon_second_ai_processor_s1",
+        "aehr_pr_20261007_sonoma_followon_second_ai_processor_s3",
+        "aehr_pr_20261007_sonoma_followon_second_ai_processor_s6"
+      ],
+      "src_id": "co:aehr_test_systems"
+    },
+    {
+      "attributes": {},
+      "confidence": 0.5,
+      "dst_id": "tech:ai_processor_burn_in",
+      "id": "e2",
+      "relation": "depends_on",
+      "source_ids": [
+        "aehr_pr_20261007_sonoma_followon_second_ai_processor_s1",
+        "aehr_pr_20261007_sonoma_followon_second_ai_processor_s3",
+        "aehr_pr_20261007_sonoma_followon_second_ai_processor_s5"
+      ],
+      "src_id": "tech:xpu"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "test_yield",
+      "aliases": [
+        "AEHR",
+        "FOX-XP"
+      ],
+      "attributes": {
+        "ticker": "AEHR"
+      },
+      "confidence": 0.85,
+      "id": "co:aehr_test_systems",
+      "name": "Aehr Test Systems",
+      "role": null,
+      "source_ids": [
+        "aehr_pr_20261007_sonoma_followon_second_ai_processor_s3"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "test_yield",
+      "aliases": [
+        "AI processor burn-in",
+        "production burn-in",
+        "wafer-level burn-in",
+        "package-level burn-in",
+        "WLBI",
+        "PLBI",
+        "燒機"
+      ],
+      "attributes": {},
+      "confidence": 0.8,
+      "id": "tech:ai_processor_burn_in",
+      "name": "AI 處理器量產燒機（晶圓級 WLBI／封裝級 PLBI）",
+      "role": null,
+      "source_ids": [
+        "aehr_pr_20261007_sonoma_followon_second_ai_processor_s1",
+        "aehr_pr_20261007_sonoma_followon_second_ai_processor_s6"
+      ],
+      "type": "TechNode"
+    },
+    {
+      "abstraction_level": "device_chip",
+      "aliases": [
+        "XPU",
+        "custom AI chip"
+      ],
+      "attributes": {},
+      "confidence": 0.9,
+      "id": "tech:xpu",
+      "name": "AI XPU (custom AI accelerator)",
+      "role": null,
+      "source_ids": [
+        "aehr_pr_20261007_sonoma_followon_second_ai_processor_s1"
+      ],
+      "type": "TechNode"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "aehr_pr_20261007_sonoma_followon_second_ai_processor",
+    "evidence_tier": 2,
+    "origin_entity": "Aehr Test Systems",
+    "permission_basis": "公司官方新聞稿公開頁面（aehr.com）；只保存有限逐字節錄與 canonical URL。published_at 取新聞稿日期。",
+    "published_at": "2026-10-07",
+    "publisher": "Aehr Test Systems",
+    "retrieved_at": "2026-11-20",
+    "source_type": "news",
+    "storage_permission": "repo_excerpt",
+    "title": "Aehr 官網新聞稿 2026-10-07：領頭雲端客戶第二顆 AI 處理器追加約 600 萬美元封裝級燒機（Sonoma）訂單，放在客戶在台灣的封測廠、半年內交貨、2027 年放量；處理器需要封裝內分區獨立控溫；晶圓級與封裝級客戶可擇一或並用",
+    "url": "https://www.aehr.com/2026/10/aehr-receives-follow-on-sonoma-production-orders-for-lead-hyperscale-customer-s-next-generation-ai-processor/"
+  },
+  "sources": [
+    {
+      "id": "aehr_pr_20261007_sonoma_followon_second_ai_processor_s1",
+      "locator": "首段",
+      "quote": "today announced approximately $6 million in follow-on production orders from its lead hyperscale customer for package-level burn-in (PLBI) of its next-generation AI processor for data center training and inference applications."
+    },
+    {
+      "id": "aehr_pr_20261007_sonoma_followon_second_ai_processor_s2",
+      "locator": "第二段",
+      "quote": "The systems and consumables will be deployed at one of the customer’s outsourced semiconductor assembly and test (OSAT) partners in Taiwan. Deliveries under the order are scheduled over the next six months."
+    },
+    {
+      "id": "aehr_pr_20261007_sonoma_followon_second_ai_processor_s3",
+      "locator": "第三段",
+      "quote": "This next-generation AI processor is the second from this customer to use Aehr’s Sonoma platform for production burn-in."
+    },
+    {
+      "id": "aehr_pr_20261007_sonoma_followon_second_ai_processor_s4",
+      "locator": "第三段",
+      "quote": "these orders expand the customer’s capacity ahead of an expected production ramp of this second AI device in calendar 2027."
+    },
+    {
+      "id": "aehr_pr_20261007_sonoma_followon_second_ai_processor_s5",
+      "locator": "第四段（為什麼要 Sonoma）",
+      "quote": "The next-generation processor requires independently controlled thermal zones within each package to achieve the operating conditions needed for effective production burn-in and early-life failure screening."
+    },
+    {
+      "id": "aehr_pr_20261007_sonoma_followon_second_ai_processor_s6",
+      "locator": "第五段（晶圓級與封裝級）",
+      "quote": "These discussions include both Aehr’s Sonoma package-level and FOX-XP™ wafer -level burn-in (WLBI) platforms."
+    },
+    {
+      "id": "aehr_pr_20261007_sonoma_followon_second_ai_processor_s7",
+      "locator": "第五段（晶圓級與封裝級）",
+      "quote": "WLBI can screen die before assembly, while PLBI can stress and screen the completed device. Customers may choose either approach or use both at different stages of qualification and production, depending on their requirements."
+    }
+  ]
+}
