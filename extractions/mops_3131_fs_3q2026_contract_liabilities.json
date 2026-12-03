@@ -1,0 +1,108 @@
+{
+  "claims": [
+    {
+      "confidence": 0.6,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "條件：弘塑季報的合約負債－流動比前一季少三成以上，或附註寫出客戶取消訂單、退回預收款。核查頻率：每季（季報）。觸發後 48 小時：更正這條 claim，弘塑敘事重答出現在數字裡了嗎。",
+      "id": "mops_3131_fs_3q2026_contract_liabilities_cl1",
+      "source_ids": [
+        "mops_3131_fs_3q2026_contract_liabilities_f0",
+        "mops_3131_fs_3q2026_contract_liabilities_f1",
+        "mops_3131_fs_3q2026_contract_liabilities_f2"
+      ],
+      "statement": "Supplier-reported customer advance payments (GPTC Q3 2026 consolidated financial statements, auditor-reviewed, MOPS e-book uploaded 2026-11-13): current contract liabilities, defined as advance receipts for product sales before machine acceptance, were NT$4,510,309 thousand at 2026-09-30 versus NT$2,823,565 thousand at 2025-12-31 and NT$2,823,141 thousand at 2025-09-30. Customers are not named.",
+      "subject_id": "e1"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.7,
+      "dst_id": "tech:advanced_packaging",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "mops_3131_fs_3q2026_contract_liabilities_f0",
+        "mops_3131_fs_3q2026_contract_liabilities_f1",
+        "mops_3131_fs_3q2026_contract_liabilities_f2"
+      ],
+      "src_id": "co:grand_process"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "equipment_epitaxy",
+      "aliases": [
+        "弘塑",
+        "弘塑科技",
+        "弘塑科技股份有限公司",
+        "Grand Process Technology",
+        "GPTC"
+      ],
+      "attributes": {
+        "ticker": "3131.TWO"
+      },
+      "confidence": 0.9,
+      "id": "co:grand_process",
+      "name": "Grand Process Technology Corporation",
+      "role": null,
+      "source_ids": [
+        "mops_3131_fs_3q2026_contract_liabilities_f0",
+        "mops_3131_fs_3q2026_contract_liabilities_f1"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "foundry_packaging",
+      "aliases": [
+        "advanced packaging",
+        "heterogeneous integration",
+        "3D chiplet integration"
+      ],
+      "attributes": {
+        "concentration_score": null,
+        "intrinsic_cycle_time_weeks": null,
+        "ramp_difficulty_intrinsic": 4
+      },
+      "confidence": 0.9,
+      "id": "tech:advanced_packaging",
+      "name": "Advanced packaging chip integration",
+      "role": null,
+      "source_ids": [
+        "mops_3131_fs_3q2026_contract_liabilities_f2"
+      ],
+      "type": "TechNode"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "mops_3131_fs_3q2026_contract_liabilities",
+    "evidence_tier": 1,
+    "origin_entity": "Grand Process Technology Corporation",
+    "permission_basis": "台灣上櫃公司法定季報（公開資訊觀測站電子書）；只保留研究必要的有限逐字節錄。published_at 取電子書上傳日 115/11/13。",
+    "published_at": "2026-11-13",
+    "publisher": "公開資訊觀測站（MOPS 財報電子書）",
+    "retrieved_at": "2026-12-02",
+    "source_type": "filing",
+    "storage_permission": "repo_excerpt",
+    "title": "弘塑科技（3131）民國 115 年第三季合併財務報告（會計師核閱；MOPS 電子書 2026-11-13）：合約負債－流動（機台驗收前的客戶預收款）9 月底 45.1 億元，前一年同期 28.2 億元",
+    "url": "https://doc.twse.com.tw/server-java/t57sb01?step=9&kind=A&co_id=3131&filename=202603_3131_AI1.pdf"
+  },
+  "sources": [
+    {
+      "id": "mops_3131_fs_3q2026_contract_liabilities_f0",
+      "locator": "附註一 公司沿革",
+      "quote": "弘塑科技股份有限公司（以下稱「本公司」 ）係於 民國 82 年 5 月設立"
+    },
+    {
+      "id": "mops_3131_fs_3q2026_contract_liabilities_f1",
+      "locator": "合併資產負債表 2130 合約負債－流動（115/9/30、114/12/31、114/9/30）",
+      "quote": "2130 合約負債－流動 六(二十三) 4,510,309 28 2,823,565 22 2,823,141 22"
+    },
+    {
+      "id": "mops_3131_fs_3q2026_contract_liabilities_f2",
+      "locator": "附註六(二十三) 2.合約負債",
+      "quote": "產品銷售之預收款項，於機台驗收前係認列為合約負債。"
+    }
+  ]
+}

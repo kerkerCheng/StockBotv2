@@ -1,0 +1,145 @@
+{
+  "claims": [
+    {
+      "confidence": 0.55,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "條件：弘塑的年報、季報或法說寫出先進封裝（CoWoS、SoIC）濕製程設備訂單取消或遞延、客戶 F 的銷貨占比掉到一成以下，或封裝廠（台積電、日月光等）的一手寫出這道濕製程改用別家設備或自製。核查頻率：每季（季報、法說）＋每年（年報客戶表）。觸發後 48 小時：更正這條 claim，重讀先進封裝層的供給側。",
+      "id": "mops_3131_ar2025_adv_packaging_wet_process_cl1",
+      "source_ids": [
+        "mops_3131_ar2025_adv_packaging_wet_process_g0",
+        "mops_3131_ar2025_adv_packaging_wet_process_g1",
+        "mops_3131_ar2025_adv_packaging_wet_process_g2",
+        "mops_3131_ar2025_adv_packaging_wet_process_g3",
+        "mops_3131_ar2025_adv_packaging_wet_process_g4",
+        "mops_3131_ar2025_adv_packaging_wet_process_g5",
+        "mops_3131_ar2025_adv_packaging_wet_process_g6",
+        "mops_3131_ar2025_adv_packaging_wet_process_g7",
+        "mops_3131_ar2025_adv_packaging_wet_process_g8"
+      ],
+      "statement": "Supplier-side statement (Grand Process Technology 2025 annual report, MOPS e-book uploaded 2026-05-27): GPTC makes wet-process equipment (single wafer spin processors, batch wet benches, combo systems for cleaning, developing, etching and photoresist stripping) and wet-process chemicals; machine equipment was 69.86% of 2025 revenue. For advanced packaging it upgrades back-end wet-process tools optimized for CoWoS and SoIC. It claims the highest share in dry film stripping for solder bumping and calls the domestic high-end packaging equipment market an oligopoly that attracts foreign entrants (some prices falling). Its largest customer, named only 'Customer F', bought NT$1,990,453 thousand (33.55% of 2025 sales; 33.00% in 2024), which the company attributes to CoWoS demand expansion; 2025 revenue rose on full advanced-packaging order books.",
+      "subject_id": "e1"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.7,
+      "dst_id": "tech:advanced_packaging",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "mops_3131_ar2025_adv_packaging_wet_process_g0",
+        "mops_3131_ar2025_adv_packaging_wet_process_g1",
+        "mops_3131_ar2025_adv_packaging_wet_process_g3",
+        "mops_3131_ar2025_adv_packaging_wet_process_g7"
+      ],
+      "src_id": "co:grand_process"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "equipment_epitaxy",
+      "aliases": [
+        "弘塑",
+        "弘塑科技",
+        "弘塑科技股份有限公司",
+        "Grand Process Technology",
+        "GPTC"
+      ],
+      "attributes": {
+        "ticker": "3131.TWO"
+      },
+      "confidence": 0.9,
+      "id": "co:grand_process",
+      "name": "Grand Process Technology Corporation",
+      "role": null,
+      "source_ids": [
+        "mops_3131_ar2025_adv_packaging_wet_process_g0",
+        "mops_3131_ar2025_adv_packaging_wet_process_g1"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "foundry_packaging",
+      "aliases": [
+        "advanced packaging",
+        "heterogeneous integration",
+        "3D chiplet integration"
+      ],
+      "attributes": {
+        "concentration_score": null,
+        "intrinsic_cycle_time_weeks": null,
+        "ramp_difficulty_intrinsic": 4
+      },
+      "confidence": 0.9,
+      "id": "tech:advanced_packaging",
+      "name": "Advanced packaging chip integration",
+      "role": null,
+      "source_ids": [
+        "mops_3131_ar2025_adv_packaging_wet_process_g3"
+      ],
+      "type": "TechNode"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "mops_3131_ar2025_adv_packaging_wet_process",
+    "evidence_tier": 1,
+    "origin_entity": "Grand Process Technology Corporation",
+    "permission_basis": "台灣上櫃公司法定年報（公開資訊觀測站電子書）；只保留研究必要的有限逐字節錄。published_at 取電子書上傳日 115/05/27。",
+    "published_at": "2026-05-27",
+    "publisher": "公開資訊觀測站（MOPS 年報電子書）",
+    "retrieved_at": "2026-12-02",
+    "source_type": "filing",
+    "storage_permission": "repo_excerpt",
+    "title": "弘塑科技（3131）2025（民國 114 年度）年報（MOPS 電子書 2026-05-27）：先進封裝濕製程設備（單晶圓旋轉、批次酸槽、複合式；清洗、顯影、蝕刻、去光阻）與化學品；設備占 2025 營收 69.86%；針對 CoWoS、SoIC 優化；自稱凸塊乾膜去除市占最高、國內高階封裝設備寡佔；客戶 F（未具名）2025 年買 19.9 億元、占 33.55%，原因寫 CoWoS 需求擴張",
+    "url": "https://doc.twse.com.tw/server-java/t57sb01?step=9&kind=F&co_id=3131&filename=2025_3131_20260617F04.pdf"
+  },
+  "sources": [
+    {
+      "id": "mops_3131_ar2025_adv_packaging_wet_process_g0",
+      "locator": "封面",
+      "quote": "弘塑科技股份有限公司 Grand Process Technology Corporation"
+    },
+    {
+      "id": "mops_3131_ar2025_adv_packaging_wet_process_g1",
+      "locator": "肆、營運概況 一、業務內容 3. 公司目前之商品(服務)項目",
+      "quote": "(1) 機台設備產品：單晶圓旋轉設備(Single Wafer Spin Processor)、 批次式酸 槽設備 (Batch type Wet Bench System) 、複合式製程設備 (Combo System)...等，依製程應用可分為清洗、顯影、蝕刻及去光阻 ...等"
+    },
+    {
+      "id": "mops_3131_ar2025_adv_packaging_wet_process_g2",
+      "locator": "肆、營運概況 一、業務內容 2. 114 年度主要產品之營業比重（仟元、%）",
+      "quote": "機台設備產品 4,550,881 69.86 化學產品 1,250,454 19.19"
+    },
+    {
+      "id": "mops_3131_ar2025_adv_packaging_wet_process_g3",
+      "locator": "肆、營運概況 二、市場及產銷概況——競爭利基（先進封裝）",
+      "quote": "面向先進封裝，我們持續升級後段濕製程設備，針對 CoWoS、SoIC 等製程優化清洗/濕製程機台"
+    },
+    {
+      "id": "mops_3131_ar2025_adv_packaging_wet_process_g4",
+      "locator": "肆、營運概況 一、業務內容 (二)產業概況 5. 產品競爭情形",
+      "quote": "(2) 晶圓級封裝產業 設備:本公司為主要的設備供應商，尤其在 錫鉛凸塊 (Solder bumping)的光阻乾膜去除(Dry Film Stripper)製程中，佔有率為最 高。"
+    },
+    {
+      "id": "mops_3131_ar2025_adv_packaging_wet_process_g5",
+      "locator": "肆、營運概況 二、市場及產銷概況——發展遠景之不利因素 B",
+      "quote": "國內高階封裝設備市場仍屬寡佔，因此吸引國 外其他競爭者欲切入 此市場，使得部份設備價格下降。"
+    },
+    {
+      "id": "mops_3131_ar2025_adv_packaging_wet_process_g6",
+      "locator": "肆、營運概況 二、(五) 2. 最近二年度占銷貨總額百分之十以上之客戶（仟元、%）",
+      "quote": "1 F客戶 1,344,438 33.00 無 F客戶 1,990,453 33.55 無"
+    },
+    {
+      "id": "mops_3131_ar2025_adv_packaging_wet_process_g7",
+      "locator": "同表的增減變動原因說明",
+      "quote": "- F 客戶：因應 CoWos 市場需求擴張，客戶機台需求隨之增加。"
+    },
+    {
+      "id": "mops_3131_ar2025_adv_packaging_wet_process_g8",
+      "locator": "柒、財務狀況及財務績效之檢討分析——變動原因說明",
+      "quote": "1.銷貨收入：主係先進封裝需求訂單滿載，致使營收大幅增加。"
+    }
+  ]
+}
