@@ -21,6 +21,7 @@ from typing import Any, Callable, Collection, Iterable, Mapping, NamedTuple, Seq
 from .edge import EDGE_LABELS, NOT_EDGE_CONFIRM_RUNS, ON_THRESHOLD_KEYS
 from .narrative.checkpoints import CHECKPOINT_PASSED_PREFIX
 from .narrative.contracts import RECORD_VERSION_V2, InvestorBrief
+from .theme_cohort import COHORT_CHANGED_PREFIX
 from .three_questions import rollup as line_rollup
 
 GROUPS: tuple[str, ...] = ("open", "missing", "pass", "held")
@@ -77,8 +78,9 @@ BODY_BEHIND_KINDS: tuple[str, ...] = ("reading_kind", "supply_count")
 #: 候選列 `rewrite[]` 每一條 → 首頁卡片與個股頁那一行的幾個字（2026-10-29 使用者：「該重寫為啥沒寫…可以五字一目瞭然嗎」）。
 #: 依序比對、先中先贏；原句（含 watch 編號）照舊留在 `rewrite[]`，這裡只分類、不改判斷；認不得的歸「其他」，不丟（INV-3）。
 #: 裁決點已過（2026-11-10，failure log #150）排第一：它的原句帶「已過」「交了」，排後面會被「已到」「到期」那幾條先吃掉。
+#: 組變了（2026-12-03，failure log #164 第 3 次）排第二：原句帶 cohort_id 與日期，同樣不讓後面那幾條先吃掉。
 REWRITE_WHY: tuple[tuple[str, str], ...] = (
-    (CHECKPOINT_PASSED_PREFIX, "裁決點過了"),
+    (CHECKPOINT_PASSED_PREFIX, "裁決點過了"), (COHORT_CHANGED_PREFIX, "組變了"),
     (READING_KIND_CHANGED_PREFIX, "判讀變了"), (SUPPLY_COUNT_CHANGED_PREFIX, "家數變了"),
     (RIDES_SUPERSEDED_PREFIX, "騎舊讀圖"), (NEW_EDGES_PREFIX, "新邊沒讀"),
     ("連結 ", "連結斷了"), ("觸及", "條件觸及"), ("醒來", "條件醒了"), ("到期", "到期了"), ("已到", "重看日到了"),
@@ -770,6 +772,8 @@ def assemble_board(rows: Sequence[Mapping[str, Any] | None], *, universe: Sequen
     counts["not_edge_pending"] = sum(1 for row in rows if row is not None and row.get("edge_pending"))
     # 何時格的裁決點已過（2026-11-10，failure log #150）：照名字在「敘事該重寫」清單裡（kind=checkpoint），這裡只計數
     counts["checkpoint_passed"] = sum(1 for row in rows if row is not None and row.get("checkpoint_passed"))
+    # 組變了（2026-12-03，failure log #164 第 3 次）：照名字在「敘事該重寫」清單裡（kind=cohort），這裡只計數
+    counts["cohort_changed"] = sum(1 for row in rows if row is not None and row.get("cohort_changed"))
     return {"groups": groups, "side_groups": sides, "counts": counts, "oldest_stall_days": oldest,
             "universe": sorted(universe),
             "holdings": {"status": held.get("status"), "reason": held.get("reason"),

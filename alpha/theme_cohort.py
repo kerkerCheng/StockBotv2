@@ -177,6 +177,77 @@ def select_current(records: Sequence[ThemeCohort], *, as_of: date | None = None)
 
 
 # ---------------------------------------------------------------------------
+# 組變了（failure log #164 第 3 次，2026-12-03 使用者「164直接做」）
+# ---------------------------------------------------------------------------
+# 敘事已定價格寫「在／不在哪一組」，組帳換版之後那句就可能錯：12-01 三組換版後，1519.TW、002270.SZ、NVTS、300757.SZ、
+# USAR、6680.HK 照寫「不在主題等權組」或「組還沒定義」，KSHINTL.NS、6213.TW 沒提組，沒有任何一格叫重寫（12-03 量）。
+# 這裡只比組帳（不讀敘事的字，L16）：
+# 已定價那段文字寫下的那一刻，這一家是哪幾組的組員；現在又是哪幾組——不一樣就叫重寫，寫的人讀過再改。
+
+#: 候選列 `rewrite[]` 那一句的開頭（`alpha.candidates.REWRITE_WHY` 照它歸成「組變了」）。
+COHORT_CHANGED_PREFIX = "主題組變了"
+
+
+def memberships_at(records: Sequence[ThemeCohort], *, company_id: str | None, ticker: str | None, at: datetime,
+                   day: date) -> dict[str, ThemeCohort]:
+    """`at` 那一刻這一家是哪幾組的組員 → {題材: 那一組當時的現行版}。各題材的現行版＝`created_at ≤ at`（那時已寫進 ledger）
+    且 `decided_on ≤ day`（`day`＝`at` 在排程時區的日子，與 `select_current` 同一個挑法）裡最新的一份。
+    比對 company_id（INV-1：ticker 不是 identity）；沒有 company_id 才比 ticker。"""
+    by_theme: dict[str, list[ThemeCohort]] = {}
+    for record in records:
+        if record.created_at <= at:
+            by_theme.setdefault(record.theme, []).append(record)
+    out: dict[str, ThemeCohort] = {}
+    for theme, recs in by_theme.items():
+        current = select_current(recs, as_of=day)
+        if current is not None and _includes(current, company_id=company_id, ticker=ticker):
+            out[theme] = current
+    return out
+
+
+def _includes(record: ThemeCohort, *, company_id: str | None, ticker: str | None) -> bool:
+    wanted = str(ticker or "").strip().upper()
+    return (any(m.company_id == company_id for m in record.members) if company_id
+            else bool(wanted) and wanted in record.tickers)
+
+
+def membership_change(records: Sequence[ThemeCohort], *, company_id: str | None, ticker: str | None,
+                      written_at: datetime, written_day: date, now: datetime, today: date) -> dict[str, Any] | None:
+    """已定價那段文字寫下之後，這一家的組員資格變了沒有。沒變＝None；變了＝`written_on`、`joined`／`left`
+    （每項：題材、cohort_id 與 decided_on——寫下之後**第一個**含它（加入）或不再含它（離開）的那一版；12-01 加入、
+    12-03 換版仍在組裡的，印 12-01 那一版）。"""
+    before = memberships_at(records, company_id=company_id, ticker=ticker, at=written_at, day=written_day)
+    after = memberships_at(records, company_id=company_id, ticker=ticker, at=now, day=today)
+    joined = sorted(set(after) - set(before))
+    left = sorted(set(before) - set(after))
+    if not joined and not left:
+        return None
+
+    def first_after(theme: str, *, included: bool) -> ThemeCohort | None:
+        later = sorted((r for r in records if r.theme == theme and written_at < r.created_at <= now
+                        and r.decided_on <= today and _includes(r, company_id=company_id, ticker=ticker) == included),
+                       key=lambda r: (r.created_at, r.cohort_id))
+        return later[0] if later else None
+
+    def item(theme: str, record: ThemeCohort | None) -> dict[str, Any]:
+        return {"theme": theme, "cohort_id": record.cohort_id if record else None,
+                "decided_on": record.decided_on.isoformat() if record else None}
+
+    return {"written_on": written_day.isoformat(),
+            "joined": [item(t, first_after(t, included=True) or after[t]) for t in joined],
+            "left": [item(t, first_after(t, included=False)) for t in left]}
+
+
+def cohort_change_reason(change: Mapping[str, Any]) -> str:
+    """候選列 `rewrite[]` 那一句：已定價那段寫於哪天、之後加入或離開了哪一組（L18：指得回組帳那一版的 cohort_id）。"""
+    bits = [f"加入「{j['theme']}」（{j['decided_on']} 起，{j['cohort_id']}）" for j in change.get("joined") or ()]
+    bits += [f"離開「{x['theme']}」（{x.get('decided_on') or '日期不明'} 起，{x.get('cohort_id') or '找不到現行版'}）"
+             for x in change.get("left") or ()]
+    return (f"{COHORT_CHANGED_PREFIX}：已定價格（{change['written_on']} 寫）之後" + "、".join(bits)
+            + "——那一段的組主張要對上組帳")
+
+
+# ---------------------------------------------------------------------------
 # 量測基準：每一列用自己所屬的組（多主題等權組 S1，plan 2026-10-05-002 選項 A，使用者 2026-10-06）
 # ---------------------------------------------------------------------------
 
@@ -308,7 +379,8 @@ def cohort_return(cohort: ThemeCohort, *, start: date, end: date, series: Mappin
     }
 
 
-__all__ = ["NON_MEMBER_KINDS", "RECORD_VERSION", "ROW_COHORT_ABSENCES", "ROW_COHORT_ABSENCE_LABELS", "SPEC_FIELDS",
-           "CohortMember", "ThemeCohort", "close_on_or_before", "cohort_absence", "cohort_for_row", "cohort_record",
-           "cohort_return", "new_cohort_id", "parse_cohort_record", "select_current", "series_return", "spec_digest",
-           "summarize_cohorts", "validate_spec"]
+__all__ = ["COHORT_CHANGED_PREFIX", "NON_MEMBER_KINDS", "RECORD_VERSION", "ROW_COHORT_ABSENCES", "ROW_COHORT_ABSENCE_LABELS",
+           "SPEC_FIELDS",
+           "CohortMember", "ThemeCohort", "close_on_or_before", "cohort_absence", "cohort_change_reason", "cohort_for_row",
+           "cohort_record", "cohort_return", "membership_change", "memberships_at", "new_cohort_id", "parse_cohort_record",
+           "select_current", "series_return", "spec_digest", "summarize_cohorts", "validate_spec"]

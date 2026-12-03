@@ -320,26 +320,32 @@ def checkpoint_reason(passed: Mapping[str, Any]) -> str:
     return f"{head}寫的 {passed['checkpoint']} 已過——改寫這一格"
 
 
-def _when_text(brief: Any) -> str | None:
-    slot = brief.slot("when") if hasattr(brief, "slot") else None
+def _slot_text(brief: Any, key: str) -> str | None:
+    slot = brief.slot(key) if hasattr(brief, "slot") else None
     return slot.text if slot is not None else None
 
 
-def when_text_since(records: Sequence[Any], brief: Any) -> datetime:
-    """何時格這段文字最早出現的那一版的寫入時刻：沿 supersedes 往回走，只要上一版沒撤回、何時格一字不差就沿用。"""
+def slot_text_since(records: Sequence[Any], brief: Any, key: str) -> datetime:
+    """某一格這段文字最早出現的那一版的寫入時刻：沿 supersedes 往回走，只要上一版沒撤回、那一格一字不差就沿用
+    （照抄的換版不重算——何時格的裁決點、已定價格的組主張都照這個算「寫下那天」）。"""
     by_id = {r.brief_id: r for r in records}
-    text = _when_text(brief)
+    text = _slot_text(brief, key)
     origin, cur, seen = brief, brief, {brief.brief_id}
     while cur.supersedes_id and cur.supersedes_id in by_id and cur.supersedes_id not in seen:
         prev = by_id[cur.supersedes_id]
         seen.add(prev.brief_id)
-        if prev.retracted or _when_text(prev) != text:
+        if prev.retracted or _slot_text(prev, key) != text:
             break
         origin = cur = prev
     return origin.created_at
 
 
+def when_text_since(records: Sequence[Any], brief: Any) -> datetime:
+    """何時格這段文字最早出現的那一版的寫入時刻（`slot_text_since` 的何時格）。"""
+    return slot_text_since(records, brief, "when")
+
+
 __all__ = ["CHECKPOINT_KINDS", "CHECKPOINT_PASSED_PREFIX", "PLACEHOLDER", "WHEN_FORMS", "YEARLESS_AHEAD_DAYS",
            "YEARLESS_BACK_DAYS",
-           "checkpoint_passed", "checkpoint_reason", "placeholder_as_event", "reckoning_days", "when_dates", "when_forms",
-           "when_spans", "when_text_since"]
+           "checkpoint_passed", "checkpoint_reason", "placeholder_as_event", "reckoning_days", "slot_text_since",
+           "when_dates", "when_forms", "when_spans", "when_text_since"]

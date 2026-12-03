@@ -28,7 +28,8 @@ from ..candidates import (
     BODY_BEHIND_KINDS, body_behind_readings, body_behind_reasons, going_concern_state,
 )
 from ..edge import not_edge_confirmed
-from ..narrative.checkpoints import PLACEHOLDER, checkpoint_passed, checkpoint_reason, reckoning_days, when_text_since
+from ..narrative.checkpoints import (PLACEHOLDER, checkpoint_passed, checkpoint_reason, reckoning_days, slot_text_since,
+                                     when_text_since)
 from ..narrative.contracts import CANDIDATE_STATES_RETIRED, RECORD_VERSION_V2, InvestorBrief, select_brief
 from ..narrative.depth_check import unchecked_items
 from ..structure_reading.contracts import READING_KINDS, READING_UNITS
@@ -301,8 +302,13 @@ def _derive_row(ticker: str, company_id: str | None, *, records: Sequence[Invest
                 readings_by_id: Mapping[str, Any] | None = None,
                 company_filings: Sequence[Mapping[str, Any]] | None = None,
                 calendar_checkpoints: Sequence[Mapping[str, Any]] | None = None,
+                cohort_records: Sequence[Any] | None = None,
                 ) -> dict[str, Any] | None:
     """一檔的候選狀態。沒有敘事、也沒有持有 → None（不上板，計數另印「無敘事」）。
+
+    `cohort_records`：全部主題等權組紀錄（含被取代的；`alpha.providers.theme_cohorts.all_cohort_records`）——「組變了」
+    比已定價那段文字寫下那一刻與現在的組員資格（failure log #164 第 3 次，2026-12-03）；None＝沒載入，`cohort_changed`
+    也是 None（沒算，不是沒變）。
 
     邊緣：非邊緣進「非倍率候選」；邊緣判定少一個輸入時**只擋宣告可開**（附組「可開但邊緣無法量」），
     缺 X／不要照敘事分組、列上帶 `edge_note`（2026-10-30）。
@@ -359,6 +365,9 @@ def _derive_row(ticker: str, company_id: str | None, *, records: Sequence[Invest
         "rewrite_reading_changes": [], "reading_change_unchecked": 0,
         # 何時格的裁決點已過（2026-11-10，failure log #150）：`alpha.narrative.checkpoints.checkpoint_passed` 的結果；None＝沒過
         "checkpoint_passed": None,
+        # 組變了（2026-12-03，failure log #164 第 3 次）：`alpha.theme_cohort.membership_change` 的結果；None＝沒變或沒算
+        # （沒算時整板 `cohort_check` 說）
+        "cohort_changed": None,
         "edge": {**{k: (edge or {}).get(k) for k in ("state", "label", "reasons", "market_cap_usd", "analyst_count",
                                                      "on_threshold", "inputs_as_of", "prior", "prior_absence")},
                  "market_cap_label": cap_label((edge or {}).get("market_cap_usd"))},
@@ -485,6 +494,19 @@ def _derive_row(ticker: str, company_id: str | None, *, records: Sequence[Invest
         filings=company_filings or (), calendar_checkpoints=calendar_checkpoints or ())
     if row["checkpoint_passed"]:
         row["rewrite"].append(checkpoint_reason(row["checkpoint_passed"]))
+    # 組變了（2026-12-03，failure log #164 第 3 次）：已定價那段文字寫下之後，組帳換版讓這一家加入或離開某一組——只叫重寫、
+    # 不判斷（不讀那段的字，L16）；「寫下那天」照抄的換版不重算。「現在」＝今天結束那一刻（排程時區），測試給的 today 也成立
+    if cohort_records is not None:
+        from ..theme_cohort import cohort_change_reason, membership_change
+
+        tz = ew._local_timezone()
+        written = slot_text_since(records, brief, "priced_in")
+        end_of_today = datetime.combine(today, datetime.max.time(), tzinfo=tz).astimezone(timezone.utc)
+        row["cohort_changed"] = membership_change(
+            cohort_records, company_id=company_id, ticker=ticker, written_at=written,
+            written_day=written.astimezone(tz).date(), now=end_of_today, today=today)
+        if row["cohort_changed"]:
+            row["rewrite"].append(cohort_change_reason(row["cohort_changed"]))
     since = stall_since(records, brief)
     row["since"] = since.isoformat()
     # 「今天」是排程時區的今天；since 是 UTC 時戳——換到同一個時區再相減，否則台北 00:00–08:00 寫的會多算一天。
@@ -621,7 +643,7 @@ def board_rewrite(rows: Sequence[Mapping[str, Any] | None], breaks: Sequence[Map
     watch 仍在 narrative_rewrite 段；3.6 覆核：只收現行 v2 列會讓它們在板上消失、audit 卻報「那一列沒帶著」）
     ＋騎舊讀圖（`kind=rides`，一份讀圖一筆）＋判讀變了／供給家數變了（`kind=reading_kind`／`supply_count`，一格一筆，2026-11-03）
     ＋新邊沒讀（`kind=new_edges`，一家公司一筆、帶邊與要讀的文件）＋何時格的裁決點已過（`kind=checkpoint`，一家公司一筆，
-    2026-11-10）——
+    2026-11-10）＋組變了（`kind=cohort`，一家公司一筆，2026-12-03）——
     心跳 ⑤「敘事該重寫」讀這份清單，不自己再算（ROADMAP「敘事 stale 計數器」同源，2026-10-29）。
     已回落、重開條件達成、沒寫重開條件三種（`pulled_back`／`reopen_met`／`no_reopen`）2026-11-03 隨等回落退役。"""
     from engine_b.queue_segments import narrative_rewrite_state
@@ -643,6 +665,9 @@ def board_rewrite(rows: Sequence[Mapping[str, Any] | None], breaks: Sequence[Map
         if (row or {}).get("checkpoint_passed"):
             out.append({"kind": "checkpoint", **who,
                         **{("checkpoint_kind" if k == "kind" else k): v for k, v in row["checkpoint_passed"].items()}})
+        # 組變了（2026-12-03，failure log #164 第 3 次）：一家公司一筆，帶已定價格寫於哪天、加入／離開了哪一組
+        if (row or {}).get("cohort_changed"):
+            out.append({"kind": "cohort", **who, **dict(row["cohort_changed"])})
         for wid in (row or {}).get("rewrite_watch_ids") or ():
             carried.add(str(wid))
             state = narrative_rewrite_state(by_id.get(str(wid)) or {})
@@ -796,7 +821,17 @@ def candidate_context(tickers: Sequence[str], *, today: date | None = None,
     from identity import execution_access
 
     access_data, access_note = execution_access.load_or_none()
+    # 組變了（2026-12-03，failure log #164 第 3 次）：全部主題等權組紀錄（含被取代的）。讀不到＝整板宣告「組變了沒算」（不是 0）
+    try:
+        from .theme_cohorts import all_cohort_records
+
+        cohort_records, cohort_errors = all_cohort_records()
+        cohort_note = None
+    except Exception as exc:  # noqa: BLE001 — 只讓「組變了」宣告沒算
+        cohort_records, cohort_errors, cohort_note = None, [], f"{type(exc).__name__}: {str(exc)[:80]}"
     return {"today": today, "registry": registry, "universe": universe, "extra": extra, "watches": watches,
+            "cohort_records": cohort_records, "cohort_records_note": cohort_note,
+            "cohort_parse_errors": list(cohort_errors),
             "execution_access": access_data, "execution_access_note": access_note,
             "lifecycle": lifecycle, "reading_rows": reading_rows, "reading_errors": list(reading_errors),
             "retracted_cells": retracted_cells,
@@ -833,6 +868,15 @@ def checkpoint_check(context: Mapping[str, Any]) -> dict[str, Any]:
     return {"status": "ok" if filings_ok and calendar_ok else "partial",
             "filings": "ok" if filings_ok else "unavailable", "calendar": "ok" if calendar_ok else "unavailable",
             "reason": "；".join(notes) or (None if filings_ok and calendar_ok else "這一輪沒載入")}
+
+
+def cohort_check(context: Mapping[str, Any]) -> dict[str, Any]:
+    """整板「組變了」算了沒有（INV-3：沒算不印成沒變）：組帳讀不到＝unavailable；有壞行照算、寫出壞行數
+    （那幾行的組員資格這次看不到＝partial）。"""
+    if context.get("cohort_records") is None:
+        return {"status": "unavailable", "reason": context.get("cohort_records_note") or "這一輪沒載入", "parse_errors": None}
+    errors = list(context.get("cohort_parse_errors") or ())
+    return {"status": "partial" if errors else "ok", "reason": "；".join(errors[:2]) or None, "parse_errors": len(errors)}
 
 
 def assertions_for(context: Mapping[str, Any], company_id: str | None) -> list[Mapping[str, Any]] | None:
@@ -900,7 +944,8 @@ def page_input(context: Mapping[str, Any], ticker: str, company_id: str | None, 
                      bets=context.get("bets"), registry=context.get("registry"),
                      stories=context.get("stories"),
                      company_assertions=assertions_for(context, company_id), raw_text=raw_text,
-                     readings_by_id=context.get("readings_by_id"), **checkpoint_inputs(context, ticker, company_id))
+                     readings_by_id=context.get("readings_by_id"), cohort_records=context.get("cohort_records"),
+                     **checkpoint_inputs(context, ticker, company_id))
     brief = select_brief(records, as_of=None, today=today)
     v2 = brief if brief is not None and brief.record_version == RECORD_VERSION_V2 else None
     words = (row["three_words"] if row is not None else
@@ -1023,7 +1068,8 @@ def load_board(tickers: Sequence[str], *, today: date | None = None,
                          company_assertions=assertions_for(ctx, cid), raw_text=raw_text,
                          open_document_requests=(doc_requests.get(str(cid), []) if doc_check["status"] == "ok"
                                                  else None),
-                         readings_by_id=ctx.get("readings_by_id"), **checkpoint_inputs(ctx, ticker, cid))
+                         readings_by_id=ctx.get("readings_by_id"), cohort_records=ctx.get("cohort_records"),
+                         **checkpoint_inputs(ctx, ticker, cid))
         rows.append(row)
         if row is None:
             no_narrative.append({"ticker": ticker, "company_id": cid,
@@ -1067,6 +1113,8 @@ def load_board(tickers: Sequence[str], *, today: date | None = None,
                                      {"status": "unavailable", "reason": ctx.get("readings_by_id_note"), "unchecked": None})
     # 何時格的裁決點（2026-11-10）：申報與佔位字兩半核了沒有——日期那一半永遠核
     board["checkpoint_check"] = checkpoint_check(ctx)
+    # 組變了（2026-12-03）：組帳讀到沒有、有沒有壞行——⑤ 照這一格印「沒算」，不印成 0
+    board["cohort_check"] = cohort_check(ctx)
     board["rollup"] = rollup({t: tq_by_ticker[t] for t in board_universe},
                              {t: edges.get(t) or {} for t in board_universe}, not_read_reasons=tq_notes)
     board["ledger"] = {"present": ledger_present, "tickers": len(ledger_tickers), "parse_errors": len(parse_errors),
@@ -1181,7 +1229,7 @@ def board_inputs_since(generated_at: datetime, *, until: datetime | None = None,
 __all__ = ["ANSWER_WORDS", "BOARD_INPUTS_NOT_COMPARED", "CANDIDATES_THIS_IS_NOT", "GROUPS", "GROUP_LABELS",
            "SIDE_GROUPS", "SIDE_LABELS",
            "UNANSWERED", "assemble_board", "assertions_for", "bet_index", "board_input_events", "board_inputs_since",
-           "board_rewrite", "candidate_context",
+           "board_rewrite", "candidate_context", "cohort_check",
            "deadline_reminder", "derive_row", "held_index", "held_on_board", "raw_text",
            "knowable_bar_day", "lights_for", "load_board", "open_preconditions", "page_input", "rollup", "shared_bet",
            "stall_since", "three_words"]

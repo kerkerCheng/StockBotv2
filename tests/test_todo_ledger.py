@@ -18,6 +18,8 @@ from engine_b import todo_ledger as tl
 TODAY = date(2026, 10, 22)
 #: 候選板「何時格的裁決點」兩半都核了（2026-11-10）——沒帶這一格的板，⑤ 會多一句「只核了日期」
 CHECKPOINT_OK = {"status": "ok", "filings": "ok", "calendar": "ok", "reason": None}
+#: 候選板「組變了」算了（2026-12-03，failure log #164 第 3 次）——沒帶這一格的板，⑤ 會多一句「組變了這次沒算」
+COHORT_OK = {"status": "ok", "reason": None, "parse_errors": 0}
 
 
 # ---------------------------------------------------------------------------
@@ -185,7 +187,7 @@ def test_a_waiting_narrative_may_have_several_wake_watches() -> None:
 def _board(*items, check: str = "ok", reading_check: dict | None = None):
     return {"counts": {}, "narrative_rewrite": list(items), "new_edges_check": {"status": check},
             "reading_change_check": reading_check or {"status": "ok", "unchecked": 0},
-            "checkpoint_check": CHECKPOINT_OK}
+            "checkpoint_check": CHECKPOINT_OK, "cohort_check": COHORT_OK}
 
 
 def test_a_narrative_riding_a_superseded_reading_needs_a_rewrite() -> None:
@@ -231,6 +233,18 @@ def test_a_passed_checkpoint_is_named_and_counted_once_per_company() -> None:
     assert "裁決點過了 2（AAOI、PSIX）" in row.work and "騎舊讀圖 1（PSIX）" in row.work
 
 
+def test_a_cohort_change_is_named_and_counted_once_per_company() -> None:
+    """組變了（2026-12-03，failure log #164 第 3 次）：候選板清單 kind=cohort——⑤ 點名是哪幾檔；同一檔另有別的原因
+    （裁決點過了）只算一檔。"""
+    joined = {"kind": "cohort", "ticker": "GLW", "company_id": "co:corning", "brief_id": "ib_1", "written_on": "2026-10-05",
+              "joined": [{"theme": "光纖", "cohort_id": "tc_1", "decided_on": "2026-10-28"}], "left": []}
+    cp = {"kind": "checkpoint", "ticker": "GLW", "company_id": "co:corning", "brief_id": "ib_1", "checkpoint_kind": "date",
+          "since": "2026-10-05", "checkpoint": "2026-11-01"}
+    row = _collect(candidates=_board(joined, cp, dict(joined, ticker="USAR", company_id="co:usar")))["todo.narrative"]
+    assert row.count == 2 and row.note is None
+    assert "組變了 2（GLW、USAR）" in row.work and "裁決點過了 1（GLW）" in row.work
+
+
 def test_kinds_the_ledger_does_not_own_are_not_counted_twice() -> None:
     """連結斷與 watch 待重寫 ⑤ 自己由 watch registry 算；候選板清單裡的同一件事不再加一次。"""
     board = _board({"kind": "link", "ticker": "A", "company_id": "co:a"},
@@ -239,21 +253,31 @@ def test_kinds_the_ledger_does_not_own_are_not_counted_twice() -> None:
 
 
 @pytest.mark.parametrize("candidates, note", [
-    (None, "候選板未讀到——騎舊讀圖、判讀／家數變了、新邊沒讀、裁決點過了、前提失效沒算進來"),
+    (None, "候選板未讀到——騎舊讀圖、判讀／家數變了、新邊沒讀、裁決點過了、組變了、前提失效沒算進來"),
     ({"counts": {}, "narrative_rewrite": [], "new_edges_check": {"status": "unavailable", "reason": "SystemExit"},
-      "reading_change_check": {"status": "ok", "unchecked": 0}, "checkpoint_check": CHECKPOINT_OK},
+      "reading_change_check": {"status": "ok", "unchecked": 0}, "checkpoint_check": CHECKPOINT_OK,
+      "cohort_check": COHORT_OK},
      "新邊沒讀這次沒算（候選板沒讀到圖）"),
-    ({"counts": {}, "narrative_rewrite": []},                                          # 改版前的舊 artifact：三種都沒算
+    ({"counts": {}, "narrative_rewrite": []},                                          # 改版前的舊 artifact：四種都沒算
      "新邊沒讀這次沒算（候選板沒讀到圖）；判讀／家數變了這次沒算（候選板沒讀到讀圖紀錄，或是舊板）；"
-     "裁決點過了只核了日期——申報、佔位字那一半這次沒核（舊板沒有這一格）"),
+     "裁決點過了只核了日期——申報、佔位字那一半這次沒核（舊板沒有這一格）；組變了這次沒算（舊板沒有這一格）"),
     ({"counts": {}, "narrative_rewrite": [], "new_edges_check": {"status": "ok"},
-      "reading_change_check": {"status": "ok", "unchecked": 2}, "checkpoint_check": CHECKPOINT_OK},
+      "reading_change_check": {"status": "ok", "unchecked": 2}, "checkpoint_check": CHECKPOINT_OK,
+      "cohort_check": COHORT_OK},
      "判讀／家數變了有 2 格沒比成（正文寫時騎的讀圖紀錄找不到）"),
     ({"counts": {}, "narrative_rewrite": [], "new_edges_check": {"status": "ok"},             # lead 池讀不到（2026-11-10）
       "reading_change_check": {"status": "ok", "unchecked": 0},
       "checkpoint_check": {"status": "partial", "filings": "unavailable", "calendar": "ok",
-                           "reason": "lead 池讀不到（OSError: x）"}},
+                           "reason": "lead 池讀不到（OSError: x）"}, "cohort_check": COHORT_OK},
      "裁決點過了只核了日期——申報那一半這次沒核（lead 池讀不到（OSError: x））"),
+    ({"counts": {}, "narrative_rewrite": [], "new_edges_check": {"status": "ok"},             # 組帳讀不到（2026-12-03）
+      "reading_change_check": {"status": "ok", "unchecked": 0}, "checkpoint_check": CHECKPOINT_OK,
+      "cohort_check": {"status": "unavailable", "reason": "OSError: x", "parse_errors": None}},
+     "組變了這次沒算（OSError: x）"),
+    ({"counts": {}, "narrative_rewrite": [], "new_edges_check": {"status": "ok"},             # 組帳有壞行：照算、說出來
+      "reading_change_check": {"status": "ok", "unchecked": 0}, "checkpoint_check": CHECKPOINT_OK,
+      "cohort_check": {"status": "partial", "reason": "x.jsonl:3: bad", "parse_errors": 1}},
+     "組變了照算，但組帳有 1 行壞掉、那幾行的組員資格這次看不到"),
 ])
 def test_new_edges_not_checked_is_said_not_printed_as_zero(candidates, note) -> None:
     """圖或候選板讀不到時「新邊沒讀」是沒算，不是 0（INV-3）——而且**印出來**：0 的格也帶著註記。"""

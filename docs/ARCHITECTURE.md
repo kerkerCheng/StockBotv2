@@ -241,6 +241,11 @@ fetchers/{edgar,mops,mfn,rns}.py ↑      engine_c/etl_yfinance.py → SQLite
 > 現行的讀圖相比 kind 不同／快照供給側公司數不同——`alpha.candidates.body_behind_readings` 一個函式，候選列 `rewrite_reading_changes`、
 > 整板 `kind=reading_kind／supply_count`、寫入端 ⑫（`alpha/providers/briefs.py::body_behind_problems`：正文一字不改卻跨過這兩種改變的
 > 換騎拒收）共用；比讀圖紀錄的結構、不解析正文「N 家」；讀圖紀錄讀不到＝板上 `reading_change_check` 宣告沒算）。
+> **裁決點過了**（2026-11-10，failure log #150）`kind=checkpoint`＝何時格寫的日子過了、點名的 SEC 定期報告交了、佔位字指的那件事過了
+> （`alpha/narrative/checkpoints.py`；板上 `checkpoint_check` 宣告申報與佔位字兩半核了沒有）。**組變了**（2026-12-03，failure log #164
+> 第 3 次）`kind=cohort`＝已定價那段文字寫下之後，組帳換版讓這一家加入或離開某一組——只比組帳（`alpha.theme_cohort.membership_change`：
+> 比 company_id；組帳那一版以寫進 ledger 的時刻與生效日為準），不讀正文；「寫下那一刻」與何時格同一支 `slot_text_since`（照抄的換版不重算）；
+> 組帳讀不到＝板上 `cohort_check` 宣告沒算。寫的當下就寫錯（組帳前後一樣）它抓不到。
 > **涵蓋登記表 `COVERAGE`**：lead、佇列段、watch、到期類型、pq2 派工、假說、thesis、
 > 候選組、讀圖狀態的每一個值都登記去處（⑤ 的格，或 ③／等事件／機械段／終局／研究題庫／Phase plan），測試從各字彙 SSOT 列舉
 > 比對——新狀態沒登記就紅。SessionStart 的 Phase 提示與 ⑤ 最後一行「下一步貼」是同一個函式（`next_prompt`）。

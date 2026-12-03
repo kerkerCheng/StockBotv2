@@ -2195,6 +2195,10 @@ def build_candidates_artifact(board: Mapping[str, Any], *, generated_at: datetim
         "checkpoint_check": dict(board.get("checkpoint_check")
                                  or {"status": "unavailable", "filings": "unavailable", "calendar": "unavailable",
                                      "reason": "板上沒有這一格"}),
+        # 組變了（2026-12-03，failure log #164 第 3 次）：組帳讀到沒有——讀不到時 ⑤ 印「組變了沒算」，不印成 0（INV-3）。
+        # 加法欄、不升版：讀的一方把沒有這一格讀成「沒算（舊板）」
+        "cohort_check": dict(board.get("cohort_check")
+                             or {"status": "unavailable", "reason": "板上沒有這一格", "parse_errors": None}),
         # 缺 X 三分法 ①（2026-10-30）：待辦池讀了沒有——讀不到時列上的 `document_requests` 是 None、狀態塊印「未算」
         "document_requests_check": dict(board.get("document_requests_check")
                                         or {"status": "unavailable", "reason": "板上沒有這一格"}),
@@ -2241,6 +2245,7 @@ def build_candidates_artifact(board: Mapping[str, Any], *, generated_at: datetim
                   "new_edges_check": payload["new_edges_check"].get("status"),
                   "reading_change_check": payload["reading_change_check"].get("status"),
                   "checkpoint_check": payload["checkpoint_check"].get("status"),
+                  "cohort_check": payload["cohort_check"].get("status"),
                   "no_narrative": ids(payload["no_narrative"]),
                   "ledger": [payload["ledger"].get("present"), payload["ledger"].get("parse_errors")],
                   "rollup": {k: roll.get(k) for k in ("lines", "wipeout", "not_read", "edge")}})

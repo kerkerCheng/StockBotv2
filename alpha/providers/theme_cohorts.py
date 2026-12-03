@@ -75,6 +75,15 @@ def _read_all(root: Path) -> tuple[list[ThemeCohort], list[str]]:
     return records, errors
 
 
+def all_cohort_records(*, directory: Path | None = None) -> tuple[list[ThemeCohort], list[str]]:
+    """全部題材的全部紀錄（含被取代的）＋壞行（INV-3）。「組變了」要比兩個時刻的組員資格，只拿現行版不夠
+    （failure log #164 第 3 次，2026-12-03）。目錄不存在＝一組都還沒定義（空 list，不是讀不到）。"""
+    root = directory or THEME_COHORT_DIR
+    if not root.is_dir():
+        return [], []
+    return _read_all(root)
+
+
 def read_cohort_records(theme: str, *, directory: Path | None = None) -> tuple[list[ThemeCohort], list[str]]:
     """這個題材的全部紀錄：掃全部 ledger 檔、以紀錄的 `theme` 過濾（不以檔名認題材）。壞行全部帶回（INV-3）。"""
     root = directory or THEME_COHORT_DIR
@@ -232,5 +241,6 @@ def cohort_state(ticker: str, company_id: str | None, cohorts: list[ThemeCohort]
     return "none"
 
 
-__all__ = ["COHORT_STATES", "THEME_COHORT_DIR", "append_cohort_record", "cohort_state", "current_cohorts", "ledger_path",
-           "memberships", "read_cohort_records", "resolve_excluded", "resolve_members", "slug"]
+__all__ = ["COHORT_STATES", "THEME_COHORT_DIR", "all_cohort_records", "append_cohort_record", "cohort_state",
+           "current_cohorts", "ledger_path", "memberships", "read_cohort_records", "resolve_excluded", "resolve_members",
+           "slug"]
