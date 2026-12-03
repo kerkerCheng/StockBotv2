@@ -412,6 +412,17 @@ def test_a_record_refuses_a_draft_a_negative_change_count_and_an_empty_note(tmp_
         fc.build_record(written, company_id="co:t", changed=0, note="  ")
 
 
+def test_a_draft_spec_with_list_slots_reads_the_same_as_the_mapping_form() -> None:
+    """`brief --add` 收 list 形的 slots（每格帶 key），`brief-check --spec` 也要收（2026-12-03 POWL 撞到）。"""
+    as_map = fcm.brief_text_from_spec(
+        {"slots": {"demand": {"text": "一句。", "evidence_refs": ["library/raw/a.txt"]},
+                   "position": {"text": "兩句。", "evidence_refs": []}}}, ticker="T", company_id="co:t")
+    as_list = fcm.brief_text_from_spec(
+        {"slots": [{"key": "position", "text": "兩句。", "evidence_refs": []},
+                   {"key": "demand", "text": "一句。", "evidence_refs": ["library/raw/a.txt"]}]}, ticker="T", company_id="co:t")
+    assert as_list.slots == as_map.slots
+
+
 def test_gaps_are_the_unchecked_version_or_a_story_written_after_the_check() -> None:
     briefs = [_brief_obj("ib_a", "x", ticker="A", company="co:a", created="2026-11-01T00:00:00+00:00"),
               _brief_obj("ib_b", "x", ticker="B", company="co:b"), _brief_obj("ib_c", "x", ticker="C", company="co:c")]

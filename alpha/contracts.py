@@ -410,8 +410,9 @@ class FundamentalsSnapshot:
     gross_margin: float | None = None
     operating_margin: float | None = None
     #: **這兩個利潤率各自是哪一段期間**（2026-09-13）。provider 不宣告的話，
-    #: 相鄰兩欄看起來同期而實際不是：`operating_margin` 是**最近一季**、
-    #: `gross_margin` 是**年度／TTM**（SSOT：`engine_c/etl_yfinance.py` 的兩個常數）。
+    #: 相鄰兩欄看起來同期而實際不是：`operating_margin` 是**最近一季或近四季、逐檔不同**
+    #: （2026-12-03 POWL 是全年，failure log #184）、`gross_margin` 是**年度／TTM**
+    #: （SSOT：`engine_c/etl_yfinance.py` 的兩個常數）。
     #: ⚠ 事發（2026-09-12）：research packet 的 `deterministic.fundamentals` 是 session 寫四軸
     #: 判斷前會讀到的那一份，而該輪九份判斷檔因此把單季寫成了 TTM（已逐檔更正）。
     #: **有值就一定有期間**；值缺席時期間也缺席（不得留一個孤零零的期間標籤）。

@@ -1,0 +1,70 @@
+Source URL: https://www.fool.com/earnings/call-transcripts/2026/11/17/powell-powl-q4-2026-earnings-call-transcript/
+
+Excerpt:
+[EXCERPT — 有限逐字引文] Powell Industries（POWL）FY2026 第四季法說會逐字稿（Motley Fool 轉錄，"By Motley Fool Transcribing – Nov 17, 2026 at 5:23PM EST"）
+PUBLISHED: 2026-11-17（法說會當天；轉錄頁署名時間 Nov 17, 2026 5:23PM EST）
+RETRIEVED: 2026-12-03（curl 通用 UA 抓 HTML、本機抽字、空白正規化後逐字照抄；Nasdaq 轉載頁回 403，沒有繞）
+NOTE: 第三方轉錄（tier 2），講者是公司管理層（執行長 Brett Cope、財務長 Michael Metcalf）——內容是公司自述（L8）；
+  「客戶為什麼選它」那一段是執行長回答分析師提問的話，不是客戶的話。2026-12-03 research-drain：POWL 第一份敘事的深挖清單（最新一場法說）。
+
+【執行長開場——全年營收、毛利率、每股盈餘】
+"For the full year, revenue grew 14% to a record $1.3 billion and gross margins ended at 31.3%, resulting in earnings of $6.04 per diluted share."
+
+【執行長開場——全年新訂單與訂單出貨比】
+"We booked $2.6 billion of new orders, more than double what we booked in fiscal 2025 for a full year book-to-bill of 2x."
+
+【執行長開場——第四季的兩張大單】
+"Included in this quarter's total were 2 mega orders, LNG order at roughly $250 million and an order in the data center space valued at approximately $85 million."
+
+【執行長開場——Jacintoport 擴產滿載能多做的年營收】
+"At full utilization, we expect it to support well over $100 million of incremental annualized revenue."
+
+【執行長開場——Houston 新租廠房（10-K 那一座）的上線時間】
+"During our fiscal third quarter of 2026, the Board authorized the lease of a new facility that will add approximately 275,000 square feet of manufacturing and integration space, which we expect to bring online in our fiscal third quarter of 2027."
+
+【執行長開場——還在評估的自建新廠】
+"Finally, we continue to evaluate a purpose-built greenfield Powell-owned factory of somewhere between 250,000 to 300,000 square feet, which would further support increased future fabrication needs for the markets that we serve."
+
+【執行長開場——技術工人競爭】
+"We are beginning to see increased competition for skilled craft labor across a broad geographic footprint."
+
+【財務長——在手訂單的市場別（2026-09-30）】
+"As we exit fiscal 2026, our backlog is very well balanced with 38% of the backlog consisting of our oil and gas and petrochemical sectors, while electric utility makes up 23% and 35% for commercial and other industrial, which is made up largely of data center orders."
+
+【執行長開場——電力公用事業加商業與其他工業占全年營收】
+"The electric utility and commercial and other industrial markets represented 50% of revenue in fiscal 2026 compared to 41% in fiscal 2025."
+
+【財務長——第四季營收】
+"Revenues for the fourth fiscal quarter of 2026 increased by 33% to $397 million compared to the same quarter in fiscal 2025 of $298 million."
+
+【財務長——第四季各市場營收（跟前一年同季比）】
+"Additionally, our commercial and other industrial sector was higher by 179%, driven predominantly by the ongoing strength across the data center end market."
+
+【財務長——展望：產能利用率與 FY2027 新產能】
+"With a stable pricing environment, high utilization across our North American manufacturing footprint and additional capacity coming online in fiscal 2027, we believe these factors position Powell for another strong year in fiscal 2027."
+
+【財務長——價格】
+"Additionally, we have maintained our pricing levels at or above the inflationary benchmarks across core commodities and engineered components that we consume in production,"
+
+【問答——在手訂單排在 FY2027 轉成營收的部分】
+"So at the end of 4Q, of that $2.7 billion of backlog, we see $1.3 billion of it scheduled to convert in '27. The remainder would convert thereafter. So roughly 50%."
+
+【問答——毛利率扣掉專案結案利益】
+"our reported margin was a little better than 31%, 31.3%, which included about 150 bps of closeout upside. So we're exiting the backlog at about a 30% clip, which is consistent with the margins that we see in backlog."
+
+【問答——新廠上線期間的生產力空檔（財務長）】
+"And that could create a brief productivity air pocket in the system as we stand those facilities up."
+
+【問答——每季當季接單當季出貨的量（財務長）】
+"As we sit here today, the average is running between $75 million and $80 million a quarter of book and ship volume."
+
+【問答——資料中心客戶為什麼選它（執行長的說法）】
+"Brett Cope: Well, in the early days, it was just capacity and availability. Again, the speed piece, definitely -- this market moves really quickly."
+
+【問答——資料中心客戶會怎麼換掉它（執行長的說法）】
+"When something gets pent up in the market on electrical distribution, they move to another solution or they'll redo the one line,"
+
+【問答——資料中心案的取消風險】
+"I would say, yes, the risk probably does go up because it's a lot less engineering and then you're just pumping out product to date."
+"Have we seen cancellations? We have, but not in the sense of the project isn't funded."
+"So we really haven't experienced a de-book."

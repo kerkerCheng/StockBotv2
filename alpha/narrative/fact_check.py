@@ -177,8 +177,11 @@ def brief_text_from_spec(spec: Mapping[str, Any], *, ticker: str, company_id: st
     from .contracts import SLOT_KEYS_V2
 
     slots_raw = spec.get("slots") or {}
+    if isinstance(slots_raw, (list, tuple)):
+        # 寫入端（`brief_record`）也收同形的 list（每格帶 `key`）——核對端收得一樣（2026-12-03，L17 對稱面）
+        slots_raw = {str(s.get("key") or ""): s for s in slots_raw if isinstance(s, Mapping)}
     if not isinstance(slots_raw, Mapping):
-        raise ValueError("spec.slots 必須是 {格: {text, evidence_refs}}")
+        raise ValueError("spec.slots 必須是 {格: {text, evidence_refs}} 或同形的 list（每格帶 key）")
     order = [k for k in SLOT_KEYS_V2 if k in slots_raw] + [k for k in slots_raw if k not in SLOT_KEYS_V2]
     slots = []
     for key in order:

@@ -1,0 +1,23 @@
+Source URL: https://www.fool.com/earnings/call-transcripts/2026/12/02/marvell-mrvl-q3-2027-earnings-call-transcript/
+
+Excerpt:
+SOURCE: Marvell Technology（MRVL）FY2027 第三季法說會逐字稿——The Motley Fool 轉錄（tier 2：第三方轉錄的公司法說，不是公司自己的書面文件）
+URL: https://www.fool.com/earnings/call-transcripts/2026/12/02/marvell-mrvl-q3-2027-earnings-call-transcript/
+PUBLISHED: 2026-12-02（法說日 2026-12-01 美東下午；逐字稿 12-02 刊出）
+EXCERPT: 正文逐字（HTML 轉純文字；頁首的「Takeaways」條列是 Motley Fool 自己的摘要，沒收）；只收產能預付、供給、scale-up 光學、UAL、出貨去向、Lumentum S-4 六段
+
+"We remain on pace to make approximately $1 billion of capacity prepayments to suppliers in fiscal 2027, consistent with the guidance we provided last quarter. As a reminder, these prepayments, they're going to be applied against future material purchases and will be funded through our strong balance sheet and robust operating cash flow."（財務長，展望段）
+
+"No, it's still very tight from a capacity standpoint. We haven't seen really any fundamental relief there per se."（執行長 Matt Murphy，問答）
+
+"along with some of the capital investments we're making in terms of some of the prepays and commitments we're making. And also most importantly, I think, our suppliers fully buying into the Marvell growth story and seeing it for themselves, we're continuing to get more and more out of our suppliers than we thought."（執行長，問答；供應商沒有點名）
+
+"And as recently as this past week, a series of customer meetings and people are coming to us with even bigger numbers for next year and saying, "Can you help us?""（執行長，問答）
+
+"Our scale-up optics revenue trends illustrate this point, growing from $0 this fiscal year to an expected $1 billion annualized run rate by the end of next fiscal year and multiple billions of dollars thereafter."（執行長，準備稿）
+
+"Based on these customer decisions, we believe there is no longer a market for dedicated UAL switches."（執行長，準備稿）
+
+"somewhere between 85% and 90% of the transceivers and modules that are shipped are going into the big 4 U.S. hyperscalers or they're going into the U.S. They're not going into the neocloud."（執行長，問答：出口管制與中國模組廠）
+
+"Please review the cautionary statements and risk factors contained in our earnings press release, which we filed with the SEC today and posted on our website as well as our most recent 8-K, 10-K, 10-Q, the registration statement on Form S-4 we filed today"（開場聲明；S-4 是 Lumentum 合併的註冊文件，本節錄沒讀 S-4 本身）

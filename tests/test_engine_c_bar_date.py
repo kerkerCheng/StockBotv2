@@ -123,3 +123,13 @@ def test_snapshot_without_bar_date_still_writes() -> None:
     assert row["price"] == 50.3
     assert row["bar_date"] is None
     conn.close()
+
+
+def test_operating_margin_period_is_not_declared_as_always_the_latest_quarter() -> None:
+    """failure log #184（2026-12-03）：SNDK、000660.KS 的 `operatingMargins` 是單季，POWL 的是全年——
+    快照 0.21094 ＝ FY2026 全年 264,988÷1,256,246，第四季單季 100,560÷396,707 是 25.3%。宣告不得只寫單季。"""
+    from engine_c.etl_yfinance import SNAPSHOT_OPERATING_MARGIN_PERIOD
+
+    assert abs(264_988_000 / 1_256_246_000 - 0.21094) < 5e-6
+    assert abs(100_560_000 / 396_707_000 - 0.21094) > 0.03
+    assert SNAPSHOT_OPERATING_MARGIN_PERIOD == "latest_quarter_or_ttm"

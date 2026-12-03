@@ -82,8 +82,9 @@ def _snapshot_self_check(snap) -> None:
     gross, operating = snap.get("gross_margin"), snap.get("operating_margin")
     if operating is None:
         return
-    print(f"   · 快照 operating_margin={operating:.4f}（期間：latest_quarter）、"
-          f"gross_margin={gross if gross is None else format(gross, '.4f')}（期間：annual_or_ttm）"
+    from engine_c.etl_yfinance import SNAPSHOT_GROSS_MARGIN_PERIOD, SNAPSHOT_OPERATING_MARGIN_PERIOD
+    print(f"   · 快照 operating_margin={operating:.4f}（期間：{SNAPSHOT_OPERATING_MARGIN_PERIOD}）、"
+          f"gross_margin={gross if gross is None else format(gross, '.4f')}（期間：{SNAPSHOT_GROSS_MARGIN_PERIOD}）"
           "——**兩欄期間不同，而現在 packet 會帶著期間欄位**（2026-09-13 起）。"
           "寫判斷時營益率仍建議取法定文件自己算。")
     if gross is not None and operating > gross:

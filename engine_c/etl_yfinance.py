@@ -120,7 +120,10 @@ def _bar_identity(info: dict) -> tuple[str | None, str | None]:
 #: （全庫只有 MU／SNDK／000660.KS 三檔，三家都是記憶體廠），其餘同樣錯配、只是看不出來。
 #: 這兩個常數是**宣告**，不是推論：它們描述的是 yfinance 欄位的定義，不是某一列資料的性質，
 #: 所以不放 DB 欄位（每列都一樣的值放進每一列只會讓人以為它可能不一樣）。
-SNAPSHOT_OPERATING_MARGIN_PERIOD = "latest_quarter"
+#: ⚠ 2026-12-03 反例（failure log #184）：POWL 快照 0.21094 ＝ FY2026 **全年** 264,988÷1,256,246（0.210936），
+#: 第四季單季是 25.3%（100,560÷396,707）——`operatingMargins` 有時是單季、有時是近四季，逐檔不同，
+#: 宣告只能寫「單季或近四季」。要拿營益率寫判斷，取法定文件自己算。
+SNAPSHOT_OPERATING_MARGIN_PERIOD = "latest_quarter_or_ttm"
 SNAPSHOT_GROSS_MARGIN_PERIOD = "annual_or_ttm"
 
 #: 季度資產負債表的租賃列（2026-11-10，failure log #118）：先取合計列，沒有就把長短期兩列有值的加起來。

@@ -1,0 +1,18 @@
+Source URL: https://mopsov.twse.com.tw/mops/web/ajax_t05st01
+
+Excerpt:
+SOURCE: 公開資訊觀測站 歷史重大訊息（t05st01）——2382 廣達電腦 115/11/18 14:31:08「本公司代子公司Quanta Manufacturing Nashville, LLC 公告取得租賃使用權資產」
+（POST step=2、seq_no=1、spoke_date=20261118、spoke_time=143108、co_id=2382、TYPEK=sii）
+PUBLISHED: 2026-11-18（符合條款第 20 款；事實發生日 115/11/18）
+RETRIEVED: 2026-12-03（「說明」欄逐字，只收標的、面積、金額、相對人四項）
+NOTE: 買方自己的申報。QMN（Quanta Manufacturing Nashville LLC）就是 2026-11-25 向 Bloom 取得兩組燃料電池微電網（加州、田納西）的那家子公司
+  （library/raw/mops_2382_qmn_bloom_fuel_cell_microgrid_20261125.txt；入圖包 [1004]）。這則只證明 QMN 在田納西 La Vergne 租的是廠房；
+  兩則重訊都沒寫微電網裝在哪座廠、供哪裡用——連不起來的地方照實留著。
+
+"廠房租賃之使用權資產 (坐落於La Vergne, Tennessee, USA）"
+
+"建物面積：約 252,072 平方英尺"
+
+"月平均租金美金約240千元；租期共計 62 個月;"
+
+"交易相對人：LIT PDC TNF LA VERGNE PHASE I, LLC"
