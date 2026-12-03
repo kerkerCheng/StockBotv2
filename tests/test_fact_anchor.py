@@ -276,6 +276,30 @@ def test_a_brief_check_prints_the_anchor_section_apart_from_the_guessed_lines(tm
     assert "anchored" not in fc.build_record(result, company_id="co:axt", changed=0, note="逐句對過")
 
 
+TABLE = """Source URL: https://example.com/fs.pdf
+[EXCERPT — 有限逐字引文] 某公司民國 114 年度合併財務報告——重要客戶
+PUBLISHED: 2026-03-03
+NOTE: 單位新台幣仟元。我們的改寫：2028 年初開始放量。
+"客戶F 1,990,453$ 設備銷售"
+"""
+
+
+def test_anchor_numbers_take_the_files_declared_unit_and_its_own_dates_but_not_our_notes(tmp_path: Path) -> None:
+    # 2026-12-03 3131.TWO：「19.9 億」對不回仟元表格的 1,990,453（逐句核對有乘單位、錨點比對沒乘）；年份認文件自己的標示
+    # （節錄標頭的 114 年度＝2025），NOTE 行是我們寫的、不替句子作證（COHR 的 NOTE 寫「2028 年初開始放量」）
+    resolve = _resolver({"library/raw/fs.txt": TABLE}, tmp_path)
+    paid, ramp = "最大客戶 2025 年買 19.9 億元。", "2028 年起放量。"
+    brief = fcm.BriefText(ticker="X", company_id="co:x", brief_id="ib_x", as_of=date(2026, 12, 3), slots=(
+        ("revenue", paid + ramp, ("library/raw/fs.txt",)),))
+    ctx = fcm.CheckContext(resolve=resolve)
+    result = fcm.check_brief(brief, ctx)
+    index = {anc.fingerprint("co:x", s): [anc.Anchor(f"fa_{i}", "library/raw/fs.txt", "客戶F 1,990,453$ 設備銷售")]
+             for i, s in enumerate((paid, ramp))}
+    flags = {c.sentence.text: _kinds(c.flags) for c in anc.check_anchors(result, index, ctx=ctx)}
+    assert "number_missing" not in flags[paid]
+    assert flags[ramp]["number_missing"] == "2028"
+
+
 SR = "sr_0123456789abcdef"
 READING = {"reading_id": SR, "created_at": "2026-11-07T00:00:00Z",
            "reading": "維持 volume（層）。供給側圖上 14 家，窗口在關。",

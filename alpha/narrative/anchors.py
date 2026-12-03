@@ -36,8 +36,9 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any, Iterable, Mapping, Sequence
 
-from .fact_check import (_CJK, _EN_NUMBER_WORDS, CheckContext, CheckResult, Flag, Sentence, SentenceClaims, SourceLine,
-                         _latin_in, _line_feat, classify_ref, fold, fraction_claims, number_claims, number_found, qualifier_problems, quote_problems,
+from .fact_check import (_CJK, _EN_NUMBER_WORDS, CheckContext, CheckResult, Flag, Sentence, SentenceClaims, SourceFacts,
+                         SourceLine, _latin_in, _line_feat, classify_ref, fold, fraction_claims, number_claims, number_found,
+                         qualifier_problems, quote_problems,
                          registry_name_problems, sentence_claims, source_facts, squash, strip_placeholders, where_label)
 
 #: 錨點比對的旗標（封閉字彙；輸出、紀錄、測試都從這裡列舉——L16）。前四種與逐句核對同名同義，原文換成錨點那幾段。
@@ -352,16 +353,18 @@ def singular_in(quotes: Sequence[str]) -> bool:
 
 def compare(sentence: Sentence, anchors: Sequence[Anchor], *, self_company: str, self_names: Sequence[str] = (),
             names: Sequence[tuple[str, Sequence[tuple[str, str, bool]]]] = (), as_of: date | None = None,
-            claims: SentenceClaims | None = None) -> tuple[Flag, ...]:
+            claims: SentenceClaims | None = None, units: Iterable[float] = (),
+            meta: SourceFacts | None = None) -> tuple[Flag, ...]:
     """一句比它綁的錨點原文（沒有錨點＝沒有旗標，「還沒錨點」另算）。`names`：`CheckContext.folded_names()`。
     一手與讀圖照逐字比；authority 錨點的 quote 只宣告哪幾個數靠它（那幾個數不核）——只綁 authority 的句子沒有原文可比名稱、
-    限定詞、詞與語氣，只核它宣告以外的數。"""
+    限定詞、詞與語氣，只核它宣告以外的數。`units`、`meta`：錨點那幾份檔宣告的金額單位與文件自己的標示（檔名、日期行），
+    與逐句核對同一套（2026-12-03：3131.TWO 的「19.9 億」對不回仟元表格的 1,990,453、「2025」對不回「114 年度」那份文件）。"""
     if not anchors:
         return ()
     claims = claims or sentence_claims(sentence, self_names=self_names, as_of=as_of)
     texted = [a for a in anchors if a.kind != "authority"]
     lines = [SourceLine(a.ref, a.quote) for a in texted]
-    facts = source_facts(lines)
+    facts = source_facts(lines, units=units)
     quotes = [a.quote for a in texted]
     flags: list[Flag] = []
     missing_q = quote_problems(sentence.text, facts) if texted else []
@@ -375,7 +378,7 @@ def compare(sentence: Sentence, anchors: Sequence[Anchor], *, self_company: str,
         return any(r in s or s in r for s in shown_sq)
 
     singular = singular_in(quotes)
-    missing_n = [c.raw.strip() for c in claims.numbers if not number_found(c, facts, facts) and not declared(c.raw)
+    missing_n = [c.raw.strip() for c in claims.numbers if not number_found(c, facts, facts, meta) and not declared(c.raw)
                  and not (singular and c.kind == "count" and c.value == 1)]
     pcts = facts.pcts + source_fraction_pcts(" ".join(quotes))
     for raw, value in claims.fractions:
@@ -427,18 +430,39 @@ class AnchorCheck:
         return "own" if all(a.own for a in self.anchors) else "first_hand"
 
 
+#: 文件標示裡我們自己寫的那幾種行（`ResolvedRef.meta` 照收，錨點比對不收）
+_OWN_META = re.compile(r"^\s*(?:NOTE\s*(?:[（(][^）)\n]{0,20}[）)])?\s*[:：]|【)")
+
+
 def check_anchors(result: CheckResult, index: Mapping[str, Sequence[Anchor]], *, ctx: CheckContext,
                   self_names: Sequence[str] = ()) -> list[AnchorCheck]:
     """一版敘事（＋故事）每一句：事實句嗎、綁了哪些錨點、比出什麼。`index`：指紋 → 錨點（`fact_anchors.anchor_index`）。"""
     brief = result.brief
     out = []
+
+    def units_of(ref: str) -> tuple[float, ...]:
+        key = ("units", ref)
+        if key not in ctx.cache:
+            ctx.cache[key] = tuple(ctx.resolve(ref).units)
+        return ctx.cache[key]
+
+    def doc_meta(refs: Sequence[str]) -> SourceFacts:
+        # 比逐句核對嚴：NOTE 行與【】小標是我們寫的（COHR 的 NOTE 寫「2028 年初開始放量」，會替句子的 2028 作證）——不收
+        key = ("anchor_meta", tuple(refs))
+        if key not in ctx.cache:
+            texts = [t for r in refs for t in ctx.resolve(r).meta if not _OWN_META.match(t)]
+            ctx.cache[key] = source_facts([SourceLine("meta", t.replace("_", " ")) for t in texts])
+        return ctx.cache[key]
+
     for c in result.checks:
         s = c.sentence
         fp = fingerprint(brief.company_id, s.text)
         claims = sentence_claims(s, self_names=self_names, as_of=brief.as_of)
         found = tuple(index.get(fp) or ())
+        refs = list(dict.fromkeys(a.ref for a in found if a.kind != "authority"))
         flags = compare(s, found, self_company=brief.company_id, self_names=self_names, names=ctx.folded_names(),
-                        as_of=brief.as_of, claims=claims) if found else ()
+                        as_of=brief.as_of, claims=claims, units={u for r in refs for u in units_of(r)},
+                        meta=doc_meta(refs) if refs else None) if found else ()
         out.append(AnchorCheck(s, fp, claims.is_fact, found, flags))
     return out
 

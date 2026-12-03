@@ -428,7 +428,8 @@ Lumentum、住友並列，協議也是非獨家。它和別家不同在六吋磷
      (1) **反證回掃**：讀圖與敘事的每一條反證，拿已經在手上的文件（`library/raw`、圖上引用、這一輪新抓的）跑一次——寫下時就已成立的，
      照它的 48 小時動作做，不等 watch（failure log #139）；改寫反證時再跑一次。
      (2) **非 EDGAR 一手**：這一檔與同層供給側同業的公告、調研紀錄、法說——A 股巨潮公告與「调研」欄、日本 TDnet／EDINET、
-     台灣公開資訊觀測站、歐洲 MFN 與公司 IR；它們沒有 producer，watch 不會替它們醒（#138）。⚠ 巨潮「调研」欄（`tabName=relation`）
+     台灣公開資訊觀測站、歐洲 MFN 與公司 IR；它們沒有 producer，watch 不會替它們醒（#138）——存了節錄當場跑
+     `python -m engine_b.event_watch raw-waits <檔>`，列那一家叫不醒的等待（source-trace §5）。⚠ 巨潮「调研」欄（`tabName=relation`）
      **只收深交所**：上交所（600／601／603／605／688）的問答在上證 e 互動（sns.sseinfo.com）與上證路演中心（roadshow.sseinfo.com，
      業績說明會文字紀錄），巨潮查到 0 筆不等於沒有調研（2026-11-09 實測，failure log #145）；拿得到的兩條：e 互動「公司动态」
      type=30 的投資者關係活動記錄表 docx、路演中心公開問答端點（活動 id 要線性掃、間隔 3 秒；參數見 #166）。只在公司 IR 網站的也要翻：美國公司沒交

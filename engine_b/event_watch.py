@@ -1512,6 +1512,139 @@ def is_reachable(watch: Mapping[str, Any], coverage: frozenset[str]) -> bool:
     return bool(set(watch.get("entities") or ()) & coverage)
 
 
+# ---------------------------------------------------------------------------
+# 存原文節錄時列叫不醒的語意等待（failure log #138 第 2 次；2026-12-03 使用者「開發項直接做掉」）
+# ---------------------------------------------------------------------------
+# 互動 session 讀到、存進 library/raw 的一手，沒有一步把它送進語意判定：那一家沒有一手 producer 時，心跳永遠看不到這份文件，
+# 等待只剩到期重問（11-09 存的日東紡質疑應答碰到 ew_0420 的條件，watch 掛到 12-03 才由轉述撞到）。這裡只印、不寫、不擋：
+# 讓存檔的 session 當場讀條件。
+
+def _norm_key(text: str) -> str:
+    return re.sub(r"[^0-9a-z]", "", str(text or "").lower())
+
+
+def raw_name_keys(registry: Any) -> dict[str, frozenset[str]]:
+    """檔名的一段 → company_id。只收名冊寫明的寫法：研究代號與交易代號去掉交易所後綴、ASCII 名字別名去掉空白與標點、
+    company_id 的 slug。**不猜**：名字別名的第一個字不收——「power」「taiwan」一字對到好幾家，「mitsui」名冊只有一家、
+    檔名卻可能是另一家三井（INV-1）。"""
+    keys: dict[str, set[str]] = {}
+    for company in registry.companies:
+        forms = [str(t).split(".")[0] for t in (company.research_ticker, *(company.aliases or ())) if t]
+        forms += [str(n) for n in company.name_aliases or () if str(n).isascii() and len(_norm_key(n)) >= 3]
+        forms.append(company.company_id.split(":", 1)[-1])
+        for form in forms:
+            if _norm_key(form):
+                keys.setdefault(_norm_key(form), set()).add(company.company_id)
+    return {k: frozenset(v) for k, v in keys.items()}
+
+
+def raw_entities(name: str, keys: Mapping[str, frozenset[str]]) -> dict[str, str]:
+    """檔名 → {company_id: 對到的那一段}。看第一、二段起算的一到三段（`mops_3131_…`、`edinet_3110_…` 的第一段是來源；
+    `nitto_boseki_…` 的公司名跨兩段）。"""
+    tokens = [t for t in re.split(r"[_\-.\s]+", Path(name).stem.lower()) if t]
+    out: dict[str, str] = {}
+    for start in (0, 1):
+        for size in (1, 2, 3):
+            part = tokens[start:start + size]
+            if len(part) == size:
+                for company_id in sorted(keys.get(_norm_key("".join(part)), ())):
+                    out.setdefault(company_id, "_".join(part))
+    return out
+
+
+def _schedule_day(stamp: Any) -> date | None:
+    try:
+        moment = datetime.fromisoformat(str(stamp or ""))
+    except ValueError:
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(_local_timezone()).date()
+
+
+def watching_on(watch: Mapping[str, Any], day: date | None = None) -> bool:
+    """在盯嗎。沒給 `day`＝現在（active／fired）；給了＝重放那一天（排程時區）：建立日 ≤ day，且收掉（`closed.at`、判定
+    `judgment.at`、到期 `expired_at`）在 day 之後或還沒收。⚠ 重放只看建立與收掉兩個時戳——中間醒過、續等過不留時戳，
+    數的是「那天登記在案、還沒收掉」；沒有收掉時戳的終局不算在盯（不猜）。"""
+    if day is None:
+        return watch.get("status") in ("active", "fired")
+    created = _schedule_day(watch.get("created_at"))
+    if created is None or created > day:
+        return False
+    end = ((watch.get("closed") or {}).get("at") or (watch.get("judgment") or {}).get("at") or watch.get("expired_at"))
+    if end:
+        ended = _schedule_day(end)
+        return ended is not None and ended > day
+    return watch.get("status") in ("active", "fired")
+
+
+def raw_waits(paths: Iterable[str], data: Mapping[str, Any], *, registry: Any, coverage: frozenset[str],
+              day: date | None = None, entities: Iterable[str] = (), include_covered: bool = False) -> list[dict[str, Any]]:
+    """每份節錄：檔名對到哪幾家；對到的那一家**沒有一手 producer**（不在 `primary_coverage()`）時，列它在盯的語意等待——
+    心跳看不到這份文件，條件碰到了只有存檔的人讀得到。有 producer 的只回條數（交給心跳比對）；`include_covered` 也列——
+    心跳只抓重訊與申報，互動存的年報電子書、法說簡報它一樣看不到。
+    判的是「這一家」有沒有 producer，不是「這條 watch」：玻纖布層的條件掛日東紡也掛南亞塑膠，南亞有 MOPS，
+    `is_reachable` 判叫得醒，日東紡的文件照樣不會被心跳看到。
+    `entities`：手動指定（co:* 或代號；檔名對不到時用），不在名冊的照實回在 `unknown`。重放（`day`）用的是今天的涵蓋面。"""
+    keys = raw_name_keys(registry)
+    manual: dict[str, str] = {}
+    unknown: list[str] = []
+    for entity in entities:
+        company_id = entity if registry.has_company(entity) else registry.company_id_for_ticker(entity)
+        if company_id:
+            manual[company_id] = "--entity"
+        else:
+            unknown.append(entity)
+    semantic = [w for w in data["watches"] if w.get("kind") == SEMANTIC_KIND and watching_on(w, day)]
+    out = []
+    for raw in paths:
+        hits = {**raw_entities(str(raw), keys), **manual}
+        rows = []
+        for company_id, matched_by in sorted(hits.items()):
+            ticker = registry.research_ticker(company_id)
+            forms = {company_id, *([ticker] if ticker else [])}
+            waits = [w for w in semantic if forms & set(w.get("entities") or ())]
+            covered = bool(forms & coverage)
+            rows.append({"company_id": company_id, "ticker": ticker, "matched_by": matched_by, "covered": covered,
+                         "watching": len(waits),
+                         "unreachable": [] if covered and not include_covered else [
+                             {k: w.get(k) for k in ("watch_id", "condition", "source_ref", "expires", "check_frequency",
+                                                    "action_48h", "status")} for w in waits]})
+        out.append({"file": Path(str(raw)).name, "entities": rows, "unknown": unknown,
+                    "tokens": [t for t in re.split(r"[_\-.\s]+", Path(str(raw)).stem.lower()) if t][:2]})
+    return out
+
+
+def render_raw_waits(rows: Iterable[Mapping[str, Any]]) -> list[str]:
+    lines: list[str] = []
+    for row in rows:
+        lines.append(f"{row['file']}")
+        if not row["entities"]:
+            lines.append(f"  檔名對不到名冊（前兩段：{'、'.join(row['tokens']) or '—'}）——要列等待用 `--entity <co:* 或代號>` 指定；"
+                         "新節錄的檔名第一段寫代號或名冊 slug（`3131_…`、`nitto_boseki_…`），來源前綴放第一段也行（`mops_3131_…`）")
+        for e in row["entities"]:
+            who = f"{e['company_id']}（{e['ticker'] or '沒有代號'}；檔名「{e['matched_by']}」）"
+            if e["covered"] and not e["unreachable"]:
+                lines.append(f"  {who}：有一手 producer——它的 {e['watching']} 條語意等待交給心跳比對它抓到的重訊與申報"
+                             "（這份若是年報電子書、法說簡報這類心跳不抓的，加 `--all` 列條件）")
+                continue
+            if e["covered"]:
+                lines.append(f"  {who}：有一手 producer，但心跳只抓重訊與申報——它在盯的語意等待 {len(e['unreachable'])} 條：")
+            else:
+                lines.append(f"  {who}：**沒有一手 producer**——心跳看不到這份文件；它在盯的語意等待 {len(e['unreachable'])} 條"
+                             + ("，條件碰到了只有你現在讀得到：" if e["unreachable"] else ""))
+            for w in e["unreachable"]:
+                lines.append(f"  - {w['watch_id']}｜到期 {w['expires']}｜{w['source_ref']}")
+                lines.append(f"    條件：{w['condition']}")
+                if w.get("action_48h"):
+                    lines.append(f"    碰到了就做：{w['action_48h']}")
+        for e in row["unknown"]:
+            lines.append(f"  --entity {e}：不在名冊（INV-1：不從名字猜）")
+    lines.append("只印、不寫：碰到的照「碰到了就做」那一欄（換版讀圖／層說明／敘事會收掉舊條件）；"
+                 "`judge` 只收醒著的 watch，這裡判了記不上 watch（#138 非阻斷債務）")
+    return lines
+
+
 def watch_detail(watch: Mapping[str, Any]) -> str:
     """一句話說出「這個 watch 在等什麼」。
 
@@ -1590,6 +1723,13 @@ def main(argv: list[str] | None = None) -> int:
     reg.add_argument("--note", default="")
     sub.add_parser("semantic-queue",
                    help="列醒來待檢的語意 watch（照醒來時間；標旗只是給人讀的提示，不是排序權）")
+    rw = sub.add_parser("raw-waits", help="存了 library/raw 節錄之後跑：檔名對到的那一家沒有一手 producer 時，"
+                                          "列它在盯的語意等待（只印、不寫；failure log #138）")
+    rw.add_argument("paths", nargs="+")
+    rw.add_argument("--entity", action="append", default=[], help="檔名對不到時手動指定（co:* 或代號，可重複）")
+    rw.add_argument("--as-of", default="", help="重放那一天（YYYY-MM-DD）：當天登記在案、還沒收掉的等待")
+    rw.add_argument("--all", action="store_true", help="有一手 producer 的那一家也列（心跳只抓重訊與申報，年報電子書、法說簡報它看不到）")
+    rw.add_argument("--format", choices=("text", "json"), default="text")
     jud = sub.add_parser("judge", help="互動 session 判定：觸及（consume＋judgment）或無關（reactivate）；"
                                        "可一次給一組（同一則重訊叫醒的同一類，佇列已分好組）")
     jud.add_argument("watch_id", nargs="+")
@@ -1691,6 +1831,20 @@ def main(argv: list[str] | None = None) -> int:
               f"預篩說無關→判觸及 {agree['said_unrelated_judged_yes']}）｜預篩看不出 {agree['cannot_tell']}｜"
               f"沒標旗 {agree['unflagged']}｜其中 {agree['backfilled']} 筆是 11-03 前的判定、從現存標旗對回去的"
               "（盲點修法第 6 條：語意叫醒的預篩從沒量過，量夠再談，INV-5）")
+        return 0
+    if args.cmd == "raw-waits":
+        from identity.registry import get_registry
+
+        try:
+            coverage_now = primary_coverage()
+        except Exception as exc:  # noqa: BLE001 — 分不出叫得醒、叫不醒就不印，不當成全都叫不醒
+            print(f"✗ 一手涵蓋面算不出來（{type(exc).__name__}: {exc}）——分不出哪一家有 producer，不印清單", file=sys.stderr)
+            return 2
+        rows = raw_waits(args.paths, data, registry=get_registry(), coverage=coverage_now,
+                         day=date.fromisoformat(args.as_of) if args.as_of else None, entities=args.entity,
+                         include_covered=args.all)
+        print(json.dumps(rows, ensure_ascii=False, indent=2) if args.format == "json"
+              else "\n".join(render_raw_waits(rows)))
         return 0
     if args.cmd == "wake-queue":
         from engine_b.leads import load as load_leads

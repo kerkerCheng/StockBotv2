@@ -1,0 +1,21 @@
+Source URL: https://mopsov.twse.com.tw/nas/STR/313120261127M001.pdf
+Source URL: https://mopsov.twse.com.tw/mops/web/t100sb07_1（法人說明會一覽，公司代號 3131、民國 115 年）
+
+Excerpt:
+[EXCERPT — 有限逐字引文] 弘塑科技（3131）2026-11-30 櫃買市場業績發表會簡報（中文檔，MOPS 上傳）與法人說明會一覽的擇要訊息
+PUBLISHED: 2026-11-30（法說會日期；簡報檔名日期 2026-11-27）
+RETRIEVED: 2026-12-03（通用 UA 下載、pypdf 抽字；第 7、8 頁損益表是圖檔、抽不到字，沒抄）
+NOTE: 發行人文件是自述（L8）。簡報只有集團概況、研發費用、近期三項重點、製程應用、EPS 與配息歷史——沒有訂單、客戶、產能數字或營收指引。
+  一覽頁另列法說會影音連結（YouTube），2026-12-03 沒看。董事長在會上的口頭說法只見於推文轉述的媒體報導（lead_922410a0），原報導兩次搜尋沒追到。
+
+【法人說明會一覽——日期、地點、擇要訊息】
+"召開法人說明會日期： 115/11/30 時間： 14 點 50 分 (24小時制) 召開法人說明會地點： 台北花園大酒店2樓國際廳 法人說明會擇要訊息： 弘塑受邀參加櫃買中心舉辦之「櫃買市場業績發表會」。"
+
+【簡報封面】
+"Honsu Group 2026Q4 Business Update"
+
+【簡報 P-12——Recent Key Activities】
+"P-12 Recent Key Activities 01 Expanding Production Capacity 擴充產能 02 Strengthening Global Operations 強化全球營運 03 Driving Productivity Gains 提升生產力"
+
+【簡報 P-15——EPS History（2011–2025，依年份順序；最後一個數是 2025 年）】
+"P-15 EPS History 8.82 12.46 20.30 11.90 16.41 15.90 15.22 11.29 11.11 13.92 23.47 25.32 21.56 29.07 45.48"
