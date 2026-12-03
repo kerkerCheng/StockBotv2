@@ -1,0 +1,294 @@
+{
+  "claims": [
+    {
+      "confidence": 0.6,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "條件：Powell 的 10-Q／10-K 寫出資料中心案取消、延後或範圍縮減，或寫資料中心案毛利被壓低、客戶改向其他廠下單（less custom 的風險成真），或商業與其他工業市場占在手訂單由 35% 掉到兩成五以下。核查頻率：每季（10-Q）＋每年（10-K）。觸發後 48 小時：更正這條 claim，重讀配電開關設備層的供給側與 Powell 敘事。",
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_cl1",
+      "source_ids": [
+        "powl_10k_fy2026_mv_switchgear_data_center_p04",
+        "powl_10k_fy2026_mv_switchgear_data_center_p05",
+        "powl_10k_fy2026_mv_switchgear_data_center_p06",
+        "powl_10k_fy2026_mv_switchgear_data_center_p08",
+        "powl_10k_fy2026_mv_switchgear_data_center_p09",
+        "powl_10k_fy2026_mv_switchgear_data_center_p10",
+        "powl_10k_fy2026_mv_switchgear_data_center_p11",
+        "powl_10k_fy2026_mv_switchgear_data_center_p12",
+        "powl_10k_fy2026_mv_switchgear_data_center_p13",
+        "powl_10k_fy2026_mv_switchgear_data_center_p14",
+        "powl_10k_fy2026_mv_switchgear_data_center_p15",
+        "powl_10k_fy2026_mv_switchgear_data_center_p16",
+        "powl_10k_fy2026_mv_switchgear_data_center_p17",
+        "powl_10k_fy2026_mv_switchgear_data_center_p18",
+        "powl_10k_fy2026_mv_switchgear_data_center_p19",
+        "powl_10k_fy2026_mv_switchgear_data_center_p20"
+      ],
+      "statement": "Supplier-side statement (Powell Industries FY2026 Form 10-K, filed 2026-11-17): Powell makes traditional and arc-resistant distribution switchgear and control gear for 480 V to 38 kV, including medium-voltage circuit breakers, sold separately or typically integrated into power control room substations (PCRs) / E-Houses it also builds, principally directly to end users. Demand in its commercial and other industrial market is supported by data center infrastructure, cloud computing and AI investment; during fiscal 2026 it was awarded over $900 million in data center infrastructure projects, including a mega order above $400 million in the third fiscal quarter and three more each above $75 million. Commercial and other industrial was 35% of total backlog at 2026-09-30; a data-center-only share of revenue or backlog is not disclosed, and no customer exceeded 10% of revenue in fiscal 2026 or 2025. Powell warns data center projects will likely require less custom engineered-to-order equipment than other end markets.",
+      "subject_id": "e1"
+    },
+    {
+      "confidence": 0.6,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "條件：Powell 季報的合約負債比前一季少三成以上，或在手訂單比前一季少一成以上，或附註寫出客戶取消訂單、退回預收款。核查頻率：每季（10-Q）。觸發後 48 小時：更正這條 claim，Powell 敘事重答出現在數字裡了嗎。",
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_cl2",
+      "source_ids": [
+        "powl_10k_fy2026_mv_switchgear_data_center_p21",
+        "powl_10k_fy2026_mv_switchgear_data_center_p22",
+        "powl_10k_fy2026_mv_switchgear_data_center_p23",
+        "powl_10k_fy2026_mv_switchgear_data_center_p24"
+      ],
+      "statement": "Supplier-reported orders and customer advance payments (Powell FY2026 Form 10-K): bookings net of cancellations and scope reductions rose 124% to $2.6 billion in fiscal 2026; order backlog was $2.7 billion at 2026-09-30, up 96%. Contract liabilities, which typically represent advance payments from contractual billing milestones (and billings in excess of revenue recognized), were $578.7 million at 2026-09-30 versus $297.9 million at 2025-09-30 (balance sheet, thousands of USD; matches XBRL). Customers are not named.",
+      "subject_id": "e1"
+    },
+    {
+      "confidence": 0.5,
+      "demand_proof_level": "inferred",
+      "disproof_condition": "條件：Powell 或買方的一手寫出配電開關設備交期縮短、價格下跌，或點名新進者（中國、韓國或其他廠）在美國資料中心拿到具名大單、Powell 在資料中心失標；或 Powell 下一份 10-K 的競爭段改寫（競爭者變多、改寫成價格競爭）。核查頻率：每季（10-Q）＋每年（10-K）。觸發後 48 小時：更正這條 claim，重讀這一層是緊還是鬆、Powell 的位置。",
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_cl3",
+      "source_ids": [
+        "powl_10k_fy2026_mv_switchgear_data_center_p01",
+        "powl_10k_fy2026_mv_switchgear_data_center_p02",
+        "powl_10k_fy2026_mv_switchgear_data_center_p03",
+        "powl_10k_fy2026_mv_switchgear_data_center_p25",
+        "powl_10k_fy2026_mv_switchgear_data_center_p26",
+        "powl_10k_fy2026_mv_switchgear_data_center_p27",
+        "powl_10k_fy2026_mv_switchgear_data_center_p28",
+        "powl_10k_fy2026_mv_switchgear_data_center_p29",
+        "powl_10k_fy2026_mv_switchgear_data_center_p30"
+      ],
+      "statement": "Supply structure of the distribution switchgear layer as described by one supplier (Powell FY2026 Form 10-K): Powell says it competes with a small number of multinational competitors and names ABB, Eaton, Schneider Electric and Siemens Industries as its principal competitors; its position depends on custom-engineered products delivered on time at a competitive price. Many products need components from a limited number of suppliers, in some instances a single supplier; supply chain delays for specific engineered components remained a persistent challenge (the components are not named). Powell is adding capacity: 335,000 sq ft of PCR laydown at Jacintoport and a newly authorized ~275,000 sq ft Houston-area manufacturing lease.",
+      "subject_id": "tech:distribution_switchgear"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.75,
+      "dst_id": "tech:distribution_switchgear",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "powl_10k_fy2026_mv_switchgear_data_center_p00",
+        "powl_10k_fy2026_mv_switchgear_data_center_p04",
+        "powl_10k_fy2026_mv_switchgear_data_center_p05",
+        "powl_10k_fy2026_mv_switchgear_data_center_p06",
+        "powl_10k_fy2026_mv_switchgear_data_center_p07"
+      ],
+      "src_id": "co:powell_industries"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "module_subsystem",
+      "aliases": [
+        "Powell Industries",
+        "POWL"
+      ],
+      "attributes": {
+        "ticker": "POWL"
+      },
+      "confidence": 0.9,
+      "id": "co:powell_industries",
+      "name": "Powell Industries, Inc.",
+      "role": null,
+      "source_ids": [
+        "powl_10k_fy2026_mv_switchgear_data_center_p00",
+        "powl_10k_fy2026_mv_switchgear_data_center_p07"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "module_subsystem",
+      "aliases": [
+        "distribution switchgear",
+        "arc-resistant distribution switchgear",
+        "medium-voltage switchgear",
+        "MV switchgear",
+        "中壓開關設備",
+        "配電開關設備"
+      ],
+      "attributes": {},
+      "confidence": 0.85,
+      "id": "tech:distribution_switchgear",
+      "name": "Distribution switchgear and control gear (480 V to 38 kV)",
+      "role": null,
+      "source_ids": [
+        "powl_10k_fy2026_mv_switchgear_data_center_p04",
+        "powl_10k_fy2026_mv_switchgear_data_center_p05",
+        "powl_10k_fy2026_mv_switchgear_data_center_p06"
+      ],
+      "type": "TechNode"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "powl_10k_fy2026_mv_switchgear_data_center",
+    "evidence_tier": 1,
+    "origin_entity": "Powell Industries, Inc.",
+    "permission_basis": "SEC EDGAR 公開申報（10-K）；只保留研究必要的有限逐字節錄（WebFetch 分段讀、EDGAR 全文搜尋逐段核對命中同一 accession、合約負債以 XBRL 核對）。published_at 取 EDGAR 申報日 2026-11-17。",
+    "published_at": "2026-11-17",
+    "publisher": "SEC EDGAR",
+    "retrieved_at": "2026-12-02",
+    "source_type": "filing",
+    "storage_permission": "repo_excerpt",
+    "title": "Powell Industries FY2026 Form 10-K（2026-11-17）：480 V–38 kV 配電開關設備與控制設備、中壓真空斷路器、PCR／E-House；FY2026 資料中心案逾 9 億美元（含一張逾 4 億大單）、商業與其他工業占在手訂單 35%；新訂單 26 億（+124%）、在手 27 億（+96%）；合約負債 5.79 億美元（前一年 2.98 億）；自述競爭者 ABB、Eaton、Schneider、Siemens；資料中心案較少客製",
+    "url": "https://www.sec.gov/Archives/edgar/data/80420/000008042026000143/powl-20260930.htm"
+  },
+  "sources": [
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p00",
+      "locator": "全文（公司名稱）",
+      "quote": "Powell Industries, Inc."
+    },
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p01",
+      "locator": "Item 1 Business — Competition",
+      "quote": "Our principal competitors include ABB, Eaton, Schneider Electric, and Siemens Industries, Inc."
+    },
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p02",
+      "locator": "Item 1 Business — Competition",
+      "quote": "We compete with a small number of multinational competitors that sell to a broad industrial and geographic market"
+    },
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p03",
+      "locator": "Item 1 Business — Competition",
+      "quote": "Ultimately, our competitive position is dependent upon our ability to provide quality custom-engineered products,"
+    },
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p04",
+      "locator": "Item 1 Business — products (voltage range)",
+      "quote": "These products are designed for application voltages ranging from 480 volts to 38,000 volts."
+    },
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p05",
+      "locator": "Item 1 Business — product list",
+      "quote": "traditional and arc-resistant distribution switchgear and control gear,"
+    },
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p06",
+      "locator": "Item 1 Business — product list",
+      "quote": "medium-voltage circuit breakers"
+    },
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p07",
+      "locator": "Item 1 Business — Research and Development",
+      "quote": "Powell’s expertise in vacuum circuit breaker engineering is internationally recognized"
+    },
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p08",
+      "locator": "Item 1 Business — product list",
+      "quote": "integrated power control room substations (PCRs®), custom-engineered modules, electrical houses (E-Houses),"
+    },
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p09",
+      "locator": "Item 7 MD&A — Revenue Recognition",
+      "quote": "These products may be sold separately as an engineered solution"
+    },
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p10",
+      "locator": "Item 7 MD&A — Revenue Recognition",
+      "quote": "but are typically integrated into custom-built enclosures that we also build."
+    },
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p11",
+      "locator": "Item 1 Business — sales",
+      "quote": "Products and services are principally sold directly to the end user"
+    },
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p12",
+      "locator": "Item 1 Business — Markets",
+      "quote": "Demand in this market continues to be supported by investments in data center infrastructure,"
+    },
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p13",
+      "locator": "Item 1 Business — Markets",
+      "quote": "cloud computing and artificial intelligence, as well as ongoing activity across a broad range of other industrial end markets."
+    },
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p14",
+      "locator": "Item 7 MD&A — Market Overview",
+      "quote": "During Fiscal 2026, we were awarded over $900 million in data center infrastructure projects,"
+    },
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p15",
+      "locator": "Item 7 MD&A — Market Overview",
+      "quote": "including a mega order valued at greater than $400 million secured during the third fiscal quarter"
+    },
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p16",
+      "locator": "Item 7 MD&A — Market Overview",
+      "quote": "and three additional mega orders secured in Fiscal 2026, each exceeding $75 million in contract value."
+    },
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p17",
+      "locator": "Item 7 MD&A — Backlog",
+      "quote": "As of September 30, 2026, the commercial and other industrial market represented 35% of total backlog,"
+    },
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p18",
+      "locator": "Item 1A Risk Factors",
+      "quote": "The increasing significance of data center projects to our business could have a material adverse impact thereon."
+    },
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p19",
+      "locator": "Item 1A Risk Factors",
+      "quote": "as such projects will likely require less custom engineered-to-order equipment and systems than other end markets;"
+    },
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p20",
+      "locator": "Item 1 Business — customers",
+      "quote": "In both Fiscal 2026 and Fiscal 2025, no single customer accounted for more than 10% of our consolidated revenues."
+    },
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p21",
+      "locator": "Item 7 MD&A — Bookings",
+      "quote": "Bookings, net of cancellations and scope reductions, increased 124% to $2.6 billion in Fiscal 2026,"
+    },
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p22",
+      "locator": "Item 7 MD&A — Backlog",
+      "quote": "Order backlog at September 30, 2026 totaled $2.7 billion, representing a 96% increase"
+    },
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p23",
+      "locator": "Consolidated Balance Sheets（千美元；2026-09-30｜2025-09-30；XBRL 核對）",
+      "quote": "Contract liabilities 578,717 297,949"
+    },
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p24",
+      "locator": "Note B — Contract Balances",
+      "quote": "Contract liabilities typically represent advance payments from contractual billing milestones"
+    },
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p25",
+      "locator": "Item 1 Business — Raw Materials",
+      "quote": "Many of our products require raw materials and components supplied by a limited number of suppliers,"
+    },
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p26",
+      "locator": "Item 1A Risk Factors — supplier concentration",
+      "quote": "We rely on a limited number of suppliers for certain of our components and raw materials and, in some instances, a single supplier."
+    },
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p27",
+      "locator": "Item 7 MD&A — Market Overview",
+      "quote": "ongoing supply chain delays for specific engineered components remained a persistent challenge for us."
+    },
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p28",
+      "locator": "Item 1 Business — Recent Developments (Jacintoport)",
+      "quote": "The investment adds an incremental 335,000 square feet of productive capacity for power control room laydown area,"
+    },
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p29",
+      "locator": "Item 1 Business — Other Expansion Projects",
+      "quote": "our Board of Directors recently authorized the lease of a new manufacturing facility"
+    },
+    {
+      "id": "powl_10k_fy2026_mv_switchgear_data_center_p30",
+      "locator": "Item 1 Business — Other Expansion Projects",
+      "quote": "comprising approximately 275,000 square feet in the Houston area."
+    }
+  ]
+}
