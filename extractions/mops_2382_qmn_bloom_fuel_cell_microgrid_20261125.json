@@ -1,0 +1,175 @@
+{
+  "claims": [
+    {
+      "confidence": 0.7,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "條件：廣達的重大訊息、季報或年報寫出這兩組燃料電池微電網取消、縮減或延後安裝，或改用其他電源（電網、燃氣機組）；或 Bloom Energy 的一手寫出這筆訂單取消。核查頻率：每季（廣達季報與重大訊息）＋每年（年報）。觸發後 48 小時：更正這條 claim，重讀 SOFC 現場發電層的買方面（Oracle、Nebius、廣達）。",
+      "id": "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_cl1",
+      "source_ids": [
+        "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s0",
+        "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s1",
+        "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s2",
+        "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s3",
+        "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s4",
+        "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s5",
+        "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s6",
+        "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s7",
+        "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s8",
+        "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s9",
+        "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s10",
+        "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s11",
+        "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s12",
+        "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s13"
+      ],
+      "statement": "Buyer-side filing (Quanta Computer Inc. MOPS material information, 2026-11-25): its subsidiary QMN (Quanta Manufacturing Nashville LLC) acquired two fuel cell microgrid systems (Fuel Cell Microgrid System), including technical services, located in California and Tennessee, USA, from Bloom Energy Corporation (a non-related party), for about US$367,002 thousand in total (NT$11,689,004 thousand at 31.85): California about US$249,878 thousand, Tennessee about US$117,124 thousand; payment follows the contract and installation progress; the price was negotiated and approved by the chairman; the stated purpose is operational needs. This is the buyer's own filing naming the supplier, not a supplier claim. The filing does not say the systems power data centers: QMN is a manufacturing subsidiary and the purpose is stated only as operational needs. Not evidence of non-substitutability.",
+      "subject_id": "e1"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.7,
+      "dst_id": "tech:sofc_onsite_power",
+      "id": "e1",
+      "relation": "depends_on",
+      "source_ids": [
+        "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s1",
+        "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s2",
+        "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s3",
+        "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s4",
+        "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s5",
+        "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s9"
+      ],
+      "src_id": "co:quanta_computer"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "network_systems",
+      "aliases": [
+        "廣達",
+        "廣達電腦",
+        "廣達電腦股份有限公司",
+        "Quanta Computer",
+        "Quanta Manufacturing Nashville"
+      ],
+      "attributes": {
+        "ticker": "2382.TW"
+      },
+      "confidence": 0.9,
+      "id": "co:quanta_computer",
+      "name": "Quanta Computer Inc.",
+      "role": null,
+      "source_ids": [
+        "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s0",
+        "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s1"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "network_systems",
+      "aliases": [
+        "SOFC onsite power",
+        "on-site fuel cell power",
+        "behind-the-meter fuel cells",
+        "natural gas fuel cells"
+      ],
+      "attributes": {},
+      "confidence": 0.85,
+      "id": "tech:sofc_onsite_power",
+      "name": "Onsite solid oxide fuel cell power for data centers",
+      "role": null,
+      "source_ids": [
+        "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s2",
+        "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s3"
+      ],
+      "type": "TechNode"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125",
+    "evidence_tier": 1,
+    "origin_entity": "Quanta Computer Inc.",
+    "permission_basis": "台灣上市公司法定重大訊息（公開資訊觀測站）；只保留研究必要的有限逐字節錄。published_at 取發言日期 115/11/25。",
+    "published_at": "2026-11-25",
+    "publisher": "公開資訊觀測站（MOPS 歷史重大訊息）",
+    "retrieved_at": "2026-12-02",
+    "source_type": "filing",
+    "storage_permission": "repo_excerpt",
+    "title": "廣達（2382）重大訊息 2026-11-25「代子公司QMN公告取得機器設備」：QMN（Quanta Manufacturing Nashville LLC）向 Bloom Energy Corporation 取得兩組燃料電池微電網系統（含技術服務，美國加州與田納西州），約 3.67 億美元（加州 2.50 億、田納西 1.17 億），依合約及安裝進度付款，用途寫營運需求",
+    "url": "https://mops.twse.com.tw/mops/api/t05st01_detail"
+  },
+  "sources": [
+    {
+      "id": "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s0",
+      "locator": "主旨",
+      "quote": "代子公司QMN公告取得機器設備"
+    },
+    {
+      "id": "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s1",
+      "locator": "說明 1.標的物之名稱及性質",
+      "quote": "子公司名稱：QMN (Quanta Manufacturing Nashville LLC)"
+    },
+    {
+      "id": "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s2",
+      "locator": "說明 1.標的物之名稱及性質",
+      "quote": "標的物名稱及性質：燃料電池微電網系統 (Fuel Cell Microgrid System)"
+    },
+    {
+      "id": "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s3",
+      "locator": "說明 1.標的物之名稱及性質",
+      "quote": "坐落於美國加州和田州 (CA & TN, USA)"
+    },
+    {
+      "id": "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s4",
+      "locator": "說明 5.交易單位數量與交易總金額",
+      "quote": "交易單位數量：2組 (含技術服務)"
+    },
+    {
+      "id": "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s5",
+      "locator": "說明 5.交易單位數量與交易總金額",
+      "quote": "交易總金額：交易總金額約美金367,002千元"
+    },
+    {
+      "id": "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s6",
+      "locator": "說明 5.交易單位數量與交易總金額",
+      "quote": "(折合新台幣11,689,004千元，匯率：31.85)，個別合約金額："
+    },
+    {
+      "id": "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s7",
+      "locator": "說明 5.個別合約金額",
+      "quote": "- CA ：交易總金額約美金249,878千元"
+    },
+    {
+      "id": "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s8",
+      "locator": "說明 5.個別合約金額",
+      "quote": "- TN ：交易總金額約美金117,124千元"
+    },
+    {
+      "id": "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s9",
+      "locator": "說明 6.交易相對人及其與公司之關係",
+      "quote": "交易相對人：Bloom Energy Corporation"
+    },
+    {
+      "id": "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s10",
+      "locator": "說明 6.交易相對人及其與公司之關係",
+      "quote": "與公司之關係：非關係人"
+    },
+    {
+      "id": "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s11",
+      "locator": "說明 10.交付或付款條件",
+      "quote": "依合約及安裝進度付款；"
+    },
+    {
+      "id": "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s12",
+      "locator": "說明 11.本次交易之決定方式",
+      "quote": "承辦單位經議價後呈董事長決議"
+    },
+    {
+      "id": "mops_2382_qmn_bloom_fuel_cell_microgrid_20261125_s13",
+      "locator": "說明 23.取得或處分之具體目的或用途",
+      "quote": "營運需求"
+    }
+  ]
+}
