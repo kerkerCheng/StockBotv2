@@ -14,9 +14,10 @@
         "mops_3131_ar2025_adv_packaging_wet_process_g5",
         "mops_3131_ar2025_adv_packaging_wet_process_g6",
         "mops_3131_ar2025_adv_packaging_wet_process_g7",
-        "mops_3131_ar2025_adv_packaging_wet_process_g8"
+        "mops_3131_ar2025_adv_packaging_wet_process_g8",
+        "mops_3131_ar2025_adv_packaging_wet_process_g9"
       ],
-      "statement": "Supplier-side statement (Grand Process Technology 2025 annual report, MOPS e-book uploaded 2026-05-27): GPTC makes wet-process equipment (single wafer spin processors, batch wet benches, combo systems for cleaning, developing, etching and photoresist stripping) and wet-process chemicals; machine equipment was 69.86% of 2025 revenue. For advanced packaging it upgrades back-end wet-process tools optimized for CoWoS and SoIC. It claims the highest share in dry film stripping for solder bumping and calls the domestic high-end packaging equipment market an oligopoly that attracts foreign entrants (some prices falling). Its largest customer, named only 'Customer F', bought NT$1,990,453 thousand (33.55% of 2025 sales; 33.00% in 2024), which the company attributes to CoWoS demand expansion; 2025 revenue rose on full advanced-packaging order books.",
+      "statement": "Supplier-side statement (Grand Process Technology 2025 annual report, MOPS e-book uploaded 2026-05-27): GPTC makes wet-process equipment (single wafer spin processors, batch wet benches, combo systems for cleaning, developing, etching and photoresist stripping) and wet-process chemicals; machine equipment was 69.86% of 2025 revenue. For advanced packaging it upgrades back-end wet-process tools optimized for CoWoS and SoIC. It claims the highest share in dry film stripping for solder bumping and calls the domestic high-end packaging equipment market an oligopoly that attracts foreign entrants (some prices falling). Its largest customer, named only 'Customer F', bought NT$1,990,453 thousand in 2025 — about 30.6% of 2025 net sales of NT$6,514,495 thousand (the report's customer table prints 33.55% next to this amount, which does not reconcile with the amounts; 2024: NT$1,344,438 thousand, 33.00% of NT$4,073,463 thousand), which the company attributes to CoWoS demand expansion; 2025 revenue rose on full advanced-packaging order books.",
       "subject_id": "e1"
     }
   ],
@@ -92,7 +93,8 @@
     "retrieved_at": "2026-12-02",
     "source_type": "filing",
     "storage_permission": "repo_excerpt",
-    "title": "弘塑科技（3131）2025（民國 114 年度）年報（MOPS 電子書 2026-05-27）：先進封裝濕製程設備（單晶圓旋轉、批次酸槽、複合式；清洗、顯影、蝕刻、去光阻）與化學品；設備占 2025 營收 69.86%；針對 CoWoS、SoIC 優化；自稱凸塊乾膜去除市占最高、國內高階封裝設備寡佔；客戶 F（未具名）2025 年買 19.9 億元、占 33.55%，原因寫 CoWoS 需求擴張",
+    "supersedes_extraction_sha256": "b66d7a10973d76995d99022ad1b436e0825f8d887ad6a9e7c8ecba9327a7437f",
+    "title": "弘塑科技（3131）2025（民國 114 年度）年報（MOPS 電子書 2026-05-27）：先進封裝濕製程設備（單晶圓旋轉、批次酸槽、複合式；清洗、顯影、蝕刻、去光阻）與化學品；設備占 2025 營收 69.86%；針對 CoWoS、SoIC 優化；自稱凸塊乾膜去除市占最高、國內高階封裝設備寡佔；客戶 F（未具名）2025 年買 19.9 億元、約占 30.6%（年報客戶表印 33.55%，與金額對不上），原因寫 CoWoS 需求擴張",
     "url": "https://doc.twse.com.tw/server-java/t57sb01?step=9&kind=F&co_id=3131&filename=2025_3131_20260617F04.pdf"
   },
   "sources": [
@@ -140,6 +142,11 @@
       "id": "mops_3131_ar2025_adv_packaging_wet_process_g8",
       "locator": "柒、財務狀況及財務績效之檢討分析——變動原因說明",
       "quote": "1.銷貨收入：主係先進封裝需求訂單滿載，致使營收大幅增加。"
+    },
+    {
+      "id": "mops_3131_ar2025_adv_packaging_wet_process_g9",
+      "locator": "肆、營運概況 二、(五) 2. 同表的「其他」與銷貨淨額（仟元、%）",
+      "quote": "3 其他 2,729,025 67.00 無 其他 3,782,228 55.06 註 1 註 1 註 1 銷貨 淨額 4,073,463 100.00 6,514,495 100.00"
     }
   ]
 }
