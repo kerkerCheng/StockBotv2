@@ -1,17 +1,205 @@
 {
+  "claims": [
+    {
+      "confidence": 0.75,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "條件：IREN 下一份 10-K／10-Q 的風險因子把變壓器／斷路器交期改成明顯縮短，或不再列為單點故障的長交期設備。核查頻率：每季（IREN 10-Q／10-K）。觸發後 48 小時：e1、e2、e3 降 confidence，重讀 tech:large_power_transformer 的需求側。",
+      "id": "iren_10_k_fy2026_power_equipment_20260827_cl1",
+      "source_ids": [
+        "iren_10_k_fy2026_power_equipment_20260827_s1",
+        "iren_10_k_fy2026_power_equipment_20260827_s2",
+        "iren_10_k_fy2026_power_equipment_20260827_s3"
+      ],
+      "statement": "Buyer-side (an AI data-center operator's own 10-K, FY2026): IREN names high-voltage transformers, low-voltage transformers and switchgear as single points of failure with estimated lead times of 16–72 weeks and rising, and high-voltage circuit breakers at 15–113 weeks; it attributes long, unpredictable lead times to capacity-constrained supply chains for AI infrastructure. Lead times are dated context, not attributes (L4). Mapping 'high voltage transformers' at its substations to tech:large_power_transformer is a modeling judgment (the 10-K gives no MVA rating).",
+      "subject_id": "e1"
+    },
+    {
+      "confidence": 0.7,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "條件：IREN 下一份 10-K／10-Q 的風險因子把 switchgear 的交期改成明顯縮短、不再列為單點故障的長交期設備，或寫明它說的 switchgear 是高壓（變電所）等級。核查頻率：每季（IREN 10-Q／10-K）。觸發後 48 小時：本包新加的兩條邊降 confidence，重讀 tech:distribution_switchgear 的需求側與層讀圖。",
+      "id": "iren_10_k_fy2026_power_equipment_20260827_cl2",
+      "source_ids": [
+        "iren_10_k_fy2026_power_equipment_20260827_s1",
+        "iren_10_k_fy2026_power_equipment_20260827_s3"
+      ],
+      "statement": "Buyer-side (an AI data-center operator's own 10-K, FY2026): IREN names switchgear, together with high- and low-voltage transformers, among single-point-of-failure equipment with estimated lead times of 16-72 weeks and rising, and attributes long, unpredictable lead times to capacity-constrained supply chains for AI infrastructure. Mapping the buyer's generic 'switchgear' (no voltage class stated) to tech:distribution_switchgear (480 V-38 kV) is a modeling judgment: the same filing lists high-voltage transformers and high-voltage circuit breakers (15-113 weeks) separately, so 'switchgear' most likely means the site's medium/low-voltage distribution switchgear; Fermi's 10-K, which explicitly says 'high-voltage switchgear', is deliberately not mapped to this node. Lead times are dated context, not attributes (L4).",
+      "subject_id": "e4"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.75,
+      "dst_id": "tech:large_power_transformer",
+      "id": "e1",
+      "relation": "depends_on",
+      "source_ids": [
+        "iren_10_k_fy2026_power_equipment_20260827_s1"
+      ],
+      "src_id": "co:iren"
+    },
+    {
+      "attributes": {},
+      "confidence": 0.8,
+      "dst_id": "tech:hv_circuit_breaker",
+      "id": "e2",
+      "relation": "depends_on",
+      "source_ids": [
+        "iren_10_k_fy2026_power_equipment_20260827_s2"
+      ],
+      "src_id": "co:iren"
+    },
+    {
+      "attributes": {},
+      "confidence": 0.65,
+      "dst_id": "tech:large_power_transformer",
+      "id": "e3",
+      "relation": "enables",
+      "source_ids": [
+        "iren_10_k_fy2026_power_equipment_20260827_s3",
+        "iren_10_k_fy2026_power_equipment_20260827_s1"
+      ],
+      "src_id": "tech:ai_compute_buildout"
+    },
+    {
+      "attributes": {},
+      "confidence": 0.7,
+      "dst_id": "tech:distribution_switchgear",
+      "id": "e4",
+      "relation": "depends_on",
+      "source_ids": [
+        "iren_10_k_fy2026_power_equipment_20260827_s1"
+      ],
+      "src_id": "co:iren"
+    },
+    {
+      "attributes": {},
+      "confidence": 0.6,
+      "dst_id": "tech:distribution_switchgear",
+      "id": "e5",
+      "relation": "enables",
+      "source_ids": [
+        "iren_10_k_fy2026_power_equipment_20260827_s3",
+        "iren_10_k_fy2026_power_equipment_20260827_s1"
+      ],
+      "src_id": "tech:ai_compute_buildout"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "network_systems",
+      "aliases": [
+        "LPT",
+        "LPTs",
+        "large power transformer",
+        "large power transformers"
+      ],
+      "attributes": {},
+      "confidence": 0.9,
+      "id": "tech:large_power_transformer",
+      "name": "Large Power Transformer (LPT)",
+      "source_ids": [
+        "iren_10_k_fy2026_power_equipment_20260827_s1"
+      ],
+      "type": "TechNode"
+    },
+    {
+      "abstraction_level": "end_demand",
+      "aliases": [
+        "AI data center buildout",
+        "AI system performance drive",
+        "AI frontier lab compute",
+        "AI XPU platform",
+        "HPC AI cluster",
+        "hyperscale AI infrastructure",
+        "AI factory buildout",
+        "agentic AI infrastructure"
+      ],
+      "attributes": {
+        "concentration_score": null,
+        "intrinsic_cycle_time_weeks": null,
+        "ramp_difficulty_intrinsic": null
+      },
+      "confidence": 0.9,
+      "id": "tech:ai_compute_buildout",
+      "name": "AI training/inference cluster buildout",
+      "role": null,
+      "source_ids": [
+        "iren_10_k_fy2026_power_equipment_20260827_s3"
+      ],
+      "type": "TechNode"
+    },
+    {
+      "abstraction_level": "deployment_workflow",
+      "aliases": [
+        "IREN",
+        "IREN Ltd",
+        "IREN Limited"
+      ],
+      "attributes": {
+        "ticker": "IREN"
+      },
+      "confidence": 0.95,
+      "id": "co:iren",
+      "name": "IREN",
+      "source_ids": [
+        "iren_10_k_fy2026_power_equipment_20260827_s4",
+        "iren_10_k_fy2026_power_equipment_20260827_s1"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "network_systems",
+      "aliases": [
+        "high-voltage circuit breaker",
+        "high-voltage circuit breakers",
+        "circuit breakers"
+      ],
+      "attributes": {},
+      "confidence": 0.85,
+      "id": "tech:hv_circuit_breaker",
+      "name": "High-voltage circuit breaker",
+      "source_ids": [
+        "iren_10_k_fy2026_power_equipment_20260827_s2"
+      ],
+      "type": "TechNode"
+    },
+    {
+      "abstraction_level": "module_subsystem",
+      "aliases": [
+        "distribution switchgear",
+        "arc-resistant distribution switchgear",
+        "medium-voltage switchgear",
+        "MV switchgear",
+        "中壓開關設備",
+        "配電開關設備"
+      ],
+      "attributes": {},
+      "confidence": 0.85,
+      "id": "tech:distribution_switchgear",
+      "name": "Distribution switchgear and control gear (480 V to 38 kV)",
+      "role": null,
+      "source_ids": [
+        "iren_10_k_fy2026_power_equipment_20260827_s1",
+        "iren_10_k_fy2026_power_equipment_20260827_s3"
+      ],
+      "type": "TechNode"
+    }
+  ],
   "schema_version": "0.1",
   "source_doc": {
     "doc_id": "iren_10_k_fy2026_power_equipment_20260827",
-    "title": "IREN Ltd Form 10-K（fiscal year ended 2026-06-30）— Item 1A：高壓變壓器、開關設備、高壓斷路器的交期與單點故障",
-    "source_type": "filing",
     "evidence_tier": 1,
     "origin_entity": "IREN Ltd",
-    "publisher": "SEC EDGAR",
-    "url": "https://www.sec.gov/Archives/edgar/data/1878848/000187884826000052/iren-20260630.htm",
+    "permission_basis": "SEC EDGAR 公開 filing；只保留研究必要的逐字摘錄（locator 指段落），全文不入本包。",
     "published_at": "2026-08-27",
+    "publisher": "SEC EDGAR",
     "retrieved_at": "2026-10-04",
+    "source_type": "filing",
     "storage_permission": "repo_excerpt",
-    "permission_basis": "SEC EDGAR 公開 filing；只保留研究必要的逐字摘錄（locator 指段落），全文不入本包。"
+    "supersedes_extraction_sha256": "08f5b12c8c3775b8075eef202c0b3600edb2e9a3e6abc277b9f3ddc2861cf13f",
+    "title": "IREN Ltd Form 10-K（fiscal year ended 2026-06-30）— Item 1A：高壓變壓器、開關設備、高壓斷路器的交期與單點故障",
+    "url": "https://www.sec.gov/Archives/edgar/data/1878848/000187884826000052/iren-20260630.htm"
   },
   "sources": [
     {
@@ -33,137 +221,6 @@
       "id": "iren_10_k_fy2026_power_equipment_20260827_s4",
       "locator": "Item 1 Business",
       "quote": "We are an NVIDIA Cloud Partner and secured NVIDIA Preferred Partner status during fiscal year 2026."
-    }
-  ],
-  "nodes": [
-    {
-      "id": "tech:large_power_transformer",
-      "type": "TechNode",
-      "name": "Large Power Transformer (LPT)",
-      "aliases": [
-        "LPT",
-        "LPTs",
-        "large power transformer",
-        "large power transformers"
-      ],
-      "abstraction_level": "network_systems",
-      "attributes": {},
-      "confidence": 0.9,
-      "source_ids": [
-        "iren_10_k_fy2026_power_equipment_20260827_s1"
-      ]
-    },
-    {
-      "id": "tech:ai_compute_buildout",
-      "type": "TechNode",
-      "name": "AI training/inference cluster buildout",
-      "aliases": [
-        "AI data center buildout",
-        "AI system performance drive",
-        "AI frontier lab compute",
-        "AI XPU platform",
-        "HPC AI cluster",
-        "hyperscale AI infrastructure",
-        "AI factory buildout",
-        "agentic AI infrastructure"
-      ],
-      "abstraction_level": "end_demand",
-      "role": null,
-      "attributes": {
-        "ramp_difficulty_intrinsic": null,
-        "concentration_score": null,
-        "intrinsic_cycle_time_weeks": null
-      },
-      "confidence": 0.9,
-      "source_ids": [
-        "iren_10_k_fy2026_power_equipment_20260827_s3"
-      ]
-    },
-    {
-      "id": "co:iren",
-      "type": "Company",
-      "name": "IREN",
-      "aliases": [
-        "IREN",
-        "IREN Ltd",
-        "IREN Limited"
-      ],
-      "abstraction_level": "deployment_workflow",
-      "attributes": {
-        "ticker": "IREN"
-      },
-      "confidence": 0.95,
-      "source_ids": [
-        "iren_10_k_fy2026_power_equipment_20260827_s4",
-        "iren_10_k_fy2026_power_equipment_20260827_s1"
-      ]
-    },
-    {
-      "id": "tech:hv_circuit_breaker",
-      "type": "TechNode",
-      "name": "High-voltage circuit breaker",
-      "aliases": [
-        "high-voltage circuit breaker",
-        "high-voltage circuit breakers",
-        "circuit breakers"
-      ],
-      "abstraction_level": "network_systems",
-      "attributes": {},
-      "confidence": 0.85,
-      "source_ids": [
-        "iren_10_k_fy2026_power_equipment_20260827_s2"
-      ]
-    }
-  ],
-  "edges": [
-    {
-      "id": "e1",
-      "src_id": "co:iren",
-      "dst_id": "tech:large_power_transformer",
-      "relation": "depends_on",
-      "attributes": {},
-      "confidence": 0.75,
-      "source_ids": [
-        "iren_10_k_fy2026_power_equipment_20260827_s1"
-      ]
-    },
-    {
-      "id": "e2",
-      "src_id": "co:iren",
-      "dst_id": "tech:hv_circuit_breaker",
-      "relation": "depends_on",
-      "attributes": {},
-      "confidence": 0.8,
-      "source_ids": [
-        "iren_10_k_fy2026_power_equipment_20260827_s2"
-      ]
-    },
-    {
-      "id": "e3",
-      "src_id": "tech:ai_compute_buildout",
-      "dst_id": "tech:large_power_transformer",
-      "relation": "enables",
-      "attributes": {},
-      "confidence": 0.65,
-      "source_ids": [
-        "iren_10_k_fy2026_power_equipment_20260827_s3",
-        "iren_10_k_fy2026_power_equipment_20260827_s1"
-      ]
-    }
-  ],
-  "claims": [
-    {
-      "id": "iren_10_k_fy2026_power_equipment_20260827_cl1",
-      "subject_id": "e1",
-      "demand_proof_level": "confirmed",
-      "confidence": 0.75,
-      "source_ids": [
-        "iren_10_k_fy2026_power_equipment_20260827_s1",
-        "iren_10_k_fy2026_power_equipment_20260827_s2",
-        "iren_10_k_fy2026_power_equipment_20260827_s3"
-      ],
-      "statement": "Buyer-side (an AI data-center operator's own 10-K, FY2026): IREN names high-voltage transformers, low-voltage transformers and switchgear as single points of failure with estimated lead times of 16–72 weeks and rising, and high-voltage circuit breakers at 15–113 weeks; it attributes long, unpredictable lead times to capacity-constrained supply chains for AI infrastructure. Lead times are dated context, not attributes (L4). Mapping 'high voltage transformers' at its substations to tech:large_power_transformer is a modeling judgment (the 10-K gives no MVA rating).",
-      "disproof_condition": "條件：IREN 下一份 10-K／10-Q 的風險因子把變壓器／斷路器交期改成明顯縮短，或不再列為單點故障的長交期設備。核查頻率：每季（IREN 10-Q／10-K）。觸發後 48 小時：e1、e2、e3 降 confidence，重讀 tech:large_power_transformer 的需求側。"
     }
   ]
 }

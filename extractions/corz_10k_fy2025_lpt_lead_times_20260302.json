@@ -10,6 +10,17 @@
       ],
       "statement": "Core Scientific (FY2025 10-K, Item 1): procurement of long-lead-time electrical and mechanical equipment is among the most significant factors affecting delivery timelines for large-scale AI infrastructure; high-voltage transformers, switchgear, generators and advanced cooling can require lead times of 12 to 18 months or longer. The filing says 'high-voltage transformers', not 'large power transformer' (same mapping as the IREN edge).",
       "subject_id": "e1"
+    },
+    {
+      "confidence": 0.6,
+      "demand_proof_level": "guided",
+      "disproof_condition": "條件：Core Scientific 下一份 10-K／10-Q 不再把 switchgear 列為長交期設備、交期改寫成明顯縮短，或寫明它說的 switchgear 是高壓（變電所）等級。核查頻率：每季（Core Scientific 10-Q／10-K）。觸發後 48 小時：本包新加的邊降 confidence，重讀 tech:distribution_switchgear 的需求側與層讀圖。",
+      "id": "corz_10k_fy2025_lpt_lead_times_20260302_cl2",
+      "source_ids": [
+        "corz_10k_fy2025_lpt_lead_times_20260302_s1"
+      ],
+      "statement": "Buyer-side (an AI data-center operator's own 10-K, FY2025): Core Scientific says procurement of long-lead-time electrical equipment is among the most significant factors affecting delivery timelines for large-scale AI infrastructure, naming high-voltage transformers, switchgear, generators and advanced cooling at lead times of 12 to 18 months or longer. Mapping the buyer's generic 'switchgear' (no voltage class stated) to tech:distribution_switchgear (480 V-38 kV) is a modeling judgment: the same filing lists high-voltage transformers separately, so 'switchgear' most likely means the site's medium/low-voltage distribution switchgear; Fermi's 10-K, which explicitly says 'high-voltage switchgear', is deliberately not mapped to this node. Lead times are dated context, not attributes (L4).",
+      "subject_id": "e2"
     }
   ],
   "edges": [
@@ -18,6 +29,17 @@
       "confidence": 0.7,
       "dst_id": "tech:large_power_transformer",
       "id": "e1",
+      "relation": "depends_on",
+      "source_ids": [
+        "corz_10k_fy2025_lpt_lead_times_20260302_s1"
+      ],
+      "src_id": "co:core_scientific"
+    },
+    {
+      "attributes": {},
+      "confidence": 0.6,
+      "dst_id": "tech:distribution_switchgear",
+      "id": "e2",
       "relation": "depends_on",
       "source_ids": [
         "corz_10k_fy2025_lpt_lead_times_20260302_s1"
@@ -62,6 +84,26 @@
         "corz_10k_fy2025_lpt_lead_times_20260302_s1"
       ],
       "type": "TechNode"
+    },
+    {
+      "abstraction_level": "module_subsystem",
+      "aliases": [
+        "distribution switchgear",
+        "arc-resistant distribution switchgear",
+        "medium-voltage switchgear",
+        "MV switchgear",
+        "中壓開關設備",
+        "配電開關設備"
+      ],
+      "attributes": {},
+      "confidence": 0.85,
+      "id": "tech:distribution_switchgear",
+      "name": "Distribution switchgear and control gear (480 V to 38 kV)",
+      "role": null,
+      "source_ids": [
+        "corz_10k_fy2025_lpt_lead_times_20260302_s1"
+      ],
+      "type": "TechNode"
     }
   ],
   "schema_version": "0.1",
@@ -75,6 +117,7 @@
     "retrieved_at": "2026-10-18",
     "source_type": "filing",
     "storage_permission": "repo_excerpt",
+    "supersedes_extraction_sha256": "4d2469c565dce43b617583c4166846a1cb8240949a6bf55bebc0cd4ec9e251ac",
     "title": "Core Scientific FY2025 10-K（Item 1）：高壓變壓器、開關設備、發電機、先進冷卻的交期 12 到 18 個月以上，是 AI 資料中心交付時程最重要的因素之一",
     "url": "https://www.sec.gov/Archives/edgar/data/1839341/000162828026013305/core-20251231.htm"
   },

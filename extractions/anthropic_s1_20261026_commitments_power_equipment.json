@@ -26,6 +26,19 @@
       ],
       "statement": "Anthropic S-1 (2026-10-26) risk factors, the buyer's own filing: data center electrical, generation and transmission equipment — some made by only a few manufacturers — must be ordered years in advance with substantial pre-delivery payments; high-voltage transformers, switchgear, turbines, generators, substations and transmission components have faced extended delivery times, price increases and allocation constraints as data center demand grew; Anthropic may buy long-lead generation and electrical equipment above market prices to unlock capacity sooner. Customer-side corroboration that this equipment layer is supply-constrained; no supplier is named.",
       "subject_id": "e2"
+    },
+    {
+      "confidence": 0.65,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "條件：Anthropic 後續申報（S-1 修正、10-K／10-Q）把 switchgear 從交期延長、漲價、配額的設備清單拿掉，或寫明它說的 switchgear 是高壓（變電所）等級。核查頻率：每季（Anthropic 申報）。觸發後 48 小時：本包新加的兩條邊降 confidence，重讀 tech:distribution_switchgear 的需求側與層讀圖。",
+      "id": "anthropic_s1_20261026_commitments_power_equipment_cl3",
+      "source_ids": [
+        "anthropic_s1_20261026_commitments_power_equipment_s5",
+        "anthropic_s1_20261026_commitments_power_equipment_s6",
+        "anthropic_s1_20261026_commitments_power_equipment_s7"
+      ],
+      "statement": "Buyer-side (an AI lab's own S-1, 2026-10-26): Anthropic says data centers require electrical equipment some of which is made by only a few manufacturers and must be ordered years in advance, and that switchgear, among other equipment, has been subject to extended delivery timelines, price increases and allocation constraints as demand from data center operators has grown; it may buy long-lead electrical equipment above prevailing market prices to unlock capacity sooner. Mapping the buyer's generic 'switchgear' (no voltage class stated) to tech:distribution_switchgear (480 V-38 kV) is a modeling judgment: the same filing lists high-voltage transformers, substations and transmission components separately, so 'switchgear' most likely means the site's medium/low-voltage distribution switchgear; Fermi's 10-K, which explicitly says 'high-voltage switchgear', is deliberately not mapped to this node. Lead times are dated context, not attributes (L4).",
+      "subject_id": "e3"
     }
   ],
   "edges": [
@@ -55,6 +68,29 @@
         "anthropic_s1_20261026_commitments_power_equipment_s7"
       ],
       "src_id": "co:anthropic"
+    },
+    {
+      "attributes": {},
+      "confidence": 0.65,
+      "dst_id": "tech:distribution_switchgear",
+      "id": "e3",
+      "relation": "depends_on",
+      "source_ids": [
+        "anthropic_s1_20261026_commitments_power_equipment_s5",
+        "anthropic_s1_20261026_commitments_power_equipment_s6"
+      ],
+      "src_id": "co:anthropic"
+    },
+    {
+      "attributes": {},
+      "confidence": 0.6,
+      "dst_id": "tech:distribution_switchgear",
+      "id": "e4",
+      "relation": "enables",
+      "source_ids": [
+        "anthropic_s1_20261026_commitments_power_equipment_s6"
+      ],
+      "src_id": "tech:ai_compute_buildout"
     }
   ],
   "nodes": [
@@ -131,6 +167,27 @@
         "anthropic_s1_20261026_commitments_power_equipment_s7"
       ],
       "type": "TechNode"
+    },
+    {
+      "abstraction_level": "module_subsystem",
+      "aliases": [
+        "distribution switchgear",
+        "arc-resistant distribution switchgear",
+        "medium-voltage switchgear",
+        "MV switchgear",
+        "中壓開關設備",
+        "配電開關設備"
+      ],
+      "attributes": {},
+      "confidence": 0.85,
+      "id": "tech:distribution_switchgear",
+      "name": "Distribution switchgear and control gear (480 V to 38 kV)",
+      "role": null,
+      "source_ids": [
+        "anthropic_s1_20261026_commitments_power_equipment_s5",
+        "anthropic_s1_20261026_commitments_power_equipment_s6"
+      ],
+      "type": "TechNode"
     }
   ],
   "schema_version": "0.1",
@@ -144,6 +201,7 @@
     "retrieved_at": "2026-10-27",
     "source_type": "filing",
     "storage_permission": "repo_excerpt",
+    "supersedes_extraction_sha256": "9f4984237f982e6e354ee2b80ac71a98fed7583bb62b779b8ce94748d4469431",
     "title": "Anthropic, PBC Form S-1（2026-10-26）：截至 2026-06-30 固定或最低保證的算力與基礎設施承諾約 2,656 億美元（一至二十年）；資料中心的電力設備（高壓變壓器、開關櫃、渦輪、發電機、變電站）交期拉長、漲價、配額，要提前數年下單並預付",
     "url": "https://www.sec.gov/Archives/edgar/data/2130357/000162828026067168/anthropicpbc-sx1.htm"
   },

@@ -12,6 +12,19 @@
       ],
       "statement": "Nscale Limited (Form S-1, 2026-09-18, risk factors p.31): suppliers in China are significant sources of the large power transformers, switchgear, battery cells and rare earth permanent magnets used at its sites; reduced availability, higher cost or regulatory restrictions on equipment of Chinese origin could delay the energization of its sites, and qualified suppliers outside China for certain of this equipment are limited in number and quote longer lead times (the filing does not say which equipment); the electrical and mechanical equipment for its sites is ordered on lead times of 18 to 24 months or longer (not an LPT-specific figure). No supplier is named.",
       "subject_id": "e1"
+    },
+    {
+      "confidence": 0.6,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "條件：Nscale 後續申報不再把中國列為 switchgear 的重要來源、不再寫中國以外合格供應商有限，或寫明它說的 switchgear 是高壓（變電所）等級。核查頻率：每季（Nscale 申報）。觸發後 48 小時：本包新加的邊降 confidence，重讀 tech:distribution_switchgear 的需求側與層讀圖。",
+      "id": "nscale_s1_20260918_china_lpt_lead_times_cl2",
+      "source_ids": [
+        "nscale_s1_20260918_china_lpt_lead_times_s1",
+        "nscale_s1_20260918_china_lpt_lead_times_s2",
+        "nscale_s1_20260918_china_lpt_lead_times_s3"
+      ],
+      "statement": "Buyer-side (an AI cloud operator's own S-1, 2026-09-18): Nscale says suppliers in China are significant sources of the large power transformers and switchgear used in the power systems at its sites, that qualified suppliers outside China for certain of this equipment are limited in number and quote longer lead times, and that its electrical and mechanical equipment is ordered on lead times of 18 to 24 months or longer. Mapping the buyer's generic 'switchgear' (no voltage class stated) to tech:distribution_switchgear (480 V-38 kV) is a modeling judgment: the same filing lists high-voltage transformers separately, so 'switchgear' most likely means the site's medium/low-voltage distribution switchgear; Fermi's 10-K, which explicitly says 'high-voltage switchgear', is deliberately not mapped to this node. Lead times are dated context, not attributes (L4).",
+      "subject_id": "e2"
     }
   ],
   "edges": [
@@ -23,6 +36,19 @@
       "relation": "depends_on",
       "source_ids": [
         "nscale_s1_20260918_china_lpt_lead_times_s1"
+      ],
+      "src_id": "co:nscale"
+    },
+    {
+      "attributes": {},
+      "confidence": 0.6,
+      "dst_id": "tech:distribution_switchgear",
+      "id": "e2",
+      "relation": "depends_on",
+      "source_ids": [
+        "nscale_s1_20260918_china_lpt_lead_times_s1",
+        "nscale_s1_20260918_china_lpt_lead_times_s2",
+        "nscale_s1_20260918_china_lpt_lead_times_s3"
       ],
       "src_id": "co:nscale"
     }
@@ -67,6 +93,28 @@
         "nscale_s1_20260918_china_lpt_lead_times_s3"
       ],
       "type": "TechNode"
+    },
+    {
+      "abstraction_level": "module_subsystem",
+      "aliases": [
+        "distribution switchgear",
+        "arc-resistant distribution switchgear",
+        "medium-voltage switchgear",
+        "MV switchgear",
+        "中壓開關設備",
+        "配電開關設備"
+      ],
+      "attributes": {},
+      "confidence": 0.85,
+      "id": "tech:distribution_switchgear",
+      "name": "Distribution switchgear and control gear (480 V to 38 kV)",
+      "role": null,
+      "source_ids": [
+        "nscale_s1_20260918_china_lpt_lead_times_s1",
+        "nscale_s1_20260918_china_lpt_lead_times_s2",
+        "nscale_s1_20260918_china_lpt_lead_times_s3"
+      ],
+      "type": "TechNode"
     }
   ],
   "schema_version": "0.1",
@@ -80,6 +128,7 @@
     "retrieved_at": "2026-10-20",
     "source_type": "filing",
     "storage_permission": "repo_excerpt",
+    "supersedes_extraction_sha256": "ade89bfb7d09f1a0fc68d6729b6d08ac814d9ee88f1e61761c47cf50244b0aca",
     "title": "Nscale Limited Form S-1（2026-09-18）Risk Factors p.31：站點的大型電力變壓器、開關設備、電池芯、稀土磁鐵有顯著部分來自中國供應商；中國以外合格供應商家數有限、報價交期更長；電機與機械設備訂購交期 18–24 個月以上",
     "url": "https://www.sec.gov/Archives/edgar/data/2110365/000119312526395475/ck0002110365-20260918.htm"
   },
