@@ -2151,3 +2151,32 @@ pq1 停放 24＋圖洞 4／程式 4 處（`engine_b/leads.py` 兩處修、`engin
 skill 4 檔／AGENTS 1 句／ARCHITECTURE 1 段／ROADMAP 1 行／failure log 新列 3（#190、#191、#192）／cases.md 2 行（事實抽樣①、1802.TW 做深的 Q3W 裁決）。
 
 ---
+
+## 六十五、2026-12-04 下午：使用者「1017 1018 1019 go」＋「開發ok」＋「A try」＋問「有做深的需要再app上列到前面？ 然後是不是也要標有沒有過時？」（中途壓縮一次）
+
+**做了什麼**：
+- [1017] 中材科技（低介電布、IC 載板布兩層供給側）、[1018] Forgent（配電開關設備層）照包入圖 → 發布（`fc8cb104`、`ddc32da4`）→ complete-ra 結案；
+  入圖包抽查本批抽中 0。[1019] POWL 會計師意見寫入 Engine C（going_concern_opinion＝no_substantial_doubt，`mo_56b2eaa92ef412847180eda72f9e553d`）。
+- #190（「開發ok」）：照 #104 先預告三版，取最乾淨的一版試做到物化；連鎖讓讀圖與候選板大動，整個還原，數字與兩條路補進 failure log #190。
+- A 試跑：AGENTS「Daily 拆三層」研究那一格改句、research-drain 新段「排程喚醒」、ROADMAP 新列；本 session 排了每日 07:53 叫醒與
+  12-11 08:47 回顧提醒（只活在這個 session、7 天到期）。
+- APP 一問：查了個股清單與故事頁帳，給推薦、登 ROADMAP 等點頭。
+
+**發現**（連到哪個目標｜落在哪）：
+- **POWL 錨名錯的根因是三條方向寫反的 `enables` 邊，不只白名單缺一格**（`tech:ai_switch／dram_technology／xpu enables tech:ai_compute_buildout`，
+  各 1 份文件）——直接加進白名單會照字母序拉走 181 列｜故事頁與讀圖的事實（A3）｜failure log #190
+- **錨名更正讓 34 份讀圖 stale、可開 47→24**：讀圖把需求錨鏈當比對依據，`anchor` 的說明是「可達性變了」，比的卻是整條鏈（L12）｜
+  可開那道門的「讀過」怎麼算（INV-5）｜failure log #190
+- **[1017][1018] 入圖讓 3 份讀圖 stale**（低介電布 `sr_3ac9c21d8aa96ffd`、IC 載板布 `sr_ad8a8636c637ad63` 多了中材；配電開關設備
+  `sr_7350950cfde97be0` 多了 Forgent），1802.TW、1815.TWO、3110.T、POWL 前提失效｜讀圖跟著圖走｜只記：stale 本身就是佇列
+  （`webapp materialize --structure-readings` 的「該重讀 3」，心跳常駐），不另立工單
+- **個股清單上看不出哪幾檔有故事頁**（現行 6 家、清單 229 檔）；`story-page gaps` 只判三種對不上，新一手、醒來的等待、過了的對帳日都不在裡面｜
+  故事頁是個股的消費單位｜ROADMAP「APP：故事頁書架＋寫之後發生了什麼」
+- **CronCreate 的排程只活在這個 session**：關掉就沒、REPL 忙時不觸發、7 天自動到期，實際觸發是排程器加了固定位移後的 07:53（不是寫的 07:23）｜
+  研究不必等使用者開 drain｜ROADMAP「排程叫醒 research-drain」
+
+**本段候選狀態移動 0（敘事宣告的狀態沒變；候選板上 4 檔因入圖後讀圖 stale 由可開移到前提失效，見上）／鑄號 0。**
+入圖 2（圖 +2 節點、+3 邊、+4 主張）／Engine C 觀測 1／程式 0（#190 試做已還原，patch 在私有區）／AGENTS 1 句／skill 1 檔／ROADMAP 新列 2／
+failure log 補記 1（#190）／排程 2（只活在本 session）。
+
+---
