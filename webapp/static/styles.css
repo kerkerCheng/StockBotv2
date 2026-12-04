@@ -132,6 +132,16 @@ main { padding: 16px; max-width: 940px; margin: 0 auto; }
 .cal-row-body a { color: var(--text); text-decoration: none; font-weight: 600; }
 .cal-row-body a:hover { color: var(--accent); }
 .cal-text { color: var(--muted); }
+/* 故事頁書架（2026-12-04）：照寫的日期新到舊——閱讀順序不是推薦，不上色、不比；「寫之後」的字由後端給。 */
+.story-shelf { margin-bottom: 8px; }
+.story-shelf .group-head { margin-top: 4px; }
+.shelf-row { padding: 5px 0; border-top: 1px solid var(--border); line-height: 1.5; overflow-wrap: anywhere; }
+.shelf-row a { color: var(--text); text-decoration: none; font-weight: 600; }
+.shelf-row a:hover { color: var(--accent); }
+.shelf-meta { font-size: 12px; color: var(--dim); }
+.shelf-lines { margin: 2px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
+.shelf-lines li { margin: 1px 0; }
+.shelf-row.quiet .shelf-lines { list-style: none; padding-left: 0; color: var(--dim); }
 /* 賭注句（一句四格）：個股頁首屏那一塊與「依層」頁每一層底下各檔。 */
 .bet-row { color: var(--text); font-size: 13px; line-height: 1.55; }
 .bet-list { display: grid; gap: 8px; margin: 8px 0 16px; }

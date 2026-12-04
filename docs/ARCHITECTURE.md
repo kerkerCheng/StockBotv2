@@ -1154,8 +1154,21 @@ plan：[`docs/plans/2026-11-26-001-feat-phase8-story-page-app-plan.md`](plans/20
 **三道清洗，同一份白名單**：寫入時 `check`（E1–E6 拒收：白名單外的標籤屬性網址、節序、`#system` 有內容、私有網址與本機路徑、宣告與跨帳核對、
 冷讀紀錄；W 類照印、記在那一列）→ 物化再檢查一次（E1–E4；不過＝`story_page.absence`）→ 前端 `DOMParser` 照 `.meta.json` 重建節點
 （HTML 用 `createElement`、SVG 用 `createElementNS`，白名單外的丟掉並在主控台記一筆；不用 `innerHTML`）。安全標頭（CSP）不放寬。
-物化讀現行頁 → 個股物化檔多一格 `story_page`（`page_id`、`brief_id`、`current_brief_id`、`stale`、`html`、`waits[]` 帶 registry 狀態、`gaps[]`…）；
-沒有故事頁＝`null`。
+物化讀現行頁 → 個股物化檔多一格 `story_page`（`page_id`、`brief_id`、`current_brief_id`、`stale`、`html`、`waits[]` 帶 registry 狀態、`gaps[]`、
+`rides`、`since`…）；沒有故事頁＝`null`。
+
+**故事頁書架**（2026-12-04 使用者「有做深的需要再app上列到前面？ 然後是不是也要標有沒有過時？」→「APP 照做」；物化端 `webapp/story_shelf.py`、
+API 照抄與排序 `webapp.api._story_shelf`、前端 `renderStoryShelf`）：首頁大盤那一行下面一格，只列有故事頁的檔，照寫於、現行版新到舊——
+**閱讀順序不是推薦**，下面的候選清單照字母、組序不動。每檔一列：名字｜代號｜候選狀態｜寫於（現行版是另一天才印）＋「寫之後」幾行：
+
+- **寫之後**＝在現行版收進帳之後、指得回帳上編號的事（`story_page.since.items`；對版也算基準——對版就是讀過新敘事、頁還站得住）：
+  敘事換版（現行敘事 id）、新一手入庫（`library/raw` 檔名對名冊，#138 那一套；入庫時刻＝檔案修改時間與 git 第一次加入**取早的**——
+  研究 session 先存檔、寫頁、最後才 commit）、這家公司的等待判碰到（`judgment`）或醒來還沒判（`fired`）、對帳日過了（候選列的 `check_past`：
+  何時格的日子、名冊檢核點、反證與加碼條件的到期——與 `check_calendar` 同一份輸入、今天以前的那幾天，只呈現）。
+- **現在的狀態**兩行、照抄：押的那一層讀圖要重讀（讀圖面板 `needs_reread`，只看故事宣告的 `rides`）、敘事該重寫 N（卡片 `rewrite`）。
+- 不用天數判過時（天數會恆亮，L14-4）；讀不到的來源印「沒比到：…」、不壓成沒有（L16）；全空印「寫之後沒有新東西」。
+  候選狀態「寫之後變了」印不出來：帳沒記寫的時候是哪個狀態——印現在的狀態，不冒充變化。
+- overview 的 `story` 是呈現用：不進新鮮度身分；讀不到的故事頁（`{absence}`）不上書架，個股頁那一塊照樣說讀不到。
 
 **對帳三種**（封閉字彙 `STORY_PAGE_GAP_KINDS`；判定只有 `gaps_now` 一份，`story-page gaps`、待做清單 ⑤「故事頁該對版」（`todo.story_page`）、
 物化的 `story_page.gaps` 照用）：`stale`（現行頁的 `brief_id` ≠ 現行敘事 → 頁上講的沒變就 `rebind`，變了小修再 `add`）／

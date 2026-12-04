@@ -295,7 +295,7 @@ def _bet_fields(row: Mapping[str, Any], *, records: Sequence[InvestorBrief], tod
     if brief is None or brief.record_version != RECORD_VERSION_V2:
         return {"bet_line": bet_line(bet=None, has_narrative=False, earlier_bet=False, owed=owed, rides=(),
                                      pointers=(), calendar=()),
-                "check_calendar": []}
+                "check_calendar": [], "check_past": []}
     when = brief.slot("when")
     days = reckoning_days(when.text if when is not None else "",
                           written_on=when_text_since(records, brief).astimezone(ew._local_timezone()).date())
@@ -305,6 +305,11 @@ def _bet_fields(row: Mapping[str, Any], *, records: Sequence[InvestorBrief], tod
     pointers = disproof_pointers(brief, watches)
     calendar = check_calendar(today=today, when_days=days, registry_days=calendar_checkpoints or (),
                               disproof=pointers, confirm=row.get("confirm") or ())
+    # 已經過了的那幾天（同一份輸入、今天以前）：APP 故事頁書架「寫之後對帳日過了」挑寫之後的那幾個（`webapp.story_shelf`）。
+    # 只呈現，不進任何狀態判斷——過了的對帳日要不要重寫敘事，由「敘事該重寫」那一條自己的規則判。
+    passed = [r for r in check_calendar(today=date.min, when_days=days, registry_days=calendar_checkpoints or (),
+                                        disproof=pointers, confirm=row.get("confirm") or ())
+              if r["date"] < today.isoformat()]
     known = stories or {}
     bet = (known.get(brief.brief_id) or {}).get("bet")
     earlier = any(isinstance((known.get(r.brief_id) or {}).get("bet"), Mapping)
@@ -316,7 +321,7 @@ def _bet_fields(row: Mapping[str, Any], *, records: Sequence[InvestorBrief], tod
               "unit_label": r.get("unit_label")} for r in row.get("rides") or ()]
     return {"bet_line": bet_line(bet=bet if isinstance(bet, Mapping) else None, has_narrative=True, earlier_bet=earlier,
                                  owed=owed, rides=rides, pointers=pointers, calendar=calendar),
-            "check_calendar": calendar}
+            "check_calendar": calendar, "check_past": passed}
 
 
 def _derive_row(ticker: str, company_id: str | None, *, records: Sequence[InvestorBrief], today: date,

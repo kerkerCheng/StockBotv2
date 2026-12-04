@@ -198,6 +198,31 @@ def _calendar(items: Sequence[Mapping[str, Any]], *, today: Any, order: Mapping[
                     "日子、名冊的檢核點、反證與加碼條件的到期——到期是到時候重問，不是哪一份文件出來。"}
 
 
+SHELF_NOTE = ("有故事頁的檔，照寫的日期新到舊——閱讀順序，**不是推薦**；下面的候選清單照字母、組序不動。"
+              "「寫之後」只列指得回帳上編號的事，不用天數判過時。")
+NOTHING_SINCE = "寫之後沒有新東西"
+
+
+def _story_shelf(items: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """故事頁書架（2026-12-04 使用者「APP 照做」）：只收 overview 帶 `story` 的檔（materialize 端 `webapp.story_shelf.shelf_entry`
+    組好每一列的字），照寫於、現行版新到舊；同一天照 ticker（索引，不是名次）。**純選取與排序**——「寫之後」一個字都不在這裡算。
+    讀不到的來源照實印「沒比到」，不壓成「沒有新東西」（L16）。"""
+    entries: list[dict[str, Any]] = []
+    for row in items:
+        story = row.get("story")
+        if not isinstance(story, Mapping):
+            continue
+        lines = [str(line) for line in story.get("lines") or ()]
+        absent = [f"沒比到：{a}" for a in story.get("absent") or ()]
+        entries.append({"ticker": row.get("ticker"), "name": _card_name(row),
+                        "state": (row.get("candidate") or {}).get("label"),
+                        "written_on": story.get("written_on"), "version_on": story.get("version_on"),
+                        "lines": (lines + absent) or [NOTHING_SINCE], "quiet": not lines and not absent})
+    entries.sort(key=lambda e: str(e.get("ticker") or ""))
+    entries.sort(key=lambda e: (str(e.get("written_on") or ""), str(e.get("version_on") or "")), reverse=True)
+    return {"entries": entries, "count": len(entries), "note": SHELF_NOTE}
+
+
 def _by_layer(items: Sequence[Mapping[str, Any]], *, order: Mapping[str, int],
               labels: Mapping[str, str]) -> dict[str, Any]:
     """「依層」：攤開的那幾組照押的層分（一檔押兩層就兩層都出現）；層照節點 id 的字母序（索引不是名次）。
@@ -332,6 +357,9 @@ async def stocks(request: Request) -> Response:
                                              default=None),
                     "warning": held_warning if g["key"] == "held" else None} for g in groups],
         "benchmarks": _benchmarks(request),
+        # 故事頁書架（2026-12-04 使用者「APP 照做」）：只列有故事頁的檔、照寫的日期新到舊——閱讀順序不是推薦；
+        # 每一列的字 materialize 端組好（`webapp.story_shelf`），這裡只照抄與排序。
+        "story_shelf": _story_shelf(items),
         "calendar": _calendar(items, today=date.today(), order=order),
         "by_layer": _by_layer(items, order=order, labels=labels),
         # 常駐計數器（L14：真正的防呆是會自己出現的計數器，不是要人讀的段落）。

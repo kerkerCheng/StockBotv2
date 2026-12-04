@@ -402,6 +402,12 @@ def materialize_view(analyst_view_dict: Mapping[str, Any], *,
             "note": "artifact 是 derived cache，不是 authority——刪掉重跑就會回來（L10）",
         },
     }
+    # 故事頁書架那一列（2026-12-04 使用者「APP 照做」；`webapp.story_shelf`）：後端組好字、API 只照抄與排序。
+    # 有故事頁才有這個鍵；讀不到的故事頁（`{absence}`）不上書架——個股頁那一塊照樣說讀不到。呈現用，不進新鮮度身分。
+    if story_page is not None and not story_page.get("absence"):
+        from webapp.story_shelf import shelf_entry
+
+        payload["overview"]["story"] = shelf_entry(story_page, view, payload["overview"].get("card"))
     payload["freshness_identity"] = freshness_identity(
         ticker=payload["ticker"], as_of=payload["as_of"],
         point_in_time_mode=str(payload["point_in_time_mode"]),
@@ -766,10 +772,54 @@ def _story_pages_loaded() -> dict[str, Any]:
         from alpha.providers.story_pages import current_pages
 
         pages, errors = current_pages()
-        return {"pages": pages, "bad_lines": len(errors)}
     except Exception as exc:  # noqa: BLE001 — 讀不到只讓故事那一塊說讀不到
         return {"absence": {"kind": "upstream_unavailable",
                             "reason": f"故事頁的帳沒讀到（{type(exc).__name__}: {str(exc)[:120]}）"}}
+    # 書架「寫之後新一手入庫」（webapp.story_shelf）：沒有故事頁就不必讀
+    return {"pages": pages, "bad_lines": len(errors), "raw": _raw_excerpts_by_company() if pages else None}
+
+
+def _raw_excerpts_by_company(root: Path | None = None) -> dict[str, Any]:
+    """`library/raw` 的原文節錄 → 公司與入庫時刻（故事頁書架「寫之後新一手入庫」用；多檔載一次）。
+
+    公司：檔名對名冊（failure log #138 那一套：`engine_b.event_watch.raw_name_keys`／`raw_entities`，只收名冊寫明的寫法、不猜）。
+    入庫時刻：檔案修改時間與 git 第一次加入（`git log --diff-filter=A`）**取早的那一個**——研究 session 先存檔、寫頁、最後才
+    commit（2026-12-04 實測 1802.TW：存檔 08:42、頁 09:58、commit 12:40；只看 commit 會把寫頁時手上就有的節錄報成寫之後）；
+    新 clone 或後來改過的檔，修改時間晚於 commit，取早的就落回 commit。還沒 commit 的只有修改時間。
+    `.meta.json` 是節錄的附檔，不算一份。讀不到＝`{"absence": …}`（書架那一格寫「沒比到」，不是 0）。"""
+    import subprocess
+
+    base = root or Path(__file__).resolve().parents[1]
+    try:
+        from engine_b.event_watch import raw_entities, raw_name_keys
+        from identity.registry import get_registry
+
+        # 唯讀、不連網；照 daily 保險檢查的寫法帶 core.fsmonitor=false（`crons.daily_task.GIT_SAFE`：那個設定會讓 git 執行外部程式）
+        log = subprocess.run(["git", "-c", "core.fsmonitor=false", "--no-pager", "log", "--diff-filter=A", "--name-only",
+                              "--format=@@%cI", "--", "library/raw"],
+                             cwd=base, capture_output=True, text=True, encoding="utf-8", timeout=120, check=True).stdout
+        added: dict[str, str] = {}
+        stamp = None
+        for line in log.splitlines():
+            if line.startswith("@@"):
+                stamp = line[2:].strip()
+            elif line.strip().startswith("library/raw/") and stamp:
+                added[Path(line.strip()).name] = stamp
+        keys = raw_name_keys(get_registry())
+        by_company: dict[str, list[dict[str, str]]] = {}
+        for path in sorted((base / "library" / "raw").iterdir()):
+            if not path.is_file() or path.name.endswith(".meta.json"):
+                continue
+            moments = [datetime.fromtimestamp(path.stat().st_mtime, timezone.utc)]
+            if added.get(path.name):
+                moments.append(datetime.fromisoformat(added[path.name]))
+            at = min(moments).isoformat()
+            for company_id in raw_entities(path.name, keys):
+                by_company.setdefault(company_id, []).append({"name": path.name, "added_at": at})
+        return {"by_company": by_company}
+    except Exception as exc:  # noqa: BLE001 — 讀不到只讓書架那一格說沒比到
+        return {"absence": {"kind": "upstream_unavailable",
+                            "reason": f"原文節錄的入庫時刻沒讀到（{type(exc).__name__}: {str(exc)[:120]}）"}}
 
 
 def _page_story(ticker: str, company_id: str | None, loaded: Mapping[str, Any],
@@ -809,12 +859,21 @@ def _page_story(ticker: str, company_id: str | None, loaded: Mapping[str, Any],
         watches = {str(w.get("watch_id")): w for w in event_ctx.get("watches") or () if isinstance(w, Mapping)}
     decl = record.get("declaration") or {}
     current_id = str(brief.brief_id) if brief is not None else None
+    current_on = brief.created_on.isoformat() if brief is not None else None
+    stale = brief_note is None and sp.page_status(record, current_id) != "current"
+    from webapp.story_shelf import story_since
+
+    since = story_since(record, company_id=company_id, stale=stale, current_brief_id=current_id,
+                        current_brief_on=current_on,
+                        watches=list(event_ctx.get("watches") or ()) if event_ctx is not None else None,
+                        raw=loaded.get("raw"))
     return {
         "page_id": record["page_id"], "kind": record["kind"], "created_at": record["created_at"],
         "brief_id": record["brief_id"], "current_brief_id": current_id,
-        "current_brief_on": brief.created_on.isoformat() if brief is not None else None,
+        "current_brief_on": current_on,
         "brief_note": brief_note,
-        "stale": brief_note is None and sp.page_status(record, current_id) != "current",
+        "stale": stale,
+        "rides": [str(node) for node in decl.get("rides") or ()], "since": since,
         "written_on": decl.get("written_on"), "checklist_version": decl.get("checklist_version"),
         "prices_seen": list(decl.get("prices_seen") or ()), "price_as_of": decl.get("price_as_of"),
         "visible_chars": record.get("visible_chars"), "html": html,

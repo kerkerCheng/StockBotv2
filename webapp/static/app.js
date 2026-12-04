@@ -372,6 +372,36 @@ function calendarRow(d, stock, item) {
   return row;
 }
 
+/* 故事頁書架（2026-12-04 使用者：「有做深的需要再app上列到前面？ 然後是不是也要標有沒有過時？」→「APP 照做」）：
+   只列有故事頁的檔，照寫的日期新到舊——**閱讀順序，不是推薦**（下面的候選清單照字母、組序不動）。順序與每一列的字都由
+   後端給（`webapp.story_shelf`），前端照印：「寫之後」只列指得回帳上編號的事，不用天數判過時；沒比到的照實寫。 */
+function renderStoryShelf(shelf) {
+  if (!shelf || !(shelf.entries || []).length) return null;
+  const box = el('section', 'story-shelf');
+  box.appendChild(el('h2', 'group-head', `故事頁（${shelf.count}）`));
+  shelf.entries.forEach((e) => {
+    const row = el('div', 'shelf-row' + (e.quiet ? ' quiet' : ''));
+    const head = el('div', 'shelf-head');
+    const a = el('a', null, e.name || e.ticker);
+    a.href = '#/' + encodeURIComponent(e.ticker);
+    head.appendChild(a);
+    const meta = [e.ticker];
+    if (e.state) meta.push(e.state);
+    if (e.written_on) {
+      meta.push(`寫於 ${e.written_on}`
+        + (e.version_on && e.version_on !== e.written_on ? `（現行版 ${e.version_on}）` : ''));
+    }
+    head.appendChild(el('span', 'shelf-meta', '｜' + meta.join('｜')));
+    row.appendChild(head);
+    const list = el('ul', 'shelf-lines');
+    (e.lines || []).forEach((line) => list.appendChild(el('li', null, line)));
+    row.appendChild(list);
+    box.appendChild(row);
+  });
+  if (shelf.note) box.appendChild(mdParagraph(shelf.note));
+  return box;
+}
+
 function viewToggle(mode) {
   const bar = el('div', 'view-toggle');
   [['state', '依狀態', '#/'], ['layer', '依層', '#/by-layer']].forEach((item) => {
@@ -405,6 +435,8 @@ async function renderList(mode) {
   }
   const bench = renderBenchmarks(data.benchmarks);
   if (bench) app.appendChild(bench);
+  const storyShelf = renderStoryShelf(data.story_shelf);
+  if (storyShelf) app.appendChild(storyShelf);
   const cal = renderCalendar(data.calendar);
   if (cal) app.appendChild(cal);
   const byLayer = mode === 'layer' && data.by_layer;

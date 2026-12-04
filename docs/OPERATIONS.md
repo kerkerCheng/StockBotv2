@@ -364,6 +364,16 @@ Get-Content library\private\heartbeat\daily_task.log -Tail 30
 | **4 contract test** | `tests/test_webapp_home_cards.py`（折線挑點是同一個物件、漲跌只抄三題、沒有組就沒有數、介紹三種來源分開標、已持有不印敘事天數、ledger 只 append 且最新為準、六種拒收、一筆不過整批不寫、跟現行一樣不寫、壞行回報不丟、日曆時間序與兩週窗與已過、別年的重看日印全日期、依層攤開組並另數收合組）；`tests/test_webapp_request_path.py` 白名單加 `datetime`；變異 2／2 |
 | **5 端到端 smoke** | 見 ROADMAP 旁支開發項「APP 照使用者問題重組」①的驗收現值（真資料 190 頁重跑、headless Edge 渲染首頁與 `#/by-layer`） |
 
+### Sandbox impact review 結論（2026-12-04：APP 故事頁書架＋寫之後發生了什麼）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | daily ⑬ materialize（argv 不變）在有故事頁時每輪多一次**唯讀** `git -c core.fsmonitor=false --no-pager log --diff-filter=A --name-only --format=@@%cI -- library/raw`（`webapp.materialize._raw_excerpts_by_company`；本機、不連網、實測 0.35 秒、230 家 1,274 份；照 daily 保險檢查 `GIT_SAFE` 的寫法帶 fsmonitor 關閉），另讀 `library/raw` 的檔名與修改時間；git 讀不到（沒有 git、不是 repo）＝缺席，書架那一格印「沒比到」、不擋物化。候選列多 `check_past`（同一份輸入、今天以前的對帳日；只呈現、不進任何狀態判斷）；個股 artifact 的 `overview` 多 `story`、`story_page` 多 `rides`／`since`。request path：`/api/v1/stocks` 多 `story_shelf`（照抄與排序；api.py 的 import 不變）。不跑 LLM、不寫任何 authority、不碰圖、不寫 git |
+| **2 canonical skill／prompt／本檔** | 本節；`docs/ARCHITECTURE.md` §6.12「故事頁書架」；ROADMAP 已交付一行。不動任何 skill、prompt |
+| **3 最窄 rule** | daily argv 不變；不新增 step、allowlist、API 路由；APP 仍無寫入端點 |
+| **4 contract test** | `tests/test_webapp_story_shelf.py`（16 條：寫之後只列寫之後、判碰到住單數 `judgment`、判無關不算、研究結論判碰到不算「還沒判」、讀不到寫沒比到、只看押的層、對帳日只數寫之後、書架只在讀得到的故事頁上且不進新鮮度身分、API 照寫的日期排而清單順序不動、入庫時刻取早的、git 讀不到是缺席）；`tests/test_webapp_request_path.py` 照過；`tests/test_daily_task.py`、`tests/test_codex_daily_permissions.py` 照過；變異 5／5 |
+| **5 端到端 smoke** | 真資料：6 檔故事頁重物化、headless Edge 首頁印出書架 6 列、POWL 個股頁照常；COHR 以 11-27 第一版當基準重放印出敘事換版 `ib_1b0021da729e2bb9` 與新一手 2 份；1802.TW 那份「先存檔、寫頁、後 commit」的節錄不再誤報成寫之後 |
+
 ### Sandbox impact review 結論（2026-10-28：`claude -p` 固定 effort——failure log #107）
 
 | 步 | 結論 |
