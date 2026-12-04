@@ -483,6 +483,20 @@ def test_pending_admission_tickers_resolves_the_focus_through_the_research_actio
     assert provider.pending_admission_tickers(pool) == {"300757.SZ": 905}
 
 
+def test_pending_admission_tickers_skips_a_superseded_packet(monkeypatch) -> None:
+    """2026-12-05：[1025] 被 [1027] 取代（prepare --supersedes）、還沒 drop——⑤ 註記印「6656.T 等入圖 [1025]」，
+    指向 apply 會拒收的那一號。被取代的包不算等入圖，同一檔落到新版的編號。"""
+    from alpha.providers import closure as provider
+
+    actions = {"ra_old": {"payload": {"focus_company_id": "co:inspec"}, "superseded_by": {"action_id": "ra_new"}},
+               "ra_new": {"payload": {"focus_company_id": "co:inspec"}}}
+    monkeypatch.setattr("intake.actions.read_action", lambda ref_id: actions[ref_id])
+    monkeypatch.setattr(provider, "_research_ticker", lambda cid, registry=None: {"co:inspec": "6656.T"}.get(cid))
+    pool = {"items": [{"n": 1025, "type": "ra_admission", "ref_id": "ra_old"},
+                      {"n": 1027, "type": "ra_admission", "ref_id": "ra_new"}]}
+    assert provider.pending_admission_tickers(pool) == {"6656.T": 1027}
+
+
 # ---------------------------------------------------------------------------
 # 三、下一步貼：只由計數導出，而且會滅
 # ---------------------------------------------------------------------------

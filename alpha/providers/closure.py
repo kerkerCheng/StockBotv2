@@ -168,12 +168,16 @@ def first_narrative_awaiting_cohort(ticker: str) -> int | None:
 def pending_admission_tickers(pool: Any, registry: Any = None) -> dict[str, int]:
     """等入圖（failure log #51）：還沒結案的 `ra_admission` focus 的那一檔 → pq2 編號。閉環佇列與 ⑤「邊緣卻沒敘事」
     （`engine_b.todo_ledger`）讀這一份（L16；2026-11-04 300757.SZ：⑤ 照舊叫人寫一份要等入圖才寫得了的敘事）。
-    focus 讀 RA 紀錄的 `payload.focus_company_id` 再查名冊；讀不到那一號就不算（不猜）。"""
+    focus 讀 RA 紀錄的 `payload.focus_company_id` 再查名冊；讀不到那一號就不算（不猜）。
+    被 `prepare --supersedes` 取代的那一號也不算——apply 會拒收它（2026-12-05：[1025] 被 [1027] 取代，⑤ 註記照舊印 [1025]）。"""
     from intake.actions import read_action
 
     def _focus_ticker(ref_id: str) -> str | None:
         try:
-            return _research_ticker(str(read_action(ref_id)["payload"].get("focus_company_id") or ""), registry)
+            action = read_action(ref_id)
+            if (action.get("superseded_by") or {}).get("action_id"):
+                return None
+            return _research_ticker(str(action["payload"].get("focus_company_id") or ""), registry)
         except Exception:  # noqa: BLE001
             return None
 
