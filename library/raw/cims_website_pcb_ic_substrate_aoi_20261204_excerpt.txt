@@ -1,0 +1,20 @@
+Source URL: https://www.cims.com/
+
+Excerpt:
+[EXCERPT — 有限逐字引文] CIMS 官網首頁（https://www.cims.com/）：PCB 與 IC 載板的 AOI／AVI 檢測、量測；半導體封裝檢測；頁尾版權與備案號
+DATE: （頁面沒有日期；頁尾「版权所有 © 2024 CIMS」——published_at 留空，不用抓取日冒充）
+RETRIEVED: 2026-12-04（HTML 轉純文字、空白正規化成一個空格後照抄；UA 為通用的 research-reader/1.0，未帶個資）
+NOTE: 供應商自己的網站（行銷頁、自述；L8 弱）。CIMS 是 2005 年設立的 Camtek 蘇州製造子公司、2017 年 Camtek 把 PCB 事業賣給中國投資方後獨立——這段沿革來自以色列 Globes 2017 年的報導與 GIGAVIS 2023 上市說明書（library/raw/dart_420770_prospectus_20230509_competition_customers_excerpt.txt），不是這一頁寫的。
+
+【PCB】
+"CIMS AOI and AVI systems combined with 2D and 3D metrology tools are capable to scan lines of down to 4 µm and are widely used in all segments of PCB industry."
+【Solutions for PCB】
+"Solutions for Printed Circuit Boards (PCB) IC Substrates manufacturing"
+"CIMS offers series of AOI and AVI solutions for manufacturers producing wide variety PCB types and designs including IC Substrates. Our advanced automated inspection and metrology solutions are widely used by virtually every top PCB producer in the world and are renowned for their reliability and superior performance."
+"CIMS provides dedicated inspection solutions for all major segments of PCB market: IC Substrates, HDI PCB, Flex PCB as well as conventional MLB PCB. Our integrated 2D and 3D metrology options add another layer of powerful functionality by further enhancing capabilities and scope of CIMS systems."
+【About CIMS】
+"CIMS is a global leader in machine vision, imaging technologies smart factory and frontend software solutions that address the diverse inspection and metrology needs of PCB and Semiconductors industries."
+"In the PCB market , CIMS provides automated optical inspection solutions (AOI), automated final/visual inspection solutions (AVI/AFI), metrology and add-on inspection options, smart factory integration and data management software as well as cutting edge AI-based verification solutions, dedicated to enhancing production processes and yield in Printed Circuit Board (PCB), IC Substrates, High Density Interconnect PCB (HDI PCB) and Flex and Rigid-flex PCB (FPC)."
+"In the Semiconductors market , CIMS offers inspection solutions for wafer-level and panel-level packaging segments, particularly for fan-out and fan-in products, as well as various 2D and 3D metrology options for in-line quality control at various stages of packaging fabrication process."
+【頁尾】
+"版权所有 © 2024 CIMS | 使用条款 | 隐私政策 | 苏ICP备15048472号"

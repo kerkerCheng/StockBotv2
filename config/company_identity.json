@@ -2,6 +2,16 @@
   "version": 1,
   "companies": [
     {
+      "company_id": "co:advanced_substrate_technologies",
+      "research_ticker": null,
+      "display_name": "ADVANCED SUBSTRATE TECHNOLOGIES PTE.LTD.",
+      "_display_name_source": "Inspec 有価証券報告書第38期（EDINET S100YR8L，2026-07-17）主要な相手先別の販売実績「ADVANCED SUBSTRATE TECHNOLOGIES PTE.LTD.」；EDB 轉載新聞稿「AST is a joint venture between TOPPAN Holdings Inc. and Broadcom Inc.」（library/raw/edb_ast_singapore_fcbga_facility_20260929_excerpt.txt；同名比對）",
+      "_note": "TOPPAN Holdings 與 Broadcom 的新加坡合資 FC-BGA 載板廠（私有，L9 明確 null）；隨 Inspec 入圖包 staged（2026-12-04，drop 即回退；aoi_layer_inspec_onboard_2026_12_04_action.json）",
+      "name_aliases": [
+        "Advanced Substrate Technologies"
+      ]
+    },
+    {
       "company_id": "co:aehr_test_systems",
       "research_ticker": "AEHR",
       "market_currency": "USD",
@@ -222,6 +232,17 @@
       "execution_venue": "NASDAQ",
       "display_name": "Churchill Capital Corp XI",
       "_display_name_source": "SEC 10-Q 2026-08-13 封面 dei:EntityRegistrantName「Churchill Capital Corp XI」"
+    },
+    {
+      "company_id": "co:cims",
+      "research_ticker": null,
+      "display_name": "CIMS",
+      "_display_name_source": "官網頁尾「版权所有 © 2024 CIMS」（https://www.cims.com/，2026-12-04 讀）；GIGAVIS 2023 上市說明書「중국의 CIMS Suzhou」",
+      "_note": "蘇州的 PCB／IC 載板 AOI 設備商（原 Camtek 蘇州製造子公司，2017 年隨 Camtek PCB 事業出售後獨立——Globes 2017 報導，二手）；私有（L9 明確 null）；隨電測／AOI 層入圖包 staged（2026-12-04，drop 即回退；aoi_layer_cims_2026_12_04_action.json）",
+      "name_aliases": [
+        "CIMS",
+        "CIMS Suzhou"
+      ]
     },
     {
       "company_id": "co:cindus",
@@ -582,6 +603,21 @@
       "name_aliases": [
         "IMECAS",
         "IME of Chinese Academy of Sciences"
+      ]
+    },
+    {
+      "company_id": "co:inspec",
+      "research_ticker": "6656.T",
+      "market_currency": "JPY",
+      "execution_currency": "JPY",
+      "execution_venue": "TSE",
+      "display_name": "inspec Inc.",
+      "_display_name_source": "有価証券報告書第38期（EDINET S100YR8L，2026-07-17）表紙「【会社名】 インスペック株式会社」「【英訳名】 inspec Inc.」；決算短信 2026-06-12「コード番号 6656」「上場取引所 東」",
+      "_note": "隨電測／AOI 層入圖包 staged（2026-12-04，drop 即回退；aoi_layer_inspec_onboard_2026_12_04_action.json）：半導體封裝載板與精密 PCB 外觀檢測、配線修補（LX7000）；GIGAVIS 2023 上市說明書點名的日本對手",
+      "name_aliases": [
+        "Inspec",
+        "インスペック",
+        "インスペック株式会社"
       ]
     },
     {
