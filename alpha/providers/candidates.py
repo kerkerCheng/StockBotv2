@@ -112,7 +112,8 @@ def open_preconditions(brief: InvestorBrief, *, reading_rows: Mapping[tuple[str,
 # ---------------------------------------------------------------------------
 
 def bet_index(structure: Mapping[str, Any] | None, seats: Mapping[str, Sequence[str]], *,
-              node_names: Mapping[str, str] | None = None) -> dict[str, Any]:
+              node_names: Mapping[str, str] | None = None,
+              umbrella_of: Mapping[str, Sequence[str]] | None = None) -> dict[str, Any]:
     """首屏「是不是新賭注」的比對輸入——**一次**建好，候選板與個股頁共用（同一個 `candidate_context`）。
 
     - 需求錨：結構表的逐列錨（`query.bottleneck.structure_table` 的 `demand_anchor`／`anchor_basis`，**唯一來源**；
@@ -146,9 +147,25 @@ def bet_index(structure: Mapping[str, Any] | None, seats: Mapping[str, Sequence[
     from alpha.node_labels import node_labels_zh
 
     names.update({node: zh for node, zh in node_labels_zh().items() if node in names})
+    if umbrella_of is None:
+        umbrella_of = _umbrella_of_from_config()
     return {"anchors": anchors, "anchors_absence": absence,
             "anchors_as_of": None if absence else (structure or {}).get("generated_at"),
-            "layers": {str(co): list(nodes) for co, nodes in seats.items()}, "names": names}
+            "layers": {str(co): list(nodes) for co, nodes in seats.items()}, "names": names,
+            "umbrella_of": {str(a): list(us) for a, us in umbrella_of.items()}}
+
+
+def _umbrella_of_from_config() -> dict[str, list[str]]:
+    """具體錨 → 涵蓋它的總錨（#190）：總錨名單取 `config/sector_anchors.json`、涵蓋判準取 `config/demand_anchor_series.json`
+    的序列（`alpha.demand_anchor.umbrella_cover`）。讀不到＝不展開，退回逐錨比對（2026-12-04 之前的行為），不猜。"""
+    from alpha.demand_anchor import umbrella_cover
+    from alpha.providers.demand_anchor import load_config
+    from query.bottleneck import load_umbrella_anchors
+
+    try:
+        return umbrella_cover(load_umbrella_anchors(), load_config())
+    except Exception:  # noqa: BLE001 — 設定壞了只讓總錨不展開，比對照舊
+        return {}
 
 
 def shared_bet(company_id: str | None, ticker: str, *, held: Mapping[str, Any], bets: Mapping[str, Any] | None,
@@ -172,16 +189,30 @@ def shared_bet(company_id: str | None, ticker: str, *, held: Mapping[str, Any], 
     layers = bets.get("layers") or {}
     out["anchors_absence"] = dict(bets["anchors_absence"]) if bets.get("anchors_absence") else None
     out["anchors_as_of"] = bets.get("anchors_as_of")
+    umbrella_of = bets.get("umbrella_of") or {}
+    umbrellas = {u for us in umbrella_of.values() for u in us}
+
+    def _with_umbrellas(own: Mapping[str, str]) -> dict[str, str]:
+        # 具體錨也算押涵蓋它的總錨（#190）：POWL 掛總錨、SIVE 掛具體的光互連錨，仍是同一筆 AI 資本支出——比對不得因錨名更正而漏掉
+        out = dict(own)
+        for anchor, basis in own.items():
+            for u in umbrella_of.get(anchor, ()):
+                if out.get(u) != "row":
+                    out[u] = basis
+        return out
+
     me = str(company_id or "")
-    my_anchors = anchors.get(me) or {}
+    my_anchors = _with_umbrellas(anchors.get(me) or {})
     my_layers = set(layers.get(me) or ())
     rows: list[dict[str, Any]] = []
     for peer, info in (held.get("by_company") or {}).items():
         if str(peer) == me:
             continue
-        theirs = anchors.get(str(peer)) or {}
+        theirs = _with_umbrellas(anchors.get(str(peer)) or {})
+        common = set(my_anchors) & set(theirs)
+        # 有共用的具體錨就只印具體的（同一句照舊）；只共用總錨才印總錨
         common_anchors = [{"node": a, "name": names.get(a), "basis": {"this": my_anchors[a], "other": theirs[a]}}
-                          for a in sorted(set(my_anchors) & set(theirs))]
+                          for a in sorted((common - umbrellas) or common)]
         common_layers = [{"node": n, "name": names.get(n)} for n in sorted(my_layers & set(layers.get(str(peer)) or ()))]
         if common_anchors or common_layers:
             label = (registry.research_ticker(peer) if registry is not None else None) or info.get("sheet_ticker")

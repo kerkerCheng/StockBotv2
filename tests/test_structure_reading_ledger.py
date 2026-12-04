@@ -324,6 +324,39 @@ def test_anchor_reachability_change_is_graded() -> None:
     assert any(c["kind"] == "anchor" for c in status["changes"])
 
 
+SAME_MONEY = {"tech:ai_switch": ["capex", "nvidia"], "tech:ai_compute_buildout": ["capex", "nvidia"],
+              "tech:robotaxi": ["fleet"]}
+
+
+def _status_with_series(after, record, series):
+    from alpha.structure_reading.contracts import parse_structure_reading_record
+    return reading_status(parse_structure_reading_record(record), after, today=TODAY, evidence_rank=EVIDENCE_RANK,
+                          anchor_series=series)
+
+
+def test_an_anchor_chain_change_with_the_same_money_is_low_and_does_not_need_a_reread() -> None:
+    # failure log #190（使用者 2026-12-04「190 ①」）：錨名更正（交換器 → AI 算力叢集建置）與錨不變只換路，兩個錨掛同一組序列
+    old = ("tech:ai_switch", "tech:ai_compute_buildout", NODE)
+    record = _record(structure=_structure(anchor=old))
+    for after in (old[1:],                                                   # 換名：往上少走一格
+                  ("tech:ai_switch", "tech:cpo", NODE)):                     # 換路：錨不變、中間換了節點
+        status = _status_with_series(_structure(anchor=after, digest="d-anchor"), record, SAME_MONEY)
+        assert [c["kind"] for c in status["changes"]] == ["anchor_same_money"] and status["status"] == "stale_low", after
+        assert not needs_reread(status) and "錢沒變" in status["reason"]
+    # 沒注入序列＝照舊 normal（多叫重讀，不少叫）
+    assert _status_with_series(_structure(anchor=old[1:], digest="d-anchor"), record, None)["status"] == "stale"
+
+
+def test_another_money_or_lost_or_unfunded_anchor_stays_normal() -> None:
+    old = ("tech:ai_switch", "tech:ai_compute_buildout", NODE)
+    record = _record(structure=_structure(anchor=old))
+    for after in (("tech:robotaxi",) + old,                                  # 換到另一筆錢
+                  ("tech:dram_technology", NODE),                            # 新錨沒有序列（不猜）
+                  ()):                                                       # 走不到
+        status = _status_with_series(_structure(anchor=after, digest="d-x"), record, SAME_MONEY)
+        assert [c["kind"] for c in status["changes"]] == ["anchor"] and status["status"] == "stale", after
+
+
 # ---------------------------------------------------------------------------
 # artifact 與 consumer（INV-4）
 # ---------------------------------------------------------------------------

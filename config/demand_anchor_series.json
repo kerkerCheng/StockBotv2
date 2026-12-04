@@ -44,6 +44,7 @@
     "tech:ai_switch": ["hyperscaler_cash_capex", "nvidia_revenue", "oracle_cash_capex", "coreweave_cash_capex"],
     "tech:optical_scale_up": ["hyperscaler_cash_capex", "nvidia_revenue", "oracle_cash_capex", "coreweave_cash_capex"],
     "tech:scale_across": ["hyperscaler_cash_capex", "nvidia_revenue", "oracle_cash_capex", "coreweave_cash_capex"],
-    "tech:hbm": ["hyperscaler_cash_capex", "nvidia_revenue", "oracle_cash_capex", "coreweave_cash_capex"]
+    "tech:hbm": ["hyperscaler_cash_capex", "nvidia_revenue", "oracle_cash_capex", "coreweave_cash_capex"],
+    "tech:ai_compute_buildout": ["hyperscaler_cash_capex", "nvidia_revenue", "oracle_cash_capex", "coreweave_cash_capex"]
   }
 }

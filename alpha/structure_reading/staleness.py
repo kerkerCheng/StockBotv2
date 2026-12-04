@@ -12,6 +12,8 @@
 | 下一層變了 | 可能（會改變「更卡的在哪一層」） | `normal` |
 | 反向路徑新增或消失 | 可能，**而且它本來就是 disproof 的來源** | `normal`（另標 `disproof`） |
 | 只有 evidence 等級變 | 不改變結構，改變的是可下注性 | `low` |
+| 需求錨鏈變了（走得到↔走不到，或換到另一筆錢） | 可能（「有沒有人花錢」是讀法的前提） | `normal`（`anchor`） |
+| 需求錨鏈變了、錢沒變（換名或換路；兩條鏈都走得到錨、新舊兩個錨掛同一組需求序列；failure log #190） | 不會——走不走得到錢、是哪一筆錢都沒變 | `low`（`anchor_same_money`） |
 | **插槽讀圖**的供貨邊 evidence **跨級**變（v3） | 會——客戶或第三方第一次具名就是插槽賭注的確認或推翻 | `high`（`supply_evidence`） |
 | **插槽讀圖**的供貨邊 evidence **同級互換**（rank 相同，例：待判定 ↔ 媒體轉述） | 不會——證據強度沒變，只是換了標籤 | `low`（`evidence`，detail 註「同級互換」） |
 
@@ -76,6 +78,10 @@ CHANGE_KINDS: Mapping[str, tuple[str, str]] = {
     # 共用時 `mat:inp_substrate` 在 Step 2.2 移出 constrained_by 後被標成「同時是 disproof 觸發」，心跳照數。
     "counter_path_removed": ("normal", "反向路徑消失——替代路線少了一條，不是反證觸發"),
     "anchor": ("normal", "需求錨可達性變了——走不走得到有人花錢的地方"),
+    # failure log #190（使用者 2026-12-04「190 ①」：只換錨名、錢沒變算低級）：`anchor` 的說明是可達性，比的卻是整條鏈——
+    # 錨名更正會讓 34 份讀圖 stale、可開 47→24。同一刀還有 6 份是錨不變、只換了路（舊路經方向寫反的邊），錢一樣沒變，
+    # 所以判準寫成「兩條鏈都走得到錨、新舊兩個錨掛同一組需求序列」，換名與換路都算。
+    "anchor_same_money": ("low", "需求錨鏈變了、錢沒變——換名或換路，新舊兩個錨掛同一組需求序列；記錄，不進該重讀"),
     "evidence": ("low", "只有 evidence 等級變（或插槽供貨邊的同級互換）——不改變結構，改變的是可下注性"),
     # v3（Phase 2 Step 2.4）：插槽讀圖的供貨邊證據變動是高等級。插槽賭的是「客戶的這一格指定了誰」，
     # 客戶或第三方第一次具名（evidence 由自報升成外部印證）本身就是確認或推翻事件；層讀圖的分級一字不動。
@@ -211,7 +217,8 @@ def grade_changes(before_angles: Mapping[str, Sequence[Sequence[Any]]],
                   after_structure: Mapping[str, Any],
                   *, before_anchor: Sequence[str] | None = None, unit: str,
                   evidence_rank: Mapping[str, int],
-                  evidence_splits: Mapping[str, str] | None = None) -> list[StructureChange]:
+                  evidence_splits: Mapping[str, str] | None = None,
+                  anchor_series: Mapping[str, Sequence[str]] | None = None) -> list[StructureChange]:
     """快照 vs 現在的圖 → 逐項分級的變化清單。**純函式，不查圖。**
 
     `after_structure` 吃 `query.structure.StructureView.as_dict()`。
@@ -232,10 +239,24 @@ def grade_changes(before_angles: Mapping[str, Sequence[Sequence[Any]]],
 
     after_anchor = list(after_structure.get("anchor_chain") or [])
     if list(before_anchor or []) != after_anchor:
+        kind = "anchor_same_money" if anchor_same_money(before_anchor or [], after_anchor, anchor_series) else "anchor"
         changes.append(StructureChange(
-            "anchor", "anchor",
+            "anchor", kind,
             f"需求錨鏈：{'→'.join(before_anchor or []) or '（走不到）'} ⇒ {'→'.join(after_anchor) or '（走不到）'}"))
     return changes
+
+
+def anchor_same_money(before: Sequence[str], after: Sequence[str],
+                      anchor_series: Mapping[str, Sequence[str]] | None) -> bool:
+    """需求錨鏈變了、錢沒變（failure log #190）：兩條鏈都走得到錨，而且新舊兩個錨掛**同一組**需求序列
+    （`config/demand_anchor_series.json` 的 `anchors`，呼叫端注入——本模組不讀 config）。換名（交換器 → AI 算力叢集建置）
+    與換路（錨不變、中間經過的節點變了）都算：`anchor` 量的是可達性與哪一筆錢，兩者都沒變。
+    沒注入、任一邊走不到、序列不同或沒有序列 → False（照舊 normal：多叫重讀，不少叫）。"""
+    old, new = list(before), list(after)
+    if not old or not new or not anchor_series:
+        return False
+    old_series, new_series = set(anchor_series.get(old[0]) or ()), set(anchor_series.get(new[0]) or ())
+    return bool(old_series) and old_series == new_series
 
 
 def canonical_snapshot(angles: Mapping[str, Sequence[Sequence[Any]]], anchor_chain: Sequence[str] | None,
@@ -288,7 +309,8 @@ def _developers_baseline(reading: Any, after_structure: Mapping[str, Any],
 
 def reading_status(reading: Any, after_structure: Mapping[str, Any] | None, *, today: date,
                    evidence_rank: Mapping[str, int], aliases: Mapping[str, str] | None = None,
-                   evidence_splits: Mapping[str, str] | None = None) -> dict[str, Any]:
+                   evidence_splits: Mapping[str, str] | None = None,
+                   anchor_series: Mapping[str, Sequence[str]] | None = None) -> dict[str, Any]:
     """一份讀圖紀錄現在是什麼狀態，以及**憑什麼**。
 
     `after_structure=None` ＝ 這次沒讀到圖（例如 Neo4j 沒開）：回 `None` 狀態並說明，
@@ -299,6 +321,8 @@ def reading_status(reading: Any, after_structure: Mapping[str, Any] | None, *, t
     真的新邊的照舊標——換名只拿掉「名字不同」這一種差異。
     `evidence_splits`（批次二 E9）：`query.bottleneck.EVIDENCE_LABEL_SPLITS`（呼叫端注入）——只拆標籤的證據格兩邊換回舊格再比；
     換完沒有差異、只是有證據標籤拆了格 → `current`＋`evidence_relabeled`。真的跨格變化（例：外部印證 → 關係人）照舊標。
+    `anchor_series`（failure log #190）：需求錨 → 它掛的需求序列（`config/demand_anchor_series.json` 的 `anchors`，呼叫端注入）——
+    需求錨鏈變了、錢沒變（換名或換路）記成 `anchor_same_money`（low → `stale_low`：記錄、不進該重讀、不擋可開）。不注入＝照舊 normal。
     """
     if after_structure is None:
         return {"status": None, "reason": "這次沒有讀到圖，無法比對（不是 current）",
@@ -306,7 +330,8 @@ def reading_status(reading: Any, after_structure: Mapping[str, Any] | None, *, t
     before_angles, before_anchor, renamed = canonical_snapshot(reading.angles, reading.anchor_chain, aliases or {})
     upgraded, undated = _developers_baseline(reading, after_structure, before_angles)
     changes = grade_changes(before_angles, after_structure, before_anchor=before_anchor,
-                            unit=reading.unit, evidence_rank=evidence_rank, evidence_splits=evidence_splits)
+                            unit=reading.unit, evidence_rank=evidence_rank, evidence_splits=evidence_splits,
+                            anchor_series=anchor_series)
     relabeled = _split_relabels(before_angles, after_structure, evidence_splits)
     digest_changed = str(after_structure.get("result_digest") or "") != reading.result_digest
     # digest 是用舊 id 算的：換名之後逐項比對找不出差異、而且確實有 id 換了名，那一半的差異就是換名本身
@@ -338,6 +363,8 @@ def reading_status(reading: Any, after_structure: Mapping[str, Any] | None, *, t
                   "強度與意義沒變，判讀不受影響，不進該重讀")
     elif digest_changed and not changes:
         reason = "result_digest 變了但逐項比對找不出差異——比對欄位與 digest 欄位可能不同步"
+    elif status == "stale_low" and any(c.kind == "anchor_same_money" for c in changes):
+        reason = "需求錨鏈變了、錢沒變（換名或換路，同一組需求序列；failure log #190）——記錄，不進該重讀、不擋可開"
     return {
         "alias_only": alias_only,
         "renamed": renamed,
@@ -362,5 +389,5 @@ def needs_reread(status: Mapping[str, Any]) -> bool:
 
 __all__ = [
     "CHANGE_KINDS", "DISPROOF_KINDS", "READING_STATUSES", "StructureChange",
-    "canonical_snapshot", "grade_changes", "needs_reread", "reading_status",
+    "anchor_same_money", "canonical_snapshot", "grade_changes", "needs_reread", "reading_status",
 ]

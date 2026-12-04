@@ -1031,7 +1031,9 @@ AnalystView.brief（optional）→ APP 首屏 briefCard；六張卡收進「為�
 - **是不是新賭注（同上，使用者 A3）**：候選推導多一格 `shared_bet`——這一檔和每一檔**持有的 alpha 檔**（`held_index`）共用的需求錨與
   層／插槽，依 ticker 字母列，**不打分、不排序、不加權、不進候選狀態前提**。需求錨只取結構表逐列的 `demand_anchor`／`anchor_basis`
   （唯一來源；materialize 讀**同一輪** `--structure-table` 寫下的 artifact——`webapp/materialize.py::bet_structure`，不另開連線重算），
-  錨的來處跟著值走（任一邊是退回公司才走到的標「公司層」）；層與插槽取 `alpha/providers/structure_readings.py::seats_from_edges`
+  錨的來處跟著值走（任一邊是退回公司才走到的標「公司層」）；總錨（`config/sector_anchors.json` 的 `umbrella_anchors`，結構表只在走不到
+  任何具體錨時才落到它）比對時展開：序列全部落在總錨序列裡的具體錨也算押總錨（`alpha.demand_anchor.umbrella_cover`），有共用的具體錨就只印具體的
+  （failure log #190：否則錨名更正會讓 POWL 和持有的 SIVE 那一句消失）；層與插槽取 `alpha/providers/structure_readings.py::seats_from_edges`
   （讀圖面板同一個函式）。比對索引在 `candidate_context` 一次建好（`bet_index`），候選板與個股頁同一個 `derive_row`。缺席由產生端宣告：
   Sheet 讀不到＝持有判定暫停（`upstream_unavailable`，不是「沒有共用」）；結構表讀不到＝需求錨這半邊沒比、層照比；走不到任何需求錨照實寫。
   欄位名不帶部位語彙（個股頁的 key 掃描：`held`、`holdings` 不得當欄位名）——「持有」只以 `state` 的值出現，與候選狀態同一個字。
@@ -1240,7 +1242,8 @@ query.structure <node>  ──result_digest──▶  ledger（sr_*：angles 快
 ```
 
 **分級（`staleness.py`）**：供給側增減／sub 變動＝`high`；下一層／反向路徑／需求錨＝`normal`；
-只有 evidence＝`low`（記錄，不進佇列）。**插槽讀圖**的供貨邊 evidence **跨級**變動＝`high`（`supply_evidence`：客戶或第三方第一次具名）；
+只有 evidence＝`low`（記錄，不進佇列）。需求錨鏈變了、但兩條鏈都走得到錨且新舊兩個錨掛同一組需求序列（換名或換路）＝`low`
+（`anchor_same_money`；序列由呼叫端以 `anchor_series=` 注入，取 `config/demand_anchor_series.json`；failure log #190，使用者 2026-12-04「190 ①」）。**插槽讀圖**的供貨邊 evidence **跨級**變動＝`high`（`supply_evidence`：客戶或第三方第一次具名）；
 **同級互換**（rank 相同，例：待判定 ↔ 媒體轉述）＝`low`、detail 註「同級互換」（2026-10-03 Phase 6 Step 6.1）。rank 的唯一 owner 是
 `query.bottleneck.EVIDENCE_RANK`，由呼叫端以 `evidence_rank=` 注入（`alpha/` 不 import `query`；`alpha.providers.structure_readings.evidence_rank()`
 遞同一個物件），沒有預設；rank 表查不到的標籤照跨級算。⚠ **binary 的 stale 會恆亮，而恆亮＝零鑑別力（L14-4）。**

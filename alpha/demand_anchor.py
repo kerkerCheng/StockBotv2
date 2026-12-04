@@ -50,6 +50,24 @@ def series_keys_for(anchors: Iterable[str], config: Mapping[str, Any]) -> list[s
     return [key for key in (config.get("series") or {}) if key in wanted]
 
 
+def umbrella_cover(umbrellas: Iterable[str], config: Mapping[str, Any]) -> dict[str, list[str]]:
+    """具體錨 → 涵蓋它的總錨（failure log #190，2026-12-04）。
+
+    判準機械：一個錨的序列非空、而且**全部**落在總錨的序列裡＝它押的錢是總錨那一筆的一部分。總錨自己沒有序列就什麼都不涵蓋
+    （不猜）；DRAM 等「需求不只 AI 資本支出」的錨刻意沒有序列（本檔 `_doc`），所以不被涵蓋。只給「押同一個需求」比對用——
+    結構表的逐列錨照舊是 `query.bottleneck.demand_chain` 走出來的那一個，這裡不改它。"""
+    table = config.get("anchors") or {}
+    out: dict[str, list[str]] = {}
+    for umbrella in umbrellas:
+        mine = set(table.get(str(umbrella)) or ())
+        if not mine:
+            continue
+        for anchor, keys in table.items():
+            if str(anchor) != str(umbrella) and keys and set(keys) <= mine:
+                out.setdefault(str(anchor), []).append(str(umbrella))
+    return out
+
+
 def calendar_quarter(period_end: date) -> tuple[int, int] | None:
     """期末 → 曆季（年, 1..4）；離最近的曆季末超過 `CALENDAR_SLACK_DAYS` 天＝不是曆季（回 None）。"""
     for year in (period_end.year - 1, period_end.year, period_end.year + 1):

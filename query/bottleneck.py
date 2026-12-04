@@ -147,6 +147,27 @@ def load_demand_anchors(path: str = "config/sector_anchors.json") -> frozenset[s
     return frozenset(anchors) or _ANCHOR_FALLBACK
 
 
+#: 總錨的最後防線（config 讀不到時；與 `_ANCHOR_FALLBACK` 同一個理由，不是 SSOT）。
+_UMBRELLA_FALLBACK = frozenset({"tech:ai_compute_buildout"})
+
+
+def load_umbrella_anchors(path: str = "config/sector_anchors.json") -> frozenset[str]:
+    """總錨（`umbrella_anchors`，failure log #190，2026-12-04）：白名單裡**只在走不到任何具體錨時才用**的錨。
+
+    事發：`tech:ai_compute_buildout`（AI 算力叢集建置）不在白名單時，電力、散熱、算力的列從它再往上走到
+    `tech:ai_switch`——靠的是三條方向寫反的邊（`tech:ai_switch／dram_technology／xpu enables tech:ai_compute_buildout`，
+    各 1 份文件；本圖的 `A enables B` 是「A 的採用帶動 B 的需求」）。把它直接加進白名單，同距離時 BFS 照字母序先取它，
+    會把 181 列原本落在具體錨的列拉走（#104 那一型）。所以總錨有自己的語意：具體錨優先（任何距離），
+    找具體錨時不穿過總錨往上走（總錨上面不會有更具體的需求）；走不到任何具體錨才落到總錨。
+    """
+    try:
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, json.JSONDecodeError):
+        return _UMBRELLA_FALLBACK
+    return frozenset(str(anchor) for anchor in (data.get("umbrella_anchors") or ()))
+
+
 DEMAND_ANCHORS = load_demand_anchors()
 
 # 五級（2026-08-30，使用者核准 [270]）。設計動機：三級制**過度懲罰自報**——客戶端印證
@@ -893,6 +914,7 @@ def demand_chain(
     upward: Mapping[str, set[str]],
     anchors: Iterable[str] | None = None,
     max_depth: int = 8,
+    umbrella: Iterable[str] | None = None,
 ) -> list[str] | None:
     """從 `target` 往上走到**明確登記的需求錨點**，回傳最短的一條鏈；走不到回 None。
 
@@ -907,24 +929,37 @@ def demand_chain(
 
     **走不到就是走不到，回 None。** 依使用者判準，連不到有人花錢的地方的瓶頸，
     不該被當成投資標的看待——這裡不得用「最接近的節點」充數。
+
+    **總錨（`load_umbrella_anchors`，#190）是最後退路**：先找具體錨（任何距離），找的時候不穿過總錨往上走；
+    走不到任何具體錨才找總錨。`umbrella` 不傳＝讀 config；只有同時在 `anchors` 裡的總錨才算數。
     """
     # ⚠ 不用預設參數綁定（`anchors=DEMAND_ANCHORS`）：那會在函式定義時就凍結當時的值，
     # config 之後怎麼改都讀不到。同一個陷阱在 event_watch.load_watches 也踩過。
     anchor_set = set(anchors) if anchors is not None else set(load_demand_anchors())
     if target in anchor_set:
         return [target]
+    umbrella_set = anchor_set & set(load_umbrella_anchors() if umbrella is None else umbrella)
+    chain = _shortest_chain(target, upward, anchor_set - umbrella_set, umbrella_set, max_depth)
+    if chain is None and umbrella_set:
+        chain = _shortest_chain(target, upward, umbrella_set, frozenset(), max_depth)
+    return chain
+
+
+def _shortest_chain(target: str, upward: Mapping[str, set[str]], goals: set[str] | frozenset[str],
+                    walls: set[str] | frozenset[str], max_depth: int) -> list[str] | None:
+    """`demand_chain` 的 BFS：走到 `goals` 任一個就回（錨在前、`target` 在後）；`walls` 碰得到、但不從它往上走。"""
     queue: list[tuple[str, list[str]]] = [(target, [target])]
     visited = {target}
     while queue:
         node, path = queue.pop(0)
-        if len(path) > max_depth:
+        if len(path) > max_depth or (node in walls and node != target):
             continue
         for parent in sorted(upward.get(node, ())):
             if parent in visited:
                 continue
             visited.add(parent)
             new_path = path + [parent]
-            if parent in anchor_set:
+            if parent in goals:
                 return list(reversed(new_path))
             queue.append((parent, new_path))
     return None

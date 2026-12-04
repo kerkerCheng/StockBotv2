@@ -179,6 +179,27 @@ def test_no_reachable_anchor_is_said_plainly() -> None:
     assert out["rows"][0]["shared_layers"] and out["rows"][0]["shared_anchors"] == []
 
 
+def test_a_specific_anchor_also_bets_on_the_umbrella_that_covers_it() -> None:
+    # #190（2026-12-04）：A 的列落在總錨、持有的 B 落在被它涵蓋的具體錨——同一筆錢，句子不得因錨名更正而漏掉
+    umbrella = "anchor:umbrella"
+    bets = bet_index(_structure((A, LAYER, umbrella, "row"), (B, OTHER, ANCHOR, "company")), SEATS,
+                     umbrella_of={ANCHOR: [umbrella]})
+    out = shared_bet(A, "AAA", held=_held(B), bets=bets, registry=REG)
+    assert out["rows"][0]["shared_anchors"] == [{"node": umbrella, "name": "錨lla",
+                                                 "basis": {"this": "row", "other": "company"}}]
+    # 沒有涵蓋關係＝照舊逐錨比，不共用
+    plain = bet_index(_structure((A, LAYER, umbrella, "row"), (B, OTHER, ANCHOR, "company")), SEATS, umbrella_of={})
+    assert shared_bet(A, "AAA", held=_held(B), bets=plain, registry=REG)["rows"][0]["shared_anchors"] == []
+
+
+def test_when_a_specific_anchor_is_shared_the_umbrella_is_not_printed_on_top() -> None:
+    umbrella = "anchor:umbrella"
+    bets = bet_index(_structure((A, LAYER, ANCHOR, "row"), (B, LAYER, ANCHOR, "row"), (B, OTHER, umbrella, "row")),
+                     SEATS, umbrella_of={ANCHOR: [umbrella]})
+    out = shared_bet(A, "AAA", held=_held(B), bets=bets, registry=REG)
+    assert [a["node"] for a in out["rows"][0]["shared_anchors"]] == [ANCHOR]   # 同一句照舊，不多印總錨
+
+
 def test_no_inputs_loaded_is_an_absence_not_an_empty_answer() -> None:
     out = shared_bet(A, "AAA", held=_held(B), bets=None, registry=REG)
     assert out["absence"]["kind"] == "upstream_unavailable" and out["rows"] == []

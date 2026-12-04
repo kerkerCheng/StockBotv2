@@ -638,7 +638,7 @@ def cmd_structure_reading(args: argparse.Namespace) -> int:
     from datetime import date, datetime, timezone
 
     from .providers.structure_readings import (
-        append_reading_record, entity_alias_map, entrant_notices, evidence_rank, evidence_splits,
+        anchor_series, append_reading_record, entity_alias_map, entrant_notices, evidence_rank, evidence_splits,
         fetch_structure_snapshot, fetch_structure_snapshot_with_quotes, read_reading_records, register_reading_watches,
     )
     from .structure_reading import (
@@ -728,8 +728,9 @@ def cmd_structure_reading(args: argparse.Namespace) -> int:
         aliases = entity_alias_map()          # 批次二 E4：與讀圖 artifact 同一個比對（合併換名不算變動）
         snapshot = fetch_structure_snapshot(aliases.get(node, node))
         rank = evidence_rank()
+        series = anchor_series()
         statuses = {u: reading_status(r, snapshot, today=today, evidence_rank=rank, aliases=aliases,
-                                      evidence_splits=evidence_splits())
+                                      evidence_splits=evidence_splits(), anchor_series=series)
                     for u, r in current_by_unit.items()}
 
     shown = [r for r in records if r.unit in units]

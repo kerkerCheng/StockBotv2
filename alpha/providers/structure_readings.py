@@ -420,6 +420,18 @@ def evidence_splits() -> Mapping[str, str]:
     return EVIDENCE_LABEL_SPLITS
 
 
+def anchor_series() -> Mapping[str, Sequence[str]] | None:
+    """需求錨 → 它掛的需求序列（`config/demand_anchor_series.json` 的 `anchors`）——遞給不讀 config 的讀圖 staleness
+    （`reading_status` 的 `anchor_series=`；failure log #190：只換錨名、錢沒變記成低級）。設定讀不到或形狀不對回 None：
+    那一種變化照舊算 normal（多叫重讀，不少叫）。"""
+    try:
+        from alpha.providers.demand_anchor import load_config
+
+        return {str(a): list(keys) for a, keys in (load_config().get("anchors") or {}).items()}
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def evidence_rank() -> Mapping[str, int]:
     """證據等級的 rank——唯一 owner 是 `query.bottleneck.EVIDENCE_RANK`，這裡只是把它遞給不能 import `query` 的
     讀圖 staleness（`alpha.structure_reading.staleness.reading_status` 的 `evidence_rank=`；Phase 6 Step 6.1）。
@@ -454,6 +466,7 @@ def reading_status_rows(edges: Sequence[Any], *, today: Any, as_of: Any = None,
 
     rank = evidence_rank()
     aliases = entity_alias_map()
+    series = anchor_series()
     rows: list[dict[str, Any]] = []
     parse_errors: list[str] = []
     for node in known_nodes(directory=directory):
@@ -474,7 +487,7 @@ def reading_status_rows(edges: Sequence[Any], *, today: Any, as_of: Any = None,
                          "reason": f"這個節點的 {unit} 讀圖有紀錄但目前沒有現行的那一筆（已全部撤回）"})
         for unit, reading in current.items():
             status = reading_status(reading, view.as_dict(), today=today, evidence_rank=rank, aliases=aliases,
-                                    evidence_splits=evidence_splits())
+                                    evidence_splits=evidence_splits(), anchor_series=series)
             by_graph = needs_reread(status)
             # 「圖」頁的層卡片（2026-10-28 前是讀圖頁）要印得出「判讀憑哪一段原文」與「每條反證登記成哪一筆 watch」（Step 2.7；L18：標籤指得回原始證據）。
             # watch 以 `reading:<id>#<序>` 指回（`register_reading_watches` 的鍵）；沒登記到就是 None，照實印。

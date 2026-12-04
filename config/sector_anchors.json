@@ -5,6 +5,7 @@
     "⚠ 2026-09-23（Phase 0 Step 0b.3）：產業別分排序（--by-sector）與籃子頁的「同一個賭注的群」隨跨檔排序退役；本檔不再驅動任何排序或分組呈現。",
     "correlation_notes 是需求錨重疊警告（N 產業 ≠ N 個獨立賭注）；APP 頁尾的相關性警告另有 SSOT，這裡的兩句目前沒有消費端。",
     "⚠ tech:robotaxi_fleet（[852] 核准的錨、[857] 入圖）刻意不登記：demand_chain 取最短鏈、經 co:nvidia 樞紐時，它會把 NVIDIA 的整片供應鏈（載板、封測、分歧管、快接頭…）改判成 robotaxi 產業——failure log #104（10-23 登記又撤回；10-27 照 [857] 草稿 ⑤ 再做一次、再撤回）。修法提案在 #104；修好之前，新增任何錨前先跑一次「錨鏈改變的節點數」預告。",
+    "umbrella_anchors 是總錨（failure log #190，2026-12-04；使用者「開發ok」）：只在走不到任何具體錨時才用，找具體錨時不穿過它往上走（query/bottleneck.py demand_chain）。tech:ai_compute_buildout 沒登記時，電力、散熱、算力的列從它經三條方向寫反的邊（tech:ai_switch／dram_technology／xpu enables tech:ai_compute_buildout，各 1 份文件）走到 tech:ai_switch，APP 把 Powell 的需求錨印成資料中心交換器。登記前預告三版（同一張結構表、573 列）：直接加進白名單＝405 列改判、其中 181 列原鏈根本沒經過它（同距離照字母序被拉走，#104 那一型）；同層具體錨優先＝271 列、47 列沒經過；總錨當最後退路＝198 列、全部是原鏈經過它再落到 tech:ai_switch 的列（113 家），原鏈沒經過它的 0 列、原本有錨改後沒錨 0 列，SIVE 15 列全不變。「押同一個需求」比對時，序列全部落在總錨序列裡的具體錨（config/demand_anchor_series.json）也算押總錨——DRAM 那幾個錨沒有序列，不算。讀圖那一層：錨鏈變了但新舊兩個錨掛同一組序列（換名或換路）記成低級（alpha/structure_reading/staleness.py 的 anchor_same_money，不擋可開）——第一次試做沒有這一條，34 份讀圖只因錨鏈變而 stale、可開 47→24，還原後使用者選「190 ①」；交付時現行讀圖 88 份：一樣 53、錢沒變 35（其中 6 份是錨不變只換路）、stale 3（全是 [1017][1018] 入圖多一家）。",
     "tech:space_solar_array（[853] 核准的錨、[891] 入圖）2026-10-30 登記成「太空太陽能」：登記前預告（同一張結構表、現有錨 vs 加上它）——493 列裡改判 3 列，全是本來就該歸它的鍺列（co:axt／co:yunnan_germanium supplies_to mat:germanium_substrate、co:yunnan_germanium supplies_to mat:germanium_metal，原本經公司層走到 tech:optical_scale_up），新接上 22 列（[891] 的列）；**鏈上經過公司節點 0 列**；節點層級 24 個節點換錨、全是原本無錨的——co:axt、co:yunnan_germanium 的公司層仍走到 AI 光互連。與 robotaxi 不同處：太陽翼這條鏈不經任何樞紐公司。"
   ],
   "sectors": {
@@ -13,8 +14,10 @@
     "機器人": ["tech:humanoid_robot_systems", "tech:robotic_actuator", "tech:logistics_tote_transfer"],
     "稀土磁材": ["mat:rare_earth_magnets"],
     "成熟／特殊製程": ["tech:essential_chips_mature_node", "tech:non_leading_edge_fab"],
-    "太空太陽能": ["tech:space_solar_array"]
+    "太空太陽能": ["tech:space_solar_array"],
+    "AI 算力叢集建置": ["tech:ai_compute_buildout"]
   },
+  "umbrella_anchors": ["tech:ai_compute_buildout"],
   "correlation_notes": [
     "AI 光互連與記憶體共享同一個 AI capex 需求錨——兩組同漲同跌的機率遠高於獨立假設。",
     "機器人與稀土磁材共享人形放量假設——挑戰者與材料商押的是同一件事。"
