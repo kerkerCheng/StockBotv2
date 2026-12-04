@@ -1,0 +1,184 @@
+{
+  "claims": [
+    {
+      "confidence": 0.55,
+      "demand_proof_level": "guided",
+      "disproof_condition": "條件：中材科技或買方（銅箔基板廠）的一手寫出第二代低介電布擴量延後、價格下跌或供給寬鬆；核查頻率：每季（中材季報、投資者關係紀錄）。觸發後 48 小時：重讀低介電玻纖布層讀圖的供給側，台玻敘事重答缺不缺。",
+      "id": "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_cl1",
+      "source_ids": [
+        "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_g3",
+        "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_g4",
+        "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_g5",
+        "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_g6",
+        "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_g9"
+      ],
+      "statement": "Supplier-side statement (Sinoma Science & Technology investor relations record 2026-003, conference call 2026-10-26; attendees included the general manager of its glass-fiber unit Taishan Fiberglass): its special glass cloth is running at full capacity and sold out, with the share of second-generation low-dielectric (low-Dk) cloth and low-expansion cloth rising; second-generation low-Dk cloth starts expanding volume from Q4 2026 on technology and yield gains; prices of second-generation low-Dk and low-expansion cloth are stable to slightly rising; it expects second-generation low-Dk cloth to be tight in 2027 and any competition to show first in first-generation low-Dk cloth. Customers are not named.",
+      "subject_id": "e1"
+    },
+    {
+      "confidence": 0.5,
+      "demand_proof_level": "guided",
+      "disproof_condition": "條件：中材科技的一手寫出薄型低膨脹布量產延到 2028 以後，或載板廠、日東紡的一手寫出中材的低膨脹布沒通過驗證；核查頻率：每半年（中材半年報與年報、投資者關係紀錄；日東紡有價證券報告書）。觸發後 48 小時：重讀 IC 載板玻纖布層讀圖，日東紡敘事重答缺不缺。",
+      "id": "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_cl2",
+      "source_ids": [
+        "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_g4",
+        "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_g7",
+        "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_g8",
+        "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_g9"
+      ],
+      "statement": "Supplier-side statement (same record): low-expansion (low-CTE) glass cloth is currently used mainly in AI chip packaging; the company already produces thick low-expansion cloth and expects its thin low-expansion cloth to enter mass production in 2027; its main customers are leading international companies (not named). It says few companies worldwide can supply in volume and expects the low-expansion cloth market structure not to change much in the next two years (supplier self-claims, L8 weak).",
+      "subject_id": "e2"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.7,
+      "dst_id": "mat:pcb_low_dk_glass_cloth",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_g1",
+        "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_g4",
+        "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_g5",
+        "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_g6"
+      ],
+      "src_id": "co:sinoma_science_technology"
+    },
+    {
+      "attributes": {},
+      "confidence": 0.6,
+      "dst_id": "mat:ic_substrate_glass_cloth",
+      "id": "e2",
+      "relation": "supplies_to",
+      "source_ids": [
+        "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_g1",
+        "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_g4",
+        "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_g7"
+      ],
+      "src_id": "co:sinoma_science_technology"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "materials_substrate",
+      "aliases": [
+        "中材科技",
+        "Sinoma Science & Technology"
+      ],
+      "attributes": {
+        "ticker": "002080.SZ"
+      },
+      "confidence": 0.9,
+      "id": "co:sinoma_science_technology",
+      "name": "中材科技股份有限公司",
+      "role": null,
+      "source_ids": [
+        "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_g1",
+        "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_g2"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "materials_substrate",
+      "aliases": [
+        "Low Dk glass cloth",
+        "Low-Dk 玻纖布",
+        "LowDK 布",
+        "NE glass",
+        "NER glass",
+        "低介電玻纖布"
+      ],
+      "attributes": {},
+      "confidence": 0.85,
+      "id": "mat:pcb_low_dk_glass_cloth",
+      "name": "Low-Dk glass fiber cloth for high-speed PCB/CCL (Low Dk1/Dk2, NE/NER class)",
+      "role": null,
+      "source_ids": [
+        "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_g4",
+        "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_g5"
+      ],
+      "type": "Material"
+    },
+    {
+      "abstraction_level": "materials_substrate",
+      "aliases": [
+        "Tガラス",
+        "T-glass",
+        "低熱膨張ガラス",
+        "Low CTE 玻纖布",
+        "low-CTE glass cloth"
+      ],
+      "attributes": {},
+      "confidence": 0.85,
+      "id": "mat:ic_substrate_glass_cloth",
+      "name": "IC-substrate glass fiber cloth (low-CTE T-glass class)",
+      "role": null,
+      "source_ids": [
+        "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_g7"
+      ],
+      "type": "Material"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "sinoma_002080_ir_20261026_special_glass_cloth_excerpt",
+    "evidence_tier": 1,
+    "origin_entity": "中材科技股份有限公司",
+    "permission_basis": "发行人投资者关系活动记录表（巨潮资讯公开）；只保留研究必要的有限逐字节录（PDF 本机抽字、删空白后照抄）。published_at 取巨潮挂出日 2026-10-27（活动日 2026-10-26）。",
+    "published_at": "2026-10-27",
+    "publisher": "巨潮资讯（深交所指定信息披露平台）",
+    "retrieved_at": "2026-11-09",
+    "source_type": "filing",
+    "storage_permission": "repo_excerpt",
+    "title": "中材科技（002080.SZ）投资者关系活动记录表 2026-003（2026-10-26 电话会议；接待人含泰山玻纤总经理）：特种布满产满销、第二代低介电布与低膨胀布占比提升；第二代低介电布 2026Q4 起扩量；低膨胀布主要用于 AI 芯片封装、薄型 2027 年量产、主流客户为国际头部企业；第二代低介电布预计 2027 年供需紧张",
+    "url": "http://static.cninfo.com.cn/finalpage/2026-10-27/1225631670.PDF"
+  },
+  "sources": [
+    {
+      "id": "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_g1",
+      "locator": "表頭",
+      "quote": "证券代码：002080 证券简称：中材科技"
+    },
+    {
+      "id": "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_g2",
+      "locator": "表頭",
+      "quote": "中材科技股份有限公司投资者关系活动记录表"
+    },
+    {
+      "id": "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_g3",
+      "locator": "上市公司接待人员",
+      "quote": "泰山玻纤总经理刘利锋先生"
+    },
+    {
+      "id": "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_g4",
+      "locator": "主要内容（玻纤产业）",
+      "quote": "特种布持续高景气度，满产满销，出货量微增，其中第二代低介电纤维布和低膨胀纤维布高端品类占比持续提升。"
+    },
+    {
+      "id": "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_g5",
+      "locator": "主要内容（产能）",
+      "quote": "产能方面，依托技术进步与良率提升，第二代低介电纤维布从 2026 年四季度开始扩量。"
+    },
+    {
+      "id": "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_g6",
+      "locator": "主要内容（价格）",
+      "quote": "价格方面，第二代低介电纤维布、低膨胀纤维布价格稳定，整体呈稳中有升态势"
+    },
+    {
+      "id": "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_g7",
+      "locator": "主要内容（低膨胀布）",
+      "quote": "当前低膨胀纤维布主要应用于 AI 芯片封装领域，公司薄型低膨胀纤维布预计将于 2027 年量产，同时兼顾厚布生产。客户格局方面，主流客户为国际头部企业。"
+    },
+    {
+      "id": "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_g8",
+      "locator": "问答（供给）",
+      "quote": "全球具备批量供应能力的企业较少，池窑法初始难度较高，坩埚法同样存在技术门槛。"
+    },
+    {
+      "id": "sinoma_002080_ir_20261026_special_glass_cloth_excerpt_g9",
+      "locator": "问答（竞争）",
+      "quote": "第一代低介电纤维布需求持续增长，且增长速度快于预期，但一步法之后产量更多，如果未来有竞争预计会先从第一代低介电纤维布上体现；第二代低介电纤维布预计 2027 年供需紧张；低膨胀纤维布预计未来 2 年市场格局不会发生大的改变，替代风险较低。"
+    }
+  ]
+}
