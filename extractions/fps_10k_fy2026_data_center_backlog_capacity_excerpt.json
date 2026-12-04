@@ -1,0 +1,174 @@
+{
+  "claims": [
+    {
+      "confidence": 0.55,
+      "demand_proof_level": "guided",
+      "disproof_condition": "條件：Forgent 的 10-Q／10-K 寫出在手訂單比前一季少一成以上、資料中心占營收明顯下降，或客戶取消訂單；核查頻率：每季（Forgent 10-Q）。觸發後 48 小時：更正這條 claim，重讀配電開關設備層讀圖的供給側。",
+      "id": "fps_10k_fy2026_data_center_backlog_capacity_excerpt_cl1",
+      "source_ids": [
+        "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p12",
+        "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p00",
+        "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p01",
+        "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p02",
+        "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p03",
+        "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p04",
+        "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p05"
+      ],
+      "statement": "Supplier-side statement (Forgent Power Solutions FY2026 Form 10-K, filed 2026-09-15): Forgent manufactures and sells electrical distribution equipment whose major product categories include switchboards and switchgear (alongside ATS, transformers, eHouses, PDUs and panelboards; the voltage class of its switchgear is not stated in the quoted passages). About 59% of fiscal 2026 revenue came from products used in data centers; backlog was about $3.0 billion; it is expanding manufacturing capacity and has added 1.8 million square feet of manufacturing space. Customers are not named.",
+      "subject_id": "e1"
+    },
+    {
+      "confidence": 0.5,
+      "demand_proof_level": "inferred",
+      "disproof_condition": "條件：Forgent 或買方的一手寫出配電開關設備交期縮短、價格下跌或產能過剩，或 Forgent 下一份 10-K 拿掉產能受限、中壓開關設備短缺的句子；核查頻率：每季（Forgent 10-Q）、每年（10-K）。觸發後 48 小時：重讀配電開關設備層讀圖（量的那一半：賭的是產能一時補不上），Powell 敘事重答缺不缺。",
+      "id": "fps_10k_fy2026_data_center_backlog_capacity_excerpt_cl2",
+      "source_ids": [
+        "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p06",
+        "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p07",
+        "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p08",
+        "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p09",
+        "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p10",
+        "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p11"
+      ],
+      "statement": "Layer supply conditions as described by a second supplier (Forgent FY2026 Form 10-K): its industry is currently capacity constrained in many product categories; certain products such as medium voltage switchgear and transformers are in short supply; the price of electrical distribution equipment in the United States has increased significantly. Competition is on lead time, customization, performance, reliability and price; in the data center market it names Vertiv Holdings as a competitor. Forgent claims significantly shorter lead times and greater customization than its competitors (supplier self-claim, L8 weak).",
+      "subject_id": "tech:distribution_switchgear"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.7,
+      "dst_id": "tech:distribution_switchgear",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p12",
+        "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p00",
+        "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p01"
+      ],
+      "src_id": "co:forgent_power_solutions"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "module_subsystem",
+      "aliases": [
+        "Forgent Power Solutions",
+        "Forgent"
+      ],
+      "attributes": {
+        "ticker": "FPS"
+      },
+      "confidence": 0.9,
+      "id": "co:forgent_power_solutions",
+      "name": "Forgent Power Solutions, Inc.",
+      "role": null,
+      "source_ids": [
+        "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p12"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "module_subsystem",
+      "aliases": [
+        "distribution switchgear",
+        "arc-resistant distribution switchgear",
+        "medium-voltage switchgear",
+        "MV switchgear",
+        "中壓開關設備",
+        "配電開關設備"
+      ],
+      "attributes": {},
+      "confidence": 0.85,
+      "id": "tech:distribution_switchgear",
+      "name": "Distribution switchgear and control gear (480 V to 38 kV)",
+      "role": null,
+      "source_ids": [
+        "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p01",
+        "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p08"
+      ],
+      "type": "TechNode"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "fps_10k_fy2026_data_center_backlog_capacity_excerpt",
+    "evidence_tier": 1,
+    "origin_entity": "Forgent Power Solutions, Inc.",
+    "permission_basis": "SEC EDGAR 公開申報（10-K）；只保留研究必要的有限逐字片語（網頁讀取代理讀前段、各片語以 EDGAR 全文搜尋限定 CIK 0002080126 命中同一 accession）。published_at 取 EDGAR 申報日 2026-09-15。",
+    "published_at": "2026-09-15",
+    "publisher": "SEC EDGAR",
+    "retrieved_at": "2026-12-04",
+    "source_type": "filing",
+    "storage_permission": "repo_excerpt",
+    "title": "Forgent Power Solutions FY2026 Form 10-K（2026-09-15）：配電設備（ATS、乾式與油浸式變壓器、eHouse、PDU、配電盤、switchboards、switchgear 等）；FY2026 約 59% 營收來自資料中心用產品、在手約 30 億美元；擴產（新增 180 萬平方呎）；自述交期比同業短；產業多個品類產能受限、中壓開關設備與變壓器短缺、價格大漲",
+    "url": "https://www.sec.gov/Archives/edgar/data/2080126/000208012626000035/fps-20260630.htm"
+  },
+  "sources": [
+    {
+      "id": "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p00",
+      "locator": "Item 1 Business — products",
+      "quote": "Major product categories of electrical distribution equipment that we manufacture and sell include automatic transfer switches"
+    },
+    {
+      "id": "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p01",
+      "locator": "Item 1 Business — products",
+      "quote": "switchboards, switchgear, and tap boxes"
+    },
+    {
+      "id": "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p02",
+      "locator": "Item 1 / MD&A — end markets",
+      "quote": "approximately 59% of our fiscal 2026 revenues from products used in Data Centers"
+    },
+    {
+      "id": "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p03",
+      "locator": "Item 1 / MD&A — backlog",
+      "quote": "we had backlog of approximately $3.0 billion"
+    },
+    {
+      "id": "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p04",
+      "locator": "Item 1 / Item 2 — capacity",
+      "quote": "We are in the process of expanding our manufacturing capacity"
+    },
+    {
+      "id": "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p05",
+      "locator": "Item 1 / Item 2 — capacity",
+      "quote": "added 1.8 million square feet of manufacturing space"
+    },
+    {
+      "id": "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p06",
+      "locator": "Item 1 — competitive strengths（自述）",
+      "quote": "significantly shorter lead times and greater levels of customization than our competitors"
+    },
+    {
+      "id": "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p07",
+      "locator": "Item 1 / Item 1A — industry pricing",
+      "quote": "the price of electrical distribution equipment in the United States has increased significantly"
+    },
+    {
+      "id": "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p08",
+      "locator": "Item 1 / Item 1A — supply",
+      "quote": "such as medium voltage switchgear and transformers, are in short supply"
+    },
+    {
+      "id": "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p09",
+      "locator": "Item 1 / Item 1A — capacity",
+      "quote": "Our industry is currently capacity constrained in many product categories"
+    },
+    {
+      "id": "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p10",
+      "locator": "Item 1 — competition",
+      "quote": "We compete on the basis of lead time, ability to customize, product performance and features, reliability, and price"
+    },
+    {
+      "id": "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p11",
+      "locator": "Item 1 — competition",
+      "quote": "In the Data Center market, we compete with Vertiv Holdings"
+    },
+    {
+      "id": "fps_10k_fy2026_data_center_backlog_capacity_excerpt_p12",
+      "locator": "Item 1 Business — overview",
+      "quote": "Forgent is a leading designer and manufacturer of electrical distribution equipment"
+    }
+  ]
+}
