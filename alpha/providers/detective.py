@@ -229,10 +229,12 @@ def build_pack(ticker: str, out_dir: Path, *, as_of: date | None = None,
 
     out_dir.mkdir(parents=True, exist_ok=True)
     narrative_note = ""
+    has_magnitude = False
     reading_lines: list[str] = []
     if as_of is None:
         raw = raw_record(ticker)
         if raw is not None:
+            has_magnitude = any(s.get("key") == "magnitude" for s in raw.get("slots") or [])
             (out_dir / "narrative.json").write_text(json.dumps(mask_brief_record(raw), ensure_ascii=False, indent=1),
                                                     encoding="utf-8")
             narrative_note = f"- 現行敘事：{(out_dir / 'narrative.json').as_posix()}（`{raw.get('brief_id')}`；價格欄已遮，不要去找價格）。"
@@ -289,13 +291,16 @@ def build_pack(ticker: str, out_dir: Path, *, as_of: date | None = None,
     manifest_text = "\n".join(manifest) + "\n"
 
     cons = consensus_lines(ticker, as_of=as_of)
-    questions = build_questions(name, neighbors, by_company, cons, with_narrative=bool(narrative_note))
+    questions = build_questions(name, neighbors, by_company, cons, with_narrative=bool(narrative_note),
+                                with_magnitude=has_magnitude)
     materials = "\n".join(filter(None, [
         f"- 今天：{(as_of or date.today()).isoformat()}；公司：{name}（{ticker}）。",
         narrative_note, *reading_lines,
         f"- 檔案清單：{(out_dir / 'MANIFEST.md').as_posix()}（{len(docs)} 份；鄰居與它們的角色也在裡面）。大檔用 Grep 找段落，不要整份讀。",
         "- 分析師共識（營收；Engine C）：" + ("；".join(cons) if cons else "沒有資料"),
-        "- 公司自己說的計畫與我們算的路徑：" + ("見敘事的量級那一格（四段）。" if narrative_note else "從文件自己讀。"),
+        "- 公司自己說的計畫與我們算的路徑：" + ("見敘事的量級那一格（四段）。" if narrative_note and has_magnitude
+                                         else "這版敘事沒有量級格——看『什麼必須為真』那一格的路徑，並自己從原文重算。"
+                                         if narrative_note else "從文件自己讀。"),
         ("- 遮名：公司A 是這家公司、公司B 以後是鄰居，代號A 是它的交易代號；〔A〕是名字的一部分被遮掉（也可能誤遮到同字的普通詞）。"
          "不要猜真名；猜到了也不要用你對它的記憶。") if mask else "",
     ]))

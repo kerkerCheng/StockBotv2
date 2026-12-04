@@ -833,6 +833,41 @@ def test_consume_fired_lead_watches_requeues_parked_and_reactivates_watch() -> N
     assert result["skipped"] == [] and result["consumed"] == []
 
 
+def test_due_date_watch_is_not_labelled_as_related_lead_wake() -> None:
+    """failure log #191（2026-12-04）：日期型追源 watch 在別則 lead 的 triage 裡到期，曾被記成
+    related_triaged_lead:<那則>（共用標的空的），drain 印「這次叫醒：lead:<不相干的那則>」。
+    修後：triage 路徑不碰日期型，留 fired 交 consume-fired，標成 watch:<id>、叫醒過即 consume。"""
+    from engine_b import event_watch as ew
+
+    store = leads.empty_store()
+    dated, _ = leads.register(store, source="x:old", url="https://x.com/a/dated", title="某份轉述（無具名公司）")
+    leads.triage(store, dated, go=True, tier=4, reason="需要追原文", decided_at="2026-08-01T00:00:00+00:00")
+    leads.advance(store, dated, "parked", ref={
+        "parked_reason": "原文已讀", "trace_status": "original_obtained",
+        "trace_next_trigger": "no_retry_unless_named_customer", "trace_requires_user": "false",
+    })
+    watch_data = ew.load_watches()
+    watch = next(w for w in watch_data["watches"] if w.get("wake_lead") == dated)
+    assert watch["kind"] == "date"
+    watch["until"] = "2026-08-02"            # 已到期
+    ew.save_watches(watch_data)
+
+    event_id, _ = leads.register(store, source="edgar:AXTI", url="https://www.sec.gov/x/axti-8k", title="AXTI 8-K")
+    leads.triage(store, event_id, go=True, tier=1, reason="一手 filing", decided_at="2026-08-03T00:00:00+00:00")
+
+    assert store["leads"][dated]["status"] == "parked", "日期到期不是這則 8-K 叫醒的，不得記成 related_triaged_lead"
+    watch_data = ew.load_watches()
+    watch = next(w for w in watch_data["watches"] if w.get("wake_lead") == dated)
+    assert watch["status"] == "fired"
+
+    result = leads.consume_fired_lead_watches(store, watch_data, at="2026-08-03T01:00:00+00:00")
+    refs = store["leads"][dated]["refs"]
+    assert result["requeued"] == [dated]
+    assert refs["trace_requeue_trigger"] == f"event_watch:{watch['watch_id']}"
+    assert refs["trace_trigger_event_ref"] == f"watch:{watch['watch_id']}"
+    assert watch["status"] == "consumed"     # 日期型叫醒過就完成；再停放時建下一輪
+
+
 def test_consume_fired_lead_watches_handles_in_flight_and_terminal_leads() -> None:
     from engine_b import event_watch as ew
 

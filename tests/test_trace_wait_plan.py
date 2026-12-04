@@ -258,6 +258,31 @@ def test_annotate_keeps_the_overwritten_conclusion() -> None:
     assert store["leads"][lead_id]["trace_history"][-1]["parked_reason"] == "第一版"
 
 
+def test_annotate_refuses_a_new_trigger_on_a_parked_lead() -> None:
+    """改停放 lead 的觸發條件要走解除停放→重新停放（failure log #192，2026-12-04 兩則）：補標記不重算等待種類，
+    舊的「不等」留著（改寫成點名台玻也不建 watch）、新寫的「無」沒標成不等（終局卻被當成在等日子）——兩種都是接不上的等待。"""
+    store = leads.empty_store()
+    lead_id = _lead(store, source="x:a", url="https://x.com/a/12", title="t", at="2026-08-01T00:00:00+00:00")
+    leads.advance(store, lead_id, "parked", ref={"parked_reason": "r", "trace_status": "isolated_tier_3",
+                                                 "trace_next_trigger": "無；由敘事的加碼條件接"})
+    assert store["leads"][lead_id]["refs"]["trace_trigger_kind"] == leads.TRACE_NO_WAIT
+    with pytest.raises(leads.LeadStateError, match="advance pending"):
+        leads.annotate_refs(store, lead_id, refs={"trace_next_trigger": "AXT 下一份 8-K（Item 2.02）"})
+    assert store["leads"][lead_id]["refs"]["trace_next_trigger"] == "無；由敘事的加碼條件接"   # 拒收不落地
+    leads.annotate_refs(store, lead_id, refs={"trace_next_trigger": "無；由敘事的加碼條件接", "parked_reason": "補一句"})
+    leads.annotate_refs(store, lead_id, refs={"trace_next_trigger": "使用者提供原文", "trace_requires_user": "true"})
+    picked = dict(store["leads"][lead_id]["triage"])
+    leads.advance(store, lead_id, "pending")
+    # 指路的那條路不得丟掉挑選理由（同日第二個洞：解除停放把 triage 清成 None、沒有歷史）
+    assert store["leads"][lead_id]["triage"] is None
+    assert store["leads"][lead_id]["triage_history"][-1]["triage"] == picked
+    leads.advance(store, lead_id, "parked", ref={"trace_next_trigger": "AXT 下一份 8-K（Item 2.02）",
+                                                 "trace_requires_user": "false"})
+    assert store["leads"][lead_id]["refs"]["trace_trigger_kind"] == "entity_filing_signal"
+    assert "co:axt" in _watch_for(lead_id)["entities"]
+    assert store["leads"][lead_id]["triage"] == picked                      # 沒重新 triage 就放回原收據
+
+
 def test_drain_shows_the_previous_conclusion_of_a_requeued_lead() -> None:
     from engine_b.cli import _previous_conclusion
 
@@ -273,8 +298,11 @@ def test_drain_shows_the_previous_conclusion_of_a_requeued_lead() -> None:
 
 # --- 存量對齊 ---------------------------------------------------------------------
 
-def test_sync_aligns_existing_parks_from_now_without_backfilling_wakes() -> None:
+def test_sync_aligns_existing_parks_from_now_without_backfilling_wakes(monkeypatch) -> None:
     """存量：舊預設寫的寬條件改成觸發條件點名的公司；沒有 watch 的終局停放補建；新條件從現在起算，不把舊申報當新事件。"""
+    # 固定在這條測試寫成的那天（10-08）：一輪等待從 08-01 停放起算 120 天，真實的今天過了 11-29 這一輪就到期、
+    # 第二次對齊改數成「這一輪已到期」——測試本身沒變卻從 11-30 起紅（2026-12-04 發現；寫死日期的定時炸彈）。
+    monkeypatch.setattr(ew, "_today", lambda: date(2026, 10, 8))
     store = leads.empty_store()
     old = _lead(store, source="x:a", url="https://x.com/a/20", title="$AXTI $NVDA $MU 轉述", at="2026-08-01T00:00:00+00:00")
     terminal = _lead(store, source="x:a", url="https://x.com/a/21", title="$LITE 轉述", at="2026-08-01T00:00:00+00:00")

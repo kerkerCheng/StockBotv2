@@ -581,3 +581,33 @@ def test_wake_watches_close_when_the_narrative_stops_waiting(record, closed) -> 
     register_brief_watches(record, data=data, company_brief_ids=["ib_old", "ib_new"])
     assert (data["watches"][0]["status"] == "consumed") is closed
     assert data["watches"][1]["status"] == "active"
+
+
+
+def test_deep_dive_counts_what_is_left_of_this_weeks_two() -> None:
+    """做深每週 2 檔（2026-12-04 使用者「改，每週 2 檔好了 但有token的情況我也會主動」）：本週（排程時區週一起）登記的
+    `directed:deep_dive` lead 不到 2 則就差幾檔——使用者點名的也算、多開不會變負；上週日的、別的來源不算。"""
+    from datetime import datetime, time, timedelta, timezone
+
+    from engine_b import event_watch as ew
+
+    tz = ew._local_timezone()
+    monday = TODAY - timedelta(days=TODAY.weekday())
+
+    def lead(day: date, ticker: str, *, source: str = tl.DEEP_DIVE_SOURCE, who: str = "session", hour: int = 12) -> dict:
+        at = datetime.combine(day, time(hour), tzinfo=tz).astimezone(timezone.utc).isoformat()
+        return {"source": source, "first_seen": at, "status": "triaged_go",
+                "refs": {"deep_dive_ticker": ticker, "picked_by": who}}
+
+    def cell(*leads: dict):
+        return _collect(leads_store={"leads": {f"lead_{i}": one for i, one in enumerate(leads)}})["todo.deep_dive"]
+
+    assert cell().count == tl.DEEP_DIVES_PER_WEEK == 2 and cell().note is None
+    # 上週日深夜（排程時區）、別的來源：都不算
+    assert cell(lead(monday - timedelta(days=1), "OLD", hour=23), lead(monday, "X", source="directed:detective_X")).count == 2
+    # 週一凌晨開的算（換成 UTC 還是上週日）
+    early = cell(lead(monday, "AAOI", hour=0))
+    assert early.count == 1 and early.note == "本週已開 1：AAOI"
+    both = cell(lead(monday, "AAOI"), lead(TODAY, "COHR", who="user"))
+    assert both.count == 0 and both.note == "本週已開 2：AAOI、COHR"
+    assert cell(lead(monday, "A"), lead(monday, "B"), lead(TODAY, "C")).count == 0

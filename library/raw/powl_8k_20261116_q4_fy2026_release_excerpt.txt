@@ -1,0 +1,29 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/80420/000008042026000139/ex991-powlq4xfy2026earning.htm
+Source URL (8-K): https://www.sec.gov/Archives/edgar/data/80420/000008042026000139/powl-20261116.htm
+
+Excerpt:
+[EXCERPT — 有限逐字引文] Powell Industries, Inc. Form 8-K（Item 2.02 Results of Operations and Financial Condition，furnished；Item 9.01）附件 99.1：FY2026 第四季與全年財報新聞稿（會計年度截至 2026-09-30）
+PUBLISHED: 2026-11-16（8-K 報告日與簽署日；EDGAR file_date 2026-11-16，accession 0000080420-26-000139）
+RETRIEVED: 2026-12-04（本機直接抓 www.sec.gov/Archives 回 403，不換 UA；改由網頁讀取代理讀 8-K、索引與附件 99.1，回傳短引文。
+  下列每一句另以 EDGAR 全文搜尋 efts.sec.gov 限定 CIK 0000080420、8-K 逐句當片語查詢，全部命中 0000080420-26-000139:ex991-powlq4xfy2026earning.htm。
+  原文「New orders(2)」「Backlog(4)」的括號數字是附註標記，片語查詢時略過。）
+NOTE: 發行人自述（L8）。數字 POWL 敘事 ib_1638044101a14513 已由 10-K 與 11-17 法說節錄寫進（新訂單、在手 27 億美元、商業與其他工業 +179%、約 8,500 萬美元的資料中心單）；
+  新聞稿多的是第四季毛利率 34.9% 與「FY2026 全年的毛利率水準 FY2027 可維持」的管理層展望（沒有數字指引）。
+  2026-12-04 research-drain：lead_cb7fe86882c3b7fabae7bd1aa986477f。
+
+【第四季（2026 年 7–9 月）】
+"Revenues of $397 million increased 33%"
+"Gross profit of $138 million, or 34.9% of revenue, increased 48%"
+"New orders(2) totaled $710 million, an increase of 162%"
+"Backlog(4) as of September 30, 2026 totaled $2.7 billion, an increase of 96%"
+"the Commercial and Other Industrial market, which grew 179%"
+"a data center order valued at approximately $85 million"
+
+【全年】
+"Revenues totaled $1.3 billion, an increase of 14%"
+"Gross profit of $393 million, or 31.3% of revenue, increased 21%"
+
+【執行長與展望（沒有數字指引）】
+"continued momentum in data center demand"
+"we are optimistic that the momentum we experienced throughout Fiscal 2026 will continue into Fiscal 2027."
+"we believe that the margin profile recognized on a Fiscal 2026 total year basis is sustainable in Fiscal 2027"

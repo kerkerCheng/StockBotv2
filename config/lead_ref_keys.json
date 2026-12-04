@@ -345,6 +345,16 @@
         "value_type": "string",
         "description": "MOPS 歷史重訊回補（failure log #148）抓到的這則：重抓它的確切參數（ajax_t05st01 的 step=2 POST）。回補 lead 的 URL 與每日 opendata 同一把去重鍵、點進去不會有這則，追源靠這一欄"
       }
+    },
+    "deep_dive": {
+      "deep_dive_ticker": {
+        "value_type": "string",
+        "description": "這則 directed:deep_dive lead 做深的是哪一檔（2026-12-04 使用者「改，每週 2 檔好了」；research-drain「做深挑選」）；⑤「做深本週還沒開」的註記印它"
+      },
+      "picked_by": {
+        "value_type": "string",
+        "description": "誰點的這一檔做深：user（使用者點名）或 session（沒點名的週由研究 session 照「做深能回答什麼」代點）——一季量一次時兩種分開數（INV-5）"
+      }
     }
   }
 }

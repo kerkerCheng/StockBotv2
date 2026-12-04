@@ -1,0 +1,41 @@
+Source URL: https://www.secform4.com/insider-trading/80420.htm （第 2 頁：https://www.secform4.com/insider-trading/80420-1.htm）
+
+Excerpt:
+[EXCERPT — 有限逐字列] secform4.com（第三方彙整站，整理 SEC Form 4）：Powell Industries（POWL，CIK 0000080420）內部人交易，交易日 2025-12-01 到 2026-12-04 的賣出列
+PUBLISHED: 不適用（彙整頁，隨申報更新；讀取日 2026-12-04）
+RETRIEVED: 2026-12-04（網頁讀取代理讀一次，兩頁都 HTTP 200；openinsider.com 連線被拒、沒用）
+NOTE: 網路等級（第三方彙整），不是 Form 4 原件——www.sec.gov 擋本機通用 UA（403），原件沒逐份對；頁上寫「Shares are not adjusted for stock split.」
+  （Powell 2026-04-06 一股拆三股：4 月以前的價格與股數是拆股前的）。頁面沒有交易代碼字母、沒有 10b5-1 註記欄、沒有持股變動百分比欄。
+  「Shares Owned」是那一筆申報那個帳戶（直接或間接）交易後的股數，大股東分好幾個間接帳戶，不能拿來算賣出占總持股幾成。
+  同一段沒有任何買進列；另有 10 筆扣稅（Tax Withholding）、26 筆給股（Option Award）、1 筆贈與、1 筆持股申報，不列。
+  合計由網頁讀取代理照列出的 Total Amount 加總（27 列約 6,956 萬美元，含第 8 列）；主 session 另算大股東四列約 5,096 萬、執行長八列約 724 萬。
+  2026-12-04 research-drain：POWL 做深故事頁第 10 題（內部人）。
+
+【賣出列（Filing＝申報時間；Total Amount＝金額，照頁面）】
+"| 1 | 2026-12-02 4:04 pm | 2026-12-01 | Ni Ping | Corp Controller | Sale | $181.84 | 600 | $109,104 | 4,739 (Direct) |"
+"| 2 | 2026-10-20 4:35 pm | 2026-10-16 | Ni Ping | Corp Controller | Sale | $167.14 | 700 | $116,998 | 5,339 (Direct) |"
+"| 3 | 2026-10-02 4:41 pm | 2026-10-01 | Mauney William Marshall Jr | Vice President, R&D | Sale | $187.67 | 301 | $56,489 | 11,077 (Direct) |"
+"| 4 | 2026-10-02 4:29 pm | 2026-10-01 | COPE BRETT ALAN | President & CEO | Sale | $187.67 | 4,799 | $900,628 | 515,034 (Direct) |"
+"| 5 | 2026-08-17 4:06 pm | 2026-08-14 | Williams Richard E | Director | Sale | $203.05 | 2,250 | $456,863 | 37,380 (Direct) |"
+"| 6 | 2026-08-14 4:10 pm | 2026-08-13 | COPE BRETT ALAN | President & CEO | Sale | $207.01 | 4,500 | $931,545 | 512,733 (Direct) |"
+"| 7 | 2026-07-10 4:10 pm | 2026-07-09 | COPE BRETT ALAN | President & CEO | Sale | $241.55 | 4,440 | $1,072,482 | 517,233 (Direct) |"
+"| 8 | 2026-07-06 4:14 pm | 2026-07-01 | COPE BRETT ALAN | President & CEO | Sale | $0.01 | 36,000 | $360 | 521,673 (Direct) |"
+"| 9 | 2026-07-01 4:20 pm | 2026-06-30 | METCALF MICHAEL WILLIAM | Exec Vice President | Sale | $284.64 | 4,500 | $1,280,861 | 78,900 (Direct) |"
+"| 10 | 2026-06-26 5:57 pm | 2026-06-25 | POWELL THOMAS W | 10% Owner | Sale | $294.49 | 33,958 | $10,000,291 | 2,194,064 (Indirect Direct) |"
+"| 11 | 2026-06-12 4:04 pm | 2026-06-11 | COPE BRETT ALAN | President & CEO | Sale | $272.64 | 4,440 | $1,210,522 | 485,673 (Direct) |"
+"| 12 | 2026-06-01 4:26 pm | 2026-05-28 | Singh Mohit | Director | Sale | $293.21 | 1,350 | $395,834 | 2,730 (Direct) |"
+"| 13 | 2026-05-15 4:23 pm | 2026-05-14 | COPE BRETT ALAN | President & CEO | Sale | $301 | 4,440 | $1,336,440 | 490,113 (Direct) |"
+"| 14 | 2026-05-15 4:21 pm | 2026-05-14 | Williams Richard E | Director | Sale | $299.19 | 5,250 | $1,570,741 | 39,630 (Direct) |"
+"| 15 | 2026-05-13 4:14 pm | 2026-05-11 | Mauney William Marshall Jr | Vice President, R&D | Sale | $323.69 | 2,500 | $809,218 | 10,853 (Direct) |"
+"| 16 | 2026-04-13 4:47 pm | 2026-04-09 | COPE BRETT ALAN | President & CEO | Sale | $233.96 | 4,440 | $1,038,782 | 164,851 (Direct) |"
+"| 17 | 2026-04-02 4:11 pm | 2026-03-31 | METCALF MICHAEL WILLIAM | Exec Vice President | Sale | $528 | 3,000 | $1,583,988 | 27,800 (Direct) |"
+"| 18 | 2026-03-23 4:32 pm | 2026-03-19 | POWELL THOMAS W | 10% Owner | Sale | $502.23 | 49,778 | $25,000,005 | 2,228,022 (Indirect Direct) |"
+"| 19 | 2026-03-16 4:01 pm | 2026-03-12 | COPE BRETT ALAN | President & CEO | Sale | $504.8 | 1,480 | $747,104 | 169,291 (Direct) |"
+"| 20 | 2026-02-26 5:37 pm | 2026-02-24 | POWELL THOMAS W | 10% Owner | Sale | $561.21 | 1,477 | $828,906 | 2,277,800 (Indirect Direct) |"
+"| 21 | 2026-02-13 5:48 pm | 2026-02-11 | POWELL THOMAS W | 10% Owner | Sale | $597.52 | 25,316 | $15,126,885 | 2,279,277 (Indirect Direct) |"
+"| 22 | 2026-02-12 4:08 pm | 2026-02-11 | Ni Ping | Corp Controller | Sale | $590 | 70 | $41,300 | 2,023 (Direct) |"
+"| 23 | 2026-02-12 4:07 pm | 2026-02-10 | Eckenrode David L | Assistant Secretary/Treasurer | Sale | $570 | 295 | $168,150 | 443 (Direct) |"
+"| 24 | 2026-02-10 4:25 pm | 2026-02-09 | Birchall John | Managing Director / Director | Sale | $582.5 | 2,400 | $1,398,000 | 6,567 (Direct) |"
+"| 25 | 2026-02-09 4:21 pm | 2026-02-06 | McKertcher Terry B | Vice President, Operations | Sale | $557.44 | 3,000 | $1,672,313 | 4,433 (Direct) |"
+"| 26 | 2025-12-22 4:03 pm | 2025-12-19 | Mauney William Marshall Jr | Vice President, R&D | Sale | $331.73 | 3,000 | $995,190 | 4,451 (Direct) |"
+"| 27 | 2025-12-08 4:11 pm | 2025-12-08 | McKertcher Terry B | Vice President, Operations | Sale | $340.64 | 2,100 | $715,341 | 7,433 (Direct) |"

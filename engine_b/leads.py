@@ -716,8 +716,18 @@ def advance(
     # 讀的就是這裡。之前的轉移沒有時間戳，不補（不編時間，INV-6）——這個數從 10-07 起才有。
     lead.setdefault("transitions", []).append({"at": stamp, "from": current, "to": to_status})
     if to_status == "pending":
-        # un-park：清掉舊 triage，回到待判斷
+        # un-park：清掉舊 triage，回到待判斷——舊收據先移進 triage_history（與 `requeue_for_triage` 同一個形狀；
+        # 2026-12-04 failure log #192：三則照「改觸發條件走解除停放→重新停放」指路，挑選理由與分類被清成 None）
+        if lead.get("triage"):
+            lead.setdefault("triage_history", []).append({
+                "status": current, "triage": dict(lead["triage"]), "superseded_at": stamp,
+                "superseded_reason": "un-park（advance pending）"})
         lead["triage"] = None
+    elif current == "pending" and to_status == "parked" and not lead.get("triage"):
+        # 解除停放後沒有重新 triage 就直接停回去（改觸發條件的那條路）：判斷沒變，放回剛移走的那份收據
+        last = (lead.get("triage_history") or [None])[-1]
+        if isinstance(last, dict) and last.get("superseded_reason") == "un-park（advance pending）":
+            lead["triage"] = dict(last["triage"])
     if cleaned_ref:
         _record_trace_history(lead, cleaned_ref, at=stamp)
         lead["refs"].update(cleaned_ref)
@@ -762,6 +772,14 @@ def annotate_refs(
     cleaned = validate_ref_updates(refs)
     lead = _require(store, lead_id)
     lead.setdefault("refs", {})
+    trigger = str(cleaned.get("trace_next_trigger") or "").strip()
+    if (lead.get("status") == "parked" and trigger
+            and trigger != str(lead["refs"].get("trace_next_trigger") or "").strip()
+            and not {"trace_trigger_kind", "trace_trigger_entities"} & set(cleaned)
+            and str({**lead["refs"], **cleaned}.get("trace_requires_user") or "").lower() not in {"1", "true", "yes"}):
+        # 等待種類與 watch 只在停放那一刻由觸發條件推；補標記改觸發條件不重算——舊的「不等」留著、新寫的「無」沒標成不等，
+        # 兩種都落成接不上的等待（failure log #192，2026-12-04 兩則）。拒收、指路，不在這裡複製一份停放邏輯。
+        raise LeadStateError(f"{lead_id} 已停放：改觸發條件要走 advance pending → advance parked（停放時才重算等待種類並建 watch）")
     _record_trace_history(lead, cleaned, at=_now())  # 前次結論不被同名 ref 蓋掉（failure log #2）
     lead["refs"].update(cleaned)
     return lead
@@ -1410,6 +1428,10 @@ def _requeue_related_trace_backlog(
             if not lead_id or lead_id not in store["leads"]:
                 continue
             candidate = store["leads"][lead_id]
+            # 日期型到期不是這則 lead 叫醒的：留 fired 交 consume-fired（同一輪 daily 的 ⑨；標 watch:<id>、叫醒過即 consume）。
+            # 記成 related_triaged_lead 會讓人去讀不相干的觸發 lead（failure log #191：14 筆，共用標的都是空的）。
+            if watch.get("kind") == "date":
+                continue
             if candidate.get("status") != "parked":
                 ew.reactivate(watch_data, watch["watch_id"])
                 touched = True

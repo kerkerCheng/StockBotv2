@@ -1,0 +1,41 @@
+SOURCE: 聯發科技（MediaTek，2454.TW）新聞中心——與 Ayar Labs 共同發布的新聞稿（繁體中文版）
+URL: https://www.mediatek.com/zh-tw/press-room/ayar-labs-and-mediatek-collaborate-to-tape-out-portfolio-of-optical-engines-on-tsmcs-coupe-platform
+PUBLISHED: 2026-12-03（頁面 datePublished 2026-12-03T00:45:00Z＝美西 12-02 傍晚；頁面印「2026年12月3日」）
+RETRIEVED: 2026-12-04（HTML 轉文字後逐字照抄；Ayar Labs 官網新聞頁對抓取回 403，沒有繞）
+STORAGE: repo_excerpt（公司官方新聞稿節錄）
+NOTE: 一手（發布者是共同開發的兩家自己）。這是設計定案（tape-out），下一步是首批晶片送樣客戶評估——沒有具名客戶、量產時程、
+      製程、數量或價格；聯發科是共同開發方（SerDes 與 ASIC 設計），不是採用 Ayar 光引擎量產產品的客戶。
+      lead_79e0ef95（x:carrioresearch 轉述）追到的一手。
+
+[新聞稿｜第 1 段節錄]
+針對 CPO 與 NPO Scale-Up 架構，推出多款符合 OCI-MSA 規範以及單波長 200G 規格之光學引擎
+
+[新聞稿｜第 2 段節錄]
+Ayar Labs 與聯發科技宣布，成功完成多款以台積電 COUPE™ （Compact Universal Photonic Engine）平台開發之光學引擎的設計定案，此為邁向首批晶片（first silicon）送樣客戶評估的關鍵里程碑。此系列產品橫跨多代光學運算互連多源協議（Optical Compute Interconnect Multi-Source Agreement，OCI-MSA）規範，並包含單波長 200 Gbps 規格，為客製化 AI 晶片在可高量產的製造平台上，提供多種光學介面選擇。
+
+[新聞稿｜第 3 段節錄]
+聯發科技共同營運長暨財務長顧大為表示，隨著 AI 資料中心對頻寬與電力需求達到前所未有的規模，近封裝光學與共同封裝光學方案已成為次世代運算與 AI 基礎架構的關鍵。Ayar Labs 是我們重要的生態系夥伴，擁有堅實的產品藍圖，以及邁向商用規模量產的明確路徑，我們期待藉由與 Ayar Labs 的合作，帶來領先業界的光學方案，以支持我們日益成長的資料中心商機。
+
+[新聞稿｜第 4 段節錄]
+Ayar Labs 共同創辦人暨執行長 Mark Wade 表示，隨著客戶追求高頻寬、低延遲、長距離且高能效的通訊方案，採用光學賦能的 AI 架構逐漸成為主流。結合聯發科技業界領先的 SerDes 與 ASIC 設計能力，加上 Ayar Labs 在光學引擎設計與量產方面的專業，客戶得以充分釋放其 xPU 與交換器晶片的潛能。我們與聯發科技攜手推出的近封裝與共同封裝解決方案，能滿足頂尖晶片設計團隊在 scale out、scale up 與 scale in 上的需求。
+
+[新聞稿｜第 5 段節錄]
+透過此次合作，Ayar Labs 與聯發科技共同開發了一系列符合 OCI-MSA 規範的光學引擎，可對應不同的 Scale-Up 需求與晶片整合策略，包含近封裝光學（NPO）與共同封裝光學（CPO）。
+
+[新聞稿｜第 6 段節錄]
+符合第一代 OCI-MSA 規範的光學引擎：支援針對功耗與交換器基數（switch radix）進行最佳化設計的第一代 OCI-MSA 實作。
+
+[新聞稿｜第 7 段節錄]
+以第二代 OCI-MSA 規範為目標的光學引擎：將同樣架構延伸到下一代 SerDes。
+
+[新聞稿｜第 8 段節錄]
+單波長 200G 規格的光學引擎：瞄準 200 Gbps PAM4 CWDM 實作，包括 IEEE P802.3dj 乙太網路與未來雙向架構。
+
+[新聞稿｜第 9 段節錄]
+此次光學引擎皆基於台積電 COUPE 平台打造，該平台混合鍵合（hybrid bonding）電子與光子積體電路，提供 AI Scale-Up 所需之頻寬密度與能源效率。
+
+[新聞稿｜第 10 段節錄]
+此外，Ayar Labs 今年也以基於 COUPE 平台的光學引擎，在台積電北美技術論壇（TSMC North America Technology Symposium）上榮獲台積電年度最佳展示獎的肯定。
+
+[新聞稿｜第 11 段節錄]
+Ayar Labs 成立於 2015 年，投資方包括美國及國際創投公司，以及超微（AMD）、Applied Ventures、聯發科技（MediaTek）、輝達（NVIDIA）、VentureTech Alliance 與緯穎科技（Wiwynn）等策略投資者。

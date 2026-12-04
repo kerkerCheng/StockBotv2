@@ -282,6 +282,29 @@ Lumentum、住友並列，協議也是非獨家。它和別家不同在六吋磷
 & '.venv\Scripts\python.exe' -m webapp materialize <T>                           # 個股頁才看得到
 ```
 
+**段「做深挑選」（⑤「做深本週還沒開」；2026-12-04 使用者：「改，每週 2 檔好了 但有token的情況我也會主動」——AGENTS「個股的
+消費單位是一頁故事」）**：每週（排程時區週一起）開 2 檔做深；使用者點名的一起算、多點不限（額度是 token，不是誰點的）。不到 2 檔
+就由研究 session 代點——**醒來待檢的語意等待判完、`python -m webapp materialize --candidates` 之後**挑（還在三段固定之前，
+同一輪的 pq1 排得到）：醒來沒判的等待會讓那一檔暫時離開可開，早上的板看不到它（12-04 第一次挑時少看了 10 檔）。
+- **挑誰**：可開與已持有、還沒有故事頁的檔（已有頁的看 `python -m alpha story-page list`；不要、買不到、非倍率的不挑）。
+  照「做深能回答什麼」挑，理由要說得出是哪一種：①深挖清單「缺」或加碼條件還沒查的多、做深一次答得掉 ②讀到邊沒做（客戶為什麼選它、
+  什麼會換掉它答不出）③等的事件快到（對帳日或裁決點在兩週內）——先做深，事件來時讀得懂 ④新的一手剛入庫（新的一半剛出現，偵探最值錢）。
+  **不照「看起來會不會漲」、漲多少、多便宜挑**——那是換了名字的「該買誰」（L19）；理由裡出現價格、漲幅、估值就重寫。
+- **登記**（使用者點名的也照登、`picked_by=user`；⑤ 數的是本週登了幾則）：
+
+```powershell
+& '.venv\Scripts\python.exe' -m engine_b.cli register --source directed:deep_dive --url "deep-dive://<T>/<YYYY-MM-DD>" --title "做深 <T>：<做深能回答什麼的一句>"
+& '.venv\Scripts\python.exe' -m engine_b.cli annotate <lead_id> --ref deep_dive_ticker=<T> --ref picked_by=session
+& '.venv\Scripts\python.exe' -m engine_b.cli triage <lead_id> --go --tier 4 --reason "<①–④哪一種＋缺的是什麼>" --content-type structural_fact --decision-impact candidate_set --classified-by interactive:directed
+```
+
+- **做**：照 [`skills/detective`](../detective/SKILL.md)「做深」做到蒐證包，再照 [`skills/stock-story`](../stock-story/SKILL.md) 出故事頁；
+  做完 `advance <lead_id> parked`，`trace_status` 照蒐證等級（拿到一手＝`original_obtained`、只到二手＝`tier_1_2_honest_passthrough`），
+  `parked_reason` 寫故事頁、敘事版本與新登的等待。一輪做不完照 Step 5 中斷收：lead 留在 pq1、下一輪接著做。
+- **成本先說**：做深的內勤子代理一次約 30 萬 tokens（偵探 skill）；一輪要開兩位以上先報規模。
+- **量**（INV-5）：一季看一次被挑的與同期沒被挑的可開——候選狀態有沒有移動、使用者有沒有據以選擇（看了沒買的帳、成交收據）；
+  `picked_by` 分開數使用者點的與 session 代點的。
+
 **段「會計師意見」（⑤「會計師意見還沒讀」；2026-11-30 使用者看亞泰個股頁：「會死嗎 going concern 這一格為什麼還沒做」）**：
 會死嗎第四盞燈要讀**最新一份年度查核報告**，經 pq2 寫進 Engine C（`going_concern_opinion`，judgment）——可開與已持有每檔都要有；
 判讀打架（同一天多筆）也落在這一格，處置是提取代關係，不是再寫一筆。一段做幾檔、同市場的一起做；每檔一個提案，收尾摘要逐號列

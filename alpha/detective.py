@@ -189,11 +189,14 @@ def _docs_line(docs: Sequence[DocInfo]) -> str:
 
 
 def build_questions(company: str, neighbors: Sequence[Neighbor], docs_by_company: Mapping[str, Sequence[DocInfo]],
-                    consensus_lines: Sequence[str], *, with_narrative: bool) -> list[str]:
-    """問句清單。每個鄰居照角色問一題（庫裡沒有它的文件也問——沒有本身是洞，INV-3）；另有固定的五題。"""
+                    consensus_lines: Sequence[str], *, with_narrative: bool, with_magnitude: bool = True) -> list[str]:
+    """問句清單。每個鄰居照角色問一題（庫裡沒有它的文件也問——沒有本身是洞，INV-3）；另有固定的五題。
+    with_magnitude＝現行敘事有沒有量級格（2026-12-04：1802、POWL 兩份回報都指出沒有量級格的敘事仍被問「量級那一格的②」）。"""
     qs: list[str] = []
     if consensus_lines:
-        target = "敘事『量級』那一格的②（量的天花板）與計畫路徑" if with_narrative else "公司文件寫的擴產計畫"
+        target = ("敘事『量級』那一格的②（量的天花板）與計畫路徑" if with_narrative and with_magnitude
+                  else "敘事『什麼必須為真』那一格的計畫路徑（這版敘事沒有量級格，自己從原文重算）" if with_narrative
+                  else "公司文件寫的擴產計畫")
         qs.append("共識：" + "；".join(consensus_lines) + f"。{target}和共識差多少？差出來的那一段是量、價還是時間？"
                   "哪些計畫外的東西還沒被寫進去，哪些會讓共識往下修？")
     else:

@@ -1,0 +1,35 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/2080126/000208012626000035/fps-20260630.htm
+
+Excerpt:
+[EXCERPT — 有限逐字引文] Forgent Power Solutions, Inc.（FPS）Form 10-K（fiscal year ended 2026-06-30；EDGAR 申報日 2026-09-15，accession 0002080126-26-000035）：產品、資料中心占營收、在手訂單、擴產、交期
+PUBLISHED: 2026-09-15（EDGAR 申報日）
+RETRIEVED: 2026-12-04（本機直接抓 www.sec.gov/Archives 回 403，不換 UA；網頁讀取代理讀到前約 4 萬字（全文約 34 萬字），其餘是代理的摘要。
+  下列片語逐句以 EDGAR 全文搜尋 efts.sec.gov 限定 CIK 0002080126、10-K 當片語查詢，全部命中 0002080126-26-000035:fps-20260630.htm；
+  產品清單那一句在代理讀到的前段、是逐字。片語前後的字沒有核到，只引片語本身。）
+NOTE: 對手自述（L8；Forgent 是配電開關設備層的供給側同業，不是 Powell 的買方）。全文搜尋「Powell Industries」也命中這份 10-K，
+  上下文沒讀到——不寫它把 Powell 放在哪一類（多半是競爭者段，沒核到不寫）。
+  2026-12-04 research-drain：POWL 做深外勤（lead_f4b93dadfe86002b6ac7400fe4992d72）；圖上沒有 Forgent，登記成線索。
+
+【產品】
+"Major product categories of electrical distribution equipment that we manufacture and sell include automatic transfer switches ("ATS"), dry type transformers, electrical houses ("eHouse"), generator connection cabinets, liquid filled transformers, panelboards, power distribution units ("PDU"), power skids, remote power panels ("RPP"), switchboards, switchgear, and tap boxes."
+
+【資料中心占營收、在手訂單（片語）】
+"approximately 59% of our fiscal 2026 revenues from products used in Data Centers"
+"we had backlog of approximately $3.0 billion"
+
+【擴產與交期（片語）】
+"We are in the process of expanding our manufacturing capacity"
+"added 1.8 million square feet of manufacturing space"
+"significantly shorter lead times and greater levels of customization than our competitors"
+
+【2026-12-04 下午補：價格、短缺、競爭（片語；網頁讀取代理逐字讀到，再以 EDGAR 全文搜尋限定 CIK 0002080126、10-K、2026-09 逐句當片語查詢，各命中 1 筆＝本份 10-K）】
+NOTE: 代理讀了 Item 1 全部、Item 1A 前段與後段、Item 2–5、Item 7 前段（約 34 萬字裡約 24 萬字）；讀到的部分沒有金額的市場規模、沒有引用研究機構、沒有點名 Powell。
+  片語前後的字沒核到，只引片語本身。
+"the price of electrical distribution equipment in the United States has increased significantly"
+"such as medium voltage switchgear and transformers, are in short supply"
+"Our industry is currently capacity constrained in many product categories"
+"We compete on the basis of lead time, ability to customize, product performance and features, reliability, and price"
+"In the Data Center market, we compete with Vertiv Holdings"
+
+【2026-12-04 傍晚補：公司自述那一句（片語；EDGAR 全文搜尋限定 CIK 0002080126、10-K、2026-09 命中 1 筆＝0002080126-26-000035:fps-20260630.htm；入圖包要一句逐字具名 Forgent 的引文）】
+"Forgent is a leading designer and manufacturer of electrical distribution equipment"

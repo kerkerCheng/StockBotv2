@@ -3664,6 +3664,34 @@
         "Quanta Computer",
         "Quanta Manufacturing Nashville"
       ]
+    },
+    {
+      "company_id": "co:forgent_power_solutions",
+      "research_ticker": "FPS",
+      "market_currency": "USD",
+      "execution_currency": "USD",
+      "execution_venue": "NYSE",
+      "display_name": "Forgent Power Solutions, Inc.",
+      "_display_name_source": "data.sec.gov submissions（CIK 0002080126）申報人名稱「Forgent Power Solutions, Inc.」、交易所 NYSE、代號 FPS（2026-12-04 讀）；S-1 2026-06-29「Our Class A common stock trades on the NYSE under the symbol “FPS.”」",
+      "_note": "隨配電開關設備層供給側入圖包 staged（2026-12-04，drop 即回退；入圖包見 forgent_distribution_switchgear_2026_12_04_action.json）：配電設備商、FY2026 約 59% 營收來自資料中心；系統口徑非邊緣（市值約 65.9 億美元、分析師 13 家，2026-12-04 alpha edge）。不放單詞代號以外的縮寫（FPS 會誤認成 frames per second）",
+      "name_aliases": [
+        "Forgent Power Solutions",
+        "Forgent"
+      ]
+    },
+    {
+      "company_id": "co:sinoma_science_technology",
+      "research_ticker": "002080.SZ",
+      "market_currency": "CNY",
+      "execution_currency": "CNY",
+      "execution_venue": "SZSE",
+      "display_name": "中材科技股份有限公司",
+      "_display_name_source": "巨潮資訊 投资者关系活动记录表 2026-003 表頭「证券代码：002080 证券简称：中材科技」與標題「中材科技股份有限公司投资者关系活动记录表」（2026-12-04 本機抽字）",
+      "_note": "隨低介電布與 IC 載板布兩層供給側入圖包 staged（2026-12-04，drop 即回退；入圖包見 sinoma_low_dk_ic_substrate_glass_cloth_2026_12_04_action.json）：特種玻纖布由子公司泰山玻纖生產（別名不放子公司名，INV-1）",
+      "name_aliases": [
+        "中材科技",
+        "Sinoma Science & Technology"
+      ]
     }
   ]
 }

@@ -1,0 +1,91 @@
+Source URL: https://efts.sec.gov/LATEST/search-index（SEC EDGAR 全文搜尋 API；三個查詢的網址在各段）
+
+Excerpt:
+[EXCERPT — 搜尋結果清單] SEC EDGAR 全文搜尋：誰的申報寫到 Powell Industries（排除 Powell 自己，CIK 0000080420）
+PUBLISHED: 不適用（搜尋結果，不是一份文件；查詢日 2026-12-04）
+RETRIEVED: 2026-12-04（urllib，通用 UA research-reader/1.0、不帶信箱；每頁 100 筆，翻到沒有為止）
+NOTE: 2026-12-04 research-drain：POWL 做深外勤（lead_f4b93dadfe86002b6ac7400fe4992d72）問「有沒有買方或 EPC 的申報點名 Powell」。
+  同日上午先跑過同樣三個查詢（輸出沒存檔），下午重跑存成這份；兩次的檔數若不同，以這份為準。
+  讀過的（網頁讀取代理，前約 4 萬字；Archrock 全文）：BlockchAIn 424B4 與 10-K（Powell 是 Jerome Powell，代理摘要）、Solaris 10-K（法務長 Christopher M. Powell，代理摘要）、
+  Forgent 10-K 與 Trump Media S-4/A（前段沒有 Powell）、Archrock 8-K Ex.99.1（Powell 獨立董事轉任 Archrock 財務長，逐字）——沒有一份把 Powell 寫成供應商。
+  委託書（DEF 14A）沒逐份讀；全文搜尋只收 EDGAR 申報，不含新聞稿與法說逐字稿。所以是「讀過的沒有」，不是「不存在」。
+
+【查詢 1】"Powell Industries"｜表單：不限｜2025-01-01 到 2026-12-04｜API 回報總數 10000（含 Powell 自己）｜排除 Powell 自己後 778 個檔
+  查詢網址：https://efts.sec.gov/LATEST/search-index?q=%22Powell+Industries%22&dateRange=custom&startdt=2025-01-01&enddt=2026-12-04&from=0
+  表單分布：NPORT-P 709、13F-HR 51、N-PX 8、NT NPORT-P 5、8-K 2、N-CSR 1、13F-HR/A 1、NPORT-P/A 1
+
+【查詢 2】"Powell Industries"｜表單：10-K,10-Q,8-K,S-1,S-4,424B4,424B3,424B5,20-F,6-K,F-1,DEF 14A,10-K405｜2025-01-01 到 2026-12-04｜API 回報總數 138（含 Powell 自己）｜排除 Powell 自己後 47 個檔
+  查詢網址：https://efts.sec.gov/LATEST/search-index?q=%22Powell+Industries%22&dateRange=custom&startdt=2025-01-01&enddt=2026-12-04&from=0&forms=10-K%2C10-Q%2C8-K%2CS-1%2CS-4%2C424B4%2C424B3%2C424B5%2C20-F%2C6-K%2CF-1%2CDEF+14A%2C10-K405
+  表單分布：DEF 14A 34、10-Q 3、S-4/A 3、8-K 2、424B3 2、10-K 2、S-4 1
+"{"file_date": "2026-11-06", "form": "424B3", "display_names": "Trump Media & Technology Group Corp.  (DJT, DJTWW)  (CIK 0001849635)", "_id": "0001437749-26-035350:djt20261104_424b3.htm"}"
+"{"file_date": "2026-11-02", "form": "S-4/A", "display_names": "Trump Media & Technology Group Corp.  (DJT, DJTWW)  (CIK 0001849635)", "_id": "0001437749-26-034438:djt20261029_s4a.htm"}"
+"{"file_date": "2026-10-29", "form": "S-4/A", "display_names": "Trump Media & Technology Group Corp.  (DJT, DJTWW)  (CIK 0001849635)", "_id": "0001437749-26-033844:djt20261026_s4a.htm"}"
+"{"file_date": "2026-10-09", "form": "DEF 14A", "display_names": "LSI INDUSTRIES INC  (LYTS)  (CIK 0000763532)", "_id": "0001437749-26-032435:lyts20261006_def14a.htm"}"
+"{"file_date": "2026-09-30", "form": "DEF 14A", "display_names": "Kimball Electronics, Inc.  (KE)  (CIK 0001606757)", "_id": "0001606757-26-000056:ke-20260930.htm"}"
+"{"file_date": "2026-09-16", "form": "DEF 14A", "display_names": "STRATTEC SECURITY CORP  (STRT)  (CIK 0000933034)", "_id": "0001193125-26-393209:strt-20260916.htm"}"
+"{"file_date": "2026-09-15", "form": "10-K", "display_names": "Forgent Power Solutions, Inc.  (FPS)  (CIK 0002080126)", "_id": "0002080126-26-000035:fps-20260630.htm"}"
+"{"file_date": "2026-07-23", "form": "DEF 14A", "display_names": "TRANSCAT INC  (TRNS)  (CIK 0000099302)", "_id": "0001140361-26-029371:edge20075511x1_def14a.htm"}"
+"{"file_date": "2026-06-25", "form": "8-K", "display_names": "Archrock, Inc.  (AROC)  (CIK 0001389050)", "_id": "0001104659-26-077839:tm2618970d1_ex99-1.htm"}"
+"{"file_date": "2026-06-25", "form": "8-K", "display_names": "Archrock, Inc.  (AROC)  (CIK 0001389050)", "_id": "0001104659-26-077839:tm2618970d1_8k.htm"}"
+"{"file_date": "2026-06-18", "form": "DEF 14A", "display_names": "AMERICAN SUPERCONDUCTOR CORP /DE/  (AMSC)  (CIK 0000880807)", "_id": "0001193125-26-275809:d129644ddef14a.htm"}"
+"{"file_date": "2026-04-30", "form": "10-Q", "display_names": "TRIMAS CORP  (TRS)  (CIK 0000842633)", "_id": "0000842633-26-000029:trs_03312026xexh103.htm"}"
+"{"file_date": "2026-04-30", "form": "10-Q", "display_names": "TRIMAS CORP  (TRS)  (CIK 0000842633)", "_id": "0000842633-26-000029:trs_03312026xexh104.htm"}"
+"{"file_date": "2026-04-23", "form": "424B3", "display_names": "CECO ENVIRONMENTAL CORP  (CECO)  (CIK 0000003197)", "_id": "0001104659-26-047714:tm2611145-7_424b3.htm"}"
+"{"file_date": "2026-04-21", "form": "S-4/A", "display_names": "CECO ENVIRONMENTAL CORP  (CECO)  (CIK 0000003197)", "_id": "0001104659-26-046151:tm2611145-3_s4a.htm"}"
+"{"file_date": "2026-04-10", "form": "DEF 14A", "display_names": "BEL FUSE INC /NJ  (BELFA, BELFB)  (CIK 0000729580)", "_id": "0001437749-26-011998:belfa20260303_def14a.htm"}"
+"{"file_date": "2026-04-09", "form": "DEF 14A", "display_names": "Ranpak Holdings Corp.  (PACK)  (CIK 0001712463)", "_id": "0001140361-26-014014:ny20063317x2_def14a.htm"}"
+"{"file_date": "2026-04-08", "form": "S-4", "display_names": "CECO ENVIRONMENTAL CORP  (CECO)  (CIK 0000003197)", "_id": "0001104659-26-040556:tm2611145-1_s4.htm"}"
+"{"file_date": "2026-04-07", "form": "DEF 14A", "display_names": "HomeTrust Bancshares, Inc.  (HTB)  (CIK 0001538263)", "_id": "0001538263-26-000032:htbi-20260403.htm"}"
+"{"file_date": "2026-04-01", "form": "DEF 14A", "display_names": "Solaris Energy Infrastructure, Inc.  (SEI)  (CIK 0001697500)", "_id": "0001140361-26-012799:ny20062642x1_def14a.htm"}"
+"{"file_date": "2026-04-01", "form": "DEF 14A", "display_names": "AAON, INC.  (AAON)  (CIK 0000824142)", "_id": "0000824142-26-000011:aaon-20260401.htm"}"
+"{"file_date": "2026-04-01", "form": "DEF 14A", "display_names": "Gentherm Inc  (THRM)  (CIK 0000903129)", "_id": "0001140361-26-012756:ny20062556x1_def14a.pdf"}"
+"{"file_date": "2026-04-01", "form": "DEF 14A", "display_names": "Gentherm Inc  (THRM)  (CIK 0000903129)", "_id": "0001140361-26-012756:ny20062556x1_def14a.htm"}"
+"{"file_date": "2026-03-27", "form": "DEF 14A", "display_names": "FORUM ENERGY TECHNOLOGIES, INC.  (FET)  (CIK 0001401257)", "_id": "0001401257-26-000021:fet-20260326.htm"}"
+"{"file_date": "2026-03-24", "form": "DEF 14A", "display_names": "ROGERS CORP  (ROG)  (CIK 0000084748)", "_id": "0001140361-26-010927:ny20055473x1_def14a.htm"}"
+"{"file_date": "2026-03-13", "form": "DEF 14A", "display_names": "BADGER METER INC  (BMI)  (CIK 0000009092)", "_id": "0001193125-26-106185:bmi-20260311.htm"}"
+"{"file_date": "2026-03-12", "form": "DEF 14A", "display_names": "LITTELFUSE INC /DE  (LFUS)  (CIK 0000889331)", "_id": "0001140361-26-009256:ny20057422x2_def14a.htm"}"
+"{"file_date": "2026-03-10", "form": "DEF 14A", "display_names": "Mayville Engineering Company, Inc.  (MEC)  (CIK 0001766368)", "_id": "0001104659-26-025849:tmb-20260421xdef14a.htm"}"
+"{"file_date": "2026-02-27", "form": "10-K", "display_names": "NATURAL RESOURCE PARTNERS LP  (NRP)  (CIK 0001171486)", "_id": "0001437749-26-006147:nrp20251231_10k.htm"}"
+"{"file_date": "2025-12-10", "form": "DEF 14A", "display_names": "ESCO TECHNOLOGIES INC  (ESE)  (CIK 0000866706)", "_id": "0001104659-25-119876:tm2526352d4_def14a.htm"}"
+"{"file_date": "2025-09-25", "form": "DEF 14A", "display_names": "Kimball Electronics, Inc.  (KE)  (CIK 0001606757)", "_id": "0001606757-25-000046:ke-20250925.htm"}"
+"{"file_date": "2025-09-19", "form": "DEF 14A", "display_names": "LSI INDUSTRIES INC  (LYTS)  (CIK 0000763532)", "_id": "0001437749-25-029410:lyts20250912_def14a.htm"}"
+"{"file_date": "2025-09-11", "form": "DEF 14A", "display_names": "STRATTEC SECURITY CORP  (STRT)  (CIK 0000933034)", "_id": "0000950170-25-114215:strt-20250911.htm"}"
+"{"file_date": "2025-07-24", "form": "DEF 14A", "display_names": "TRANSCAT INC  (TRNS)  (CIK 0000099302)", "_id": "0001206774-25-000462:trns4509161-def14a.htm"}"
+"{"file_date": "2025-06-18", "form": "DEF 14A", "display_names": "Thermon Group Holdings, Inc.  (THR)  (CIK 0001489096)", "_id": "0001489096-25-000097:thr-20250618.htm"}"
+"{"file_date": "2025-06-13", "form": "DEF 14A", "display_names": "AMERICAN SUPERCONDUCTOR CORP /DE/  (AMSC)  (CIK 0000880807)", "_id": "0001193125-25-140726:d874515ddef14a.htm"}"
+"{"file_date": "2025-05-27", "form": "DEF 14A", "display_names": "AZZ INC  (AZZ)  (CIK 0000008947)", "_id": "0001104659-25-052771:tm2512608-1_def14a.htm"}"
+"{"file_date": "2025-04-29", "form": "10-Q", "display_names": "TRIMAS CORP  (TRS)  (CIK 0000842633)", "_id": "0000842633-25-000080:trs_03312025xexh102.htm"}"
+"{"file_date": "2025-04-11", "form": "DEF 14A", "display_names": "BEL FUSE INC /NJ  (BELFA, BELFB)  (CIK 0000729580)", "_id": "0001437749-25-011718:belfb20250401_def14a.htm"}"
+"{"file_date": "2025-04-10", "form": "DEF 14A", "display_names": "CECO ENVIRONMENTAL CORP  (CECO)  (CIK 0000003197)", "_id": "0001558370-25-004649:ceco-20250520xdef14a.htm"}"
+"{"file_date": "2025-04-10", "form": "DEF 14A", "display_names": "Ranpak Holdings Corp.  (PACK)  (CIK 0001712463)", "_id": "0001140361-25-013260:ny20041630x2_def14a.htm"}"
+"{"file_date": "2025-04-08", "form": "DEF 14A", "display_names": "HomeTrust Bancshares, Inc.  (HTB)  (CIK 0001538263)", "_id": "0001538263-25-000051:htbi-20250408.htm"}"
+"{"file_date": "2025-04-02", "form": "DEF 14A", "display_names": "AAON, INC.  (AAON)  (CIK 0000824142)", "_id": "0000824142-25-000110:aaon-20250402.htm"}"
+"{"file_date": "2025-03-27", "form": "DEF 14A", "display_names": "Gentherm Inc  (THRM)  (CIK 0000903129)", "_id": "0001140361-25-010582:ny20041334x1_def14a.pdf"}"
+"{"file_date": "2025-03-27", "form": "DEF 14A", "display_names": "Gentherm Inc  (THRM)  (CIK 0000903129)", "_id": "0001140361-25-010582:ny20041334x1_def14a.htm"}"
+"{"file_date": "2025-03-17", "form": "DEF 14A", "display_names": "BADGER METER INC  (BMI)  (CIK 0000009092)", "_id": "0000950170-25-040448:bmi-20250313.htm"}"
+"{"file_date": "2025-03-11", "form": "DEF 14A", "display_names": "Mayville Engineering Company, Inc.  (MEC)  (CIK 0001766368)", "_id": "0001558370-25-002650:tmb-20250422xdef14a.htm"}"
+
+【查詢 3】"Powell" "switchgear"｜表單：10-K,10-Q,8-K,S-1,S-4,424B4,424B3,424B5,20-F,6-K,F-1,DEF 14A,10-K405｜2025-01-01 到 2026-12-04｜API 回報總數 30（含 Powell 自己）｜排除 Powell 自己後 21 個檔
+  查詢網址：https://efts.sec.gov/LATEST/search-index?q=%22Powell%22+%22switchgear%22&dateRange=custom&startdt=2025-01-01&enddt=2026-12-04&from=0&forms=10-K%2C10-Q%2C8-K%2CS-1%2CS-4%2C424B4%2C424B3%2C424B5%2C20-F%2C6-K%2CF-1%2CDEF+14A%2C10-K405
+  表單分布：10-K 5、6-K 4、S-4/A 3、424B3 2、8-K 1、424B4 1、S-1 1、6-K/A 1、F-1 1、DEF 14A 1、S-4 1
+"{"file_date": "2026-10-06", "form": "424B3", "display_names": "General Fusion Group Ltd.  (GFUZ, GFUZW)  (CIK 0002074850)", "_id": "0001104659-26-114061:tm2624598-6_424b3.htm"}"
+"{"file_date": "2026-10-05", "form": "DEF 14A", "display_names": "FLEX LTD.  (FLEX)  (CIK 0000866374)", "_id": "0001193125-26-413189:d79728ddef14a.htm"}"
+"{"file_date": "2026-09-15", "form": "10-K", "display_names": "Forgent Power Solutions, Inc.  (FPS)  (CIK 0002080126)", "_id": "0002080126-26-000035:fps-20260630.htm"}"
+"{"file_date": "2026-09-09", "form": "F-1", "display_names": "General Fusion Group Ltd.  (GFUZ, GFUZW)  (CIK 0002074850)", "_id": "0001104659-26-106033:gfuz-20260630xf1.htm"}"
+"{"file_date": "2026-06-08", "form": "424B4", "display_names": "BlockchAIn Digital Infrastructure, Inc.  (AIB)  (CIK 0002070542)", "_id": "0001213900-26-065972:ea0293489-424b4_blockchain.htm"}"
+"{"file_date": "2026-06-02", "form": "S-1", "display_names": "BlockchAIn Digital Infrastructure, Inc.  (AIB)  (CIK 0002070542)", "_id": "0001213900-26-063747:ea0292471-s1_blockchain.htm"}"
+"{"file_date": "2026-03-31", "form": "10-K", "display_names": "BlockchAIn Digital Infrastructure, Inc.  (AIB)  (CIK 0002070542)", "_id": "0001213900-26-036810:ea0282624-10k_blockchain.htm"}"
+"{"file_date": "2026-03-02", "form": "6-K", "display_names": "Orla Mining Ltd.  (ORLA)  (CIK 0001680056)", "_id": "0001104659-26-021728:tm266907d1_ex99-1.htm"}"
+"{"file_date": "2026-02-27", "form": "10-K", "display_names": "Solaris Energy Infrastructure, Inc.  (SEI)  (CIK 0001697500)", "_id": "0001628280-26-012501:sei-20251231.htm"}"
+"{"file_date": "2026-02-17", "form": "424B3", "display_names": "BlockchAIn Digital Infrastructure, Inc.  (AIB)  (CIK 0002070542)", "_id": "0001213900-26-017308:ea0276744-424b3_block.htm"}"
+"{"file_date": "2026-02-11", "form": "10-K", "display_names": "ALBEMARLE CORP  (ALB, ALB-PA)  (CIK 0000915913)", "_id": "0000915913-26-000018:ex965jbc2025trs.htm"}"
+"{"file_date": "2026-01-30", "form": "S-4/A", "display_names": "BlockchAIn Digital Infrastructure, Inc.  (AIB)  (CIK 0002070542)", "_id": "0001213900-26-009858:ea0274713-s4a4_block.htm"}"
+"{"file_date": "2026-01-21", "form": "S-4/A", "display_names": "BlockchAIn Digital Infrastructure, Inc.  (AIB)  (CIK 0002070542)", "_id": "0001213900-26-005984:ea0273276-s4a2_block.htm"}"
+"{"file_date": "2025-12-23", "form": "S-4/A", "display_names": "BlockchAIn Digital Infrastructure, Inc.  (AIB)  (CIK 0002070542)", "_id": "0001213900-25-125415:ea0270475-s4a1_block.htm"}"
+"{"file_date": "2025-12-01", "form": "S-4", "display_names": "BlockchAIn Digital Infrastructure, Inc.  (CIK 0002070542)", "_id": "0001213900-25-116271:ea0266866-s4_block.htm"}"
+"{"file_date": "2025-06-12", "form": "6-K", "display_names": "Osisko Development Corp.  (ODV, ODVWZ)  (CIK 0001431852)", "_id": "0001104659-25-058745:tm2517549d1_ex99-1.htm"}"
+"{"file_date": "2025-03-28", "form": "6-K", "display_names": "B2GOLD CORP  (BTG)  (CIK 0001429937)", "_id": "0001062993-25-006445:exhibit99-1.htm"}"
+"{"file_date": "2025-03-05", "form": "10-K", "display_names": "Solaris Energy Infrastructure, Inc.  (SEI)  (CIK 0001697500)", "_id": "0001697500-25-000013:sei-20241231x10k.htm"}"
+"{"file_date": "2025-02-28", "form": "6-K/A", "display_names": "ELDORADO GOLD CORP /FI  (EGO)  (CIK 0000918608)", "_id": "0001654954-25-002129:ego_ex991.htm"}"
+"{"file_date": "2025-02-12", "form": "8-K", "display_names": "ALBEMARLE CORP  (ALB, ALB-PA)  (CIK 0000915913)", "_id": "0000915913-25-000024:exhibit965jbc2024trs.htm"}"
+"{"file_date": "2025-01-27", "form": "6-K", "display_names": "ELDORADO GOLD CORP /FI  (EGO)  (CIK 0000918608)", "_id": "0001654954-25-000801:ego_ex991.htm"}"

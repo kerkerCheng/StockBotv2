@@ -81,6 +81,11 @@ LEDGER: tuple[LedgerRow, ...] = (
               "`python -m alpha stories --hero-gaps` → 逐檔 `python -m alpha stories <T>` 讀現行故事、敘事與引用 → 照 stock-story"
               "「淺寫頁首」段寫 `[{ticker, hero: {title, paragraphs}}]` → `python -m alpha stories --hero-only --check spec.json` → "
               "`--add` → `python -m alpha brief-check <T> --record --changed K --note …`（故事換了要再核）"),
+    # 做深每週幾檔（2026-12-04 使用者「改，每週 2 檔好了 但有token的情況我也會主動」；AGENTS：沒點名的週由研究 session 代點）：
+    # 開了就算——做完沒有看那一則 lead 自己的終局（它在「待深挖 lead」那一格）。不在進展格：開一檔不讓任何一檔離決定更近
+    LedgerRow("todo.deep_dive", "做深本週還沒開", "檔",
+              "research-drain「做深挑選」段：可開與已持有、還沒有故事頁的檔裡照「做深能回答什麼」挑（不照會不會漲）→ "
+              "`python -m engine_b.cli register --source directed:deep_dive …` 登一則、triage 理由寫那一句 → 照 skills/detective 做深"),
     # 2026-11-12 使用者「先修吧」（事實抽樣① 11 份 8 份有錯，過了 registration 2026-11-03 的判讀線）：寫敘事沒有一步逐句對過原文。
     # 現行每一版敘事（＋它現行的故事）都要有一筆核對紀錄；換版或故事換了就再核（上一版核過、一字不差的句子自動沿用）
     LedgerRow("todo.fact_check", "敘事還沒逐句核對", "檔",
@@ -119,6 +124,10 @@ LEDGER: tuple[LedgerRow, ...] = (
               "members 加它，或 excluded 寫理由與 company_ids）→ `python -m engine_b.todo add-theme-cohort --spec <file>` → "
               "使用者 go → `python -m engine_b.todo complete-theme-cohort <n>`"),
 )
+#: 每週要開的做深檔數（使用者 2026-12-04）；本週＝排程時區的週一起。使用者點名的也登同一種來源、一起算——額度是 token，不是誰點的
+DEEP_DIVES_PER_WEEK = 2
+#: 開一檔做深＝登記一則這個來源的 lead（refs：`deep_dive_ticker`、`picked_by`＝user／session；triage 理由＝「做深能回答什麼」那一句）
+DEEP_DIVE_SOURCE = "directed:deep_dive"
 LEDGER_KEYS: tuple[str, ...] = tuple(r.key for r in LEDGER)
 LEDGER_BY_KEY: Mapping[str, LedgerRow] = {r.key: r for r in LEDGER}
 
@@ -265,6 +274,9 @@ COVERAGE: Mapping[str, str] = {
     "cohort:member": "terminal",
     "cohort:excluded": "terminal",                # 某一組現行版以 company_ids 排除、附理由：刻意不歸組
     "cohort:none": "todo.no_cohort",
+    # --- 做深每週幾檔（2026-12-04 使用者「改，每週 2 檔好了 但有token的情況我也會主動」）
+    "deep_dive:week_short": "todo.deep_dive",     # 本週（週一起）開的做深不到 DEEP_DIVES_PER_WEEK
+    "deep_dive:opened": "todo.leads",             # 開了的做深是一則 triaged_go lead：做到故事頁，照蒐證等級停放（trace_status）
     "registry:stale_lead_entities": "todo.registry_rescan",
     "thesis:due_not_minted": "todo.thesis_due",
     "disproof:touched": "todo.disproof_touched",
@@ -928,6 +940,26 @@ def collect(*, today: date, leads_store: Mapping[str, Any], watches: Sequence[Ma
         put("todo.no_cohort", len(found), work=tickers(found), note=wait_note)
 
     guarded("todo.no_cohort", no_cohort)
+
+    def deep_dive() -> None:
+        # 本週開了的做深：來源 `DEEP_DIVE_SOURCE` 的 lead，照登記那一刻在排程時區的日期——週一起到今天；別的來源、上週的不算
+        from datetime import timedelta
+
+        tz = ew._local_timezone()
+        week_start = today - timedelta(days=today.weekday())
+        opened = []
+        for lead in leads.values():
+            if str(lead.get("source") or "") != DEEP_DIVE_SOURCE:
+                continue
+            seen = datetime.fromisoformat(str(lead.get("first_seen")).replace("Z", "+00:00"))
+            seen = seen if seen.tzinfo else seen.replace(tzinfo=timezone.utc)
+            if week_start <= seen.astimezone(tz).date() <= today:
+                opened.append(lead)
+        names = [str((lead.get("refs") or {}).get("deep_dive_ticker") or lead.get("title") or "?") for lead in opened]
+        put("todo.deep_dive", max(0, DEEP_DIVES_PER_WEEK - len(opened)),
+            note=(f"本週已開 {len(opened)}：" + "、".join(names)) if opened else None)
+
+    guarded("todo.deep_dive", deep_dive)
     return [rows[r.key] for r in LEDGER]
 
 

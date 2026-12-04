@@ -146,6 +146,9 @@ def test_questions_per_role_holes_and_fixed_three() -> None:
     assert "單價" in qs[2] and "對手的客戶 AOI" in qs[4]
     no_cons = build_questions("AXT", [], {}, [], with_narrative=False)
     assert no_cons[0].startswith("共識：沒有資料") and len(no_cons) == 4
+    # 敘事沒有量級格：不得問「量級那一格的②」（2026-12-04 1802、POWL 兩份回報都指出）
+    no_mag = build_questions("AXT", [], {}, ["會計期末 2027-12-31 營收共識 5.10 億"], with_narrative=True, with_magnitude=False)
+    assert "『量級』那一格" not in no_mag[0] and "什麼必須為真" in no_mag[0]
 
 
 # ---- 派工提示：鐵則都在 -------------------------------------------------------------------------

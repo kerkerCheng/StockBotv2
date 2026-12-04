@@ -1,0 +1,36 @@
+Source URL: https://asia.nikkei.com/business/technology/tech-asia/nvidia-s-ai-supply-chain-stretched-to-limit-by-latest-us-export-controls
+
+Excerpt:
+[EXCERPT — 有限逐字引文] Nikkei Asia "Nvidia's AI supply chain stretched to limit by latest US export controls"（副標 "New compliance rules imposed as Jensen Huang returned have halted shipments"，TAIPEI 電）
+PUBLISHED: 2026-12-01T19:13:07Z（頁面 datePublished）
+RETRIEVED: 2026-12-04（curl 通用 UA 抓 HTML，正文在頁內嵌 JSON 字串，本機解碼後逐字照抄；沒有登入、沒有繞付費牆）
+NOTE: 媒體報導（tier 2）；停出指示的依據是 Nikkei 看到的文件與電郵，GTC 等待時間、100% 預付、流動性風險是匿名供應鏈主管的話；
+  NVIDIA 沒有回應。10 家伺服器廠自由現金流與庫存是 Nikkei 自己對各家財報的整理（不是公司的話）。
+  2026-12-04 research-drain：lead_d23be81c57f4f057c44e3f6e00dbaf27（x:jukan05 轉述）追回原文。
+
+【停出指示】
+"Just a day after reinstated CEO Jensen Huang returned to his office last week, Nvidia's server suppliers and manufacturing partners received guidance from the American chip titan asking them to halt all server shipments with immediate effect, as it made efforts to comply with Washington's newest regulations, according to documents and emails seen by Nikkei Asia."
+
+【已核准未出貨的也要重審、約八週】
+"The orders, including those already approved before the new export controls were introduced but not yet shipped, will have to go through the chip developer's approval process -- the so-called GTC (Global Trade Compliance) -- all over again. For approval, customers need an independent accounting firm to review and certify that their capital sources and company structure have no links to Chinese firms, according to sources and emails seen by Nikkei Asia. A typical waiting time for Nvidia's GTC approval can be around eight weeks or longer, whether the customer is a well-known large tech company or just a startup, people familiar with the matter said."
+
+【不只東南亞】
+"Not just orders bound for Southeast Asia, but globally, including clients in the U.S., have to go through an incredibly complicated process of Nvidia's."
+
+【11-17 新管制的範圍】
+"On Nov. 17, Washington unveiled a new set of export controls aimed at further restricting China's access to advanced chips and high-performance servers. Their scope was wider than expected, extending beyond Singapore, Malaysia, Thailand, Indonesia and Brazil -- five countries suspected of serving as conduits for illegal exports to China. The controls also covered shipments to countries categorized as D:1, D:4 and D:5 by the U.S., such as Vietnam, Cambodia, the United Arab Emirates, Saudi Arabia, Qatar, and Kazakhstan, identified as either national security risks or involved in missile proliferation."
+
+【東南亞客戶暫時不能重新申請】
+"In addition to having their orders stopped, customers expecting shipments to the Southeast Asian countries identified by the new export controls cannot reapply for GTC approval for the time being, according to three sources with direct knowledge of the matter. Nvidia did not respond to a request for comment."
+
+【預付】
+"We have been requesting clients to pay 100% once their orders receive Nvidia's approval, then we will put them into the shipment waiting list ... We have to take this measure, as we need a substantial amount of working capital for flexible allocation."
+"From the perspective of a server supplier, down payments from the cloud customers are a must; we might collect 50%, 70% or even 100% depending on the customer's liquidity,"
+
+【十家伺服器廠的自由現金流與庫存（Nikkei 整理）】
+"Nikkei Asia tracked the financial performance of 10 leading AI server suppliers -- Foxconn, Quanta Computer, Wistron, Wiwynn, Pegatron, Inventec, Compal, Super Micro Computer, Gigabyte and Asustek -- all of which are key suppliers to Nvidia and major AI data center builders. The analysis found that nine companies recorded cumulative negative free cash flow in the first nine months of 2026."
+"Inventory levels at all 10 suppliers reached multiyear highs in the July-September period, with several companies seeing theirs double or even more than triple compared with early 2025, a Nikkei Asia analysis showed."
+"With more compliance work necessary under new export controls, inventory levels could only rise, industry executives told Nikkei Asia."
+
+【光模組零件供應商的營運資金】
+"Leo Chien, chairman of FIC Global, a leading component supplier to optical module makers such as Coherent of the U.S., told Nikkei Asia that tapping into the AI business was a once-in-a-lifetime opportunity that needed to be grabbed, despite financial risks being much greater than before."
