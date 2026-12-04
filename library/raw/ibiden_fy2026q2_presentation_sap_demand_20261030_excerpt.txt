@@ -1,0 +1,15 @@
+Source URL: https://www.ibiden.com/ir/items/en_kessannsetsumei2026Q2.pdf
+
+Excerpt:
+[EXCERPT — 有限逐字引文] IBIDEN CO., LTD.（4062）Financial Results for the 1st half of FY2026（2026-10-30 法說簡報，英文版）：Page#12「Demand Forecast and Capacity Expansion Plan of IC Package Substrates」、Page#14「Technological Advancement and Development of IC Package Substrates」
+PUBLISHED: 2026-10-30
+RETRIEVED: 2026-12-04（PDF 以 pypdf 本機抽字；圖表裡的字照抽出順序、以一個空白接起，再由程式按行號逐字切出；UA 為通用的 research-reader/1.0，未帶個資）
+NOTE: 載板廠自己的法說簡報（買方一手：Ibiden 是 GIGAVIS 上市說明書寫的主要客戶「일본 I사」的最可能對象，也是 IC 載板層的供給方；「I사＝Ibiden」是我們的推一步，原文沒有）。p.12 的倍數表抽字後是一列：「AI GPU／AI ASIC x 1.8 x 3.0 x 5.4」對應圖上三欄「Market」「Production Load」「SAP Demand」（CY26→CY30，Changes from CY26 to CY30）；「General-Purpose Server CPU x 1.3 x 1.9 x 2.5」同三欄。產能計畫指數（CY26=100：100、135、170、210、350，※Japan only）的各年對應是圖上讀的、抽字不保證順序，不引用。SAP＝Semi Additive Process（簡報自註），SAP Demand (Size) 標「based on customer information」。把 SAP 需求（面積×層數）讀成檢測與修補機台的工作量，是我們的推一步（2026-01-19 韓亞證券的 GIGAVIS 報告也這樣推）。
+
+【Page#12 Demand Forecast and Capacity Expansion Plan of IC Package Substrates】
+"□ As IC package substrates become larger and more multi-layered, total SAP demand is expected to significantly exceed the industry's supply capacity."
+"□ We will maintain our top share in the high-end market through capacity expansion focused on cutting-edge semiconductors."
+"CY26 CY27 CY28 CY29 CY30 ASIC ※Japan only Market Production Load SAP Demand AI GPU AI ASIC x 1.8 x 3.0 x 5.4 General- Purpose Server CPU x 1.3 x 1.9 x 2.5 ■ Changes from CY26 to CY30 Capacity Expansion Plan(Index)*SAP : Semi Additive Process *Indexed by CY26=100SAP*Demand (Size)"
+【Page#14 Technological Advancement and Development of IC Package Substrates】
+"CY25 CY26 CY28 CY30～ Die Size (Reticle) 3.5 5.0 7.5 9 < Substrate Size 80 x 80 90 x 90 110 x 110 130 x 130 < SAP 9-X-9 10-X-10 12-X-12 14-X-14"
+"□ In addition to becoming larger and more multi-layered, increasingly complex core structures and embedded components are expected to increase added value."

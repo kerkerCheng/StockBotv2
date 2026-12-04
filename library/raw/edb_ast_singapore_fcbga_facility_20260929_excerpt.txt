@@ -1,0 +1,19 @@
+Source URL: https://www.edb.gov.sg/en/news-and-insights/ast-completes-singapore-first-high-end-fc-bga-substrate-facility-to-meet-growing-ai-chip-demand
+
+Excerpt:
+[EXCERPT — 有限逐字引文] Singapore Economic Development Board（EDB）轉載 Advanced Substrate Technologies（AST，TOPPAN 與 Broadcom 合資）新聞稿〈AST completes Singapore's first high-end FC-BGA substrate facility to meet growing AI chip demand〉，2026-09-29
+DATE: 2026-09-29
+RETRIEVED: 2026-12-04（EDB 網頁 HTML 轉純文字、由程式按行號逐字切出；UA 為通用的 research-reader/1.0，未帶個資。Broadcom 官網同題新聞稿頁抽字只有標題，改用 EDB 轉載全文）
+NOTE: 載板廠（AST）與它的最大客戶（Broadcom）自己的話＋新加坡政府機構轉載（一手、買方端）。這份沒有提 GIGAVIS、也沒有提任何設備商。我們的推一步（原文沒有）：GIGAVIS 2025 年報附註 34 的「고객 A」2025 年營收 26,690,790,821 원、和「싱가포르」那一欄一字不差、2024 年兩欄都是 0（library/raw/dart_420770_ar2025_market_customers_patents_excerpt.txt）——2024 年 3 月動工、2026 年 9 月開幕的 AST 是新加坡唯一的高階 FC-BGA 載板廠，2025 年正是裝機年，最可能就是那位客戶 A；也可能是別家在新加坡的採購主體，沒有證實。
+
+【標題與導言】
+"AST completes Singapore's first high-end FC-BGA substrate facility to meet growing AI chip demand The facility is the first in the country capable of producing high-end FC-BGA substrates, and the TOPPAN Group's first such facility outside Japan. 29 Sept 2026•2 min read"
+"First Flip Chip Ball Grid Array (FC-BGA) substrate production facility in Singapore Addresses one of the most critical supply chain capacity constraints of the semiconductor industry Diversifies Singapore’s semiconductor ecosystem beyond current wafer fab, IC design and assembly operations."
+"Advanced Substrate Technologies (AST) today announced the official opening of its new manufacturing facility in Singapore, the first in the country capable of producing high-end Flip Chip Ball Grid Array (FC-BGA) substrates, and the TOPPAN Group’s first such facility outside Japan. The milestone comes as demand for advanced substrate capacity, a persistent bottleneck for AI, networking, and next-generation computing chips, continues to outpace global supply. AST is a joint venture between TOPPAN Holdings Inc. and Broadcom Inc."
+【AST 的話】
+""AST’s ability to deliver large-body, high-layer-count substrates at TOPPAN's exacting standard is helping meet a real bottleneck in AI and networking chip production. We are grateful for the longstanding support and partnership of the Singapore government in this venture. This investment reflects both TOPPAN and Broadcom’s long-term commitment to Singapore as a critical hub in our global manufacturing network and strengthens the resilience of the semiconductor supply chain.""
+【動工與人力】
+"Since breaking ground in March 2024, AST has already hired more than 200 high-tech engineers and skilled technicians, in addition to operational personnel in Singapore. The facility also houses R&D capabilities to meet future performance demands, alongside close collaborations with technology institutions in Singapore."
+【Broadcom】
+"As TOPPAN's largest customer for FC-BGA substrates, Broadcom has closely supported the facility's development, reflecting the strategic importance of additional large-body, high-layer-count substrate capacity to its next-generation AI compute and networking product roadmap."
+""AST's FC-BGA substrate capacity in Singapore gives us meaningful flexibility and differentiation as demand for AI and networking silicon continues to climb. This facility, brought online three months early, strengthens our supply chain resilience by delivering vital relief while the industry is constrained by substrate shortages. Thanks to the exceptional execution by TOPPAN and AST, alongside the continued partnership of the Singapore EDB, this facility will deliver the next generation of large-body, high-layer-count substrates that Broadcom requires to further scale global AI infrastructure.""
