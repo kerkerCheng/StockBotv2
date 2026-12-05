@@ -1,0 +1,51 @@
+Source URL: https://disclosure2.edinet-fsa.go.jp/WZEK0040.aspx?S100YR8L=
+
+Excerpt:
+[EXCERPT — 有限逐字引文] インスペック株式会社（inspec Inc.，東証スタンダード 6656）有価証券報告書 第38期（2025-05-01～2026-04-30），2026-07-17 提出（EDINET S100YR8L）：個體財報的數值列（損益、資產負債、現金流、發行股數）
+DATE: 2026-07-17
+RETRIEVED: 2026-12-05（EDINET API v2 type=5 XBRL→CSV，本機解析；數值列照抄 element｜context｜unit｜value，單位日圓或股；UA 為通用的 research-reader/1.0，未帶個資）
+NOTE: 發行人自己的法定年報（財務諸表是查核過的個體財報；這家不編合併財報——jpdei 那一列）。CurrentYear＝2025-05-01～2026-04-30（期末 2026-04-30），Prior1Year＝前一年。會計師查核報告不在這份 CSV 裡，這一輪沒讀。第 19 回新株予約權（2026-08-21 發行）在這份年報之後，見 library/raw/tdnet_6656_inspec_warrant19_exercise_202611_excerpt.txt。
+
+【XBRL 數值列（element｜context｜unit｜value）】
+"jpdei_cor:WhetherConsolidatedFinancialStatementsArePreparedDEI｜FilingDateInstant｜－｜false"
+"jppfs_cor:NetSales｜Prior1YearDuration_NonConsolidatedMember｜JPY｜2237768000"
+"jppfs_cor:NetSales｜CurrentYearDuration_NonConsolidatedMember｜JPY｜2478950000"
+"jppfs_cor:OperatingIncome｜Prior1YearDuration_NonConsolidatedMember｜JPY｜108715000"
+"jppfs_cor:OperatingIncome｜CurrentYearDuration_NonConsolidatedMember｜JPY｜108348000"
+"jppfs_cor:OrdinaryIncome｜Prior1YearDuration_NonConsolidatedMember｜JPY｜116924000"
+"jppfs_cor:OrdinaryIncome｜CurrentYearDuration_NonConsolidatedMember｜JPY｜78653000"
+"jppfs_cor:ProfitLoss｜Prior1YearDuration_NonConsolidatedMember｜JPY｜-142270000"
+"jppfs_cor:ProfitLoss｜CurrentYearDuration_NonConsolidatedMember｜JPY｜76855000"
+"jppfs_cor:CashAndDeposits｜Prior1YearInstant_NonConsolidatedMember｜JPY｜540332000"
+"jppfs_cor:CashAndDeposits｜CurrentYearInstant_NonConsolidatedMember｜JPY｜508538000"
+"jppfs_cor:AccountsReceivableTrade｜Prior1YearInstant_NonConsolidatedMember｜JPY｜770702000"
+"jppfs_cor:AccountsReceivableTrade｜CurrentYearInstant_NonConsolidatedMember｜JPY｜1265007000"
+"jppfs_cor:WorkInProcess｜Prior1YearInstant_NonConsolidatedMember｜JPY｜407987000"
+"jppfs_cor:WorkInProcess｜CurrentYearInstant_NonConsolidatedMember｜JPY｜616815000"
+"jppfs_cor:CurrentAssets｜Prior1YearInstant_NonConsolidatedMember｜JPY｜2229608000"
+"jppfs_cor:CurrentAssets｜CurrentYearInstant_NonConsolidatedMember｜JPY｜2833415000"
+"jppfs_cor:ShortTermLoansPayable｜Prior1YearInstant_NonConsolidatedMember｜JPY｜1000000000"
+"jppfs_cor:ShortTermLoansPayable｜CurrentYearInstant_NonConsolidatedMember｜JPY｜1720800000"
+"jppfs_cor:CurrentPortionOfLongTermLoansPayable｜Prior1YearInstant_NonConsolidatedMember｜JPY｜154224000"
+"jppfs_cor:CurrentPortionOfLongTermLoansPayable｜CurrentYearInstant_NonConsolidatedMember｜JPY｜130438000"
+"jppfs_cor:LongTermLoansPayable｜Prior1YearInstant_NonConsolidatedMember｜JPY｜507086000"
+"jppfs_cor:LongTermLoansPayable｜CurrentYearInstant_NonConsolidatedMember｜JPY｜376648000"
+"jppfs_cor:ContractLiabilities｜Prior1YearInstant_NonConsolidatedMember｜JPY｜－"
+"jppfs_cor:ContractLiabilities｜CurrentYearInstant_NonConsolidatedMember｜JPY｜123711000"
+"jppfs_cor:CurrentLiabilities｜Prior1YearInstant_NonConsolidatedMember｜JPY｜1433208000"
+"jppfs_cor:CurrentLiabilities｜CurrentYearInstant_NonConsolidatedMember｜JPY｜2234201000"
+"jppfs_cor:Liabilities｜Prior1YearInstant_NonConsolidatedMember｜JPY｜2042118000"
+"jppfs_cor:Liabilities｜CurrentYearInstant_NonConsolidatedMember｜JPY｜2701225000"
+"jppfs_cor:NetAssets｜Prior1YearInstant_NonConsolidatedMember｜JPY｜958564000"
+"jppfs_cor:NetAssets｜CurrentYearInstant_NonConsolidatedMember｜JPY｜1037085000"
+"jppfs_cor:LiabilitiesAndNetAssets｜Prior1YearInstant_NonConsolidatedMember｜JPY｜3000683000"
+"jppfs_cor:LiabilitiesAndNetAssets｜CurrentYearInstant_NonConsolidatedMember｜JPY｜3738311000"
+"jppfs_cor:NetCashProvidedByUsedInOperatingActivities｜Prior1YearDuration_NonConsolidatedMember｜JPY｜543970000"
+"jppfs_cor:NetCashProvidedByUsedInOperatingActivities｜CurrentYearDuration_NonConsolidatedMember｜JPY｜-519429000"
+"jppfs_cor:NetCashProvidedByUsedInInvestmentActivities｜Prior1YearDuration_NonConsolidatedMember｜JPY｜-66755000"
+"jppfs_cor:NetCashProvidedByUsedInInvestmentActivities｜CurrentYearDuration_NonConsolidatedMember｜JPY｜27765000"
+"jppfs_cor:NetCashProvidedByUsedInFinancingActivities｜Prior1YearDuration_NonConsolidatedMember｜JPY｜-675475000"
+"jppfs_cor:NetCashProvidedByUsedInFinancingActivities｜CurrentYearDuration_NonConsolidatedMember｜JPY｜548947000"
+"jpcrp_cor:TotalNumberOfIssuedSharesSummaryOfBusinessResults｜Prior1YearInstant_NonConsolidatedMember｜shares｜4012800"
+"jpcrp_cor:TotalNumberOfIssuedSharesSummaryOfBusinessResults｜CurrentYearInstant_NonConsolidatedMember｜shares｜4012800"
+"jpcrp_cor:NumberOfIssuedSharesAsOfFilingDateIssuedSharesTotalNumberOfSharesEtc｜FilingDateInstant｜shares｜4013200"

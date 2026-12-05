@@ -1,0 +1,83 @@
+Source URL: https://disclosure2.edinet-fsa.go.jp/WZEK0040.aspx?S100YIAY=
+
+Excerpt:
+[EXCERPT — 有限逐字引文] TOPPANホールディングス株式会社（TOPPAN Holdings Inc.，東証プライム 7911）有価証券報告書 第180期（2025-04-01～2026-03-31），2026-06-24 提出（EDINET S100YIAY）：事業の内容、関係会社の状況（AST、テクセンド）、経営方針、経営成績（連結與三分部）、設備投資、研究開発、連結の範囲（AST 非子会社理由）、報告セグメント（概要與 XBRL 數值列）
+DATE: 2026-06-24
+RETRIEVED: 2026-12-05（EDINET API v2 type=5 XBRL→CSV，本機解析；段落由程式依起訖字串從 TextBlock 逐字切出、不改字，數值列照抄 element｜context｜unit｜value；UA 為通用的 research-reader/1.0，未帶個資）
+NOTE: 發行人自己的法定年報（自述；分部表與連結範圍是查核過的財報附註）。FC-BGA 在エレクトロニクス事業分野裡、和顯示器相關（彩色濾光片、抗反射膜、TFT 液晶）合併揭露，年報沒有拆出 FC-BGA 的營收或利益。ADVANCED SUBSTRATE TECHNOLOGIES PTE.LTD.＝EDB 2026-09-29 新聞稿裡 TOPPAN 與 Broadcom 的新加坡合資 FC-BGA 廠（library/raw/edb_ast_singapore_fcbga_facility_20260929_excerpt.txt）；年報列為持分法適用關連會社（議決權 50.1%、共同支配所以不併入），它的營收不在 TOPPAN 的合併營收裡。
+
+【第一部 第1 企業の概況 ２ 沿革（設立）】
+"1900年１月凸版印刷合資会社として設立（東京市下谷区二長町）。"
+
+【第一部 第1 企業の概況 ３ 事業の内容（エレクトロニクス事業分野）】
+"エレクトロニクス事業分野ディスプレイ関連ディスプレイ用カラーフィルタ、反射防止フィルム、中小型TFT液晶パネル、調光フィルムなど(製造販売)TOPPAN㈱、　　　　　TOPPAN・TOMOEGAWAオプティカルフィルム㈱(製　　造)TOPPANエレクトロニクスプロダクツ㈱半導体関連フォトマスク、FC-BGA基板など(製造販売)TOPPAN㈱、TOPPAN America Inc.、　　　　　テクセンドフォトマスク㈱(製　　造)TOPPANエレクトロニクスプロダクツ㈱"
+
+【第一部 第1 企業の概況 ４ 関係会社の状況（持分法適用関連会社）】
+"(持分法適用関連会社) artience㈱                   ※２ 東京都中央区 31,733 生活・産業事業分野 22.4 無 無 無丸東産業㈱               ※２※３福岡県小郡市1,807生活・産業事業分野19.2(0.3)無無無テクセンドフォトマスク㈱ 　　　　               ※２※４東京都港区10,440エレクトロニクス事業分野46.6有無不動産賃貸ADVANCED SUBSTRATE TECHNOLOGIES PTE.LTD.  　　               ※５シンガポール共和国百万US$250エレクトロニクス事業分野50.1無無無"
+
+【第一部 第2 事業の状況 １ 経営方針、経営環境及び対処すべき課題等（エレクトロニクス事業分野）】
+"エレクトロニクス事業分野では、半導体市場の長期的な成長、要求技術・品質の高度化、フラットパネルディスプレイの大型化といった事業環境の中、技術優位性を源泉とした最先端のキーデバイスの開発・供給力、顧客・材料メーカーとの強固なパートナーシップを当社の優位性とし、次世代を含めた半導体パッケージ事業を中心に経営資源を集中することで、半導体パッケージ事業での高収益化・高成長を実現いたします。"
+
+【第一部 第2 事業の状況 ４ 経営者による財政状態、経営成績及びキャッシュ・フローの状況の分析（連結全体）】
+"以上の結果、当期の売上高は前期に比べ5.0％増の１兆8,050億円となりました。また、営業利益は21.1％減の671億円、経常利益は15.5％減の757億円となりました。親会社株主に帰属する当期純利益は28.1％減の648億円となりました。"
+
+【同（情報コミュニケーション事業分野の結論）】
+"以上の結果、情報コミュニケーション事業分野の売上高は前期に比べ0.2％減の9,232億円、営業利益は1.1％減の450億円となりました。"
+
+【同（生活・産業事業分野：買収の寄与と結論）】
+"SONOCO PRODUCTS COMPANYの軟包装事業や、高い環境性能を有するフィルムの製造販売を行うIrplast S.p.A.の買収効果もあり、増収となりました。"
+
+【同（生活・産業事業分野の結論）】
+"以上の結果、生活・産業事業分野の売上高は前期に比べ31.4％増の7,230億円、営業利益は1.1％減の330億円となりました。"
+
+【同（エレクトロニクス事業分野）】
+"c エレクトロニクス事業分野半導体関連では、AIをはじめとするデジタル技術の進展やそれに伴う半導体市場の成長を背景に、高密度半導体パッケージ基板のFC-BGAは先端品の認定を複数取得したほか、通信用途の需要が増加いたしました。さらなる競争力強化に向けては、技術開発や量産の新たな拠点である石川工場にて、次世代半導体パッケージのパイロットラインの立上げを進めております。また、先端半導体向けの大型・高多層なハイエンド製品に対応するため、FC-BGA基板の生産拠点である新潟工場に新たな製造ラインを構築し、稼働を開始いたしました。さらに、技術進化への貢献と新たなビジネス機会創出のため、日米混合コンソーシアム「US-JOINT」に参画し、米国における次世代半導体パッケージの評価プラットフォームの創成と最先端技術の開発を進めております。なお、テクセンドフォトマスク株式会社を持分法適用関連会社に移行した影響により、当事業全体で減収となりましたが、当影響を除くと増収となりました。ディスプレイ関連では、反射防止フィルムの顧客の在庫適正化影響や、Giantplus Technology Co.,Ltd.を持分法適用関連会社に移行した影響もあり、減収となりました。以上の結果、エレクトロニクス事業分野の売上高は前期に比べ34.2％減の1,863億円、営業利益は36.5％減の336億円となりました。"
+
+【第一部 第3 設備の状況 １ 設備投資等の概要（エレクトロニクス事業分野）】
+"(3) エレクトロニクス事業分野当連結会計年度における設備投資等の金額は337億円であり、主な内容は次のとおりであります。・AI市場の拡大などで需要が高まる高密度半導体パッケージ基板（FC-BGA）の生産体制増強を進めるとともに、次世代半導体パッケージの研究開発に向けたパイロットラインの導入を行いました。"
+
+【第一部 第2 事業の状況 ６ 研究開発活動（エレクトロニクス事業分野）】
+"次世代半導体では、高密度化を実現するために、パッケージ基板の大型化やチップレット（※13）化が進んでおります。チップレット構造の実現には、チップとパッケージ基板を接続するインターポーザー（※14）と呼ばれる中間基板が不可欠ですが、現在主流のシリコンインターポーザーは大型化に課題があるため、シリコンに代わる材料として大型ガラス基板をベースとしたインターポーザー技術の確立が期待されております。そこで、次世代半導体パッケージの研究開発を進めるためのパイロットラインを石川工場に導入し、2026年７月からの稼働開始を目指しております。本パイロットラインで行う研究開発のうち有機RDLインターポーザーの開発について、NEDOが公募した「ポスト5G情報通信システム基盤強化研究開発事業／先端半導体製造技術の開発（助成）」に採択されました。TOPPAN株式会社は今後、ガラスコア、ガラスインターポーザー、有機RDLインターポーザーの製造技術開発を加速させ、大容量データ伝送と低消費電力化の同時実現を目指しております。"
+
+【第一部 第5 経理の状況 連結財務諸表作成のための基本となる重要な事項（連結の範囲：テクセンドフォトマスク）】
+"また、当連結会計年度において、公募による新株式の発行等によりテクセンドフォトマスク株式会社他22社の計23社が減少しております。"
+
+【同（議決権の過半数を所有しているにもかかわらず子会社としなかった会社：AST）】
+"ADVANCED SUBSTRATE TECHNOLOGIES PTE. LTD.（子会社としなかった理由）重要な財務及び営業または事業の方針の決定に対し、共同支配企業の同意が必要であるため子会社に含めておりません。"
+
+【第一部 第5 経理の状況 セグメント情報等 １ 報告セグメントの概要（エレクトロニクス事業分野）】
+"「エレクトロニクス事業分野」の３つを報告セグメントとしております。各セグメントの事業に係る主な製品及びサービスは、以下のとおりであります。「情報コミュニケーション事業分野」証券類全般、通帳、カード類、ビジネスフォーム、カタログ等広告宣伝印刷物、雑誌・書籍等出版印刷物、BPO（各種業務受託）「生活・産業事業分野」軟包材・紙器等パッケージ類、プラスチック成型品、インキ、透明バリアフィルム、化粧シート・壁紙等建装材「エレクトロニクス事業分野」液晶カラーフィルタ、TFT液晶、反射防止フィルム、フォトマスク、半導体パッケージ製品"
+
+【第一部 第5 経理の状況 セグメント情報等（XBRL 數值列：element｜context｜unit｜value；單位日圓）】
+"jpcrp_cor:RevenuesFromExternalCustomers｜Prior1YearDuration_jpcrp030000-asr_E00692-000InformationAndCommunicationReportableSegmentMember｜JPY｜894540000000"
+"jpcrp_cor:RevenuesFromExternalCustomers｜Prior1YearDuration_jpcrp030000-asr_E00692-000LivingAndIndustryReportableSegmentMember｜JPY｜542023000000"
+"jpcrp_cor:RevenuesFromExternalCustomers｜Prior1YearDuration_jpcrp030000-asr_E00692-000ElectronicsReportableSegmentMember｜JPY｜282948000000"
+"jpcrp_cor:RevenuesFromExternalCustomers｜Prior1YearDuration_ReportableSegmentsMember｜JPY｜1719512000000"
+"jppfs_cor:NetSales｜Prior1YearDuration_jpcrp030000-asr_E00692-000InformationAndCommunicationReportableSegmentMember｜JPY｜925529000000"
+"jppfs_cor:NetSales｜Prior1YearDuration_jpcrp030000-asr_E00692-000LivingAndIndustryReportableSegmentMember｜JPY｜550114000000"
+"jppfs_cor:NetSales｜Prior1YearDuration_jpcrp030000-asr_E00692-000ElectronicsReportableSegmentMember｜JPY｜283360000000"
+"jppfs_cor:NetSales｜Prior1YearDuration_ReportableSegmentsMember｜JPY｜1759004000000"
+"jppfs_cor:OperatingIncome｜Prior1YearDuration_jpcrp030000-asr_E00692-000InformationAndCommunicationReportableSegmentMember｜JPY｜45504000000"
+"jppfs_cor:OperatingIncome｜Prior1YearDuration_jpcrp030000-asr_E00692-000LivingAndIndustryReportableSegmentMember｜JPY｜33411000000"
+"jppfs_cor:OperatingIncome｜Prior1YearDuration_jpcrp030000-asr_E00692-000ElectronicsReportableSegmentMember｜JPY｜53063000000"
+"jppfs_cor:OperatingIncome｜Prior1YearDuration_ReportableSegmentsMember｜JPY｜131979000000"
+"jpcrp_cor:InvestmentsInEntitiesAccountedForUsingEquityMethod｜Prior1YearDuration_jpcrp030000-asr_E00692-000InformationAndCommunicationReportableSegmentMember｜JPY｜13644000000"
+"jpcrp_cor:InvestmentsInEntitiesAccountedForUsingEquityMethod｜Prior1YearDuration_jpcrp030000-asr_E00692-000LivingAndIndustryReportableSegmentMember｜JPY｜36088000000"
+"jpcrp_cor:InvestmentsInEntitiesAccountedForUsingEquityMethod｜Prior1YearDuration_jpcrp030000-asr_E00692-000ElectronicsReportableSegmentMember｜JPY｜37163000000"
+"jpcrp_cor:InvestmentsInEntitiesAccountedForUsingEquityMethod｜Prior1YearDuration_ReportableSegmentsMember｜JPY｜86896000000"
+"jpcrp_cor:RevenuesFromExternalCustomers｜CurrentYearDuration_jpcrp030000-asr_E00692-000InformationAndCommunicationReportableSegmentMember｜JPY｜903930000000"
+"jpcrp_cor:RevenuesFromExternalCustomers｜CurrentYearDuration_jpcrp030000-asr_E00692-000LivingAndIndustryReportableSegmentMember｜JPY｜715227000000"
+"jpcrp_cor:RevenuesFromExternalCustomers｜CurrentYearDuration_jpcrp030000-asr_E00692-000ElectronicsReportableSegmentMember｜JPY｜185875000000"
+"jpcrp_cor:RevenuesFromExternalCustomers｜CurrentYearDuration_ReportableSegmentsMember｜JPY｜1805033000000"
+"jppfs_cor:NetSales｜CurrentYearDuration_jpcrp030000-asr_E00692-000InformationAndCommunicationReportableSegmentMember｜JPY｜923295000000"
+"jppfs_cor:NetSales｜CurrentYearDuration_jpcrp030000-asr_E00692-000LivingAndIndustryReportableSegmentMember｜JPY｜723000000000"
+"jppfs_cor:NetSales｜CurrentYearDuration_jpcrp030000-asr_E00692-000ElectronicsReportableSegmentMember｜JPY｜186310000000"
+"jppfs_cor:NetSales｜CurrentYearDuration_ReportableSegmentsMember｜JPY｜1832607000000"
+"jppfs_cor:OperatingIncome｜CurrentYearDuration_jpcrp030000-asr_E00692-000InformationAndCommunicationReportableSegmentMember｜JPY｜45001000000"
+"jppfs_cor:OperatingIncome｜CurrentYearDuration_jpcrp030000-asr_E00692-000LivingAndIndustryReportableSegmentMember｜JPY｜33053000000"
+"jppfs_cor:OperatingIncome｜CurrentYearDuration_jpcrp030000-asr_E00692-000ElectronicsReportableSegmentMember｜JPY｜33693000000"
+"jppfs_cor:OperatingIncome｜CurrentYearDuration_ReportableSegmentsMember｜JPY｜111748000000"
+"jpcrp_cor:InvestmentsInEntitiesAccountedForUsingEquityMethod｜CurrentYearDuration_jpcrp030000-asr_E00692-000InformationAndCommunicationReportableSegmentMember｜JPY｜15457000000"
+"jpcrp_cor:InvestmentsInEntitiesAccountedForUsingEquityMethod｜CurrentYearDuration_jpcrp030000-asr_E00692-000LivingAndIndustryReportableSegmentMember｜JPY｜39626000000"
+"jpcrp_cor:InvestmentsInEntitiesAccountedForUsingEquityMethod｜CurrentYearDuration_jpcrp030000-asr_E00692-000ElectronicsReportableSegmentMember｜JPY｜111911000000"
+"jpcrp_cor:InvestmentsInEntitiesAccountedForUsingEquityMethod｜CurrentYearDuration_ReportableSegmentsMember｜JPY｜166995000000"

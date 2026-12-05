@@ -31,13 +31,13 @@ NOTE: **第三方轉錄、公司自述（L8）**。講者：Casey Crenshaw（Exe
 "Second, we'll service much of the incremental power generation demand with third-party LNG, so it requires limited incremental capital and preserves our plant capacity to support continued growth with our aerospace and other existing customers."
 "Taken together and in the context of a materially larger revenue base in 2027, this should translate into meaningful growth in adjusted EBITDA dollars and margin expansion into the high-teens as execution accelerates."
 
-【問答：長約期間（Sage Asset Management）】
-"Now it's bridge power, so a lot of these bridge power contracts depend on when the data center gets their permanent connection. So the initial contracts for 2 years, I think it is possible that, that gets extended depending on the timing of grid connections and that sort of thing, but we just don't know yet."
+【問答：長約期間（Sage Asset Management）；答：Andrew Puhala（CFO）——2026-12-05 重抓同一頁確認講者、補上同一段答覆的前一句】
+"What we've disclosed publicly is that it's roughly a $200 million contract over 2 years, and it will ramp starting at beginning of next year. Now it's bridge power, so a lot of these bridge power contracts depend on when the data center gets their permanent connection. So the initial contracts for 2 years, I think it is possible that, that gets extended depending on the timing of grid connections and that sort of thing, but we just don't know yet."
 
 【問答：Galveston 承購】
 "Well, right now, we've got about 25% of the committed offtake that we -- of that facility, the 350,000 gallons a day production."
 
-【問答：長約爬坡（Tieton Capital Management）】
+【問答：長約爬坡（Tieton Capital Management）；答：Andrew Puhala（CFO）——2026-12-05 重抓同一頁確認講者】
 "So second question first, it will ramp over the first 3 quarters of the year. And so by the fourth quarter of next year, yes, we expect that to be kind of at the full run rate. In terms of start-up, it will start middle of the first quarter."
 
 【問答：資料中心機會】
