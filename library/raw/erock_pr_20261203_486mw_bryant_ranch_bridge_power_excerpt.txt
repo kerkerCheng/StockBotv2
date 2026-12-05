@@ -1,0 +1,26 @@
+Source URL: https://erock.com/newsroom/erock-announces-486-mw-agreement-to-supply-onsite-power-for-west-texas-ai-data-center-campus/
+
+Excerpt:
+[EXCERPT — 有限逐字引文] ERock, Inc.（NYSE: EROC）新聞稿〈ERock Announces 486 MW Agreement to Supply Onsite Power for West Texas AI Data Center Campus〉
+PUBLISHED: 2026-12-03（新聞稿日期「December 3, 2026」；同日 Business Wire 發布）
+RETRIEVED: 2026-12-05（本機抓 businesswire.com 連線失敗、網頁讀取代理讀 Business Wire 回 403、不換 UA；代理改讀 ERock 官網 newsroom 同一則，下列英文是代理逐字轉錄的片段（每段 ≤125 字元，長句拆段），不是本機原文抽字）
+NOTE: 供應商自己的新聞稿（L8：自述）。官網頁另有「Click here to view full release」連到 ir.erock.com（press-releases/detail/140），本輪沒讀——金額、年期若有，可能在那裡。
+  2026-12-05 research-drain（排程喚醒）：lead_7a2b36893d305ff8eef90309da6fdb13（web_radar:power）。
+
+【客戶與園區】
+"a joint venture of Vistra (NYSE: VST), Diamondback (NASDAQ: FANG) and Helix Digital Infrastructure"
+"an AI data center campus at Bryant Ranch near Midland, Texas"
+
+【486 MW 是什麼、什麼角色】
+"to support 486 megawatts (MW) of load for an AI data center campus"
+"ERock generators will deliver bridge power to a West Texas AI data center campus"
+"with a potential later transition to a backup and dispatchable role"
+
+【合約內容】
+"for the delivery and installation of ERock generators"
+
+【在手訂單】
+"This agreement includes generators that were in the backlog at the end of the third quarter"
+"represents an incremental backlog addition for balance of plant and installation work"
+
+（代理回報原文沒寫：金額、年期、交貨或上線時程、機組型式與引擎供應商、在手訂單的金額或 MW 數。）

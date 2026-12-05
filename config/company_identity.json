@@ -213,9 +213,15 @@
       "research_ticker": null,
       "display_name": "Nanjing Casela Technologies Corporation, Ltd.",
       "_display_name_source": "AXT 8-K 逐字「Nanjing Casela Technologies Corporation, Ltd.」（庫內 library/raw/axti_8_k_20260617.txt；AXT 10-Q 同字）——R2-b 指出首版少了 Nanjing，2026-10-01 改成逐字",
+      "_note": "中文別名隨 CW DFB 雷射層座位入圖包 staged（2026-12-05，drop 即回退；入圖包見 cw_dfb_laser_casela_leixin_cig_2026_12_05_action.json）：豪威集團 2026-100 公告寫開曼「Casela Technologies（以下简称“开曼镭芯”）系BEM 的唯一股东」，BEM 是南京鐳芯光電的創始股東——鐳芯是 Casela 的中文名；AXT 8-K 的 Nanjing Casela 與南京鐳芯光電是同一個法人是我們讀的（都在南京、都在 InP 上做 CW 雷射；文件沒有逐字寫英文全名對照），入圖包第一行就是這一句。不放單字「镭芯」（開曼與南京兩個法人共用）。私有公司、2026-12-04 豪威集團（603501.SS）簽約現金收購 99.1671%，交割期限 2027-03-31",
       "name_aliases": [
         "Casela",
-        "Casela Technologies"
+        "Casela Technologies",
+        "南京镭芯光电股份有限公司",
+        "南京镭芯光电有限公司",
+        "镭芯光电",
+        "南京鐳芯光電",
+        "鐳芯光電"
       ]
     },
     {
