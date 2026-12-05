@@ -550,6 +550,15 @@ def _listed_timeouts() -> dict[str, float]:
     return {s.key: float(s.timeout_minutes) * 60 for s in DAILY_STEPS if s.kind != "llm"}
 
 
+def _listed_labels() -> dict[str, str]:
+    """清單上每一步的 label（這一輪還沒有那一列、只能拿上一輪量的步驟用）。讀不到清單＝空（印 key）。"""
+    try:
+        from crons.daily_task import DAILY_STEPS
+    except Exception:  # noqa: BLE001
+        return {}
+    return {s.key: s.label for s in DAILY_STEPS}
+
+
 def _previous_run_seconds(record: Mapping[str, Any], record_dir: Path | None) -> dict[str, float]:
     """日期比這份紀錄早的最近一份 daily 紀錄裡，各步的秒數（沒有更早的＝空）。"""
     day = str(record.get("date") or "")
@@ -592,14 +601,29 @@ def timeout_headroom(record: Mapping[str, Any] | None, *, record_dir: Path | Non
         rows.append({"key": key, "label": str(row.get("label") or key).split("（", 1)[0], "status": row.get("status"),
                      "seconds": float(row["seconds"]), "timeout": float(timeout),
                      "ratio": float(row["seconds"]) / float(timeout), "source": source, "previous": previous.get(key)})
+    # 這一輪還沒有那一列的步驟（daily 在跑 ⑱ 前存紀錄：心跳自己與排在它後面的都還沒有列）：拿上一輪同一步的秒數比清單上
+    # 現行的時限、標明量的是上一輪——否則心跳永遠量不到自己（12-01～12-04 ⑱ 用掉 88–95% 沒被點名，12-05 逾時、推播沒送；failure log #196）
+    present = {str(r.get("key")) for r in record.get("steps") or () if isinstance(r, Mapping)}
+    listed = _listed_timeouts() if listed is None else listed
+    labels = _listed_labels()
+    for key, seconds in previous.items():
+        if key in present or not listed.get(key):
+            continue
+        rows.append({"key": key, "label": labels.get(key, key).split("（", 1)[0], "status": None, "seconds": seconds,
+                     "timeout": listed[key], "ratio": seconds / listed[key], "source": "清單", "previous": None,
+                     "measured": "上一輪"})
     if not rows:
         return None
     rows.sort(key=lambda r: r["ratio"], reverse=True)
-    return {"rows": rows, "near": [r for r in rows if r["status"] == "ok" and r["ratio"] >= NEAR_TIMEOUT_RATIO]}
+    return {"rows": rows, "near": [r for r in rows if (r["status"] == "ok" or r.get("measured") == "上一輪")
+                                   and r["ratio"] >= NEAR_TIMEOUT_RATIO]}
 
 
 def headroom_text(row: Mapping[str, Any]) -> str:
     """一步的「用掉幾成時限」：`APP materialize 966／2,700 秒＝36%（上一輪 2,700 秒）`。"""
+    if row.get("measured") == "上一輪":
+        return (f"{row['label']} 上一輪 {row['seconds']:,.0f}／{row['timeout']:,.0f} 秒＝{round(row['ratio'] * 100)}%"
+                "（這一輪還沒跑完）")
     text = f"{row['label']} {row['seconds']:,.0f}／{row['timeout']:,.0f} 秒＝{round(row['ratio'] * 100)}%"
     if row.get("status") not in ("ok", None):
         text += f"，{row['status']}"

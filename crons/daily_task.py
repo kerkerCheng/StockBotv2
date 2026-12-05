@@ -258,7 +258,7 @@ DAILY_STEPS: tuple[DailyStep, ...] = (
     DailyStep("18_heartbeat", "組心跳（計數器零 LLM、零網路）＋ Discord 短版",
               ("-m", "crons.heartbeat", "--out", "{brief}", "--summary-out", "{summary_file}", "--write-snapshot",
                "--brief-out", "{short_brief}"),
-              3, False, False, kind="heartbeat", essential=True),
+              8, False, False, kind="heartbeat", essential=True),  # 2026-12-05：3 分鐘逾時，短版沒寫出、推播失敗（11-24 117 秒→12-04 171 秒→12-05 180 秒；failure log #196）
     # ⑱b「每日」頁（2026-10-07）：短版照抄進 APP，排在 ⑲ 之前（手機上 Discord 切段時，APP 那一頁是同一則的完整版）。
     # 完整心跳五段不進 APP（同日使用者：「不需要給我看的…拿掉」）——它留在 heartbeat 目錄給互動 session 查細節。
     # 只寫 library/private/app/state 的 derived cache（不取鎖）；失敗不擋 ⑲（APP 那一頁會顯示舊的、標 stale）。

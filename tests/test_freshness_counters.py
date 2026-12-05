@@ -101,6 +101,23 @@ def test_an_old_record_without_the_field_falls_back_to_the_listed_timeout_and_sa
     assert hb.headroom_line(headroom) == "離時限最近：APP materialize 966／2,700 秒＝36%，時限照清單"
 
 
+def test_the_step_still_running_is_measured_by_its_previous_run(tmp_path: Path) -> None:
+    """2026-12-05（failure log #196）：daily 在跑 ⑱ 之前存紀錄，心跳讀到的紀錄裡還沒有自己那一列——12-01～12-04 ⑱ 用掉
+    時限 88–95% 從沒被點名，12-05 逾時、短版沒寫出、推播沒送。這一輪還沒有那一列的步驟，拿上一輪的秒數比現行時限，標明是上一輪。"""
+    _write(tmp_path, _record("2026-12-04", [{"key": "18_heartbeat", "status": "ok", "seconds": 400.0},
+                                           {"key": "13_materialize", "status": "ok", "seconds": 2600.0},
+                                           {"key": "10b_prescreen_propose", "status": "ok", "seconds": 900.0}]))
+    record = _record("2026-12-05", [{"key": "13_materialize", "label": "APP materialize", "status": "ok",
+                                     "seconds": 966.0, "timeout_seconds": 2700.0}])   # ⑱ 正在跑：這一輪還沒有它那一列
+    headroom = hb.timeout_headroom(record, record_dir=tmp_path)
+    assert [r["key"] for r in headroom["rows"]] == ["18_heartbeat", "13_materialize"]   # LLM 步驟清單上沒時限：不算
+    beat = headroom["rows"][0]
+    assert (beat["seconds"], beat["timeout"], beat["measured"], beat["label"]) == (400.0, 480.0, "上一輪", "組心跳")
+    assert [r["key"] for r in headroom["near"]] == ["18_heartbeat"]                   # 這一輪有那一列的照舊用這一輪的秒數
+    assert hb.headroom_line(headroom) == (
+        "⚠ **貼近時限 1 步**（用掉 ≥ 75%，再慢就逾時）：組心跳 上一輪 400／480 秒＝83%（這一輪還沒跑完）")
+
+
 def test_headroom_says_it_cannot_compute_instead_of_printing_nothing(tmp_path: Path) -> None:
     assert hb.timeout_headroom(None) is None
     assert hb.timeout_headroom(_record("2026-11-11", [{"key": "x", "status": "ok"}]), record_dir=tmp_path) is None

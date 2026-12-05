@@ -103,8 +103,8 @@ EXPECTED_STEPS = (
      None, None, None),
     ("17_finalize", ("scripts/finalize_daily_state.py",), 2, True, False, "command", True, None, None, None),
     ("18_heartbeat", ("-m", "crons.heartbeat", "--out", "{brief}", "--summary-out", "{summary_file}",
-                      "--write-snapshot", "--brief-out", "{short_brief}"), 3, False, False, "heartbeat", True, None,
-     None, None),
+                      "--write-snapshot", "--brief-out", "{short_brief}"), 8, False, False, "heartbeat", True, None,
+     None, None),  # 2026-12-05：3 分鐘逾時、推播失敗（failure log #196）
     # ⑱b「每日」頁（2026-10-07）：短版照抄進 APP，排在 ⑲ 之前
     ("18b_materialize_daily", ("-m", "webapp", "materialize", "--daily"), 2, False, False, "command", True, None,
      None, None),
