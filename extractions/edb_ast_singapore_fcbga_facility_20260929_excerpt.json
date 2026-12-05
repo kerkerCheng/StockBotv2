@@ -1,0 +1,179 @@
+{
+  "claims": [
+    {
+      "confidence": 0.7,
+      "demand_proof_level": "guided",
+      "disproof_condition": "條件：TOPPAN 或 Broadcom 的一手寫出 AST 新加坡廠量產延後、稼動偏低，或 Broadcom 把 FC-BGA 轉向其他載板廠；核查頻率：每半年（TOPPAN 決算說明資料、Broadcom 10-Q／10-K）。觸發後 48 小時：重讀 IC 載板層讀圖的供給側與量的判讀。",
+      "id": "edb_ast_singapore_fcbga_facility_20260929_excerpt_cl1",
+      "source_ids": [
+        "edb_ast_singapore_fcbga_facility_20260929_excerpt_t1",
+        "edb_ast_singapore_fcbga_facility_20260929_excerpt_t2",
+        "edb_ast_singapore_fcbga_facility_20260929_excerpt_t3",
+        "edb_ast_singapore_fcbga_facility_20260929_excerpt_t4",
+        "edb_ast_singapore_fcbga_facility_20260929_excerpt_t5"
+      ],
+      "statement": "AST, a joint venture of TOPPAN Holdings and Broadcom, opened Singapore's first facility able to produce high-end FC-BGA substrates on 2026-09-29; it is the TOPPAN Group's first such facility outside Japan (ground broken March 2024; more than 200 engineers and technicians hired). The release calls advanced-substrate capacity a persistent bottleneck for AI and networking chips, with demand continuing to outpace global supply. Supplier-side release; capacity and customers beyond Broadcom are not given.",
+      "subject_id": "e1"
+    },
+    {
+      "confidence": 0.75,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "條件：Broadcom 的 10-Q／10-K 或法說寫出載板供給不再受限（交期縮短、不再提短缺），或 TOPPAN 決算寫出 FC-BGA 稼動下滑；核查頻率：每季（Broadcom 10-Q、TOPPAN 決算）。觸發後 48 小時：重讀 IC 載板層讀圖的量的判讀與騎這一層的敘事。",
+      "id": "edb_ast_singapore_fcbga_facility_20260929_excerpt_cl2",
+      "source_ids": [
+        "edb_ast_singapore_fcbga_facility_20260929_excerpt_t6",
+        "edb_ast_singapore_fcbga_facility_20260929_excerpt_t7",
+        "edb_ast_singapore_fcbga_facility_20260929_excerpt_t8"
+      ],
+      "statement": "Customer side: Broadcom, described as TOPPAN's largest customer for FC-BGA substrates and co-owner of AST, is quoted that the Singapore capacity, brought online three months early, gives it flexibility and 'vital relief while the industry is constrained by substrate shortages', and will deliver the large-body, high-layer-count substrates Broadcom requires to scale AI infrastructure. Customer capital commitment through the joint venture; the quote sits inside AST's release.",
+      "subject_id": "e2"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.85,
+      "dst_id": "mat:ic_package_substrate",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "edb_ast_singapore_fcbga_facility_20260929_excerpt_t1",
+        "edb_ast_singapore_fcbga_facility_20260929_excerpt_t3",
+        "edb_ast_singapore_fcbga_facility_20260929_excerpt_t6"
+      ],
+      "src_id": "co:toppan_holdings"
+    },
+    {
+      "attributes": {},
+      "confidence": 0.85,
+      "dst_id": "co:broadcom",
+      "id": "e2",
+      "relation": "supplies_to",
+      "source_ids": [
+        "edb_ast_singapore_fcbga_facility_20260929_excerpt_t6",
+        "edb_ast_singapore_fcbga_facility_20260929_excerpt_t7",
+        "edb_ast_singapore_fcbga_facility_20260929_excerpt_t8"
+      ],
+      "src_id": "co:toppan_holdings"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "materials_substrate",
+      "aliases": [
+        "TOPPAN",
+        "TOPPAN Holdings Inc."
+      ],
+      "attributes": {
+        "ticker": "7911.T"
+      },
+      "confidence": 0.9,
+      "id": "co:toppan_holdings",
+      "name": "TOPPAN Holdings Inc.",
+      "role": null,
+      "source_ids": [
+        "edb_ast_singapore_fcbga_facility_20260929_excerpt_t1",
+        "edb_ast_singapore_fcbga_facility_20260929_excerpt_t3",
+        "edb_ast_singapore_fcbga_facility_20260929_excerpt_t6"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "materials_substrate",
+      "aliases": [
+        "large body substrates",
+        "IC substrates",
+        "advanced IC substrates",
+        "high-end IC substrates",
+        "FCBGA",
+        "Flip Chip-Ball Grid Array"
+      ],
+      "attributes": {},
+      "confidence": 0.9,
+      "id": "mat:ic_package_substrate",
+      "name": "IC Package Substrate",
+      "role": null,
+      "source_ids": [
+        "edb_ast_singapore_fcbga_facility_20260929_excerpt_t1",
+        "edb_ast_singapore_fcbga_facility_20260929_excerpt_t2",
+        "edb_ast_singapore_fcbga_facility_20260929_excerpt_t3"
+      ],
+      "type": "Material"
+    },
+    {
+      "abstraction_level": "module_subsystem",
+      "aliases": [
+        "AVGO"
+      ],
+      "attributes": {
+        "ticker": "AVGO"
+      },
+      "confidence": 0.9,
+      "id": "co:broadcom",
+      "name": "Broadcom",
+      "role": "leader",
+      "source_ids": [
+        "edb_ast_singapore_fcbga_facility_20260929_excerpt_t6",
+        "edb_ast_singapore_fcbga_facility_20260929_excerpt_t7",
+        "edb_ast_singapore_fcbga_facility_20260929_excerpt_t8"
+      ],
+      "type": "Company"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "edb_ast_singapore_fcbga_facility_20260929_excerpt",
+    "evidence_tier": 1,
+    "origin_entity": "Advanced Substrate Technologies（AST；TOPPAN Holdings 與 Broadcom 合資）",
+    "permission_basis": "公司新聞稿（新加坡經濟發展局官網轉載全文）；只保留研究必要的有限逐字節錄（HTML 轉純文字後照抄）。published_at 取新聞稿日 2026-09-29。",
+    "published_at": "2026-09-29",
+    "publisher": "Singapore Economic Development Board（EDB）",
+    "retrieved_at": "2026-12-04",
+    "source_type": "news",
+    "storage_permission": "repo_excerpt",
+    "title": "AST（TOPPAN 與 Broadcom 合資）新加坡第一座高階 FC-BGA 載板廠 2026-09-29 開幕：TOPPAN 集團第一座日本以外的同類廠；Broadcom 是 TOPPAN 最大的 FC-BGA 客戶，說這座廠提早三個月上線、在業界受載板短缺限制時帶來緩解（新加坡經濟發展局 EDB 轉載的新聞稿）",
+    "url": "https://www.edb.gov.sg/en/news-and-insights/ast-completes-singapore-first-high-end-fc-bga-substrate-facility-to-meet-growing-ai-chip-demand"
+  },
+  "sources": [
+    {
+      "id": "edb_ast_singapore_fcbga_facility_20260929_excerpt_t1",
+      "locator": "標題與導言",
+      "quote": "AST completes Singapore's first high-end FC-BGA substrate facility to meet growing AI chip demand The facility is the first in the country capable of producing high-end FC-BGA substrates, and the TOPPAN Group's first such facility outside Japan."
+    },
+    {
+      "id": "edb_ast_singapore_fcbga_facility_20260929_excerpt_t2",
+      "locator": "導言",
+      "quote": "Addresses one of the most critical supply chain capacity constraints of the semiconductor industry"
+    },
+    {
+      "id": "edb_ast_singapore_fcbga_facility_20260929_excerpt_t3",
+      "locator": "導言",
+      "quote": "The milestone comes as demand for advanced substrate capacity, a persistent bottleneck for AI, networking, and next-generation computing chips, continues to outpace global supply. AST is a joint venture between TOPPAN Holdings Inc. and Broadcom Inc."
+    },
+    {
+      "id": "edb_ast_singapore_fcbga_facility_20260929_excerpt_t4",
+      "locator": "AST 的話",
+      "quote": "AST’s ability to deliver large-body, high-layer-count substrates at TOPPAN's exacting standard is helping meet a real bottleneck in AI and networking chip production."
+    },
+    {
+      "id": "edb_ast_singapore_fcbga_facility_20260929_excerpt_t5",
+      "locator": "動工與人力",
+      "quote": "Since breaking ground in March 2024, AST has already hired more than 200 high-tech engineers and skilled technicians, in addition to operational personnel in Singapore."
+    },
+    {
+      "id": "edb_ast_singapore_fcbga_facility_20260929_excerpt_t6",
+      "locator": "Broadcom",
+      "quote": "As TOPPAN's largest customer for FC-BGA substrates, Broadcom has closely supported the facility's development, reflecting the strategic importance of additional large-body, high-layer-count substrate capacity to its next-generation AI compute and networking product roadmap."
+    },
+    {
+      "id": "edb_ast_singapore_fcbga_facility_20260929_excerpt_t7",
+      "locator": "Broadcom 的話",
+      "quote": "AST's FC-BGA substrate capacity in Singapore gives us meaningful flexibility and differentiation as demand for AI and networking silicon continues to climb. This facility, brought online three months early, strengthens our supply chain resilience by delivering vital relief while the industry is constrained by substrate shortages."
+    },
+    {
+      "id": "edb_ast_singapore_fcbga_facility_20260929_excerpt_t8",
+      "locator": "Broadcom 的話",
+      "quote": "this facility will deliver the next generation of large-body, high-layer-count substrates that Broadcom requires to further scale global AI infrastructure."
+    }
+  ]
+}
