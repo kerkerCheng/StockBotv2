@@ -1,0 +1,130 @@
+{
+  "claims": [
+    {
+      "confidence": 0.45,
+      "demand_proof_level": "inferred",
+      "disproof_condition": "條件：CIMS 官網拿掉 IC 載板檢測、或有一手寫出 CIMS 停產、被併；核查頻率：每年（CIMS 官網、GIGAVIS 事業報告書與牧德年報的競爭者段）。觸發後 48 小時：重讀電測／AOI 層讀圖供給側。",
+      "id": "cims_website_pcb_ic_substrate_aoi_20261204_excerpt_cl1",
+      "source_ids": [
+        "cims_website_pcb_ic_substrate_aoi_20261204_excerpt_c1",
+        "cims_website_pcb_ic_substrate_aoi_20261204_excerpt_c2",
+        "cims_website_pcb_ic_substrate_aoi_20261204_excerpt_c3",
+        "cims_website_pcb_ic_substrate_aoi_20261204_excerpt_c4",
+        "cims_website_pcb_ic_substrate_aoi_20261204_excerpt_c6"
+      ],
+      "statement": "Supplier website (CIMS): it sells AOI and AVI inspection with 2D/3D metrology for all PCB segments including IC substrates, HDI and flex, says its systems scan lines down to 4 um and are used by virtually every top PCB producer, and also offers wafer- and panel-level packaging inspection. Undated marketing page (footer (c) 2024); self-claim, no customer named (L8 weak).",
+      "subject_id": "e1"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.7,
+      "dst_id": "tech:pcb_electrical_test_aoi",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "cims_website_pcb_ic_substrate_aoi_20261204_excerpt_c1",
+        "cims_website_pcb_ic_substrate_aoi_20261204_excerpt_c2",
+        "cims_website_pcb_ic_substrate_aoi_20261204_excerpt_c4"
+      ],
+      "src_id": "co:cims"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "equipment_epitaxy",
+      "aliases": [
+        "CIMS",
+        "CIMS Suzhou"
+      ],
+      "attributes": {},
+      "confidence": 0.8,
+      "id": "co:cims",
+      "name": "CIMS",
+      "role": null,
+      "source_ids": [
+        "cims_website_pcb_ic_substrate_aoi_20261204_excerpt_c5",
+        "cims_website_pcb_ic_substrate_aoi_20261204_excerpt_c7"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "equipment_epitaxy",
+      "aliases": [
+        "AOI",
+        "AVI",
+        "自動光學檢測",
+        "外觀檢測",
+        "線路檢測",
+        "電測機",
+        "四線電測",
+        "飛針測試",
+        "线路检测",
+        "PCB inspection",
+        "electrical test"
+      ],
+      "attributes": {},
+      "confidence": 0.9,
+      "id": "tech:pcb_electrical_test_aoi",
+      "name": "PCB automated optical inspection (AOI / AVI) and electrical test equipment",
+      "role": null,
+      "source_ids": [
+        "cims_website_pcb_ic_substrate_aoi_20261204_excerpt_c1",
+        "cims_website_pcb_ic_substrate_aoi_20261204_excerpt_c4"
+      ],
+      "type": "TechNode"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "cims_website_pcb_ic_substrate_aoi_20261204_excerpt",
+    "evidence_tier": 2,
+    "origin_entity": "CIMS",
+    "permission_basis": "供應商官網公開頁；只保留研究必要的有限逐字節錄。頁面沒有日期（頁尾 © 2024），published_at 留空。",
+    "published_at": null,
+    "publisher": "CIMS（官網）",
+    "retrieved_at": "2026-12-04",
+    "source_type": "datasheet",
+    "storage_permission": "repo_excerpt",
+    "title": "CIMS 官網：PCB 與 IC 載板（還有 HDI、軟板）的 AOI／AVI 檢測與 2D／3D 量測，自述線寬檢到 4 µm、幾乎所有頂級 PCB 廠都在用；也做晶圓級與面板級封裝檢測",
+    "url": "https://www.cims.com/"
+  },
+  "sources": [
+    {
+      "id": "cims_website_pcb_ic_substrate_aoi_20261204_excerpt_c1",
+      "locator": "PCB",
+      "quote": "CIMS AOI and AVI systems combined with 2D and 3D metrology tools are capable to scan lines of down to 4 µm and are widely used in all segments of PCB industry."
+    },
+    {
+      "id": "cims_website_pcb_ic_substrate_aoi_20261204_excerpt_c2",
+      "locator": "Solutions for PCB",
+      "quote": "CIMS offers series of AOI and AVI solutions for manufacturers producing wide variety PCB types and designs including IC Substrates."
+    },
+    {
+      "id": "cims_website_pcb_ic_substrate_aoi_20261204_excerpt_c3",
+      "locator": "Solutions for PCB",
+      "quote": "Our advanced automated inspection and metrology solutions are widely used by virtually every top PCB producer in the world and are renowned for their reliability and superior performance."
+    },
+    {
+      "id": "cims_website_pcb_ic_substrate_aoi_20261204_excerpt_c4",
+      "locator": "Solutions for PCB",
+      "quote": "CIMS provides dedicated inspection solutions for all major segments of PCB market: IC Substrates, HDI PCB, Flex PCB as well as conventional MLB PCB."
+    },
+    {
+      "id": "cims_website_pcb_ic_substrate_aoi_20261204_excerpt_c5",
+      "locator": "About CIMS",
+      "quote": "CIMS is a global leader in machine vision, imaging technologies smart factory and frontend software solutions that address the diverse inspection and metrology needs of PCB and Semiconductors industries."
+    },
+    {
+      "id": "cims_website_pcb_ic_substrate_aoi_20261204_excerpt_c6",
+      "locator": "About CIMS",
+      "quote": "In the Semiconductors market , CIMS offers inspection solutions for wafer-level and panel-level packaging segments, particularly for fan-out and fan-in products"
+    },
+    {
+      "id": "cims_website_pcb_ic_substrate_aoi_20261204_excerpt_c7",
+      "locator": "頁尾",
+      "quote": "版权所有 © 2024 CIMS"
+    }
+  ]
+}
