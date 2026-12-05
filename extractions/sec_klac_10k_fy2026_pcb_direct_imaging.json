@@ -25,6 +25,29 @@
         "sec_klac_10k_fy2026_pcb_direct_imaging_k2"
       ],
       "src_id": "co:kla_corp"
+    },
+    {
+      "attributes": {},
+      "confidence": 0.7,
+      "dst_id": "tech:pcb_electrical_test_aoi",
+      "id": "e2",
+      "relation": "supplies_to",
+      "source_ids": [
+        "sec_klac_10k_fy2026_pcb_direct_imaging_k1",
+        "sec_klac_10k_fy2026_pcb_direct_imaging_k2"
+      ],
+      "src_id": "co:kla_corp"
+    },
+    {
+      "attributes": {},
+      "confidence": 0.6,
+      "dst_id": "tech:pcb_electrical_test_aoi",
+      "id": "e3",
+      "relation": "depends_on",
+      "source_ids": [
+        "sec_klac_10k_fy2026_pcb_direct_imaging_k2"
+      ],
+      "src_id": "mat:ic_package_substrate"
     }
   ],
   "nodes": [
@@ -71,6 +94,51 @@
         "sec_klac_10k_fy2026_pcb_direct_imaging_k2"
       ],
       "type": "TechNode"
+    },
+    {
+      "abstraction_level": "equipment_epitaxy",
+      "aliases": [
+        "AOI",
+        "AVI",
+        "自動光學檢測",
+        "外觀檢測",
+        "線路檢測",
+        "電測機",
+        "四線電測",
+        "飛針測試",
+        "线路检测",
+        "PCB inspection",
+        "electrical test"
+      ],
+      "attributes": {},
+      "confidence": 0.9,
+      "id": "tech:pcb_electrical_test_aoi",
+      "name": "PCB automated optical inspection (AOI / AVI) and electrical test equipment",
+      "role": null,
+      "source_ids": [
+        "sec_klac_10k_fy2026_pcb_direct_imaging_k2"
+      ],
+      "type": "TechNode"
+    },
+    {
+      "abstraction_level": "materials_substrate",
+      "aliases": [
+        "large body substrates",
+        "IC substrates",
+        "advanced IC substrates",
+        "high-end IC substrates",
+        "FCBGA",
+        "Flip Chip-Ball Grid Array"
+      ],
+      "attributes": {},
+      "confidence": 0.9,
+      "id": "mat:ic_package_substrate",
+      "name": "IC Package Substrate",
+      "role": null,
+      "source_ids": [
+        "sec_klac_10k_fy2026_pcb_direct_imaging_k2"
+      ],
+      "type": "Material"
     }
   ],
   "schema_version": "0.1",
@@ -84,6 +152,7 @@
     "retrieved_at": "2026-11-11",
     "source_type": "filing",
     "storage_permission": "repo_excerpt",
+    "supersedes_extraction_sha256": "b7f8ec91ed33cec78f65511bb148270d47a475305b42b9699fd3a6b9e49d9d0b",
     "title": "KLA（KLAC）2026 會計年度 10-K：PCB and Component Inspection 部門為 PCB 與 IC 載板提供直接成像、檢測、光學成型等；部門營收 FY2026 年增 21%（先進封裝與 PCB 業務）；FY2025 第二季曾因 PCB 業務長期預測持續轉差認列 2.304 億美元商譽減損",
     "url": "https://www.sec.gov/Archives/edgar/data/319201/000031920126000027/klac-20260630.htm"
   },
