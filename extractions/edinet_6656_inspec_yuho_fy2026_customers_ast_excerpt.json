@@ -1,0 +1,249 @@
+{
+  "claims": [
+    {
+      "confidence": 0.6,
+      "demand_proof_level": "guided",
+      "disproof_condition": "條件：Inspec 2027 年 4 月期的決算短信或有報寫出半導體封裝載板檢測裝置的受注再減、或 AST 與新光電氣從主要客戶表消失；核查頻率：每季（決算短信）、每年（有報，2027-07）。觸發後 48 小時：重讀電測／AOI 層讀圖供給側與這條邊。",
+      "id": "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_cl1",
+      "source_ids": [
+        "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i4",
+        "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i5",
+        "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i6",
+        "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i7",
+        "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i8",
+        "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i9",
+        "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i10",
+        "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i11"
+      ],
+      "statement": "Supplier's annual securities report (inspec Inc., FY ended April 2026): its main business is visual inspection equipment for semiconductor package substrates used in CPUs/GPUs for generative-AI data centers and for precision PCBs; package-substrate makers, its main customers, expanded capex and inquiries grew. Record sales (+10.8%) were led by package-substrate inspection tools (flatbed inspection JPY 1,422.7M), but gross margin fell 5.8 points on cost overruns in some cutting-edge AI data-center package-substrate inspection projects; orders were JPY 2,331M (-22.7%) and year-end backlog JPY 1,273M (-10.4%). It released the SX7000 inspection series for line/space down to 1.5/1.5 um and the LX7000 wiring-defect repair tool in July 2025. Self-reported.",
+      "subject_id": "e1"
+    },
+    {
+      "confidence": 0.8,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "條件：Inspec 下一份有報（2027-07）的主要客戶表沒有 AST，或決算資料寫出 AST 案件取消、延後驗收；核查頻率：每年（有報）、每季（決算短信）。觸發後 48 小時：重讀這條邊與電測／AOI 層讀圖的需求側。",
+      "id": "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_cl2",
+      "source_ids": [
+        "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i12",
+        "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i13",
+        "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i14",
+        "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i15",
+        "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i16",
+        "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i18",
+        "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i19",
+        "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i20"
+      ],
+      "statement": "Seller's mandatory major-customer disclosure (same report): ADVANCED SUBSTRATE TECHNOLOGIES PTE.LTD. was inspec's largest customer in the fiscal year May 2025-April 2026 at JPY 734.0M, 29.6% of sales (the prior-year column shows a dash); Shinko Electric Industries (13.0%), Murata Manufacturing (12.6%) and Sumitomo Electric Industries (11.8%) followed. The audited segment note lists TOPPAN Inc. (JPY 383.8M of JPY 2,237.8M prior-year sales) and Murata as the prior year's major customers. The report does not say which tools went to which customer. The name matches the TOPPAN-Broadcom Singapore FC-BGA substrate joint venture AST, and the switch from TOPPAN Inc. to AST is consistent with that, but no single document states both (name match).",
+      "subject_id": "e2"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.8,
+      "dst_id": "tech:pcb_electrical_test_aoi",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i3",
+        "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i8",
+        "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i11"
+      ],
+      "src_id": "co:inspec"
+    },
+    {
+      "attributes": {},
+      "confidence": 0.85,
+      "dst_id": "co:advanced_substrate_technologies",
+      "id": "e2",
+      "relation": "supplies_to",
+      "source_ids": [
+        "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i12",
+        "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i13",
+        "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i20"
+      ],
+      "src_id": "co:inspec"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "equipment_epitaxy",
+      "aliases": [
+        "Inspec",
+        "インスペック",
+        "インスペック株式会社"
+      ],
+      "attributes": {
+        "ticker": "6656.T"
+      },
+      "confidence": 0.9,
+      "id": "co:inspec",
+      "name": "inspec Inc.",
+      "role": null,
+      "source_ids": [
+        "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i1",
+        "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i2",
+        "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i3"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "materials_substrate",
+      "aliases": [
+        "Advanced Substrate Technologies"
+      ],
+      "attributes": {},
+      "confidence": 0.8,
+      "id": "co:advanced_substrate_technologies",
+      "name": "ADVANCED SUBSTRATE TECHNOLOGIES PTE.LTD.",
+      "role": null,
+      "source_ids": [
+        "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i13",
+        "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i20"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "equipment_epitaxy",
+      "aliases": [
+        "AOI",
+        "AVI",
+        "自動光學檢測",
+        "外觀檢測",
+        "線路檢測",
+        "電測機",
+        "四線電測",
+        "飛針測試",
+        "线路检测",
+        "PCB inspection",
+        "electrical test"
+      ],
+      "attributes": {},
+      "confidence": 0.9,
+      "id": "tech:pcb_electrical_test_aoi",
+      "name": "PCB automated optical inspection (AOI / AVI) and electrical test equipment",
+      "role": null,
+      "source_ids": [
+        "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i3",
+        "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i5"
+      ],
+      "type": "TechNode"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt",
+    "evidence_tier": 1,
+    "origin_entity": "inspec Inc.",
+    "permission_basis": "發行人在 EDINET 公開的有価証券報告書；只保留研究必要的有限逐字節錄（PDF 本機抽字、刪換行後照抄）。published_at 取 EDINET 提出日 2026-07-17。",
+    "published_at": "2026-07-17",
+    "publisher": "EDINET（金融庁）",
+    "retrieved_at": "2026-12-04",
+    "source_type": "filing",
+    "storage_permission": "repo_excerpt",
+    "title": "インスペック（inspec Inc.，6656.T）有価証券報告書第38期（2025-05～2026-04）：半導體封裝載板（生成式 AI 資料中心的 CPU／GPU 用）與精密 PCB 的外觀檢測設備；最大客戶 ADVANCED SUBSTRATE TECHNOLOGIES PTE.LTD. 7.34 億日圓（29.6%，前一年欄「－」）、新光電氣 13.0%、村田 12.6%、住友電工 11.8%（前一年附註的主要顧客是 TOPPAN株式会社、村田）；2025-07 推出 L/S 1.5/1.5μm 的 SX7000 與修補機 LX7000；受注 23.31 億日圓（−22.7%）",
+    "url": "https://disclosure2.edinet-fsa.go.jp/WZEK0040.aspx?S100YR8L="
+  },
+  "sources": [
+    {
+      "id": "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i1",
+      "locator": "表紙",
+      "quote": "【会社名】 インスペック株式会社"
+    },
+    {
+      "id": "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i2",
+      "locator": "表紙",
+      "quote": "【英訳名】 inspec Inc."
+    },
+    {
+      "id": "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i3",
+      "locator": "第1 ３【事業の内容】",
+      "quote": "基板検査装置関連事業 インスペック株式会社 生成AIの普及によるデータセンター向けのCPU・GPUに使用される半導体パッケージ基板及びスマートフォンなどのデジタル機器に使用される精密プリント基板などの外観検査装置の開発、製造、販売及び保守サービスを行っております。"
+    },
+    {
+      "id": "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i4",
+      "locator": "第2 １(2) 中長期的な会社の経営戦略",
+      "quote": "これに伴い、当社の主要取引先である半導体パッケージ基板メーカー各社における設備投資が拡大したことから、半導体パッケージ基板検査装置関連の引き合い及び商談は活発化しました。"
+    },
+    {
+      "id": "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i5",
+      "locator": "第2 １(3)①",
+      "quote": "当社はこの動向に対応するため、2025年7月にL/S※ ＝1.5/1.5μmまで対応可能な新製品「SX7000」シリーズをリリースいたしました。"
+    },
+    {
+      "id": "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i6",
+      "locator": "第2 １(3)①",
+      "quote": "また、配線パターンの欠陥修復を行うリペア装置についても、2025年7月に新製品「LX7000」をリリースしており、現在も機能高度化に向けた開発を継続しております。"
+    },
+    {
+      "id": "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i7",
+      "locator": "第2 ４(1)② 経営成績の状況（p.11）",
+      "quote": "当社の主要な事業分野である半導体パッケージ基板市場におきましては、国内外でAIデータセンター（以下「DC」といいます。）向けの活発な投資が継続しており、高性能半導体パッケージ基板の需要は引き続き高水準で推移いたしました。"
+    },
+    {
+      "id": "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i8",
+      "locator": "第2 ４(1)② 経営成績の状況（p.11）",
+      "quote": "当事業年度の売上状況につきましては、半導体パッケージ基板検査装置を中心に、前事業年度で獲得した大型受注案件を着実に遂行した結果、当初計画を上回り、過去最高売上高（前年同期比10.8％増）を更新いたしました。"
+    },
+    {
+      "id": "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i9",
+      "locator": "第2 ４(1)② 経営成績の状況（p.11）",
+      "quote": "一方、利益状況につきましては、一部のAI対応DC向け最先端のパッケージ基板検査装置の案件において、新規開発要素が多かったことから、想定を上回るコストが発生し、売上総利益率（前年同期比5.8ポイント減）が悪化した影響により、営業利益は当初計画を下回りました。"
+    },
+    {
+      "id": "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i10",
+      "locator": "第2 ４(1)② 経営成績の状況（p.11）",
+      "quote": "受注高は2,331百万円（前年同期比22.7％減）となり、当事業年度末における受注残高は1,273百万円（前年同期比10.4％減）となりました。"
+    },
+    {
+      "id": "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i11",
+      "locator": "第2 ４(1)④c 販売実績（品目別、p.12）",
+      "quote": "フラットベッド型検査装置（千円） 1,422,670 58.7"
+    },
+    {
+      "id": "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i12",
+      "locator": "第2 ４(1)④c 販売実績 (注)（p.12）",
+      "quote": "(注)最近２事業年度の主要な相手先別の販売実績及び当該販売実績の総販売実績に対する割合は次のとおりであります。"
+    },
+    {
+      "id": "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i13",
+      "locator": "第2 ４(1)④c 販売実績 (注)（p.12）",
+      "quote": "ADVANCED SUBSTRATE TECHNOLOGIES PTE.LTD. － － 734,000 29.6"
+    },
+    {
+      "id": "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i14",
+      "locator": "第2 ４(1)④c 販売実績 (注)（p.12）",
+      "quote": "新光電気工業株式会社 87,147 3.9 323,353 13.0"
+    },
+    {
+      "id": "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i15",
+      "locator": "第2 ４(1)④c 販売実績 (注)（p.12）",
+      "quote": "株式会社村田製作所 333,970 14.9 312,792 12.6"
+    },
+    {
+      "id": "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i16",
+      "locator": "第2 ４(1)④c 販売実績 (注)（p.12）",
+      "quote": "住友電気工業株式会社 188,276 8.4 293,586 11.8"
+    },
+    {
+      "id": "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i17",
+      "locator": "第2 ３【事業等のリスク】(2) 他社との競合について（p.8）",
+      "quote": "他社が同様のシステムあるいは当社の製品を上回る性能を発揮するシステムを開発する可能性は否定できないため、当社事業において競争力が失われた場合、当社の業績に影響を及ぼす可能性があります。"
+    },
+    {
+      "id": "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i18",
+      "locator": "第5 【注記事項】関連情報 前事業年度 ３．主要な顧客ごとの情報（千円；p.80）",
+      "quote": "TOPPAN株式会社 383,832"
+    },
+    {
+      "id": "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i19",
+      "locator": "第5 【注記事項】関連情報 前事業年度 ２．地域ごとの情報 (1)売上高（千円；p.80）",
+      "quote": "日本 アジア 合計 1,383,444 854,323 2,237,768"
+    },
+    {
+      "id": "edinet_6656_inspec_yuho_fy2026_customers_ast_excerpt_i20",
+      "locator": "第5 【注記事項】関連情報 当事業年度 ３．主要な顧客ごとの情報（千円；p.81）",
+      "quote": "ADVANCED SUBSTRATE TECHNOLOGIES PTE.LTD. 734,000"
+    }
+  ]
+}
