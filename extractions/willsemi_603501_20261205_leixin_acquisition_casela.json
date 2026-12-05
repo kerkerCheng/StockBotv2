@@ -1,0 +1,120 @@
+{
+  "claims": [
+    {
+      "confidence": 0.7,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "條件：豪威集團回覆上交所問詢或交割公告寫出鐳芯的主要客戶流失、長期供貨協議或不可撤銷訂單因賣方退出而變動，或收購在 2027-03-31 前沒有交割而終止。核查頻率：每季（豪威集團的問詢回覆、交割公告與定期報告）。觸發後 48 小時：降這條邊 confidence，重讀 CW DFB 雷射層供給側，並看 AXTI 敘事裡 Casela 那一格要不要改。",
+      "id": "willsemi_603501_20261205_leixin_acquisition_casela_cl1",
+      "source_ids": [
+        "willsemi_603501_20261205_leixin_acquisition_casela_s1",
+        "willsemi_603501_20261205_leixin_acquisition_casela_s2",
+        "willsemi_603501_20261205_leixin_acquisition_casela_s3",
+        "willsemi_603501_20261205_leixin_acquisition_casela_s4"
+      ],
+      "statement": "Acquirer filing (OmniVision Group / Will Semiconductor, 603501.SS, announcement 2026-100 dated 2026-12-05, cash purchase of 99.1671% of Nanjing Leixin Optoelectronics): the Cayman holding company Casela Technologies (referred to as 'Cayman Leixin') is the sole shareholder of BEM, Leixin's founding shareholder. Leixin is an IDM of laser chips and light-source modules used as the core light source of silicon-photonics modules in AI data centers; its 75mW and 100mW products have passed qualification at leading global cloud providers and multiple optical-module makers and are in volume shipment; it has ample backlog and long-term supply agreements with some leading customers that include non-cancellable orders. Customers are not named; the operating description is the acquirer relaying the target.",
+      "subject_id": "e1"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {
+        "qualification_status": "qualified"
+      },
+      "confidence": 0.75,
+      "dst_id": "tech:cw_dfb_laser",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "willsemi_603501_20261205_leixin_acquisition_casela_s2",
+        "willsemi_603501_20261205_leixin_acquisition_casela_s3",
+        "willsemi_603501_20261205_leixin_acquisition_casela_s4"
+      ],
+      "src_id": "co:casela_technologies"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "device_chip",
+      "aliases": [
+        "Casela",
+        "Casela Technologies",
+        "南京镭芯光电股份有限公司",
+        "南京镭芯光电有限公司",
+        "镭芯光电",
+        "南京鐳芯光電",
+        "鐳芯光電"
+      ],
+      "attributes": {},
+      "confidence": 0.85,
+      "id": "co:casela_technologies",
+      "name": "Nanjing Casela Technologies Corporation, Ltd.",
+      "role": null,
+      "source_ids": [
+        "willsemi_603501_20261205_leixin_acquisition_casela_s1",
+        "willsemi_603501_20261205_leixin_acquisition_casela_s2",
+        "willsemi_603501_20261205_leixin_acquisition_casela_s3",
+        "willsemi_603501_20261205_leixin_acquisition_casela_s4"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "device_chip",
+      "aliases": [
+        "CW laser",
+        "internal laser diode",
+        "high-power CW laser",
+        "CW DFB",
+        "CW DFB laser",
+        "DFB laser",
+        "high-power DFB laser"
+      ],
+      "attributes": {},
+      "confidence": 0.85,
+      "id": "tech:cw_dfb_laser",
+      "name": "High-power CW DFB laser",
+      "role": null,
+      "source_ids": [
+        "willsemi_603501_20261205_leixin_acquisition_casela_s2",
+        "willsemi_603501_20261205_leixin_acquisition_casela_s3",
+        "willsemi_603501_20261205_leixin_acquisition_casela_s4"
+      ],
+      "type": "TechNode"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "willsemi_603501_20261205_leixin_acquisition_casela",
+    "evidence_tier": 1,
+    "origin_entity": "豪威集成电路（集团）股份有限公司",
+    "permission_basis": "上交所主板上市公司临时公告 PDF（巨潮资讯网）；只保留研究必要的有限逐字节录。published_at 取公告落款日 2026-12-05（股份转让协议签署日 2026-12-04）。pypdf 抽字把英文名中间的空白吃掉（CaselaTechnologies、BEM TechnologiesLimited），引文照 PDF 版面写回空白；中文字之间的换行空白已去掉。",
+    "published_at": "2026-12-05",
+    "publisher": "巨潮资讯网（上交所主板公告）",
+    "retrieved_at": "2026-12-05",
+    "source_type": "filing",
+    "storage_permission": "repo_excerpt",
+    "title": "豪威集团（原韦尔股份，603501）2026-100〈关于拟收购南京镭芯光电股份有限公司的公告〉（2026-12-05）：现金收购镭芯光电 99.1671%（对价 842,903.2787 万元；交割期限 2027-03-31）；开曼 Casela Technologies 简称「开曼镭芯」、是创始股东 BEM 的唯一股东；镭芯是 CW DFB 激光器 IDM，75mW、100mW 产品已通过全球头部云服务厂商和多家光模块厂商认证并批量出货，与部分头部客户签了含不可撤销订单的长期供货协议",
+    "url": "http://static.cninfo.com.cn/finalpage/2026-12-05/1225708573.PDF"
+  },
+  "sources": [
+    {
+      "id": "willsemi_603501_20261205_leixin_acquisition_casela_s1",
+      "locator": "p.9 股权结构",
+      "quote": "目标公司创始股东BEM持有目标公司10.1736%的股份，目标公司的员工持股平台股东南京榕亚、南京榕莛、BEM001、BEM002、Climex、LASERVISTA 共计持有目标公司9.7823%的股份。Casela Technologies（以下简称“开曼镭芯”）系BEM 的唯一股东"
+    },
+    {
+      "id": "willsemi_603501_20261205_leixin_acquisition_casela_s2",
+      "locator": "p.9 目标公司主营业务",
+      "quote": "镭芯光电是一家集激光器芯片及光源模组研发、设计、制造和销售于一体的IDM厂商，专注于高性能半导体激光器芯片的研发与生产，主要产品应用于AI算力基础设施的高性能数据中心，是数据中心内部高速传输所用硅光模块的核心光源芯片。"
+    },
+    {
+      "id": "willsemi_603501_20261205_leixin_acquisition_casela_s3",
+      "locator": "p.12 订单及客户远期需求",
+      "quote": "目标公司客户主要为全球头部云服务厂商及国内外头部光模块厂商，供应链认证周期长，合作关系黏性强，将随着AI行业的发展产生较高的产品需求。目标公司75mW、 100mW产品已通过全球头部云服务厂商和多家国内外头部光模块厂商的产品认证，并实现批量出货。"
+    },
+    {
+      "id": "willsemi_603501_20261205_leixin_acquisition_casela_s4",
+      "locator": "p.12–13 订单及客户远期需求",
+      "quote": "截至本公告披露日，目标公司在手订单充足。同时，目标公司还与部分头部客户签订了包括不可撤销订单安排的长期供货协议。"
+    }
+  ]
+}

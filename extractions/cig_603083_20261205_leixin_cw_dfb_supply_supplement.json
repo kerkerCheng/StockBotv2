@@ -1,0 +1,129 @@
+{
+  "claims": [
+    {
+      "confidence": 0.8,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "條件：劍橋科技或鐳芯光電（豪威集團交割後由豪威）之後的公告、定期報告或問詢回覆寫出長期供應協議或補充協議終止、縮量、延後，或 75／100mW CW DFB 交付不足、劍橋改由別家補足。核查頻率：每季（劍橋科技與豪威集團的定期報告與臨時公告；豪威交割期限 2027-03-31）。觸發後 48 小時：降這條邊 confidence、重讀 CW DFB 雷射層供給側（新進者的量是否兌現），並看 AXTI 敘事裡 Casela 那一格要不要改。",
+      "id": "cig_603083_20261205_leixin_cw_dfb_supply_supplement_cl1",
+      "source_ids": [
+        "cig_603083_20261205_leixin_cw_dfb_supply_supplement_s1",
+        "cig_603083_20261205_leixin_cw_dfb_supply_supplement_s2",
+        "cig_603083_20261205_leixin_cw_dfb_supply_supplement_s3",
+        "cig_603083_20261205_leixin_cw_dfb_supply_supplement_s4",
+        "cig_603083_20261205_leixin_cw_dfb_supply_supplement_s5"
+      ],
+      "statement": "Buyer-side filing (Shanghai CIG / Cambridge Industries, 603083.SS, announcement 2026-059 dated 2026-12-05): CIG and Nanjing Leixin Optoelectronics (镭芯光电, the Nanjing Casela entity) signed a supplement to their existing long-term supply agreement under which Leixin commits to supply CIG 75mW or 100mW CWDM 1mm-long CW DFB lasers in 2027 and 2028 at 30N and 50N (ten-thousand units) per quarter instead of 20N and 30N, i.e. annual totals raised from 80N/120N to 120N/200N ten-thousand units (N not disclosed), and gives CIG priority on high-power (200mW or above) and 400mW CW lasers. CIG describes Leixin as an IDM whose main products are CW-DFB lasers and modules for silicon-photonics data-center transceivers, with a product line covering 75mW-400mW. Not sole source: CIG locked volume with another CW DFB supplier (Suzhou Dingxin) the day before.",
+      "subject_id": "e1"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.8,
+      "dst_id": "tech:cw_dfb_laser",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "cig_603083_20261205_leixin_cw_dfb_supply_supplement_s1",
+        "cig_603083_20261205_leixin_cw_dfb_supply_supplement_s2",
+        "cig_603083_20261205_leixin_cw_dfb_supply_supplement_s3",
+        "cig_603083_20261205_leixin_cw_dfb_supply_supplement_s4",
+        "cig_603083_20261205_leixin_cw_dfb_supply_supplement_s5"
+      ],
+      "src_id": "co:casela_technologies"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "device_chip",
+      "aliases": [
+        "Casela",
+        "Casela Technologies",
+        "南京镭芯光电股份有限公司",
+        "南京镭芯光电有限公司",
+        "镭芯光电",
+        "南京鐳芯光電",
+        "鐳芯光電"
+      ],
+      "attributes": {},
+      "confidence": 0.85,
+      "id": "co:casela_technologies",
+      "name": "Nanjing Casela Technologies Corporation, Ltd.",
+      "role": null,
+      "source_ids": [
+        "cig_603083_20261205_leixin_cw_dfb_supply_supplement_s1",
+        "cig_603083_20261205_leixin_cw_dfb_supply_supplement_s2",
+        "cig_603083_20261205_leixin_cw_dfb_supply_supplement_s3",
+        "cig_603083_20261205_leixin_cw_dfb_supply_supplement_s4",
+        "cig_603083_20261205_leixin_cw_dfb_supply_supplement_s5"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "device_chip",
+      "aliases": [
+        "CW laser",
+        "internal laser diode",
+        "high-power CW laser",
+        "CW DFB",
+        "CW DFB laser",
+        "DFB laser",
+        "high-power DFB laser"
+      ],
+      "attributes": {},
+      "confidence": 0.85,
+      "id": "tech:cw_dfb_laser",
+      "name": "High-power CW DFB laser",
+      "role": null,
+      "source_ids": [
+        "cig_603083_20261205_leixin_cw_dfb_supply_supplement_s1",
+        "cig_603083_20261205_leixin_cw_dfb_supply_supplement_s2",
+        "cig_603083_20261205_leixin_cw_dfb_supply_supplement_s3",
+        "cig_603083_20261205_leixin_cw_dfb_supply_supplement_s4",
+        "cig_603083_20261205_leixin_cw_dfb_supply_supplement_s5"
+      ],
+      "type": "TechNode"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "cig_603083_20261205_leixin_cw_dfb_supply_supplement",
+    "evidence_tier": 1,
+    "origin_entity": "上海剑桥科技股份有限公司",
+    "permission_basis": "上交所主板上市公司临时公告 PDF（巨潮资讯网）；只保留研究必要的有限逐字节录。published_at 取公告落款日 2026-12-05（与巨潮挂出同日）。pypdf 抽字把换行处的空白带进中文字之间，引文已去掉（中英、中数之间的空白照原字）。",
+    "published_at": "2026-12-05",
+    "publisher": "巨潮资讯网（上交所主板公告）",
+    "retrieved_at": "2026-12-05",
+    "source_type": "filing",
+    "storage_permission": "repo_excerpt",
+    "title": "上海剑桥科技（603083）临2026-059〈关于出售参股公司股权资产的公告〉（2026-12-05）：扬中基金随其他 48 名股东把南京镭芯光电 99.1671% 卖给豪威集团；同时与镭芯光电在原《长期供应协议》上签《补充协议》——2027／2028 年 75mW 或 100mW CWDM 1mm 长 CW DFB 激光器年度供货由 80N／120N 万只调为 120N／200N 万只，并优先供 200mW 以上与 400mW",
+    "url": "http://static.cninfo.com.cn/finalpage/2026-12-05/1225709358.PDF"
+  },
+  "sources": [
+    {
+      "id": "cig_603083_20261205_leixin_cw_dfb_supply_supplement_s1",
+      "locator": "p.5 交易标的概况",
+      "quote": "南京镭芯光电股份有限公司是一家集激光器芯片及模组研发、设计、制造和销售于一体的IDM 厂商，专注于高性能半导体激光器芯片的研发与生产，公司主要产品为CW-DFB 激光器及相关模组，产品主要应用于AI 算力基建的高性能数据中心，是数据中心内部高速传输所用硅光模块的核心光源芯片。目前公司产品线已覆盖 75mW-400mW，可满足从当前主流光模块以及未来 NPO、CPO、 OpticalI/O 所需的激光器光源需求。"
+    },
+    {
+      "id": "cig_603083_20261205_leixin_cw_dfb_supply_supplement_s2",
+      "locator": "p.20 补充协议",
+      "quote": "近日，公司与镭芯光电在原有《长期供应协议》的基础上签署《补充协议》，进一步加强与镭芯光电的战略合作。"
+    },
+    {
+      "id": "cig_603083_20261205_leixin_cw_dfb_supply_supplement_s3",
+      "locator": "p.20 补充协议（每季供货）",
+      "quote": "镭芯光电承诺2027 年和2028 年向公司供应“75mW 或100mW 功率CWDM1mm 长CWDFB 激光器”由每季度 20N 万只、30N 万只分别调整为30N 万只、50N 万只"
+    },
+    {
+      "id": "cig_603083_20261205_leixin_cw_dfb_supply_supplement_s4",
+      "locator": "p.20 补充协议（年度合计）",
+      "quote": "年度合计供货量由原80N 万只、120N 万只分别调整为120N 万只、200N 万只。"
+    },
+    {
+      "id": "cig_603083_20261205_leixin_cw_dfb_supply_supplement_s5",
+      "locator": "p.20 补充协议（高功率优先）",
+      "quote": "镭芯光电承诺优先向公司提供高功率（200mW 或以上）和超高功率（400mW）的CW 激光器以支持公司下一代产品的开发应用。"
+    }
+  ]
+}
