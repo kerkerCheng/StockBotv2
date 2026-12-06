@@ -215,6 +215,70 @@ def load_radar(path: Path = DEFAULT_CONFIG) -> dict[str, Any]:
             "market_topics": [t.strip() for t in topics], "max_market_items": max_market}
 
 
+def _hhmm(raw: Any, where: str) -> tuple[int, int]:
+    parts = str(raw or "").split(":")
+    if len(parts) != 2 or not all(p.isdigit() and len(p) == 2 for p in parts) \
+            or not (0 <= int(parts[0]) <= 23 and 0 <= int(parts[1]) <= 59):
+        raise ValueError(f"{where} 必須是 HH:MM：{raw!r}")
+    return int(parts[0]), int(parts[1])
+
+
+def load_drain(path: Path = DEFAULT_CONFIG) -> dict[str, Any]:
+    """`drain` 區塊（排程 drain，B 試跑；2026-12-06 使用者同意）：daily 收工後觸發 Windows 工作，由它在另一個行程
+    無人值守跑一輪 research-drain（`crons/scheduled_drain.py`）。
+
+    **沒有這一段＝關閉**（同 `radar`：新增的無人值守能力要明寫打開才跑）。寫了但不合法就 raise——打錯的值比沒有更危險。
+    試跑期 `trial_from`／`trial_until` 必填：**每個等待都必須有到期**，到期就不再觸發、心跳改印「等你回顧」，不自己續排。
+    `claude_effort` 必填（理由同 `llm.claude_effort`：不帶就是 CLI 預設，升版會悄悄改）。
+    回傳的 dict 另帶 `configured`、解析好的 `claude_path_resolved`、`trial_from_date`／`trial_until_date`、`cutoff`。"""
+    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    block = payload.get("drain")
+    if block is None:
+        return {"configured": False, "enabled": False}
+    if not isinstance(block, dict):
+        raise ValueError("drain 區塊必須是 object")
+    if not isinstance(block.get("enabled"), bool):
+        raise ValueError("drain.enabled 必須是 true 或 false")
+    if not str(block.get("task_name") or "").strip():
+        raise ValueError("drain.task_name 不可為空")
+    cutoff = _hhmm(block.get("trigger_cutoff_local"), "drain.trigger_cutoff_local")
+    from datetime import date as _date
+
+    try:
+        start = _date.fromisoformat(str(block.get("trial_from")))
+        until = _date.fromisoformat(str(block.get("trial_until")))
+    except ValueError as exc:
+        raise ValueError("drain.trial_from／trial_until 必須是 YYYY-MM-DD（試跑一定要有到期）") from exc
+    if until < start:
+        raise ValueError(f"drain.trial_until（{until}）早於 trial_from（{start}）")
+    model = block.get("claude_model")
+    if not isinstance(model, str) or not model.strip():
+        raise ValueError("drain.claude_model 不可為空")
+    if block.get("claude_effort") not in CLAUDE_EFFORTS:
+        raise ValueError(f"drain.claude_effort 必須是 {CLAUDE_EFFORTS} 之一（不寫＝CLI 預設，升版會悄悄改）："
+                         f"{block.get('claude_effort')!r}")
+    timeout = block.get("timeout_minutes")
+    if isinstance(timeout, bool) or not isinstance(timeout, int) or not 30 <= timeout <= 600:
+        raise ValueError(f"drain.timeout_minutes 必須是 30..600 的整數：{timeout!r}")
+    limit = block.get("execution_time_limit_minutes")
+    if isinstance(limit, bool) or not isinstance(limit, int) or not timeout + 10 <= limit <= 720:
+        raise ValueError(f"drain.execution_time_limit_minutes 必須是 {timeout + 10}..720 的整數"
+                         f"（Windows 工作的保險，至少比 timeout 多 10 分）：{limit!r}")
+    import os
+
+    raw_claude = block.get("claude_path")
+    if raw_claude is None:
+        claude = Path.home() / ".local" / "bin" / "claude.exe"
+    elif isinstance(raw_claude, str) and raw_claude.strip():
+        claude = Path(os.path.expandvars(raw_claude))
+    else:
+        raise ValueError("drain.claude_path 必須是 null 或非空字串")
+    resolved = dict(block)
+    resolved.update(configured=True, claude_path_resolved=claude, trial_from_date=start, trial_until_date=until,
+                    cutoff=cutoff)
+    return resolved
+
+
 #: 分類層每日上限的預設值——**config 沒寫 `triage` 整段時用它**。
 #: ⚠ 刻意不是「無上限」：拿不到設定時退回無上限，等於在最不確定的時候拆掉煞車。
 DEFAULT_TRIAGE_LIMIT = 30

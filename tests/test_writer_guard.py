@@ -15,6 +15,8 @@ import json
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+import pytest
+
 from scripts import writer_guard
 
 TPE = ZoneInfo("Asia/Taipei")
@@ -224,3 +226,50 @@ def test_scheduled_lock_still_blocks_even_with_a_valid_marker(capsys, monkeypatc
     assert code == 2
     assert payload["daily_done_today"] is True, "標記本身有效"
     assert any("writer lock" in reason for reason in payload["reasons"]), "但鎖仍然獨立擋下"
+
+
+# ---------------------------------------------------------------------------
+# 排程 drain 的身分（2026-12-06 B 試跑）
+#
+# 排程 drain 在另一個行程跑 research-drain。它若也叫 interactive，同 owner＝續期：它拿著鎖時，你在別的視窗跑
+# check 也會放行，兩個 writer 疊在一起。身分由環境變數交給它的行程；驗收寫成「誰的鎖擋誰」兩個方向都對。
+
+
+def _owner_at(monkeypatch, *, env_owner: str | None, lock_owner: str | None) -> None:
+    _at(datetime(2026, 12, 8, 7, 0, tzinfo=TPE), monkeypatch, marker=datetime(2026, 12, 8, 6, 46, tzinfo=TPE))
+    if env_owner is None:
+        monkeypatch.delenv(writer_guard.OWNER_ENV, raising=False)
+    else:
+        monkeypatch.setenv(writer_guard.OWNER_ENV, env_owner)
+    lock = None if lock_owner is None else {"owner": lock_owner, "purpose": "x",
+                                            "expires_at": "2999-01-01T00:00:00+00:00"}
+    monkeypatch.setattr(writer_guard, "_lock_holder", lambda: lock)
+
+
+def test_drain_lock_blocks_your_interactive_check(capsys, monkeypatch) -> None:
+    _owner_at(monkeypatch, env_owner=None, lock_owner="scheduled_drain")
+    code = writer_guard.main(["check", "--minutes", "10"])
+    payload = json.loads(capsys.readouterr().out)
+
+    assert code == 2
+    assert payload["owner"] == "interactive"
+    assert any("scheduled_drain" in reason for reason in payload["reasons"])
+
+
+def test_drain_is_not_blocked_by_its_own_lock_but_is_by_yours(capsys, monkeypatch) -> None:
+    _owner_at(monkeypatch, env_owner="scheduled_drain", lock_owner="scheduled_drain")
+    assert writer_guard.main(["check", "--minutes", "10"]) == 0
+    capsys.readouterr()
+
+    _owner_at(monkeypatch, env_owner="scheduled_drain", lock_owner="interactive")
+    code = writer_guard.main(["check", "--minutes", "10"])
+    payload = json.loads(capsys.readouterr().out)
+    assert code == 2
+    assert any("interactive" in reason for reason in payload["reasons"])
+
+
+def test_unknown_owner_fails_closed(monkeypatch) -> None:
+    """讀不出自己是誰，就判斷不了眼前的鎖是不是自己的。"""
+    _owner_at(monkeypatch, env_owner="scheduled", lock_owner=None)
+    with pytest.raises(SystemExit):
+        writer_guard.main(["check", "--minutes", "10"])

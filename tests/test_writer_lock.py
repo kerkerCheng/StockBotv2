@@ -26,6 +26,17 @@ def lock_path(tmp_path):
     return tmp_path / ".writer_lock.json"
 
 
+def test_renewal_never_shortens_the_lock(lock_path) -> None:
+    """2026-12-06（排程 drain）：外層以「時限＋15 分」取鎖，session 裡照 skill 再 acquire 較短的 TTL 時不得把它縮短——
+    縮短了，跑超過就中途變 stale、別人接手，兩個 writer 疊在一起。"""
+    now = datetime(2026, 12, 8, 0, 0, tzinfo=timezone.utc)
+    outer = acquire("scheduled_drain", ttl_minutes=315, path=lock_path, now=now)
+    inner = acquire("scheduled_drain", ttl_minutes=120, path=lock_path, now=now + timedelta(minutes=1))
+    assert inner["expires_at"] == outer["expires_at"]
+    longer = acquire("scheduled_drain", ttl_minutes=400, path=lock_path, now=now + timedelta(minutes=2))
+    assert longer["expires_at"] > outer["expires_at"], "延長照舊"
+
+
 def test_second_writer_is_blocked(lock_path) -> None:
     acquire("scheduled", purpose="daily", path=lock_path)
     with pytest.raises(WriterLockHeld) as exc:

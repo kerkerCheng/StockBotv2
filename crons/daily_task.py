@@ -1,8 +1,10 @@
-"""crons/daily_task.py — **唯一的無人值守排程**（Phase 1 Step 1.2a，2026-09-24；A1、C1、C4、C6）。
+"""crons/daily_task.py — **唯一有時間觸發的無人值守排程**（Phase 1 Step 1.2a，2026-09-24；A1、C1、C4、C6）。
 
 由 Windows 工作 `StockBotv2-Daily` 每天觸發（時間只住 `config/daily_routine.json` 的 `schedule`，
 註冊命令 `scripts/register_daily_task.py` 由它導出）。它取代三個東西：Codex daily automation（抓資料、
 機械段、materialize）、`StockBotv2-Heartbeat`（心跳＋發送）、`StockBotv2-FxSync`（FX 同步）。
+2026-12-06 起最後一步 ⑳ 會**啟動**第二個工作 `StockBotv2-Drain`（排程 drain，B 試跑；它沒有自己的時間觸發）——
+研究在那個工作自己的行程裡跑（`crons/scheduled_drain.py`），不在本程式裡；本程式照舊不做研究、不叫有工具的 LLM。
 
 ## 目標（C4）：心跳不靠 LLM；其他步驟可以用 LLM，但 LLM 只產出提議，由程式驗證後寫入
 
@@ -267,6 +269,13 @@ DAILY_STEPS: tuple[DailyStep, ...] = (
     DailyStep("19_publish", "發送 Discord（短版：lead／市場大事／待你決定／狀態與健康度／下一次研究）",
               ("scripts/publish_daily_brief.py", "--brief-file", "{short_brief}", "--summary", "{summary}"),
               3, False, True, kind="publish", essential=True),
+    # ⑳ 排程 drain 觸發（2026-12-06 使用者同意 B 試跑）：daily **自己不做研究**（`pq1.drain_limit_per_run=0`、D12 照舊），
+    # 只在收工、發完心跳之後**啟動另一個 Windows 工作** `StockBotv2-Drain`——研究在那個工作自己的行程、權限與紀錄裡跑
+    # （`crons/scheduled_drain.py run`；能力面見 docs/OPERATIONS.md「排程 drain」）。這一步唯一的動作是 `schtasks /Run`；
+    # 開關關著、不在試跑期、或走到這一步已過截止時刻（`drain.trigger_cutoff_local`）就不觸發，也寫理由。
+    # 不是 essential：deadline 到了就跳過——daily 拖晚的那天不該在你開工後才開跑研究。
+    DailyStep("20_drain_trigger", "觸發排程 drain（啟動另一個 Windows 工作；daily 自己不做研究）",
+              ("-m", "crons.scheduled_drain", "trigger"), 1, False, False),
 )
 
 #: 必要步驟在 deadline 之後仍要跑，所以要保留這麼多分鐘；另加 2 分鐘給行程本身。

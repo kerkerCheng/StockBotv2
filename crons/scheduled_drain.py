@@ -1,0 +1,476 @@
+"""crons/scheduled_drain.py — 排程 drain（B 試跑；2026-12-06 使用者：「好 可以」）。
+
+daily 收工後觸發另一個 Windows 工作 `StockBotv2-Drain`，由它在**另一個行程**無人值守跑一輪 research-drain
+（`skills/research-drain/SKILL.md`「排程喚醒」段）。取代 12-04 的 A 試跑：A 是互動 session 裡的 CronCreate 計時器，
+排程只活在那個 Claude 行程的記憶體裡——12-06 行程結束、Windows 更新重開機後無聲消失，使用者問了才知道。
+
+## 為什麼 daily 只「按一下」、不自己跑（使用者選 B 而不是把 drain 塞進 daily）
+
+daily 是「LLM 只提議、程式寫入」的窄管線（`crons/llm_step.py`：零工具、禁用 `--permission-mode`）。研究要寫檔、commit、
+push，塞進 daily 等於把 daily 的無人值守權限一次加寬到研究層，daily 的封閉清單與時限也都得為它開例外。所以 daily 的 ⑳
+只跑 `schtasks /Run`；研究在這個工作自己的行程裡、用自己的權限與紀錄，卡住也不拖 daily。
+
+## 三個入口、兩份紀錄（各自只有一個寫入者）
+
+- `trigger`（daily ⑳）：`drain` 開著、在試跑期間、daily 在截止時刻前走到這一步 → `schtasks /Run /TN <task_name>`；
+  不觸發也寫理由。紀錄 `library/private/heartbeat/drain_trigger_<日期>.json`。
+- `run`（Windows 工作的入口，pythonw、沒有主控台視窗）：
+  ① `writer_guard check` 不過就記 skipped、**不叫模型**（跳過的理由由程式記，不靠模型說）；
+  ② 以 `scheduled_drain` 身分取寫入鎖（TTL＝時限＋15 分）——你在別的視窗跑 check／acquire 會被它擋，不再是兩個 interactive；
+  ③ 跑 `claude -p`，權限模式 `auto`：和你自己開的視窗同一個分類器，**不加 allowedTools、不跳過權限**；init 事件的
+     permissionMode 不是 auto 就殺整個行程樹（同 daily 的能力檢查：旗標被 CLI 改寫或忽略時，紀錄說了算）；
+  ④ 收尾放鎖，寫 `drain_run_<日期>.json`（狀態、commit 數、工作目錄乾不乾淨、session_id——完整對話在 `~/.claude/projects/`）。
+- `status_line()`：心跳短版 ④ 每天一行「昨天 drain：跑完／跳過／失敗／沒觸發」——斷了隔天自己出現，不用你問
+  （L13：成功與失敗不得同形；A 試跑時「跳過」和「沒觸發」都不推，兩者長得一樣）。
+
+用法：
+    python -m crons.scheduled_drain trigger      # daily ⑳（真的會 schtasks /Run）
+    python crons/scheduled_drain.py run           # Windows 工作的入口（真的會叫模型）
+    python -m crons.scheduled_drain status        # 印心跳那一行（唯讀）
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import threading
+from datetime import date, datetime, timedelta, tzinfo
+from pathlib import Path
+from typing import Any, Callable, Mapping
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from engine_b.writer_lock import DRAIN_OWNER  # noqa: E402
+
+#: 紀錄住 ignored private runtime（同 daily 的執行紀錄）——不是 authority，不進 Git。
+OUT_DIR = ROOT / "library" / "private" / "heartbeat"
+PYTHON = ROOT / ".venv" / "Scripts" / "python.exe"
+TRIGGER_SCHEMA = "drain-trigger-v1"
+RUN_SCHEMA = "drain-run-v1"
+#: 與 `scripts/writer_guard.py` 的 `OWNER_ENV` 同一個名字（那邊是讀的一方，這邊是設的一方）。
+OWNER_ENV = "STOCKBOT_WRITER_OWNER"
+#: Windows：子行程不開主控台視窗（工作用 pythonw 跑，自己沒有主控台；不加這個旗標，每個子行程都會閃一個視窗）。
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+#: 鎖比時限多留的分鐘數：行程被殺之後最多再擋別人這麼久（之後鎖變 stale，任何人可接手）。
+LOCK_SLACK_MINUTES = 15
+DONE_PREFIX = "drain 完成"
+SKIP_PREFIX = "排程喚醒跳過"
+#: 開跑時 init 事件的 permissionMode 必須是它；不是就殺行程。
+EXPECTED_PERMISSION_MODE = "auto"
+
+PROMPT = (
+    "排程喚醒（B 試跑：daily 收工後由 Windows 工作 StockBotv2-Drain 觸發，claude -p 無人值守；使用者 2026-12-06 同意）。"
+    "用 Skill 工具執行 research-drain（canonical：skills/research-drain/SKILL.md），照它的「排程喚醒」段跑一輪："
+    "Step 0 的 writer_guard check 不過就只印一行「排程喚醒跳過：<原因>」後結束、不重試；不做深；gate 一個都不鬆，"
+    "撞到 gate 照常掛號後接著做下一件；跑完照常收尾（commit、push、重算、放鎖）；研究日誌那一節標題寫「（排程喚醒）」。"
+    "回覆的最後一行單獨寫：drain 完成：待你決定 N（本輪新 K）｜<批次行，或「沒有要你批的」>"
+)
+
+#: 不得出現在 argv 的旗標與值（`tests/test_scheduled_drain.py` 斷言）：權限只用 auto 模式——不另開放行、不跳過檢查、
+#: 不把權限詢問轉給別的工具、不加目錄或外部工具伺服器、不換成其他權限模式；session 要留在 ~/.claude/projects/ 供稽核。
+FORBIDDEN_ARGS: tuple[str, ...] = (
+    "--dangerously-skip-permissions", "--allow-dangerously-skip-permissions", "--allowedTools", "--allowed-tools",
+    "--permission-prompt-tool", "--add-dir", "--mcp-config", "--bare", "--no-session-persistence",
+    "bypassPermissions", "dontAsk", "acceptEdits",
+)
+
+
+# ---------------------------------------------------------------------------
+# 共用
+# ---------------------------------------------------------------------------
+
+def _tz() -> tzinfo:
+    """時區跟 daily 的 `schedule.timezone`（同一個 SSOT）；讀不到就用系統時區，不猜一個固定值。"""
+    from zoneinfo import ZoneInfo
+
+    from engine_b.routine_config import load_schedule
+
+    try:
+        return ZoneInfo(str(load_schedule()["timezone"]))
+    except (OSError, ValueError, KeyError):
+        return datetime.now().astimezone().tzinfo  # type: ignore[return-value]
+
+
+def record_path(kind: str, day: date, out_dir: Path = OUT_DIR) -> Path:
+    return out_dir / f"drain_{kind}_{day.isoformat()}.json"
+
+
+def _save(path: Path, payload: Mapping[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2, default=str) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _load(path: Path) -> tuple[dict[str, Any] | None, str | None]:
+    """(紀錄, 問題)。沒有檔＝(None, None)；有檔卻讀不出來＝(None, 理由)——「讀不到」不得被壓成「沒有」（INV-3）。"""
+    if not path.is_file():
+        return None, None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return None, f"{path.name}：{type(exc).__name__}"
+    if not isinstance(data, dict):
+        return None, f"{path.name}：不是 object"
+    return data, None
+
+
+# ---------------------------------------------------------------------------
+# trigger（daily ⑳）
+# ---------------------------------------------------------------------------
+
+def not_triggered_reason(cfg: Mapping[str, Any], moment: datetime) -> str | None:
+    """不觸發的理由；None＝可以觸發。順序：開關 → 試跑期 → 截止時刻。"""
+    if not cfg.get("configured"):
+        return "config 沒有 drain 區塊（排程 drain 關閉）"
+    if not cfg.get("enabled"):
+        return "drain.enabled=false（排程 drain 關閉）"
+    today = moment.date()
+    if today < cfg["trial_from_date"]:
+        return f"試跑還沒開始（{cfg['trial_from_date']} 起）"
+    if today > cfg["trial_until_date"]:
+        return f"試跑已到期（{cfg['trial_until_date']}）——等你回顧：續、改或停"
+    hour, minute = cfg["cutoff"]
+    if (moment.hour, moment.minute) >= (hour, minute):
+        return (f"daily {moment:%H:%M} 才走到這一步（截止 {hour:02d}:{minute:02d}）——"
+                "免得在你開工之後跟你搶同一個工作目錄")
+    return None
+
+
+def _schtasks_run(task_name: str) -> tuple[bool, str]:
+    done = subprocess.run(["schtasks", "/Run", "/TN", task_name], capture_output=True, text=True,
+                          encoding="mbcs", errors="replace", creationflags=NO_WINDOW)
+    text = (done.stdout or done.stderr or "").strip()
+    return done.returncode == 0, text or f"exit {done.returncode}"
+
+
+def trigger(*, now: datetime | None = None, out_dir: Path = OUT_DIR,
+            load: Callable[[], Mapping[str, Any]] | None = None,
+            run_task: Callable[[str], tuple[bool, str]] = _schtasks_run) -> dict[str, Any]:
+    """daily ⑳：符合條件就啟動 Windows 工作（這一步唯一的動作就是 `schtasks /Run`）；不觸發也寫理由。"""
+    from engine_b.routine_config import load_drain
+
+    moment = now or datetime.now(_tz())
+    record: dict[str, Any] = {"schema": TRIGGER_SCHEMA, "date": moment.date().isoformat(), "at": moment.isoformat(),
+                              "task_name": None, "status": None, "reason": None}
+    try:
+        cfg = (load or load_drain)()
+    except (OSError, ValueError) as exc:
+        record.update(status="failed", reason=f"config drain 讀不到或不合法：{exc}")
+    else:
+        record["task_name"] = cfg.get("task_name")
+        reason = not_triggered_reason(cfg, moment)
+        if reason is not None:
+            record.update(status="not_triggered", reason=reason)
+        else:
+            ok, detail = run_task(str(cfg["task_name"]))
+            record.update(status="triggered" if ok else "failed",
+                          reason=None if ok else f"schtasks /Run 失敗：{detail}")
+    _save(record_path("trigger", moment.date(), out_dir), record)
+    return record
+
+
+# ---------------------------------------------------------------------------
+# run（Windows 工作的入口）
+# ---------------------------------------------------------------------------
+
+def claude_argv(cfg: Mapping[str, Any]) -> list[str]:
+    """prompt 不在 argv（走 stdin，UTF-8 bytes、不經任何 shell）。stream-json 才看得到 init 事件（能力檢查要它）。"""
+    return [str(cfg["claude_path_resolved"]), "-p", "--permission-mode", EXPECTED_PERMISSION_MODE,
+            "--model", str(cfg["claude_model"]), "--effort", str(cfg["claude_effort"]),
+            "--output-format", "stream-json", "--verbose"]
+
+
+def child_env(parent: Mapping[str, str] | None = None) -> dict[str, str]:
+    """繼承使用者環境（研究要用的金鑰、PATH 都在這裡，和互動視窗一樣），只拿掉 Claude 行程自己的 session 變數
+    （`CLAUDECODE`、`CLAUDE_PID`、`CLAUDE_CODE_*`——從某個 session 裡手動跑時才會有；排程器起的行程本來就沒有），
+    再標上寫入鎖身分。"""
+    source = os.environ if parent is None else parent
+    env = {k: v for k, v in source.items()
+           if k.upper() not in ("CLAUDECODE", "CLAUDE_PID") and not k.upper().startswith("CLAUDE_CODE_")}
+    env[OWNER_ENV] = DRAIN_OWNER
+    return env
+
+
+def _kill_tree(pid: int) -> None:
+    subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, creationflags=NO_WINDOW)
+
+
+def stream_claude(argv: list[str], *, prompt: str, env: Mapping[str, str], stderr_path: Path,
+                  timeout_minutes: float, cwd: Path = ROOT,
+                  kill: Callable[[int], None] = _kill_tree) -> dict[str, Any]:
+    """跑一次 `claude -p`：stdout 逐行讀（只留 init 與 result 兩個事件，完整對話 CLI 自己存在 ~/.claude/projects/）；
+    init 的 permissionMode 不是 auto 就殺整個行程樹；逾時也殺整個行程樹（Windows 殺父行程不會連帶殺子行程）。"""
+    stderr_path.parent.mkdir(parents=True, exist_ok=True)
+    seen: dict[str, Any] = {"init": None, "result": None, "violation": None, "events": 0}
+    with stderr_path.open("wb") as err:
+        proc = subprocess.Popen(argv, cwd=str(cwd), env=dict(env), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=err, creationflags=NO_WINDOW)
+
+        def pump() -> None:
+            assert proc.stdout is not None
+            for raw in proc.stdout:
+                try:
+                    event = json.loads(raw.decode("utf-8", errors="replace"))
+                except ValueError:
+                    continue
+                if not isinstance(event, dict):
+                    continue
+                seen["events"] += 1
+                if event.get("type") == "system" and event.get("subtype") == "init" and seen["init"] is None:
+                    seen["init"] = {k: event.get(k) for k in ("session_id", "model", "permissionMode", "cwd")}
+                    if event.get("permissionMode") != EXPECTED_PERMISSION_MODE:
+                        seen["violation"] = (f"init 的 permissionMode 是 {event.get('permissionMode')!r}、"
+                                             f"不是 {EXPECTED_PERMISSION_MODE!r}——已終止整個行程樹")
+                        kill(proc.pid)
+                elif event.get("type") == "result":
+                    seen["result"] = event
+
+        reader = threading.Thread(target=pump, daemon=True)
+        reader.start()
+        try:
+            assert proc.stdin is not None
+            proc.stdin.write(prompt.encode("utf-8"))
+            proc.stdin.close()
+        except OSError:
+            pass  # 行程一開就死（例如登入過期）——exit code 與 stderr 會說
+        timed_out = False
+        try:
+            code: int | None = proc.wait(timeout=timeout_minutes * 60)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            kill(proc.pid)
+            try:
+                code = proc.wait(timeout=60)
+            except subprocess.TimeoutExpired:
+                code = None
+        reader.join(timeout=60)
+    return {"exit": code, "timed_out": timed_out, **seen}
+
+
+def _marked_line(text: str, prefix: str) -> str | None:
+    """回覆裡最後一行以 prefix 開頭的。容許整行包在粗體或行內碼裡、前面有清單或引言符號；
+    行內成對的行內碼照留（批次行 `1030 go` 的反引號不能被剝掉一半）。"""
+    found = None
+    for raw in str(text or "").splitlines():
+        line = raw.strip().lstrip("->").strip()
+        while len(line) >= 4 and line.startswith("**") and line.endswith("**"):
+            line = line[2:-2].strip()
+        if line.count("`") == 2 and line.startswith("`") and line.endswith("`"):
+            line = line[1:-1].strip()
+        if line.startswith(prefix):
+            found = line
+    return found
+
+
+def classify(outcome: Mapping[str, Any], *, timeout_minutes: float) -> dict[str, Any]:
+    """一次執行的結果 → status（ok／skipped／failed／timeout／capability_violation）＋理由＋收尾那一行。"""
+    if outcome.get("violation"):
+        return {"status": "capability_violation", "reason": outcome["violation"]}
+    if outcome.get("timed_out"):
+        return {"status": "timeout", "reason": f"超過 {timeout_minutes:g} 分鐘，已終止整個行程樹"}
+    result = outcome.get("result")
+    if not isinstance(result, Mapping):
+        return {"status": "failed", "reason": f"沒有 result 事件（exit {outcome.get('exit')}）——看 stderr 檔"}
+    text = str(result.get("result") or "")
+    if result.get("is_error") or result.get("subtype") != "success":
+        last = next((line.strip() for line in reversed(text.splitlines()) if line.strip()), "")
+        return {"status": "failed", "reason": f"{result.get('subtype')}：{last[:200]}"}
+    done = _marked_line(text, DONE_PREFIX)
+    skip = _marked_line(text, SKIP_PREFIX)
+    if skip and not done:
+        return {"status": "skipped", "reason": skip.split("：", 1)[-1].strip() or skip}
+    return {"status": "ok", "reason": None if done else "回覆最後沒有「drain 完成」那一行", "done_line": done}
+
+
+def _git(*args: str) -> str:
+    done = subprocess.run(["git", "-c", "core.fsmonitor=false", *args], cwd=ROOT, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", creationflags=NO_WINDOW)
+    return (done.stdout or "").strip()
+
+
+def _guard(minutes: float, env: Mapping[str, str]) -> dict[str, Any]:
+    """用 drain 的身分跑一次 `writer_guard check`（和 session 裡 Step 0 跑的是同一支、同一個身分）。"""
+    python = str(PYTHON) if PYTHON.is_file() else sys.executable
+    done = subprocess.run([python, "-X", "utf8", str(ROOT / "scripts" / "writer_guard.py"), "check",
+                           "--minutes", f"{minutes:g}"], cwd=ROOT, env=dict(env), capture_output=True, text=True,
+                          encoding="utf-8", errors="replace", creationflags=NO_WINDOW)
+    try:
+        payload = json.loads(done.stdout)
+    except ValueError:
+        return {"safe": False, "reasons": [f"writer_guard check 沒回 JSON（exit {done.returncode}）："
+                                           f"{(done.stderr or '').strip()[-200:]}"]}
+    if not isinstance(payload, dict):
+        return {"safe": False, "reasons": ["writer_guard check 回的不是 object"]}
+    payload["safe"] = bool(payload.get("safe")) and done.returncode == 0
+    return payload
+
+
+def run(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = None,
+        load: Callable[[], Mapping[str, Any]] | None = None,
+        guard: Callable[[float, Mapping[str, str]], Mapping[str, Any]] = _guard,
+        runner: Callable[..., Mapping[str, Any]] = stream_claude,
+        git: Callable[..., str] = _git, lock_path: Path | None = None) -> dict[str, Any]:
+    """Windows 工作的入口：guard → 取鎖 → claude -p（auto）→ 放鎖、寫紀錄。任何例外都寫進紀錄（pythonw 沒有主控台）。"""
+    from engine_b.routine_config import load_drain
+    from engine_b.writer_lock import WriterLockHeld, acquire, release
+
+    clock = now or (lambda: datetime.now(_tz()))
+    started = clock()
+    day = started.date()
+    path = record_path("run", day, out_dir)
+    record: dict[str, Any] = {
+        "schema": RUN_SCHEMA, "date": day.isoformat(), "started_at": started.isoformat(), "finished_at": None,
+        "status": "running", "reason": None, "guard": None, "head_before": None, "head_after": None,
+        "commits": None, "dirty_after": None, "exit": None, "init": None, "events": None, "done_line": None,
+        "result_tail": None, "num_turns": None, "cost_usd": None,
+        "stderr_log": str(out_dir / f"drain_run_{day.isoformat()}.stderr.txt"),
+    }
+
+    def finish(status: str, reason: str | None = None, **fields: Any) -> dict[str, Any]:
+        record.update(status=status, reason=reason, finished_at=clock().isoformat(), **fields)
+        _save(path, record)
+        return record
+
+    _save(path, record)
+    locked = False
+    try:
+        try:
+            cfg = (load or load_drain)()
+        except (OSError, ValueError) as exc:
+            return finish("failed", f"config drain 讀不到或不合法：{exc}")
+        if not cfg.get("configured") or not cfg.get("enabled"):
+            return finish("skipped", "排程 drain 關閉（config 沒有 drain 區塊或 enabled=false）")
+        env = child_env()
+        lock_minutes = float(cfg["timeout_minutes"]) + LOCK_SLACK_MINUTES
+        verdict = dict(guard(lock_minutes, env))
+        record["guard"] = {"safe": verdict.get("safe"), "reasons": verdict.get("reasons"), "owner": verdict.get("owner")}
+        if not verdict.get("safe"):
+            return finish("skipped", "；".join(map(str, verdict.get("reasons") or ["writer_guard check 不過"])))
+        try:
+            acquire(DRAIN_OWNER, ttl_minutes=lock_minutes, purpose="排程 drain（crons/scheduled_drain.py run）",
+                    path=lock_path)
+        except WriterLockHeld as exc:
+            return finish("skipped", f"writer lock 被 {exc.holder.get('owner')!r} 拿走")
+        locked = True
+        record["head_before"] = git("rev-parse", "HEAD") or None
+        _save(path, record)
+        outcome = runner(claude_argv(cfg), prompt=PROMPT, env=env, stderr_path=Path(record["stderr_log"]),
+                         timeout_minutes=float(cfg["timeout_minutes"]))
+        release(DRAIN_OWNER, path=lock_path)
+        locked = False
+        verdict = classify(outcome, timeout_minutes=float(cfg["timeout_minutes"]))
+        result = outcome.get("result") if isinstance(outcome.get("result"), Mapping) else {}
+        head_after = git("rev-parse", "HEAD") or None
+        commits = None
+        if record["head_before"] and head_after:
+            count = git("rev-list", "--count", f"{record['head_before']}..{head_after}")
+            commits = int(count) if count.isdigit() else None
+        dirty = [line for line in git("status", "--porcelain").splitlines() if line.strip()]
+        return finish(verdict["status"], verdict.get("reason"), exit=outcome.get("exit"), init=outcome.get("init"),
+                      events=outcome.get("events"), done_line=verdict.get("done_line"),
+                      result_tail=str(result.get("result") or "")[-1500:] or None,
+                      num_turns=result.get("num_turns"), cost_usd=result.get("total_cost_usd"),
+                      head_after=head_after, commits=commits, dirty_after=dirty[:10] or None)
+    except Exception as exc:  # noqa: BLE001 — pythonw 沒有主控台，例外不寫進紀錄就等於沒發生
+        return finish("failed", f"{type(exc).__name__}: {exc}")
+    finally:
+        if locked:
+            release(DRAIN_OWNER, path=lock_path)
+
+
+# ---------------------------------------------------------------------------
+# 心跳那一行
+# ---------------------------------------------------------------------------
+
+def _hm(raw: Any) -> str:
+    try:
+        return datetime.fromisoformat(str(raw)).strftime("%H:%M")
+    except ValueError:
+        return "?"
+
+
+_FAILED_WORDS = {"failed": "失敗", "timeout": "逾時", "capability_violation": "權限模式不對、已終止"}
+
+
+def describe_day(day: date, *, out_dir: Path = OUT_DIR) -> str | None:
+    """那一天排程 drain 發生了什麼；兩份紀錄都沒有回 None（呼叫端決定那算不算問題）。"""
+    run_rec, run_problem = _load(record_path("run", day, out_dir))
+    if run_problem:
+        return f"**執行紀錄讀不到**（{run_problem}）"
+    if run_rec is not None:
+        status = run_rec.get("status")
+        start = _hm(run_rec.get("started_at"))
+        if status == "ok":
+            text = f"跑完 {start}–{_hm(run_rec.get('finished_at'))}"
+            if run_rec.get("commits"):
+                text += f"（{run_rec['commits']} 個 commit）"
+            done = run_rec.get("done_line")
+            text += f"：{str(done).split('：', 1)[-1].strip()}" if done else "，**最後沒有「drain 完成」那一行**"
+            if run_rec.get("dirty_after"):
+                text += f"；**工作目錄沒收乾淨**（{len(run_rec['dirty_after'])} 個檔）"
+            return text
+        if status == "skipped":
+            return f"跳過（{start}）：{run_rec.get('reason')}"
+        if status == "running":
+            return f"**沒收尾**（{start} 開跑後沒有結束紀錄——行程被終止或關機？）"
+        return f"**{_FAILED_WORDS.get(str(status), status)}**（{start} 開跑）：{run_rec.get('reason')}"
+    trig, trig_problem = _load(record_path("trigger", day, out_dir))
+    if trig_problem:
+        return f"**觸發紀錄讀不到**（{trig_problem}）"
+    if trig is None:
+        return None
+    if trig.get("status") == "not_triggered":
+        return f"沒觸發：{trig.get('reason')}"
+    if trig.get("status") == "triggered":
+        name = trig.get("task_name") or "StockBotv2-Drain"
+        return f"**觸發了但沒有執行紀錄**（Windows 工作沒起來？查：schtasks /Query /TN {name} /V /FO LIST）"
+    return f"**觸發失敗**：{trig.get('reason')}"
+
+
+def status_line(*, today: date, out_dir: Path = OUT_DIR,
+                load: Callable[[], Mapping[str, Any]] | None = None) -> str | None:
+    """心跳短版 ④ 的一行；關閉時回 None（不印）。試跑到期後每天印「等你回顧」，直到 config 改掉——到期的提醒會自己出現。"""
+    from engine_b.routine_config import load_drain
+
+    try:
+        cfg = (load or load_drain)()
+    except (OSError, ValueError) as exc:
+        return f"排程 drain：**設定讀不到**（{type(exc).__name__}）"
+    if not cfg.get("configured") or not cfg.get("enabled"):
+        return None
+    start, until = cfg["trial_from_date"], cfg["trial_until_date"]
+    head = f"排程 drain（試跑 {start:%m-%d}～{until:%m-%d}）"
+    if today > until:
+        head += "：**試跑已到期，等你回顧（續、改或停）**"
+    yesterday = today - timedelta(days=1)
+    text = describe_day(yesterday, out_dir=out_dir)
+    if text is None:
+        text = "試跑還沒開始" if yesterday < start else "**沒有任何紀錄**（daily 沒跑到觸發那一步？）"
+    return f"{head}｜昨天 {text}"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("trigger", help="daily ⑳：符合條件就 schtasks /Run（不符合也寫理由）")
+    sub.add_parser("run", help="Windows 工作的入口：guard → 取鎖 → claude -p（auto）→ 放鎖、寫紀錄")
+    sub.add_parser("status", help="印心跳短版那一行（唯讀）")
+    args = parser.parse_args(argv)
+    if args.command == "trigger":
+        record = trigger()
+        print(json.dumps(record, ensure_ascii=False))
+        return 1 if record["status"] == "failed" else 0
+    if args.command == "run":
+        record = run()
+        return 0 if record["status"] in ("ok", "skipped") else 1
+    print(status_line(today=datetime.now(_tz()).date()) or "排程 drain：關閉")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -62,9 +62,35 @@
     "poll_chunk_size": 1,
     "digest_timeout_minutes": 8
   },
+  "drain": {
+    "_doc": [
+      "排程 drain（B 試跑；2026-12-06 使用者「好 可以」）：daily 的最後一步 ⑳ 啟動 Windows 工作 task_name，",
+      "由它在另一個行程無人值守跑一輪 research-drain（crons/scheduled_drain.py；skills/research-drain「排程喚醒」段）。",
+      "**沒有這一段＝關閉**；寫了但不合法就 raise（engine_b/routine_config.load_drain）。回滾：enabled 改 false",
+      "（或 python scripts/register_drain_task.py --disable）。",
+      "trigger_cutoff_local：daily 走到 ⑳ 已過這個時刻就不觸發（使用者 12-06 定 09:00）——免得在你開工後跟你搶工作目錄。",
+      "trial_from／trial_until：試跑期，必填（每個等待都必須有到期）。到期後不再觸發，心跳每天印「試跑已到期，等你回顧」，",
+      "不自己續排；續、改或停由使用者在回顧時決定（ROADMAP「排程叫醒 research-drain」）。",
+      "claude_model／claude_effort：必填（不帶 --effort 就是 CLI 預設，升版會悄悄改；同 llm 段的理由）。權限模式寫死 auto",
+      "（和互動視窗同一個分類器），不在設定裡——它是邊界，不是旋鈕。",
+      "timeout_minutes：claude 行程的時限，到了殺整個行程樹；execution_time_limit_minutes：Windows 工作的保險（≥ timeout＋10）。",
+      "改 task_name／時限後要重跑 python scripts/register_drain_task.py --apply。"
+    ],
+    "enabled": true,
+    "task_name": "StockBotv2-Drain",
+    "trigger_cutoff_local": "09:00",
+    "trial_from": "2026-12-07",
+    "trial_until": "2026-12-13",
+    "claude_path": null,
+    "claude_model": "opus",
+    "claude_effort": "xhigh",
+    "timeout_minutes": 300,
+    "execution_time_limit_minutes": 330
+  },
   "pq1": {
     "_drain_doc": [
-      "0 ＝ **daily 不做研究**（2026-09-16 D12：研究只在互動 session 的 research-drain）。",
+      "0 ＝ **daily 不做研究**（2026-09-16 D12：研究只在互動 session 的 research-drain；2026-12-06 起另有排程 drain 試跑，",
+      "在 daily 啟動的另一個 Windows 工作裡跑、不在 daily 裡——見上面的 drain 段）。",
       "它不是「無上限」——limit=0 時每一種工作都選不出來，由",
       "tests/test_engine_b_cli.py::test_drain_limit_zero_selects_nothing_of_every_kind 證明。",
       "要讓 daily 恢復做研究就填 1..20；合法範圍見 engine_b/routine_config.py。"

@@ -45,6 +45,10 @@ DEFAULT_TTL_MINUTES = 90.0
 
 SCHEDULED_OWNER = "scheduled"
 INTERACTIVE_OWNER = "interactive"
+#: 排程 drain（2026-12-06 B 試跑：daily 收工後由 Windows 工作 `StockBotv2-Drain` 在**另一個行程**跑 research-drain）。
+#: 它不能也叫 interactive：同 owner＝續期，於是排程 drain 拿著鎖時，你在別的視窗跑 `writer_guard check` 也會放行，
+#: 兩個 writer 疊在一起。身分由 `crons/scheduled_drain.py` 以環境變數交給它開的 claude（`scripts/writer_guard.py`）。
+DRAIN_OWNER = "scheduled_drain"
 
 
 class WriterLockHeld(RuntimeError):
@@ -133,9 +137,17 @@ def acquire(
     current = holder(p)
     moment = now or _now()
     superseded = None
+    expires = moment + timedelta(minutes=float(ttl_minutes))
     if current is not None and not is_stale(current, now=moment):
         if current.get("owner") != owner:
             raise WriterLockHeld(current)
+        # 續期**不縮短**（2026-12-06）：排程 drain 的外層以「時限＋15 分」取鎖，session 裡照 skill 再
+        # `acquire --minutes <預計時長>` 時若改成較短的那個，跑超過就中途變 stale、別人接手——兩個 writer 疊在一起。
+        # 同 `hold()` 不動外層 TTL 的理由；要提早放就 release，不靠縮 TTL。
+        held_until = datetime.fromisoformat(str(current["expires_at"]))
+        if held_until.tzinfo is None:
+            held_until = held_until.replace(tzinfo=timezone.utc)
+        expires = max(expires, held_until)
     elif current is not None:
         superseded = {
             "owner": current.get("owner"),
@@ -148,7 +160,7 @@ def acquire(
         "pid": os.getpid(),
         "hostname": socket.gethostname(),
         "acquired_at": moment.isoformat(),
-        "expires_at": (moment + timedelta(minutes=float(ttl_minutes))).isoformat(),
+        "expires_at": expires.isoformat(),
     }
     if superseded:
         payload["superseded"] = superseded

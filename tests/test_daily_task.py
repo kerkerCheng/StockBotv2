@@ -110,6 +110,9 @@ EXPECTED_STEPS = (
      None, None),
     ("19_publish", ("scripts/publish_daily_brief.py", "--brief-file", "{short_brief}", "--summary", "{summary}"),
      3, False, True, "publish", True, None, None, None),
+    # ⑳ 排程 drain 觸發（2026-12-06 使用者同意 B 試跑）：只啟動另一個 Windows 工作，daily 自己不做研究
+    ("20_drain_trigger", ("-m", "crons.scheduled_drain", "trigger"), 1, False, False, "command", False, None, None,
+     None),
 )
 
 
@@ -134,14 +137,32 @@ def test_daily_steps_are_exactly_the_closed_list() -> None:
     assert actual == EXPECTED_STEPS
 
 
+#: 唯一提到 drain 的步驟：⑳ 只啟動另一個 Windows 工作（2026-12-06 B 試跑）。它在下面的禁用檢查裡**明寫豁免**，
+#: 不靠模組名剛好躲過字串比對——豁免的條件由 `test_the_only_drain_step_just_starts_the_separate_task` 釘住。
+DRAIN_TRIGGER = ("20_drain_trigger", ("-m", "crons.scheduled_drain", "trigger"))
+
+
 @pytest.mark.parametrize("forbidden", ["serve", "record_mechanical_observation", "set_manual_field",
                                        "claude", "codex", "git", "catalyst_watch", "trace-backlog",
                                        "harvest-health", "sweep", "drain"])
 def test_no_forbidden_command_in_the_list(forbidden: str) -> None:
     for step in DAILY_STEPS:
+        if forbidden == "drain" and (step.key, step.argv) == DRAIN_TRIGGER:
+            continue
         joined = " ".join(step.argv)
         assert forbidden not in joined.split() and f"/{forbidden}" not in joined and \
             f"{forbidden}." not in joined.replace("engine_b.", "").replace("engine_c/", ""), (step.key, forbidden)
+
+
+def test_the_only_drain_step_just_starts_the_separate_task() -> None:
+    """daily 自己不做研究（D12）。⑳ 只能是那一條固定 argv、最後一步、不寫共用 state、不連網、不是 essential
+    （deadline 到了就跳過——daily 拖晚的那天不在你開工後才開跑研究）；它的程式只會跑 `schtasks /Run`
+    （`tests/test_scheduled_drain.py::test_trigger_runs_exactly_schtasks_run`）。"""
+    mentions = [s for s in DAILY_STEPS if "drain" in " ".join(s.argv)]
+    assert [(s.key, s.argv) for s in mentions] == [DRAIN_TRIGGER]
+    step = mentions[0]
+    assert DAILY_STEPS[-1] is step
+    assert (step.kind, step.writes, step.network, step.essential) == ("command", False, False, False)
 
 
 def test_llm_steps_have_no_argv_in_the_list() -> None:

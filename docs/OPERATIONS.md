@@ -10,10 +10,12 @@
 
 ## 每日操作
 
-**2026-09-24（Phase 1 Step 1.2a）起，無人值守只有一條路：Windows 工作 `StockBotv2-Daily`。**
+**2026-09-24（Phase 1 Step 1.2a）起，有時間觸發的無人值守只有一條路：Windows 工作 `StockBotv2-Daily`。**
 它取代三個東西：Codex daily automation（抓資料、機械段、materialize）、`StockBotv2-Heartbeat`（07:00 心跳）、
 `StockBotv2-FxSync`（06:55 FX 同步）——舊兩個工作在 1.2a 只**停用**，2026-09-25 第一次排程觸發成功（`Last Result 0`、執行紀錄 25 步齊全）後
-由 1.2b **刪除**，舊入口 `crons/heartbeat_task.py` 同步刪除。研究仍只在互動 session。
+由 1.2b **刪除**，舊入口 `crons/heartbeat_task.py` 同步刪除。
+**2026-12-06 起多一個沒有時間觸發的工作 `StockBotv2-Drain`**（排程 drain，B 試跑）：只由 daily 的 ⑳ 啟動，見下方「排程 drain」。
+daily 本身仍不做研究。
 
 ```
 Daily   Windows 工作 StockBotv2-Daily（時間只住 config/daily_routine.json 的 schedule，現為 05:30）
@@ -26,7 +28,8 @@ Daily   Windows 工作 StockBotv2-Daily（時間只住 config/daily_routine.json
              → ⑨ consume-fired → ⑩ todo sync → ⑪ standing-go → ⑫ XBRL 基期補值 → ⑬ materialize
              → ⑭ 健康審查（--json）→ ⑮ invariants（--json）→ ⑯ 本機備份 → ⑰ 收尾（驗 state、釋放鎖）
              → ⑱ 心跳（零 LLM、零網路）→ ⑲ Discord（唯一發送者）
-研究    只在互動 session 的 research-drain（daily 的 drain_limit_per_run = 0）
+             → ⑳ 觸發排程 drain（只跑 schtasks /Run /TN StockBotv2-Drain；2026-12-06 起）
+研究    互動 session 的 research-drain；排程 drain（B 試跑）在 StockBotv2-Drain 自己的行程裡跑（daily 的 drain_limit_per_run = 0 照舊）
 ```
 
 查證：
@@ -38,7 +41,7 @@ Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json    # 每步 st
 & '.venv\Scripts\python.exe' -c "import json;print(json.load(open('config/daily_routine.json'))['pq1']['drain_limit_per_run'])"   # 0
 ```
 
-### Daily（`crons/daily_task.py`）——唯一的無人值守排程
+### Daily（`crons/daily_task.py`）——唯一有時間觸發的無人值守排程
 
 **改時間的唯一做法：** 改 `config/daily_routine.json` 的 `schedule`（`daily_local_time`／`execution_time_limit_minutes`）
 → `python scripts\register_daily_task.py`（dry-run 看差異）→ `--apply`。**不要在工作排程器 UI 裡改**——daily 每次開跑都拿
@@ -80,6 +83,62 @@ Get-Content library\private\heartbeat\daily_task.log -Tail 30
 
 ⚠ **`LogonType Interactive`＝只在使用者已登入時執行。** 換成「不論是否登入都執行」要存密碼，會在機器上多一份憑證——刻意不做。
 `StartWhenAvailable`：05:30 電腦沒開，開機後補跑。註冊時觸發起點取「下一次」而不是今天（今天已過的時間會被當成錯過的一次、當場補跑）。
+
+### 排程 drain（`crons/scheduled_drain.py`）——第二個 Windows 工作，B 試跑（2026-12-06 使用者同意）
+
+daily 的 ⑳ 只做一件事：`schtasks /Run /TN StockBotv2-Drain`。研究在那個工作自己的行程裡跑；daily 本身仍不做研究。
+設定只住 `config/daily_routine.json` 的 `drain`（開關、工作名、截止時刻、試跑期、模型與 effort、時限）；工作由
+`scripts/register_drain_task.py` 導出（**沒有時間觸發**、入口 pythonw、`IgnoreNew`、`InteractiveToken`）。取代 12-04 的 A 試跑：
+A 是互動 session 裡的 CronCreate，排程只活在那個 Claude 行程裡，12-06 行程結束、Windows 更新重開機後無聲消失。
+
+```
+daily ⑳        python -m crons.scheduled_drain trigger
+                 → 關閉／不在試跑期／已過 drain.trigger_cutoff_local → 不觸發，drain_trigger_<日期>.json 寫理由
+                 → 否則 schtasks /Run /TN StockBotv2-Drain
+StockBotv2-Drain  pythonw crons\scheduled_drain.py run
+                 ① writer_guard check（身分 scheduled_drain）不過 → 記 skipped，不叫模型
+                 ② 取寫入鎖（身分 scheduled_drain，TTL＝timeout＋15 分；同身分續期不縮短）
+                 ③ claude -p --permission-mode auto --model … --effort … --output-format stream-json（prompt 走 stdin）
+                    init 的 permissionMode 不是 auto → 殺整個行程樹；逾時 → 殺整個行程樹
+                 ④ 放鎖，寫 drain_run_<日期>.json（狀態、commit 數、工作目錄乾不乾淨、session_id、收尾那一行）
+心跳短版 ④      「排程 drain（試跑 …）｜昨天 跑完／跳過／失敗／沒觸發」每天一行；試跑到期後改印「等你回顧」
+```
+
+查證：
+```powershell
+schtasks /Query /TN StockBotv2-Drain /FO LIST /V                    # Status=Ready；沒有時間觸發
+& '.venv\Scripts\python.exe' scripts\register_drain_task.py          # dry-run：與現行註冊值的差異應為「無」
+& '.venv\Scripts\python.exe' -m crons.scheduled_drain status         # 心跳那一行
+Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json    # 狀態、理由、收尾那一行；完整對話用 session_id 在 ~/.claude/projects/ 找
+```
+
+**失敗長相**（都在隔天心跳短版 ④ 那一行）：
+
+| 情況 | 那一行印什麼 |
+|---|---|
+| 鎖在你手上、工作目錄不乾淨、還在避讓窗 | 「跳過（HH:MM）：<writer_guard 的理由>」——模型沒被叫 |
+| session 自己在 Step 0 判跳過 | 「跳過（HH:MM）：<那一行的原因>」 |
+| daily 09:00 以後才走到 ⑳、試跑到期、關閉 | 「沒觸發：<理由>」 |
+| 觸發了但工作沒起來（登出、工作被停用） | 「**觸發了但沒有執行紀錄**」＋查證命令 |
+| claude 登入過期、額度用完、出錯 | 「**失敗**（HH:MM 開跑）：<subtype 與最後一行>」；stderr 在 `drain_run_<日期>.stderr.txt` |
+| 跑超過時限 | 「**逾時**」（整個行程樹已殺、鎖已放；工作目錄若沒收乾淨，你下次 check 會被擋） |
+| 權限模式不是 auto | 「**權限模式不對、已終止**」 |
+| 跑完但沒收尾那一行／工作目錄沒收乾淨 | 「跑完 …，**最後沒有「drain 完成」那一行**」／「**工作目錄沒收乾淨**（N 個檔）」 |
+| 行程被殺、關機 | 「**沒收尾**（HH:MM 開跑後沒有結束紀錄）」 |
+
+**回滾**：`drain.enabled` 改 `false`（⑳ 照跑、只寫「沒觸發」）；連工作一起停：`python scripts\register_drain_task.py --disable`。
+**你自己要開 drain 時不用先停它**——兩邊各有寫入身分，鎖在誰手上誰先做，另一邊的 check 會被擋。
+⚠ 同 daily 為 `InteractiveToken`：只在你已登入時執行（不存密碼）。沒登入那天不會補跑（沒有時間觸發），心跳照實印。
+
+#### Sandbox impact review 五步（2026-12-06：新增無人值守入口 `crons/scheduled_drain.py run` 與 daily ⑳）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | **daily ⑳**：多一個本機動作 `schtasks /Run /TN <drain.task_name>`，寫 `library/private/heartbeat/drain_trigger_<日期>.json`；不連網、不寫共用 state、不取鎖、不是 essential（deadline 到了就跳過）。**drain 工作**：新的無人值守 capability——一個 `claude -p` 行程，權限模式 auto，載入與互動視窗相同的專案設定：能做的事＝互動 session 在 auto 模式下能做的、**不更寬**（不加 allowedTools、不跳過權限、不加目錄或外部工具伺服器；被分類器擋下的沒人能按允許，就是不做）。它照 research-drain 寫 lead／敘事／故事／等待、commit、push——和互動 drain 同一組寫入；新增的只有入口自己的兩個紀錄檔（`drain_run_<日期>.json`、`.stderr.txt`）與寫入鎖的第三個身分 `scheduled_drain`。環境：繼承使用者環境，只拿掉 Claude session 變數（`CLAUDECODE`、`CLAUDE_PID`、`CLAUDE_CODE_*`），加 `STOCKBOT_WRITER_OWNER`。 |
+| **2 skill／prompt／本檔** | `skills/research-drain/SKILL.md`「排程喚醒」段改寫成 B；AGENTS「Daily 拆三層」研究那一句；ROADMAP「排程叫醒 research-drain」；本節；`.codex/rules` 開頭說明（仍 0 條）；`config/daily_routine.json` 的 `drain._doc` 與 `pq1._drain_doc`。prompt 寫死在 `crons/scheduled_drain.py` 的 `PROMPT`。 |
+| **3 最窄 rule** | 不進 `.codex/rules`（仍 0 條；不經 Codex）、不改 `.claude/settings*.json`、不加 `--allowedTools`。補償控制：①入口先跑 guard、不過不叫模型；②寫入身分與互動 session 分開（`scripts/writer_guard.py` 讀 `STOCKBOT_WRITER_OWNER`，封閉字彙、其他值 fail closed），同身分續期不縮短；③init 的 permissionMode 不是 auto 就殺；④時限到殺整個行程樹，Windows 工作另有 `execution_time_limit_minutes` 保險；⑤試跑期必填、到期不觸發；⑥09:00 截止；⑦每天心跳一行，失敗不同形。四個人工 gate 一個都不放寬（research-drain 本身就不越過它們；排程那一輪沒有任何 `go`）。 |
+| **4 permission contract test** | `tests/test_scheduled_drain.py`（argv 只有 auto 模式、禁用旗標清單、prompt 不進 argv；環境標身分、拿掉 session 變數；guard 不過不叫模型；跑模型時鎖在 drain 身分、跑完放鎖、出例外也放；權限模式不對被殺——真的開一個行程；每種失敗各自一句）；`tests/test_writer_guard.py`（drain 的鎖擋你、你的鎖擋 drain、自己不擋自己、未知身分 fail closed）；`tests/test_writer_lock.py::test_renewal_never_shortens_the_lock`；`tests/test_daily_task.py::test_the_only_drain_step_just_starts_the_separate_task`（daily 的禁用字檢查只為這一條明寫豁免）。 |
+| **5 端到端 smoke** | 2026-12-06 `register_drain_task.py --apply` 讀回一致後，`schtasks /Run /TN StockBotv2-Drain` 走真正的工作路徑跑一輪（結果在 `drain_run_2026-12-06.json` 與研究日誌那一節「（排程喚醒）」）。⚠ 端到端驗收要等**真正的 daily 觸發**：12-07 05:30 那輪的 ⑳ → 工作 → 12-08 心跳那一行；手動觸發不算（L13）。 |
 
 ### 心跳（`crons/heartbeat.py`）——零 LLM、零網路、固定五段
 

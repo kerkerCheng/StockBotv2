@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 from datetime import datetime, timedelta
@@ -32,6 +33,7 @@ CONFIG = ROOT / "config" / "daily_routine.json"
 
 sys.path.insert(0, str(ROOT))
 from engine_b.writer_lock import (  # noqa: E402
+    DRAIN_OWNER,
     INTERACTIVE_OWNER,
     WriterLockHeld,
     acquire as _lock_acquire,
@@ -40,6 +42,21 @@ from engine_b.writer_lock import (  # noqa: E402
     release as _lock_release,
     run_finished_at as _daily_run_finished_at,
 )
+
+#: 這個行程以誰的身分查鎖、取鎖、放鎖（2026-12-06 B 試跑）。沒設＝互動 session；排程 drain 的行程由
+#: `crons/scheduled_drain.py` 設成 `scheduled_drain`，它開的 claude 與其子行程（這支腳本）都繼承。
+#: 封閉字彙：其他值 fail closed——讀不出自己是誰，就判斷不了眼前的鎖是不是自己的。
+OWNER_ENV = "STOCKBOT_WRITER_OWNER"
+SESSION_OWNERS = (INTERACTIVE_OWNER, DRAIN_OWNER)
+
+
+def _owner() -> str:
+    raw = os.environ.get(OWNER_ENV) or ""
+    if not raw:
+        return INTERACTIVE_OWNER
+    if raw not in SESSION_OWNERS:
+        raise SystemExit(f"{OWNER_ENV}={raw!r} 不在 {SESSION_OWNERS} 之內——判斷不了眼前的鎖是不是自己的，fail closed")
+    return raw
 
 
 def _load_schedule() -> dict:
@@ -72,6 +89,7 @@ def _window(schedule: dict, now: datetime) -> tuple[datetime, datetime]:
 
 
 def cmd_check(args: argparse.Namespace) -> int:
+    owner = _owner()
     schedule = _load_schedule()
     tz = ZoneInfo(str(schedule["timezone"]))
     now = datetime.now(tz)
@@ -124,7 +142,8 @@ def cmd_check(args: argparse.Namespace) -> int:
     # 不管幾點開的跑，check 都看得到。
     lock = _lock_holder()
     if lock is not None and not _lock_is_stale(lock):
-        if lock.get("owner") != INTERACTIVE_OWNER:
+        # 只有「自己這個身分」的鎖不擋（同 owner＝續期）；排程 drain 拿著鎖時互動 session 會被擋，反之亦然。
+        if lock.get("owner") != owner:
             reasons.append(
                 f"writer lock 由 {lock.get('owner')!r} 持有中"
                 f"（purpose={lock.get('purpose')!r}，expires_at={lock.get('expires_at')}）"
@@ -132,6 +151,7 @@ def cmd_check(args: argparse.Namespace) -> int:
 
     payload = {
         "safe": not reasons,
+        "owner": owner,
         "now_local": now.isoformat(),
         "timezone": str(schedule["timezone"]),
         "daily_window": [start.isoformat(), end.isoformat()],
@@ -147,10 +167,10 @@ def cmd_check(args: argparse.Namespace) -> int:
 
 
 def cmd_acquire(args: argparse.Namespace) -> int:
-    """互動 session 取得 writer lock（排程 harvest 撞到會 fail closed 讓開）。"""
+    """互動 session（或排程 drain，見 `OWNER_ENV`）取得 writer lock（排程 harvest 撞到會 fail closed 讓開）。"""
     try:
         lock = _lock_acquire(
-            INTERACTIVE_OWNER,
+            _owner(),
             ttl_minutes=args.minutes,
             purpose=args.purpose or "interactive write phase",
         )
@@ -166,7 +186,7 @@ def cmd_acquire(args: argparse.Namespace) -> int:
 
 
 def cmd_release(args: argparse.Namespace) -> int:
-    released = _lock_release(INTERACTIVE_OWNER)
+    released = _lock_release(_owner())
     print(json.dumps({"released": released}, ensure_ascii=False))
     return 0 if released else 2
 

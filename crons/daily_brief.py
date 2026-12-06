@@ -1022,8 +1022,12 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
         from engine_b.admission_audit import short_line as admission_line
         # 你的決定（盲點修法第 17 條，2026-11-03）：本月進／不要／等到條件——決定紀錄 §10.1 停止條件第一子句量的就是它；0 也印
         from portfolio.looked_log import short_line as decision_line
+        # 排程 drain（B 試跑，2026-12-06）：昨天跑完／跳過／失敗／沒觸發，每天一行——斷了隔天自己出現（關閉時不印）
+        from crons.scheduled_drain import status_line as drain_line
 
-        return ["### ④ 狀態與健康度", *health, *quota_line, *line(lambda: candidate_short_lines(state_dir), "候選"),
+        return ["### ④ 狀態與健康度", *health, *quota_line,
+                *line(lambda: [f"- {text}" for text in [drain_line(today=today)] if text], "排程 drain"),
+                *line(lambda: candidate_short_lines(state_dir), "候選"),
                 *line(lambda: "- " + decision_line(today=today), "你的決定"),
                 *line(lambda: "- " + watch_short_line(now=now), "watch"),
                 *line(lambda: "- " + disproof_line(snapshot), "反證"),
