@@ -1,0 +1,33 @@
+SOURCE: 深圳证券交易所 上市审核信息公开——重大资产重组项目动态（项目 1004081，春晖智控）
+URL: https://listing.szse.cn/api/ras/projectrends/details?id=1004081
+PUBLISHED: 2026-12-03（系統的 updtdt；查詢當下的狀態頁，不是一份公告）
+RETRIEVED: 2026-12-06
+STORAGE: repo_excerpt（交易所公開查詢接口回傳的 JSON，逐欄照抄所列欄位；未列欄位是中介機構與簽字人名單、附件路徑）
+NOTE: 2026-12-06 查詢時的狀態快照——審核狀態會變，這份只答「2026-12-06 那天系統寫什麼」（INV-6）。與 2026-11-09 那份（szse_ras_project_1004081_chunhui_status_2026_11_09_excerpt.txt）相比：狀態由「已问询」變「并购重组委会议通过」，updtdt 由 2026-09-23 變 2026-12-03；「已回复」完成於 2026-11-23（同日掛出問詢回覆五份附件、重組報告書 11-23 與 11-26 兩版）；「提交注册」「注册结果」兩格仍沒有日期，registrationResultAttachment 與 terminationNoticeAttachment 都是空。300943.SZ 敘事重寫（2026-12-06）的圖外引用。
+
+【欄位】
+"prjid": 1004081
+"cmpcode": "300943"
+"cmpsnm": "春晖智控"
+"biztyp": "重大资产重组"
+"prjst": "并购重组委会议通过"
+"prjprog": "并购重组委会议"
+"acptdt": "2025-09-12"
+"updtdt": "2026-12-03"
+"lastestAuditEndDate": "2026-06-30"
+"boardName": "创业板"
+
+【項目進度 prjprogs】
+{"caption": "注册结果", "value": 70, "finished": false, "date": null}
+{"caption": "已问询", "value": 30, "finished": true, "date": "2025-09-26 16:15"}
+{"caption": "并购重组委会议", "value": 46, "finished": true, "date": "2026-12-03 22:09", "status": [{"caption": "并购重组委会议通过", "value": 48, "date": "2026-12-03 22:09"}]}
+{"caption": "并购重组委会议通过", "value": 48, "finished": false, "date": "2026-12-03 22:09"}
+{"caption": "已受理", "value": 20, "finished": true, "date": "2025-09-12 20:00"}
+{"caption": "已回复", "value": 33, "finished": true, "date": "2026-11-23 17:15"}
+{"caption": "提交注册", "value": 60, "finished": false, "date": null}
+
+【附件（只列檔名與日期）】
+meetingConclusionAttachment：深圳证券交易所并购重组审核委员会2026年第24次审议会议结果公告.pdf（2026-12-03）；深圳证券交易所并购重组审核委员会2026年第24次审议会议公告.pdf（2026-11-26）
+enquiryResponseAttachment（2026-11-23）：1 春晖智控关于审核问询函的回复；2 国金证券核查意见；3 天健会计师财务事项说明；4 北京德恒补充法律意见（六）；5 坤元资产评估核查意见
+registrationResultAttachment：空
+terminationNoticeAttachment：空
