@@ -703,6 +703,15 @@ def advance(
             # 寫「無」就是不等，明示傳了空標的也一樣（failure log #130：明示 [] 跳過推斷，落成日期型 watch、到期白叫醒一次）
             if cleaned_ref.get("trace_trigger_entities") or cleaned_ref.get("trace_trigger_kind") not in (None, TRACE_NO_WAIT):
                 raise LeadStateError(f"{lead_id} 觸發條件寫「無」卻明示了等待標的或種類——兩者擇一")
+            status = str(merged.get("trace_status") or "").strip()
+            if (not (status and get_trace_status_registry().is_terminal(status))
+                    and not str(merged.get("pq2_ref") or "").strip()):
+                # 寫入端的對稱面（2026-12-06 failure log #192 第 2 次）：非終局又不等＝沒有任何東西會叫它回來，
+                # `parked_without_expiry`（⑤ 接不上的等待）隔天才抓得到；同一個判準在停放當下拒收。
+                raise LeadStateError(
+                    f"{lead_id} trace_status={status or '（沒寫）'} 不是終局，觸發條件卻寫「無」——停下去就沒有東西會叫它回來"
+                    "（接不上的等待）。不再追就改終局（not_pursued／tier_1_2_honest_passthrough／original_obtained），"
+                    "還要追就寫出等誰的什麼文件")
             cleaned_ref.update({"trace_trigger_kind": TRACE_NO_WAIT, "trace_trigger_entities": []})
         elif trigger and not explicit and not requires_user:
             cleaned_ref.update(default_trace_trigger(lead, trigger, trace_status=str(merged.get("trace_status") or "")))

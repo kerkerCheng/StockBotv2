@@ -162,6 +162,26 @@ def test_no_wait_holds_when_the_caller_also_passes_an_empty_entity_list() -> Non
                                                   "trace_next_trigger": "無", "trace_trigger_entities": ["co:axt"]})
 
 
+def test_non_terminal_status_with_no_wait_is_refused_at_park_time() -> None:
+    """failure log #192 第 2 次（2026-12-06 排程 drain 11 則）：isolated_tier_3 寫「無」＝沒有東西會叫它回來，
+    `parked_without_expiry` 隔天才抓到。停放當下用同一個判準拒收；終局或掛了 pq2 的照收。"""
+    store = leads.empty_store()
+    hole = _lead(store, source="x:a", url="https://x.com/a/6", title="t", at="2026-08-01T00:00:00+00:00")
+    for status in ("isolated_tier_3", "partial", None):
+        ref = {"parked_reason": "X 轉述，不再追", "trace_next_trigger": "無；市場脈絡"}
+        if status:
+            ref["trace_status"] = status
+        with pytest.raises(leads.LeadStateError, match="接不上的等待"):
+            leads.advance(store, hole, "parked", ref=ref)
+    assert store["leads"][hole]["status"] == "triaged_go"            # 拒收不落地
+    leads.advance(store, hole, "parked", ref={"parked_reason": "X 轉述，不再追", "trace_status": "not_pursued",
+                                              "trace_next_trigger": "無；市場脈絡"})
+    asked = _lead(store, source="x:a", url="https://x.com/a/7", title="t", at="2026-08-01T00:00:00+00:00")
+    leads.advance(store, asked, "parked", ref={"parked_reason": "等你給文件", "trace_status": "partial",
+                                               "trace_next_trigger": "無；球在待辦池", "pq2_ref": "1006"})
+    assert leads.parked_without_expiry(store) == []
+
+
 def test_a_re_park_that_says_no_wait_is_not_requeued_by_the_previous_rounds_watch() -> None:
     """#130 對稱面（lead_2af9cb66 的形狀）：上一輪等 AXT 的申報，醒來研究完重停放寫「無」，舊 watch 仍在盯——
     下一份 AXT 申報不得再把它排回；consume-fired 收掉並記理由（INV-3）。"""
@@ -263,7 +283,8 @@ def test_annotate_refuses_a_new_trigger_on_a_parked_lead() -> None:
     舊的「不等」留著（改寫成點名台玻也不建 watch）、新寫的「無」沒標成不等（終局卻被當成在等日子）——兩種都是接不上的等待。"""
     store = leads.empty_store()
     lead_id = _lead(store, source="x:a", url="https://x.com/a/12", title="t", at="2026-08-01T00:00:00+00:00")
-    leads.advance(store, lead_id, "parked", ref={"parked_reason": "r", "trace_status": "isolated_tier_3",
+    # 前置原本是 isolated_tier_3＋「無」——那個組合 2026-12-06 起停放當下就拒收（#192 第 2 次），改用終局，驗的仍是 annotate
+    leads.advance(store, lead_id, "parked", ref={"parked_reason": "r", "trace_status": "not_pursued",
                                                  "trace_next_trigger": "無；由敘事的加碼條件接"})
     assert store["leads"][lead_id]["refs"]["trace_trigger_kind"] == leads.TRACE_NO_WAIT
     with pytest.raises(leads.LeadStateError, match="advance pending"):
