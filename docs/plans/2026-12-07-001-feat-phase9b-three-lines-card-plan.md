@@ -84,8 +84,8 @@ derived_from: docs/ROADMAP.md（Phase 9B，A3 修訂）、AGENTS.md（2026-12-06
 | Step | 內容 | 狀態 | 執行者 | Zoom／Review | commit |
 |---|---|---|---|---|---|
 | **9B.0** | 文件對齊：本 plan 轉 active（改檔名）、ROADMAP A3、CONCEPTS 條目、`plans/README.md`、9A 結案報告的連結 | ✅ 2026-12-07 | 強模型 | Z2／R1 | `4db21e72` |
-| **9B.1** | 純函式計算核 `alpha/three_lines.py`（零 I/O）＋`config/three_lines.json`＋快篩 provider 與 `three-lines screen`＋request path 禁 import | ✅ 2026-12-07 | 強／中模型 | Z2／R1 | 本 commit |
-| **9B.2** | 做深卡：假設檔契約、`check` 兩道機械核對、append-only 帳本、`add`／`show`／`list`、給 9C 的 view 函式、過期判定 | ○ | 強／中模型 | Z2／**R2** | — |
+| **9B.1** | 純函式計算核 `alpha/three_lines.py`（零 I/O）＋`config/three_lines.json`＋快篩 provider 與 `three-lines screen`＋request path 禁 import | ✅ 2026-12-07 | 強／中模型 | Z2／R1 | `222cd27a` |
+| **9B.2** | 做深卡：假設檔契約、`check` 兩道機械核對、append-only 帳本、`add`／`show`／`list`、給 9C 的 view 函式、過期判定 | ✅ 2026-12-07 | 強／中模型 | Z2／**R2** | 本 commit |
 | **9B.3** | 先用：四檔示範卡對照手工卡＋偵探 skill 加一小段「做深落帳時寫卡」→ 等兩檔做深 → **使用者讀六張卡** | ○ | 強模型（互動） | Z2／R1＋人讀 | — |
 | **9B.4** | 讀過六張卡之後：高峰旗門檻（使用者定）、`detective` 五張搜查令、`stock-story` 定版、同步 `.agents/skills/` | ○ | 強模型＋使用者 | Z2／R1 | — |
 | **9B.5** | 結案：全套 pytest、`audit invariants`、retired grep 0/0/0、結案 R2、closeout（交接 9C）、ARCHITECTURE／OPERATIONS 補一節 | ○ | 最後接手者 | **R2** | — |
@@ -191,6 +191,33 @@ derived_from: docs/ROADMAP.md（Phase 9B，A3 修訂）、AGENTS.md（2026-12-06
 
 **L11-6 第④問：** 最先壞的是「千／百萬」與「期末日」——`scale` 填錯差一千倍但算式照跑。所以第二道對帳不可省；R2 要拿一筆故意填錯 `scale` 的假設檔確認被攔。
 
+**實作紀錄（2026-12-07；和上面規格不同的地方與實測數字——歷史數字、不更新）**
+- **必填區塊是十塊**：規格的九塊＋`guidance`（公司指引；已結帳那一行要對它算比例，沒有就宣告「查過、沒有」或「查不到」）。
+- **一格四種寫法**：規格的三種＋「查過、沒有」（`none`）——算術上是 0（例：沒有受限現金），和「查不到」（`absent`，不是 0）分開。
+  `none` 查的那份文件不在 `library/raw/`＝ERROR（這個 0 沒有人能複核）；`absent` 只印警告。
+- **第一道比規格嚴三處**：①出處檔只收 `library/raw/` 的文字節錄，而且只對節錄裡的**原文行**——分類（`classify_ref` 的 `raw`）與
+  「哪幾行是我們自己寫的」（`alpha.providers.fact_checks.file_lines`：檔頭標示行、`NOTE:` 段、改寫段）都沿用敘事逐句核對的那一份，不另造（L16）；
+  ②數字要以完整的一個數、連同列名在原文裡找得到（`number_in_document`）——拿掉空白的全文比對擋不住「1,750,000 抄成 1,750」；③引文至少 8 個字。
+  已知極限：節錄檔裡我們自己整理的表若不在 `NOTE:` 段，照樣被當原文（逐句核對同一個極限）。
+- **第二道**：`explain` 只收真的對不上的項、至少 8 個字（對得上還寫＝預先豁免，ERROR）；沒有可比的數＝「沒核」，照實記進帳上的核對摘要，不是通過。
+  股數：快照有股數時只認快照（財報封面的股數和假設檔同一份文件來的，對得上不算數）。
+- **掛牌單位**（規格沒寫、自審時發現的縫）：財報與假設檔的股數是普通股，現價與共識 EPS 是掛牌單位的。比率取名冊 `ordinary_per_listed_unit`
+  （現價那一天生效的那一段）；20-F／40-F 發行人沒登記＝`inputs_incompatible`，不當成 1。12-07 現況：名冊登記了比率的有 HIMX（1 ADS＝2 股；
+  不換的話市值差一倍）、POET、ARBE（都是 1）；候選板上是 20-F／40-F 而沒登記的只有 EFXT——它的卡會宣告算不出來，要先在名冊補比率。
+- **寫入身分是白名單**：`add` 只收沒有寫入身分或身分是 `interactive` 的行程。規格只寫「drain 不得寫卡」；daily 的身分是另一個字，黑名單會漏。
+- **淨負債**：定案的口徑是 `max(自有淨現金, 0)`——淨負債不加進出價、也不從安全墊與天花板扣。口徑沒改（要改是使用者的決定，讀六張卡時一併看）；
+  卡頭多一行提醒「對有負債的公司偏樂觀」。
+- **過期**兩條規則都做（規格是擇一）：Engine C 有更新一期的財報數字＝`newer_filing`；否則看期別年齡＝`period_age`。另加**現價舊了**
+  （`stale.price`：快照的價格日比今天舊超過 `stale_after_days`）——抓價的排程停了，卡不會自己知道。都只印、不擋。
+- **`card_view` 三種 `status`**：`ok`／`no_card`／`unreadable`（帳上那一版不符合現行契約）。文字版是計算核的 `render_card(view)`（規格寫 `render_text`）。
+- **測試檔**：`tests/test_three_lines_card.py`（計算核）、`tests/test_three_lines_ledger.py`（取數、兩道核對、帳、CLI）、
+  `tests/fixtures_three_lines.py`（四份匿名假設檔）。
+- **手工卡重現**（四檔 × 安全墊與已結帳，取到小數兩位）：兩處對不上、都照實留著沒有調——CASE.B 已結帳 3.02–3.69（手工 3.01–3.68：手工把出價
+  15.95 捨成 15.9 再除）；CASE.C 安全墊上緣 0.47（手工 0.51：要 15.25 倍才到，高於常態區間下緣 14，違反「只能往保守調」）。
+- **驗證**：三個測試檔 305 過；改壞 76 處、測試 76 處全紅；真資料乾跑（唯讀的 Engine C、名冊、等待 registry；出處檔與帳本放暫存資料夾）
+  COHR／AEHR／POWL／AXTI 的現金、有息負債、股數和快照差 0.0–0.3%；IQE.L 27.1 便士 → 0.271 英鎊。真的帳本這一步沒有建（第一筆在 9B.3）。
+- **`docs/OPERATIONS.md`「三條線賠率卡」一節與 sandbox impact review 提前到這一步寫**（規格排在 9B.5）：新的寫入入口在同一個 change 交代它碰得到什麼。
+
 ### Step 9B.3｜先用：四檔示範卡＋兩檔做深，交給使用者讀
 
 **做什麼**
@@ -223,7 +250,7 @@ derived_from: docs/ROADMAP.md（Phase 9B，A3 修訂）、AGENTS.md（2026-12-06
 
 全套 `pytest`（背景跑、輸出寫檔、不包短 timeout）、`python -m audit invariants`、`python scripts/retired_mechanism_grep.py`（0／0／0）、結案 R2（§4）；
 `docs/ARCHITECTURE.md` 與 `docs/OPERATIONS.md` 各補一節；寫 `docs/reports/2026-12-XX-phase9b-closeout.md`，其中「交接 9C」必含：
-`card_view`／`screen_rows` 的 schema、物化接點（每日用當天價重算）、首屏擺位（`SYSTEM_PLACES`）、接進 daily 時要做的 sandbox impact review、卡過期要不要進待做清單、
+`card_view`／`screen_table` 的 schema、物化接點（每日用當天價重算）、首屏擺位（`SYSTEM_PLACES`）、接進 daily 時要做的 sandbox impact review、卡過期要不要進待做清單、
 大買家健康度條仍是 9C 的範圍。更新 `plans/README.md` 與 ROADMAP。**結案後停，不開 9C。**
 
 ---

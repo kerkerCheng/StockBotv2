@@ -1494,6 +1494,65 @@ materialize 用**，不動 `discover_tracked_tickers`——那會連帶擴大 ED
 
 **舊版個股頁已刪（2026-11-28 使用者「刪」）：** 原本過渡期住 `#/old/<代號>`；存著的舊連結現在直接轉到新版個股頁。
 
+### 三條線賠率卡（2026-12-07，Phase 9B）
+
+兩層：**快篩**（候選板每檔的機械換算，沒有人填的假設）與**做深卡**（研究 session 填假設檔 → 兩道機械核對 → 帳 → 每次看的時候用當天現價現算）。
+都是研究判斷（A3）：只印、不判、不排名、不給尺寸；**不是可開的前提、不進候選狀態**、不入圖。詞彙見 `CONCEPTS.md`；契約與算式住
+`alpha/three_lines.py`（純函式、零 I/O）與 `alpha/providers/three_lines.py`（取數、核對、帳）的檔頭；設定檔 `config/three_lines.json`。
+**做深卡只在互動 session 寫**：不進 daily、不進 research-drain——寫入端認寫入身分，排程的行程寫不進去。
+
+```powershell
+# ── 蒐證中可以跑：不讀、不印任何價格 ──
+& '.venv\Scripts\python.exe' -m alpha three-lines check <假設檔.json>    # 乾跑：契約＋第一道（引文）＋第二道（對 Engine C）。不寫檔
+#   exit 2＝有 ERROR 或假設檔讀不到；exit 1＝對帳對不上、還沒寫說明；exit 0＝可以 add。--format json 給程式讀
+& '.venv\Scripts\python.exe' scripts\writer_guard.py acquire --minutes 30 --purpose "三條線卡 <代號>"
+& '.venv\Scripts\python.exe' -m alpha three-lines add <假設檔.json> [--reason "改了哪個假設、為什麼"]
+#   先 check；沒有 ERROR、對帳差異都寫了說明才追加一版。已有卡＝改版，--reason 必填。只印核對結果與寫入收據，不印三條線
+& '.venv\Scripts\python.exe' -m alpha three-lines list                   # 每家的現行卡：第幾版、資產負債表日、軌別、過期了沒（沒有價格）
+
+# ── 由現價導出：做深的蒐證與寫作都結束之後才跑 ──
+& '.venv\Scripts\python.exe' -m alpha three-lines show <代號>            # 現行那一版＋當下的現價與共識現算；--format json＝three_lines_card/1
+& '.venv\Scripts\python.exe' -m alpha three-lines screen [代號 ...]      # 快篩表；不給代號＝候選板的可開＋已持有；--format json＝three_lines_screen/1
+```
+
+**順序固定：假設檔寫完 → `check` → `add` → 才看卡。** 假設檔沒有任何價格、市值欄位（有就拒收），填的時候不需要、也不應該先看
+`screen`／`show`——偵探「寫之前不看價格」照舊。
+
+**假設檔怎麼填**（欄位清單與封閉字彙在 `alpha/three_lines.py` 檔頭；四份匿名範例在 `tests/fixtures_three_lines.py`）：
+
+- 一格只有四種寫法：**事實** `{text, scale, currency, period_end, source:{doc, quote}}`（`text` 照文件上的原字抄，換算由程式做）；
+  **查過、沒有** `{"none": {searched, reason}}`（算術上是 0）；**查不到** `{"absent": {kind, searched, reason}}`（不是 0——那一格缺席；
+  會進算式的格子缺席時，卡頭會寫三條線因此偏樂觀還是保守）；**假設** `{low, high, reason}`（可帶 `based_on`）。「待查」「無」這類字串拒收。
+- **出處檔只收 `library/raw/` 的文字節錄**（和敘事逐句核對同一條分類）：`library/private/` 底下是自家筆記與只指路的券商報告，不算原文；
+  原文只在私有區有全文的，把那幾頁存成 `library/raw/` 的節錄再引用。節錄檔裡我們自己寫的行（檔頭的出處與日期行、`NOTE:` 段、
+  `Research excerpt` 改寫）也不算原文——引文要抄原文的那一列。
+- **引文把列名和數字抄在同一段**（中間不放刪節號），數字照原文的寫法：不抄短、不換單位。千元的表配百萬的 `scale` 這種差一千倍的錯，
+  靠這一條與第二道對帳抓。
+- 供給時鐘的每個日期先登記等待（見下方「Event Watch」），再把 `watch_id` 填進來；沒登記＝ERROR。
+- 倍數只能往保守調：安全墊的倍數上限 ≤ 常態區間下緣，任何情境自帶的倍數不得高於常態區間。
+
+**兩道機械核對各攔什麼。** 第一道：引文逐字在出處檔的原文裡、數字是完整的一個數而且連同列名、日期照原文的寫法。
+第二道：現金、有息負債、股數對 Engine C（同期的 `fundamental_history`，沒有就取最新快照並標明）；相對差超過設定檔的 `cross_check_tolerance`
+＝對不上，要在假設檔的 `explain` 寫一句（鍵 `recon:cash`／`recon:debt`／`recon:shares`，至少 8 個字）才收；對得上還寫＝預先豁免，拒收。
+Engine C 沒有可比的數＝印「沒核」（不擋、記在帳上），**不是通過**。股數那一項：快照有股數時只認快照（財報封面的股數和假設檔來自同一份文件，
+對得上不算數）；掛存託憑證的公司照名冊的 `ordinary_per_listed_unit` 換算，20-F／40-F 發行人沒登記比率＝不算、不猜。
+
+**帳** `library/private/alpha/three_line_cards.jsonl`（append-only；私有、不進 repo）：一列一版，只存假設檔與那一次的核對摘要——
+**沒有價格、沒有算好的三條線**。現行卡＝這家公司在帳上的最後一列；改假設＝新的一版（附理由）。壞行照報、不吞；帳有壞行時 `add` 拒收。
+
+**卡頭的提醒（只印、不擋；過期的卡照樣印三條線）：** 「可能過期」＝Engine C 已經有比卡上資產負債表日更新一期的財報數字，或資產負債表日太舊
+（季 200／半年 290／年 550 天，同三題的期別上限）；「現價是 N 天前的舊價」＝快照的價格日比今天舊超過設定檔的 `stale_after_days`。
+
+#### Sandbox impact review 結論（2026-12-07，Phase 9B Step 9B.1–9B.2：`three-lines` 五個動作）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | 新增 `python -m alpha three-lines screen｜check｜add｜show｜list`，**都不在任何無人值守的固定步驟裡**：daily 的 argv 與步驟清單不變、`crons/` 沒動、待做清單 ⑤ 沒加格子。唯讀面——`screen`：候選板 artifact、Engine C（SQLite `mode=ro`：快照、共識、日線）、名冊；`check`：假設檔、它引用的 `library/raw/` 節錄、Engine C（快照、`fundamental_history`）、名冊、等待 registry、設定檔，**不讀現價**；`show`／`list`：帳＋Engine C＋名冊。**唯一的寫入**是 `add` 在 `library/private/alpha/three_line_cards.jsonl` 追加一行（私有、不進 repo）。五個動作都不連外、不跑 LLM、不碰 Git、不入圖、不鑄 pq2、不改 thesis 與候選狀態；APP request path 碰不到這兩個模組 |
+| **2 canonical skill／prompt／本檔** | 本節；`CONCEPTS.md` 的三條線條目（Step 9B.0）。偵探 skill 的「做深落帳時寫卡」一小段在 Step 9B.3 加；無人值守的 prompt 不動 |
+| **3 最窄 rule** | 不新增 rule、allowlist、daily 步驟；`.codex/rules` 仍 0 條。排程研究以 auto 權限跑、拿得到 shell，所以補償控制不放在權限清單、放在寫入路徑上：`add_card` 只收沒有寫入身分或身分是 `interactive` 的行程（白名單——`scheduled`、`scheduled_drain` 與任何認不得的身分都拒收，在檢查之前就擋） |
+| **4 contract test** | `tests/test_three_lines_ledger.py::test_unattended_identities_cannot_write_cards`（三種身分拒收、唯讀的 `check` 不擋、`interactive` 收）與 `::test_entry_is_in_no_unattended_allowlist`（codex rules、`crons/daily_task.py`、`crons/scheduled_drain.py`、專案 `.claude/settings.json` 的 permissions 都沒有這個指令）；`tests/test_webapp_request_path.py` 的 `FORBIDDEN_RUNTIME_MODULES` 含兩個模組；`tests/test_three_lines.py::test_importing_the_core_loads_nothing_that_can_do_io`（計算核連 import 鏈都不帶 I/O） |
+| **5 端到端 smoke** | 12-07 真資料：`three-lines screen` 跑真的候選板 55 檔（每格有值或宣告缺席，分布見 plan Step 9B.1 實測紀錄）；`check` 用真的 Engine C、名冊、等待 registry 核 COHR／AEHR／POWL／AXTI 四份夾具假設檔——現金、有息負債、股數和快照差 0.0–0.3%、都對上，夾具的 watch 編號在真的等待 registry 找不到＝ERROR（符合預期）；`add` → `show` 在暫存帳本走一輪（IQE.L：27.1 便士 → 0.271 英鎊）。真的帳本這一步還沒建（第一筆在 Step 9B.3）。三條線三個測試檔 305 過；改壞 76 處、測試 76 處全紅 |
+
 ### Engine C
 ```powershell
 & '.venv\Scripts\python.exe' engine_c\etl_yfinance.py <TICKER>

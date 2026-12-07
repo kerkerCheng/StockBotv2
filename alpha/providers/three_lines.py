@@ -14,20 +14,41 @@
 3. **名單取候選板 artifact 的可開＋已持有**；讀不到就說讀不到，不猜一份名單（INV-3）。
 
 ⚠ 日線的調整後收盤對台股減資與面額變更不還原（2026-11 H17 覆核）——「距 52 週高點」只當脈絡。
+
+## 做深卡（Step 9B.2）
+
+- **帳本** `library/private/alpha/three_line_cards.jsonl`：一列一版、只追加；**現行卡＝這家公司在帳上的最後一列**。
+  帳上**只存假設檔（事實與假設）**，不存任何算好的結果、也沒有價格——三條線每次看的時候用當天的現價重算（`card_view`）。
+  它是研究判斷（A3）：不決定候選狀態、不擋任何別的寫入、不入圖。`brief_id` 只記「寫的時候對著哪一版敘事」，不是綁定鍵。
+- **兩道機械核對**（`check_spec`）：①每個事實的引文逐字在出處檔的原文裡（出處檔只收 `library/raw/` 的一手節錄；節錄檔裡我們自己寫的
+  檔頭與 NOTE 段不算原文——分類與判法沿用敘事逐句核對的那一份）、`text` 以完整的一個數連同列名出現；
+  ②現金、有息負債、股數和 Engine C 對帳（同期的 `fundamental_history`，沒有就取最新快照並標明），差超過容忍就要在假設檔寫一句
+  `explain` 才收——`scale` 填錯差一千倍但算式照跑，這一道就是為它存在的。
+- **寫入只有一個入口**（`add_card`）：有 ERROR 整筆拒收、改版必附理由、無人值守的排程研究不得寫（做深不在它的範圍）。
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import sqlite3
-from datetime import date, timedelta
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any, Callable, Mapping, Sequence
 
 from alpha import three_lines as core
+from alpha.errors import ContractViolation
+from alpha.narrative.story_page import Finding, normalize_for_match, quote_found
 
 _ROOT = Path(__file__).resolve().parents[2]
 CONFIG_PATH = _ROOT / "config" / "three_lines.json"
 CONFIG_SCHEMA = "three_lines_config/1"
+CARDS_PATH = _ROOT / "library" / "private" / "alpha" / "three_line_cards.jsonl"
+#: 改版理由的最短字數（「改了哪個假設、為什麼」寫不到這麼短）。
+REVISION_REASON_MIN = 8
+#: 寫入鎖身分的環境變數（`scripts/writer_guard.py` 同一個名字）；排程研究的行程與它的子行程都帶著。
+OWNER_ENV = "STOCKBOT_WRITER_OWNER"
 
 #: 候選板上進快篩的兩組（plan §1 Step 9B.1：可開＋已持有）。
 BOARD_GROUPS: tuple[str, ...] = ("open", "held")
@@ -157,12 +178,56 @@ def _bars(conn: sqlite3.Connection, ticker: str) -> dict[str, Any]:
             "bars": len(rows), "source": _BARS_SOURCE}
 
 
-def screen_inputs(ticker: str, conn: sqlite3.Connection, registry: Any) -> dict[str, Any]:
-    """一檔的觀測（`alpha.three_lines.screen_row` 的輸入）。"""
-    snapshot = conn.execute(
+def _latest_snapshot(conn: sqlite3.Connection, ticker: str) -> Any:
+    return conn.execute(
         "SELECT snapshot_date, bar_date, price_kind, price, shares_outstanding, cash_and_equivalents, total_debt, "
         "lease_liabilities, financial_currency FROM financial_snapshots WHERE ticker=? "
         "ORDER BY COALESCE(bar_date, snapshot_date) DESC, snapshot_date DESC LIMIT 1", (ticker,)).fetchone()
+
+
+def listed_unit(ticker: str, company_id: str | None, conn: sqlite3.Connection, registry: Any, day: date) -> dict[str, Any]:
+    """一個掛牌單位＝幾股普通股。財報與假設檔的股數是**普通股**，現價與共識 EPS 是**掛牌單位**的——掛存託憑證的公司兩者差一個比率
+    （HIMX：1 ADS＝2 股；不換，市值差一倍）。
+
+    規則沿用 `alpha.three_questions.own_history`（2026-11-03 批次三 E）：名冊登記了（`ordinary_per_listed_unit`，帶出處）就用 `day`
+    那天生效的那一段；沒登記而申報人是 20-F／40-F（掛牌的可能是 ADS）＝不算、不猜；其餘（10-Q 申報人、在本國交易所掛普通股的）＝1。
+    """
+    company = registry.company(company_id) if company_id else None
+    if company is None:
+        return _missing("upstream_unavailable", "名冊解析不到這個代號（不猜公司身分）")
+    if tuple(getattr(company, "ordinary_per_listed_unit", ()) or ()):
+        hit = company.ordinary_per_listed_unit_on(day)
+        if hit is None:
+            return _missing("inputs_incompatible", f"{day.isoformat()} 早於名冊第一段掛牌單位比率的生效日——那天一個掛牌單位是幾股普通股沒登記，不猜")
+        return {"value": float(hit.ordinary_shares), "basis": "registry", "source": f"名冊 ordinary_per_listed_unit：{hit.source}"}
+    try:
+        from engine_c.history_backfill import filer_class
+
+        klass, _why = filer_class(conn, ticker, today=day)
+    except sqlite3.OperationalError:  # 沒有 fundamental_history 表＝沒有申報紀錄可以判
+        klass = "unknown"
+    if klass == "foreign_annual":
+        return _missing("inputs_incompatible", "20-F／40-F 發行人：財報的股數是普通股，掛牌的可能是 ADS——名冊沒有登記一個掛牌單位＝幾股普通股"
+                                               "（`ordinary_per_listed_unit`），不猜")
+    return {"value": 1.0, "basis": "direct_listing", "source": None, "filer_class": klass}
+
+
+def market_inputs(ticker: str, conn: sqlite3.Connection, registry: Any, *, today: date | None = None) -> dict[str, Any]:
+    """做深卡在算的當下要的觀測：現價（結算幣別）、一個掛牌單位＝幾股普通股、明年的共識營收與共識 EPS。假設檔裡沒有這些——它們會變。"""
+    price, company_id = _price(ticker, _latest_snapshot(conn, ticker), registry)
+    day = today or date.today()
+    try:
+        day = date.fromisoformat(str(price.get("as_of"))[:10])  # 比率取現價那一天生效的
+    except ValueError:
+        pass
+    return {"ticker": ticker, "company_id": company_id, "price": price,
+            "listed_unit": listed_unit(ticker, company_id, conn, registry, day),
+            "revenue_next": _consensus(conn, ticker, "revenue"), "eps_next": _consensus(conn, ticker, "eps")}
+
+
+def screen_inputs(ticker: str, conn: sqlite3.Connection, registry: Any) -> dict[str, Any]:
+    """一檔的觀測（`alpha.three_lines.screen_row` 的輸入）。"""
+    snapshot = _latest_snapshot(conn, ticker)
     price, company_id = _price(ticker, snapshot, registry)
     reporting = snapshot["financial_currency"] if snapshot is not None else None
     lease = snapshot["lease_liabilities"] if snapshot is not None else None
@@ -201,5 +266,611 @@ def screen_table(tickers: Sequence[str] | None = None, *, today: date | None = N
                              stale_after_days=int(config.get("stale_after_days", 14)), source_note=note)
 
 
-__all__ = ["BOARD_GROUPS", "CONFIG_PATH", "CONFIG_SCHEMA", "ThreeLinesSourceError", "board_tickers", "load_config",
-           "open_readonly", "screen_inputs", "screen_table"]
+# ---------------------------------------------------------------------------
+# 做深卡（Step 9B.2）：兩道機械核對
+# ---------------------------------------------------------------------------
+
+WatchLoader = Callable[[], Mapping[str, Any]]
+
+#: 出處檔只收一手節錄——和敘事逐句核對同一條分類（`alpha.narrative.fact_check.classify_ref` 的 `raw`；L16 不另造第二套）：
+#: `library/private/` 底下是自家筆記（敘事、故事頁、蒐證包、手工卡）與只指路的私有文件（券商報告），都不算原文。
+#: 原文只在私有區有全文的，把那幾頁存成 `library/raw/` 的文字節錄再引用。
+EVIDENCE_DIR = "library/raw"
+#: 一句引文拿掉空白後至少這麼長（太短的引文在哪份文件都找得到）。
+QUOTE_MIN_CHARS = 8
+#: 第二道對帳的三項。`explain` 的鍵＝"recon:<項>"；**只收真的對不上的項**（對得上還寫 explain＝預先豁免，拒收）。
+RECON_ITEMS: Mapping[str, str] = {"cash": "現金", "debt": "有息負債", "shares": "股數"}
+#: `card_view` 的三種回答（給 9C 的契約）：有卡、還沒有卡、帳上那一版讀不懂。
+CARD_VIEW_STATUS: tuple[str, ...] = ("ok", "no_card", "unreadable")
+#: 過期判定的三種回答：沒過期、Engine C 已有更新一期的財報數字、資產負債表日太舊。
+STALE_STATES: tuple[str, ...] = ("fresh", "newer_filing", "period_age")
+_ELLIPSIS = ("…", "...", "⋯")
+
+
+@dataclass
+class SpecReport:
+    """一份假設檔的檢查結果：契約（形狀）＋第一道（引文）＋第二道（對帳）。不寫任何東西。"""
+    ticker: str
+    company_id: str | None
+    findings: list[Finding] = field(default_factory=list)
+    reconciliation: list[dict[str, Any]] = field(default_factory=list)
+    quotes_checked: int = 0
+    explain: dict[str, str] = field(default_factory=dict)
+    tolerance: float = 0.0
+
+    @property
+    def errors(self) -> list[Finding]:
+        return [f for f in self.findings if f.is_error]
+
+    @property
+    def warnings(self) -> list[Finding]:
+        return [f for f in self.findings if not f.is_error]
+
+    @property
+    def unexplained(self) -> list[Finding]:
+        """對帳對不上、假設檔又沒寫 `explain` 的那幾條——有任何一條就不收。"""
+        return [f for f in self.warnings if f.code == "W-RECON" and not any(key in self.explain for key in f.samples)]
+
+    def summary(self) -> dict[str, Any]:
+        """記在帳上那一列的摘要：當時核了什麼、差多少、哪幾條是寫了說明才收的。"""
+        return {"errors": len(self.errors), "warnings": [f.line() for f in self.warnings],
+                "quotes_checked": self.quotes_checked, "tolerance": self.tolerance,
+                "reconciliation": self.reconciliation,
+                "explained": {key: text for key, text in self.explain.items()}}
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"ticker": self.ticker, "company_id": self.company_id, "quotes_checked": self.quotes_checked,
+                "tolerance": self.tolerance, "reconciliation": self.reconciliation,
+                "errors": [f.as_dict() for f in self.errors], "warnings": [f.as_dict() for f in self.warnings],
+                "unexplained": [f.as_dict() for f in self.unexplained]}
+
+
+def _default_watches() -> Mapping[str, Any]:
+    from engine_b.event_watch import load_watches
+
+    return load_watches()
+
+
+def _evidence_file(doc: str, root: Path) -> tuple[Path | None, str | None]:
+    """出處檔 →（檔案, 不收的理由）。只收一手節錄：`library/raw/` 底下的文字檔（見 `EVIDENCE_DIR`）。"""
+    from alpha.narrative.fact_check import classify_ref
+    from alpha.providers.fact_checks import MAX_TEXT_BYTES, TEXT_SUFFIXES
+
+    text = str(doc).replace("\\", "/")
+    raw = Path(text)
+    if raw.is_absolute() or raw.drive or text.startswith("/") or ".." in raw.parts:
+        return None, "要寫成庫內的相對路徑（不收絕對路徑與 ..）"
+    target = (root / raw).resolve()
+    if classify_ref(text) != "raw" or (root.resolve() / EVIDENCE_DIR).resolve() not in target.parents:
+        return None, (f"不是 {EVIDENCE_DIR}/ 的一手節錄——library/private 底下是自家筆記與只指路的私有文件，不算原文；"
+                      f"把原文那幾頁存成 {EVIDENCE_DIR}/ 的文字節錄再引用")
+    if not target.is_file():
+        return None, "找不到這個檔"
+    if target.suffix.lower() not in TEXT_SUFFIXES or target.stat().st_size > MAX_TEXT_BYTES:
+        return None, f"不是文字節錄（{target.suffix or '無副檔名'}）——這裡核不了，把那幾頁存成文字節錄再引用"
+    return target, None
+
+
+def _excerpt_text(target: Path) -> tuple[str, str]:
+    """（原文, 整份）。原文＝節錄檔裡**不是我們自己寫的**行：檔頭的出處與日期行、`NOTE:` 段、`Research excerpt` 改寫、
+    宣告整份是改寫的檔，都是我們的話（判法只有一份：`alpha.providers.fact_checks.file_lines`，2026-11-12／13 用全目錄校準過；
+    那兩段裡引號內的字照慣例是逐字原文，照收）。引文只對原文——從我們自己的註記抄來的數，工具拿註記當原文就一定對得上（L18）。
+    """
+    from alpha.providers.fact_checks import file_lines
+
+    original = "\n".join(line.text for line in file_lines(target, target.name) if not line.own)
+    return original, target.read_text(encoding="utf-8", errors="replace")
+
+
+def _quote_parts(quote: str) -> list[str]:
+    parts = [quote]
+    for mark in _ELLIPSIS:
+        parts = [piece for part in parts for piece in part.split(mark)]
+    return [normalize_for_match(part) for part in parts]
+
+
+def _check_quotes(inputs: Sequence[Mapping[str, Any]], root: Path) -> tuple[list[Finding], int]:
+    """第一道：每個事實的引文逐字在出處檔的**原文**裡、數字以完整的一個數連同列名出現、時鐘的日期寫法在引文裡。"""
+    findings: list[Finding] = []
+    texts: dict[Path, tuple[str, str]] = {}
+
+    def read(target: Path) -> tuple[str, str]:
+        if target not in texts:
+            texts[target] = _excerpt_text(target)
+        return texts[target]
+
+    checked = 0
+    for entry in inputs:
+        path = entry["path"]
+        for row in entry.get("searched") or ():
+            _target, why = _evidence_file(row["doc"], root)
+            if why is None:
+                continue
+            if entry.get("form") == "none":  # 「查過、沒有」在算術上是 0——查的那份文件不在庫裡，這個 0 沒有人能複核
+                findings.append(Finding("E-SEARCHED", f"{path}：宣告「查過、沒有」，但查的那份 {row['doc']} {why}——先把它存進庫"))
+            else:
+                findings.append(Finding("W-SEARCHED", f"{path}：searched 寫的 {row['doc']} {why}——這一格沒有人能複核"))
+        source = entry.get("source")
+        if not isinstance(source, Mapping):
+            continue
+        checked += 1
+        doc, quote = str(source["doc"]), str(source["quote"])
+        target, why = _evidence_file(doc, root)
+        if target is None:
+            findings.append(Finding("E-QUOTE", f"{path}：出處檔 {doc} {why}"))
+            continue
+        parts = _quote_parts(quote)
+        if max((len(part) for part in parts), default=0) < QUOTE_MIN_CHARS:
+            findings.append(Finding("E-QUOTE", f"{path}：引文太短（連續的一段拿掉空白不到 {QUOTE_MIN_CHARS} 個字）——要帶得出它是哪一句、哪一列",
+                                    (quote[:80],)))
+            continue
+        body, whole = read(target)
+        if not quote_found(quote, normalize_for_match(body)):
+            if quote_found(quote, normalize_for_match(whole)):
+                findings.append(Finding("E-QUOTE", f"{path}：引文只出現在 {doc} 裡我們自己寫的行（檔頭的標示行、NOTE 段、Research excerpt 改寫）"
+                                                   f"——那不是原文；抄原文的那一列", (quote[:80],)))
+            else:
+                findings.append(Finding("E-QUOTE", f"{path}：引文不在 {doc} 裡（逐字比對，只忽略空白與全半形；刪節號隔開的每一段都要找得到）",
+                                        (quote[:80],)))
+            continue
+        text = entry.get("text")
+        if entry.get("kind") in ("money", "count", "fraction") and isinstance(text, str):
+            if not core.number_in_quote(text, quote):
+                findings.append(Finding("E-QUOTE", f"{path}：text {text!r} 沒有以完整的一個數出現在引文裡（不收抄短、抄長、換過單位的數）",
+                                        (quote[:80],)))
+            elif not core.number_in_document(text, quote, body):
+                findings.append(Finding("E-QUOTE", f"{path}：{text!r} 在 {doc} 裡不是以完整的一個數、連同它的列名出現——"
+                                                   f"引文要把列名和這個數抄在同一段（中間不放刪節號），而且數字不能抄短", (quote[:80],)))
+        written = entry.get("as_written")
+        if entry.get("kind") == "date" and isinstance(written, str) and normalize_for_match(written) not in normalize_for_match(quote):
+            findings.append(Finding("E-QUOTE", f"{path}：as_written {written!r} 不在引文裡——日期要照原文怎麼寫抄下來", (quote[:80],)))
+    return findings, checked
+
+
+def _check_watches(inputs: Sequence[Mapping[str, Any]], watch_loader: WatchLoader | None) -> list[Finding]:
+    """供給時鐘的每個日期都要對得到等待 registry 的一筆——日期寫下的那一刻就登記（AGENTS：等待不得消失）。"""
+    wanted = sorted({str(entry["watch_id"]).strip() for entry in inputs
+                     if isinstance(entry.get("watch_id"), str) and entry["watch_id"].strip()})
+    if not wanted:
+        return []
+    try:
+        data = (watch_loader or _default_watches)()
+    except Exception as exc:  # noqa: BLE001 — registry 讀不到是「沒核」，不是「不存在」
+        return [Finding("W-WATCH", f"等待 registry 讀不到（{type(exc).__name__}）——watch_id 沒核，不是通過", tuple(wanted))]
+    known = {str(row.get("watch_id")) for row in data.get("watches") or () if isinstance(row, Mapping)}
+    missing = [watch for watch in wanted if watch not in known]
+    if not missing:
+        return []
+    return [Finding("E-WATCH", "supply_clock 的 watch_id 在等待 registry 找不到：" + "、".join(missing)
+                    + "——先登記等待，再把編號填進來")]
+
+
+def _relative_gap(left: float, right: float) -> float:
+    biggest = max(abs(left), abs(right))
+    return 0.0 if biggest == 0 else abs(left - right) / biggest
+
+
+def _history_rows(conn: sqlite3.Connection, ticker: str, metric: str, period_end: str | None = None) -> list[Any]:
+    """`fundamental_history` 的列：給期末日＝那一期的全部申報（最晚申報的在前）；不給＝全部期別。表不存在回空——呼叫端印「沒核」。"""
+    try:
+        if period_end is None:
+            return conn.execute(
+                "SELECT period_end, filed, form, value, unit_scale, currency FROM fundamental_history "
+                "WHERE ticker=? AND metric=? ORDER BY period_end, filed", (ticker, metric)).fetchall()
+        return conn.execute(
+            "SELECT period_end, filed, form, value, unit_scale, currency FROM fundamental_history "
+            "WHERE ticker=? AND metric=? AND period_end=? ORDER BY filed DESC", (ticker, metric, period_end)).fetchall()
+    except sqlite3.OperationalError:
+        return []
+
+
+def _amount(value: float) -> str:
+    return f"{value:,.0f}"
+
+
+def _written_explain(spec: Mapping[str, Any]) -> dict[str, str]:
+    """假設檔 `explain` 裡**算數的**說明：一句話、夠長（和改版理由同一個下限）。寫「ok」不算說明。"""
+    raw = spec.get("explain") if isinstance(spec.get("explain"), Mapping) else {}
+    return {str(key): text.strip() for key, text in raw.items()
+            if isinstance(text, str) and len(text.strip()) >= REVISION_REASON_MIN}
+
+
+def _reconcile(spec: Mapping[str, Any], inputs: Sequence[Mapping[str, Any]], ticker: str, conn: sqlite3.Connection,
+               tolerance: float, unit: Mapping[str, Any]) -> tuple[list[dict[str, Any]], list[Finding]]:
+    """第二道：假設檔的現金、有息負債、股數，對 Engine C 的同一個東西。
+
+    兩邊的口徑本來就不完全一樣（Engine C 的快照現金含短期投資、總債含租賃），所以每一項都列出**幾種合理的加總**互比，
+    最接近的那一對差在容忍內就算對上；全部對不上才是 WARN——那多半是 `scale` 少寫或多寫了三個 0。
+    `unit`＝`listed_unit()` 的回答：快照的股數是掛牌單位，乘上比率換回普通股才和假設檔比；比率查不到就不拿快照比。
+    """
+    by_path = {entry["path"]: entry for entry in inputs}
+    explain = _written_explain(spec)
+    declared = spec.get("explain") if isinstance(spec.get("explain"), Mapping) else {}
+    currency, bs_end = spec.get("currency"), spec.get("balance_sheet_period_end")
+    snapshot = _latest_snapshot(conn, ticker)
+    reporting = str(snapshot["financial_currency"]).upper() if snapshot is not None and snapshot["financial_currency"] else None
+    findings: list[Finding] = []
+    if snapshot is not None and reporting and isinstance(currency, str) and reporting != currency:
+        findings.append(Finding("W-CURRENCY", f"假設檔的財報幣別是 {currency}，Engine C 快照的財報幣別是 {reporting}——"
+                                              "快照的現金與負債不拿來對帳（不換算）"))
+
+    def known(path: str) -> float | None:
+        entry = by_path.get(path) or {}
+        return entry.get("value") if entry.get("form") in ("fact", "none") else None
+
+    def history(metric: str, name: str) -> list[dict[str, Any]]:
+        """同一期、同一個幣別、最晚申報的那一筆（更正申報蓋過原申報）。"""
+        for row in _history_rows(conn, ticker, metric, bs_end if isinstance(bs_end, str) else ""):
+            if str(row["currency"]).upper() == currency:
+                return [{"source": f"engine_c.fundamental_history.{metric}", "same_period": True,
+                         "label": f"同期 {row['period_end']}（{row['form']}，{name}）",
+                         "value": float(row["value"]) * float(row["unit_scale"] or 1)}]
+        return []
+
+    def snapshot_money(column: str, name: str, minus: str | None = None) -> list[dict[str, Any]]:
+        if snapshot is None or snapshot[column] is None or (reporting and reporting != currency):
+            return []
+        fetched = snapshot["snapshot_date"]
+        out = [{"source": f"{_SNAPSHOT_SOURCE}.{column}", "same_period": False,
+                "label": f"最新快照（抓取日 {fetched}，期別不明；{name}）", "value": float(snapshot[column])}]
+        if minus and snapshot[minus] is not None:
+            out.append({"source": f"{_SNAPSHOT_SOURCE}.{column}−{minus}", "same_period": False,
+                        "label": f"最新快照（抓取日 {fetched}，期別不明；{name}扣租賃負債）",
+                        "value": float(snapshot[column]) - float(snapshot[minus])})
+        return out
+
+    rows: list[dict[str, Any]] = []
+
+    def settle(item: str, variants: list[dict[str, Any]], comparands: list[dict[str, Any]], why_not: str | None) -> None:
+        key, label = f"recon:{item}", RECON_ITEMS[item]
+        row: dict[str, Any] = {"item": item, "label": label, "spec": variants, "engine": comparands, "tolerance": tolerance}
+        if why_not is None and not comparands:
+            why_not = "Engine C 沒有可以比的數（同期的財報數字與最新快照都沒有）"
+        if why_not is not None:
+            row.update(status="not_checked", reason=why_not)
+            findings.append(Finding("W-NOCHECK", f"{label}沒對帳：{why_not}——這一項的 scale 沒有第二個來源把關", (key,)))
+            rows.append(row)
+            return
+        # 有「非對上不可」的對照（股數：現在的掛牌單位數）就只認它——別的對照對上了也救不回來
+        pool = [c for c in comparands if c.get("required")] or comparands
+        gap, ours, theirs = min(((_relative_gap(v["value"], c["value"]), v, c) for v in variants for c in pool),
+                                key=lambda found: found[0])
+        row.update(status="matched" if gap <= tolerance else "mismatch",
+                   best={"spec": ours["label"], "spec_value": ours["value"], "engine": theirs["label"],
+                         "engine_value": theirs["value"], "same_period": theirs["same_period"], "rel_diff": gap})
+        if gap > tolerance:
+            said = explain.get(key)
+            row.update(explained=said is not None, explain=said)
+            ask = (f"確認無誤的話，在假設檔的 explain 加一句 \"{key}\"（{REVISION_REASON_MIN} 字以上：差在哪個口徑）"
+                   + ("——現在寫的那句太短，不算" if key in declared else ""))
+            findings.append(Finding(
+                "W-RECON",
+                f"{label}對不上 Engine C：假設檔 " + "／".join(f"{v['label']} {_amount(v['value'])}" for v in variants)
+                + "；Engine C " + "／".join(f"{c['label']} {_amount(c['value'])}" for c in pool)
+                + ("（只認這一個；" + "／".join(f"{c['label']} {_amount(c['value'])}" for c in comparands if c not in pool) + " 不拿來判定）"
+                   if len(pool) < len(comparands) else "")
+                + f"；最接近的一對也差 {gap:.0%}（容忍 {tolerance:.0%}）。scale 填錯會差一千倍——先回頭看原文；"
+                + (f"已寫說明：{said}" if said else ask), (key,)))
+        rows.append(row)
+
+    # 現金：假設檔的幾種加總 × Engine C 的同期現金／快照現金
+    cash = known("cash.unrestricted_cash")
+    variants = []
+    if cash is not None:
+        extra = [("短期投資", known("cash.short_term_investments")), ("受限現金", known("cash.restricted_cash"))]
+        variants.append({"label": "不受限現金", "value": cash})
+        for name, value in extra:
+            if value:
+                variants.append({"label": f"不受限現金＋{name}", "value": cash + value})
+        if all(value for _name, value in extra):
+            variants.append({"label": "不受限現金＋短期投資＋受限現金", "value": cash + sum(value for _name, value in extra)})
+    settle("cash", variants, history("cash", "現金及約當現金") + snapshot_money("cash_and_equivalents", "含短期投資"),
+           None if variants else "假設檔的不受限現金宣告缺席")
+
+    # 有息負債
+    debt = known("cash.interest_bearing_debt")
+    settle("debt", [{"label": "有息負債", "value": debt}] if debt is not None else [],
+           history("total_debt", "長期借款") + snapshot_money("total_debt", "總債含租賃", "lease_liabilities"),
+           None if debt is not None else "假設檔的有息負債宣告缺席")
+
+    # 股數：財報封面的股數（取離假設檔那個日子最近的一筆）與快照股數。
+    # 有快照就**只認快照**：卡片是拿「現價 × 現在的掛牌單位數」當市值，假設檔的股數要對得上現在的數——封面日之後分割過、
+    # 大幅增資、或掛的是存託憑證而名冊沒登記比率，封面股數照樣對得上（它本來就是從同一份財報抄的），只有快照會說話。
+    shares = known("ownership.basic_shares")
+    comparands: list[dict[str, Any]] = []
+    target = (by_path.get("ownership.basic_shares") or {}).get("period_end") or (bs_end if isinstance(bs_end, str) else None)
+    covers = _history_rows(conn, ticker, "shares_outstanding_cover")
+    if covers and target:
+        try:
+            wanted = date.fromisoformat(str(target))
+            nearest = min(covers, key=lambda row: (abs((date.fromisoformat(str(row["period_end"])[:10]) - wanted).days),
+                                                   str(row["filed"])))
+            comparands.append({"source": "engine_c.fundamental_history.shares_outstanding_cover", "same_period": False,
+                               "label": f"財報封面股數（{nearest['period_end']}，{nearest['form']}）",
+                               "value": float(nearest["value"]) * float(nearest["unit_scale"] or 1)})
+        except ValueError:
+            pass
+    if snapshot is not None and snapshot["shares_outstanding"] is not None and unit.get("absence_kind") is None:
+        ratio = float(unit["value"])  # 快照的股數是掛牌單位（HIMX：ADS 數），乘上比率才是普通股
+        comparands.append({"source": f"{_SNAPSHOT_SOURCE}.shares_outstanding", "same_period": False, "required": True,
+                           "label": f"最新快照（抓取日 {snapshot['snapshot_date']}" + (f"；掛牌單位 × {ratio:g}" if ratio != 1 else "") + "）",
+                           "value": float(snapshot["shares_outstanding"]) * ratio})
+    settle("shares", [{"label": "基本股數", "value": shares}] if shares is not None else [], comparands,
+           None if shares is not None else "假設檔的基本股數宣告缺席")
+
+    mismatched = {f"recon:{row['item']}" for row in rows if row["status"] == "mismatch"}
+    for key in declared:
+        if key not in mismatched:
+            findings.append(Finding("E-EXPLAIN", f"explain 的 {key!r} 沒有對應的對帳差異——explain 只收真的對不上的那幾項"
+                                                 f"（{'、'.join(sorted(mismatched)) or '這一份沒有'}），不收預先寫好的豁免"))
+    return rows, findings
+
+
+def check_spec(spec: Any, *, root: Path | None = None, conn: sqlite3.Connection | None = None, registry: Any = None,
+               watch_loader: WatchLoader | None = None, config: Mapping[str, Any] | None = None,
+               today: date | None = None) -> SpecReport:
+    """一份假設檔的全部檢查：契約（純）＋第一道（引文）＋等待有沒有登記＋第二道（對帳）。唯讀、零網路、不寫任何東西。
+
+    ⚠ 這裡**不算三條線、不讀現價**——蒐證與填假設的時候跑它不會看到價格。
+    """
+    config = dict(config) if config is not None else load_config()
+    min_years = int(config.get("margin_history_min_years", 5))
+    tolerance = float(config.get("cross_check_tolerance", 0.10))
+    body: Mapping[str, Any] = spec if isinstance(spec, Mapping) else {}
+    ticker = str(body.get("ticker") or "").strip()
+    if registry is None:
+        from identity.registry import get_registry
+
+        registry = get_registry()
+    company_id = registry.company_id_for_ticker(ticker) if ticker else None
+    report = SpecReport(ticker=ticker, company_id=company_id, tolerance=tolerance,
+                        findings=list(core.validate_spec(spec, min_margin_years=min_years)),
+                        explain=_written_explain(body))
+    if ticker and company_id is None:
+        report.findings.append(Finding("E-IDENTITY", f"{ticker} 不在名冊（config/company_identity.json）——先補名冊，不從公司名猜（INV-1）"))
+    elif company_id is not None and registry.research_ticker(company_id) != ticker:
+        report.findings.append(Finding("E-IDENTITY", f"ticker 要寫名冊上的 research_ticker {registry.research_ticker(company_id)!r}"
+                                                     f"（收到 {ticker!r}）——Engine C 的列是照它存的"))
+    inputs = core.spec_inputs(spec, min_margin_years=min_years)
+    quote_findings, report.quotes_checked = _check_quotes(inputs, root or _ROOT)
+    report.findings += quote_findings
+    report.findings += _check_watches(inputs, watch_loader)
+    if company_id is not None and all(name in body for name in core.SPEC_BLOCKS):  # 缺區塊時模型不成形，沒得對
+        own = conn is None
+        conn = open_readonly() if own else conn
+        try:
+            unit = listed_unit(ticker, company_id, conn, registry, today or date.today())
+            report.reconciliation, recon_findings = _reconcile(body, inputs, ticker, conn, tolerance, unit)
+            if unit.get("absence_kind") is not None:
+                recon_findings.append(Finding("W-UNIT", f"股數換不成掛牌單位：{unit['reason']}——三條線會宣告算不出來，先補名冊"))
+            company = registry.company(company_id)
+            settlement = str(getattr(company, "market_currency", "") or "").upper()
+            if settlement and isinstance(body.get("currency"), str) and settlement != body["currency"]:
+                recon_findings.append(Finding(
+                    "W-CURRENCY", f"現價的結算幣別是 {settlement}，假設檔的財報幣別是 {body['currency']}——"
+                                  "三條線會宣告「幣別對不上、算不出來」（不換算、不猜）"))
+        finally:
+            if own:
+                conn.close()
+        report.findings += recon_findings
+    return report
+
+
+# ---------------------------------------------------------------------------
+# 做深卡的帳（append-only）與寫入
+# ---------------------------------------------------------------------------
+
+_CARD_REQUIRED = ("card_id", "company_id", "ticker", "created_at")
+
+
+def card_id(company_id: str, revision: int, spec: Mapping[str, Any]) -> str:
+    canonical = json.dumps({"company_id": company_id, "revision": revision, "spec": spec}, sort_keys=True, ensure_ascii=False)
+    return "tl_" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:16]
+
+
+def read_cards(*, path: Path | None = None) -> tuple[list[dict[str, Any]], list[str]]:
+    """帳上全部的列（檔案順序）；讀不懂的行回在第二個 list——不靜默丟（INV-3）。"""
+    target = path or CARDS_PATH
+    if not target.is_file():
+        return [], []
+    records: list[dict[str, Any]] = []
+    errors: list[str] = []
+    for number, line in enumerate(target.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            raw = json.loads(line)
+            if not isinstance(raw, dict):
+                raise ValueError("這一行不是 object")
+            for key in _CARD_REQUIRED:
+                if not isinstance(raw.get(key), str) or not raw[key].strip():
+                    raise ValueError(f"缺 {key}")
+            if not isinstance(raw.get("spec"), dict):
+                raise ValueError("缺 spec")
+            if not isinstance(raw.get("revision"), int) or isinstance(raw["revision"], bool) or raw["revision"] < 1:
+                raise ValueError("revision 要是從 1 起算的整數")
+            records.append(raw)
+        except ValueError as exc:
+            errors.append(f"{target.name}:{number}: {str(exc)[:120]}")
+    return records, errors
+
+
+def current_cards(*, path: Path | None = None) -> tuple[dict[str, dict[str, Any]], list[str]]:
+    """每家公司的現行卡（帳上最後一列）與讀不懂的行。"""
+    records, errors = read_cards(path=path)
+    return {record["company_id"]: record for record in records}, errors
+
+
+def card_history(company_id: str, *, path: Path | None = None) -> list[dict[str, Any]]:
+    """一家公司的版本史（舊到新）。"""
+    records, _errors = read_cards(path=path)
+    return [record for record in records if record["company_id"] == company_id]
+
+
+def _append(record: Mapping[str, Any], path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n")
+
+
+def add_card(spec: Any, *, reason: str | None = None, path: Path | None = None, root: Path | None = None,
+             conn: sqlite3.Connection | None = None, registry: Any = None, watch_loader: WatchLoader | None = None,
+             config: Mapping[str, Any] | None = None, now: datetime | None = None,
+             author: str = "session") -> tuple[dict[str, Any], SpecReport]:
+    """唯一的寫入入口：先 `check_spec`；有 ERROR、或對帳對不上又沒寫說明，就整筆拒收（什麼都不寫）。
+
+    帳上存的是假設檔本身＋當時的核對摘要——**沒有價格、沒有算好的三條線**。改版＝新的一列，必附一句理由。
+    """
+    from engine_b.writer_lock import INTERACTIVE_OWNER
+    from shared.redaction import sensitive_payload_path
+
+    owner = os.environ.get(OWNER_ENV, "").strip()
+    if owner and owner != INTERACTIVE_OWNER:  # 白名單：daily、排程研究、任何認不得的身分都不收
+        raise ContractViolation(f"寫入身分是 {owner!r}：無人值守的排程（daily、排程研究）不得寫三條線卡——做深只在互動 session")
+    report = check_spec(spec, root=root, conn=conn, registry=registry, watch_loader=watch_loader, config=config,
+                        today=(now or datetime.now(timezone.utc)).date())
+    if report.errors:
+        raise ContractViolation("假設檔拒收（沒寫）：\n  - " + "\n  - ".join(f.line() for f in report.errors))
+    if report.unexplained:
+        raise ContractViolation("對帳對不上、又沒寫說明（沒寫）：\n  - " + "\n  - ".join(f.line() for f in report.unexplained))
+    body = json.loads(json.dumps(spec, ensure_ascii=False))
+    ledger = path or CARDS_PATH
+    current, errors = current_cards(path=ledger)
+    if errors:
+        raise ContractViolation(f"三條線卡的帳有 {len(errors)} 行讀不懂（{errors[0]}）——先查是怎麼回事，不在壞帳上追加")
+    head = current.get(str(report.company_id))
+    if head is not None and head["spec"] == body:
+        raise ContractViolation(f"跟現行那一版（{head['card_id']}，第 {head['revision']} 版）一樣——不必再寫")
+    note = (reason or "").strip()
+    if head is not None and len(note) < REVISION_REASON_MIN:
+        raise ContractViolation(f"改版要附一句理由（{REVISION_REASON_MIN} 字以上）：改了哪個假設、為什麼——用 --reason")
+    revision = int(head["revision"]) + 1 if head is not None else 1
+    stamp = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat()
+    record: dict[str, Any] = {
+        "card_id": card_id(str(report.company_id), revision, body), "company_id": report.company_id,
+        "ticker": report.ticker, "brief_id": body.get("brief_id"), "created_at": stamp, "author": author,
+        "writer_owner": owner or None, "revision": revision, "revision_reason": note or None,
+        "supersedes_id": head["card_id"] if head is not None else None, "spec": body,
+        "check_summary": {**report.summary(), "checked_at": stamp},
+    }
+    if sensitive_payload_path(record, "three_line_cards") is not None:
+        raise ContractViolation("內容像密鑰，拒收")
+    _append(record, ledger)
+    return record, report
+
+
+# ---------------------------------------------------------------------------
+# 做深卡的 view（Phase 9C 的介面：`three_lines_card/1`）
+# ---------------------------------------------------------------------------
+
+def stale_state(ticker: str, spec: Mapping[str, Any], conn: sqlite3.Connection, today: date) -> dict[str, Any]:
+    """這張卡的資產負債表是不是舊了。兩條規則：Engine C 已經有更新一期的財報數字；或資產負債表日離今天太久。
+
+    只印、不擋、不改任何狀態——過期的卡照樣印三條線，卡頭多一行提醒。
+    """
+    from alpha.three_questions import PERIOD_KINDS
+
+    period_end, kind = str(spec.get("balance_sheet_period_end") or ""), str(spec.get("period_kind") or "")
+    try:
+        newest = conn.execute("SELECT MAX(period_end) FROM fundamental_history WHERE ticker=? "
+                              "AND metric<>'shares_outstanding_cover'", (ticker,)).fetchone()[0]
+    except sqlite3.OperationalError:
+        newest = None
+    out: dict[str, Any] = {"balance_sheet_period_end": period_end, "newest_period_end": newest}
+    if newest and str(newest)[:10] > period_end:
+        return {**out, "state": "newer_filing",
+                "detail": f"Engine C 已經有 {str(newest)[:10]} 這一期的財報數字，這張卡用的是 {period_end}——現金三項與股數該重查"}
+    try:
+        age = (today - date.fromisoformat(period_end)).days
+        limit = int(PERIOD_KINDS[kind]["max_age"])
+    except (ValueError, KeyError):
+        return {**out, "state": "fresh", "detail": None}
+    if age > limit:
+        return {**out, "state": "period_age", "age_days": age,
+                "detail": f"資產負債表日 {period_end} 距今 {age} 天，超過這種期間（{kind}）該有新一期的 {limit} 天"}
+    return {**out, "state": "fresh", "age_days": age, "detail": None}
+
+
+def _no_card(ticker: str, company_id: str | None, status: str, absence_kind: str, reason: str,
+             errors: Sequence[str]) -> dict[str, Any]:
+    return {"schema_version": core.CARD_SCHEMA, "status": status, "ticker": ticker, "company_id": company_id,
+            "absence_kind": absence_kind, "reason": reason, "this_is_not": list(core.CARD_THIS_IS_NOT),
+            "ledger_errors": list(errors)}
+
+
+def card_view(ticker: str, *, today: date | None = None, path: Path | None = None,
+              conn: sqlite3.Connection | None = None, registry: Any = None,
+              config: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """一檔現行的三條線卡（`three_lines_card/1`）：帳上的假設檔＋**當下**的現價與共識，現算。唯讀、零網路、不寫任何東西。
+
+    `status`：`ok`｜`no_card`（還沒有卡，`absence_kind: not_yet_recorded`）｜`unreadable`（帳上那一版已不符合契約，
+    `absence_kind: invalidated`）。⚠ `ok` 的內容由現價導出——做深蒐證中不要看。
+
+    `stale`＝`stale_state` 的回答（財報舊了沒）＋`price`（現價是哪一天的、幾天前、超過設定檔 `stale_after_days` 沒有）。
+    兩個都只印提醒、不擋；現價缺席時 `price.stale` 是 False——缺席那一格自己會說話。
+    """
+    config = dict(config) if config is not None else load_config()
+    today = today or date.today()
+    if registry is None:
+        from identity.registry import get_registry
+
+        registry = get_registry()
+    company_id = registry.company_id_for_ticker(ticker)
+    current, errors = current_cards(path=path)
+    record = current.get(str(company_id)) if company_id else None
+    if record is None:
+        why = "這一檔還沒有三條線卡" if company_id else "名冊解析不到這個代號（不猜公司身分）"
+        return _no_card(ticker, company_id, "no_card", "not_yet_recorded" if company_id else "upstream_unavailable", why, errors)
+    own = conn is None
+    conn = open_readonly() if own else conn
+    try:
+        try:
+            card = core.compute_card(record["spec"], market_inputs(record["ticker"], conn, registry, today=today),
+                                     min_margin_years=int(config.get("margin_history_min_years", 5)))
+        except core.ThreeLinesInputError as exc:
+            return {**_no_card(record["ticker"], company_id, "unreadable", "invalidated", str(exc), errors),
+                    "card_id": record["card_id"], "revision": record["revision"], "created_at": record["created_at"]}
+        stale = stale_state(record["ticker"], record["spec"], conn, today)
+    finally:
+        if own:
+            conn.close()
+    # 現價有多舊（整張卡的比例都跟著它）：超過設定的天數就在卡頭說——抓價的排程停了，卡不會自己知道
+    limit, as_of = int(config.get("stale_after_days", 14)), card["price"].get("as_of")
+    try:
+        age = (today - date.fromisoformat(str(as_of)[:10])).days
+    except ValueError:
+        age = None
+    stale["price"] = {"as_of": as_of, "age_days": age, "stale_after_days": limit,
+                      "stale": card["price"].get("absence_kind") is None and (age is None or age > limit)}
+    return {"schema_version": core.CARD_SCHEMA, "status": "ok", "company_id": company_id, "generated_on": today.isoformat(),
+            "card_id": record["card_id"], "revision": record["revision"], "revision_reason": record.get("revision_reason"),
+            "supersedes_id": record.get("supersedes_id"), "created_at": record["created_at"], "author": record.get("author"),
+            "this_is_not": list(core.CARD_THIS_IS_NOT), "stale": stale, "check_summary": record.get("check_summary"),
+            "ledger_errors": list(errors), **card}
+
+
+def list_cards(*, today: date | None = None, path: Path | None = None,
+               conn: sqlite3.Connection | None = None) -> dict[str, Any]:
+    """每家公司的現行卡：第幾版、哪一天寫的、資產負債表日、軌別、過期了沒。**沒有價格、沒有三條線**——蒐證中可以看。"""
+    today = today or date.today()
+    current, errors = current_cards(path=path)
+    own = conn is None
+    conn = (open_readonly() if own else conn) if current else conn
+    try:
+        rows = [{"ticker": record["ticker"], "company_id": record["company_id"], "card_id": record["card_id"],
+                 "revision": record["revision"], "created_at": record["created_at"], "brief_id": record.get("brief_id"),
+                 "balance_sheet_period_end": record["spec"].get("balance_sheet_period_end"),
+                 "track": (record["spec"].get("track") or {}).get("value"),
+                 "stale": stale_state(record["ticker"], record["spec"], conn, today)}
+                for record in sorted(current.values(), key=lambda record: record["ticker"])]
+    finally:
+        if own and conn is not None:
+            conn.close()
+    return {"cards": rows, "ledger_errors": list(errors), "generated_on": today.isoformat()}
+
+
+__all__ = ["BOARD_GROUPS", "CARDS_PATH", "CARD_VIEW_STATUS", "CONFIG_PATH", "CONFIG_SCHEMA", "EVIDENCE_DIR", "OWNER_ENV",
+           "QUOTE_MIN_CHARS", "RECON_ITEMS", "REVISION_REASON_MIN", "STALE_STATES", "SpecReport",
+           "ThreeLinesSourceError", "add_card", "board_tickers", "card_history", "card_id", "card_view", "check_spec",
+           "current_cards", "list_cards", "listed_unit", "load_config", "market_inputs", "open_readonly", "read_cards",
+           "screen_inputs", "screen_table", "stale_state"]

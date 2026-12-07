@@ -1717,12 +1717,27 @@ def build_parser() -> argparse.ArgumentParser:
     detective.set_defaults(func=cmd_detective)
 
     three = sub.add_parser(
-        "three-lines", help="三條線（唯讀）：screen＝候選板的機械快篩——事實＋單一換算尺的反推行，只印、不判、不排名")
+        "three-lines", help="三條線：screen＝候選板的機械快篩；check／add／show／list＝做深卡（假設檔 → 核對 → 帳 → 現算）。"
+                            "只印、不判、不排名、不給尺寸")
     three_sub = three.add_subparsers(dest="action", required=True)
     three_screen = three_sub.add_parser(
         "screen", help="快篩表（整張都由現價導出——做深蒐證中不要跑）；不給代號＝候選板的可開＋已持有")
     three_screen.add_argument("tickers", nargs="*", help="代號（名冊的研究代號）；不給就取候選板")
     three_screen.add_argument("--format", choices=("markdown", "json"), default="markdown")
+    three_check = three_sub.add_parser(
+        "check", help="乾跑一份假設檔：契約＋引文逐字核對＋和 Engine C 對帳。不寫檔、不讀現價——蒐證中可以跑")
+    three_check.add_argument("spec", help="假設檔（JSON）的路徑")
+    three_check.add_argument("--format", choices=("text", "json"), default="text")
+    three_add = three_sub.add_parser(
+        "add", help="先 check；沒有 ERROR、對帳差異都寫了說明，才在帳上追加一版。只印寫入結果，不印三條線")
+    three_add.add_argument("spec", help="假設檔（JSON）的路徑")
+    three_add.add_argument("--reason", default=None, help="改版的理由（已有卡時必填）：改了哪個假設、為什麼")
+    three_show = three_sub.add_parser(
+        "show", help="一檔現行的卡：帳上的假設檔＋當下的現價現算（由現價導出——做深蒐證中不要跑）")
+    three_show.add_argument("ticker")
+    three_show.add_argument("--format", choices=("text", "json"), default="text")
+    three_list = three_sub.add_parser("list", help="每家的現行卡：第幾版、資產負債表日、過期了沒（沒有價格）")
+    three_list.add_argument("--format", choices=("text", "json"), default="text")
     three.set_defaults(func=cmd_three_lines)
 
     audit = sub.add_parser(
@@ -1977,13 +1992,105 @@ def cmd_edge(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_three_lines(args: argparse.Namespace) -> int:
-    """三條線（Phase 9B）。`screen`＝候選板的機械快篩：事實＋單一換算尺的反推行——只印、不判、不排名。
+def _print_three_lines_report(report: Any) -> None:
+    """假設檔的檢查結果（`check` 與 `add` 共用）。沒有價格、沒有三條線。"""
+    for mark, findings in (("✗", report.errors), ("⚠", report.warnings)):
+        for finding in findings:
+            print(f"{mark} {finding.code} {finding.message}")
+            for sample in finding.samples:
+                if not sample.startswith("recon:"):
+                    print(f"    › {sample}")
+    print(f"第一道（引文逐字核對）：核了 {report.quotes_checked} 格")
+    for row in report.reconciliation:
+        if row["status"] == "not_checked":
+            print(f"第二道（對 Engine C）{row['label']}：沒核——{row['reason']}")
+            continue
+        best = row["best"]
+        state = "對上" if row["status"] == "matched" else ("對不上（已寫說明）" if row.get("explained") else "對不上")
+        print(f"第二道（對 Engine C）{row['label']}：{state}｜假設檔 {best['spec']} {best['spec_value']:,.0f}"
+              f" ↔ {best['engine']} {best['engine_value']:,.0f}｜差 {best['rel_diff']:.1%}（容忍 {row['tolerance']:.0%}）")
+    print(f"ERROR {len(report.errors)}｜WARN {len(report.warnings)}｜對帳對不上還沒寫說明 {len(report.unexplained)}")
 
-    唯讀、零網路、不寫任何東西。⚠ 整張表都由現價導出：做深蒐證中不要跑（偵探：寫之前不看價格）。"""
+
+def _three_lines_card(args: argparse.Namespace) -> int:
+    """做深卡的四個動作：`check`／`add`（假設檔 → 帳）與 `show`／`list`（讀帳）。"""
     from . import three_lines as core
     from .providers import three_lines as provider
 
+    if args.action in ("check", "add"):
+        try:
+            spec = json.loads(Path(args.spec).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            print(f"✗ {args.spec} 讀不到或不是 JSON：{exc}", file=sys.stderr)
+            return 2
+        if args.action == "check":
+            report = provider.check_spec(spec)
+            if args.format == "json":
+                print(json.dumps(report.as_dict(), ensure_ascii=False, indent=2, default=str))
+            else:
+                _print_three_lines_report(report)
+            return 2 if report.errors else (1 if report.unexplained else 0)
+        try:
+            record, report = provider.add_card(spec, reason=args.reason)
+        except AlphaError as exc:
+            print(f"✗ {exc}", file=sys.stderr)
+            return 1
+        _print_three_lines_report(report)
+        print(f"✓ 寫入 {record['ticker']} {record['card_id']}（第 {record['revision']} 版）"
+              + (f"，取代 {record['supersedes_id']}" if record.get("supersedes_id") else ""))
+        print(f"  帳上只存假設檔與這次的核對摘要——三條線每次看的時候用當天的現價現算。"
+              f"蒐證與寫作都結束後再看：python -m alpha three-lines show {record['ticker']}")
+        return 0
+    if args.action == "show":
+        try:
+            ticker, _company_id = _resolve_company(args.ticker)
+        except AlphaError as exc:
+            print(f"✗ {exc}", file=sys.stderr)
+            return 2
+        try:
+            view = provider.card_view(str(ticker))
+        except provider.ThreeLinesSourceError as exc:
+            print(f"✗ {exc}", file=sys.stderr)
+            return 2
+        if args.format == "json":
+            print(json.dumps(view, ensure_ascii=False, indent=2, default=str))
+        elif view["status"] == "ok":
+            print(core.render_card(view))
+        else:
+            print(f"{view['ticker']}：{view['reason']}（{view['absence_kind']}）")
+        for line in view.get("ledger_errors") or ():
+            print(f"⚠ 帳上有讀不懂的行：{line}", file=sys.stderr)
+        return 0 if view["status"] == "ok" else 1
+    listing = provider.list_cards()
+    if args.format == "json":
+        print(json.dumps(listing, ensure_ascii=False, indent=2, default=str))
+    else:
+        print(f"三條線卡｜現行 {len(listing['cards'])} 張（照代號排、不是排名；沒有價格——三條線用 show 現算）")
+        for row in listing["cards"]:
+            stale = row["stale"]
+            tail = "" if stale["state"] == "fresh" else f"｜⚠ 可能過期（{stale['state']}）：{stale['detail']}"
+            print(f"- {row['ticker']}｜第 {row['revision']} 版（{str(row['created_at'])[:10]}）｜資產負債表日 "
+                  f"{row['balance_sheet_period_end']}｜軌別 {core.TRACKS.get(row['track'], row['track'])}{tail}")
+    for line in listing["ledger_errors"]:
+        print(f"⚠ 帳上有讀不懂的行：{line}", file=sys.stderr)
+    return 0
+
+
+def cmd_three_lines(args: argparse.Namespace) -> int:
+    """三條線（Phase 9B）。只印、不判、不排名、不給尺寸；不是可開的前提。
+
+    - `screen`：候選板的機械快篩——事實＋單一換算尺的反推行。唯讀、零網路。
+    - `check <假設檔>`：乾跑——契約、引文逐字核對、和 Engine C 對帳。不寫檔、**不讀現價**。
+    - `add <假設檔> [--reason]`：先 check；沒有 ERROR、對帳差異都寫了說明，才在帳上追加一版。**不印三條線**。
+    - `show <代號>`：現行那一版＋當下的現價現算。`list`：每家的現行卡與過期了沒（沒有價格）。
+
+    ⚠ `screen` 與 `show` 的內容由現價導出：做深蒐證中不要跑（偵探：寫之前不看價格）。順序是 假設檔 → check → add → 才看。
+    """
+    from . import three_lines as core
+    from .providers import three_lines as provider
+
+    if args.action != "screen":
+        return _three_lines_card(args)
     tickers: list[str] | None = None
     if args.tickers:
         tickers = []

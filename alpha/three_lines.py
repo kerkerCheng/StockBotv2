@@ -1,12 +1,16 @@
-"""三條線賠率卡的計算核（Phase 9B Step 9B.1，2026-12-07）——純函式，零 I/O、不連 DB。
+"""三條線賠率卡的計算核（Phase 9B Step 9B.1–9B.2，2026-12-07）——純函式，零 I/O、不連 DB。
 
 取數在 `alpha/providers/three_lines.py`（Engine C 唯讀、名冊）；這裡只做算術與缺席語意。
 plan：`docs/plans/2026-12-07-001-feat-phase9b-three-lines-card-plan.md`；詞彙：`CONCEPTS.md`「三條線賠率卡」。
 
 ## 這一檔回答什麼
 
-**快篩**（本檔目前的全部；做深卡在 Step 9B.2 接在後面）：對一檔候選印**事實**（現價、距 52 週高點、市值、淨現金占市值、
+**快篩**（Step 9B.1，檔案前半）：對一檔候選印**事實**（現價、距 52 週高點、市值、淨現金占市值、
 EV／明年共識營收、明年共識本益比）與**反推行**——用一把泛用換算尺（本益比區間）把市值翻成「現價要求的淨利／淨利率」。
+
+**做深卡**（Step 9B.2，檔案後半，那一段開頭有假設檔四種寫法的說明）：假設檔的契約（`validate_spec`）→ 三條線與兩面警示旗
+（`compute_card`）→ 文字版（`render_card`）。假設檔只有事實與假設、**沒有任何價格欄位**；現價與共識由取數層在算的當下給。
+三條線每一條都是「約現價幾倍」的區間，並排、不相除。
 
 ## 三條不可退讓的設計判準（plan §0 輸出鐵則；`tests/test_three_lines.py` 各有一條）
 
@@ -28,8 +32,12 @@ EV／明年共識營收、明年共識本益比）與**反推行**——用一�
 from __future__ import annotations
 
 import math
+import re
+import unicodedata
 from datetime import date
 from typing import Any, Iterable, Mapping, Sequence
+
+from alpha.narrative.story_page import Finding
 
 SCREEN_SCHEMA = "three_lines_screen/1"
 
@@ -395,6 +403,8 @@ def _fmt_number(value: float, unit: str | None) -> str:
         return f"{value * 100:.1f}%"
     if unit == UNIT_RATIO:
         return f"{value:.1f}x"
+    if value == 0:
+        return "0"
     for size, suffix in ((1e12, "兆"), (1e8, "億"), (1e4, "萬")):
         if abs(value) >= size:
             return f"{value / size:,.2f}{suffix}"
@@ -454,9 +464,984 @@ def render_screen(table: Mapping[str, Any]) -> str:
     return "\n".join(lines)
 
 
+# ===========================================================================
+# 做深卡（Step 9B.2）：假設檔的契約 → 三條線 → 兩面警示旗
+# ===========================================================================
+#
+# 假設檔由研究 session 填，**只有事實與假設、沒有任何價格欄位**；現價與共識由取數層在算的當下給。
+# 每一格必居其一（不收空白、不收「待查」這類字串）：
+#   事實  {"text": 文件上的原字, "scale": 倍率, "currency", "period_end", "source": {"doc", "quote"}}
+#   沒有  {"none":   {"searched": [{"doc", "where"}], "reason"}}          ← 查過、確定沒有；算術上是 0
+#   缺席  {"absent": {"kind", "searched": [{"doc", "where"}], "reason"}}  ← 查不到；算術上**不是 0**（見 `compute_card`）
+#   假設  {"low", "high", "scale"?, "reason", "based_on"?}
+#
+# 這裡只看形狀與內部一致（純）；「引文在不在原文裡」「和 Engine C 對不對得上」是取數層的兩道機械核對。
+
+SPEC_SCHEMA = "three_lines_spec/1"
+CARD_SCHEMA = "three_lines_card/1"
+UNIT_COUNT = "count"
+
+#: 假設檔的必填區塊：缺任一塊＝拒收（塊內允許誠實缺席）。前三塊就是財報三陷阱。
+SPEC_BLOCKS: tuple[str, ...] = ("cash", "ownership", "orders", "margin_history", "normal", "floor", "ceiling",
+                                "guidance", "supply_clock", "track")
+SPEC_HEADER: tuple[str, ...] = ("schema_version", "ticker", "currency", "balance_sheet_period_end", "period_kind")
+SPEC_OPTIONAL: tuple[str, ...] = ("brief_id", "explain", "note")
+
+#: 軌別（CONCEPTS 四類）：研究 session 宣告並附一句理由，使用者可改判；**不進任何狀態、排序、尺寸**。
+TRACKS: Mapping[str, str] = {"b_track": "B 軌", "a_track": "A 軌", "cycle_timing": "週期時間差", "pass_wait": "Pass・等條件"}
+#: 在手訂單可否取消（封閉字彙）。
+CANCELLABILITY: tuple[str, ...] = ("cancellable", "non_cancellable", "take_or_pay", "prepaid", "mixed", "not_disclosed")
+#: 事實與假設的倍率（封閉；少寫一個 0 就不在裡面）：百分比、個、千、萬、百萬、億、十億。
+SCALES: tuple[float, ...] = (0.01, 1.0, 1e3, 1e4, 1e6, 1e8, 1e9)
+#: 欄名裡帶這些字的一律當成價格欄位拒收——假設檔沒有價格，做深蒐證才不必看價格。
+_PRICE_KEY_HINTS: tuple[str, ...] = ("price", "market_cap", "marketcap", "mktcap", "target", "valuation", "per_share", "worth")
+
+CARD_THIS_IS_NOT: tuple[str, ...] = (
+    "不是目標價：三條線只講「約現價的幾倍」與營業量（營收、淨利、淨利率），沒有每股價位、沒有「值多少」的金額",
+    "三條線並排、不相除：沒有單一的賠率數字、沒有綜合分數",
+    "不是可開的前提、不排名、不給尺寸：買不買、買多少由你判斷",
+    "事實附逐字出處、假設是研究 session 填的（附理由）；全部加減乘除由程式做，改假設就是新的一版",
+)
+
+CARD_LABELS: Mapping[str, str] = {
+    "own_net_cash": "自有淨現金", "cash_credit": "計入三條線的現金", "diluted_shares": "稀釋後股數（普通股）",
+    "listed_units": "稀釋後的掛牌單位數", "diluted_market_cap": "稀釋後市值", "paid_base": "出價（稀釋後市值 − 計入的現金）",
+    "floor": "安全墊（約現價幾倍）", "asked_net_income": "現價要求的淨利",
+    "asked_revenue_normal_margin": "現價要求的營收（常態淨利率）",
+    "asked_revenue_consensus_margin": "現價要求的營收（共識淨利率）",
+    "consensus_net_margin": "明年共識淨利率", "versus": "現價要求的營收是它的幾倍", "ceiling": "做滿天花板（約現價幾倍）",
+}
+
+_NUMBER = re.compile(r"^\(?[-−]?\d[\d,]*(?:\.\d+)?\)?$")
+
+
+def parse_number(text: Any) -> float:
+    """文件上的數字原字 → 數。認得千分位與括號負數；其餘（單位、幣別符號、文字）一律拒絕——單位寫在 `scale`，不猜。"""
+    raw = unicodedata.normalize("NFKC", text).strip() if isinstance(text, str) else ""  # 日文、中文財報的全形數字照收
+    if not _NUMBER.match(raw):
+        raise ThreeLinesInputError(f"text 必須是文件上的數字原字（例：\"1,552,929\"、\"(12.3)\"），收到 {text!r}")
+    negative = (raw.startswith("(") and raw.endswith(")")) or raw.lstrip("(").startswith(("-", "−"))
+    return (-1.0 if negative else 1.0) * float(raw.strip("()").lstrip("-−").replace(",", ""))
+
+
+def _spaced(text: str) -> str:
+    """比對數字用：全半形（NFKC）＋空白收成一格。**不拿掉空白**——表格裡相鄰的兩個數會黏成一個。"""
+    return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", text)).strip()
+
+
+def _whole_number(needle: str) -> str:
+    """一個數的 regex，連同它前後的邊界：前面不接數字或小數點／千分位，後面不接數字、也不接「點或逗號＋數字」。"""
+    return r"(?<![\d.,])" + re.escape(needle) + r"(?![\d]|[.,]\d)"
+
+
+def number_in_quote(text: str, quote: str) -> bool:
+    """`text` 是不是以**完整的一個數**出現在引文裡（"17.5" 不算出現在 "117.5" 或 "17.52" 裡）。"""
+    needle = _spaced(text)
+    return bool(needle) and re.search(_whole_number(needle), _spaced(quote)) is not None
+
+
+#: 帶數字的那一段引文，數字以外至少要有這麼多個字母（或漢字）——只抄一格數字，指不出它是哪一列。
+QUOTE_CONTEXT_MIN = 4
+_ELLIPSIS = re.compile(r"…|\.\.\.|⋯")
+
+
+def _plain(text: str) -> str:
+    """全半形（NFKC）＋彎引號拉直——和 `story_page.normalize_for_match` 同一套，但**留著空白**（數字的邊界靠它）。"""
+    plain = unicodedata.normalize("NFKC", text)
+    return plain.replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"')
+
+
+def _flexible(text: str) -> str:
+    """一段文字 → 逐字相符、字與字之間空白可有可無的 regex（原文斷行、表格對齊的空白不算差異）。"""
+    return r"\s*".join(re.escape(ch) for ch in text if not ch.isspace())
+
+
+def number_in_document(text: str, quote: str, document: str) -> bool:
+    """`text` 是不是以完整的一個數、**連同引文裡它所在的那一段**逐字出現在出處全文裡。
+
+    只查「引文在不在全文裡」不夠：引文把 "1,552,929" 抄短成 "1,552" 時，拿掉空白的全文照樣含有它，而這正是差一千倍的那種錯。
+    這裡把數字前後的邊界一起比，所以抄短、抄長、少一位都對不上；數字還要和它的列名在同一段（刪節號「…」不得把兩者隔開），
+    否則列名在第一頁、數字在第九頁也會過。
+    """
+    needle = _spaced(text)
+    if not needle:
+        return False
+    body, whole = _plain(document), _whole_number(needle)
+    for segment in _ELLIPSIS.split(_plain(quote)):
+        for found in re.finditer(whole, segment):
+            before, after = segment[:found.start()], segment[found.end():]
+            if sum(ch.isalpha() for ch in before + after) < QUOTE_CONTEXT_MIN:
+                continue
+            pattern = ((_flexible(before) + r"\s*") if before.strip() else "") + whole + (
+                (r"\s*" + _flexible(after)) if after.strip() else "")
+            if re.search(pattern, body):
+                return True
+    return False
+
+
+class _SpecReader:
+    """假設檔 → 正規化的模型＋檢查結果（`Finding`：E 開頭拒收、W 開頭照印）。任何形狀都不 raise——全部變成一條 finding。"""
+
+    def __init__(self, spec: Any, min_margin_years: int) -> None:
+        self.findings: list[Finding] = []
+        self.inputs: list[dict[str, Any]] = []
+        self.min_years = int(min_margin_years)
+        self.spec: Mapping[str, Any] = spec if isinstance(spec, Mapping) else {}
+        self.currency: str | None = None
+        self.bs_end: str | None = None
+        if not isinstance(spec, Mapping):
+            self.error("E-SHAPE", "假設檔必須是一個 JSON object")
+
+    # ---- 小工具 ----
+    def error(self, code: str, message: str) -> None:
+        self.findings.append(Finding(code, message))
+
+    def keys(self, node: Mapping[str, Any], allowed: Sequence[str], path: str) -> None:
+        for key in node:
+            if key in allowed:
+                continue
+            where = f"{path}.{key}" if path else str(key)
+            if any(hint in str(key).lower() for hint in _PRICE_KEY_HINTS):
+                self.error("E-PRICE", f"{where}：假設檔不得有價格、市值欄位——現價由程式在算的當下取")
+            else:
+                self.error("E-SHAPE", f"{where}：不認得的欄位")
+
+    def sentence(self, node: Any, key: str, path: str) -> str | None:
+        value = node.get(key) if isinstance(node, Mapping) else None
+        if not isinstance(value, str) or not value.strip():
+            self.error("E-SHAPE", f"{path}.{key}：必填的一句話")
+            return None
+        return value.strip()
+
+    def day(self, value: Any, path: str) -> str | None:
+        try:
+            if not isinstance(value, str):
+                raise ValueError
+            return date.fromisoformat(value).isoformat()
+        except ValueError:
+            self.error("E-SHAPE", f"{path}：要寫成 YYYY-MM-DD，收到 {value!r}")
+            return None
+
+    def source(self, node: Any, path: str) -> dict[str, str] | None:
+        if not isinstance(node, Mapping) or not all(isinstance(node.get(k), str) and node[k].strip() for k in ("doc", "quote")):
+            self.error("E-FACT", f"{path}.source：要有 doc（library/raw/ 節錄檔的相對路徑）與 quote（逐字引文）")
+            return None
+        self.keys(node, ("doc", "quote"), f"{path}.source")
+        return {"doc": node["doc"].strip(), "quote": node["quote"]}
+
+    def searched(self, body: Any, path: str) -> list[dict[str, str]]:
+        rows = body.get("searched") if isinstance(body, Mapping) else None
+        ok = isinstance(rows, list) and rows and all(
+            isinstance(row, Mapping) and all(isinstance(row.get(k), str) and row[k].strip() for k in ("doc", "where"))
+            for row in rows)
+        if not ok:
+            self.error("E-ABSENT", f"{path}：要寫 searched——查過哪份文件（doc）的哪一節（where）；沒查過不算「沒有」也不算「缺席」")
+            return []
+        return [{"doc": row["doc"].strip(), "where": row["where"].strip()} for row in rows]
+
+    def declared(self, node: Any, path: str, forms: Sequence[str], kind: str) -> dict[str, Any] | None:
+        """`none`（查過、沒有）或 `absent`（查不到）的宣告；兩種都不是就回 None。"""
+        from alpha.absence import ABSENCE_KINDS
+
+        if not isinstance(node, Mapping) or not ({"none", "absent"} & set(node)):
+            return None
+        form = "absent" if "absent" in node else "none"
+        self.keys(node, (form,), path)
+        body = node[form]
+        if not isinstance(body, Mapping):
+            self.error("E-ABSENT", f"{path}.{form}：要是 object（searched、reason）")
+            body = {}
+        self.keys(body, ("kind", "searched", "reason") if form == "absent" else ("searched", "reason"), f"{path}.{form}")
+        entry: dict[str, Any] = {"path": path, "kind": kind, "form": form, "value": 0.0 if form == "none" else None,
+                                 "searched": self.searched(body, f"{path}.{form}"),
+                                 "reason": self.sentence(body, "reason", f"{path}.{form}")}
+        if form == "absent":
+            entry["absence_kind"] = body.get("kind")
+            if body.get("kind") not in ABSENCE_KINDS:
+                self.error("E-ABSENT", f"{path}.absent.kind：{body.get('kind')!r} 不在缺席的封閉字彙裡（{sorted(ABSENCE_KINDS)}）")
+        if form not in forms:
+            self.error("E-SHAPE", f"{path}：這一格不能宣告 {form}")
+        self.inputs.append(entry)
+        return entry
+
+    def invalid(self, path: str, kind: str, message: str) -> dict[str, Any]:
+        self.error("E-SHAPE", f"{path}：{message}")
+        entry = {"path": path, "kind": kind, "form": "invalid", "value": None}
+        self.inputs.append(entry)
+        return entry
+
+    def fact(self, node: Any, path: str, *, kind: str, forms: Sequence[str] = ("fact", "none", "absent"),
+             period_end: str | None = None, domain: str = "non_negative") -> dict[str, Any]:
+        """一格事實（或它的 none／absent 宣告）。`kind`：money（金額）｜count（股數）｜fraction（比例）。"""
+        entry = self.declared(node, path, forms, kind)
+        if entry is not None:
+            return entry
+        if not isinstance(node, Mapping):
+            return self.invalid(path, kind, "要嘛是事實（text＋scale＋source），要嘛宣告 none 或 absent（帶 searched）——不收空白或「待查」這類字串")
+        self.keys(node, ("text", "scale", "currency", "period_end", "source", "fiscal_label", "note"), path)
+        entry = {"path": path, "kind": kind, "form": "fact", "value": None, "text": node.get("text"),
+                 "scale": node.get("scale"), "currency": node.get("currency"), "period_end": None,
+                 "source": self.source(node.get("source"), path)}
+        self.inputs.append(entry)
+        scale = _num(node.get("scale"))
+        if scale is None or scale not in SCALES:
+            self.error("E-FACT", f"{path}.scale：{node.get('scale')!r} 不在允許的倍率裡（{', '.join(f'{s:g}' for s in SCALES)}）")
+            scale = None
+        try:
+            number = parse_number(node.get("text"))
+        except ThreeLinesInputError as exc:
+            self.error("E-FACT", f"{path}.text：{exc}")
+            number = None
+        if number is not None and scale is not None:
+            entry["value"] = number * scale
+        if node.get("period_end") is not None or kind == "money":
+            entry["period_end"] = self.day(node.get("period_end"), f"{path}.period_end")
+        if kind == "money":
+            if self.currency and node.get("currency") != self.currency:
+                self.error("E-CURRENCY", f"{path}.currency：{node.get('currency')!r} 和這張卡的幣別 {self.currency} 不一樣——一張卡一個幣別，不換算")
+            if period_end and entry["period_end"] and entry["period_end"] != period_end:
+                self.error("E-PERIOD", f"{path}.period_end：{entry['period_end']} 和同一塊的期末日 {period_end} 不一樣——不同期的數不相加減")
+        elif node.get("currency") is not None:
+            self.error("E-FACT", f"{path}.currency：{kind} 不是金額，不該有幣別")
+        value = entry["value"]
+        if value is not None:
+            if kind == "fraction" and not 0 <= value <= 1:
+                self.error("E-FACT", f"{path}：比例要在 0 到 1 之間（百分比的 scale 寫 0.01），算出來是 {value:g}")
+            elif domain == "positive" and value <= 0:
+                self.error("E-FACT", f"{path}：要是正數，算出來是 {value:g}")
+            elif domain == "non_negative" and value < 0:
+                self.error("E-FACT", f"{path}：不該是負數，算出來是 {value:g}")
+        return entry
+
+    def assumption(self, node: Any, path: str, *, positive: bool = True, at_most_one: bool = False) -> tuple[float, float] | None:
+        """一格假設：`{low, high, scale?, reason, based_on?}`，low ≤ high。回（下限, 上限）；形狀不對回 None。"""
+        if not isinstance(node, Mapping):
+            self.error("E-RANGE", f"{path}：假設要寫成 {{low, high, reason}}")
+            return None
+        self.keys(node, ("low", "high", "scale", "reason", "based_on"), path)
+        low, high, scale = _num(node.get("low")), _num(node.get("high")), node.get("scale", 1.0)
+        reason = self.sentence(node, "reason", path)
+        if _num(scale) is None or _num(scale) not in SCALES:
+            self.error("E-RANGE", f"{path}.scale：{scale!r} 不在允許的倍率裡")
+            return None
+        if low is None or high is None or low > high:
+            self.error("E-RANGE", f"{path}：要有 low ≤ high 兩個數，收到 low={node.get('low')!r}、high={node.get('high')!r}")
+            return None
+        low, high = low * float(scale), high * float(scale)
+        if low < 0 or (positive and low <= 0):
+            self.error("E-RANGE", f"{path}：下限要{'大於 0' if positive else '不小於 0'}，收到 {low:g}")
+            return None
+        if at_most_one and high > 1:
+            self.error("E-RANGE", f"{path}：淨利率寫成小數（0.18＝18%），上限不得超過 1，收到 {high:g}")
+            return None
+        based_on = node.get("based_on")
+        if based_on is not None and not (isinstance(based_on, list) and all(isinstance(b, str) for b in based_on)):
+            self.error("E-RANGE", f"{path}.based_on：要是字串清單（指向用到的事實）")
+        self.inputs.append({"path": path, "kind": "assumption", "form": "assumption", "low": low, "high": high,
+                            "reason": reason, "based_on": based_on if isinstance(based_on, list) else []})
+        return low, high
+
+    def block(self, name: str, allowed: Sequence[str]) -> Mapping[str, Any]:
+        node = self.spec.get(name)
+        if not isinstance(node, Mapping):
+            self.error("E-SHAPE", f"{name}：要是 object")
+            return {}
+        self.keys(node, allowed, name)
+        return node
+
+    def reason_of(self, path: str) -> str | None:
+        return next((entry.get("reason") for entry in self.inputs if entry["path"] == path), None)
+
+    # ---- 逐塊 ----
+    def read(self) -> dict[str, Any] | None:
+        """讀完整份假設檔。缺區塊就停在那裡回 None（模型不成形，逐格再報只是噪音）；其餘問題全部收進 `findings`。"""
+        from alpha.three_questions import PERIOD_KINDS
+
+        spec = self.spec
+        self.keys(spec, SPEC_HEADER + SPEC_OPTIONAL + SPEC_BLOCKS, "")
+        missing = [name for name in SPEC_BLOCKS if name not in spec]
+        for name in missing:
+            self.error("E-SHAPE", f"缺 {name} 這一塊——必填區塊缺一不可（塊內可以誠實宣告 none 或 absent）")
+        if spec.get("schema_version") != SPEC_SCHEMA:
+            self.error("E-SHAPE", f"schema_version 要是 {SPEC_SCHEMA!r}，收到 {spec.get('schema_version')!r}")
+        ticker = self.sentence(spec, "ticker", "spec")
+        currency = spec.get("currency")
+        if isinstance(currency, str) and re.fullmatch(r"[A-Z]{3}", currency):
+            self.currency = currency
+        else:
+            self.error("E-CURRENCY", f"currency 要是三個大寫字母的幣別代碼，收到 {currency!r}")
+        self.bs_end = self.day(spec.get("balance_sheet_period_end"), "balance_sheet_period_end")
+        if spec.get("period_kind") not in PERIOD_KINDS:
+            self.error("E-SHAPE", f"period_kind 要是 {sorted(PERIOD_KINDS)} 之一，收到 {spec.get('period_kind')!r}")
+        explain = spec.get("explain", {})
+        if not (isinstance(explain, Mapping) and all(isinstance(v, str) and v.strip() for v in explain.values())):
+            self.error("E-SHAPE", "explain 要是「警告代號 → 一句說明」的 object")
+            explain = {}
+        if spec.get("brief_id") is not None and not isinstance(spec.get("brief_id"), str):
+            self.error("E-SHAPE", "brief_id 要是字串（寫的時候對著哪一版敘事——只當紀錄，不是綁定鍵）")
+        if missing:
+            return None
+
+        cash_node = self.block("cash", ("unrestricted_cash", "short_term_investments", "restricted_cash",
+                                        "customer_deposits", "interest_bearing_debt"))
+        cash = {name: self.fact(cash_node.get(name), f"cash.{name}", kind="money", period_end=self.bs_end,
+                                forms=("fact", "absent") if name == "unrestricted_cash" else ("fact", "none", "absent"))
+                for name in ("unrestricted_cash", "short_term_investments", "restricted_cash", "customer_deposits",
+                             "interest_bearing_debt")}
+
+        own_node = self.block("ownership", ("basic_shares", "dilutive_shares", "attributable_share", "redemption_terms"))
+        ownership = {
+            "basic_shares": self.fact(own_node.get("basic_shares"), "ownership.basic_shares", kind="count",
+                                      forms=("fact", "absent"), domain="positive"),
+            "dilutive_shares": self.fact(own_node.get("dilutive_shares"), "ownership.dilutive_shares", kind="count"),
+            "attributable_share": self.fact(own_node.get("attributable_share"), "ownership.attributable_share",
+                                            kind="fraction", domain="positive"),
+            "redemption_terms": self.quoted(own_node.get("redemption_terms"), "ownership.redemption_terms"),
+        }
+
+        orders_node = self.block("orders", ("top_customer_share", "top3_customer_share", "backlog", "cancellability"))
+        orders = {
+            "top_customer_share": self.fact(orders_node.get("top_customer_share"), "orders.top_customer_share", kind="fraction"),
+            "top3_customer_share": self.fact(orders_node.get("top3_customer_share"), "orders.top3_customer_share", kind="fraction"),
+            "backlog": self.fact(orders_node.get("backlog"), "orders.backlog", kind="money"),
+            "cancellability": self.cancellability(orders_node.get("cancellability")),
+        }
+
+        history_node = self.block("margin_history", ("years", "short_reason"))
+        years = self.margin_years(history_node)
+
+        normal_node = self.block("normal", ("multiple", "net_margin"))
+        normal = {"multiple": self.assumption(normal_node.get("multiple"), "normal.multiple"),
+                  "net_margin": self.assumption(normal_node.get("net_margin"), "normal.net_margin", at_most_one=True),
+                  "multiple_reason": self.reason_of("normal.multiple"),
+                  "net_margin_reason": self.reason_of("normal.net_margin")}
+
+        floor_node = self.block("floor", ("scenario", "revenue", "net_margin", "multiple"))
+        floor = {"scenario": self.sentence(floor_node, "scenario", "floor"),
+                 "revenue": self.assumption(floor_node.get("revenue"), "floor.revenue", positive=False),
+                 "net_margin": self.assumption(floor_node.get("net_margin"), "floor.net_margin", positive=False, at_most_one=True),
+                 "multiple": self.capped_multiple(floor_node.get("multiple"), "floor.multiple", normal["multiple"], cap="low")}
+
+        ceiling = self.ceiling(spec.get("ceiling"), normal["multiple"])
+        guidance = self.fact(spec.get("guidance"), "guidance", kind="money", domain="positive")
+        if guidance["form"] == "fact":
+            guidance["fiscal_label"] = self.sentence(spec.get("guidance"), "fiscal_label", "guidance")
+        clock = self.supply_clock()
+
+        track_node = self.block("track", ("value", "reason"))
+        if track_node.get("value") not in TRACKS:
+            self.error("E-SHAPE", f"track.value 要是 {sorted(TRACKS)} 之一，收到 {track_node.get('value')!r}")
+        track = {"value": track_node.get("value"), "reason": self.sentence(track_node, "reason", "track")}
+
+        return {"ticker": ticker, "currency": self.currency, "balance_sheet_period_end": self.bs_end,
+                "period_kind": spec.get("period_kind"), "brief_id": spec.get("brief_id"), "explain": dict(explain),
+                "cash": cash, "ownership": ownership, "orders": orders, "margin_years": years, "normal": normal,
+                "floor": floor, "ceiling": ceiling, "guidance": guidance, "supply_clock": clock, "track": track}
+
+    def quoted(self, node: Any, path: str) -> dict[str, Any]:
+        """只有引文、沒有數字的事實（贖回條款）：`{summary, source}`，或宣告 none／absent。"""
+        entry = self.declared(node, path, ("fact", "none", "absent"), "text")
+        if entry is not None:
+            return entry
+        if not isinstance(node, Mapping):
+            return self.invalid(path, "text", "要嘛寫 summary＋source，要嘛宣告 none 或 absent（帶 searched）")
+        self.keys(node, ("summary", "source"), path)
+        entry = {"path": path, "kind": "text", "form": "fact", "value": None,
+                 "summary": self.sentence(node, "summary", path), "source": self.source(node.get("source"), path)}
+        self.inputs.append(entry)
+        return entry
+
+    def cancellability(self, node: Any) -> dict[str, Any]:
+        path = "orders.cancellability"
+        entry = self.declared(node, path, ("fact", "absent"), "vocabulary")
+        if entry is not None:
+            return entry
+        if not isinstance(node, Mapping):
+            return self.invalid(path, "vocabulary", "要寫 value（封閉字彙）＋source，或宣告 absent（帶 searched）")
+        self.keys(node, ("value", "source", "searched"), path)
+        value = node.get("value")
+        if value not in CANCELLABILITY:
+            self.error("E-SHAPE", f"{path}.value 要是 {list(CANCELLABILITY)} 之一，收到 {value!r}")
+        entry = {"path": path, "kind": "vocabulary", "form": "fact", "value": None, "choice": value}
+        if value == "not_disclosed":  # 「公司沒揭露」也要說查過哪裡——它不是預設值
+            entry["searched"] = self.searched(node, path)
+        else:
+            entry["source"] = self.source(node.get("source"), path)
+        self.inputs.append(entry)
+        return entry
+
+    def margin_years(self, node: Mapping[str, Any]) -> list[dict[str, Any]]:
+        rows = node.get("years") if node else None
+        if node and not isinstance(rows, list):
+            self.error("E-SHAPE", "margin_history.years：要是逐年的清單")
+        out: list[dict[str, Any]] = []
+        for index, row in enumerate(rows if isinstance(rows, list) else []):
+            path = f"margin_history.years[{index}]"
+            if not isinstance(row, Mapping):
+                self.error("E-SHAPE", f"{path}：要是 object")
+                continue
+            self.keys(row, ("fiscal_label", "period_end", "revenue", "net_income"), path)
+            end = self.day(row.get("period_end"), f"{path}.period_end")
+            out.append({"fiscal_label": self.sentence(row, "fiscal_label", path), "period_end": end,
+                        "revenue": self.fact(row.get("revenue"), f"{path}.revenue", kind="money", forms=("fact",),
+                                             period_end=end, domain="positive"),
+                        "net_income": self.fact(row.get("net_income"), f"{path}.net_income", kind="money", forms=("fact",),
+                                                period_end=end, domain="any")})
+        ends = [row["period_end"] for row in out if row["period_end"]]
+        if ends != sorted(set(ends)):
+            self.error("E-SHAPE", "margin_history.years：要照期末日由舊到新、不重複")
+        if node and len(out) < self.min_years:
+            reason = self.declared(node.get("short_reason"), "margin_history.short_reason", ("absent",), "text")
+            if reason is None:
+                self.error("E-ABSENT", f"margin_history：只有 {len(out)} 年、不到 {self.min_years} 年——要在 short_reason 宣告 absent"
+                                       "（查過哪裡、為什麼沒有更早的年度）")
+        return out
+
+    def capped_multiple(self, node: Any, path: str, normal: tuple[float, float] | None, *, cap: str) -> tuple[float, float] | None:
+        """情境自帶的倍數：**只能往保守調**。安全墊的上限不得高於常態區間下緣；天花板的上限不得高於常態區間上緣。"""
+        if node is None:
+            return None
+        own = self.assumption(node, path)
+        if own is not None and normal is not None:
+            limit = normal[0] if cap == "low" else normal[1]
+            if own[1] > limit:
+                self.error("E-MULTIPLE", f"{path}：上限 {own[1]:g} 倍高過常態區間的{'下緣' if cap == 'low' else '上緣'} {limit:g} 倍——"
+                                         "倍數只能往保守調，不准假設倍數擴張")
+        return own
+
+    def ceiling(self, node: Any, normal: tuple[float, float] | None) -> list[dict[str, Any]]:
+        if "ceiling" in self.spec and not (isinstance(node, list) and node):
+            self.error("E-SHAPE", "ceiling：要是一個以上的做滿情境")
+        out: list[dict[str, Any]] = []
+        for index, row in enumerate(node if isinstance(node, list) else []):
+            path = f"ceiling[{index}]"
+            if not isinstance(row, Mapping):
+                self.error("E-SHAPE", f"{path}：要是 object")
+                continue
+            self.keys(row, ("name", "requires", "by", "revenue", "net_margin", "multiple"), path)
+            out.append({"name": self.sentence(row, "name", path), "requires": self.sentence(row, "requires", path),
+                        "by": self.sentence(row, "by", path),
+                        "revenue": self.assumption(row.get("revenue"), f"{path}.revenue"),
+                        "net_margin": self.assumption(row.get("net_margin"), f"{path}.net_margin", at_most_one=True),
+                        "multiple": self.capped_multiple(row.get("multiple"), f"{path}.multiple", normal, cap="high")})
+        names = [row["name"] for row in out if row["name"]]
+        if len(names) != len(set(names)):
+            self.error("E-SHAPE", "ceiling：情境的 name 不得重複")
+        return out
+
+    def clock_item(self, node: Any, path: str, who_key: str) -> dict[str, Any]:
+        if not isinstance(node, Mapping):
+            return self.invalid(path, "date", "要是 object（日期、原文怎麼寫、出處、watch_id）")
+        self.keys(node, (who_key, "date", "as_written", "source", "watch_id"), path)
+        entry = {"path": path, "kind": "date", "form": "fact", "value": None, who_key: self.sentence(node, who_key, path),
+                 "date": self.day(node.get("date"), f"{path}.date"), "as_written": self.sentence(node, "as_written", path),
+                 "source": self.source(node.get("source"), path), "watch_id": node.get("watch_id")}
+        if not isinstance(node.get("watch_id"), str) or not node["watch_id"].strip():
+            self.error("E-WATCH", f"{path}.watch_id：日期寫下的那一刻就要登記等待——先登記 watch，再把編號填進來")
+        self.inputs.append(entry)
+        return entry
+
+    def supply_clock(self) -> dict[str, Any]:
+        block = self.block("supply_clock", ("rivals", "own_qualification"))
+        rivals_node = block.get("rivals")
+        declared = self.declared(rivals_node, "supply_clock.rivals", ("fact", "none", "absent"), "date")
+        rivals: list[dict[str, Any]] = []
+        if declared is None:
+            if not (isinstance(rivals_node, list) and rivals_node):
+                self.error("E-SHAPE", "supply_clock.rivals：要是對手新產能的清單，或宣告 none／absent（帶 searched）")
+            for index, row in enumerate(rivals_node if isinstance(rivals_node, list) else []):
+                rivals.append(self.clock_item(row, f"supply_clock.rivals[{index}]", "who"))
+        own_node = block.get("own_qualification")
+        own = self.declared(own_node, "supply_clock.own_qualification", ("fact", "none", "absent"), "date")
+        if own is None:
+            own = self.clock_item(own_node, "supply_clock.own_qualification", "what")
+        return {"rivals": rivals, "rivals_declared": declared, "own_qualification": own}
+
+
+def validate_spec(spec: Any, *, min_margin_years: int = 5) -> list[Finding]:
+    """假設檔的形狀與內部一致（純）。回 `Finding` 清單：E 開頭＝拒收，W 開頭＝照印。"""
+    reader = _SpecReader(spec, min_margin_years)
+    reader.read()
+    return reader.findings
+
+
+def spec_inputs(spec: Any, *, min_margin_years: int = 5) -> list[dict[str, Any]]:
+    """假設檔裡的每一格（事實／假設／none／absent），照閱讀順序——取數層拿它逐格核引文，卡片拿它印「哪些是事實、哪些是假設」。"""
+    reader = _SpecReader(spec, min_margin_years)
+    reader.read()
+    return reader.inputs
+
+
+def _known(entry: Mapping[str, Any]) -> float | None:
+    """算術上用的值：事實用它的值、`none` 是 0、缺席（或形狀不對）是 None——**缺席不是 0**。"""
+    return entry.get("value") if entry.get("form") in ("fact", "none") else None
+
+
+def _span(low: float, high: float, *, unit: str, key: str, currency: str | None = None, basis: str | None = None,
+          as_of: Any = None, detail: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    one = cell(key, value=_range(low, high), unit=unit, currency=currency, basis=basis, as_of=as_of, detail=detail)
+    one["label"] = CARD_LABELS.get(key, key)
+    return one
+
+
+def _gone(key: str, absence_kind: str, reason: str, detail: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    one = cell(key, absence_kind=absence_kind, reason=reason, detail=detail)
+    one["label"] = CARD_LABELS.get(key, key)
+    return one
+
+
+def _peak_margin(years: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """週期高峰利潤：逐年淨利率、最新一年、之前各年的中位數、倍數與差幾個百分點。**門檻未定，只印數字**（`status: pending`）。"""
+    series = [{"fiscal_label": row["fiscal_label"], "period_end": row["period_end"],
+               "net_margin": row["net_income"]["value"] / row["revenue"]["value"]} for row in years]
+    out: dict[str, Any] = {"status": "pending", "series": series, "rule": "最新一年的淨利率，對「卡上列出的其餘年度」的中位數（不含最新一年）"}
+    if len(series) < 2:
+        return {**out, "absence_kind": "insufficient_evidence", "reason": f"只有 {len(series)} 年，比不出高低"}
+    latest, base = series[-1], sorted(row["net_margin"] for row in series[:-1])
+    middle = len(base) // 2
+    median = base[middle] if len(base) % 2 else (base[middle - 1] + base[middle]) / 2
+    out.update(latest=latest, baseline_median=median, baseline_years=len(base),
+               diff_pp=(latest["net_margin"] - median) * 100)
+    if median > 0:
+        out["multiple_of_baseline"] = latest["net_margin"] / median
+    else:
+        out.update(multiple_of_baseline=None, multiple_reason="基期虧損（中位數 ≤ 0），倍數沒有定義")
+    return out
+
+
+def _supply_clock(clock: Mapping[str, Any]) -> dict[str, Any]:
+    """供給時鐘撞車：最早的對手落地日 ≤ 本檔驗證日。**任一邊缺席＝這面旗缺席，不是沒亮。**"""
+    rule = "最早的對手新產能落地日 ≤ 本檔的驗證日"
+    declared, own, rivals = clock.get("rivals_declared"), clock.get("own_qualification") or {}, clock.get("rivals") or []
+    if declared is not None and declared["form"] == "absent":
+        return {"raised": None, "rule": rule, "absence_kind": declared.get("absence_kind"),
+                "reason": f"對手新產能查不到：{declared.get('reason')}"}
+    if own.get("form") == "absent":
+        return {"raised": None, "rule": rule, "absence_kind": own.get("absence_kind"),
+                "reason": f"本檔的驗證日查不到：{own.get('reason')}"}
+    if own.get("form") == "none":
+        return {"raised": None, "rule": rule, "absence_kind": "method_not_applicable",
+                "reason": f"本檔沒有待驗證的日子（{own.get('reason')}）——沒有東西可以比"}
+    if declared is not None:  # none：查過、沒有對手新產能
+        return {"raised": False, "rule": rule, "reason": f"查過、沒有同層對手的新產能：{declared.get('reason')}",
+                "own_qualification": {k: own.get(k) for k in ("what", "date", "as_written", "watch_id")}}
+    dated = [row for row in rivals if row.get("date")]
+    if not dated or not own.get("date"):
+        return {"raised": None, "rule": rule, "absence_kind": "upstream_unavailable", "reason": "日期的形狀不對，比不了"}
+    first = min(dated, key=lambda row: row["date"])
+    return {"raised": first["date"] <= own["date"], "rule": rule,
+            "earliest_rival": {k: first.get(k) for k in ("who", "date", "as_written", "watch_id")},
+            "own_qualification": {k: own.get(k) for k in ("what", "date", "as_written", "watch_id")},
+            "rivals": len(dated)}
+
+
+def compute_card(spec: Any, market: Mapping[str, Any], *, min_margin_years: int = 5) -> dict[str, Any]:
+    """假設檔＋當下的現價與共識 → 三條線、兩面警示旗、口徑與財報三陷阱。**全部區間對區間；程式不取中點。**
+
+    算式（口徑也印在卡上）：
+    - 自有淨現金＝（不受限現金＋短期投資 − 客戶預收款 − 有息負債）× 歸屬比例；受限現金不算。
+    - 稀釋後市值＝現價 × （基本股數＋稀釋股數）÷ 一個掛牌單位代表的普通股數；計入的現金＝max(自有淨現金, 0)；出價＝稀釋後市值 − 計入的現金。
+      （財報與假設檔的股數是**普通股**，現價是**掛牌單位**的——掛的是存託憑證時兩者差一個比率。比率由取數層從名冊帶進來
+      （`market["listed_unit"]`）；沒有它三條線一律不算，不當成 1。共識 EPS 也是每個掛牌單位的，所以共識淨利率用掛牌單位數乘。）
+    - 安全墊＝（低谷營收 × 低谷淨利率 × 低谷倍數 ＋ 計入的現金）÷ 稀釋後市值。
+    - 現價已結帳＝出價 ÷ 常態倍數 → 要求的淨利；用「常態淨利率」「共識淨利率」各換成要求的營收，再對共識營收、指引、做滿營收算比例。
+    - 做滿天花板＝每個情境（做滿營收 × 淨利率 × 常態倍數 ＋ 計入的現金）÷ 稀釋後市值。
+
+    **缺席怎麼算（不補 0、也不讓缺席幫卡片加分）：** 減項（客戶預收款、有息負債）或現金本身查不到 → 自有淨現金算不出來，
+    三條線一律不計現金；加項（短期投資）查不到 → 不加；稀釋與歸屬比例查不到 → 照基本股數／全數歸屬算，並在卡頭寫明偏樂觀。
+    """
+    reader = _SpecReader(spec, min_margin_years)
+    model = reader.read()
+    errors = [finding for finding in reader.findings if finding.is_error]
+    if errors:
+        raise ThreeLinesInputError("假設檔不符合契約，不算：" + "；".join(finding.line() for finding in errors[:5]))
+
+    currency = model["currency"]
+    cash, own, normal = model["cash"], model["ownership"], model["normal"]
+    multiple, margin = normal["multiple"], normal["net_margin"]
+    caveats: list[str] = []
+    price = _sane(market.get("price"), "現價", domain="positive")
+    revenue = _sane(market.get("revenue_next"), "明年共識營收", domain="any")
+    eps = _sane(market.get("eps_next"), "明年共識 EPS", domain="any")
+
+    # --- 口徑：自有淨現金 ---
+    unknown = [label for name, label in (("unrestricted_cash", "不受限現金"), ("customer_deposits", "客戶預收款"),
+                                         ("interest_bearing_debt", "有息負債")) if _known(cash[name]) is None]
+    attribution = own["attributable_share"]
+    share = attribution["value"] if attribution["form"] == "fact" else 1.0
+    if attribution["form"] == "absent":
+        caveats.append("歸屬比例查不到：自有淨現金當成全數歸母公司（偏樂觀）")
+    components = {name: _known(entry) for name, entry in cash.items()}
+    if unknown:
+        net_cash = None
+        credit = 0.0
+        caveats.append(f"{'、'.join(unknown)}查不到，自有淨現金算不出來：三條線都不計現金（保守）")
+        net_cash_cell = _gone("own_net_cash", "upstream_unavailable", f"{'、'.join(unknown)}查不到",
+                              {"components": components, "attributable_share": share})
+    else:
+        investments = _known(cash["short_term_investments"])
+        if investments is None:
+            caveats.append("短期投資查不到：不計入自有淨現金（保守）")
+        net_cash = (components["unrestricted_cash"] + (investments or 0.0) - components["customer_deposits"]
+                    - components["interest_bearing_debt"]) * share
+        credit = max(net_cash, 0.0)
+        if net_cash < 0:
+            caveats.append("自有淨現金是負的（淨負債）：三條線照定案的口徑不把淨負債加進出價，也不從安全墊與天花板扣——對有負債的公司偏樂觀")
+        net_cash_cell = cell("own_net_cash", value=net_cash, unit=UNIT_MONEY, currency=currency,
+                             as_of=model["balance_sheet_period_end"],
+                             basis="（不受限現金 ＋ 短期投資 − 客戶預收款 − 有息負債）× 歸屬比例；受限現金不算",
+                             detail={"components": components, "attributable_share": share})
+        net_cash_cell["label"] = CARD_LABELS["own_net_cash"]
+    credit_cell = cell("cash_credit", value=credit, unit=UNIT_MONEY, currency=currency,
+                       basis="max(自有淨現金, 0)；自有淨現金算不出來時是 0（不計現金）")
+    credit_cell["label"] = CARD_LABELS["cash_credit"]
+
+    # --- 口徑：稀釋後股數（普通股）→ 掛牌單位數、稀釋後市值、出價 ---
+    basic, dilutive = _known(own["basic_shares"]), _known(own["dilutive_shares"])
+    if own["dilutive_shares"]["form"] == "absent":
+        caveats.append("稀釋股數查不到：市值照基本股數算，三條線的比例偏樂觀")
+    listed = _sane(market.get("listed_unit"), "掛牌單位比率（一個掛牌單位＝幾股普通股）", domain="positive")
+    why_not: tuple[str, str] | None = None
+    if basic is None:
+        why_not = ("upstream_unavailable", "基本股數查不到")
+    elif _absent(price):
+        why_not = ("upstream_unavailable", f"缺現價：{price.get('reason') or price['absence_kind']}")
+    elif str(price.get("currency") or "").upper() != currency:
+        why_not = ("inputs_incompatible", f"現價的幣別（{price.get('currency') or '沒寫'}）和財報幣別（{currency}）不一樣——不換算、不猜")
+    elif _absent(listed):
+        why_not = ("inputs_incompatible" if listed["absence_kind"] == "inputs_incompatible" else "upstream_unavailable",
+                   f"股數換不成掛牌單位：{listed.get('reason') or listed['absence_kind']}")
+    shares = None if basic is None else basic + (dilutive or 0.0)
+    if shares is None:
+        shares_cell = _gone("diluted_shares", "upstream_unavailable", "基本股數查不到")
+    else:
+        shares_cell = cell("diluted_shares", value=shares, unit=UNIT_COUNT, basis="基本股數 ＋ 稀釋股數（可轉債、權證、選擇權、RSU）；普通股",
+                           detail={"basic": basic, "dilutive": dilutive, "dilution": own["dilutive_shares"]["form"]})
+        shares_cell["label"] = CARD_LABELS["diluted_shares"]
+    units = None if shares is None or _absent(listed) else shares / float(listed["value"])
+    if units is None:
+        units_cell = _gone("listed_units", "upstream_unavailable" if shares is None or listed["absence_kind"] != "inputs_incompatible"
+                           else "inputs_incompatible",
+                           "基本股數查不到" if shares is None else str(listed.get("reason") or "沒有掛牌單位比率"))
+    else:
+        units_cell = cell("listed_units", value=units, unit=UNIT_COUNT, source=listed.get("source"),
+                          basis="稀釋後股數（普通股）÷ 一個掛牌單位代表的普通股數",
+                          detail={"ordinary_per_listed_unit": float(listed["value"]), "ratio_basis": listed.get("basis")})
+        units_cell["label"] = CARD_LABELS["listed_units"]
+
+    def blank(key: str, detail: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        return _gone(key, why_not[0], why_not[1], detail)
+
+    floor_model, ceilings = model["floor"], model["ceiling"]
+    floor_multiple = floor_model["multiple"] or (multiple[0], multiple[0])
+    floor_detail = {"scenario": floor_model["scenario"], "revenue": _range(*floor_model["revenue"]),
+                    "net_margin": _range(*floor_model["net_margin"]), "multiple": _range(*floor_multiple),
+                    "multiple_basis": "情境自帶、不高於常態下緣" if floor_model["multiple"] else "常態區間下緣"}
+    lines: dict[str, Any] = {}
+    if why_not is not None:
+        cap_cell, base_cell = blank("diluted_market_cap"), blank("paid_base")
+        lines["floor"] = blank("floor", floor_detail)
+        lines["paid_for"] = {"asked_net_income": blank("asked_net_income"),
+                             "asked_revenue_normal_margin": blank("asked_revenue_normal_margin"),
+                             "asked_revenue_consensus_margin": blank("asked_revenue_consensus_margin"), "versus": []}
+        lines["ceiling"] = [{"name": row["name"], "requires": row["requires"], "by": row["by"], "ratio": blank("ceiling")}
+                            for row in ceilings]
+    else:
+        when = price.get("as_of")
+        cap = float(price["value"]) * units
+        base = cap - credit
+        cap_cell = cell("diluted_market_cap", value=cap, unit=UNIT_MONEY, currency=currency, as_of=when,
+                        basis="現價 × 稀釋後的掛牌單位數（稀釋後股數 ÷ 一個掛牌單位代表的普通股數）")
+        base_cell = cell("paid_base", value=base, unit=UNIT_MONEY, currency=currency, as_of=when,
+                         basis="稀釋後市值 − 計入的現金（自有淨現金是負的就不扣、也不加淨負債）")
+        cap_cell["label"], base_cell["label"] = CARD_LABELS["diluted_market_cap"], CARD_LABELS["paid_base"]
+
+        # ① 安全墊
+        low_rev, low_margin = floor_model["revenue"], floor_model["net_margin"]
+        lines["floor"] = _span((low_rev[0] * low_margin[0] * floor_multiple[0] + credit) / cap,
+                               (low_rev[1] * low_margin[1] * floor_multiple[1] + credit) / cap, unit=UNIT_RATIO, key="floor",
+                               as_of=when, basis="（低谷營收 × 低谷淨利率 × 低谷倍數 ＋ 計入的現金）÷ 稀釋後市值",
+                               detail=floor_detail)
+
+        # ② 現價已結帳
+        lines["paid_for"] = _paid_for(base, multiple, margin, currency=currency, when=when, units=units, revenue=revenue,
+                                      eps=eps, guidance=model["guidance"], ceilings=ceilings)
+
+        # ③ 做滿天花板
+        lines["ceiling"] = []
+        for row in ceilings:
+            used = row["multiple"] or multiple
+            full, rate = row["revenue"], row["net_margin"]
+            lines["ceiling"].append({
+                "name": row["name"], "requires": row["requires"], "by": row["by"],
+                "ratio": _span((full[0] * rate[0] * used[0] + credit) / cap, (full[1] * rate[1] * used[1] + credit) / cap,
+                               unit=UNIT_RATIO, key="ceiling", as_of=when,
+                               basis="（做滿營收 × 淨利率 × 常態倍數 ＋ 計入的現金）÷ 稀釋後市值",
+                               detail={"revenue": _range(*full), "net_margin": _range(*rate), "multiple": _range(*used),
+                                       "multiple_basis": "情境自帶、不高於常態上緣" if row["multiple"] else "常態區間"})})
+
+    price_cell = (cell("price", absence_kind=price["absence_kind"], reason=price.get("reason") or "沒有現價") if _absent(price)
+                  else cell("price", value=float(price["value"]), unit=UNIT_MONEY, currency=price.get("currency"),
+                            source=price.get("source"), as_of=price.get("as_of"), basis="快照價，已由報價單位換成結算幣別"))
+    orders = model["orders"]
+    return {
+        "ticker": model["ticker"], "brief_id": model["brief_id"], "price": price_cell,
+        "track": {"value": model["track"]["value"], "label": TRACKS[model["track"]["value"]], "reason": model["track"]["reason"]},
+        "caveats": caveats,
+        "basis": {"currency": currency, "balance_sheet_period_end": model["balance_sheet_period_end"],
+                  "period_kind": model["period_kind"], "own_net_cash": net_cash_cell, "cash_credit": credit_cell,
+                  "diluted_shares": shares_cell, "listed_units": units_cell, "diluted_market_cap": cap_cell,
+                  "paid_base": base_cell,
+                  "normal_multiple": {**_range(*multiple), "reason": normal["multiple_reason"]},
+                  "normal_net_margin": {**_range(*margin), "reason": normal["net_margin_reason"]},
+                  "net_margin_definition": "歸屬母公司的淨利 ÷ 營收"},
+        "lines": lines,
+        "flags": {"supply_clock": _supply_clock(model["supply_clock"]), "peak_margin": _peak_margin(model["margin_years"])},
+        "traps": {"cash": {name: _trap(entry) for name, entry in cash.items()},
+                  "ownership": {name: _trap(entry) for name, entry in own.items()},
+                  "orders": {name: _trap(entry) for name, entry in orders.items()}},
+        "inputs": [{k: v for k, v in entry.items() if v is not None} for entry in reader.inputs],
+    }
+
+
+def _trap(entry: Mapping[str, Any]) -> dict[str, Any]:
+    """財報三陷阱的一格：是事實、查過沒有、還是查不到——三種不同形。"""
+    keep = ("form", "kind", "value", "currency", "period_end", "choice", "summary", "reason", "absence_kind")
+    return {key: entry[key] for key in keep if entry.get(key) is not None}
+
+
+def _paid_for(base: float, multiple: tuple[float, float], margin: tuple[float, float], *, currency: str, when: Any,
+              units: float, revenue: Mapping[str, Any], eps: Mapping[str, Any], guidance: Mapping[str, Any],
+              ceilings: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """現價已結帳：出價 ÷ 常態倍數 → 要求的淨利 → 兩個淨利率口徑各換成要求的營收 → 對共識營收、指引、做滿營收的比例。"""
+    if base <= 0:
+        why = "計入的現金已經不小於稀釋後市值——出價 ≤ 0，反推沒有定義"
+        return {**{key: _gone(key, "method_not_applicable", why) for key in (
+            "asked_net_income", "asked_revenue_normal_margin", "asked_revenue_consensus_margin")}, "versus": []}
+    asked = (base / multiple[1], base / multiple[0])
+    by_normal = (asked[0] / margin[1], asked[1] / margin[0])
+    out: dict[str, Any] = {
+        "asked_net_income": _span(*asked, unit=UNIT_MONEY, key="asked_net_income", currency=currency, as_of=when,
+                                  basis=f"出價 ÷ 常態倍數（{multiple[0]:g}–{multiple[1]:g} 倍）"),
+        "asked_revenue_normal_margin": _span(*by_normal, unit=UNIT_MONEY, key="asked_revenue_normal_margin", currency=currency,
+                                             as_of=when, basis=f"要求的淨利 ÷ 常態淨利率（{margin[0]:.1%}–{margin[1]:.1%}）"),
+    }
+
+    # 共識淨利率＝共識 EPS × 稀釋後的掛牌單位數 ÷ 共識營收——三個都要有、同一個幣別、同一個會計年度，而且是正的
+    # （共識 EPS 和現價一樣是「每個掛牌單位」的；用普通股數乘，掛存託憑證的公司會差一個比率）
+    blocked = _blocked("asked_revenue_consensus_margin", [("明年共識營收", revenue), ("明年共識 EPS", eps)],
+                       undefined_unless_positive=[("明年共識營收", revenue), ("明年共識 EPS", eps)])
+    if blocked is None:
+        seen = {"財報": currency, "明年共識營收": str(revenue.get("currency") or "").upper() or None,
+                "明年共識 EPS": str(eps.get("currency") or "").upper() or None}
+        if len(set(seen.values())) != 1:
+            shown = "、".join(f"{name}＝{cur or '沒寫幣別'}" for name, cur in seen.items())
+            blocked = _gone("asked_revenue_consensus_margin", "inputs_incompatible", f"幣別對不上（{shown}）——不換算、不猜",
+                            {"currencies": seen})
+        elif revenue.get("fiscal_period_end") != eps.get("fiscal_period_end"):
+            blocked = _gone("asked_revenue_consensus_margin", "inputs_incompatible",
+                            f"共識營收（{revenue.get('fiscal_label')}）和共識 EPS（{eps.get('fiscal_label')}）不是同一個會計年度——不相除")
+    by_consensus: tuple[float, float] | None = None
+    if blocked is not None:
+        blocked["label"] = CARD_LABELS["asked_revenue_consensus_margin"]
+        out["asked_revenue_consensus_margin"] = blocked
+    else:
+        rate = float(eps["value"]) * units / float(revenue["value"])
+        by_consensus = (asked[0] / rate, asked[1] / rate)
+        out["asked_revenue_consensus_margin"] = _span(
+            *by_consensus, unit=UNIT_MONEY, key="asked_revenue_consensus_margin", currency=currency, as_of=when,
+            basis="要求的淨利 ÷ 明年共識淨利率（共識 EPS × 稀釋後的掛牌單位數 ÷ 共識營收）",
+            detail={"consensus_net_margin": rate, **_consensus_detail(eps)})
+
+    references: list[tuple[str, str, tuple[float, float]]] = []
+    if not _absent(revenue) and float(revenue["value"]) > 0 and str(revenue.get("currency") or "").upper() == currency:
+        tail = f"{revenue.get('fiscal_label') or '年度不明'}·{revenue.get('analyst_count', '?')}家"
+        references.append(("consensus_revenue", f"明年共識營收（{tail}）", (float(revenue["value"]),) * 2))
+    if guidance.get("form") == "fact" and guidance.get("value"):
+        references.append(("guidance", f"公司指引（{guidance.get('fiscal_label')}）", (guidance["value"],) * 2))
+    references += [(f"ceiling:{row['name']}", f"做滿：{row['name']}", row["revenue"]) for row in ceilings]
+    out["versus"] = []
+    for key, label, (low, high) in references:
+        entry = {"reference": key, "label": label, "reference_value": {**_range(low, high), "currency": currency},
+                 "normal_margin": _span(by_normal[0] / high, by_normal[1] / low, unit=UNIT_RATIO, key="versus", as_of=when,
+                                        basis="現價要求的營收（常態淨利率）÷ 這個參考營收")}
+        if by_consensus is not None:
+            entry["consensus_margin"] = _span(by_consensus[0] / high, by_consensus[1] / low, unit=UNIT_RATIO, key="versus",
+                                              as_of=when, basis="現價要求的營收（共識淨利率）÷ 這個參考營收")
+        out["versus"].append(entry)
+    return out
+
+
+# ---------------------------------------------------------------------------
+# 做深卡的文字呈現（純字串；CLI `three-lines show` 用）
+# ---------------------------------------------------------------------------
+
+def _money(value: float, currency: str | None) -> str:
+    return f"{_fmt_number(value, UNIT_MONEY)}{' ' + currency if currency else ''}"
+
+
+def _span_text(span: Mapping[str, Any], unit: str) -> str:
+    """區間印成「下限–上限」；上下限相等（輸入本身是單點）就只印一個數。"""
+    if unit == UNIT_RATIO:
+        low, high, tail = f"{span['low']:.2f}", f"{span['high']:.2f}", " 倍"
+    elif unit == UNIT_FRACTION:
+        low, high, tail = f"{span['low']:.1%}", f"{span['high']:.1%}", ""
+    elif unit == "multiple":
+        low, high, tail = f"{span['low']:g}", f"{span['high']:g}", " 倍"
+    else:
+        low, high, tail = _fmt_number(span["low"], unit), _fmt_number(span["high"], unit), ""
+    return f"{low}{tail}" if span["low"] == span["high"] else f"{low}–{high}{tail}"
+
+
+def _line_text(one: Mapping[str, Any]) -> str:
+    """一條線的一格：區間照單位印；缺席印「算不出來（哪一種缺席）：理由」。"""
+    if one.get("absence_kind") is not None:
+        return f"算不出來（{one['absence_kind']}）：{one.get('reason')}"
+    value, unit = one["value"], one.get("unit")
+    text = _span_text(value, unit) if isinstance(value, Mapping) else _fmt_number(float(value), unit)
+    if unit == UNIT_COUNT:
+        return f"{text} 股"
+    return f"{text}{' ' + one['currency'] if unit == UNIT_MONEY and one.get('currency') else ''}"
+
+
+def _trap_text(label: str, trap: Mapping[str, Any], currency: str | None) -> str:
+    form = trap.get("form")
+    if form == "none":
+        return f"{label}：查過、沒有（{trap.get('reason')}）"
+    if form == "absent":
+        return f"{label}：查不到（{trap.get('absence_kind')}：{trap.get('reason')}）"
+    if trap.get("kind") == "money":
+        return f"{label} {_money(trap['value'], currency)}"
+    if trap.get("kind") == "fraction":
+        return f"{label} {trap['value']:.1%}"
+    if trap.get("kind") == "count":
+        return f"{label} {_fmt_number(trap['value'], UNIT_COUNT)} 股"
+    return f"{label}：{trap.get('choice') or trap.get('summary')}"
+
+
+_TRAP_LABELS: Mapping[str, str] = {
+    "unrestricted_cash": "不受限現金", "short_term_investments": "短期投資", "restricted_cash": "受限現金（不計）",
+    "customer_deposits": "客戶預收款／合約負債", "interest_bearing_debt": "有息負債", "basic_shares": "基本股數",
+    "dilutive_shares": "稀釋股數", "attributable_share": "歸屬比例", "redemption_terms": "贖回條款",
+    "top_customer_share": "最大客戶占比", "top3_customer_share": "前三大占比", "backlog": "在手訂單",
+    "cancellability": "可否取消",
+}
+
+
+def render_card(view: Mapping[str, Any]) -> str:
+    """做深卡的文字版——先印「不是什麼」與卡頭的提醒，再印口徑、三條線、警示旗、財報三陷阱。"""
+    basis, lines, flags = view["basis"], view["lines"], view["flags"]
+    currency = basis["currency"]
+    price = view["price"]
+    head = [f"三條線賠率卡｜{view.get('ticker')}"]
+    if view.get("revision") is not None:
+        head.append(f"第 {view['revision']} 版（{str(view.get('created_at') or '')[:10]}）")
+    head.append(f"現價 {_line_text(price)}（{price.get('as_of') or '日期不明'}）" if price.get("absence_kind") is None
+                else f"現價{_line_text(price)}")
+    head.append(f"軌別：{view['track']['label']}——{view['track']['reason']}")
+    out = ["｜".join(head)]
+    out += [f"- ⚠ {note}" for note in view.get("this_is_not") or CARD_THIS_IS_NOT]
+    out += [f"- ⚠ 這張卡的缺口：{note}" for note in view["caveats"]]
+    stale = view.get("stale") or {}
+    if stale.get("state") and stale["state"] != "fresh":
+        out.append(f"- ⚠ 可能過期（{stale['state']}）：{stale.get('detail')}")
+    old_price = stale.get("price") or {}
+    if old_price.get("stale"):
+        when = (f"是 {old_price['age_days']} 天前（{old_price.get('as_of')}）的舊價，超過 {old_price.get('stale_after_days')} 天"
+                if old_price.get("age_days") is not None else "沒有日期，不知道它多舊")
+        out.append(f"- ⚠ 現價{when}——卡上每一個比例都照它算")
+    if view.get("revision_reason"):
+        out.append(f"- 這一版改了什麼：{view['revision_reason']}")
+
+    out.append("")
+    out.append(f"口徑（財報幣別 {currency}、資產負債表日 {basis['balance_sheet_period_end']}；淨利率＝{basis['net_margin_definition']}）")
+    units = basis["listed_units"]
+    ratio = (units.get("detail") or {}).get("ordinary_per_listed_unit")
+    unit_text = ""  # 直接掛牌普通股（比率 1）不多印一格；掛存託憑證、或比率查不到時才印
+    if units.get("absence_kind") is not None:
+        unit_text = f"｜掛牌單位數 {_line_text(units)}"
+    elif ratio != 1:
+        unit_text = f"｜掛牌單位數 {_line_text(units)}（1 個掛牌單位＝{ratio:g} 股普通股）"
+    out.append(f"- 稀釋後市值 {_line_text(basis['diluted_market_cap'])}｜稀釋後股數 {_line_text(basis['diluted_shares'])}{unit_text}"
+               f"｜自有淨現金 {_line_text(basis['own_net_cash'])} → 計入的現金 {_line_text(basis['cash_credit'])}"
+               f"｜出價 {_line_text(basis['paid_base'])}")
+    out.append(f"- 常態倍數 {_span_text(basis['normal_multiple'], 'multiple')}（{basis['normal_multiple']['reason']}）"
+               f"｜常態淨利率 {_span_text(basis['normal_net_margin'], UNIT_FRACTION)}（{basis['normal_net_margin']['reason']}）")
+
+    floor = lines["floor"]
+    out.append("")
+    out.append(f"① 安全墊：約現價 {_line_text(floor)}")
+    detail = floor.get("detail") or {}
+    if detail:
+        out.append(f"   情境：{detail.get('scenario')}｜低谷營收 {_span_text(detail['revenue'], UNIT_MONEY)} × 淨利率 "
+                   f"{_span_text(detail['net_margin'], UNIT_FRACTION)} × {_span_text(detail['multiple'], 'multiple')}"
+                   f"〔{detail.get('multiple_basis')}〕＋ 計入的現金")
+
+    paid = lines["paid_for"]
+    out.append(f"② 現價已結帳：現價要求的淨利 {_line_text(paid['asked_net_income'])}")
+    out.append(f"   換成營收——常態淨利率：{_line_text(paid['asked_revenue_normal_margin'])}")
+    by_consensus = paid["asked_revenue_consensus_margin"]
+    rate = (by_consensus.get("detail") or {}).get("consensus_net_margin")
+    out.append(f"   換成營收——共識淨利率{f'（{rate:.1%}）' if rate is not None else ''}：{_line_text(by_consensus)}")
+    for item in paid["versus"]:
+        ref = item["reference_value"]
+        shown = _money(ref["low"], currency) if ref["low"] == ref["high"] else f"{_span_text(ref, UNIT_MONEY)} {currency}"
+        legs = [f"常態口徑 {_line_text(item['normal_margin'])}"]
+        if item.get("consensus_margin"):
+            legs.append(f"共識口徑 {_line_text(item['consensus_margin'])}")
+        out.append(f"   - 對{item['label']} {shown}：現價要求的營收是它的 {'｜'.join(legs)}")
+
+    out.append("③ 做滿天花板：")
+    for row in lines["ceiling"]:
+        out.append(f"   - {row['name']}（要成立：{row['requires']}；看 {row['by']}）：約現價 {_line_text(row['ratio'])}")
+        detail = row["ratio"].get("detail") or {}
+        if detail:
+            out.append(f"     做滿營收 {_span_text(detail['revenue'], UNIT_MONEY)} × 淨利率 {_span_text(detail['net_margin'], UNIT_FRACTION)}"
+                       f" × {_span_text(detail['multiple'], 'multiple')}〔{detail.get('multiple_basis')}〕＋ 計入的現金")
+
+    out.append("")
+    out.append("警示旗（只印、不擋；不是會死嗎那四盞燈）")
+    clock = flags["supply_clock"]
+    state = {True: "亮", False: "沒亮", None: "缺席"}[clock.get("raised")]
+    bits = [f"- 供給時鐘撞車：{state}（{clock['rule']}）"]
+    if clock.get("earliest_rival"):
+        rival = clock["earliest_rival"]
+        bits.append(f"對手最早 {rival['date']}（{rival.get('who')}：{rival.get('as_written')}；watch {rival.get('watch_id')}）")
+    if clock.get("own_qualification"):
+        mine = clock["own_qualification"]
+        bits.append(f"本檔 {mine.get('date')}（{mine.get('what')}：{mine.get('as_written')}；watch {mine.get('watch_id')}）")
+    if clock.get("reason"):
+        bits.append(str(clock["reason"]))
+    out.append("｜".join(bits))
+    peak = flags["peak_margin"]
+    if peak.get("absence_kind"):
+        out.append(f"- 週期高峰利潤：比不出來（{peak['reason']}）")
+    else:
+        times = (f"{peak['multiple_of_baseline']:.2f} 倍" if peak.get("multiple_of_baseline") is not None
+                 else str(peak.get("multiple_reason")))
+        out.append(f"- 週期高峰利潤（門檻還沒定，只印數字）：最新 {peak['latest']['fiscal_label']} 淨利率 {peak['latest']['net_margin']:.1%}"
+                   f"｜之前 {peak['baseline_years']} 年的中位數 {peak['baseline_median']:.1%}｜{times}｜差 {peak['diff_pp']:+.1f} 個百分點")
+    series = "、".join(f"{row['fiscal_label']} {row['net_margin']:.1%}" for row in peak["series"])
+    out.append(f"  逐年淨利率：{series or '（沒有）'}")
+
+    out.append("")
+    out.append("財報三陷阱")
+    for group, title in (("cash", "現金"), ("ownership", "股權"), ("orders", "訂單")):
+        parts = [_trap_text(_TRAP_LABELS[name], trap, currency) for name, trap in view["traps"][group].items()]
+        out.append(f"- {title}：" + "｜".join(parts))
+    forms: dict[str, int] = {}
+    for entry in view["inputs"]:
+        forms[entry["form"]] = forms.get(entry["form"], 0) + 1
+    out.append(f"這張卡用了：事實 {forms.get('fact', 0)} 格（附逐字出處）、假設 {forms.get('assumption', 0)} 格（附理由）、"
+               f"查過沒有 {forms.get('none', 0)} 格、查不到 {forms.get('absent', 0)} 格——逐格明細用 --format json")
+    return "\n".join(out)
+
+
 __all__ = [
-    "SCREEN_CELLS", "SCREEN_LABELS", "SCREEN_SCHEMA", "SCREEN_SHORT", "THIS_IS_NOT", "ThreeLinesInputError",
-    "UNIT_FRACTION", "UNIT_MONEY", "UNIT_RATIO",
-    "cell", "cell_counts", "check_yardstick", "format_cell", "incompatible_cells", "render_screen", "screen_row",
-    "screen_table", "stale_cells", "yardstick_review_due",
+    "CANCELLABILITY", "CARD_SCHEMA", "CARD_THIS_IS_NOT", "QUOTE_CONTEXT_MIN", "SCALES", "SCREEN_CELLS", "SCREEN_LABELS",
+    "SCREEN_SCHEMA", "SCREEN_SHORT", "SPEC_BLOCKS", "SPEC_SCHEMA", "THIS_IS_NOT", "TRACKS", "ThreeLinesInputError",
+    "UNIT_COUNT", "UNIT_FRACTION", "UNIT_MONEY", "UNIT_RATIO",
+    "cell", "cell_counts", "check_yardstick", "compute_card", "format_cell", "incompatible_cells", "number_in_document",
+    "number_in_quote", "parse_number", "render_card", "render_screen", "screen_row", "screen_table", "spec_inputs",
+    "stale_cells", "validate_spec", "yardstick_review_due",
 ]

@@ -10,6 +10,8 @@ import ast
 import json
 import random
 import sqlite3
+import subprocess
+import sys
 from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -362,9 +364,23 @@ def test_core_imports_nothing_that_can_do_io() -> None:
             imported.update(alias.name for alias in node.names)
         elif isinstance(node, ast.ImportFrom):
             imported.add(("." * node.level) + (node.module or ""))
-    assert imported <= {"__future__", "math", "datetime", "typing", "alpha.absence", "alpha.wipeout"}, imported
+    assert imported <= {"__future__", "math", "re", "unicodedata", "datetime", "typing", "alpha.absence", "alpha.wipeout",
+                        "alpha.narrative.story_page", "alpha.three_questions"}, imported
     called = {node.func.id for node in ast.walk(tree) if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)}
     assert not called & {"open", "print", "input", "exec", "eval", "__import__"}
+
+
+def test_importing_the_core_loads_nothing_that_can_do_io() -> None:
+    """上一條只看這個檔自己寫的 import；這一條看**整條鏈**：匯入計算核之後，行程裡不得出現資料庫、網路或取數層的模組。
+
+    空跑檢查：在 `alpha/three_lines.py` 頂端加 `from alpha.providers import three_lines` → 這條會紅（上一條也會）。"""
+    probe = ("import sys; import alpha.three_lines; "
+             "bad = sorted(n for n in sys.modules if n.split('.')[0] in "
+             "{'sqlite3', 'socket', 'requests', 'yfinance', 'neo4j', 'engine_b', 'engine_c', 'webapp', 'identity'} "
+             "or n.startswith(('alpha.providers', 'urllib.request', 'http.client'))); print(bad)")
+    done = subprocess.run([sys.executable, "-c", probe], cwd=ROOT, capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.strip() == "[]", done.stdout
 
 
 # ---------------------------------------------------------------------------
