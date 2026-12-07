@@ -22,8 +22,12 @@
   它是研究判斷（A3）：不決定候選狀態、不擋任何別的寫入、不入圖。`brief_id` 只記「寫的時候對著哪一版敘事」，不是綁定鍵。
 - **兩道機械核對**（`check_spec`）：①每個事實的引文逐字在出處檔的原文裡（出處檔只收 `library/raw/` 的一手節錄；節錄檔裡我們自己寫的
   檔頭與 NOTE 段不算原文——分類與判法沿用敘事逐句核對的那一份）、`text` 以完整的一個數連同列名出現；
-  ②現金、有息負債、股數和 Engine C 對帳（同期的 `fundamental_history`，沒有就取最新快照並標明），差超過容忍就要在假設檔寫一句
-  `explain` 才收——`scale` 填錯差一千倍但算式照跑，這一道就是為它存在的。
+  ②現金、短期投資、有息負債、股數和 Engine C 對帳（同期的 `fundamental_history`，沒有就取最新快照並標明），差超過容忍就要在假設檔寫一句
+  `explain` 才收——`scale` 填錯差一千倍但算式照跑，這一道就是為它存在的。Engine C 沒有的金額（客戶預收款）看倍率有沒有旁證；
+  另有三條不靠 Engine C 的倍率檢查：引文自帶的單位字要和 `scale` 一致（契約，`E-SCALE`）、同一份出處檔的金額倍率要一致、
+  稀釋股數不該比基本股數多（後兩條同樣寫了說明才收）。
+- **掛牌單位比率推定為 1 的要有佐證**（`_unit_doubt`）：申報類別判不出來、名冊也沒登記的，只有假設檔的基本股數對得上快照的股數才算；
+  對不上＝拒收（`E-UNIT`，explain 救不了），看卡的時候站不住＝三條線宣告算不出來。
 - **寫入只有一個入口**（`add_card`）：有 ERROR 整筆拒收、改版必附理由、無人值守的排程研究不得寫（做深不在它的範圍）。
 """
 from __future__ import annotations
@@ -190,7 +194,12 @@ def listed_unit(ticker: str, company_id: str | None, conn: sqlite3.Connection, r
     （HIMX：1 ADS＝2 股；不換，市值差一倍）。
 
     規則沿用 `alpha.three_questions.own_history`（2026-11-03 批次三 E）：名冊登記了（`ordinary_per_listed_unit`，帶出處）就用 `day`
-    那天生效的那一段；沒登記而申報人是 20-F／40-F（掛牌的可能是 ADS）＝不算、不猜；其餘（10-Q 申報人、在本國交易所掛普通股的）＝1。
+    那天生效的那一段；沒登記而申報人是 20-F／40-F（掛牌的可能是 ADS）＝不算、不猜；認得出是 10-Q／日韓定期申報人的＝1
+    （`basis: "direct_listing"`）。
+
+    **申報類別判不出來（`unknown`）的不算認得**——`classify_filer` 對它的說法是「不猜，消費端記缺席」。這裡回 1 但標成
+    `basis: "assumed"`：這個 1 只是推定，要有佐證才能拿去算（`_unit_doubt`：假設檔的基本股數對得上快照的掛牌單位數）。
+    R2 F3：以前它和 `direct_listing` 同形，沒登記的存託憑證只要在假設檔寫一句 explain 就能照比率 1 算出差一倍的市值。
     """
     company = registry.company(company_id) if company_id else None
     if company is None:
@@ -209,7 +218,25 @@ def listed_unit(ticker: str, company_id: str | None, conn: sqlite3.Connection, r
     if klass == "foreign_annual":
         return _missing("inputs_incompatible", "20-F／40-F 發行人：財報的股數是普通股，掛牌的可能是 ADS——名冊沒有登記一個掛牌單位＝幾股普通股"
                                                "（`ordinary_per_listed_unit`），不猜")
-    return {"value": 1.0, "basis": "direct_listing", "source": None, "filer_class": klass}
+    return {"value": 1.0, "basis": "assumed" if klass == "unknown" else "direct_listing", "source": None, "filer_class": klass}
+
+
+def _unit_doubt(unit: Mapping[str, Any], basic: float | None, snapshot: Any, tolerance: float) -> tuple[str, str] | None:
+    """推定的掛牌單位比率（`basis: "assumed"`）站不站得住。回 None＝站得住，或比率本來就不是推定的。
+
+    唯一的佐證：假設檔的基本股數（普通股）對得上快照的股數（掛牌單位數）——掛的若是存託憑證，兩者會差一個比率（至少一倍）。
+    站不住時回（哪一種, 理由）：`mismatch`＝兩邊都有、對不上；`unverifiable`＝沒有東西可以比。兩種都**不拿這個 1 去算**。
+    """
+    if unit.get("absence_kind") is not None or unit.get("basis") != "assumed":
+        return None
+    listed = snapshot["shares_outstanding"] if snapshot is not None else None
+    if basic is None or listed is None:
+        return "unverifiable", "沒有快照的股數（或假設檔的基本股數缺席）可以佐證「一個掛牌單位＝1 股普通股」"
+    gap = _relative_gap(basic, float(listed))
+    if gap > tolerance:
+        return "mismatch", (f"假設檔的基本股數 {basic:,.0f} 和快照的掛牌單位數 {float(listed):,.0f} 差 {gap:.0%}"
+                            f"（容忍 {tolerance:.0%}）")
+    return None
 
 
 def market_inputs(ticker: str, conn: sqlite3.Connection, registry: Any, *, today: date | None = None) -> dict[str, Any]:
@@ -278,8 +305,15 @@ WatchLoader = Callable[[], Mapping[str, Any]]
 EVIDENCE_DIR = "library/raw"
 #: 一句引文拿掉空白後至少這麼長（太短的引文在哪份文件都找得到）。
 QUOTE_MIN_CHARS = 8
-#: 第二道對帳的三項。`explain` 的鍵＝"recon:<項>"；**只收真的對不上的項**（對得上還寫 explain＝預先豁免，拒收）。
-RECON_ITEMS: Mapping[str, str] = {"cash": "現金", "debt": "有息負債", "shares": "股數"}
+#: 第二道對帳的五項（照卡上的閱讀順序）。`explain` 的鍵＝"recon:<項>"；**只收真的對不上的項**（對得上還寫 explain＝預先豁免，拒收）。
+RECON_ITEMS: Mapping[str, str] = {"cash": "現金", "short_term_investments": "短期投資", "customer_deposits": "客戶預收款",
+                                  "debt": "有息負債", "shares": "股數"}
+#: 對帳一項的四種結果：對上｜對不上（寫了說明才收）｜沒有第二個來源可核（印 W-NOCHECK）｜金額沒得比、但倍率有旁證。
+RECON_STATUS: tuple[str, ...] = ("matched", "mismatch", "not_checked", "scale_only")
+#: 倍率的旁證（`scale_only` 那幾列）：引文自帶單位字；或和一筆**對過帳的**金額出自同一份出處檔、同一個倍率。
+SCALE_EVIDENCE: Mapping[str, str] = {"unit_word": "引文自帶單位字", "same_doc": "和對過帳的金額同一份出處檔、同一個倍率"}
+#: 「寫了說明才收」的兩種警告；`explain` 的鍵分別是 "recon:<項>" 與 "scale:<出處檔或欄位>"。
+EXPLAINABLE: tuple[str, ...] = ("W-RECON", "W-SCALE")
 #: `card_view` 的三種回答（給 9C 的契約）：有卡、還沒有卡、帳上那一版讀不懂。
 CARD_VIEW_STATUS: tuple[str, ...] = ("ok", "no_card", "unreadable")
 #: 過期判定的三種回答：沒過期、Engine C 已有更新一期的財報數字、資產負債表日太舊。
@@ -308,8 +342,8 @@ class SpecReport:
 
     @property
     def unexplained(self) -> list[Finding]:
-        """對帳對不上、假設檔又沒寫 `explain` 的那幾條——有任何一條就不收。"""
-        return [f for f in self.warnings if f.code == "W-RECON" and not any(key in self.explain for key in f.samples)]
+        """對帳對不上、或倍率有疑問，假設檔又沒寫 `explain` 的那幾條——有任何一條就不收。"""
+        return [f for f in self.warnings if f.code in EXPLAINABLE and not any(key in self.explain for key in f.samples)]
 
     def summary(self) -> dict[str, Any]:
         """記在帳上那一列的摘要：當時核了什麼、差多少、哪幾條是寫了說明才收的。"""
@@ -475,13 +509,34 @@ def _written_explain(spec: Mapping[str, Any]) -> dict[str, str]:
             if isinstance(text, str) and len(text.strip()) >= REVISION_REASON_MIN}
 
 
+def _doc_key(doc: Any) -> str:
+    return str(doc).replace("\\", "/").strip()
+
+
+def _bare_money(entry: Mapping[str, Any]) -> tuple[str, float] | None:
+    """（出處檔, 倍率）——只給**引文沒有自帶單位字**的金額事實，其餘回 None。
+
+    自帶單位字的那幾格各憑自己的引文（契約已經核過它和 `scale` 一致）；表格裡的數不帶單位，倍率寫在表頭——同一份檔的這種數才互相比。
+    """
+    source, scale = entry.get("source"), entry.get("scale")
+    if (entry.get("kind") != "money" or entry.get("form") != "fact" or not isinstance(source, Mapping)
+            or entry.get("unit_word_scale") is not None or isinstance(scale, bool) or not isinstance(scale, (int, float))):
+        return None
+    return _doc_key(source.get("doc")), float(scale)
+
+
 def _reconcile(spec: Mapping[str, Any], inputs: Sequence[Mapping[str, Any]], ticker: str, conn: sqlite3.Connection,
                tolerance: float, unit: Mapping[str, Any]) -> tuple[list[dict[str, Any]], list[Finding]]:
-    """第二道：假設檔的現金、有息負債、股數，對 Engine C 的同一個東西。
+    """第二道：假設檔的現金、短期投資、客戶預收款、有息負債、股數，對 Engine C 的同一個東西；順帶核倍率（`scale`）自己一不一致。
 
     兩邊的口徑本來就不完全一樣（Engine C 的快照現金含短期投資、總債含租賃），所以每一項都列出**幾種合理的加總**互比，
     最接近的那一對差在容忍內就算對上；全部對不上才是 WARN——那多半是 `scale` 少寫或多寫了三個 0。
     `unit`＝`listed_unit()` 的回答：快照的股數是掛牌單位，乘上比率換回普通股才和假設檔比；比率查不到就不拿快照比。
+
+    「最接近的一對」有一個洞（R2 F1）：現金那一項只要「不受限現金」自己對得上就過，短期投資的倍率錯一千倍它看不到；
+    客戶預收款 Engine C 根本沒有。所以這兩格各自成一項——短期投資對快照的「現金含短期投資」；客戶預收款金額沒得比，
+    只看它的倍率有沒有旁證（`SCALE_EVIDENCE`），沒有就印「沒核」。另外兩條不靠 Engine C 的倍率檢查：同一份出處檔的金額倍率要一致
+    （Engine C 沒有的金額靠這一條）、稀釋股數不該比基本股數多。
     """
     by_path = {entry["path"]: entry for entry in inputs}
     explain = _written_explain(spec)
@@ -490,6 +545,9 @@ def _reconcile(spec: Mapping[str, Any], inputs: Sequence[Mapping[str, Any]], tic
     snapshot = _latest_snapshot(conn, ticker)
     reporting = str(snapshot["financial_currency"]).upper() if snapshot is not None and snapshot["financial_currency"] else None
     findings: list[Finding] = []
+    rows: list[dict[str, Any]] = []
+    issues: set[str] = set()  # 這一份**真的有**的差異——explain 只收這幾個鍵
+    anchors: set[tuple[str, float]] = set()  # 和 Engine C 對上的金額事實：它的（出處檔, 倍率）可以借給同一份檔的其他金額當旁證
     if snapshot is not None and reporting and isinstance(currency, str) and reporting != currency:
         findings.append(Finding("W-CURRENCY", f"假設檔的財報幣別是 {currency}，Engine C 快照的財報幣別是 {reporting}——"
                                               "快照的現金與負債不拿來對帳（不換算）"))
@@ -498,13 +556,13 @@ def _reconcile(spec: Mapping[str, Any], inputs: Sequence[Mapping[str, Any]], tic
         entry = by_path.get(path) or {}
         return entry.get("value") if entry.get("form") in ("fact", "none") else None
 
-    def history(metric: str, name: str) -> list[dict[str, Any]]:
+    def history(metric: str, name: str, **tags: Any) -> list[dict[str, Any]]:
         """同一期、同一個幣別、最晚申報的那一筆（更正申報蓋過原申報）。"""
         for row in _history_rows(conn, ticker, metric, bs_end if isinstance(bs_end, str) else ""):
             if str(row["currency"]).upper() == currency:
                 return [{"source": f"engine_c.fundamental_history.{metric}", "same_period": True,
                          "label": f"同期 {row['period_end']}（{row['form']}，{name}）",
-                         "value": float(row["value"]) * float(row["unit_scale"] or 1)}]
+                         "value": float(row["value"]) * float(row["unit_scale"] or 1), **tags}]
         return []
 
     def snapshot_money(column: str, name: str, minus: str | None = None) -> list[dict[str, Any]]:
@@ -519,59 +577,106 @@ def _reconcile(spec: Mapping[str, Any], inputs: Sequence[Mapping[str, Any]], tic
                         "value": float(snapshot[column]) - float(snapshot[minus])})
         return out
 
-    rows: list[dict[str, Any]] = []
+    def flag(code: str, key: str, message: str) -> str | None:
+        """一條「寫了說明才收」的差異（`EXPLAINABLE`）。回假設檔寫的那句說明——夠長才算，沒有回 None。"""
+        issues.add(key)
+        said = explain.get(key)
+        ask = (f"確認無誤的話，在假設檔的 explain 加一句 \"{key}\"（{REVISION_REASON_MIN} 字以上：差在哪裡、為什麼沒錯）"
+               + ("——現在寫的那句太短，不算" if key in declared else ""))
+        findings.append(Finding(code, message + (f"已寫說明：{said}" if said else ask), (key,)))
+        return said
 
-    def settle(item: str, variants: list[dict[str, Any]], comparands: list[dict[str, Any]], why_not: str | None) -> None:
+    def scale_evidence(path: str) -> str | None:
+        entry = by_path.get(path) or {}
+        if entry.get("form") == "fact" and entry.get("unit_word_scale") is not None:
+            return "unit_word"
+        bare = _bare_money(entry)
+        return "same_doc" if bare is not None and bare in anchors else None
+
+    def settle(item: str, variants: list[dict[str, Any]], comparands: list[dict[str, Any]], why_not: str | None, *,
+               evidence: str | None = None, fatal: str | None = None) -> dict[str, Any]:
+        """一項的結果（`RECON_STATUS`）。`evidence`＝沒得比的時候，改看哪一格的倍率有沒有旁證；`fatal`＝對不上時不收說明、直接拒收的理由。"""
         key, label = f"recon:{item}", RECON_ITEMS[item]
         row: dict[str, Any] = {"item": item, "label": label, "spec": variants, "engine": comparands, "tolerance": tolerance}
+        rows.append(row)
         if why_not is None and not comparands:
             why_not = "Engine C 沒有可以比的數（同期的財報數字與最新快照都沒有）"
         if why_not is not None:
+            proof = scale_evidence(evidence) if evidence else None
+            if proof is not None:
+                row.update(status="scale_only", reason=why_not, scale_evidence=proof)
+                return row
             row.update(status="not_checked", reason=why_not)
-            findings.append(Finding("W-NOCHECK", f"{label}沒對帳：{why_not}——這一項的 scale 沒有第二個來源把關", (key,)))
-            rows.append(row)
-            return
+            hint = "（引文沒有自帶單位字，也沒有和對過帳的金額出自同一份出處檔、同一個倍率）" if evidence else ""
+            findings.append(Finding("W-NOCHECK", f"{label}沒對帳：{why_not}——這一項的 scale 沒有第二個來源把關{hint}", (key,)))
+            return row
         # 有「非對上不可」的對照（股數：現在的掛牌單位數）就只認它——別的對照對上了也救不回來
         pool = [c for c in comparands if c.get("required")] or comparands
-        gap, ours, theirs = min(((_relative_gap(v["value"], c["value"]), v, c) for v in variants for c in pool),
-                                key=lambda found: found[0])
+        # 同期的現金及約當現金不含短期投資：不拿它去配「現金＋短期投資」（現金少寫三個 0、短期投資剛好補上，會湊成一對）
+        pairs = [(v, c) for v in variants for c in pool if not (c.get("plain_only") and v.get("with_investments"))]
+        gap, ours, theirs = min(((_relative_gap(v["value"], c["value"]), v, c) for v, c in pairs), key=lambda found: found[0])
         row.update(status="matched" if gap <= tolerance else "mismatch",
                    best={"spec": ours["label"], "spec_value": ours["value"], "engine": theirs["label"],
-                         "engine_value": theirs["value"], "same_period": theirs["same_period"], "rel_diff": gap})
+                         "engine_value": theirs["value"], "same_period": theirs["same_period"], "rel_diff": gap,
+                         "with_investments": bool(ours.get("with_investments"))})
         if gap > tolerance:
-            said = explain.get(key)
-            row.update(explained=said is not None, explain=said)
-            ask = (f"確認無誤的話，在假設檔的 explain 加一句 \"{key}\"（{REVISION_REASON_MIN} 字以上：差在哪個口徑）"
-                   + ("——現在寫的那句太短，不算" if key in declared else ""))
-            findings.append(Finding(
-                "W-RECON",
-                f"{label}對不上 Engine C：假設檔 " + "／".join(f"{v['label']} {_amount(v['value'])}" for v in variants)
-                + "；Engine C " + "／".join(f"{c['label']} {_amount(c['value'])}" for c in pool)
-                + ("（只認這一個；" + "／".join(f"{c['label']} {_amount(c['value'])}" for c in comparands if c not in pool) + " 不拿來判定）"
-                   if len(pool) < len(comparands) else "")
-                + f"；最接近的一對也差 {gap:.0%}（容忍 {tolerance:.0%}）。scale 填錯會差一千倍——先回頭看原文；"
-                + (f"已寫說明：{said}" if said else ask), (key,)))
-        rows.append(row)
+            shown = (f"{label}對不上 Engine C：假設檔 " + "／".join(f"{v['label']} {_amount(v['value'])}" for v in variants)
+                     + "；Engine C " + "／".join(f"{c['label']} {_amount(c['value'])}" for c in pool)
+                     + ("（只認這一個；" + "／".join(f"{c['label']} {_amount(c['value'])}" for c in comparands if c not in pool)
+                        + " 不拿來判定）" if len(pool) < len(comparands) else "")
+                     + f"；最接近的一對也差 {gap:.0%}（容忍 {tolerance:.0%}）。")
+            if fatal is not None:
+                issues.add(key)
+                row.update(explained=False, explain=None)
+                findings.append(Finding("E-UNIT", shown + fatal, (key,)))
+            else:
+                said = flag("W-RECON", key, shown + "scale 填錯會差一千倍——先回頭看原文；")
+                row.update(explained=said is not None, explain=said)
+        return row
+
+    def anchor(row: Mapping[str, Any], path: str) -> None:
+        bare = _bare_money(by_path.get(path) or {})
+        if row["status"] == "matched" and bare is not None:
+            anchors.add(bare)
 
     # 現金：假設檔的幾種加總 × Engine C 的同期現金／快照現金
     cash = known("cash.unrestricted_cash")
-    variants = []
+    investments, restricted = known("cash.short_term_investments"), known("cash.restricted_cash")
+    variants: list[dict[str, Any]] = []
     if cash is not None:
-        extra = [("短期投資", known("cash.short_term_investments")), ("受限現金", known("cash.restricted_cash"))]
         variants.append({"label": "不受限現金", "value": cash})
-        for name, value in extra:
-            if value:
-                variants.append({"label": f"不受限現金＋{name}", "value": cash + value})
-        if all(value for _name, value in extra):
-            variants.append({"label": "不受限現金＋短期投資＋受限現金", "value": cash + sum(value for _name, value in extra)})
-    settle("cash", variants, history("cash", "現金及約當現金") + snapshot_money("cash_and_equivalents", "含短期投資"),
-           None if variants else "假設檔的不受限現金宣告缺席")
+        if investments:
+            variants.append({"label": "不受限現金＋短期投資", "value": cash + investments, "with_investments": True})
+        if restricted:
+            variants.append({"label": "不受限現金＋受限現金", "value": cash + restricted})
+        if investments and restricted:
+            variants.append({"label": "不受限現金＋短期投資＋受限現金", "value": cash + investments + restricted,
+                             "with_investments": True})
+    cash_row = settle("cash", variants, history("cash", "現金及約當現金", plain_only=True)
+                      + snapshot_money("cash_and_equivalents", "含短期投資"),
+                      None if variants else "假設檔的不受限現金宣告缺席")
+    anchor(cash_row, "cash.unrestricted_cash")
 
     # 有息負債
     debt = known("cash.interest_bearing_debt")
-    settle("debt", [{"label": "有息負債", "value": debt}] if debt is not None else [],
-           history("total_debt", "長期借款") + snapshot_money("total_debt", "總債含租賃", "lease_liabilities"),
-           None if debt is not None else "假設檔的有息負債宣告缺席")
+    anchor(settle("debt", [{"label": "有息負債", "value": debt}] if debt is not None else [],
+                  history("total_debt", "長期借款") + snapshot_money("total_debt", "總債含租賃", "lease_liabilities"),
+                  None if debt is not None else "假設檔的有息負債宣告缺席"), "cash.interest_bearing_debt")
+
+    # 短期投資：能比的只有快照的「現金含短期投資」。現金那一項最接近的一對若已經把短期投資算進去，那一列就是它的結果，不重複比。
+    if investments and not (cash_row.get("best") or {}).get("with_investments"):
+        with_them = [v for v in variants if v.get("with_investments")]
+        snap = snapshot_money("cash_and_equivalents", "含短期投資")
+        settle("short_term_investments", with_them, snap,
+               None if with_them and snap else ("假設檔的不受限現金宣告缺席（短期投資是連同現金一起比的）" if not with_them
+                                                else "能比的只有快照的「現金含短期投資」，這一檔沒有可用的快照"),
+               evidence="cash.short_term_investments")
+
+    # 客戶預收款：Engine C 沒有這一項，金額沒得比——只看它的倍率有沒有旁證
+    deposits = known("cash.customer_deposits")
+    if deposits:
+        settle("customer_deposits", [{"label": "客戶預收款", "value": deposits}], [],
+               "Engine C 沒有客戶預收款（合約負債）這一項，金額沒得比", evidence="cash.customer_deposits")
 
     # 股數：財報封面的股數（取離假設檔那個日子最近的一筆）與快照股數。
     # 有快照就**只認快照**：卡片是拿「現價 × 現在的掛牌單位數」當市值，假設檔的股數要對得上現在的數——封面日之後分割過、
@@ -595,15 +700,39 @@ def _reconcile(spec: Mapping[str, Any], inputs: Sequence[Mapping[str, Any]], tic
         comparands.append({"source": f"{_SNAPSHOT_SOURCE}.shares_outstanding", "same_period": False, "required": True,
                            "label": f"最新快照（抓取日 {snapshot['snapshot_date']}" + (f"；掛牌單位 × {ratio:g}" if ratio != 1 else "") + "）",
                            "value": float(snapshot["shares_outstanding"]) * ratio})
+    # 比率是推定的 1（R2 F3）：股數對不上時分不出是股數錯還是比率不是 1——explain 救不了，要名冊說話
+    hunch = _unit_doubt(unit, shares, snapshot, tolerance)
     settle("shares", [{"label": "基本股數", "value": shares}] if shares is not None else [], comparands,
-           None if shares is not None else "假設檔的基本股數宣告缺席")
+           None if shares is not None else "假設檔的基本股數宣告缺席",
+           fatal=("掛牌單位比率是推定的 1（申報類別判不出來、名冊也沒登記 `ordinary_per_listed_unit`），分不出是股數錯還是比率不是 1："
+                  "掛的是存託憑證就先在名冊登記比率（附出處）；直接掛普通股就登記 1，再回頭核股數的 scale。這一條寫 explain 沒有用")
+           if hunch is not None and hunch[0] == "mismatch" else None)
+    if hunch is not None and hunch[0] == "unverifiable":
+        findings.append(Finding("W-UNIT", f"掛牌單位比率是推定的 1、還沒有佐證：{hunch[1]}——三條線會宣告算不出來，"
+                                          "直到快照有股數可比、或名冊登記了 `ordinary_per_listed_unit`"))
 
-    mismatched = {f"recon:{row['item']}" for row in rows if row["status"] == "mismatch"}
+    # 倍率自己一不一致（不靠 Engine C）
+    groups: dict[str, dict[float, list[str]]] = {}
+    for entry in inputs:
+        bare = _bare_money(entry)
+        if bare is not None:
+            groups.setdefault(bare[0], {}).setdefault(bare[1], []).append(str(entry["path"]))
+    for doc, by_scale in sorted(groups.items()):
+        if len(by_scale) > 1:
+            shown = "；".join(f"×{core.scale_text(scale)}：{'、'.join(paths)}" for scale, paths in sorted(by_scale.items()))
+            flag("W-SCALE", f"scale:{doc}", f"同一份出處檔 {doc} 的金額用了不一樣的倍率（{shown}）——同一張表通常只有一個單位，"
+                                            "差的可能就是三個 0；先回頭看原文的表頭。")
+    dilutive = known("ownership.dilutive_shares")
+    if shares and dilutive and dilutive > shares:
+        flag("W-SCALE", "scale:ownership.dilutive_shares", f"稀釋股數 {_amount(dilutive)} 比基本股數 {_amount(shares)} 還多——"
+                                                           "多半是 scale 多寫了三個 0；先回頭看原文。")
+
     for key in declared:
-        if key not in mismatched:
-            findings.append(Finding("E-EXPLAIN", f"explain 的 {key!r} 沒有對應的對帳差異——explain 只收真的對不上的那幾項"
-                                                 f"（{'、'.join(sorted(mismatched)) or '這一份沒有'}），不收預先寫好的豁免"))
-    return rows, findings
+        if key not in issues:
+            findings.append(Finding("E-EXPLAIN", f"explain 的 {key!r} 沒有對應的差異——explain 只收真的對不上的那幾項"
+                                                 f"（{'、'.join(sorted(issues)) or '這一份沒有'}），不收預先寫好的豁免"))
+    order = list(RECON_ITEMS)
+    return sorted(rows, key=lambda row: order.index(row["item"])), findings
 
 
 def check_spec(spec: Any, *, root: Path | None = None, conn: sqlite3.Connection | None = None, registry: Any = None,
@@ -732,7 +861,7 @@ def add_card(spec: Any, *, reason: str | None = None, path: Path | None = None, 
     if report.errors:
         raise ContractViolation("假設檔拒收（沒寫）：\n  - " + "\n  - ".join(f.line() for f in report.errors))
     if report.unexplained:
-        raise ContractViolation("對帳對不上、又沒寫說明（沒寫）：\n  - " + "\n  - ".join(f.line() for f in report.unexplained))
+        raise ContractViolation("對帳對不上或倍率有疑問、又沒寫說明（沒寫）：\n  - " + "\n  - ".join(f.line() for f in report.unexplained))
     body = json.loads(json.dumps(spec, ensure_ascii=False))
     ledger = path or CARDS_PATH
     current, errors = current_cards(path=ledger)
@@ -823,10 +952,19 @@ def card_view(ticker: str, *, today: date | None = None, path: Path | None = Non
         return _no_card(ticker, company_id, "no_card", "not_yet_recorded" if company_id else "upstream_unavailable", why, errors)
     own = conn is None
     conn = open_readonly() if own else conn
+    min_years = int(config.get("margin_history_min_years", 5))
     try:
+        market = market_inputs(record["ticker"], conn, registry, today=today)
+        # 推定的比率（1）每次看都要重新站得住：寫卡之後快照的股數會變，名冊也可能還沒補（R2 F3）
+        basic = next((entry.get("value") for entry in core.spec_inputs(record["spec"], min_margin_years=min_years)
+                      if entry["path"] == "ownership.basic_shares" and entry.get("form") == "fact"), None)
+        hunch = _unit_doubt(market["listed_unit"], basic, _latest_snapshot(conn, record["ticker"]),
+                            float(config.get("cross_check_tolerance", 0.10)))
+        if hunch is not None:
+            market["listed_unit"] = _missing("inputs_incompatible", f"掛牌單位比率是推定的 1、站不住：{hunch[1]}——"
+                                                                    "先在名冊登記 `ordinary_per_listed_unit`（附出處），不猜")
         try:
-            card = core.compute_card(record["spec"], market_inputs(record["ticker"], conn, registry, today=today),
-                                     min_margin_years=int(config.get("margin_history_min_years", 5)))
+            card = core.compute_card(record["spec"], market, min_margin_years=min_years)
         except core.ThreeLinesInputError as exc:
             return {**_no_card(record["ticker"], company_id, "unreadable", "invalidated", str(exc), errors),
                     "card_id": record["card_id"], "revision": record["revision"], "created_at": record["created_at"]}
@@ -869,8 +1007,9 @@ def list_cards(*, today: date | None = None, path: Path | None = None,
     return {"cards": rows, "ledger_errors": list(errors), "generated_on": today.isoformat()}
 
 
-__all__ = ["BOARD_GROUPS", "CARDS_PATH", "CARD_VIEW_STATUS", "CONFIG_PATH", "CONFIG_SCHEMA", "EVIDENCE_DIR", "OWNER_ENV",
-           "QUOTE_MIN_CHARS", "RECON_ITEMS", "REVISION_REASON_MIN", "STALE_STATES", "SpecReport",
+__all__ = ["BOARD_GROUPS", "CARDS_PATH", "CARD_VIEW_STATUS", "CONFIG_PATH", "CONFIG_SCHEMA", "EVIDENCE_DIR", "EXPLAINABLE",
+           "OWNER_ENV", "QUOTE_MIN_CHARS", "RECON_ITEMS", "RECON_STATUS", "REVISION_REASON_MIN", "SCALE_EVIDENCE",
+           "STALE_STATES", "SpecReport",
            "ThreeLinesSourceError", "add_card", "board_tickers", "card_history", "card_id", "card_view", "check_spec",
            "current_cards", "list_cards", "listed_unit", "load_config", "market_inputs", "open_readonly", "read_cards",
            "screen_inputs", "screen_table", "stale_state"]

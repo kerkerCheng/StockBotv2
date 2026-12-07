@@ -118,12 +118,64 @@ def test_price_fields_are_refused_anywhere(where, key) -> None:
         node = node[step]
     node[key] = 244.3
     refused(spec, "E-PRICE", key)
+    assert codes(spec) == ["E-PRICE"]  # 一處只報一次（不另外再報一條「不認得的欄位」）
 
 
 def test_unknown_fields_are_refused_not_ignored() -> None:
     spec = fx.case_spec()
     spec["floor"]["confidence"] = "high"
     refused(spec, "E-SHAPE", "floor.confidence")
+
+
+@pytest.mark.parametrize("where", [(), ("cash", "unrestricted_cash"), ("guidance",), ("margin_history", "years", 0, "revenue")])
+@pytest.mark.parametrize("smuggled", [{"target_price": 400, "market_cap": 9.9e10}, {"p": 244.3}, [244.3], 244.3, True])
+def test_note_is_one_sentence_and_nothing_structured_hides_in_it(where, smuggled) -> None:
+    """`note` 是唯一沒有形狀的欄位（最上層與每一格事實各一個）：只收字串。收了 object、清單或數字，價格就能夾在裡面寫進帳（R2 F2）。"""
+    spec = fx.case_spec("CASE.B")  # CASE.B 的指引是一格事實
+    node = spec
+    for step in where:
+        node = node[step]
+    node["note"] = smuggled
+    refused(spec, "E-SHAPE", ".".join(str(step) for step in where + ("note",)).replace(".0.", "[0]."), "只收一句話")
+    node["note"] = "長期投資 2.72 億沒有計入自有淨現金——口徑只收短期投資"
+    assert core.validate_spec(spec) == []
+    node["note"] = "長" * (core.NOTE_MAX_CHARS + 1)
+    refused(spec, "E-SHAPE", f"最長 {core.NOTE_MAX_CHARS} 個字")
+
+
+def test_price_like_names_are_found_at_any_depth() -> None:
+    """逐塊讀只看得到「讀得到的那幾層」；整份另外掃一次欄名——藏在沒被逐欄檢查的欄位底下也看得到。"""
+    spec = fx.case_spec()
+    spec["note"] = {"memo": [{"deep": {"Target_Price": 400}}], "market_cap": 9.9e10}
+    spec["cash"]["restricted_cash"]["none"]["searched"][0]["price_seen"] = "244.3"
+    assert core.price_keys(spec) == ["cash.restricted_cash.none.searched[0].price_seen", "note.memo[0].deep.Target_Price",
+                                     "note.market_cap"]
+    found = [finding.message for finding in core.validate_spec(spec) if finding.code == "E-PRICE"]
+    assert len(found) == 3 and all("假設檔不得有價格" in message for message in found)  # 每一處報一次，不重複
+    # `explain` 的鍵是警告代號（裡面有出處檔的路徑），不是欄名：路徑裡剛好有 price、target 不算
+    clean = fx.case_spec()
+    clean["explain"] = {"scale:library/raw/case_a_price_target_note.md": "這一份的附註表是千元，其餘是百萬元"}
+    assert core.price_keys(clean) == [] and core.validate_spec(clean) == []
+    assert core.price_keys({"x": {"explain": {"price": 1}}}) == ["x.explain.price"]  # 只有最上層的 explain 不掃
+
+
+@pytest.mark.parametrize("change, code, needle", [
+    (lambda s: s["cash"]["unrestricted_cash"].update(fiscal_label={"p": 244.3}), "E-SHAPE", "cash.unrestricted_cash.fiscal_label"),
+    (lambda s: s["orders"]["cancellability"].update(searched=[{"anything": 244.3}]), "E-SHAPE", "orders.cancellability.searched"),
+    (lambda s: s["orders"].update(cancellability={"value": "not_disclosed", "source": {"p": 244.3},
+                                                  "searched": [{"doc": "library/raw/case_a_10k.md", "where": "Item 1"}]}),
+     "E-SHAPE", "orders.cancellability.source"),
+    (lambda s: s["margin_history"].update(short_reason={"p": 244.3}), "E-ABSENT", "margin_history.short_reason"),
+    (lambda s: s["margin_history"].update(short_reason="244.3"), "E-ABSENT", "margin_history.short_reason"),
+    (lambda s: s["cash"]["restricted_cash"]["none"]["searched"][0].update(seen=244.3), "E-SHAPE",
+     "cash.restricted_cash.none.searched[0].seen"),
+])
+def test_no_accepted_field_is_left_unread(change, code, needle) -> None:
+    """契約收下的每一個欄位都有人讀：`fiscal_label` 不是指引的時候、`searched` 不是「沒揭露」的時候、`short_reason` 年數夠的時候，
+    以前都是「欄名認得、內容沒人看」——和 `note` 同一種洞。"""
+    spec = fx.case_spec()
+    change(spec)
+    refused(spec, code, needle)
 
 
 def test_multiples_may_only_be_adjusted_conservatively() -> None:
@@ -287,6 +339,44 @@ def test_number_must_stand_whole_in_the_document_with_its_label() -> None:
     # 列名不在原文裡
     assert not core.number_in_document("4,350", "Total borrowings | 4,350", document)
     assert core.number_in_document("3,317", "Revenues 3,317", document)
+
+
+def test_unit_word_right_after_the_number_gives_its_scale() -> None:
+    """引文自己寫了單位的地方，倍率不必問第二個來源。只認緊跟在數字後面、不會認錯的寫法；認不得就是「沒有佐證」，不猜。"""
+    for text, quote, scale in (
+            ("583", "restricted cash of $583 million", 1e6), ("1.5", "revenue of $1.5 billion to $1.6 billion", 1e9),
+            ("36.4", "36.4 Million shares outstanding", 1e6), ("293.5", "RPO of 293.5 mn", 1e6), ("7", "about 7 thousand units", 1e3),
+            ("1,750", "現金及約當現金 1,750 千元", 1e3), ("3.5", "合約負債 3.5 億元", 1e8), ("12", "預收款 12 百萬元", 1e6),
+            ("3", "庫藏股 3 萬股", 1e4), ("1,234", "売上高 1,234百万円", 1e6), ("2", "借款 2 十億元", 1e9), ("５８３", "$583 million", 1e6)):
+        assert core.unit_word_scale(text, quote) == scale, (text, quote)
+    for text, quote in (
+            ("1,552,929", "Cash and cash equivalents $ 1,552,929 $ 909,224"),  # 表格：單位在表頭，不在數字後面
+            ("333", "$333M of contract liabilities"),                          # 單一字母不收（M 也可能是千）
+            ("5", "5 千萬元"), ("2", "2 兆元"),                                  # 組得出來、但不在允許的倍率裡
+            ("196,958,669", "196,958,669 shares of common stock"),             # 後面的字不是單位
+            ("12", "12% of revenue"), ("583", "(in millions) 583"),
+            ("583", "$583 million, compared with $583 thousand"),              # 同一個數出現兩次、單位不同：不採信
+            ("583", "$1,583 million"), ("", "$583 million"), (None, "$583 million"), ("583", None)):
+        assert core.unit_word_scale(text, quote) is None, (text, quote)
+
+
+def test_scale_must_agree_with_the_unit_word_in_the_quote() -> None:
+    """「$583 million」配 scale 1e3＝差一千倍：字都是對的，引文核對會過；這是唯一不必問 Engine C 就抓得到的地方。"""
+    spec = fx.case_spec()
+    fact = spec["cash"]["restricted_cash"] = fx.fact("583", 1e6, label="Restricted cash", doc="library/raw/case_a_10q.md")
+    fact["source"]["quote"] = "restricted cash of $583 million"
+    assert core.validate_spec(spec) == []
+    assert next(e for e in core.spec_inputs(spec) if e["path"] == "cash.restricted_cash")["unit_word_scale"] == 1e6
+    assert all("unit_word_scale" not in e for e in core.spec_inputs(fx.case_spec()))  # 夾具的引文是表格列，沒有單位字
+    fact["scale"] = 1e3
+    refused(spec, "E-SCALE", "cash.restricted_cash.scale", "×1,000,000", "scale 卻填 1,000")
+    shares = spec["ownership"]["basic_shares"]
+    fact["scale"], shares["text"], shares["scale"] = 1e6, "196.9", 1e3
+    shares["source"]["quote"] = "196.9 million shares of common stock outstanding"
+    refused(spec, "E-SCALE", "ownership.basic_shares.scale")  # 股數也核
+    share = spec["orders"]["top_customer_share"]
+    share["source"]["quote"], shares["scale"] = "largest customer accounted for 12 thousand basis points", 1e6
+    assert core.validate_spec(spec) == []  # 比例不看單位字（百分比的 scale 是 0.01）
 
 
 # ---------------------------------------------------------------------------
@@ -645,6 +735,10 @@ def test_cash_above_market_cap_makes_the_reverse_line_undefined() -> None:
         "asked_net_income", "asked_revenue_normal_margin", "asked_revenue_consensus_margin"))
     assert paid["versus"] == [] and view["lines"]["floor"]["value"]["low"] > 1  # 安全墊照算（現金本身就超過市值）
     assert "算不出來（method_not_applicable）" in core.render_card(view)
+    # 合理性提醒（只印）：現金比整家公司的市值還大很少見，更常見的是哪一格的 scale 多寫了三個 0
+    assert [note for note in view["caveats"] if "計入的現金比稀釋後市值還大" in note and "scale" in note]
+    assert "⚠ 這張卡的缺口：計入的現金比稀釋後市值還大" in core.render_card(view)
+    assert all("計入的現金比稀釋後市值還大" not in note for name in CASES for note in card(name)["caveats"])
 
 
 # ---------------------------------------------------------------------------

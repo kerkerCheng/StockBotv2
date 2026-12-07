@@ -476,6 +476,10 @@ def render_screen(table: Mapping[str, Any]) -> str:
 #   假設  {"low", "high", "scale"?, "reason", "based_on"?}
 #
 # 這裡只看形狀與內部一致（純）；「引文在不在原文裡」「和 Engine C 對不對得上」是取數層的兩道機械核對。
+# 內部一致包含兩件 R2（2026-12-07）之後補上的事：
+# - **收下的每一個欄位都有人讀。** 唯一沒有形狀的欄位是 `note`（最上層與每一格事實各一個），只收一句話；欄名像價格的地方
+#   整份另外掃一次（`price_keys`）——逐塊讀只看得到讀得到的那幾層。
+# - **引文自帶單位字的事實，`scale` 要和它一致**（`unit_word_scale` → `E-SCALE`）："$583 million" 配 scale 1,000 就是差一千倍。
 
 SPEC_SCHEMA = "three_lines_spec/1"
 CARD_SCHEMA = "three_lines_card/1"
@@ -493,8 +497,15 @@ TRACKS: Mapping[str, str] = {"b_track": "B 軌", "a_track": "A 軌", "cycle_timi
 CANCELLABILITY: tuple[str, ...] = ("cancellable", "non_cancellable", "take_or_pay", "prepaid", "mixed", "not_disclosed")
 #: 事實與假設的倍率（封閉；少寫一個 0 就不在裡面）：百分比、個、千、萬、百萬、億、十億。
 SCALES: tuple[float, ...] = (0.01, 1.0, 1e3, 1e4, 1e6, 1e8, 1e9)
-#: 欄名裡帶這些字的一律當成價格欄位拒收——假設檔沒有價格，做深蒐證才不必看價格。
+#: 欄名裡帶這些字的一律當成價格欄位拒收——假設檔沒有價格，做深蒐證才不必看價格。**整份假設檔每一層的欄名都掃**（`price_keys`）。
 _PRICE_KEY_HINTS: tuple[str, ...] = ("price", "market_cap", "marketcap", "mktcap", "target", "valuation", "per_share", "worth")
+#: `note` 只收一句話、最長這麼多字：自由欄位一收結構（object、清單、數字），價格就能夾在裡面寫進帳。
+NOTE_MAX_CHARS = 600
+
+
+def scale_text(scale: float) -> str:
+    """倍率印給人看：1,000、1,000,000（不印 1e+06）；小於 1 的（百分比的 0.01）照原樣。"""
+    return f"{scale:,.0f}" if scale >= 1 else f"{scale:g}"
 
 CARD_THIS_IS_NOT: tuple[str, ...] = (
     "不是目標價：三條線只講「約現價的幾倍」與營業量（營收、淨利、淨利率），沒有每股價位、沒有「值多少」的金額",
@@ -540,6 +551,33 @@ def number_in_quote(text: str, quote: str) -> bool:
     return bool(needle) and re.search(_whole_number(needle), _spaced(quote)) is not None
 
 
+#: 引文裡**緊跟在數字後面**的單位字 → 倍率。只收不會認錯的寫法（單一字母的 m／k／b 不收）；組得出來但 `SCALES` 沒有的
+#: （千萬、兆）當成沒寫單位——不拿一個填不進去的倍率擋人。
+_UNIT_WORDS: Mapping[str, float] = {
+    "billion": 1e9, "billions": 1e9, "bn": 1e9, "million": 1e6, "millions": 1e6, "mn": 1e6, "thousand": 1e3, "thousands": 1e3,
+    "十億": 1e9, "十亿": 1e9, "億": 1e8, "亿": 1e8, "百萬": 1e6, "百万": 1e6, "萬": 1e4, "万": 1e4, "千": 1e3, "仟": 1e3,
+}
+_UNIT_AFTER = re.compile(r"\s*(?:([A-Za-z]+)|([十百千仟萬万億亿兆]+))")
+
+
+def unit_word_scale(text: str, quote: str) -> float | None:
+    """引文裡這個數後面緊跟著的單位字代表的倍率（"$ 333 million" → 1e6；「1,750 千元」→ 1e3）。
+
+    沒有單位字、認不得、或同一個數在引文裡出現幾次而單位不一樣，都回 None（＝這一格的倍率沒有自帶的佐證）。
+    表格裡的數通常不帶單位（單位寫在表頭）——那種靠「同一份出處檔的倍率要一致」與第二道對帳把關。
+    """
+    needle = _spaced(text) if isinstance(text, str) else ""
+    if not needle or not isinstance(quote, str):
+        return None
+    body = _spaced(quote)
+    found: set[float | None] = set()
+    for hit in re.finditer(_whole_number(needle), body):
+        tail = _UNIT_AFTER.match(body, hit.end())
+        word = (tail.group(1) or tail.group(2)) if tail else None
+        found.add(_UNIT_WORDS.get(word.lower()) if word else None)
+    return next(iter(found)) if len(found) == 1 else None
+
+
 #: 帶數字的那一段引文，數字以外至少要有這麼多個字母（或漢字）——只抄一格數字，指不出它是哪一列。
 QUOTE_CONTEXT_MIN = 4
 _ELLIPSIS = re.compile(r"…|\.\.\.|⋯")
@@ -579,6 +617,31 @@ def number_in_document(text: str, quote: str, document: str) -> bool:
     return False
 
 
+def _price_like(key: Any) -> bool:
+    return any(hint in str(key).lower() for hint in _PRICE_KEY_HINTS)
+
+
+def price_keys(node: Any, path: str = "", *, top: bool = True) -> list[str]:
+    """整份假設檔裡**欄名像價格**的地方（任何一層，清單裡的 object 也算）→ 路徑清單。
+
+    逐塊讀的時候只看得到「讀得到的那幾層」；一個沒被逐欄檢查的欄位（R2：`note`）底下塞什麼都不會被看到，所以整份另外掃一次。
+    最上層 `explain` 的鍵不掃：它們是警告代號（"recon:cash"、"scale:<出處檔路徑>"），不是欄名。
+    """
+    out: list[str] = []
+    if isinstance(node, Mapping):
+        for key, value in node.items():
+            if top and key == "explain":
+                continue
+            where = f"{path}.{key}" if path else str(key)
+            if _price_like(key):
+                out.append(where)
+            out += price_keys(value, where, top=False)
+    elif isinstance(node, list):
+        for index, item in enumerate(node):
+            out += price_keys(item, f"{path}[{index}]", top=False)
+    return out
+
+
 class _SpecReader:
     """假設檔 → 正規化的模型＋檢查結果（`Finding`：E 開頭拒收、W 開頭照印）。任何形狀都不 raise——全部變成一條 finding。"""
 
@@ -598,13 +661,19 @@ class _SpecReader:
 
     def keys(self, node: Mapping[str, Any], allowed: Sequence[str], path: str) -> None:
         for key in node:
-            if key in allowed:
+            if key in allowed or _price_like(key):  # 像價格的欄名：`read()` 開頭掃整份時已經報過 E-PRICE
                 continue
-            where = f"{path}.{key}" if path else str(key)
-            if any(hint in str(key).lower() for hint in _PRICE_KEY_HINTS):
-                self.error("E-PRICE", f"{where}：假設檔不得有價格、市值欄位——現價由程式在算的當下取")
-            else:
-                self.error("E-SHAPE", f"{where}：不認得的欄位")
+            self.error("E-SHAPE", f"{path}.{key}：不認得的欄位" if path else f"{key}：不認得的欄位")
+
+    def note(self, node: Mapping[str, Any], path: str) -> None:
+        """`note` 是給人看的一句話：只收字串。object、清單、數字一律拒收——自由欄位一收結構，價格就能夾在裡面寫進帳。"""
+        value, where = node.get("note"), f"{path}.note" if path else "note"
+        if value is None:
+            return
+        if not isinstance(value, str):
+            self.error("E-SHAPE", f"{where}：只收一句話（字串），收到 {type(value).__name__}——結構化的內容不放 note")
+        elif len(value) > NOTE_MAX_CHARS:
+            self.error("E-SHAPE", f"{where}：最長 {NOTE_MAX_CHARS} 個字，收到 {len(value)} 個字")
 
     def sentence(self, node: Any, key: str, path: str) -> str | None:
         value = node.get(key) if isinstance(node, Mapping) else None
@@ -637,6 +706,8 @@ class _SpecReader:
         if not ok:
             self.error("E-ABSENT", f"{path}：要寫 searched——查過哪份文件（doc）的哪一節（where）；沒查過不算「沒有」也不算「缺席」")
             return []
+        for index, row in enumerate(rows):
+            self.keys(row, ("doc", "where"), f"{path}.searched[{index}]")
         return [{"doc": row["doc"].strip(), "where": row["where"].strip()} for row in rows]
 
     def declared(self, node: Any, path: str, forms: Sequence[str], kind: str) -> dict[str, Any] | None:
@@ -679,13 +750,17 @@ class _SpecReader:
         if not isinstance(node, Mapping):
             return self.invalid(path, kind, "要嘛是事實（text＋scale＋source），要嘛宣告 none 或 absent（帶 searched）——不收空白或「待查」這類字串")
         self.keys(node, ("text", "scale", "currency", "period_end", "source", "fiscal_label", "note"), path)
+        self.note(node, path)
+        label = node.get("fiscal_label")
+        if label is not None and not (isinstance(label, str) and label.strip()):
+            self.error("E-SHAPE", f"{path}.fiscal_label：要是一句話（字串），收到 {type(label).__name__}")
         entry = {"path": path, "kind": kind, "form": "fact", "value": None, "text": node.get("text"),
                  "scale": node.get("scale"), "currency": node.get("currency"), "period_end": None,
                  "source": self.source(node.get("source"), path)}
         self.inputs.append(entry)
         scale = _num(node.get("scale"))
         if scale is None or scale not in SCALES:
-            self.error("E-FACT", f"{path}.scale：{node.get('scale')!r} 不在允許的倍率裡（{', '.join(f'{s:g}' for s in SCALES)}）")
+            self.error("E-FACT", f"{path}.scale：{node.get('scale')!r} 不在允許的倍率裡（{'、'.join(scale_text(s) for s in SCALES)}）")
             scale = None
         try:
             number = parse_number(node.get("text"))
@@ -694,6 +769,13 @@ class _SpecReader:
             number = None
         if number is not None and scale is not None:
             entry["value"] = number * scale
+        # 引文自己寫了單位（"$583 million"、「3.5 億元」）就照它核 scale：這是唯一不必問第二個來源就能抓到「差一千倍」的地方
+        word = unit_word_scale(node.get("text"), entry["source"]["quote"]) if entry["source"] and kind != "fraction" else None
+        if word is not None:
+            entry["unit_word_scale"] = word
+            if scale is not None and word != scale:
+                self.error("E-SCALE", f"{path}.scale：引文裡這個數後面寫的單位是 ×{scale_text(word)}，scale 卻填 {scale_text(scale)}"
+                                      "——照原文的單位填")
         if node.get("period_end") is not None or kind == "money":
             entry["period_end"] = self.day(node.get("period_end"), f"{path}.period_end")
         if kind == "money":
@@ -758,7 +840,10 @@ class _SpecReader:
         from alpha.three_questions import PERIOD_KINDS
 
         spec = self.spec
+        for where in price_keys(spec):
+            self.error("E-PRICE", f"{where}：假設檔不得有價格、市值欄位——現價由程式在算的當下取")
         self.keys(spec, SPEC_HEADER + SPEC_OPTIONAL + SPEC_BLOCKS, "")
+        self.note(spec, "")
         missing = [name for name in SPEC_BLOCKS if name not in spec]
         for name in missing:
             self.error("E-SHAPE", f"缺 {name} 這一塊——必填區塊缺一不可（塊內可以誠實宣告 none 或 absent）")
@@ -858,8 +943,8 @@ class _SpecReader:
             return entry
         if not isinstance(node, Mapping):
             return self.invalid(path, "vocabulary", "要寫 value（封閉字彙）＋source，或宣告 absent（帶 searched）")
-        self.keys(node, ("value", "source", "searched"), path)
         value = node.get("value")
+        self.keys(node, ("value", "searched") if value == "not_disclosed" else ("value", "source"), path)
         if value not in CANCELLABILITY:
             self.error("E-SHAPE", f"{path}.value 要是 {list(CANCELLABILITY)} 之一，收到 {value!r}")
         entry = {"path": path, "kind": "vocabulary", "form": "fact", "value": None, "choice": value}
@@ -890,11 +975,13 @@ class _SpecReader:
         ends = [row["period_end"] for row in out if row["period_end"]]
         if ends != sorted(set(ends)):
             self.error("E-SHAPE", "margin_history.years：要照期末日由舊到新、不重複")
-        if node and len(out) < self.min_years:
-            reason = self.declared(node.get("short_reason"), "margin_history.short_reason", ("absent",), "text")
-            if reason is None:
-                self.error("E-ABSENT", f"margin_history：只有 {len(out)} 年、不到 {self.min_years} 年——要在 short_reason 宣告 absent"
-                                       "（查過哪裡、為什麼沒有更早的年度）")
+        short = node.get("short_reason") if node else None  # 寫了就一定讀（年數夠的時候也讀）——不留一格沒人檢查的欄位
+        reason = None if short is None else self.declared(short, "margin_history.short_reason", ("absent",), "text")
+        if short is not None and reason is None:
+            self.error("E-ABSENT", "margin_history.short_reason：要寫成 absent 的宣告（kind、searched、reason）")
+        elif node and len(out) < self.min_years and reason is None:
+            self.error("E-ABSENT", f"margin_history：只有 {len(out)} 年、不到 {self.min_years} 年——要在 short_reason 宣告 absent"
+                                   "（查過哪裡、為什麼沒有更早的年度）")
         return out
 
     def capped_multiple(self, node: Any, path: str, normal: tuple[float, float] | None, *, cap: str) -> tuple[float, float] | None:
@@ -1049,6 +1136,8 @@ def compute_card(spec: Any, market: Mapping[str, Any], *, min_margin_years: int 
 
     **缺席怎麼算（不補 0、也不讓缺席幫卡片加分）：** 減項（客戶預收款、有息負債）或現金本身查不到 → 自有淨現金算不出來，
     三條線一律不計現金；加項（短期投資）查不到 → 不加；稀釋與歸屬比例查不到 → 照基本股數／全數歸屬算，並在卡頭寫明偏樂觀。
+
+    **合理性提醒（只印、不擋）：** 計入的現金比稀釋後市值還大 → 卡頭多一行，請讀卡的人回頭核現金各格的倍率。
     """
     reader = _SpecReader(spec, min_margin_years)
     model = reader.read()
@@ -1150,6 +1239,8 @@ def compute_card(spec: Any, market: Mapping[str, Any], *, min_margin_years: int 
         when = price.get("as_of")
         cap = float(price["value"]) * units
         base = cap - credit
+        if credit > cap:  # 合理性提醒（只印）：真的有這種公司，但更常見的是現金某一格的 scale 多寫了三個 0
+            caveats.append("計入的現金比稀釋後市值還大（安全墊因此超過 1 倍、「現價已結帳」反推不了）——很少見，先回頭核現金各格的倍率（scale）")
         cap_cell = cell("diluted_market_cap", value=cap, unit=UNIT_MONEY, currency=currency, as_of=when,
                         basis="現價 × 稀釋後的掛牌單位數（稀釋後股數 ÷ 一個掛牌單位代表的普通股數）")
         base_cell = cell("paid_base", value=base, unit=UNIT_MONEY, currency=currency, as_of=when,
@@ -1319,6 +1410,36 @@ def _trap_text(label: str, trap: Mapping[str, Any], currency: str | None) -> str
     return f"{label}：{trap.get('choice') or trap.get('summary')}"
 
 
+def check_notes(summary: Any) -> list[str]:
+    """寫卡時的兩道核對留下了什麼要讓讀卡的人知道：**寫了說明才收**的差異（對帳對不上、倍率有疑問），與沒有第二個來源可核的項。
+
+    `summary`＝帳上那一列的 `check_summary`（寫入當下凍結的，不是現在重核）。差異有說明就能寫進帳——所以卡上要看得到那句說明，
+    不然「寫了一句話就過」和「核過、對得上」在卡上長得一樣（R2 F4）。讀不懂的形狀回空清單。
+    """
+    if not isinstance(summary, Mapping):
+        return []
+    notes: list[str] = []
+    unchecked: list[str] = []
+    rows = summary.get("reconciliation")
+    for row in rows if isinstance(rows, list) else ():
+        if not isinstance(row, Mapping):
+            continue
+        label = str(row.get("label") or row.get("item"))
+        if row.get("status") == "mismatch":
+            gap = (row.get("best") or {}).get("rel_diff") if isinstance(row.get("best"), Mapping) else None
+            size = f"差 {gap:.0%}" if isinstance(gap, (int, float)) else "差多少沒記"
+            notes.append(f"寫卡時{label}對不上 Engine C（{size}）、寫了說明才收：{row.get('explain') or '（帳上沒有說明）'}")
+        elif row.get("status") == "not_checked":
+            unchecked.append(label)
+    explained = summary.get("explained")
+    for key, text in (explained.items() if isinstance(explained, Mapping) else ()):
+        if str(key).startswith("scale:"):
+            notes.append(f"寫卡時倍率有疑問（{str(key)[len('scale:'):]}）、寫了說明才收：{text}")
+    if unchecked:
+        notes.append(f"寫卡時沒有第二個來源可核的項：{'、'.join(unchecked)}——這幾格的倍率（scale）只有引文一個依據")
+    return notes
+
+
 _TRAP_LABELS: Mapping[str, str] = {
     "unrestricted_cash": "不受限現金", "short_term_investments": "短期投資", "restricted_cash": "受限現金（不計）",
     "customer_deposits": "客戶預收款／合約負債", "interest_bearing_debt": "有息負債", "basic_shares": "基本股數",
@@ -1342,6 +1463,7 @@ def render_card(view: Mapping[str, Any]) -> str:
     out = ["｜".join(head)]
     out += [f"- ⚠ {note}" for note in view.get("this_is_not") or CARD_THIS_IS_NOT]
     out += [f"- ⚠ 這張卡的缺口：{note}" for note in view["caveats"]]
+    out += [f"- ⚠ {note}" for note in check_notes(view.get("check_summary"))]
     stale = view.get("stale") or {}
     if stale.get("state") and stale["state"] != "fresh":
         out.append(f"- ⚠ 可能過期（{stale['state']}）：{stale.get('detail')}")
@@ -1438,10 +1560,10 @@ def render_card(view: Mapping[str, Any]) -> str:
 
 
 __all__ = [
-    "CANCELLABILITY", "CARD_SCHEMA", "CARD_THIS_IS_NOT", "QUOTE_CONTEXT_MIN", "SCALES", "SCREEN_CELLS", "SCREEN_LABELS",
-    "SCREEN_SCHEMA", "SCREEN_SHORT", "SPEC_BLOCKS", "SPEC_SCHEMA", "THIS_IS_NOT", "TRACKS", "ThreeLinesInputError",
-    "UNIT_COUNT", "UNIT_FRACTION", "UNIT_MONEY", "UNIT_RATIO",
-    "cell", "cell_counts", "check_yardstick", "compute_card", "format_cell", "incompatible_cells", "number_in_document",
-    "number_in_quote", "parse_number", "render_card", "render_screen", "screen_row", "screen_table", "spec_inputs",
-    "stale_cells", "validate_spec", "yardstick_review_due",
+    "CANCELLABILITY", "CARD_SCHEMA", "CARD_THIS_IS_NOT", "NOTE_MAX_CHARS", "QUOTE_CONTEXT_MIN", "SCALES", "SCREEN_CELLS",
+    "SCREEN_LABELS", "SCREEN_SCHEMA", "SCREEN_SHORT", "SPEC_BLOCKS", "SPEC_SCHEMA", "THIS_IS_NOT", "TRACKS",
+    "ThreeLinesInputError", "UNIT_COUNT", "UNIT_FRACTION", "UNIT_MONEY", "UNIT_RATIO",
+    "cell", "cell_counts", "check_notes", "check_yardstick", "compute_card", "format_cell", "incompatible_cells",
+    "number_in_document", "number_in_quote", "parse_number", "price_keys", "render_card", "render_screen", "scale_text",
+    "screen_row", "screen_table", "spec_inputs", "stale_cells", "unit_word_scale", "validate_spec", "yardstick_review_due",
 ]

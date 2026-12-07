@@ -1998,18 +1998,23 @@ def _print_three_lines_report(report: Any) -> None:
         for finding in findings:
             print(f"{mark} {finding.code} {finding.message}")
             for sample in finding.samples:
-                if not sample.startswith("recon:"):
+                if not sample.startswith(("recon:", "scale:")):
                     print(f"    › {sample}")
     print(f"第一道（引文逐字核對）：核了 {report.quotes_checked} 格")
     for row in report.reconciliation:
         if row["status"] == "not_checked":
             print(f"第二道（對 Engine C）{row['label']}：沒核——{row['reason']}")
             continue
+        if row["status"] == "scale_only":
+            from .providers.three_lines import SCALE_EVIDENCE
+
+            print(f"第二道（對 Engine C）{row['label']}：金額沒得比、倍率有旁證（{SCALE_EVIDENCE[row['scale_evidence']]}）——{row['reason']}")
+            continue
         best = row["best"]
         state = "對上" if row["status"] == "matched" else ("對不上（已寫說明）" if row.get("explained") else "對不上")
         print(f"第二道（對 Engine C）{row['label']}：{state}｜假設檔 {best['spec']} {best['spec_value']:,.0f}"
               f" ↔ {best['engine']} {best['engine_value']:,.0f}｜差 {best['rel_diff']:.1%}（容忍 {row['tolerance']:.0%}）")
-    print(f"ERROR {len(report.errors)}｜WARN {len(report.warnings)}｜對帳對不上還沒寫說明 {len(report.unexplained)}")
+    print(f"ERROR {len(report.errors)}｜WARN {len(report.warnings)}｜對帳對不上或倍率有疑問、還沒寫說明 {len(report.unexplained)}")
 
 
 def _three_lines_card(args: argparse.Namespace) -> int:

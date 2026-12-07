@@ -169,9 +169,13 @@ def test_a_clean_spec_passes_both_checks_and_nothing_is_written(tmp_path, conn, 
     report = check(spec, tmp_path, conn)
     assert report.findings == [], [finding.line() for finding in report.findings]
     assert report.quotes_checked == len(fx.sources(spec)) > 15
-    assert {item: row["status"] for item, row in recon(report).items()} == {"cash": "matched", "debt": "matched",
-                                                                            "shares": "matched"}
+    assert {item: row["status"] for item, row in recon(report).items()} == {
+        "cash": "matched", "customer_deposits": "scale_only", "debt": "matched", "shares": "matched"}
+    assert list(recon(report)) == [item for item in provider.RECON_ITEMS if item in recon(report)]  # 照卡上的閱讀順序
     assert recon(report)["cash"]["best"]["same_period"] is True  # 有同期的財報數字就先比同期的
+    # Engine C 沒有客戶預收款：金額沒得比，但它和對過帳的現金同一份出處檔、同一個倍率——倍率有旁證，不必印「沒核」
+    assert recon(report)["customer_deposits"]["scale_evidence"] == "same_doc"
+    assert {row["status"] for row in report.reconciliation} <= set(provider.RECON_STATUS)
     assert report.company_id == f"co:{name.lower().replace('.', '_')}" and report.unexplained == []
     assert json.loads(json.dumps(report.as_dict()))["errors"] == []
     assert conn.total_changes == before and sorted(p.name for p in tmp_path.rglob("*") if p.is_file()) == files
@@ -253,7 +257,10 @@ def test_a_truncated_number_is_caught_even_though_the_text_contains_it(tmp_path,
     fact = spec["cash"]["unrestricted_cash"]
     fact.update(text="1,750,000", scale=1e3)
     fact["source"]["quote"] = "Cash and cash equivalents 1,750,000"
-    assert check(spec, tmp_path, conn).findings == []  # 照原文抄、倍率寫千：同一個數，過
+    report = check(spec, tmp_path, conn)  # 照原文抄、倍率寫千：同一個數，引文與對帳都過
+    assert report.errors == [] and found(report, "E-QUOTE") == [] and recon(report)["cash"]["status"] == "matched"
+    # ……但同一份檔的其他金額寫的是百萬：倍率不一致要寫一句說明（這份夾具的表真的混了兩種單位）
+    assert [finding.code for finding in report.warnings] == ["W-SCALE"]
 
 
 NOT_FIRST_HAND = "不是 library/raw/ 的一手節錄"
@@ -368,13 +375,15 @@ def test_a_wrong_scale_is_caught_by_reconciliation(tmp_path, conn, path, item, s
     spec[block][name]["scale"] = scale
     assert core.validate_spec(spec) == []
     report = check(spec, tmp_path, conn)
-    assert report.errors == [] and [finding.code for finding in report.warnings] == ["W-RECON"]
+    # 金額另外還有一條不靠 Engine C 的檢查會響：同一份出處檔的倍率不一致（W-SCALE）。股數不是金額，只有對帳抓得到。
+    assert report.errors == [] and [finding.code for finding in report.warnings] == (
+        ["W-RECON"] if item == "shares" else ["W-RECON", "W-SCALE"])
     assert report.unexplained == report.warnings
     row = recon(report)[item]
     assert row["status"] == "mismatch" and row["best"]["rel_diff"] > 0.99 and row["explained"] is False
-    assert all(other["status"] == "matched" for key, other in recon(report).items() if key != item)
+    assert all(other["status"] in ("matched", "scale_only") for key, other in recon(report).items() if key != item)
     assert "scale 填錯會差一千倍" in report.warnings[0].message and f'"recon:{item}"' in report.warnings[0].message
-    with pytest.raises(ContractViolation, match="對帳對不上、又沒寫說明"):
+    with pytest.raises(ContractViolation, match="對帳對不上或倍率有疑問、又沒寫說明"):
         add(spec, tmp_path, conn)
     assert not (tmp_path / "cards.jsonl").exists()
 
@@ -434,7 +443,8 @@ def test_debt_reconciles_with_and_without_leases(tmp_path, conn) -> None:
     assert recon(report)["debt"]["explained"] is True and "已寫說明" in report.warnings[0].message
     record, _report = add(spec, tmp_path, conn)
     assert record["check_summary"]["explained"] == spec["explain"]
-    assert record["check_summary"]["reconciliation"][1]["status"] == "mismatch"  # 帳上留著「當時差多少、為什麼收」
+    kept = {row["item"]: row for row in record["check_summary"]["reconciliation"]}["debt"]
+    assert kept["status"] == "mismatch" and kept["explain"] == spec["explain"]["recon:debt"]  # 帳上留著「當時差多少、為什麼收」
 
 
 def test_explain_is_only_accepted_for_a_real_mismatch(tmp_path, conn) -> None:
@@ -448,15 +458,18 @@ def test_explain_is_only_accepted_for_a_real_mismatch(tmp_path, conn) -> None:
 
 
 def test_no_second_source_is_reported_as_not_checked_never_as_passed(tmp_path, conn) -> None:
-    """Engine C 沒有這一檔的數字：三項都印「沒核」（INV-5：沒量到的不算過）；不擋寫入，但帳上記著沒核。"""
+    """Engine C 沒有這一檔的數字：每一項都印「沒核」（INV-5：沒量到的不算過）；不擋寫入，但帳上記著沒核。
+    連申報類別都判不出來，掛牌單位比率只能推定為 1、又沒有快照的股數可以佐證——也說出來（W-UNIT），三條線不照它算。"""
     spec = fx.case_spec()
     fx.write_docs(tmp_path, spec)
     report = check(spec, tmp_path, conn)
-    assert report.errors == [] and [finding.code for finding in report.warnings] == ["W-NOCHECK"] * 3
+    assert report.errors == [] and [finding.code for finding in report.warnings] == ["W-NOCHECK"] * 4 + ["W-UNIT"]
     assert {row["status"] for row in report.reconciliation} == {"not_checked"} and report.unexplained == []
+    assert [row["item"] for row in report.reconciliation] == ["cash", "customer_deposits", "debt", "shares"]
+    assert "推定的 1、還沒有佐證" in found(report, "W-UNIT")[0]
     record, _report = add(spec, tmp_path, conn)
-    assert [row["status"] for row in record["check_summary"]["reconciliation"]] == ["not_checked"] * 3
-    assert len(record["check_summary"]["warnings"]) == 3
+    assert [row["status"] for row in record["check_summary"]["reconciliation"]] == ["not_checked"] * 4
+    assert len(record["check_summary"]["warnings"]) == 5
 
 
 def test_declared_absence_on_the_spec_side_is_not_checked_either(tmp_path, conn) -> None:
@@ -480,6 +493,309 @@ def test_currencies_are_compared_never_converted(tmp_path, conn) -> None:
     report = check(spec, tmp_path, conn, registry=registry(**{"CASE.A": ("co:case_a", "CAD", "CAD")}))
     assert any("結算幣別是 CAD" in message and "算不出來" in message for message in found(report, "W-CURRENCY"))
     assert report.errors == []
+
+
+# ---------------------------------------------------------------------------
+# 第二道的洞（R2 F1）：Engine C 比不到的金額，倍率要有別的東西把關
+# ---------------------------------------------------------------------------
+
+def with_investments(spec: dict, text: str, scale: float, *, doc: str | None = None, quote: str | None = None) -> dict:
+    """加一格短期投資（預設和現金同一份出處檔）。"""
+    fact = fx.fact(text, scale, label="Short-term investments", doc=doc or doc_of(spec, "cash.unrestricted_cash"))
+    if quote is not None:
+        fact["source"]["quote"] = quote
+    spec["cash"]["short_term_investments"] = fact
+    return spec
+
+
+def seed_cash_and_investments(db) -> None:
+    """快照的現金含短期投資 2,250；同期的現金及約當現金 1,750（10-Q 申報人）。"""
+    seed(db, cash=2_250 * MILLION, history=False)
+    add_history(db, "CASE.A", "cash", fx.BS_END, 1_750 * MILLION)
+    add_history(db, "CASE.A", "shares_outstanding_cover", "2026-11-02", fx.case_shares("CASE.A"), currency="shares")
+    db.commit()
+
+
+def test_short_term_investments_are_reconciled_on_their_own(tmp_path, conn) -> None:
+    """現金那一項取「最接近的一對」：不受限現金自己對得上就過，短期投資的倍率錯一千倍它看不到——所以短期投資自己成一項。"""
+    spec = with_investments(fx.case_spec(), "500", 1e6)
+    fx.write_docs(tmp_path, spec)
+    seed_cash_and_investments(conn)
+    report = check(spec, tmp_path, conn)
+    assert report.findings == [], [finding.line() for finding in report.findings]
+    rows = recon(report)
+    assert list(rows) == ["cash", "short_term_investments", "customer_deposits", "debt", "shares"]
+    assert rows["cash"]["best"]["spec"] == "不受限現金" and rows["short_term_investments"]["status"] == "matched"
+    assert rows["short_term_investments"]["best"]["spec"] == "不受限現金＋短期投資"
+    assert [c["source"] for c in rows["short_term_investments"]["engine"]] == ["engine_c.financial_snapshots.cash_and_equivalents"]
+
+    wrong = with_investments(fx.case_spec(), "500", 1e9, doc="library/raw/case_a_investments.md")  # 多寫三個 0（另一份出處檔）
+    fx.write_docs(tmp_path, wrong)
+    assert core.validate_spec(wrong) == []
+    report = check(wrong, tmp_path, conn)
+    assert report.errors == [] and [finding.code for finding in report.warnings] == ["W-RECON"]
+    assert recon(report)["cash"]["status"] == "matched"  # 現金那一項照樣對得上——洞就在這裡
+    row = recon(report)["short_term_investments"]
+    assert row["status"] == "mismatch" and row["best"]["rel_diff"] > 0.99 and row["explained"] is False
+    assert '"recon:short_term_investments"' in report.warnings[0].message and report.unexplained == report.warnings
+    with pytest.raises(ContractViolation, match="短期投資對不上"):
+        add(wrong, tmp_path, conn)
+    assert not (tmp_path / "cards.jsonl").exists()
+
+
+def test_investments_without_a_snapshot_fall_back_to_scale_evidence(tmp_path, conn) -> None:
+    """短期投資能比的只有快照的「現金含短期投資」。沒有快照：金額沒核——倍率有旁證才不印「沒核」。"""
+    seed_cash_and_investments(conn)
+    conn.execute("DELETE FROM financial_snapshots")
+    alone = with_investments(fx.case_spec(), "500", 1e9, doc="library/raw/case_a_investments.md")
+    fx.write_docs(tmp_path, alone)
+    report = check(alone, tmp_path, conn)
+    row = recon(report)["short_term_investments"]
+    assert row["status"] == "not_checked" and "沒有可用的快照" in row["reason"] and "scale_evidence" not in row
+    assert any("短期投資沒對帳" in message and "引文沒有自帶單位字" in message for message in found(report, "W-NOCHECK"))
+    beside_cash = with_investments(fx.case_spec(), "500", 1e6)  # 和對過帳的現金同一份檔、同一個倍率
+    fx.write_docs(tmp_path, beside_cash)
+    report = check(beside_cash, tmp_path, conn)
+    row = recon(report)["short_term_investments"]
+    assert (row["status"], row["scale_evidence"]) == ("scale_only", "same_doc")
+    assert not any("短期投資" in message for message in found(report, "W-NOCHECK"))
+    worded = with_investments(fx.case_spec(), "500", 1e6, doc="library/raw/case_a_investments.md",
+                              quote="short-term investments of $500 million")
+    fx.write_docs(tmp_path, worded)
+    row = recon(check(worded, tmp_path, conn))["short_term_investments"]
+    assert (row["status"], row["scale_evidence"]) == ("scale_only", "unit_word")
+    assert set(provider.SCALE_EVIDENCE) == {"same_doc", "unit_word"}
+
+
+def test_cash_reconciled_through_the_snapshot_already_covers_the_investments(tmp_path, conn) -> None:
+    """沒有同期的財報數字時，現金那一項最接近的一對就是「現金＋短期投資 ↔ 快照」——那一列已經是短期投資的結果，不重複再比一次。"""
+    spec = with_investments(fx.case_spec(), "500", 1e6)
+    fx.write_docs(tmp_path, spec)
+    seed(conn, cash=2_250 * MILLION, history=False)
+    add_history(conn, "CASE.A", "shares_outstanding_cover", "2026-11-02", fx.case_shares("CASE.A"), currency="shares")
+    report = check(spec, tmp_path, conn)
+    assert report.findings == [] and "short_term_investments" not in recon(report)
+    assert recon(report)["cash"]["best"]["spec"] == "不受限現金＋短期投資" and recon(report)["cash"]["best"]["with_investments"] is True
+    spec["cash"]["short_term_investments"]["scale"] = 1e9  # 多寫三個 0：現金那一項自己就對不上（再加上同檔倍率不一致）
+    report = check(spec, tmp_path, conn)
+    assert {finding.code for finding in report.warnings} == {"W-RECON", "W-SCALE"} and len(report.unexplained) >= 2
+
+
+def test_same_period_cash_is_never_paired_with_cash_plus_investments(tmp_path, conn) -> None:
+    """同期的「現金及約當現金」不含短期投資。現金少寫三個 0、短期投資又剛好和真的現金差不多大時，「現金＋短期投資」會和它湊成一對——不配。"""
+    spec = with_investments(fx.case_spec(), "1,700", 1e6)
+    spec["cash"]["unrestricted_cash"]["scale"] = 1e3  # 1,750 百萬寫成 1,750 千
+    fx.write_docs(tmp_path, spec)
+    seed(conn, snapshot=False)  # 只有同期的現金 1,750 百萬
+    row = recon(check(spec, tmp_path, conn))["cash"]
+    assert [variant["label"] for variant in row["spec"]] == ["不受限現金", "不受限現金＋短期投資"]
+    assert row["status"] == "mismatch" and row["best"]["spec"] == "不受限現金" and row["best"]["rel_diff"] > 0.99
+
+
+def test_customer_deposits_have_no_second_source_so_their_scale_needs_evidence(tmp_path, conn) -> None:
+    """客戶預收款是減項（少寫三個 0＝自有淨現金與安全墊偏高），Engine C 卻沒有這一項。
+    同一份出處檔的金額倍率要一致——不一致要寫一句說明才收；這一條不靠 Engine C。"""
+    spec = ready(tmp_path, conn)
+    balance = doc_of(spec, "cash.unrestricted_cash")
+    spec["cash"]["customer_deposits"]["scale"] = 1e3  # 333 百萬寫成 333 千：契約與引文核對都過
+    assert core.validate_spec(spec) == []
+    report = check(spec, tmp_path, conn)
+    assert report.errors == [] and [finding.code for finding in report.warnings] == ["W-NOCHECK", "W-SCALE"]
+    assert recon(report)["customer_deposits"]["status"] == "not_checked"  # 倍率和對過帳的現金不一樣：沒有旁證
+    key, warning = f"scale:{balance}", report.warnings[1]
+    assert report.unexplained == [warning] and warning.samples == (key,) and f'"{key}"' in warning.message
+    assert "×1,000：cash.customer_deposits" in warning.message and "×1,000,000：cash.unrestricted_cash" in warning.message
+    with pytest.raises(ContractViolation, match="倍率有疑問、又沒寫說明"):
+        add(spec, tmp_path, conn)
+    assert not (tmp_path / "cards.jsonl").exists()
+    spec["explain"] = {key: "ok"}
+    assert "太短，不算" in check(spec, tmp_path, conn).unexplained[0].message
+    spec["explain"] = {key: "這一列抄自附註的表（千元），其餘是資產負債表（百萬元）"}
+    report = check(spec, tmp_path, conn)
+    assert report.errors == [] and report.unexplained == [] and "已寫說明" in report.warnings[1].message
+    record, _report = add(spec, tmp_path, conn)
+    assert record["check_summary"]["explained"] == spec["explain"]
+    clean = fx.case_spec()
+    clean["explain"] = {key: "先寫起來放著，免得之後倍率被擋下來"}
+    report = check(clean, tmp_path, conn)
+    assert [finding.code for finding in report.errors] == ["E-EXPLAIN"] and "沒有對應的差異" in report.errors[0].message
+
+
+def test_deposits_cited_from_another_document_need_a_unit_word_or_stay_unchecked(tmp_path, conn) -> None:
+    """另一份出處檔、表格裡的數（沒有單位字）：沒有任何東西能替它的倍率作保——印「沒核」（不擋寫入，帳上與卡頭都記著）。
+    引文自帶單位字就有旁證；單位字和 scale 對不上則是契約直接拒收。"""
+    seed(conn)
+    spec = fx.case_spec()
+    spec["cash"]["customer_deposits"] = fx.fact("333", 1e6, label="Customer deposits and contract liabilities",
+                                                doc="library/raw/case_a_note7.md")
+    fx.write_docs(tmp_path, spec)
+    report = check(spec, tmp_path, conn)
+    assert [finding.code for finding in report.findings] == ["W-NOCHECK"] and report.unexplained == []
+    assert "客戶預收款沒對帳" in report.warnings[0].message and "引文沒有自帶單位字" in report.warnings[0].message
+    assert recon(report)["customer_deposits"]["status"] == "not_checked"
+    spec["cash"]["customer_deposits"]["source"]["quote"] = "customer deposits and contract liabilities of $333 million"
+    fx.write_docs(tmp_path, spec)
+    report = check(spec, tmp_path, conn)
+    assert report.findings == [] and recon(report)["customer_deposits"]["scale_evidence"] == "unit_word"
+    spec["cash"]["customer_deposits"]["scale"] = 1e3
+    assert [finding.code for finding in check(spec, tmp_path, conn).errors] == ["E-SCALE"]
+
+
+def test_amounts_with_their_own_unit_word_stand_apart_from_the_table(tmp_path, conn) -> None:
+    """引文自帶單位字的金額各憑自己的引文：不拿去和同一份檔的表格數比倍率，也不能替表格裡的數作保（它的倍率不是從表頭來的）。"""
+    seed(conn)
+    spec = fx.case_spec()
+    annual = doc_of(spec, "orders.backlog")
+    spec["orders"]["backlog"] = fx.fact("2.7", 1e9, label="RPO", doc=annual, period_end="2026-06-30")
+    spec["orders"]["backlog"]["source"]["quote"] = "remaining performance obligations of $2.7 billion"
+    fx.write_docs(tmp_path, spec)
+    assert check(spec, tmp_path, conn).findings == []  # 同一份檔的歷年營收是百萬（表格）；這一句是十億（內文）——不算不一致
+    cash = spec["cash"]["unrestricted_cash"]
+    cash["source"]["quote"] = "cash and cash equivalents of $1,750 million"
+    fx.write_docs(tmp_path, spec)
+    spec["cash"]["interest_bearing_debt"] = fx.none("Balance Sheets; Note 8 Debt", "夾具：這一段拿掉借款，只留現金可以作保",
+                                                    doc=doc_of(spec, "cash.customer_deposits"))
+    conn.execute("UPDATE financial_snapshots SET total_debt = lease_liabilities")
+    report = check(spec, tmp_path, conn)
+    assert recon(report)["cash"]["status"] == "matched" and recon(report)["customer_deposits"]["status"] == "not_checked"
+    assert [finding.code for finding in report.findings] == ["W-NOCHECK"]
+
+
+def test_only_a_reconciled_amount_can_vouch_for_its_neighbours(tmp_path, conn) -> None:
+    """「同一份出處檔、同一個倍率」的旁證只有**對過帳的**金額給得起：現金自己對不上（就算寫了說明）的時候，它旁邊的客戶預收款沒有旁證。"""
+    spec = fx.case_spec("CASE.B")  # 沒有借款：能作保的只有現金
+    fx.write_docs(tmp_path, spec)
+    seed(conn, "CASE.B", cash=5 * MILLION)  # Engine C 的現金差很多
+    rows = recon(check(spec, tmp_path, conn))
+    assert rows["cash"]["status"] == "mismatch" and rows["customer_deposits"]["status"] == "not_checked"
+    spec["explain"] = {"recon:cash": "Engine C 這一期的現金是上一季的舊數，公司季後收到一筆大額預收款"}
+    report = check(spec, tmp_path, conn)
+    assert recon(report)["cash"]["explained"] is True and recon(report)["customer_deposits"]["status"] == "not_checked"
+    assert report.unexplained == [] and [finding.code for finding in report.warnings] == ["W-RECON", "W-NOCHECK"]
+
+
+def test_more_dilutive_shares_than_basic_shares_needs_a_sentence(tmp_path, conn) -> None:
+    """稀釋股數沒有第二個來源；多寫三個 0 會讓市值大幾十倍、三條線全部縮水。比基本股數還多就要寫一句說明。"""
+    spec = ready(tmp_path, conn)
+    spec["ownership"]["dilutive_shares"] = fx.fact("5,813", 1e6, label="Dilutive effect of equity awards",
+                                                   doc=doc_of(spec, "cash.unrestricted_cash"), currency=None, period_end=None)
+    fx.write_docs(tmp_path, spec)
+    report = check(spec, tmp_path, conn)
+    assert report.errors == [] and [finding.code for finding in report.warnings] == ["W-SCALE"]
+    assert report.warnings[0].samples == ("scale:ownership.dilutive_shares",) and report.unexplained == report.warnings
+    assert "比基本股數" in report.warnings[0].message
+    spec["ownership"]["dilutive_shares"]["scale"] = 1e3  # 表上的單位是千股
+    assert check(spec, tmp_path, conn).findings == []
+
+
+# ---------------------------------------------------------------------------
+# 掛牌單位比率推定為 1 的要有佐證（R2 F3）
+# ---------------------------------------------------------------------------
+
+def test_an_assumed_ratio_of_one_needs_the_share_counts_to_agree(tmp_path, conn) -> None:
+    """申報類別判不出來、名冊也沒登記比率：「一個掛牌單位＝1 股普通股」只是推定。唯一的佐證是假設檔的基本股數對得上快照的掛牌單位數；
+    對不上時分不出是股數錯還是比率不是 1——拒收，寫說明沒有用（以前一句 explain 就能照比率 1 算出差一倍的市值）。"""
+    spec = fx.case_spec("CASE.B")
+    fx.write_docs(tmp_path, spec)
+    seed(conn, "CASE.B", history=False)  # 沒有任何申報紀錄：類別 unknown
+    assert provider.listed_unit("CASE.B", "co:case_b", conn, registry(), TODAY) == {
+        "value": 1.0, "basis": "assumed", "source": None, "filer_class": "unknown"}
+    report = check(spec, tmp_path, conn)
+    assert report.findings == [], [finding.line() for finding in report.findings]  # 股數對得上快照：推定站得住
+    add(spec, tmp_path, conn)
+    view = view_of("CASE.B", tmp_path, conn)
+    assert view["lines"]["floor"].get("absence_kind") is None
+    assert view["basis"]["listed_units"]["detail"] == {"ordinary_per_listed_unit": 1.0, "ratio_basis": "assumed"}
+
+    # 掛的其實是存託憑證（1 ADS＝2 股）而名冊沒登記：快照的掛牌單位數只有一半、每單位的價格是兩倍
+    conn.execute("UPDATE financial_snapshots SET shares_outstanding = shares_outstanding / 2, price = price * 2")
+    report = check(spec, tmp_path, conn)
+    assert [finding.code for finding in report.errors] == ["E-UNIT"] and found(report, "W-RECON") == []
+    assert "推定的 1" in report.errors[0].message and "ordinary_per_listed_unit" in report.errors[0].message
+    assert "差 50%" in report.errors[0].message and recon(report)["shares"]["status"] == "mismatch"
+    explained = copy.deepcopy(spec)
+    explained["explain"] = {"recon:shares": "快照的股數是 ADS 數，一個 ADS 代表兩股普通股"}
+    report = check(explained, tmp_path, conn)
+    assert [finding.code for finding in report.errors] == ["E-UNIT"] and recon(report)["shares"]["explained"] is False
+    with pytest.raises(ContractViolation, match="E-UNIT"):
+        add(explained, tmp_path, conn, reason="試著用一句說明帶過掛牌單位比率")
+    # 已經在帳上的那一版（寫的時候站得住）：現在站不住了——三條線不照 1 算
+    doubted = view_of("CASE.B", tmp_path, conn)
+    assert doubted["status"] == "ok" and doubted["lines"]["floor"]["absence_kind"] == "inputs_incompatible"
+    assert "推定的 1、站不住" in doubted["lines"]["floor"]["reason"] and "差 50%" in doubted["lines"]["floor"]["reason"]
+    assert doubted["basis"]["diluted_market_cap"].get("value") is None
+    # 名冊登記了比率：照比率算，和直接掛普通股的那張卡同一個市值
+    registered = view_of("CASE.B", tmp_path, conn, registry=ads_registry())
+    plain = core.compute_card(spec, fx.case_market("CASE.B"))
+    assert registered["basis"]["diluted_market_cap"]["value"] == pytest.approx(plain["basis"]["diluted_market_cap"]["value"])
+    assert check(spec, tmp_path, conn, registry=ads_registry()).findings == []
+
+    conn.execute("UPDATE financial_snapshots SET shares_outstanding = NULL")  # 沒有東西可以佐證
+    report = check(spec, tmp_path, conn)
+    assert report.errors == [] and any("推定的 1、還沒有佐證" in message for message in found(report, "W-UNIT"))
+    floor = view_of("CASE.B", tmp_path, conn)["lines"]["floor"]
+    assert floor["absence_kind"] == "inputs_incompatible" and "可以佐證" in floor["reason"]
+
+
+def test_a_recognised_quarterly_filer_is_a_direct_listing_and_keeps_the_explainable_path(tmp_path, conn) -> None:
+    """認得出是 10-Q 申報人的不算推定：股數對不上走原來的路（寫一句說明才收），不是拒收。"""
+    spec = ready(tmp_path, conn)  # 有 10-Q 的申報紀錄
+    assert provider.listed_unit("CASE.A", "co:case_a", conn, registry(), TODAY)["basis"] == "direct_listing"
+    conn.execute("UPDATE financial_snapshots SET shares_outstanding = shares_outstanding * 2")
+    report = check(spec, tmp_path, conn)
+    assert report.errors == [] and [finding.code for finding in report.warnings] == ["W-RECON"]
+    view_spec = copy.deepcopy(spec)
+    view_spec["explain"] = {"recon:shares": "封面日之後 1 拆 2，快照已經是分割後的股數"}
+    add(view_spec, tmp_path, conn)
+    assert view_of("CASE.A", tmp_path, conn)["lines"]["floor"].get("absence_kind") is None
+
+
+# ---------------------------------------------------------------------------
+# 自由欄位不得把價格帶進帳（R2 F2）；寫了說明才收的差異要在卡上看得到（R2 F4）
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("where", [(), ("cash", "unrestricted_cash")])
+def test_a_note_cannot_carry_a_price_into_the_ledger(tmp_path, conn, where) -> None:
+    spec = ready(tmp_path, conn)
+    node = spec
+    for step in where:
+        node = node[step]
+    node["note"] = {"target_price": 400, "market_cap": 9.9e10, "seen": 244.3}
+    report = check(spec, tmp_path, conn)
+    assert {finding.code for finding in report.errors} == {"E-PRICE", "E-SHAPE"} and len(found(report, "E-PRICE")) == 2
+    with pytest.raises(ContractViolation, match="假設檔拒收"):
+        add(spec, tmp_path, conn)
+    assert not (tmp_path / "cards.jsonl").exists()
+    node["note"] = "長期投資沒有計入自有淨現金——口徑只收短期投資"
+    record, _report = add(spec, tmp_path, conn)
+    assert record["spec"] == spec and "244.3" not in (tmp_path / "cards.jsonl").read_text(encoding="utf-8")
+
+
+def test_gaps_accepted_with_a_sentence_and_unchecked_items_show_on_the_card(tmp_path, conn) -> None:
+    """差異寫了說明就能進帳——所以卡上要看得到那句說明，不然「寫一句話就過」和「核過、對得上」在卡上長得一樣。"""
+    spec = ready(tmp_path, conn, "CASE.B")
+    add(spec, tmp_path, conn)
+    assert "寫卡時" not in core.render_card(view_of("CASE.B", tmp_path, conn))  # 都對上的卡：不多印一行
+    assert core.check_notes(view_of("CASE.B", tmp_path, conn)["check_summary"]) == []
+
+    conn.execute("UPDATE financial_snapshots SET lease_liabilities = NULL")  # 快照分不出租賃：有息負債對不上
+    balance = doc_of(spec, "cash.unrestricted_cash")
+    revised = copy.deepcopy(spec)
+    revised["cash"]["restricted_cash"] = fx.fact("200", 1e3, label="Restricted cash", doc=balance)  # 同檔不同倍率
+    revised["cash"]["customer_deposits"] = fx.fact("10", 1e6, label="Customer deposits", doc="library/raw/case_b_note7.md")
+    revised["explain"] = {"recon:debt": "Engine C 的總債是營業租賃負債（Note 9），公司沒有銀行借款與公司債",
+                          f"scale:{balance}": "受限現金抄自附註的表（千元），其餘是資產負債表（百萬元）"}
+    fx.write_docs(tmp_path, revised)
+    _record, report = add(revised, tmp_path, conn, reason="補受限現金；客戶預收款改引附註；有息負債的差異寫說明")
+    assert report.unexplained == [] and sorted(f.code for f in report.warnings) == ["W-NOCHECK", "W-RECON", "W-SCALE"]
+    view = view_of("CASE.B", tmp_path, conn)
+    text = core.render_card(view)
+    assert "- ⚠ 寫卡時有息負債對不上 Engine C（差 100%）、寫了說明才收：Engine C 的總債是營業租賃負債（Note 9）" in text
+    assert f"- ⚠ 寫卡時倍率有疑問（{balance}）、寫了說明才收：受限現金抄自附註的表（千元）" in text
+    assert "- ⚠ 寫卡時沒有第二個來源可核的項：客戶預收款——這幾格的倍率（scale）只有引文一個依據" in text
+    assert core.check_notes(view["check_summary"]) == [line[len("- ⚠ "):] for line in text.splitlines() if "寫卡時" in line]
+    for junk in (None, [], "x", {"reconciliation": "x", "explained": 3}, {"reconciliation": [None, {"status": "mismatch"}]}):
+        assert isinstance(core.check_notes(junk), list)  # 舊列或壞掉的摘要：不 crash
 
 
 # ---------------------------------------------------------------------------
@@ -545,7 +861,8 @@ def test_add_appends_the_spec_and_the_check_summary_and_nothing_derived_from_pri
     assert record["brief_id"] == "ib_fixture" and record["ticker"] == "CASE.A" and record["company_id"] == "co:case_a"
     summary = record["check_summary"]
     assert summary["errors"] == 0 and summary["quotes_checked"] == report.quotes_checked and summary["tolerance"] == 0.10
-    assert summary["checked_at"] == record["created_at"] and len(summary["reconciliation"]) == 3
+    assert summary["checked_at"] == record["created_at"]
+    assert [row["item"] for row in summary["reconciliation"]] == ["cash", "customer_deposits", "debt", "shares"]
     # 帳上沒有價格、沒有算好的三條線——那些每次看的時候現算
     text = lines[0]
     assert "244.3" not in text and '"lines"' not in text and '"price"' not in text and "diluted_market_cap" not in text
@@ -942,13 +1259,15 @@ def test_cli_check_exit_codes_tell_errors_from_unexplained_gaps(monkeypatch, cap
     wire_cli(monkeypatch, tmp_path, conn)
     assert cli.main(["three-lines", "check", spec_file(tmp_path, spec)]) == 0
     out = capsys.readouterr().out
-    assert "ERROR 0｜WARN 0｜對帳對不上還沒寫說明 0" in out and "第二道（對 Engine C）現金：對上" in out
+    assert "ERROR 0｜WARN 0｜對帳對不上或倍率有疑問、還沒寫說明 0" in out and "第二道（對 Engine C）現金：對上" in out
+    assert "第二道（對 Engine C）客戶預收款：金額沒得比、倍率有旁證（和對過帳的金額同一份出處檔、同一個倍率）" in out
     assert "①" not in out and "244.3" not in out and "約現價" not in out  # check 不印三條線、不印現價
     wrong_scale = copy.deepcopy(spec)
     wrong_scale["cash"]["unrestricted_cash"]["scale"] = 1e9
     assert cli.main(["three-lines", "check", spec_file(tmp_path, wrong_scale)]) == 1
     out = capsys.readouterr().out
-    assert "⚠ W-RECON 現金對不上 Engine C" in out and "對帳對不上還沒寫說明 1" in out and "差 99.9%" in out
+    assert "⚠ W-RECON 現金對不上 Engine C" in out and "還沒寫說明 2" in out and "差 99.9%" in out
+    assert "⚠ W-SCALE 同一份出處檔 library/raw/case_a_10q.md 的金額用了不一樣的倍率" in out and "›" not in out
     bad_quote = copy.deepcopy(spec)
     bad_quote["cash"]["customer_deposits"]["text"] = "334"
     assert cli.main(["three-lines", "check", spec_file(tmp_path, bad_quote), "--format", "json"]) == 2
