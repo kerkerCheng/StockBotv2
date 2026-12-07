@@ -86,6 +86,8 @@ FORBIDDEN_RUNTIME_MODULES = (
     "webapp.materialize", "engine_c", "decision_lab", "fetchers",
     # 2026-12-07（Phase 9B Step 9B.1）：三條線的算式與取數——放行一個新的財務算式的同一個 change，補上「request path 碰不到它」。
     "alpha.three_lines", "alpha.providers.three_lines",
+    # 2026-12-07（Step 9B.3）：卡的 HTML 版會載入三條線的算式模組——要放上 APP 就由物化那一步產生片段，request path 不現排。
+    "alpha.three_lines_page",
 )
 
 

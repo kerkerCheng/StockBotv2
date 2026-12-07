@@ -1735,7 +1735,11 @@ def build_parser() -> argparse.ArgumentParser:
     three_show = three_sub.add_parser(
         "show", help="一檔現行的卡：帳上的假設檔＋當下的現價現算（由現價導出——做深蒐證中不要跑）")
     three_show.add_argument("ticker")
-    three_show.add_argument("--format", choices=("text", "json"), default="text")
+    three_show.add_argument("--format", choices=("text", "json", "html"), default="text",
+                            help="text＝給模型與查核讀的文字卡；html＝給人讀的單檔網頁（圖＋摺疊，手機寬）；json＝逐格明細")
+    three_show.add_argument("--out", default=None, help="html 寫到這個檔（UTF-8）；不給就印到 stdout")
+    three_show.add_argument("--theme", choices=("auto", "dark", "light"), default="auto",
+                            help="html 的深淺色：auto 跟著裝置（預設），dark／light 釘死（截圖用）")
     three_list = three_sub.add_parser("list", help="每家的現行卡：第幾版、資產負債表日、過期了沒（沒有價格）")
     three_list.add_argument("--format", choices=("text", "json"), default="text")
     three.set_defaults(func=cmd_three_lines)
@@ -2059,6 +2063,15 @@ def _three_lines_card(args: argparse.Namespace) -> int:
             return 2
         if args.format == "json":
             print(json.dumps(view, ensure_ascii=False, indent=2, default=str))
+        elif view["status"] == "ok" and args.format == "html":
+            from . import three_lines_page  # 只有印網頁時才載入（文字卡與 json 用不到）
+
+            page = three_lines_page.card_page(view, theme=args.theme)
+            if args.out:
+                Path(args.out).write_bytes(page.encode("utf-8"))
+                print(f"✓ 寫到 {args.out}（{view['ticker']} 第 {view.get('revision')} 版；用瀏覽器開）")
+            else:
+                print(page)
         elif view["status"] == "ok":
             print(core.render_card(view))
         else:

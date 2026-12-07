@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>AEHR 三條線賠率卡</title>
+<style>
+:root { --bg: #0e1116; --surface: #161b22; --border: #2b333d; --text: #e6edf3; --muted: #9aa7b4; --dim: #6f7d8c; --viz-s1: #3987e5; --viz-warning: #fab219; --viz-axis: #383835; --viz-muted: #898781; }
+@media (prefers-color-scheme: light) { :root { --bg: #f6f8fa; --surface: #ffffff; --border: #d8dee4; --text: #1f2328; --muted: #57606a; --dim: #7a828b; --viz-s1: #2a78d6; --viz-warning: #fab219; --viz-axis: #c3c2b7; --viz-muted: #898781; } }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei",
+    system-ui, sans-serif; }
+main { padding: 16px; max-width: 560px; margin: 0 auto; }
+.tl-card { --tl-plane: var(--bg); display: flex; flex-direction: column; gap: 26px; margin: 0; font-size: 15px;
+  line-height: 1.6; color: var(--text); }
+.tl-card * { box-sizing: border-box; }
+.tl-card h2, .tl-card h3, .tl-card h4, .tl-card p, .tl-card ul, .tl-card figure, .tl-card table { margin: 0; }
+.tl-card h2 { font-size: 21px; line-height: 1.35; font-weight: 700; }
+.tl-card h3 { font-size: 16px; line-height: 1.45; font-weight: 700; }
+.tl-card h4 { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.tl-card header, .tl-card section { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.tl-card header { gap: 6px; }
+.tl-card ul { padding-left: 1.2em; }
+.tl-card b { font-weight: 700; }
+.tl-card .tl-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 13px; color: var(--muted); }
+.tl-card .tl-pill { padding: 0 9px; border: 1px solid var(--border); border-radius: 999px; font-size: 12.5px; line-height: 1.7;
+  color: var(--text); white-space: nowrap; }
+.tl-card .tl-sub { font-size: 12.5px; line-height: 1.6; color: var(--muted); font-weight: 400; }
+.tl-card .tl-gaps { list-style: none; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px;
+  border-left: 3px solid var(--viz-warning); border-radius: 0 8px 8px 0; background: var(--surface);
+  font-size: 13.5px; line-height: 1.5; }
+.tl-card .tl-gaps li { display: flex; flex-direction: column; }
+.tl-card .tl-gaps b { font-weight: 600; }
+.tl-card .tl-lead { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.tl-card .tl-lead li { display: flex; flex-direction: column; }
+.tl-card .tl-lead b { font-size: 18px; white-space: nowrap; }
+.tl-card figure { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.tl-card figcaption { font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+.tl-card svg { display: block; width: 100%; max-width: 560px; height: auto; color: var(--text); font-size: 12px; }
+.tl-card svg text { fill: currentColor; }
+.tl-card svg text.muted, .tl-card svg .tl-q { fill: var(--muted); }
+.tl-card svg .tl-n { font-size: 13px; }
+.tl-card svg .tl-v { font-size: 14px; font-weight: 700; }
+.tl-card svg .tl-b { font-weight: 700; }
+.tl-card svg .tl-ax { font-size: 11px; }
+.tl-card svg .tl-track { fill: var(--border); }
+.tl-card svg .tl-range { fill: var(--viz-s1); }
+.tl-card svg .tl-dot { stroke: var(--tl-plane); stroke-width: 2; }
+.tl-card svg .tl-now { stroke: var(--text); stroke-width: 1.5; }
+.tl-card svg .tl-bar { fill: var(--viz-muted); }
+.tl-card svg .tl-bar-soft { fill: color-mix(in srgb, var(--viz-muted) 40%, var(--tl-plane)); }
+.tl-card svg .tl-hi { fill: var(--viz-s1); }
+.tl-card svg .tl-hi-soft { fill: color-mix(in srgb, var(--viz-s1) 42%, var(--tl-plane)); }
+.tl-card svg .bar { fill: var(--viz-muted); }
+.tl-card svg .bar-alt { fill: var(--viz-s1); }
+.tl-card svg .axis { stroke: var(--viz-axis); }
+.tl-card details { font-size: 13px; line-height: 1.6; color: var(--muted); }
+.tl-card details > summary { cursor: pointer; width: fit-content; }
+.tl-card details > * + * { margin-top: 8px; }
+.tl-card details li { margin-top: 4px; }
+.tl-card details b { color: var(--text); }
+.tl-card .tl-why { list-style: none; padding: 0; }
+.tl-card .tl-why li { display: flex; flex-direction: column; margin-top: 8px; }
+.tl-card .tw { overflow-x: auto; min-width: 0; }
+.tl-card table { border-collapse: collapse; width: 100%; font-size: 13px; line-height: 1.5; }
+.tl-card th, .tl-card td { text-align: left; vertical-align: top; padding: 5px 10px 5px 0; border-bottom: 1px solid var(--border); }
+.tl-card th { font-size: 12px; font-weight: 700; color: var(--muted); }
+.tl-card td.r, .tl-card th.r { text-align: right; padding-right: 0; padding-left: 10px; white-space: nowrap;
+  font-variant-numeric: tabular-nums; }
+.tl-card .tl-flag { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--border); }
+.tl-card .tl-flag-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.tl-card .tl-chip { display: inline-flex; align-items: center; gap: 4px; padding: 0 9px; border: 1px solid var(--border);
+  border-radius: 999px; font-size: 12.5px; line-height: 1.7; white-space: nowrap; color: var(--text); }
+.tl-card .tl-chip-on { border-color: var(--viz-warning); }
+.tl-card .tl-chip-on .tl-ic { color: var(--viz-warning); font-size: 10px; }
+.tl-card .tl-chip-na { border-style: dashed; color: var(--muted); }
+.tl-card .tl-kv { font-size: 13.5px; }
+.tl-card .tl-kv th { width: 4.6em; white-space: nowrap; font-size: 12.5px; }
+.tl-card .tl-kv td.when { width: 6.6em; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--muted); }
+.tl-card .tl-trap { display: grid; grid-template-columns: 2.6em 1fr; gap: 0 10px; padding-top: 10px;
+  border-top: 1px solid var(--border); }
+.tl-card .tl-trap > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.tl-card .tl-k { font-size: 13px; font-weight: 700; color: var(--muted); padding-top: 1px; }
+.tl-card .tl-main { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.tl-card .tl-more { padding-top: 12px; border-top: 1px solid var(--border); }
+</style>
+</head>
+<body>
+<main>
+<article class="tl-card">
+<header>
+<h2>AEHR 三條線賠率卡</h2>
+<p class="tl-meta"><span class="tl-pill">A 軌</span><span class="tl-chip tl-chip-on"><span class="tl-ic">▲</span>供給時鐘撞車</span><span>現價 51.43 USD（2026-12-04）</span><span>第 1 版（2026-12-07）</span></p>
+</header>
+<section>
+<h3>① 撿錯掉到哪、③ 做滿到哪</h3>
+<figure>
+<svg viewBox="0 0 360 105" role="img" aria-label="約現價的幾倍（現價＝1 倍）：① 安全墊 0.12–0.19 倍；③ 晶圓級燒機放量 1.41–2.54 倍">
+<title>約現價的幾倍（現價＝1 倍）：① 安全墊 0.12–0.19 倍；③ 晶圓級燒機放量 1.41–2.54 倍</title>
+<text x="2" y="16" class="tl-n">① 安全墊</text>
+<text x="358" y="16" text-anchor="end" class="tl-v">0.12–0.19 倍</text>
+<rect class="tl-track" x="2" y="24" width="356" height="10" rx="5"></rect>
+<rect class="tl-range" x="15.8" y="24" width="8.2" height="10" rx="5"></rect>
+<line class="tl-now" x1="120.7" y1="20" x2="120.7" y2="38"></line>
+<text x="2" y="60" class="tl-n">③ 晶圓級燒機放量</text>
+<text x="358" y="60" text-anchor="end" class="tl-v">1.41–2.54 倍</text>
+<rect class="tl-track" x="2" y="68" width="356" height="10" rx="5"></rect>
+<rect class="tl-range" x="168.9" y="68" width="135" height="10" rx="5"></rect>
+<line class="tl-now" x1="120.7" y1="64" x2="120.7" y2="82"></line>
+<text x="120.7" y="100" text-anchor="middle" class="tl-ax tl-b">現價</text>
+<text x="3.6" y="100" text-anchor="middle" class="tl-ax tl-q">0</text>
+<text x="61.3" y="100" text-anchor="middle" class="tl-ax tl-q">0.5</text>
+<text x="180" y="100" text-anchor="middle" class="tl-ax tl-q">1.5</text>
+<text x="239.3" y="100" text-anchor="middle" class="tl-ax tl-q">2</text>
+<text x="298.7" y="100" text-anchor="middle" class="tl-ax tl-q">2.5</text>
+<text x="346.9" y="100" text-anchor="middle" class="tl-ax tl-q">3 倍</text>
+</svg>
+<figcaption>橫軸是現價的幾倍，色塊是區間。① 低谷情境、③ 做滿情境，都含自有淨現金 0.97億。</figcaption>
+</figure>
+<details>
+<summary>怎麼算的、每個情境要什麼條件</summary>
+<div class="tw">
+<table>
+<thead><tr><th>情境</th><th class="r">營收</th><th class="r">淨利率</th><th class="r">倍數</th></tr></thead>
+<tbody>
+<tr><td>① 安全墊</td><td class="r">0.7–1億</td><td class="r">10–15%</td><td class="r">15 倍</td></tr>
+<tr><td>③ 晶圓級燒機放量</td><td class="r">5–7億</td><td class="r">26–28%</td><td class="r">18–22 倍</td></tr>
+</tbody>
+</table>
+</div>
+<p>每一列＝（營收 × 淨利率 × 倍數 ＋ 計入的現金 0.97億）÷ 稀釋後市值。</p>
+<ul class="tl-why">
+<li><b>① 安全墊</b><span>情境：2027 上半年那家 AI 加速器大客戶不採用晶圓級燒機，只剩封裝級燒機與既有客戶</span><span>營收的理由：對照組（2026-12-06 手工卡）的假設；FY2026 實際營收 0.50 億美元</span><span>淨利率的理由：對照組（2026-12-06 手工卡）的假設</span><span>倍數的理由：對照組（2026-12-06 手工卡）的假設；不高於常態區間下緣 18 倍</span></li>
+<li><b>③ 晶圓級燒機放量</b><span>要成立：AI 加速器大客戶在台灣封測廠的評估轉成量產訂單，交機跟得上</span><span>什麼時候看得出來：對照組沒有寫明年度</span><span>營收的理由：對照組（2026-12-06 手工卡）的假設</span><span>淨利率的理由：對照組（2026-12-06 手工卡）的假設</span></li>
+</ul>
+</details>
+</section>
+<section>
+<h3>② 現價已經結帳多少</h3>
+<ul class="tl-lead">
+<li><span>現價要求的營收＝明年共識營收（FY2028·4家）的 <b>1.35–1.65 倍</b></span><span class="tl-sub">照共識淨利率 24.7% 算：1.31–1.60 倍</span></li>
+<li><span>現價要求的營收＝公司指引（FY2027）的 <b>2.07–2.52 倍</b></span><span class="tl-sub">照共識淨利率 24.7% 算：2.01–2.46 倍</span></li>
+</ul>
+<figure>
+<svg viewBox="0 0 360 238" role="img" aria-label="營收（USD）：FY2026 實績 0.5億；公司指引（FY2027） 1.5億；明年共識營收（FY2028·4家） 2.3億；現價要求｜常態淨利率 24% 3.1–3.79億；現價要求｜共識淨利率 24.7% 3.02–3.69億；做滿：晶圓級燒機放量 5–7億">
+<title>營收（USD）：FY2026 實績 0.5億；公司指引（FY2027） 1.5億；明年共識營收（FY2028·4家） 2.3億；現價要求｜常態淨利率 24% 3.1–3.79億；現價要求｜共識淨利率 24.7% 3.02–3.69億；做滿：晶圓級燒機放量 5–7億</title>
+<text x="2" y="16" class="tl-n">FY2026 實績</text>
+<text x="358" y="16" text-anchor="end" class="tl-v">0.5億</text>
+<path class="tl-bar" d="M2,23 h22.4 a3,3 0 0 1 3,3 v2 a3,3 0 0 1 -3,3 h-22.4 z"></path>
+<text x="2" y="56" class="tl-n">公司指引（FY2027）</text>
+<text x="358" y="56" text-anchor="end" class="tl-v">1.5億</text>
+<path class="tl-bar" d="M2,63 h73.3 a3,3 0 0 1 3,3 v2 a3,3 0 0 1 -3,3 h-73.3 z"></path>
+<text x="2" y="96" class="tl-n">明年共識營收（FY2028·4家）</text>
+<text x="358" y="96" text-anchor="end" class="tl-v">2.3億</text>
+<path class="tl-bar" d="M2,103 h113.9 a3,3 0 0 1 3,3 v2 a3,3 0 0 1 -3,3 h-113.9 z"></path>
+<text x="2" y="136" class="tl-n tl-b">現價要求｜常態淨利率 24%</text>
+<text x="358" y="136" text-anchor="end" class="tl-v">3.1–3.79億</text>
+<rect class="tl-hi" x="2" y="143" width="157.6" height="8"></rect>
+<path class="tl-hi-soft" d="M159.6,143 h32 a3,3 0 0 1 3,3 v2 a3,3 0 0 1 -3,3 h-32 z"></path>
+<text x="2" y="176" class="tl-n tl-b">現價要求｜共識淨利率 24.7%</text>
+<text x="358" y="176" text-anchor="end" class="tl-v">3.02–3.69億</text>
+<rect class="tl-hi" x="2" y="183" width="153.4" height="8"></rect>
+<path class="tl-hi-soft" d="M155.4,183 h31.1 a3,3 0 0 1 3,3 v2 a3,3 0 0 1 -3,3 h-31.1 z"></path>
+<text x="2" y="216" class="tl-n">做滿：晶圓級燒機放量</text>
+<text x="358" y="216" text-anchor="end" class="tl-v">5–7億</text>
+<rect class="tl-bar" x="2" y="223" width="254.3" height="8"></rect>
+<path class="tl-bar-soft" d="M256.3,223 h98.7 a3,3 0 0 1 3,3 v2 a3,3 0 0 1 -3,3 h-98.7 z"></path>
+</svg>
+<figcaption>現價要求的營收＝出價 16.36億 ÷ 常態倍數 18–22 倍 ÷ 淨利率；淡色那一段是區間。金額單位 USD。</figcaption>
+</figure>
+<details>
+<summary>看數字</summary>
+<div class="tw">
+<table>
+<thead><tr><th>現價要求的營收，是它的幾倍</th><th class="r">照常態淨利率</th><th class="r">照共識淨利率</th></tr></thead>
+<tbody>
+<tr><td>明年共識營收（FY2028·4家）</td><td class="r">1.35–1.65 倍</td><td class="r">1.31–1.60 倍</td></tr>
+<tr><td>公司指引（FY2027）</td><td class="r">2.07–2.52 倍</td><td class="r">2.01–2.46 倍</td></tr>
+<tr><td>做滿：晶圓級燒機放量</td><td class="r">0.44–0.76 倍</td><td class="r">0.43–0.74 倍</td></tr>
+</tbody>
+</table>
+</div>
+</details>
+</section>
+<section>
+<h3>兩面旗</h3>
+<div class="tl-flag">
+<p class="tl-flag-head"><b>供給時鐘</b><span class="tl-chip tl-chip-on"><span class="tl-ic">▲</span>撞車</span></p>
+<p>對手最早的新產能，不晚於本檔的驗證</p>
+<table class="tl-kv">
+<tbody>
+<tr><th>對手最早</th><td class="when">2026-10-06</td><td>Teradyne（Titan HP 加強版燒機）</td></tr>
+<tr><th>本檔驗證</th><td class="when">2027-03-31</td><td>FOX-XP 晶圓級燒機在那家 AI 加速器大客戶的台灣封測廠裝機、進量產環境評估</td></tr>
+</tbody>
+</table>
+</div>
+<div class="tl-flag">
+<p class="tl-flag-head"><b>週期高峰利潤</b><span class="tl-chip tl-chip-na">門檻未定</span></p>
+<p>最新 FY2026 淨利率 <b>-14.3%</b>；之前 4 年的中位數 20.5%（差 -34.8 個百分點）</p>
+<figure>
+<svg viewBox="0 0 360 170" role="img" aria-label="逐年淨利率：FY2022 18.6、FY2023 22.4、FY2024 50.1、FY2025 -6.6、FY2026 -14.3">
+<title>逐年淨利率：FY2022 18.6、FY2023 22.4、FY2024 50.1、FY2025 -6.6、FY2026 -14.3</title>
+<text x="10" y="14" text-anchor="start" font-size="11" class="muted">單位：%</text>
+<rect class="bar-alt" x="340" y="5" width="10" height="10" rx="2"></rect>
+<text x="336" y="14" text-anchor="end" font-size="11" class="muted">最新一年</text>
+<line class="axis" x1="10" y1="107.9" x2="350" y2="107.9"></line>
+<rect class="bar" x="26" y="80.5" width="36" height="27.4" rx="2"></rect>
+<rect class="bar" x="94" y="74.9" width="36" height="33" rx="2"></rect>
+<rect class="bar" x="162" y="34" width="36" height="73.9" rx="2"></rect>
+<rect class="bar" x="230" y="107.9" width="36" height="9.7" rx="2"></rect>
+<rect class="bar-alt" x="298" y="107.9" width="36" height="21.1" rx="2"></rect>
+<text x="44" y="76.5" text-anchor="middle" font-size="11">18.6</text>
+<text x="112" y="70.9" text-anchor="middle" font-size="11">22.4</text>
+<text x="180" y="30" text-anchor="middle" font-size="11">50.1</text>
+<text x="248" y="128.6" text-anchor="middle" font-size="11">-6.6</text>
+<text x="316" y="140" text-anchor="middle" font-size="11">-14.3</text>
+<text x="44" y="162" text-anchor="middle" font-size="11" class="muted">FY2022</text>
+<text x="112" y="162" text-anchor="middle" font-size="11" class="muted">FY2023</text>
+<text x="180" y="162" text-anchor="middle" font-size="11" class="muted">FY2024</text>
+<text x="248" y="162" text-anchor="middle" font-size="11" class="muted">FY2025</text>
+<text x="316" y="162" text-anchor="middle" font-size="11" class="muted">FY2026</text>
+</svg>
+<figcaption>逐年淨利率（歸屬母公司的淨利 ÷ 營收），由舊到新。</figcaption>
+</figure>
+</div>
+</section>
+<section>
+<h3>財報三陷阱</h3>
+<div class="tl-trap">
+<p class="tl-k">現金</p>
+<div>
+<p class="tl-main"><span>自有淨現金 <b>0.97億 USD</b></span></p>
+<p class="tl-sub">現金 1.05億 − 客戶預收款 0.08億</p>
+<p class="tl-sub">沒有：短期投資、有息負債；受限現金 20萬，不算</p>
+</div>
+</div>
+<div class="tl-trap">
+<p class="tl-k">股權</p>
+<div>
+<p class="tl-main"><span>稀釋 <b>+2.7%</b></span><span>沒有少數股權</span><span>贖回條款：沒有</span></p>
+<p class="tl-sub">基本 3,279萬股 ＋ 稀釋 90萬股</p>
+</div>
+</div>
+<div class="tl-trap">
+<p class="tl-k">訂單</p>
+<div>
+<p class="tl-main"><span>最大客戶 26%</span><span>前三大 51%</span><span>在手訂單 1.01億 USD</span><span>可取消</span></p>
+</div>
+</div>
+</section>
+<details class="tl-more">
+<summary>口徑、假設的理由、寫卡時的核對</summary>
+<h4>口徑</h4>
+<ul>
+<li>財報幣別 USD；資產負債表日 2026-09-25；淨利率＝歸屬母公司的淨利 ÷ 營收</li>
+<li>稀釋後市值 17.33億 − 計入的現金 0.97億 ＝ 出價 16.36億（USD）</li>
+</ul>
+<h4>假設的理由</h4>
+<ul>
+<li><b>軌別：A 軌</b>　對照組（2026-12-06 手工卡）的歸類</li>
+<li><b>常態倍數 18–22 倍</b>　對照組（2026-12-06 手工卡）「已結帳」那條線用的本益比 18–22 倍；沒有另外查同業長年的區間</li>
+<li><b>常態淨利率 24%</b>　對照組（2026-12-06 手工卡）用的淨利率 24%（單點）。公司對 FY2027 的說法是非 GAAP 淨利至少營收的 20%；GAAP 淨利率 FY2022–FY2026 是 18.6%、22.4%、50.1%、−6.6%、−14.3%</li>
+</ul>
+<h4>供給時鐘的日期，原文怎麼寫</h4>
+<ul>
+<li>對手最早 2026-10-06：available today</li>
+<li>本檔驗證 2027-03-31：early calendar 2027</li>
+</ul>
+<h4>寫卡時的核對</h4>
+<ul>
+<li>事實 24 格（附逐字出處）、假設 7 格（附理由）、查過沒有 4 格、查不到 0 格</li>
+</ul>
+<p class="tl-sub">卡號 tl_9a64ad1b8692efd8。逐格出處：three-lines show AEHR --format json</p>
+</details>
+</article>
+</main>
+</body>
+</html>

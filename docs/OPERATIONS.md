@@ -1512,8 +1512,14 @@ materialize 用**，不動 `discover_tracked_tickers`——那會連帶擴大 ED
 
 # ── 由現價導出：做深的蒐證與寫作都結束之後才跑 ──
 & '.venv\Scripts\python.exe' -m alpha three-lines show <代號>            # 現行那一版＋當下的現價與共識現算；--format json＝three_lines_card/1
+& '.venv\Scripts\python.exe' -m alpha three-lines show <代號> --format html --out <檔.html> [--theme dark|light]
+#   給人讀的那一面（單檔網頁、手機寬）：一把倍數尺＋一張營收階梯＋兩面旗＋三陷阱，理由與口徑收在摺疊裡；不寫帳。--theme 釘深淺色（截圖用）
 & '.venv\Scripts\python.exe' -m alpha three-lines screen [代號 ...]      # 快篩表；不給代號＝候選板的可開＋已持有；--format json＝three_lines_screen/1
 ```
+
+**同一張卡兩種印法（2026-12-07）：** 文字版（預設）是給模型與查核讀的——卡頭固定印「不是什麼」那幾條（跨模型的防呆）；`--format html`
+（`alpha/three_lines_page.py`，純函式）是給人讀的——**固定的那幾條不印**，只印這張卡自己的缺口、過期與寫了說明才收的差異。兩面讀的是同一份 view，
+HTML 那一面不做三條線的任何算術。還沒有 APP 畫面（放上個股頁首屏是 9C）：現在在本機用瀏覽器開，或看 `docs/reports/phase9b/cards/` 的截圖。
 
 **順序固定：假設檔寫完 → `check` → `add` → 才看卡。** 假設檔沒有任何價格、市值欄位（有就拒收），填的時候不需要、也不應該先看
 `screen`／`show`——偵探「寫之前不看價格」照舊。

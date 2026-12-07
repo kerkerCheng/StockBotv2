@@ -1,0 +1,806 @@
+"""三條線做深卡的 HTML 版——給人讀的那一面（Phase 9B Step 9B.3；plan `docs/plans/2026-12-07-001-feat-phase9b-three-lines-card-plan.md`）。
+
+2026-12-07 使用者讀過四張文字卡：「內容ok 但呈現方式字有點過多…前提警示太多 其實我不會細看 講重要的就好」。所以這一面：
+
+- **一把倍數尺**（① 安全墊與 ③ 每個做滿情境排在同一條橫軸，現價＝1 倍）、**一張營收階梯**（② 現價要求的營收，對實績、指引、共識、
+  做滿）、兩面旗、財報三陷阱；情境的算法、假設的理由、口徑、寫卡時的核對收進摺疊。
+- **固定的「不是什麼」那幾條不印**——每張卡都一樣的字沒有人讀；它們留在 view 的 `this_is_not` 與文字版（`three_lines.render_card`，
+  給模型讀的防呆）。這裡只印**這張卡自己的**缺口、過期、與寫了說明才收的核對差異。
+- **不多主張**：卡上每一個數都來自 `alpha.providers.three_lines.card_view` 的 view。這裡只排版、換單位、估字寬，不做三條線的任何算術
+  （唯一的顯示用比例：稀釋股數 ÷ 基本股數）。除了觀測到的現價，沒有每股價位；三條線並排、不相除。
+
+純函式、零 I/O：同樣的 view 兩次輸出一字不差。`card_fragment` 只用故事頁片段白名單裡的標籤與屬性（`alpha.narrative.story_page`），
+顏色與字級只用 class（APP 的安全標頭擋行內樣式）——之後放上 APP 首屏不必另寫一套；`CARD_CSS` 只用 APP 的色票變數。
+`card_page` 是自帶色票的單檔網頁（截圖、離線看用），色票的值由測試釘在 `webapp/static/styles.css` 上。
+"""
+from __future__ import annotations
+
+import html
+import math
+from typing import Any, Mapping, Sequence
+
+from . import three_lines as core
+from .story_kit import WIDTH, text_width, time_bars
+
+_PAD = 2            # 圖沒有外框，左右只留一點（長條的圓角不被切到）
+_NAME = 13          # 一列的名字
+_VALUE = 14         # 一列的數字（粗體）
+_SMALL = 11         # 刻度字
+_PLOT = WIDTH - 2 * _PAD
+
+#: 可否取消的封閉字彙（`three_lines.CANCELLABILITY`）印成的字
+CANCELLABILITY_WORDS: Mapping[str, str] = {
+    "cancellable": "可取消", "non_cancellable": "不可取消", "take_or_pay": "照付不議", "prepaid": "已預付",
+    "mixed": "部分可取消", "not_disclosed": "沒揭露",
+}
+
+
+# ---------------------------------------------------------------- 字與數的寫法
+
+def _f(value: float) -> str:
+    """座標寫法固定（一位小數、去尾零）：同樣的輸入兩次輸出一字不差。"""
+    text = f"{value:.1f}".rstrip("0").rstrip(".")
+    return "0" if text in ("-0", "") else text
+
+
+def _esc(text: object) -> str:
+    return html.escape(str(text), quote=True)
+
+
+def _trim(text: str) -> str:
+    """去掉小數的尾零（20.0 → 20、5.50 → 5.5）；沒有小數點的不動。"""
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
+def _join(low: str, high: str, tail: str = "") -> str:
+    """區間印成「下限–上限」；上下限相等（輸入本身是單點）只印一個。"""
+    return f"{low}{tail}" if low == high else f"{low}–{high}{tail}"
+
+
+def _pct(value: float) -> str:
+    return _trim(f"{value * 100:.1f}") + "%"
+
+
+def _pct_span(span: Mapping[str, Any]) -> str:
+    return _join(_trim(f"{span['low'] * 100:.1f}"), _trim(f"{span['high'] * 100:.1f}"), "%")
+
+
+def _ratio_span(span: Mapping[str, Any]) -> str:
+    return _join(f"{span['low']:.2f}", f"{span['high']:.2f}", " 倍")
+
+
+def _times_span(span: Mapping[str, Any]) -> str:
+    return _join(f"{span['low']:g}", f"{span['high']:g}", " 倍")
+
+
+_UNITS: tuple[tuple[float, str], ...] = ((1e12, "兆"), (1e8, "億"), (1e4, "萬"))
+
+
+def _scale(values: Sequence[float]) -> tuple[float, str]:
+    """一組金額共用的單位：照最大的那一個取（同一張圖、同一行算式裡不混用億和萬）。"""
+    top = max((abs(float(v)) for v in values), default=0.0)
+    return next(((size, word) for size, word in _UNITS if top >= size), (1.0, ""))
+
+
+def _amount(value: float, scale: tuple[float, str]) -> tuple[str, str]:
+    """(數字, 單位字)。換成共用單位會印成 0 的小數目，改用它自己的單位。"""
+    size, word = scale
+    if value and abs(value) / size < 0.005:
+        size, word = _scale([value])
+    shown = value / size
+    digits = 2 if abs(shown) < 100 else 1 if abs(shown) < 1000 else 0
+    return _trim(f"{shown:,.{digits}f}"), word
+
+
+def _money(value: float, scale: tuple[float, str]) -> str:
+    return "".join(_amount(value, scale))
+
+
+def _money_span(low: float, high: float, scale: tuple[float, str]) -> str:
+    (a, unit_a), (b, unit_b) = _amount(low, scale), _amount(high, scale)
+    if low == high:
+        return a + unit_a
+    return f"{a}–{b}{unit_b}" if unit_a == unit_b else f"{a}{unit_a}–{b}{unit_b}"
+
+
+def _shares(value: float) -> str:
+    if abs(value) >= 1e8:
+        return f"{value / 1e8:,.2f}億股"
+    return f"{value / 1e4:,.0f}萬股" if abs(value) >= 1e4 else f"{value:,.0f} 股"
+
+
+def _gone(cell: Mapping[str, Any]) -> bool:
+    return cell.get("absence_kind") is not None
+
+
+def _cash_scale(view: Mapping[str, Any]) -> tuple[float, str]:
+    """現金那幾格共用的單位（整張卡提到現金的地方都用它：同一筆錢不一下寫萬、一下寫億）。"""
+    return _scale([cell["value"] for cell in view["traps"]["cash"].values() if cell.get("form") == "fact"])
+
+
+def _clip(text: str, width: float, size: int = _NAME) -> str:
+    """放不下就截斷加「…」（全名照樣在圖的 aria-label 與摺疊的表裡）。"""
+    if text_width(text, size) <= width:
+        return text
+    while text and text_width(text + "…", size) > width:
+        text = text[:-1]
+    return text + "…"
+
+
+# ---------------------------------------------------------------- 圖的共用零件
+
+def _figure(height: float, label: str, body: Sequence[str], caption: str) -> str:
+    words = label.replace("<", "＜").replace(">", "＞")  # svg 的 title 只放字（`story_page.SVG_TEXT_ONLY`）
+    return "\n".join([
+        "<figure>",
+        f'<svg viewBox="0 0 {WIDTH} {_f(height)}" role="img" aria-label="{_esc(label)}">',
+        f"<title>{_esc(words)}</title>",
+        *body,
+        "</svg>",
+        f"<figcaption>{_esc(caption)}</figcaption>",
+        "</figure>",
+    ])
+
+
+def _row_head(name: str, value: str, y: float, *, strong: bool = False, quiet: bool = False) -> list[str]:
+    """一列的字：名字靠左、數字靠右（數字那一欄上下對齊，一眼掃得完）。字級住 class（樣式表蓋得過屬性）。"""
+    room = _PLOT - text_width(value, _VALUE) * 1.08 - 10
+    name_cls = "tl-n tl-b" if strong else "tl-n"
+    value_cls = "tl-n tl-q" if quiet else "tl-v"
+    return [
+        # 字寬是估的：名字留一成的餘裕（粗體再多一點），寧可早一點截、不疊到數字上
+        f'<text x="{_PAD}" y="{_f(y)}" class="{name_cls}">{_esc(_clip(name, room / (1.16 if strong else 1.09)))}</text>',
+        f'<text x="{WIDTH - _PAD}" y="{_f(y)}" text-anchor="end" class="{value_cls}">{_esc(value)}</text>',
+    ]
+
+
+def _round_right(x: float, y: float, width: float, height: float, cls: str) -> str:
+    """左邊平（貼著基線或上一段）、右邊圓的長條。"""
+    r = min(3.0, width, height / 2)
+    d = (f"M{_f(x)},{_f(y)} h{_f(width - r)} a{_f(r)},{_f(r)} 0 0 1 {_f(r)},{_f(r)} v{_f(height - 2 * r)} "
+         f"a{_f(r)},{_f(r)} 0 0 1 {_f(-r)},{_f(r)} h{_f(-(width - r))} z")
+    return f'<path class="{cls}" d="{d}"></path>'
+
+
+# ---------------------------------------------------------------- ①③ 倍數尺
+
+_ROW = 44
+_TRACK_H = 10
+_STEPS: tuple[float, ...] = (0.25, 0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 250, 500, 1000)
+
+
+def _line_rows(view: Mapping[str, Any]) -> list[tuple[str, Mapping[str, Any]]]:
+    lines = view["lines"]
+    return [("① 安全墊", lines["floor"])] + [(f"③ {row['name']}", row["ratio"]) for row in lines["ceiling"]]
+
+
+def lines_figure(view: Mapping[str, Any]) -> str:
+    """① 安全墊與 ③ 每個做滿情境，排在同一條「現價的幾倍」橫軸上；每一列的軌道上有一根現價（1 倍）的刻度。"""
+    rows = _line_rows(view)
+    spans = [cell["value"] for _name, cell in rows if not _gone(cell)]
+    top = max([1.0] + [float(span["high"]) for span in spans])
+    step = next((s for s in _STEPS if math.ceil(top / s - 1e-9) <= 6), _STEPS[-1])
+    x_max = max(step * math.ceil(top / step - 1e-9), 1.25)
+
+    def x_of(value: float) -> float:
+        return _PAD + min(max(float(value), 0.0), x_max) / x_max * _PLOT
+
+    body: list[str] = []
+    said: list[str] = []
+    for i, (name, cell) in enumerate(rows):
+        y0 = 2 + i * _ROW
+        track_y = y0 + 22
+        value = "算不出來" if _gone(cell) else _ratio_span(cell["value"])
+        said.append(f"{name} {value}")
+        body += _row_head(name, value, y0 + 14, quiet=_gone(cell))
+        body.append(f'<rect class="tl-track" x="{_PAD}" y="{_f(track_y)}" width="{_PLOT}" height="{_TRACK_H}" rx="5"></rect>')
+        if not _gone(cell):
+            low, high = x_of(cell["value"]["low"]), x_of(cell["value"]["high"])
+            if high - low < 8:  # 單點、或窄到看不出是一段：畫一顆（外面一圈底色，壓在刻度上也看得清）
+                center = min(max((low + high) / 2, _PAD + 5.5), WIDTH - _PAD - 5.5)
+                body.append(f'<circle class="tl-range tl-dot" cx="{_f(center)}" cy="{_f(track_y + _TRACK_H / 2)}" '
+                            'r="5.5"></circle>')
+            else:
+                body.append(f'<rect class="tl-range" x="{_f(low)}" y="{_f(track_y)}" width="{_f(high - low)}" '
+                            f'height="{_TRACK_H}" rx="5"></rect>')
+        now = x_of(1.0)
+        body.append(f'<line class="tl-now" x1="{_f(now)}" y1="{_f(track_y - 4)}" x2="{_f(now)}" '
+                    f'y2="{_f(track_y + _TRACK_H + 4)}"></line>')
+
+    base = 2 + len(rows) * _ROW + 10
+    count = int(round(x_max / step))
+    ticks = [(1.0, "現價", True)]
+    for k in range(count + 1):
+        if abs(k * step - 1.0) > 1e-9:
+            ticks.append((k * step, _trim(f"{k * step:.2f}") + (" 倍" if k == count else ""), False))
+    placed: list[tuple[float, float]] = []
+    for value, word, strong in ticks:  # 「現價」先放；撞到它的刻度字略過
+        width = text_width(word, _SMALL) * 1.08
+        left = min(max(x_of(value) - width / 2, 0.0), WIDTH - width)
+        if any(left < b + 5 and left + width > a - 5 for a, b in placed):
+            continue
+        placed.append((left, left + width))
+        body.append(f'<text x="{_f(left + width / 2)}" y="{_f(base)}" text-anchor="middle" '
+                    f'class="{"tl-ax tl-b" if strong else "tl-ax tl-q"}">{_esc(word)}</text>')
+
+    credit = view["basis"]["cash_credit"]
+    cash = ("沒有計入現金" if _gone(credit) or not credit.get("value")
+            else f"都含自有淨現金 {_money(credit['value'], _cash_scale(view))}")
+    caption = f"橫軸是現價的幾倍，色塊是區間。① 低谷情境、③ 做滿情境，{cash}。"
+    return _figure(base + 5, "約現價的幾倍（現價＝1 倍）：" + "；".join(said), body, caption)
+
+
+# ---------------------------------------------------------------- ② 營收階梯
+
+_STEP_H = 40
+_BAR_H = 8
+
+
+def _latest_actual(view: Mapping[str, Any]) -> tuple[str, float] | None:
+    """卡上逐年營收裡最新的一年（事實、同一個幣別）：(會計年度, 營收)。"""
+    currency = view["basis"]["currency"]
+    best: tuple[str, float] | None = None
+    for entry in view.get("inputs") or ():
+        path = str(entry.get("path") or "")
+        if not (path.startswith("margin_history.years[") and path.endswith("].revenue")):
+            continue
+        if entry.get("form") != "fact" or not entry.get("period_end") or entry.get("currency") not in (None, currency):
+            continue
+        if best is None or str(entry["period_end"]) > best[0]:
+            best = (str(entry["period_end"]), float(entry["value"]))
+    if best is None:
+        return None
+    series = view["flags"]["peak_margin"].get("series") or ()
+    label = next((row["fiscal_label"] for row in series if row.get("period_end") == best[0]), best[0][:7])
+    return str(label), best[1]
+
+
+def _ladder_rows(view: Mapping[str, Any]) -> list[tuple[str, float, float, bool]]:
+    """(名字, 下限, 上限, 是不是「現價要求」)；順序＝已經做到 → 公司說 → 市場猜 → 現價要求 → 做滿。"""
+    paid = view["lines"]["paid_for"]
+    basis = view["basis"]
+    rows: list[tuple[str, float, float, bool]] = []
+    actual = _latest_actual(view)
+    if actual is not None:
+        rows.append((f"{actual[0]} 實績", actual[1], actual[1], False))
+    versus = {str(item["reference"]): item for item in paid["versus"]}
+    for key in ("guidance", "consensus_revenue"):
+        if key in versus:
+            ref = versus[key]["reference_value"]
+            rows.append((str(versus[key]["label"]), float(ref["low"]), float(ref["high"]), False))
+    normal = paid["asked_revenue_normal_margin"]
+    if not _gone(normal):
+        rows.append((f"現價要求｜常態淨利率 {_pct_span(basis['normal_net_margin'])}",
+                     float(normal["value"]["low"]), float(normal["value"]["high"]), True))
+    by_consensus = paid["asked_revenue_consensus_margin"]
+    if not _gone(by_consensus):
+        rate = (by_consensus.get("detail") or {}).get("consensus_net_margin")
+        tail = f" {_pct(rate)}" if rate is not None else ""
+        rows.append((f"現價要求｜共識淨利率{tail}", float(by_consensus["value"]["low"]), float(by_consensus["value"]["high"]), True))
+    for item in paid["versus"]:
+        if str(item["reference"]).startswith("ceiling:"):
+            ref = item["reference_value"]
+            rows.append((str(item["label"]), float(ref["low"]), float(ref["high"]), False))
+    return rows
+
+
+def ladder_figure(view: Mapping[str, Any]) -> str:
+    """② 現價要求的營收（標色），和最近一年實績、公司指引、共識、各個做滿情境的營收排在一起比長短。"""
+    rows = _ladder_rows(view)
+    basis = view["basis"]
+    scale = _scale([high for _n, _l, high, _s in rows])
+    top = max((high for _n, _l, high, _s in rows), default=0.0) or 1.0
+
+    def x_of(value: float) -> float:
+        return _PAD + min(max(value, 0.0), top) / top * _PLOT
+
+    body: list[str] = []
+    said: list[str] = []
+    for i, (name, low, high, strong) in enumerate(rows):
+        y0 = 2 + i * _STEP_H
+        bar_y = y0 + 21
+        value = _money_span(low, high, scale)
+        said.append(f"{name} {value}")
+        body += _row_head(name, value, y0 + 14, strong=strong)
+        solid, soft = ("tl-hi", "tl-hi-soft") if strong else ("tl-bar", "tl-bar-soft")
+        x_low, x_high = x_of(low), x_of(high)
+        if x_high - x_low >= 2:  # 區間：到下限是實的、下限到上限是淡的
+            body.append(f'<rect class="{solid}" x="{_PAD}" y="{_f(bar_y)}" width="{_f(max(x_low - _PAD, 1.0))}" '
+                        f'height="{_BAR_H}"></rect>')
+            body.append(_round_right(x_low, bar_y, x_high - x_low, _BAR_H, soft))
+        else:
+            body.append(_round_right(_PAD, bar_y, max(x_high - _PAD, 2.0), _BAR_H, solid))
+    bottom = 2 + len(rows) * _STEP_H - 6
+    paid_base = basis["paid_base"]
+    how = (f"現價要求的營收＝出價 {_money(paid_base['value'], _scale([paid_base['value']]))} ÷ 常態倍數 "
+           f"{_times_span(basis['normal_multiple'])} ÷ 淨利率" if not _gone(paid_base) else "現價要求的營收由出價反推")
+    caption = f"{how}；淡色那一段是區間。金額單位 {basis['currency']}。"
+    return _figure(bottom + 2, f"營收（{basis['currency']}）：" + "；".join(said), body, caption)
+
+
+# ---------------------------------------------------------------- 各節
+
+def _head(view: Mapping[str, Any]) -> list[str]:
+    price = view["price"]
+    bits = [f'<span class="tl-pill">{_esc(view["track"]["label"])}</span>']
+    flags = view["flags"]  # 亮起來的旗在卡頭先講一聲（細節在「兩面旗」那一節）；沒亮、查不到的不佔卡頭
+    for name, flag in (("供給時鐘撞車", flags["supply_clock"]), ("週期高峰利潤", flags["peak_margin"])):
+        if flag.get("raised") is True:
+            bits.append(f'<span class="tl-chip tl-chip-on"><span class="tl-ic">▲</span>{name}</span>')
+    if _gone(price):
+        bits.append(f"<span>現價{_esc(core._line_text(price))}</span>")
+    else:
+        bits.append(f"<span>現價 {_esc(core._line_text(price))}（{_esc(price.get('as_of') or '日期不明')}）</span>")
+    if view.get("revision") is not None:
+        bits.append(f"<span>第 {_esc(view['revision'])} 版（{_esc(str(view.get('created_at') or '')[:10])}）</span>")
+    out = ["<header>", f"<h2>{_esc(view.get('ticker'))} 三條線賠率卡</h2>", f'<p class="tl-meta">{"".join(bits)}</p>']
+    if view.get("revision_reason"):
+        out.append(f'<p class="tl-sub">這一版改了什麼：{_esc(view["revision_reason"])}</p>')
+    out.append("</header>")
+    return out
+
+
+def _gaps(view: Mapping[str, Any], notes: Sequence[str]) -> list[str]:
+    """只印這張卡自己的：缺口、過期、寫了說明才收的差異有幾條。固定的「不是什麼」不在這裡（模組說明）。"""
+    items = [str(note) for note in view.get("caveats") or ()]
+    stale = view.get("stale") or {}
+    if stale.get("state") and stale["state"] != "fresh":
+        items.append(f"可能過期（{stale['state']}）：{stale.get('detail')}")
+    old_price = stale.get("price") or {}
+    if old_price.get("stale"):
+        when = (f"是 {old_price['age_days']} 天前（{old_price.get('as_of')}）的舊價" if old_price.get("age_days") is not None
+                else "沒有日期，不知道它多舊")
+        items.append(f"現價{when}——卡上每一個比例都照它算")
+    explained = [note for note in notes if "寫了說明才收" in note]
+    if explained:
+        items.append(f"寫卡時有 {len(explained)} 項核對差異是寫了說明才收的：說明在最下面的摺疊裡")
+    if not items:
+        return []
+    out = ['<ul class="tl-gaps">']
+    for item in items:  # 引擎的缺口句是「哪裡缺：所以怎麼算」——前半句當標題，後半句小字
+        title, mark, rest = item.partition("：")
+        out.append(f'<li><b>{_esc(title)}</b><span class="tl-sub">{_esc(rest)}</span></li>' if mark and rest
+                   else f"<li><b>{_esc(item)}</b></li>")
+    out.append("</ul>")
+    return out
+
+
+def _how_table(view: Mapping[str, Any]) -> list[str]:
+    """摺疊：每個情境的營收 × 淨利率 × 倍數，情境的條件與每個假設的理由。"""
+    lines = view["lines"]
+    reasons = {str(entry.get("path")): entry.get("reason") for entry in view.get("inputs") or ()
+               if entry.get("form") == "assumption" and entry.get("reason")}
+    scenarios: list[tuple[str, Mapping[str, Any], list[str], str]] = []
+    floor_detail = lines["floor"].get("detail") or {}
+    scenarios.append(("① 安全墊", floor_detail, [f"情境：{floor_detail['scenario']}"] if floor_detail.get("scenario") else [],
+                      "floor"))
+    for i, row in enumerate(lines["ceiling"]):
+        scenarios.append((f"③ {row['name']}", row["ratio"].get("detail") or {},
+                          [f"要成立：{row['requires']}", f"什麼時候看得出來：{row['by']}"], f"ceiling[{i}]"))
+    amounts = [float(detail["revenue"]["high"]) for _n, detail, _c, _p in scenarios if detail.get("revenue")]
+    scale = _scale(amounts)
+    out = ["<details>", "<summary>怎麼算的、每個情境要什麼條件</summary>", '<div class="tw">', "<table>",
+           '<thead><tr><th>情境</th><th class="r">營收</th><th class="r">淨利率</th><th class="r">倍數</th></tr></thead>', "<tbody>"]
+    for name, detail, _condition, _path in scenarios:
+        if not detail.get("revenue"):
+            continue
+        out.append(f"<tr><td>{_esc(name)}</td>"
+                   f'<td class="r">{_esc(_money_span(detail["revenue"]["low"], detail["revenue"]["high"], scale))}</td>'
+                   f'<td class="r">{_esc(_pct_span(detail["net_margin"]))}</td>'
+                   f'<td class="r">{_esc(_times_span(detail["multiple"]))}</td></tr>')
+    out += ["</tbody>", "</table>", "</div>"]
+    credit = view["basis"]["cash_credit"]
+    cash = "不計現金" if _gone(credit) or not credit.get("value") else f"計入的現金 {_money(credit['value'], _cash_scale(view))}"
+    out.append(f"<p>每一列＝（營收 × 淨利率 × 倍數 ＋ {_esc(cash)}）÷ 稀釋後市值。</p>")
+    out.append('<ul class="tl-why">')
+    for name, _detail, conditions, path in scenarios:
+        why = [f"{word}的理由：{reasons[f'{path}.{key}']}" for key, word in (("revenue", "營收"), ("net_margin", "淨利率"),
+                                                                             ("multiple", "倍數")) if reasons.get(f"{path}.{key}")]
+        if conditions or why:
+            out.append(f"<li><b>{_esc(name)}</b>" + "".join(f"<span>{_esc(line)}</span>" for line in (*conditions, *why)) + "</li>")
+    out += ["</ul>", "</details>"]
+    return out
+
+
+def _lines_section(view: Mapping[str, Any]) -> list[str]:
+    out = ["<section>", "<h3>① 撿錯掉到哪、③ 做滿到哪</h3>", lines_figure(view)]
+    for name, cell in _line_rows(view):
+        if _gone(cell):
+            out.append(f'<p class="tl-sub">{_esc(name)}算不出來：{_esc(cell.get("reason"))}</p>')
+    out += _how_table(view)
+    out.append("</section>")
+    return out
+
+
+def _paid_section(view: Mapping[str, Any]) -> list[str]:
+    paid = view["lines"]["paid_for"]
+    out = ["<section>", "<h3>② 現價已經結帳多少</h3>"]
+    normal = paid["asked_revenue_normal_margin"]
+    if _gone(normal):
+        out += [f'<p class="tl-sub">算不出來：{_esc(normal.get("reason"))}</p>', "</section>"]
+        return out
+    versus = {str(item["reference"]): item for item in paid["versus"]}
+    rate = (paid["asked_revenue_consensus_margin"].get("detail") or {}).get("consensus_net_margin")
+    lead = []
+    for key in ("consensus_revenue", "guidance"):  # 結論只對共識與指引各說一句；對各個做滿情境的在圖上與「看數字」
+        item = versus.get(key)
+        if item is None:
+            continue
+        other = ""
+        if item.get("consensus_margin"):
+            how = f"照共識淨利率 {_pct(rate)} 算" if rate is not None else "照共識淨利率算"
+            other = f'<span class="tl-sub">{_esc(how)}：{_esc(_ratio_span(item["consensus_margin"]["value"]))}</span>'
+        lead.append(f'<li><span>現價要求的營收＝{_esc(item["label"])}的 <b>{_esc(_ratio_span(item["normal_margin"]["value"]))}</b>'
+                    f"</span>{other}</li>")
+    if lead:
+        out += ['<ul class="tl-lead">', *lead, "</ul>"]
+    out.append(ladder_figure(view))
+    by_consensus = paid["asked_revenue_consensus_margin"]
+    if _gone(by_consensus):
+        out.append(f'<p class="tl-sub">共識淨利率那一把尺算不出來：{_esc(by_consensus.get("reason"))}</p>')
+    if paid["versus"]:
+        out += ["<details>", "<summary>看數字</summary>", '<div class="tw">', "<table>",
+                '<thead><tr><th>現價要求的營收，是它的幾倍</th><th class="r">照常態淨利率</th><th class="r">照共識淨利率</th></tr>'
+                "</thead>", "<tbody>"]
+        for item in paid["versus"]:
+            second = _ratio_span(item["consensus_margin"]["value"]) if item.get("consensus_margin") else "—"
+            out.append(f'<tr><td>{_esc(item["label"])}</td><td class="r">{_esc(_ratio_span(item["normal_margin"]["value"]))}</td>'
+                       f'<td class="r">{_esc(second)}</td></tr>')
+        out += ["</tbody>", "</table>", "</div>", "</details>"]
+    out.append("</section>")
+    return out
+
+
+def _clock_block(clock: Mapping[str, Any]) -> list[str]:
+    raised = clock.get("raised")
+    if raised is True:
+        chip = '<span class="tl-chip tl-chip-on"><span class="tl-ic">▲</span>撞車</span>'
+        meaning = "對手最早的新產能，不晚於本檔的驗證"
+    elif raised is False:
+        chip = '<span class="tl-chip">沒撞</span>'
+        meaning = "本檔的驗證，早於對手最早的新產能"
+    else:
+        chip = '<span class="tl-chip tl-chip-na">查不到</span>'
+        meaning = str(clock.get("reason") or "日期查不到")
+    out = ['<div class="tl-flag">', f'<p class="tl-flag-head"><b>供給時鐘</b>{chip}</p>', f"<p>{_esc(meaning)}</p>"]
+    rows = []
+    rival, mine = clock.get("earliest_rival"), clock.get("own_qualification")
+    if rival:
+        rows.append(("對手最早", rival.get("date"), rival.get("who")))
+    if mine:
+        rows.append(("本檔驗證", mine.get("date"), mine.get("what")))
+    if rows:
+        out += ['<table class="tl-kv">', "<tbody>"]
+        out += [f'<tr><th>{_esc(k)}</th><td class="when">{_esc(when or "日期不明")}</td><td>{_esc(what or "")}</td></tr>'
+                for k, when, what in rows]
+        out += ["</tbody>", "</table>"]
+    out.append("</div>")
+    return out
+
+
+def _peak_block(view: Mapping[str, Any]) -> list[str]:
+    peak = view["flags"]["peak_margin"]
+    series = [row for row in peak.get("series") or () if row.get("net_margin") is not None]
+    out = ['<div class="tl-flag">']
+    if peak.get("absence_kind"):
+        out += ['<p class="tl-flag-head"><b>週期高峰利潤</b><span class="tl-chip tl-chip-na">比不出來</span></p>',
+                f"<p>{_esc(peak.get('reason'))}</p>"]
+    else:
+        raised = peak.get("raised")
+        chip = ('<span class="tl-chip tl-chip-on"><span class="tl-ic">▲</span>高峰</span>' if raised is True
+                else '<span class="tl-chip">沒亮</span>' if raised is False
+                else '<span class="tl-chip tl-chip-na">門檻未定</span>')
+        multiple = peak.get("multiple_of_baseline")  # 最新一年虧損時倍數是負的，讀不出意思：只印差幾個百分點
+        times = f"是它的 {multiple:.2f} 倍、" if multiple is not None and multiple >= 0 else ""
+        out += [f'<p class="tl-flag-head"><b>週期高峰利潤</b>{chip}</p>',
+                f"<p>最新 {_esc(peak['latest']['fiscal_label'])} 淨利率 <b>{_esc(_pct(peak['latest']['net_margin']))}</b>；"
+                f"之前 {_esc(peak['baseline_years'])} 年的中位數 {_esc(_pct(peak['baseline_median']))}"
+                f"（{_esc(times)}差 {peak['diff_pp']:+.1f} 個百分點）</p>"]
+    if series:
+        latest = str((peak.get("latest") or series[-1])["fiscal_label"])
+        out.append(time_bars([(str(row["fiscal_label"]), round(float(row["net_margin"]) * 100, 1)) for row in series], "%",
+                             latest, highlight_label="最新一年", label="逐年淨利率",
+                             caption=f"逐年淨利率（{view['basis']['net_margin_definition']}），由舊到新。"))
+    out.append("</div>")
+    return out
+
+
+def _trap_row(title: str, main: Sequence[str], sub: Sequence[str]) -> list[str]:
+    """一個陷阱一列：`main` 是已經跳脫過的幾小段（可以帶 <b>；一小段不在中間斷行），`sub` 是純文字的小字。"""
+    out = ['<div class="tl-trap">', f'<p class="tl-k">{_esc(title)}</p>', "<div>",
+           f'<p class="tl-main">{"".join(f"<span>{part}</span>" for part in main)}</p>']
+    out += [f'<p class="tl-sub">{_esc(line)}</p>' for line in sub if line]
+    out += ["</div>", "</div>"]
+    return out
+
+
+def _fact(cell: Mapping[str, Any]) -> bool:
+    return cell.get("form") == "fact"
+
+
+def _state(cell: Mapping[str, Any]) -> str:
+    return "沒有" if cell.get("form") == "none" else "查不到"
+
+
+def _traps_section(view: Mapping[str, Any]) -> list[str]:
+    traps, basis = view["traps"], view["basis"]
+    currency = basis["currency"]
+    out = ["<section>", "<h3>財報三陷阱</h3>"]
+
+    # 現金：自有淨現金一個數＋它是怎麼扣出來的
+    cash = traps["cash"]
+    scale = _cash_scale(view)
+    own = basis["own_net_cash"]
+    if _gone(own):
+        main = [f"自有淨現金算不出來：{_esc(own.get('reason'))}"]
+    else:
+        main = [f"自有淨現金 <b>{_esc(_money(own['value'], scale))} {_esc(currency)}</b>"]
+        if own["value"] < 0:
+            main.append("淨負債：三條線不計現金")
+    terms, nothing, unknown = [], [], []
+    for key, sign, word in (("unrestricted_cash", "", "現金"), ("short_term_investments", "＋ ", "短期投資"),
+                            ("customer_deposits", "− ", "客戶預收款"), ("interest_bearing_debt", "− ", "有息負債")):
+        cell = cash[key]
+        if _fact(cell):
+            terms.append(f"{sign}{word} {_money(cell['value'], scale)}")
+        else:
+            (nothing if cell.get("form") == "none" else unknown).append(word)
+    share = traps["ownership"]["attributable_share"]
+    formula = " ".join(terms)
+    if _fact(share):
+        formula += f"，× 歸屬母公司 {_pct(share['value'])}"
+    sub = [formula]
+    extra = []
+    if nothing:
+        extra.append(f"沒有：{'、'.join(nothing)}")
+    if unknown:
+        extra.append(f"查不到：{'、'.join(unknown)}")
+    restricted = cash["restricted_cash"]
+    extra.append(f"受限現金 {_money(restricted['value'], scale)}，不算" if _fact(restricted) else f"受限現金：{_state(restricted)}")
+    sub.append("；".join(extra))
+    out += _trap_row("現金", main, sub)
+
+    # 股權：稀釋、歸屬、贖回條款
+    own_cells = traps["ownership"]
+    basic, extra_shares, redeem = own_cells["basic_shares"], own_cells["dilutive_shares"], own_cells["redemption_terms"]
+    main, sub = [], []
+    if _fact(basic) and _fact(extra_shares) and basic["value"]:
+        main.append(f"稀釋 <b>+{_esc(_pct(extra_shares['value'] / basic['value']))}</b>")
+        sub.append(f"基本 {_shares(basic['value'])} ＋ 稀釋 {_shares(extra_shares['value'])}")
+    elif _fact(basic):
+        main.append(f"稀釋股數：{_state(extra_shares)}")
+        sub.append(f"基本 {_shares(basic['value'])}" + (f"；{extra_shares.get('reason')}" if extra_shares.get("form") == "absent" else ""))
+    else:
+        main.append(f"基本股數：{_state(basic)}")
+    if _fact(share):
+        main.append(f"歸屬母公司 {_esc(_pct(share['value']))}")
+    elif share.get("form") == "none":
+        main.append("沒有少數股權")
+    else:
+        main.append("歸屬比例查不到")
+        sub.append(f"歸屬比例查不到：{share.get('reason')}")
+    if _fact(redeem):
+        main.append("贖回條款：有")
+        sub.append(str(redeem.get("summary") or ""))
+    else:
+        main.append(f"贖回條款：{_state(redeem)}")
+        if redeem.get("form") == "absent":
+            sub.append(f"贖回條款查不到：{redeem.get('reason')}")
+    out += _trap_row("股權", main, sub)
+
+    # 訂單：集中度、在手訂單、可否取消
+    orders = traps["orders"]
+    main, sub = [], []
+    for key, word in (("top_customer_share", "最大客戶"), ("top3_customer_share", "前三大")):
+        cell = orders[key]
+        main.append(f"{word} {_esc(_pct(cell['value']))}" if _fact(cell) else f"{word}{_state(cell)}")
+        if cell.get("form") == "absent":
+            sub.append(f"{word}查不到：{cell.get('reason')}")
+    backlog = orders["backlog"]
+    if _fact(backlog):
+        main.append(f"在手訂單 {_esc(_money(backlog['value'], _scale([backlog['value']])))} {_esc(currency)}")
+    else:
+        main.append(f"在手訂單{_state(backlog)}")
+        if backlog.get("form") == "absent":
+            sub.append(f"在手訂單查不到：{backlog.get('reason')}")
+    cancel = orders["cancellability"]
+    if _fact(cancel):
+        main.append(_esc(CANCELLABILITY_WORDS.get(str(cancel.get("choice")), str(cancel.get("choice")))))
+    else:
+        main.append(f"可否取消：{_state(cancel)}")
+        if cancel.get("form") == "absent":
+            sub.append(f"可否取消查不到：{cancel.get('reason')}")
+    out += _trap_row("訂單", main, sub)
+    out.append("</section>")
+    return out
+
+
+def _more(view: Mapping[str, Any], notes: Sequence[str]) -> list[str]:
+    """最下面的摺疊：口徑、假設的理由、寫卡時的核對、版本。"""
+    basis = view["basis"]
+    currency = basis["currency"]
+    out = ['<details class="tl-more">', "<summary>口徑、假設的理由、寫卡時的核對</summary>", "<h4>口徑</h4>", "<ul>",
+           f"<li>財報幣別 {_esc(currency)}；資產負債表日 {_esc(basis['balance_sheet_period_end'])}；"
+           f"淨利率＝{_esc(basis['net_margin_definition'])}</li>"]
+    cap, credit, paid_base = basis["diluted_market_cap"], basis["cash_credit"], basis["paid_base"]
+    if not (_gone(cap) or _gone(credit) or _gone(paid_base)):
+        scale = _scale([cap["value"]])
+        out.append(f"<li>稀釋後市值 {_esc(_money(cap['value'], scale))} − 計入的現金 {_esc(_money(credit['value'], scale))} ＝ 出價 "
+                   f"{_esc(_money(paid_base['value'], scale))}（{_esc(currency)}）</li>")
+    else:
+        out += [f"<li>{_esc(cell.get('label'))}算不出來：{_esc(cell.get('reason'))}</li>" for cell in (cap, credit, paid_base)
+                if _gone(cell)]
+    units = basis["listed_units"]
+    ratio = (units.get("detail") or {}).get("ordinary_per_listed_unit")
+    if _gone(units):
+        out.append(f"<li>掛牌單位數算不出來：{_esc(units.get('reason'))}</li>")
+    elif ratio != 1:
+        out.append(f"<li>1 個掛牌單位＝{ratio:g} 股普通股</li>")
+    out += ["</ul>", "<h4>假設的理由</h4>", "<ul>",
+            f"<li><b>軌別：{_esc(view['track']['label'])}</b>　{_esc(view['track']['reason'])}</li>",
+            f"<li><b>常態倍數 {_esc(_times_span(basis['normal_multiple']))}</b>　{_esc(basis['normal_multiple']['reason'])}</li>",
+            f"<li><b>常態淨利率 {_esc(_pct_span(basis['normal_net_margin']))}</b>　{_esc(basis['normal_net_margin']['reason'])}</li>",
+            "</ul>"]
+    clock = view["flags"]["supply_clock"]
+    written = [(word, row) for word, row in (("對手最早", clock.get("earliest_rival")), ("本檔驗證", clock.get("own_qualification")))
+               if row and row.get("as_written")]
+    if written:
+        out += ["<h4>供給時鐘的日期，原文怎麼寫</h4>", "<ul>",
+                *(f"<li>{_esc(word)} {_esc(row.get('date'))}：{_esc(row['as_written'])}</li>" for word, row in written), "</ul>"]
+    forms: dict[str, int] = {}
+    for entry in view.get("inputs") or ():
+        if entry.get("parts"):  # 幾格相加的合計不另算一格
+            continue
+        forms[entry["form"]] = forms.get(entry["form"], 0) + 1
+    out += ["<h4>寫卡時的核對</h4>", "<ul>",
+            f"<li>事實 {forms.get('fact', 0)} 格（附逐字出處）、假設 {forms.get('assumption', 0)} 格（附理由）、"
+            f"查過沒有 {forms.get('none', 0)} 格、查不到 {forms.get('absent', 0)} 格</li>",
+            *(f"<li>{_esc(note)}</li>" for note in notes), "</ul>"]
+    if view.get("card_id"):
+        out.append(f'<p class="tl-sub">卡號 {_esc(view["card_id"])}。逐格出處：three-lines show {_esc(view.get("ticker"))} --format json</p>')
+    out.append("</details>")
+    return out
+
+
+def card_fragment(view: Mapping[str, Any]) -> str:
+    """一張做深卡的 HTML 片段（`<article class="tl-card">…`）。`view`＝`card_view` 回的、`status == "ok"` 的那一份。"""
+    notes = core.check_notes(view.get("check_summary"))
+    parts = ['<article class="tl-card">', *_head(view), *_gaps(view, notes), *_lines_section(view), *_paid_section(view),
+             "<section>", "<h3>兩面旗</h3>", *_clock_block(view["flags"]["supply_clock"]), *_peak_block(view),
+             "</section>", *_traps_section(view), *_more(view, notes), "</article>"]
+    return "\n".join(parts)
+
+
+# ---------------------------------------------------------------- 樣式與單檔網頁
+
+#: 卡的樣式：只用 APP 的色票變數（`webapp/static/styles.css`），不寫死顏色；先照手機寬排。
+CARD_CSS = """
+.tl-card { --tl-plane: var(--bg); display: flex; flex-direction: column; gap: 26px; margin: 0; font-size: 15px;
+  line-height: 1.6; color: var(--text); }
+.tl-card * { box-sizing: border-box; }
+.tl-card h2, .tl-card h3, .tl-card h4, .tl-card p, .tl-card ul, .tl-card figure, .tl-card table { margin: 0; }
+.tl-card h2 { font-size: 21px; line-height: 1.35; font-weight: 700; }
+.tl-card h3 { font-size: 16px; line-height: 1.45; font-weight: 700; }
+.tl-card h4 { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.tl-card header, .tl-card section { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.tl-card header { gap: 6px; }
+.tl-card ul { padding-left: 1.2em; }
+.tl-card b { font-weight: 700; }
+.tl-card .tl-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 13px; color: var(--muted); }
+.tl-card .tl-pill { padding: 0 9px; border: 1px solid var(--border); border-radius: 999px; font-size: 12.5px; line-height: 1.7;
+  color: var(--text); white-space: nowrap; }
+.tl-card .tl-sub { font-size: 12.5px; line-height: 1.6; color: var(--muted); font-weight: 400; }
+.tl-card .tl-gaps { list-style: none; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px;
+  border-left: 3px solid var(--viz-warning); border-radius: 0 8px 8px 0; background: var(--surface);
+  font-size: 13.5px; line-height: 1.5; }
+.tl-card .tl-gaps li { display: flex; flex-direction: column; }
+.tl-card .tl-gaps b { font-weight: 600; }
+.tl-card .tl-lead { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.tl-card .tl-lead li { display: flex; flex-direction: column; }
+.tl-card .tl-lead b { font-size: 18px; white-space: nowrap; }
+.tl-card figure { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.tl-card figcaption { font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+.tl-card svg { display: block; width: 100%; max-width: 560px; height: auto; color: var(--text); font-size: 12px; }
+.tl-card svg text { fill: currentColor; }
+.tl-card svg text.muted, .tl-card svg .tl-q { fill: var(--muted); }
+.tl-card svg .tl-n { font-size: 13px; }
+.tl-card svg .tl-v { font-size: 14px; font-weight: 700; }
+.tl-card svg .tl-b { font-weight: 700; }
+.tl-card svg .tl-ax { font-size: 11px; }
+.tl-card svg .tl-track { fill: var(--border); }
+.tl-card svg .tl-range { fill: var(--viz-s1); }
+.tl-card svg .tl-dot { stroke: var(--tl-plane); stroke-width: 2; }
+.tl-card svg .tl-now { stroke: var(--text); stroke-width: 1.5; }
+.tl-card svg .tl-bar { fill: var(--viz-muted); }
+.tl-card svg .tl-bar-soft { fill: color-mix(in srgb, var(--viz-muted) 40%, var(--tl-plane)); }
+.tl-card svg .tl-hi { fill: var(--viz-s1); }
+.tl-card svg .tl-hi-soft { fill: color-mix(in srgb, var(--viz-s1) 42%, var(--tl-plane)); }
+.tl-card svg .bar { fill: var(--viz-muted); }
+.tl-card svg .bar-alt { fill: var(--viz-s1); }
+.tl-card svg .axis { stroke: var(--viz-axis); }
+.tl-card details { font-size: 13px; line-height: 1.6; color: var(--muted); }
+.tl-card details > summary { cursor: pointer; width: fit-content; }
+.tl-card details > * + * { margin-top: 8px; }
+.tl-card details li { margin-top: 4px; }
+.tl-card details b { color: var(--text); }
+.tl-card .tl-why { list-style: none; padding: 0; }
+.tl-card .tl-why li { display: flex; flex-direction: column; margin-top: 8px; }
+.tl-card .tw { overflow-x: auto; min-width: 0; }
+.tl-card table { border-collapse: collapse; width: 100%; font-size: 13px; line-height: 1.5; }
+.tl-card th, .tl-card td { text-align: left; vertical-align: top; padding: 5px 10px 5px 0; border-bottom: 1px solid var(--border); }
+.tl-card th { font-size: 12px; font-weight: 700; color: var(--muted); }
+.tl-card td.r, .tl-card th.r { text-align: right; padding-right: 0; padding-left: 10px; white-space: nowrap;
+  font-variant-numeric: tabular-nums; }
+.tl-card .tl-flag { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--border); }
+.tl-card .tl-flag-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.tl-card .tl-chip { display: inline-flex; align-items: center; gap: 4px; padding: 0 9px; border: 1px solid var(--border);
+  border-radius: 999px; font-size: 12.5px; line-height: 1.7; white-space: nowrap; color: var(--text); }
+.tl-card .tl-chip-on { border-color: var(--viz-warning); }
+.tl-card .tl-chip-on .tl-ic { color: var(--viz-warning); font-size: 10px; }
+.tl-card .tl-chip-na { border-style: dashed; color: var(--muted); }
+.tl-card .tl-kv { font-size: 13.5px; }
+.tl-card .tl-kv th { width: 4.6em; white-space: nowrap; font-size: 12.5px; }
+.tl-card .tl-kv td.when { width: 6.6em; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--muted); }
+.tl-card .tl-trap { display: grid; grid-template-columns: 2.6em 1fr; gap: 0 10px; padding-top: 10px;
+  border-top: 1px solid var(--border); }
+.tl-card .tl-trap > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.tl-card .tl-k { font-size: 13px; font-weight: 700; color: var(--muted); padding-top: 1px; }
+.tl-card .tl-main { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.tl-card .tl-more { padding-top: 12px; border-top: 1px solid var(--border); }
+""".strip()
+
+#: 單檔網頁自帶的色票（值必須等於 `webapp/static/styles.css` 的——`tests/test_three_lines_page.py` 釘著）
+PAGE_TOKENS: Mapping[str, Mapping[str, str]] = {
+    "dark": {"--bg": "#0e1116", "--surface": "#161b22", "--border": "#2b333d", "--text": "#e6edf3", "--muted": "#9aa7b4",
+             "--dim": "#6f7d8c", "--viz-s1": "#3987e5", "--viz-warning": "#fab219", "--viz-axis": "#383835",
+             "--viz-muted": "#898781"},
+    "light": {"--bg": "#f6f8fa", "--surface": "#ffffff", "--border": "#d8dee4", "--text": "#1f2328", "--muted": "#57606a",
+              "--dim": "#7a828b", "--viz-s1": "#2a78d6", "--viz-warning": "#fab219", "--viz-axis": "#c3c2b7",
+              "--viz-muted": "#898781"},
+}
+THEMES: tuple[str, ...] = ("auto", "dark", "light")
+
+_PAGE_BASE = """
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei",
+    system-ui, sans-serif; }
+main { padding: 16px; max-width: 560px; margin: 0 auto; }
+""".strip()
+
+
+def _tokens(theme: str) -> str:
+    def block(name: str) -> str:
+        return ":root { " + " ".join(f"{key}: {value};" for key, value in PAGE_TOKENS[name].items()) + " }"
+
+    if theme == "auto":  # 跟著裝置的深淺色走（和 APP 一樣：預設深色）
+        return f"{block('dark')}\n@media (prefers-color-scheme: light) {{ {block('light')} }}"
+    return block(theme)
+
+
+def card_page(view: Mapping[str, Any], *, theme: str = "auto") -> str:
+    """單檔網頁：片段＋自帶的色票與樣式（一個 `<style>`，沒有任何 script、沒有對外連結）。`theme` 可以釘成深色或淺色（截圖用）。"""
+    if theme not in THEMES:
+        raise ValueError(f"theme 要是 {list(THEMES)} 之一，收到 {theme!r}")
+    scheme = "dark light" if theme == "auto" else theme
+    return "\n".join([
+        "<!doctype html>",
+        '<html lang="zh-Hant">',
+        "<head>",
+        '<meta charset="utf-8">',
+        '<meta name="viewport" content="width=device-width, initial-scale=1">',
+        f'<meta name="color-scheme" content="{scheme}">',
+        f"<title>{_esc(view.get('ticker'))} 三條線賠率卡</title>",
+        f"<style>\n{_tokens(theme)}\n{_PAGE_BASE}\n{CARD_CSS}\n</style>",
+        "</head>",
+        "<body>",
+        "<main>",
+        card_fragment(view),
+        "</main>",
+        "</body>",
+        "</html>",
+        "",
+    ])
+
+
+__all__ = ["CANCELLABILITY_WORDS", "CARD_CSS", "PAGE_TOKENS", "THEMES", "card_fragment", "card_page", "ladder_figure", "lines_figure"]

@@ -1482,3 +1482,23 @@ def test_cli_show_and_list(monkeypatch, capsys, tmp_path, conn) -> None:
     assert "244.3" not in out and "約現價" not in out
     assert cli.main(["three-lines", "list", "--format", "json"]) == 0
     assert [row["ticker"] for row in json.loads(capsys.readouterr().out)["cards"]] == ["CASE.A"]
+
+
+def test_cli_show_html_writes_the_page_for_people(monkeypatch, capsys, tmp_path, conn) -> None:
+    """`--format html`＝給人讀的單檔網頁（`alpha.three_lines_page`）：同一份 view、不寫帳；沒有卡時和文字版一樣回 1、不寫檔。"""
+    from alpha import cli, three_lines_page
+
+    spec = ready(tmp_path, conn)
+    wire_cli(monkeypatch, tmp_path, conn)
+    target = tmp_path / "card.html"
+    assert cli.main(["three-lines", "show", "CASE.A", "--format", "html", "--out", str(target)]) == 1
+    assert "還沒有三條線卡" in capsys.readouterr().out and not target.exists()
+    add(spec, tmp_path, conn)
+    ledger = (tmp_path / "cards.jsonl").read_bytes()
+    assert cli.main(["three-lines", "show", "CASE.A", "--format", "html", "--out", str(target), "--theme", "light"]) == 0
+    assert f"✓ 寫到 {target}" in capsys.readouterr().out
+    view = provider.card_view("CASE.A")
+    assert target.read_bytes() == three_lines_page.card_page(view, theme="light").encode("utf-8")
+    assert cli.main(["three-lines", "show", "CASE.A", "--format", "html"]) == 0
+    assert capsys.readouterr().out.strip() == three_lines_page.card_page(view).strip()
+    assert (tmp_path / "cards.jsonl").read_bytes() == ledger

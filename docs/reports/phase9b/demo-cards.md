@@ -3,6 +3,8 @@
 - **Plan**：[`docs/plans/2026-12-07-001-feat-phase9b-three-lines-card-plan.md`](../../plans/2026-12-07-001-feat-phase9b-three-lines-card-plan.md) Step 9B.3
 - **對照組**：2026-12-06 那四張手工卡（使用者判斷點 8A；整理檔在私有區 `library/private/alpha/three_lines/handmade_2026-12-06.md`）
 - **這份的數字是 2026-12-07 的實測，帶日期、不更新。** 現值用 §7 的命令重跑。
+- **要讀卡，看給人讀的版本：[`cards/`](cards/README.md)**（圖＋摺疊、手機寬的截圖；2026-12-07 讀完文字卡之後做的第 1 輪）。
+  本檔附錄的文字輸出是同一張卡給模型與查核讀的那一面，數字相同。
 
 **這份回答的是：** 同一組假設交給引擎算，三條線和手工卡差多少、每一處差在哪。
 
