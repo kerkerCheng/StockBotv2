@@ -606,11 +606,22 @@ def _reconcile(spec: Mapping[str, Any], inputs: Sequence[Mapping[str, Any]], tic
             return None
         return "same_doc" if "same_doc" in proofs else "unit_word"
 
+    def missing(path: str, name: str) -> str:
+        """這一格沒有數可比的理由：宣告缺席；或沒讀成——那一格自己已經報了 ERROR，不把它說成「宣告缺席」。"""
+        form = (by_path.get(path) or {}).get("form")
+        return f"假設檔的{name}宣告缺席" if form == "absent" else f"假設檔的{name}沒有讀成（見這一格自己的 ERROR）"
+
     def settle(item: str, variants: list[dict[str, Any]], comparands: list[dict[str, Any]], why_not: str | None, *,
-               evidence: str | None = None, fatal: str | None = None) -> dict[str, Any]:
-        """一項的結果（`RECON_STATUS`）。`evidence`＝沒得比的時候，改看哪一格的倍率有沒有旁證；`fatal`＝對不上時不收說明、直接拒收的理由。"""
+               own: float | None, evidence: str | None = None, fatal: str | None = None) -> dict[str, Any]:
+        """一項的結果（`RECON_STATUS`）。`own`＝假設檔**這一格自己**的數（None＝沒有數：宣告缺席或沒讀成）；
+        `evidence`＝沒得比的時候，改看哪一格的倍率有沒有旁證；`fatal`＝對不上時不收說明、直接拒收的理由。
+
+        `own` 不能用 `variants` 是不是空的代替（R2）：短期投資是連同現金一起比的，現金缺席時它沒有可比的組合，
+        但它自己有數、倍率照樣沒人把關——這種要印「沒核」；只有這一格自己沒有數，才沒有倍率可言。
+        """
         key, label = f"recon:{item}", RECON_ITEMS[item]
-        row: dict[str, Any] = {"item": item, "label": label, "spec": variants, "engine": comparands, "tolerance": tolerance}
+        row: dict[str, Any] = {"item": item, "label": label, "spec": variants, "engine": comparands, "tolerance": tolerance,
+                               "has_number": own is not None}
         rows.append(row)
         if why_not is None and not comparands:
             why_not = "Engine C 沒有可以比的數（同期的財報數字與最新快照都沒有）"
@@ -621,7 +632,7 @@ def _reconcile(spec: Mapping[str, Any], inputs: Sequence[Mapping[str, Any]], tic
                 return row
             row.update(status="not_checked", reason=why_not)
             hint = "（引文沒有自帶單位字，也沒有和對過帳的金額出自同一份出處檔、同一個倍率）" if evidence else ""
-            tail = f"——這一項的 scale 沒有第二個來源把關{hint}" if variants else ""  # 假設檔那一格缺席：沒有數，也就沒有倍率可言
+            tail = f"——這一項的 scale 沒有第二個來源把關{hint}" if own is not None else ""  # 這一格自己沒有數，也就沒有倍率可言
             findings.append(Finding("W-NOCHECK", f"{label}沒對帳：{why_not}{tail}", (key,)))
             return row
         # 有「非對上不可」的對照（股數：現在的掛牌單位數）就只認它——別的對照對上了也救不回來
@@ -653,6 +664,7 @@ def _reconcile(spec: Mapping[str, Any], inputs: Sequence[Mapping[str, Any]], tic
 
         幾格相加的合計對上了，只在**每一格都出自同一份檔、同一個倍率**時才借得出去：合計差在容忍內擋不住其中一小格倍率錯
         （88 裡的 5.7 少三個 0，合計只差 6%）——各格同檔同倍率時這種錯不存在，分散在幾份檔時就不替任何一份作保。
+        ⚠ 那一小格自己的錯不另外印警告（各格不同檔時，「同一份出處檔倍率要一致」也看不到它）：它留在合計裡，誤差上限就是容忍度。
         """
         bares = [_bare_money(one) for one in cells(path)]
         if row["status"] == "matched" and None not in bares and len(set(bares)) == 1:
@@ -671,31 +683,33 @@ def _reconcile(spec: Mapping[str, Any], inputs: Sequence[Mapping[str, Any]], tic
         if investments and restricted:
             variants.append({"label": "不受限現金＋短期投資＋受限現金", "value": cash + investments + restricted,
                              "with_investments": True})
+    no_cash = missing("cash.unrestricted_cash", "不受限現金")
     cash_row = settle("cash", variants, history("cash", "現金及約當現金", plain_only=True)
                       + snapshot_money("cash_and_equivalents", "含短期投資"),
-                      None if variants else "假設檔的不受限現金宣告缺席")
+                      None if cash is not None else no_cash, own=cash)
     anchor(cash_row, "cash.unrestricted_cash")
 
     # 有息負債
     debt = known("cash.interest_bearing_debt")
     anchor(settle("debt", [{"label": "有息負債", "value": debt}] if debt is not None else [],
                   history("total_debt", "長期借款") + snapshot_money("total_debt", "總債含租賃", "lease_liabilities"),
-                  None if debt is not None else "假設檔的有息負債宣告缺席"), "cash.interest_bearing_debt")
+                  None if debt is not None else missing("cash.interest_bearing_debt", "有息負債"), own=debt),
+           "cash.interest_bearing_debt")
 
     # 短期投資：能比的只有快照的「現金含短期投資」。現金那一項最接近的一對若已經把短期投資算進去，那一列就是它的結果，不重複比。
     if investments and not (cash_row.get("best") or {}).get("with_investments"):
         with_them = [v for v in variants if v.get("with_investments")]
         snap = snapshot_money("cash_and_equivalents", "含短期投資")
         settle("short_term_investments", with_them, snap,
-               None if with_them and snap else ("假設檔的不受限現金宣告缺席（短期投資是連同現金一起比的）" if not with_them
+               None if with_them and snap else (f"{no_cash}（短期投資是連同現金一起比的）" if not with_them
                                                 else "能比的只有快照的「現金含短期投資」，這一檔沒有可用的快照"),
-               evidence="cash.short_term_investments")
+               own=investments, evidence="cash.short_term_investments")
 
     # 客戶預收款：Engine C 沒有這一項，金額沒得比——只看它的倍率有沒有旁證
     deposits = known("cash.customer_deposits")
     if deposits:
         settle("customer_deposits", [{"label": "客戶預收款", "value": deposits}], [],
-               "Engine C 沒有客戶預收款（合約負債）這一項，金額沒得比", evidence="cash.customer_deposits")
+               "Engine C 沒有客戶預收款（合約負債）這一項，金額沒得比", own=deposits, evidence="cash.customer_deposits")
 
     # 股數：財報封面的股數（取離假設檔那個日子最近的一筆）與快照股數。
     # 有快照就**只認快照**：卡片是拿「現價 × 現在的掛牌單位數」當市值，假設檔的股數要對得上現在的數——封面日之後分割過、
@@ -722,7 +736,7 @@ def _reconcile(spec: Mapping[str, Any], inputs: Sequence[Mapping[str, Any]], tic
     # 比率是推定的 1（R2 F3）：股數對不上時分不出是股數錯還是比率不是 1——explain 救不了，要名冊說話
     hunch = _unit_doubt(unit, shares, snapshot, tolerance)
     settle("shares", [{"label": "基本股數", "value": shares}] if shares is not None else [], comparands,
-           None if shares is not None else "假設檔的基本股數宣告缺席",
+           None if shares is not None else missing("ownership.basic_shares", "基本股數"), own=shares,
            fatal=("掛牌單位比率是推定的 1（申報類別判不出來、名冊也沒登記 `ordinary_per_listed_unit`），分不出是股數錯還是比率不是 1："
                   "掛的是存託憑證就先在名冊登記比率（附出處）；直接掛普通股就登記 1，再回頭核股數的 scale。這一條寫 explain 沒有用")
            if hunch is not None and hunch[0] == "mismatch" else None)

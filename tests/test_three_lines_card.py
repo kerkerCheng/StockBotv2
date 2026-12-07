@@ -483,10 +483,34 @@ def test_sum_refuses_mixed_periods_and_a_row_copied_twice() -> None:
     refused(spec, "E-PERIOD", "orders.backlog.sum", "2026-03-31、2026-06-30", "不同期的數不相加")
     assert entry_of(spec, "orders.backlog")["value"] is None
     backlog["sum"][1] = copy.deepcopy(backlog["sum"][0])
-    refused(spec, "E-FACT", "orders.backlog.sum", "同一列抄了兩次")
+    refused(spec, "E-FACT", "orders.backlog.sum", "同一列抄了兩次", "第 1 格與第 2 格")
     assert entry_of(spec, "orders.backlog")["value"] is None
+    # 同一列多抄幾個字、少抄幾個字、換大小寫與空白，還是同一列（R2：只比「三樣完全一樣」的話，引文多一個字就過）
+    for again in ("Backlog, Datacenter 1,700 Total", "Datacenter 1,700", "BACKLOG,  datacenter 1,700"):
+        backlog["sum"][1]["source"]["quote"] = again
+        refused(spec, "E-FACT", "orders.backlog.sum", "同一列抄了兩次")
+        assert codes(spec) == ["E-FACT"] and entry_of(spec, "orders.backlog")["value"] is None
+    backlog["sum"][1]["text"] = "1,700.0"  # 寫法不同、同一個數：照樣是同一列
+    backlog["sum"][1]["source"]["quote"] = "Backlog, Datacenter 1,700.0"
+    backlog["sum"][0]["source"]["quote"] = "Backlog, Datacenter 1,700.0 million"
+    refused(spec, "E-FACT", "orders.backlog.sum", "同一列抄了兩次")
+    backlog["sum"][0]["source"]["quote"] = "Backlog, Datacenter 1,700"
+    backlog["sum"][1]["text"] = "1,700"
     backlog["sum"][1]["source"]["quote"] = "Backlog, Industrial 1,700"  # 同一個數、不同的列：是兩列
     assert core.validate_spec(spec) == [] and entry_of(spec, "orders.backlog")["value"] == 3400e6
+    backlog["sum"][1]["source"] = {"doc": "library/raw/case_a_8k.md", "quote": "Backlog, Datacenter 1,700"}
+    assert core.validate_spec(spec) == []  # 另一份檔的同一句：機械上分不出是不是同一筆——不擋，靠對帳的總額與讀卡的人
+    spec["orders"]["backlog"] = {"sum": [
+        fx.fact("900", 1e6, label="Backlog, Datacenter", doc=annual, period_end="2026-06-30"),
+        fx.fact("800", 1e6, label="Backlog, Industrial", doc=annual, period_end="2026-06-30"),
+        fx.fact("800", 1e6, label="Industrial", doc=annual, period_end="2026-06-30")]}
+    refused(spec, "E-FACT", "orders.backlog.sum", "第 2 格與第 3 格")  # 指得出是哪兩格
+    assert codes(spec) == ["E-FACT"] and "第 1 格" not in messages(spec)
+    prose = "short-term borrowings of $66.8 million and long-term loans of $15.5 million"  # 同一句話裡的兩個數：是兩格
+    spec = fx.case_spec()
+    spec["cash"]["interest_bearing_debt"] = {"sum": [
+        fx.fact(text, 1e6, label="-", doc=BALANCE) | {"source": {"doc": BALANCE, "quote": prose}} for text in ("66.8", "15.5")]}
+    assert core.validate_spec(spec) == [] and entry_of(spec, "cash.interest_bearing_debt")["value"] == pytest.approx(82.3e6)
 
 
 def test_sum_is_only_taken_where_statements_really_split_a_number() -> None:

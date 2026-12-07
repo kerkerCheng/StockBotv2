@@ -486,6 +486,57 @@ def test_declared_absence_on_the_spec_side_is_not_checked_either(tmp_path, conn)
     assert "查不到，自有淨現金算不出來" in core.render_card(view_of("CASE.A", tmp_path, conn))  # 缺口寫在「這張卡的缺口」
 
 
+NO_SECOND_SOURCE = "——這一項的 scale 沒有第二個來源把關（引文沒有自帶單位字，也沒有和對過帳的金額出自同一份出處檔、同一個倍率）"
+
+
+def test_a_cell_with_a_number_is_never_silenced_by_its_absent_neighbour(tmp_path, conn) -> None:
+    """R2：短期投資是連同現金一起比的。現金宣告缺席時它沒有可比的組合，但它自己有數、倍率照樣沒人把關——
+    照樣印「沒核」、卡頭照樣列它；安靜的只有自己沒有數的那一格（現金）。"""
+    spec = ready(tmp_path, conn)
+    balance = doc_of(spec, "cash.interest_bearing_debt")
+    spec = with_investments(spec, "500", 1e6, doc="library/raw/case_a_investments.md")
+    spec["cash"]["unrestricted_cash"] = fx.absent("provider_missing", "Balance Sheets", "現金與約當現金沒有單獨列示", doc=balance)
+    fx.write_docs(tmp_path, spec)
+    report = check(spec, tmp_path, conn)
+    assert report.errors == [] and found(report, "W-NOCHECK") == [
+        "現金沒對帳：假設檔的不受限現金宣告缺席",
+        "短期投資沒對帳：假設檔的不受限現金宣告缺席（短期投資是連同現金一起比的）" + NO_SECOND_SOURCE]
+    rows = recon(report)
+    assert (rows["cash"]["status"], rows["cash"]["has_number"]) == ("not_checked", False)
+    assert (rows["short_term_investments"]["status"], rows["short_term_investments"]["has_number"]) == ("not_checked", True)
+    assert rows["short_term_investments"]["spec"] == []  # 沒有可比的組合——所以不能拿「有沒有組合」當「有沒有數」
+    record, _report = add(spec, tmp_path, conn)
+    assert core.check_notes(record["check_summary"]) == [
+        "寫卡時沒有第二個來源可核的項：短期投資——這幾格的倍率（scale）只有引文一個依據"]
+
+    worded = copy.deepcopy(spec)  # 引文自帶單位字：倍率有旁證，就不是「沒核」
+    worded["cash"]["short_term_investments"]["source"]["quote"] = "short-term investments of $500 million"
+    fx.write_docs(tmp_path, worded)
+    report = check(worded, tmp_path, conn)
+    assert found(report, "W-NOCHECK") == ["現金沒對帳：假設檔的不受限現金宣告缺席"]
+    assert (recon(report)["short_term_investments"]["status"], recon(report)["short_term_investments"]["scale_evidence"]) == (
+        "scale_only", "unit_word")
+    # 帳上的舊列沒有記「這一格有沒有數」：當它有數（寧可多印一行，不替它安靜）
+    old = {"reconciliation": [{"item": "debt", "label": "有息負債", "status": "not_checked", "spec": []}]}
+    assert core.check_notes(old) == ["寫卡時沒有第二個來源可核的項：有息負債——這幾格的倍率（scale）只有引文一個依據"]
+
+
+@pytest.mark.parametrize("broken", [
+    {"text": "about 4 billion", "scale": 1e6, "currency": "USD", "period_end": fx.BS_END,
+     "source": {"doc": "library/raw/case_a_10q.md", "quote": "Total debt about 4 billion"}},
+    {"sum": [fx.fact("4,350", 1e6, label="Total debt", doc="library/raw/case_a_10q.md")]},
+])
+def test_a_cell_that_failed_to_read_is_not_called_a_declared_absence(tmp_path, conn, broken) -> None:
+    """沒讀成的那一格（原字不是數、sum 只有一格）自己已經報了 ERROR；對帳那一行說「沒有讀成」，不說成「宣告缺席」。"""
+    spec = ready(tmp_path, conn)
+    spec["cash"]["interest_bearing_debt"] = broken
+    fx.write_docs(tmp_path, spec)
+    report = check(spec, tmp_path, conn)
+    assert "E-FACT" in [finding.code for finding in report.errors]
+    assert found(report, "W-NOCHECK") == ["有息負債沒對帳：假設檔的有息負債沒有讀成（見這一格自己的 ERROR）"]
+    assert recon(report)["debt"]["has_number"] is False
+
+
 def test_currencies_are_compared_never_converted(tmp_path, conn) -> None:
     spec = fx.case_spec()
     fx.write_docs(tmp_path, spec)

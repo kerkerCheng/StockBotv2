@@ -815,7 +815,10 @@ class _SpecReader:
 
         每一格走 `fact()` 的全部規則（所以引文、倍率、幣別、期末日逐格核，取數層的兩道核對也是逐格）；另外三條只有相加才有的：
         兩格以上、期末日要一樣（不同期的數不相加）、同一列不得抄兩次（重複計算）。任一格不成立＝合計沒有值，不拿剩下的幾格湊。
-        ⚠ 機械上擋不住的一種錯：把小計和它的組成一起列進來（「短期借款」已含「一年內到期的長期借款」）——靠第二道對帳的總額把關。
+        「同一列」＝同一份出處檔、同一個數、引文一樣或一段包住另一段（多抄、少抄幾個字還是同一列）。
+        ⚠ 機械上擋不住的兩種重複：把小計和它的組成一起列進來（「短期借款」已含「一年內到期的長期借款」）；同一個數從文件的兩個地方
+        各抄一次（資產負債表一次、附註一次，引文互不包含）。有 Engine C 可比的格子（現金、短期投資、有息負債、基本股數）靠第二道對帳的
+        總額把關；沒有的（客戶預收款、在手訂單、稀釋股數、前三大占比）只靠人看——卡上那一格印「N 格相加」就是為了這個。
         """
         self.keys(node, ("sum", "note"), path)
         self.note(node, path)
@@ -838,11 +841,17 @@ class _SpecReader:
             self.error("E-PERIOD", f"{path}.sum：各格的期末日不一樣（{'、'.join(ends)}）——不同期的數不相加")
         elif facts:
             entry["period_end"] = facts[0].get("period_end")
-        cited = [(part.get("text"), (part.get("source") or {}).get("doc"), (part.get("source") or {}).get("quote"))
-                 for part in facts]
-        twice = len(set(cited)) < len(cited)
-        if twice:
-            self.error("E-FACT", f"{path}.sum：同一列抄了兩次（text、出處檔、引文都一樣）——重複計算")
+        marks = []  # 每一格的（出處檔, 數）與去掉空白、不分大小寫的引文
+        for part in facts:
+            source = part.get("source") or {}
+            amount = part.get("value") if part.get("value") is not None else part.get("text")
+            marks.append(((str(source.get("doc") or "").replace("\\", "/"), amount),
+                          "".join(str(source.get("quote") or "").split()).casefold()))
+        twice = [(a, b) for a in range(len(marks)) for b in range(a + 1, len(marks))
+                 if marks[a][0] == marks[b][0] and (marks[a][1] in marks[b][1] or marks[b][1] in marks[a][1])]
+        for a, b in twice:
+            self.error("E-FACT", f"{path}.sum：同一列抄了兩次（第 {a + 1} 格與第 {b + 1} 格：出處檔與數字一樣，引文一樣或一段包住另一段）"
+                                 "——重複計算；真的是兩列同額的不同東西，引文各自只抄那一列、連列名一起抄")
         values = [part.get("value") for part in facts]
         if len(facts) == len(parts) and len(ends) == 1 and not twice and all(value is not None for value in values):
             total = float(sum(values))
@@ -1490,8 +1499,8 @@ def check_notes(summary: Any) -> list[str]:
             gap = (row.get("best") or {}).get("rel_diff") if isinstance(row.get("best"), Mapping) else None
             size = f"差 {gap:.0%}" if isinstance(gap, (int, float)) else "差多少沒記"
             notes.append(f"寫卡時{label}對不上 Engine C（{size}）、寫了說明才收：{row.get('explain') or '（帳上沒有說明）'}")
-        elif row.get("status") == "not_checked" and row.get("spec"):
-            unchecked.append(label)  # 假設檔那一格宣告缺席的不列——它沒有倍率可言，缺口已經寫在「這張卡的缺口」
+        elif row.get("status") == "not_checked" and row.get("has_number", True):
+            unchecked.append(label)  # 這一格自己沒有數（宣告缺席）的不列——它沒有倍率可言，缺口已經寫在「這張卡的缺口」；沒記的當有數
     explained = summary.get("explained")
     for key, text in (explained.items() if isinstance(explained, Mapping) else ()):
         if str(key).startswith("scale:"):
