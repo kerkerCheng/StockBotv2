@@ -1716,6 +1716,15 @@ def build_parser() -> argparse.ArgumentParser:
     det_score.add_argument("--format", choices=("text", "json"), default="text")
     detective.set_defaults(func=cmd_detective)
 
+    three = sub.add_parser(
+        "three-lines", help="三條線（唯讀）：screen＝候選板的機械快篩——事實＋單一換算尺的反推行，只印、不判、不排名")
+    three_sub = three.add_subparsers(dest="action", required=True)
+    three_screen = three_sub.add_parser(
+        "screen", help="快篩表（整張都由現價導出——做深蒐證中不要跑）；不給代號＝候選板的可開＋已持有")
+    three_screen.add_argument("tickers", nargs="*", help="代號（名冊的研究代號）；不給就取候選板")
+    three_screen.add_argument("--format", choices=("markdown", "json"), default="markdown")
+    three.set_defaults(func=cmd_three_lines)
+
     audit = sub.add_parser(
         "audit",
         help="（已搬走）runtime invariant audit → 改用 `python -m audit invariants`",
@@ -1965,6 +1974,35 @@ def cmd_edge(args: argparse.Namespace) -> int:
     lim = next(iter(rows.values()))["thresholds"] if rows else {}
     print(f"\n門檻（config/alpha_screen.json，兩條 AND）：市值 ≤ {lim.get('market_cap_max_usd', 0) / 1e9:.0f}B 美元、分析師 ≤ {lim.get('analyst_count_max')} 家。"
           "這只回答「算不算倍率候選」，不排序、不給尺寸。")
+    return 0
+
+
+def cmd_three_lines(args: argparse.Namespace) -> int:
+    """三條線（Phase 9B）。`screen`＝候選板的機械快篩：事實＋單一換算尺的反推行——只印、不判、不排名。
+
+    唯讀、零網路、不寫任何東西。⚠ 整張表都由現價導出：做深蒐證中不要跑（偵探：寫之前不看價格）。"""
+    from . import three_lines as core
+    from .providers import three_lines as provider
+
+    tickers: list[str] | None = None
+    if args.tickers:
+        tickers = []
+        for raw in args.tickers:
+            try:
+                resolved, _company_id = _resolve_company(raw)
+            except AlphaError as exc:
+                print(f"✗ {raw}：{exc}", file=sys.stderr)
+                return 2
+            tickers.append(str(resolved))
+    try:
+        table = provider.screen_table(tickers)
+    except provider.ThreeLinesSourceError as exc:
+        print(f"✗ {exc}", file=sys.stderr)
+        return 2
+    if args.format == "json":
+        print(json.dumps(table, ensure_ascii=False, indent=2, default=str))
+    else:
+        print(core.render_screen(table))
     return 0
 
 

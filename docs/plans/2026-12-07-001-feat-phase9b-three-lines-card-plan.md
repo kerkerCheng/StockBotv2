@@ -84,7 +84,7 @@ derived_from: docs/ROADMAP.md（Phase 9B，A3 修訂）、AGENTS.md（2026-12-06
 | Step | 內容 | 狀態 | 執行者 | Zoom／Review | commit |
 |---|---|---|---|---|---|
 | **9B.0** | 文件對齊：本 plan 轉 active（改檔名）、ROADMAP A3、CONCEPTS 條目、`plans/README.md`、9A 結案報告的連結 | ✅ 2026-12-07 | 強模型 | Z2／R1 | `4db21e72` |
-| **9B.1** | 純函式計算核 `alpha/three_lines.py`（零 I/O）＋`config/three_lines.json`＋快篩 provider 與 `three-lines screen`＋request path 禁 import | ○ | 強／中模型 | Z2／R1 | — |
+| **9B.1** | 純函式計算核 `alpha/three_lines.py`（零 I/O）＋`config/three_lines.json`＋快篩 provider 與 `three-lines screen`＋request path 禁 import | ✅ 2026-12-07 | 強／中模型 | Z2／R1 | 本 commit |
 | **9B.2** | 做深卡：假設檔契約、`check` 兩道機械核對、append-only 帳本、`add`／`show`／`list`、給 9C 的 view 函式、過期判定 | ○ | 強／中模型 | Z2／**R2** | — |
 | **9B.3** | 先用：四檔示範卡對照手工卡＋偵探 skill 加一小段「做深落帳時寫卡」→ 等兩檔做深 → **使用者讀六張卡** | ○ | 強模型（互動） | Z2／R1＋人讀 | — |
 | **9B.4** | 讀過六張卡之後：高峰旗門檻（使用者定）、`detective` 五張搜查令、`stock-story` 定版、同步 `.agents/skills/` | ○ | 強模型＋使用者 | Z2／R1 | — |
@@ -120,13 +120,14 @@ derived_from: docs/ROADMAP.md（Phase 9B，A3 修訂）、AGENTS.md（2026-12-06
 
 **改哪裡**
 1. `config/three_lines.json`（新）：`schema_version`；`yardstick`＝`{low: 15, high: 25, basis: "user_anchor", as_of, review_by, note}`（note 寫明：單位換算用，不是估值判斷）；
-   `cross_check_tolerance`（0.10）；`margin_history_min_years`（5）；`peak_margin_flag`＝`{status: "pending"}`。`.gitignore` 補白名單。
+   `cross_check_tolerance`（0.10）；`margin_history_min_years`（5）；`stale_after_days`（14；快篩表尾印「舊於 N 天的格」用，只印不擋）；
+   `peak_margin_flag`＝`{status: "pending"}`。`.gitignore` 補白名單。
 2. `alpha/three_lines.py`（新，零 I/O）。快篩部分 `screen_row(inputs, yardstick)`，輸入是 provider 組好的一個 dict，輸出每一格是 `{value, source, as_of, basis}` 或
    `{absence_kind, reason}`（比照 `alpha/three_questions.py::line`，兩者不同時出現）。欄位照 CONCEPTS 釘死：
    - 事實：現價與日期、距 52 週高點回撤、市值、淨現金占市值（機械口徑，標明未扣預收款與受限現金）、EV／明年共識營收、明年共識本益比（附會計年度標籤與分析師家數）。
    - 反推行（單一換算尺）：現價要求的淨利區間＝市值 ÷ 尺；**現價要求的淨利率**＝要求淨利 ÷ 明年共識營收；共識 EPS 為正時另印「現價要求的淨利是明年共識淨利的幾倍」。
    - **不輸出任何判定欄**（沒有「高於／低於」、沒有旗）。換算尺過了 `review_by` → artifact 多一行「換算尺過了重看日」。
-3. `alpha/providers/three_lines.py`（新，I/O）：`screen_rows(tickers=None)`。候選名單取候選板（可開＋已持有）；價格的報價單位與結算幣別一律問 registry
+3. `alpha/providers/three_lines.py`（新，I/O）：`screen_table(tickers=None)`。候選名單取候選板（可開＋已持有）；價格的報價單位與結算幣別一律問 registry
    （比照 `alpha/providers/market_normalization.py::normalized_market_cap`，但**停在結算幣別、不換 USD、不打外部**）；共識取 `consensus_estimates` 的 `+1y`
    （帶 `fiscal_period_end`、`analyst_count`、`currency`）；52 週高點取 `price_history`。**唯讀、零網路。**
 4. `alpha/cli.py`：`python -m alpha three-lines screen [--format json]`。
@@ -139,6 +140,17 @@ derived_from: docs/ROADMAP.md（Phase 9B，A3 修訂）、AGENTS.md（2026-12-06
 
 **L11-6 第④問（修法若錯，最先壞哪一筆）：** IQE.L（報價便士、財報英鎊）與財報幣別不同於交易幣別的檔——單位錯了市值會差 100 倍或差一個匯率。
 落地前拿 IQE.L 與 SIVE.ST 兩列和手算對一次，並把這兩個形狀寫成測試。
+
+**實測紀錄（2026-12-07，候選板 55 檔＝可開 53＋已持有 2；歷史數字、不更新——現值跑 `python -m alpha three-lines screen` 看表尾）**
+- 每格「有值｜缺席」：現價 55；距 52 週高點 53｜資料不足 2（EROC 日線 177 天、SILEX.ST 211 天）；市值 55；淨現金占市值 54｜幣別對不上 1；
+  EV／明年共識營收 47｜幣別對不上 2、上游缺 6；明年共識本益比 46｜幣別對不上 1、方法不適用 3（NVTS、SIVE.ST、USAR 的共識 EPS ≤ 0）、上游缺 5；
+  現價要求的淨利 55；要求淨利率 47（缺席同 EV 那一格）；要求÷共識淨利 46（缺席同本益比那一格）。
+- 幣別對不上的 2 檔：EFXT（美元報價與財報、共識營收是加幣）、VNP.TO（加幣報價、美元財報與共識）。
+- 上游缺：5 檔沒有 `+1y` 的 EPS 列（300489.SZ、3163.TWO、3234.TWO、6234.TWO、8074.TWO）；6 檔的 `+1y` 營收是空殼列（前 5 檔＋8021.TW）。
+- 共識很薄：EPS 家數 ≤ 2 的 23 檔、營收家數 ≤ 2 的 18 檔——所以表上每一列都印會計年度與家數。
+- 借款口徑（同負債燈）：分得出租賃 45 檔、分不出而照總債 9 檔、幣別對不上沒算 1 檔。
+- 手算對過三列：IQE.L（27.1 便士 → 0.271 英鎊、市值 3.61 億英鎊、本益比 9,033 倍與快照 `pe_forward` 相符）、SIVE.ST（共識 EPS −0.1 → 方法不適用；
+  淨現金占市值 −2.3%）、COHR（市值 481.2 億美元，與手工卡同）。變異檢查改壞 11 處，測試 11 處全紅。
 
 ### Step 9B.2｜做深卡：假設檔、兩道機械核對、帳本、view（⚠ R2）
 
@@ -236,6 +248,7 @@ derived_from: docs/ROADMAP.md（Phase 9B，A3 修訂）、AGENTS.md（2026-12-06
 2. **Engine C 有什麼**（唯讀探針，55 檔＝53 可開＋2 已持有）：現價、股數、現金、負債、TTM 營收、明年營收共識 55/55；`pe_forward` 有值 50、為正 46；
    明年 EPS 共識有值 50、為正 47。**沒有淨利欄位**；`fundamental_history` 有營收列的 17 檔、有營業利益的 16 檔、年度營業利益率 ≥5 點的 7 檔。
    查證：對 `financial_snapshots`、`consensus_estimates`、`fundamental_history` 各數一次（`three-lines screen` 落地後它的缺席分布就是常駐的查證）。
+   ⚠ 9B.1 實測更正：「明年營收共識 55/55」數的是**列數**，其中 6 檔是空殼列——可用的是 49（見 Step 9B.1 實測紀錄）。
 3. **`pe_forward` 的「明年」是相對標籤**，公司一報完年報就換年度（`engine_c/estimates.py` 檔頭，COHR 一天跳 +62%）。快篩不用它，改用 `consensus_estimates`
    帶 `fiscal_period_end` 的列自己除。
 4. **報價單位 ≠ 結算幣別 ≠ 財報幣別**：IQE.L 報便士；有的檔交易幣別和財報幣別不同。對不上又沒有本地匯率＝`inputs_incompatible`，不猜。
@@ -243,6 +256,11 @@ derived_from: docs/ROADMAP.md（Phase 9B，A3 修訂）、AGENTS.md（2026-12-06
 6. **Engine C 的財報列可能停在舊期**（COHR 的營業利益 tag 停在 2024-06）：第二道對帳先比 `period_end`，期別不同就標明、不硬比。
 7. **滾動窗的中位數會被高峰自己墊高**：高峰旗的基期用「卡上列出的全部年度、排除最新一年」，並把序列印出來給人看；不要改回固定 5 年滾動。
 8. **Windows**：暫存 `.py` 不帶 BOM；改既有檔沿用原換行；子行程用 `sys.executable`；長測試背景跑、輸出寫檔；全套跑時不並行物化。
+9. **快篩表與做深卡的輸出整張都由現價導出**（9B.1 實作時發現的縫）：做深蒐證中不跑 `three-lines screen`／`show`——`skills/detective` 的「蒐證中不開價格」照舊。
+   順序是「假設檔寫完 → `check` → `add`，然後才看卡」；假設檔本身沒有價格欄位（§0 第 4 條），所以填的時候不需要、也不應該先看表。9B.3 寫進偵探那一小段。
+10. **快照的 `pe_forward` 不等於「現價 ÷ `+1y` 共識 EPS」**（9B.1 實測，43 檔可比、6 檔差超過 2%：6278.T 28.0 對 11.5、6327.T 29.6 對 9.4、3110.T 8.4 對 14.6、
+    5801.T 7.1 對 9.9、1802.TW 19.7 對 13.7、POWL 17.4 對 17.9）：快照隱含的 EPS 對不到任何一年的共識列，是 provider 另一個欄位。快篩用帶年度與家數的那一列；
+    有人拿 Yahoo 頁面上的遠期本益比來對而對不上時，先看是不是這個，不要改回去讀 `pe_forward`。
 
 ## 4. 結案 R2 `WORK_REQUEST`
 

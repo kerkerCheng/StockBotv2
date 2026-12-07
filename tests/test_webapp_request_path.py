@@ -84,6 +84,8 @@ FORBIDDEN_RUNTIME_MODULES = (
     "alpha.context", "alpha.providers.graph_neo4j", "alpha.providers.fundamentals",
     "briefing.alpha_view.builder", "briefing.alpha_view.sources", "briefing.analyst_view.compose",
     "webapp.materialize", "engine_c", "decision_lab", "fetchers",
+    # 2026-12-07（Phase 9B Step 9B.1）：三條線的算式與取數——放行一個新的財務算式的同一個 change，補上「request path 碰不到它」。
+    "alpha.three_lines", "alpha.providers.three_lines",
 )
 
 
