@@ -547,25 +547,17 @@ def test_freshness_follows_the_cohort_not_the_prices(scorecard_env) -> None:
     assert first["freshness_identity"] != other["freshness_identity"]
 
 
-def test_render_and_heartbeat_show_the_cohort_cell(scorecard_env, tmp_path) -> None:
-    """render 印組的來歷與每格；心跳段 5 只印「有／無」一格，不印數字。"""
-    from crons import heartbeat as hb
-    from webapp.store import StateArtifactStore
-
+def test_render_shows_the_cohort_cell(scorecard_env) -> None:
+    """render 印組的來歷與每格；Phase 9A Step 9A.3 起舊 account_scorecard 已自心跳與 APP 退役。"""
     card = _build(scorecard_env, cohorts=([_cohort("BBB", "CCC")], []))
     text = sc.render(card)
     assert ("主題等權組基準 1 組（每則點名只跟自己所屬的組比）：`tc_test`（ai_capex_optical，決定於 2026-09-30）"
             "｜成員 2、取得到價 2｜缺價：—") in text
     assert "excess_30d_vs_theme_cohort" in text and "**已知偏差" in text
-    StateArtifactStore(tmp_path / "state").write(card)
-    line = hb.build_scorecard(state_dir=tmp_path / "state").lines[-1]
-    assert line.endswith("｜主題等權組基準：有（1 組，每則點名只比自己的組）"), line
 
     absent = _build(scorecard_env, cohorts=([], []))
     assert "主題等權組基準：無（not_yet_recorded）" in sc.render(absent)
-    StateArtifactStore(tmp_path / "state").write(absent)
-    assert hb.build_scorecard(state_dir=tmp_path / "state").lines[-1].endswith("主題等權組基準：無（not_yet_recorded）")
-    assert sc.theme_cohort_line({}) .startswith("主題等權組基準：這份計分表早於這一格")
+    assert sc.theme_cohort_line({}).startswith("主題等權組基準：這份計分表早於這一格")
 
 
 def test_yfinance_nan_close_is_skipped_so_the_endpoint_falls_back(monkeypatch) -> None:

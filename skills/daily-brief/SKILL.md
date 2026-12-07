@@ -769,8 +769,8 @@ instrument／tranche 核准前不得輸出自動金額；**貸款 tranche 不適
 
 ### Step 7 — 收尾同步
 
-- **更新 APP 讀的畫面**（2026-09-08；2026-09-09 起加 `--registry-listed`，APP 73 檔每天更新）：
-  `& '.venv\Scripts\python.exe' -m webapp materialize --tracked --registry-listed --structure-table --beta --graph-walk --watches --positions --structure-readings --scorecard --candidates`
+- **更新 APP 讀的畫面**（Phase 9A Step 9A.3 起改用 `--active-pages --prune-inactive`，並已退役 `--watches` 與 `--scorecard`）：
+  `& '.venv\Scripts\python.exe' -m webapp materialize --tracked --active-pages --prune-inactive --structure-table --beta --graph-walk --positions --structure-readings --candidates --layer-notes`
   （與 `crons/daily_task.py` 的 ⑬ 同一串；`tests/test_daily_task.py` 逐項守 daily 那一份）。
   ⚠ 2026-09-26（Phase 2 Step 2.6）：`--coverage` → `--graph-walk`（舊旗標不留別名）。
   ⚠ 2026-09-22（Step 0a.2）：`--basket` 已移除（籃子 filter 退役）；2026-09-29（Phase 3 Step 3.6）由 `--candidates`

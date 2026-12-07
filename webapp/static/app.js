@@ -1374,7 +1374,9 @@ function candidateLine(view, inQuestions, noLink) {
     // 非邊緣＝規定不寫敘事，不是「還沒做」（2026-10-28 使用者）：產生端在 context 宣告 edge_state，字取首頁分組字彙那一份。
     // 邊緣但買不到（2026-11-19）同樣規定不寫；buyable 是 null（不知道）照舊印缺席。
     const ctx = panel.context || {};
-    const notWritten = (ctx.edge_state === 'not_edge' && listGroupLabel('not_edge_no_narrative'))
+    const excludedByEdge = Boolean(ctx.is_mega_anchor)
+      || (ctx.hard_gate_enabled !== false && ctx.edge_state === 'not_edge');
+    const notWritten = (excludedByEdge && listGroupLabel('not_edge_no_narrative'))
       || (ctx.buyable === false && listGroupLabel('not_buyable_no_narrative'));
     const badge = notWritten ? el('span', 'badge', notWritten) : absenceBadge(panel.absence_kind);
     if (badge) head.appendChild(badge);
@@ -1984,7 +1986,9 @@ function shortStory(view, pieces) {
   });
   if (!rows.length) {
     const ctx = (view.candidate || {}).context || {};
-    const rule = (ctx.edge_state === 'not_edge' && listGroupLabel('not_edge_no_narrative'))
+    const excludedByEdge = Boolean(ctx.is_mega_anchor)
+      || (ctx.hard_gate_enabled !== false && ctx.edge_state === 'not_edge');
+    const rule = (excludedByEdge && listGroupLabel('not_edge_no_narrative'))
       || (ctx.buyable === false && listGroupLabel('not_buyable_no_narrative'));
     box.appendChild(el('p', 'note', rule || '還沒寫敘事'));
   }
@@ -3366,8 +3370,8 @@ function renderPredictions(table, groups) {
 /* ⚠ 2026-10-28：「在等什麼」頁（renderWatches／watchList／watchRow）拿掉——併進首頁（使用者照推薦：11 頁收成 5 頁）。
    各段去處：重看日→首頁卡片與「接下來兩週會揭曉」；停滯、fired 未消化、追源需處置→每日心跳 watch 那一行（短版不是 0 才印）；
    反證與確認條件→個股頁（敘事的，每條帶盯它的 watch 狀態）與讀圖頁（讀圖的）；還在等的總數、可主動輪詢、喚醒去處、醒來待檢
-   是 agent 的佇列→`python -m engine_b.event_watch counters`／`semantic-queue`、drain。artifact 與 `/api/v1/watches` 照留
-   （不是收起來，是拿掉畫面）。 */
+   是 agent 的佇列→`python -m engine_b.event_watch counters`／`semantic-queue`、drain。`watches` artifact 與 `/api/v1/watches`
+   已於 2026-12-06（Phase 9A）退役（不動 `library/leads/event_watches.json`）。 */
 
 /* 共用頁尾：只留「這份畫面多新」一行（2026-10-07 使用者：「App 是要給人看的…不需要給我看的…不是收起來 是拿掉」）。
    authority、新鮮度身分、content digest 與「這一頁不是什麼」清單照樣在 artifact 裡（查核用、`/api/v1/*` 讀得到），不印。
@@ -3537,7 +3541,7 @@ function renderPositionLanes(payload, detailSet, card) {
 /* ⚠ 2026-10-28：「追蹤表」頁（renderPositions）與「帳號計分表」頁（renderScorecard）併成「成績單」（renderReportCard，下面）。
    各段去處：兩條線的樣本數、量測起始、power-law 三量→照留在最上面；paper 線逐檔長表→照「當時說的」分組＋點圖，逐檔點開才畫；
    圖預測對錯表→照留；帳號計分表→最下面一段一帳號一列（三個基準並排），完整格點開那個帳號才畫；取價筆數與組成員清單是查核用，拿掉
-   （截掉、缺價、組讀不到照樣說）。artifact 與 `/api/v1/positions`、`/api/v1/account-scorecard` 照留。 */
+   （截掉、缺價、組讀不到照樣說）。`/api/v1/positions` 照留；舊 `account_scorecard` artifact 與 `/api/v1/account-scorecard` 已於 2026-12-06（Phase 9A）退役。 */
 
 /* ---------- 成績單（2026-10-28 使用者照推薦：追蹤表、帳號計分表併成一頁；brainstorm 2026-10-28 定案 7） ----------
    回答「我們說過的話、追過的來源，後來對不對」。資料由 /api/v1/report-card 接好、分好（paper 線照寫下那天宣告的候選狀態分組，
@@ -3621,166 +3625,15 @@ function claimGroup(group, detailSet) {
   return box;
 }
 
-/* ---------- 帳號計分表（成績單最下面一段；account_scorecard state；Phase 5 Step 5.5） ----------
-   2026-10-28 使用者：「帳號計分表…資訊太多、pq1 加分是啥」→ 一帳號一列（定案 7）：列上只留點名數與「每檔只算最早一次」的超額，
-   **三個基準並排**（只印一個會有單邊上漲偏差；Phase 5 R2 2026-10-06 C1）；每則都算的版本、點名前漲幅、追源成功率、假設命中率、
-   no-go 率、濾掉理由，點開那個帳號才畫。帳號照登記表順序，不排序、不加總、不換算（百分比的 ×100 只是排版）。
-   取價筆數與組成員那幾行是查核用，拿掉（2026-10-07：不是收起來，是拿掉）；截掉、缺價、組讀不到照樣說。 */
+/* ⚠ 2026-12-06（Phase 9A Step 9A.3）：舊股價帳號計分表（scorecardCell／scorecardFilterLine／excessTriple／
+   scorecardExcessTable／accountDetail／scorecardAccounts）隨 account_scorecard state kind 退役，
+   待 Phase 9D 主張對帳本（Claim Track Record）接手。 */
 
-const SCORECARD_BENCHMARK_LABELS = { QQQ: 'QQQ', SOXX: 'SOXX', theme_cohort: '主題等權組（排除本檔）' };
-const SCORECARD_BENCHMARK_SHORT = { QQQ: '比 QQQ', SOXX: '比 SOXX', theme_cohort: '比組' };
-
-/** 一格一個數或一個「為什麼沒有」，原文照抄（展開後的完整格用）。 */
-function scorecardCell(cell) {
-  if (!cell) return '—';
-  if (cell.value === null || cell.value === undefined) {
-    const bits = [`沒有值（${cell.absence_kind || '—'}）`];
-    if (cell.reason) bits.push(cell.reason);
-    if (cell.revisit_after) bits.push(`${cell.revisit_after} 回來看`);
-    return bits.join('——');
-  }
-  return `${fmtPercent(cell.value)}（n=${cell.n}）`;
-}
-
-/* 組那一格的分母為什麼比 QQQ／SOXX 少：照抄該格的 filter reasons（INV-3），標籤跟著 artifact 走（`theme_cohort.absence_labels`）。 */
-function scorecardFilterLine(filter, labels) {
-  const reasons = Object.entries((filter || {}).reasons || {});
-  if (!reasons.length) return null;
-  return `濾掉 ${filter.filtered}／${filter.input} 則：` + reasons.map(([k, n]) => `${labels[k] || k} ${n}`).join('、');
-}
-
-/** 列上的一格：一個持有期、三個基準並排（每檔只算最早一次）。沒有值印「—」，為什麼在展開後的完整格。 */
-function excessTriple(metrics, h, benches) {
-  const td = el('td', 'excess-triple');
-  const cells = (metrics || {}).excess_returns || {};
-  benches.forEach((b) => {
-    const key = `excess_${h}d_vs_${b}`;
-    if (!(key in cells)) return;          // 早於 5.5 的 artifact 沒有組那一格——不補、不寫 0
-    const c = cells[key];
-    const has = c && typeof c.value === 'number';
-    td.appendChild(el('div', has ? null : 'dim', `${SCORECARD_BENCHMARK_SHORT[b] || b} ${has ? `${signedPct(c.value)}（${c.n} 檔）` : '—'}`));
-  });
-  return td;
-}
-
-function scorecardExcessTable(account, payload) {
-  const box = el('div', 'table-view');
-  const table = el('table');
-  const head = el('thead');
-  const hr = el('tr');
-  ['持有期', '比較基準', '全部點名', '每檔只算最早一次'].forEach((t) => hr.appendChild(el('th', null, t)));
-  head.appendChild(hr);
-  table.appendChild(head);
-  const body = el('tbody');
-  const all = (account.metrics || {}).excess_returns || {};
-  const first = ((account.metrics_first_call_per_symbol || {}).excess_returns) || {};
-  const allFilters = (account.metrics || {}).excess_return_filters || {};
-  const firstFilters = ((account.metrics_first_call_per_symbol || {}).excess_return_filters) || {};
-  const labels = (payload.theme_cohort || {}).absence_labels || {};
-  const benches = [...(payload.benchmarks || []), 'theme_cohort'];
-  (payload.horizons_days || []).forEach((h) => {
-    benches.forEach((b) => {
-      const key = `excess_${h}d_vs_${b}`;
-      if (!(key in all)) return;
-      const tr = el('tr');
-      [`點名後 ${h} 天`, SCORECARD_BENCHMARK_LABELS[b] || b].forEach((t) => tr.appendChild(el('td', null, t)));
-      [[all[key], allFilters[key]], [first[key], firstFilters[key]]].forEach(([cell, filter]) => {
-        const td = el('td', null, scorecardCell(cell));
-        const line = b === 'theme_cohort' ? scorecardFilterLine(filter, labels) : null;
-        if (line) td.appendChild(el('div', 'note', line));
-        tr.appendChild(td);
-      });
-      body.appendChild(tr);
-    });
-  });
-  table.appendChild(body);
-  box.appendChild(stackTable(table));
-  return box;
-}
-
-/** 點開一個帳號：量測期間與濾掉理由、完整超額格（兩種算法）、其他四格。 */
-function accountDetail(account, payload) {
-  const box = el('div', 'account-detail');
-  const f = account.lead_filter || {};
-  box.appendChild(el('p', null, `量測期間 ${account.measurement_start || '—'} → ${account.measurement_end || '—'}｜`
-    + `貼文 ${f.input ?? '—'} 則，可計分 ${f.accepted ?? '—'}、濾掉 ${f.filtered ?? '—'}`));
-  const reasons = f.reasons || {};
-  if (Object.keys(reasons).length) {
-    box.appendChild(el('p', 'note', '濾掉的理由：' + Object.keys(reasons).map((r) => `${r} ${reasons[r]}`).join('｜')));
-  }
-  box.appendChild(scorecardExcessTable(account, payload));
-  const m = account.metrics || {};
-  const firstM = account.metrics_first_call_per_symbol || {};
-  const list = el('ul', 'weak');
-  [
-    [`點名前 ${payload.lookback_days} 天漲幅中位數`, m.prior_30d_move, firstM.prior_30d_move],
-    ['追源成功率', m.trace_success_rate, null],
-    ['假設命中率', m.hypothesis_hit_rate, null],
-    ['no-go 率', m.no_go_rate, null],
-  ].forEach(([label, cell, firstCell]) => {
-    const li = el('li');
-    li.appendChild(el('div', null, `${label}：${scorecardCell(cell)}`));
-    if (firstCell) li.appendChild(el('span', 'rule', `每檔只算最早一次：${scorecardCell(firstCell)}`));
-    list.appendChild(li);
-  });
-  box.appendChild(list);
-  return box;
-}
-
-function scorecardAccounts(payload) {
+function renderScorecardRetired(note) {
   const sec = el('section', 'panel');
   sec.id = 'accounts';
-  sec.appendChild(el('h2', null, '哪個來源帶來過贏家（帳號計分表）'));
-  sec.appendChild(el('p', 'note', payload.this_is_not || ''));
-  sec.appendChild(el('p', 'note', 'tier 只動研究佇列（pq1）的先後——加分＝這個帳號點名的線索排前面多少，不動任何判斷；'
-    + '升降一季一次，走 pq2。'));
-  const cohort = payload.theme_cohort;
-  if (!cohort) sec.appendChild(el('p', 'warn', '主題等權組基準：這份 artifact 早於這一格——跑 `python -m webapp materialize --scorecard` 重算（不是 0）。'));
-  else if (cohort.absence) sec.appendChild(el('p', 'warn', `主題等權組基準：無（${cohort.absence.kind}）——${cohort.absence.reason}。比組那幾格全部缺席，不是 0。`));
-  const budget = payload.price_budget || {};
-  if ((budget.truncated || []).length) {
-    sec.appendChild(el('p', 'warn', `取價超過上限，截掉 ${budget.truncated.length} 檔：${budget.truncated.join('、')}——那幾格是缺席，不是沒有價。`));
-  }
-  const barsNote = closingBarsNote(budget);
-  if (barsNote) sec.appendChild(barsNote);
-  if (payload.price_note) sec.appendChild(el('p', 'warn', '▲ ' + payload.price_note));
-
-  const accounts = payload.accounts || [];
-  const benches = [...(payload.benchmarks || []), 'theme_cohort'];
-  const horizons = payload.horizons_days || [];
-  const table = el('table');
-  const head = el('thead');
-  const hr = el('tr');
-  ['帳號', 'tier（佇列加分）', '點名', ...horizons.map((h) => `點名後 ${h} 天（每檔只算最早一次）`)]
-    .forEach((t) => hr.appendChild(el('th', null, t)));
-  head.appendChild(hr);
-  table.appendChild(head);
-  const body = el('tbody');
-  accounts.forEach((account) => {
-    const tr = el('tr');
-    tr.appendChild(el('td', 'nowrap', account.harvest_key));
-    tr.appendChild(el('td', 'nowrap', `${account.tier}（+${account.pq1_priority_bonus}）`));
-    tr.appendChild(el('td', 'nowrap', `${account.distinct_symbols} 檔（${account.named_calls} 則）`));
-    horizons.forEach((h) => tr.appendChild(excessTriple(account.metrics_first_call_per_symbol, h, benches)));
-    body.appendChild(tr);
-  });
-  table.appendChild(body);
-  const wrap = el('div', 'table-view');
-  wrap.appendChild(stackTable(table));
-  sec.appendChild(wrap);
-  sec.appendChild(el('p', 'note', '「—」＝這一格沒有值；為什麼、每則都算的版本與其他四格，點開下面那個帳號。'));
-  accounts.forEach((account) => {
-    const more = el('details', 'account-more');
-    more.appendChild(el('summary', null, `${account.harvest_key} 的完整格`));
-    more.addEventListener('toggle', () => {
-      if (more.open && more.childElementCount === 1) more.appendChild(accountDetail(account, payload));
-    });
-    sec.appendChild(more);
-  });
-  const biases = el('ul', 'weak');
-  (payload.known_biases || []).forEach((b) => biases.appendChild(el('li', null, b)));
-  sec.appendChild(el('h3', null, '已知偏差（不是註腳，是這張表的一部分）'));
-  sec.appendChild(biases);
+  sec.appendChild(el('h2', null, '來源可信度對帳（待 Phase 9D 主張對帳本接手）'));
+  sec.appendChild(el('p', 'note', note || '舊股價帳號計分表已於 2026-12-06（Phase 9A）退役，不再每日抓價。'));
   return sec;
 }
 
@@ -3814,8 +3667,7 @@ async function renderReportCard(anchor) {
   const absences = payload.absences || {};
   if (absences.structure_readings) app.appendChild(el('p', 'warn', `▲ 圖預測對錯表這次讀不到：${absences.structure_readings.reason}——不是 0。`));
   else app.appendChild(renderPredictions(payload.predictions, payload.prediction_groups));
-  if (payload.scorecard) app.appendChild(scorecardAccounts(payload.scorecard));
-  else app.appendChild(el('p', 'warn', `▲ 帳號計分表這次讀不到：${(absences.account_scorecard || {}).reason || '—'}——不是沒有帳號。`));
+  app.appendChild(renderScorecardRetired(payload.scorecard_retired));
   app.appendChild(stateFooter(payload));
   const target = anchor ? document.getElementById(anchor) : null;
   if (target) target.scrollIntoView({ block: 'start' });

@@ -100,7 +100,6 @@ def _wake_brief(ctx: WriteContext, company=CO, *, kind="date") -> dict:
     (lambda kw: kw.update(slots=_slots(priced="已定價：session_judgment {own_history_pctile}")), "禁字"),
     (lambda kw: kw.update(slots=_slots(priced="{own_history_pctile} 對了值 {payoff}")), "未登記"),
     (lambda kw: kw.update(slots=_slots(priced="{own_history_pctile} {assumption:revenue_growth[total]}")), "v2 沒有帶參數"),
-    (lambda kw: kw.update(slots=_slots(priced="已經漲很多了，市場都知道")), "own_history_pctile"),
     (lambda kw: kw.update(slots=_slots(position="坐在 InP 基板這一層")), "in_numbers_latest"),
     (lambda kw: kw.update(slots=_slots(wmbt="現價 {price} 以下才成立")), "不得有價格"),
     (lambda kw: kw.update(disproof=[_disproof(entities=["AXTI"])]), "co:"),
@@ -115,6 +114,14 @@ def test_v2_content_rules_refuse_at_the_type_layer(mutate, message) -> None:
     mutate(kw)
     with pytest.raises(ContractViolation, match=message):
         _record(**kw)
+
+
+def test_v2_priced_in_allows_omitting_own_history_pctile() -> None:
+    """Phase 9A Step 9A.1：解除舊三年 P/S 百分位硬擋，允許改用前瞻倍數與三條線表述；舊紀錄含該 placeholder 仍可解析。"""
+    rec = _record(slots=_slots(priced="遠期 P/E 15.5x，現價大致只結帳到 FY28 共識，2028 後長約未計價。"))
+    assert rec["slots"][3]["key"] == "priced_in"
+    legacy = _record(slots=_slots(priced="自家三年 {own_history_basis} 第 {own_history_pctile} 百分位。"))
+    assert "{own_history_pctile}" in legacy["slots"][3]["text"]
 
 
 def test_v2_id_covers_the_structured_fields_and_v1_ids_ignore_them() -> None:

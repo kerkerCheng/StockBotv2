@@ -11,13 +11,10 @@ from pathlib import Path
 import pytest
 from starlette.testclient import TestClient
 
-from engine_b.event_watch import is_stalled, wake_target, watch_detail
 from query.coverage_gaps import bucketize, split_research_gaps
 from webapp.api import create_app
 from webapp.contracts import STATE_KINDS, ArtifactUnavailable, validate_state_artifact
-from webapp.materialize import (
-    build_graph_walk_artifact, build_watches_artifact, materialize_view,
-)
+from webapp.materialize import build_graph_walk_artifact, materialize_view
 from webapp.store import ArtifactStore, StateArtifactStore
 
 from test_graph_walk import fake_coverage, run_walk
@@ -148,114 +145,21 @@ def test_graph_walk_identity_tracks_who_is_hit_not_the_wording() -> None:
 
 
 # ---------------------------------------------------------------------------
-# watches
+# 契約與 API（2026-12-06 Phase 9A Step 9A.3：`watches` 與 `account_scorecard` 退役）
 # ---------------------------------------------------------------------------
 
-def _watch(watch_id, kind, *, status="active", entities=(), consumed=(), poll=False,
-           wake_lead=None, wake_pq2=None, expires="2026-12-31"):
-    return {"watch_id": watch_id, "kind": kind, "status": status, "entities": list(entities),
-            "consumed_entities": list(consumed), "poll": {"eligible": poll}, "created_at": "2026-08-31",
-            "expires": expires, "wake_lead": wake_lead, "wake_pq2": wake_pq2,
-            "query_hint": "hint" if poll else None}
-
-
-def fake_watch_data():
-    return {"watches": [
-        _watch("ew_0001", "related_entity_signal", entities=["NVDA"], wake_lead="lead_a", poll=True),
-        _watch("ew_0002", "related_entity_signal", entities=["AAOI"], consumed=["AAOI"], wake_pq2=134),
-        _watch("ew_0003", "entity_filing_signal", entities=["TSM"], wake_lead="lead_b"),
-        _watch("ew_0004", "fact_verification", status="fired", wake_lead="lead_c"),
-        _watch("ew_0005", "date", status="expired", wake_pq2=81),
-        _watch("ew_0006", "date", status="consumed", wake_pq2=80),
-    ]}
-
-
-def fake_backlog():
-    return [
-        {"lead_id": "lead_x", "title": "停滯的追源", "wake_state": "stalled", "trace_status": "partial",
-         "expires": "2026-12-01", "next_trigger": "等某某財報"},
-        {"lead_id": "lead_y", "title": "沒人在等的", "wake_state": "unwatched", "trace_status": "isolated_tier_3"},
-        {"lead_id": "lead_z", "title": "還在等", "wake_state": "watching", "trace_status": "partial"},
-    ]
-
-
-def fake_watches_payload(**kw):
-    return build_watches_artifact(
-        fake_watch_data(), config={"enabled": True, "sweep_budget_per_run": 2, "min_recheck_days": 3},
-        backlog=fake_backlog(), due=[fake_watch_data()["watches"][0]], **kw)
-
-
-def test_counters_come_from_the_registry_not_recounted() -> None:
-    from engine_b.event_watch import counters
-
-    payload = fake_watches_payload()
-    assert payload["counters"] == counters(fake_watch_data())
-    assert payload["counters"]["active"] == 3
-    assert payload["counters"]["stalled"] == 1
-    assert payload["counters"]["fired_unconsumed"] == 1
-
-
-def test_stalled_is_surfaced_as_its_own_group_not_buried() -> None:
-    """停滯＝被動層不會再醒，規則要求當場處置——不能混在 active 裡看不見。"""
-    payload = fake_watches_payload()
-    assert [row["watch_id"] for row in payload["stalled"]] == ["ew_0002"]
-    assert all(is_stalled(w) == (w["watch_id"] == "ew_0002")
-               for w in fake_watch_data()["watches"] if w["status"] == "active")
-    assert "停滯不等於死亡" in payload["notes"]["stalled"]
-
-
-def test_detail_and_target_come_from_event_watch_not_a_second_table() -> None:
-    payload = fake_watches_payload()
-    source = {w["watch_id"]: w for w in fake_watch_data()["watches"]}
-    for row in payload["active"]:
-        assert row["detail"] == watch_detail(source[row["watch_id"]])
-        assert row["target"] == wake_target(source[row["watch_id"]])
-    assert payload["active"][0]["target"]["kind"] == "lead"
-    assert payload["active"][1]["target"]["kind"] == "pq2"
-
-
-def test_backlog_only_lists_what_needs_a_person() -> None:
-    payload = fake_watches_payload()
-    assert [row["lead_id"] for row in payload["trace_backlog"]["needs_attention"]] == ["lead_x", "lead_y"]
-    assert payload["trace_backlog"]["total"] == 3
-    assert "黑洞" in payload["trace_backlog"]["wake_state_labels"]["unwatched"]
-
-
-def test_watches_artifact_is_read_only_by_construction() -> None:
-    payload = fake_watches_payload()
-    joined = " ".join(payload["this_is_not"])
-    assert "不寫任何東西" in joined and "不喚醒" in joined
-
-
-def test_watches_identity_ignores_last_checked() -> None:
-    a = fake_watches_payload()
-    data = fake_watch_data()
-    data["watches"][0]["poll"]["last_checked"] = "2026-09-08"
-    b = build_watches_artifact(data, config={"enabled": True, "sweep_budget_per_run": 2, "min_recheck_days": 3},
-                               backlog=fake_backlog(), due=[])
-    assert b["freshness_identity"] == a["freshness_identity"]
-    data["watches"][2]["status"] = "fired"
-    c = build_watches_artifact(data, config={"enabled": True, "sweep_budget_per_run": 2, "min_recheck_days": 3},
-                               backlog=fake_backlog(), due=[])
-    assert c["freshness_identity"] != a["freshness_identity"]
-
-
-# ---------------------------------------------------------------------------
-# 契約與 API
-# ---------------------------------------------------------------------------
-
-def test_both_kinds_are_registered_and_validate() -> None:
-    # ⚠ 這一串刻意硬編：新增 state kind 就該讓這個測試紅一次，逼人確認
-    # 「它的 CLI flag 加了嗎、materializer 有嗎、心跳／APP 讀得到嗎」。
-    # 2026-09-22 Step 0a.2：basket／multi_year 退役，9 → 7。2026-09-23 Step 0b.3：ranking → structure_table。
-    # 2026-09-26 Step 2.6：coverage → graph_walk（kind 數不變）。
-    assert STATE_KINDS == ("structure_table", "beta", "graph_walk", "watches", "positions",
-                           "structure_readings", "account_scorecard", "candidates",
-                           "layer_notes", "daily")   # 3.6：+candidates → 8；個股頁 S4b：+layer_notes → 9；10-07：+daily → 10
-    for kind, payload in (("graph_walk", fake_graph_walk_payload()), ("watches", fake_watches_payload())):
-        assert validate_state_artifact(kind, payload) is payload
-        with pytest.raises(ArtifactUnavailable, match="content_digest"):
-            validate_state_artifact(kind, dict(payload, title="改過了"))
+def test_graph_walk_is_registered_and_retired_kinds_fail_closed() -> None:
+    # ⚠ 這一串刻意硬編：新增或退役 state kind 就該讓這個測試紅一次。
+    # 2026-12-06 Phase 9A Step 9A.3：退役 watches 與 account_scorecard（10 → 8）。
+    assert STATE_KINDS == ("structure_table", "beta", "graph_walk", "positions",
+                           "structure_readings", "candidates", "layer_notes", "daily")
+    payload = fake_graph_walk_payload()
+    assert validate_state_artifact("graph_walk", payload) is payload
+    with pytest.raises(ArtifactUnavailable, match="content_digest"):
+        validate_state_artifact("graph_walk", dict(payload, title="改過了"))
+    for retired in ("watches", "account_scorecard"):
+        with pytest.raises(ArtifactUnavailable, match="未登記"):
+            validate_state_artifact(retired, payload)
 
 
 @pytest.fixture()
@@ -263,43 +167,38 @@ def client(tmp_path):
     ArtifactStore(tmp_path).write(materialize_view(fake_view("COHR")))
     store = StateArtifactStore(tmp_path / "state")
     store.write(fake_graph_walk_payload())
-    store.write(fake_watches_payload())
     return TestClient(create_app(tmp_path))
 
 
-def test_endpoints_serve_the_artifacts_verbatim(client) -> None:
+def test_endpoints_serve_graph_walk_and_return_404_for_retired_routes(client) -> None:
     walk = client.get("/api/v1/graph-walk").json()
     assert walk["kind"] == "graph_walk" and walk["counts"] == fake_graph_walk_payload()["counts"]
     assert walk["questions"] == fake_graph_walk_payload()["questions"]
-    # 舊路由已退役：不留別名（留著就是一條沒人用、卻仍放行的入口）。
+    # 已退役路由不留別名：直接 404。
     assert client.get("/api/v1/coverage").status_code == 404
-    wat = client.get("/api/v1/watches").json()
-    assert wat["kind"] == "watches" and wat["counters"] == fake_watches_payload()["counters"]
-    assert wat["stalled"] == fake_watches_payload()["stalled"]
+    assert client.get("/api/v1/watches").status_code == 404
+    assert client.get("/api/v1/account-scorecard").status_code == 404
 
 
-@pytest.mark.parametrize("kind", ["graph_walk", "watches"])
-def test_absent_artifact_is_503_with_its_own_remedy(tmp_path, kind: str) -> None:
+def test_absent_graph_walk_is_503_with_remedy(tmp_path) -> None:
     ArtifactStore(tmp_path).write(materialize_view(fake_view("COHR")))
-    route = kind.replace("_", "-")
-    response = TestClient(create_app(tmp_path)).get(f"/api/v1/{route}")
+    response = TestClient(create_app(tmp_path)).get("/api/v1/graph-walk")
     assert response.status_code == 503
     error = response.json()["error"]
-    # 提示要印人能貼的旗標（連字號），不是 kind 名（底線）。
-    assert error["state_kind"] == kind and f"materialize --{route}" in error["remedy"]
-    assert not (tmp_path / "state" / f"{kind}.json").exists()
+    assert error["state_kind"] == "graph_walk" and "materialize --graph-walk" in error["remedy"]
+    assert not (tmp_path / "state" / "graph_walk.json").exists()
 
 
-@pytest.mark.parametrize("kind", ["graph-walk", "watches"])
 @pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE"])
-def test_mutation_verbs_are_rejected(client, kind: str, method: str) -> None:
-    assert client.request(method, f"/api/v1/{kind}").status_code == 405
+def test_mutation_verbs_are_rejected(client, method: str) -> None:
+    assert client.request(method, "/api/v1/graph-walk").status_code == 405
 
 
-def test_meta_declares_both(client) -> None:
+def test_meta_declares_graph_walk_and_omits_retired(client) -> None:
     endpoints = client.get("/api/v1/meta").json()["endpoints"]
-    assert "GET /api/v1/graph-walk" in endpoints and "GET /api/v1/watches" in endpoints
-    assert "GET /api/v1/coverage" not in endpoints
+    assert "GET /api/v1/graph-walk" in endpoints
+    for retired in ("GET /api/v1/coverage", "GET /api/v1/watches", "GET /api/v1/account-scorecard"):
+        assert retired not in endpoints
 
 
 def test_frontend_has_the_walk_view_and_no_ranking_of_gaps() -> None:

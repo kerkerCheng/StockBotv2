@@ -61,6 +61,22 @@ RADAR_SETTINGS_JSON = '{"disableAllHooks":true,"autoMemoryEnabled":false,"permis
 RADAR_FORBIDDEN_FLAGS: tuple[str, ...] = (*FORBIDDEN_LLM_FLAGS, "--permission-prompt-tool")
 
 
+def resolve_step_model(llm: Mapping[str, Any], task: str) -> tuple[str, str]:
+    """解析單一 LLM 步驟使用的 `(claude_model, claude_effort)`（Phase 9A Step 9A.4）。
+    未在 `llm.step_models` 指定該步（或未指定其中一欄）時，一律繼承頂層 `llm.claude_model`／`llm.claude_effort`。"""
+    model = str(llm["claude_model"])
+    effort = str(llm["claude_effort"])
+    override = (llm.get("step_models") or {}).get(task)
+    if isinstance(override, Mapping):
+        raw_model = override.get("claude_model")
+        if isinstance(raw_model, str) and raw_model.strip():
+            model = raw_model.strip()
+        raw_effort = override.get("claude_effort")
+        if isinstance(raw_effort, str) and raw_effort.strip():
+            effort = raw_effort.strip()
+    return model, effort
+
+
 def llm_argv(claude_path: Path | str, model: str, schema_text: str, *, effort: str) -> list[str]:
     """`--tools` 與 `--setting-sources` 後面的空字串各自是一個元素。`--json-schema` 是
     `StructuredOutput` 工具的來源——不帶它時 init 的 `tools == []`，兩者同進同出（N4-13）。

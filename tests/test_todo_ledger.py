@@ -119,9 +119,9 @@ def _collect(**over):
                               "reading_change_check": {"status": "ok", "unchecked": 0},
                               "checkpoint_check": CHECKPOINT_OK}, thesis_due=[])
     loaders = {"classification_gaps": lambda: [], "undisposed": lambda: [], "parked_without_expiry": lambda: [],
-               "stale_lead_entities": lambda: 0, "story_gaps": lambda: [], "pending_admission": lambda: {},
-               "pending_cohort": lambda: {}, "fact_check_gaps": lambda: [], "fact_anchor_gaps": lambda: [],
-               "story_page_gaps": lambda: [], "theme_cohorts": lambda: ([], []), "pending_going_concern": lambda: {}}
+               "stale_lead_entities": lambda: 0, "story_page_gaps": lambda: [],
+               "story_page_companies": lambda: set(), "current_stories": lambda: {},
+               "admission_audit_ledger": lambda: ([], []), "pending_going_concern": lambda: {}}
     loaders.update(over.pop("loaders", {}))       # 只換掉測試點名的那幾個；其餘不讀真的 ledger
     params.update(over, loaders=loaders)
     return {row.key: row for row in tl.collect(**params)}
@@ -233,16 +233,15 @@ def test_a_passed_checkpoint_is_named_and_counted_once_per_company() -> None:
     assert "裁決點過了 2（AAOI、PSIX）" in row.work and "騎舊讀圖 1（PSIX）" in row.work
 
 
-def test_a_cohort_change_is_named_and_counted_once_per_company() -> None:
-    """組變了（2026-12-03，failure log #164 第 3 次）：候選板清單 kind=cohort——⑤ 點名是哪幾檔；同一檔另有別的原因
-    （裁決點過了）只算一檔。"""
+def test_cohort_change_is_retired_from_narrative_rewrite() -> None:
+    """Phase 9A Step 9A.4：組變了（kind=cohort）已停辦，不再觸發 todo.narrative，也不再報組帳雜訊。"""
     joined = {"kind": "cohort", "ticker": "GLW", "company_id": "co:corning", "brief_id": "ib_1", "written_on": "2026-10-05",
               "joined": [{"theme": "光纖", "cohort_id": "tc_1", "decided_on": "2026-10-28"}], "left": []}
     cp = {"kind": "checkpoint", "ticker": "GLW", "company_id": "co:corning", "brief_id": "ib_1", "checkpoint_kind": "date",
           "since": "2026-10-05", "checkpoint": "2026-11-01"}
     row = _collect(candidates=_board(joined, cp, dict(joined, ticker="USAR", company_id="co:usar")))["todo.narrative"]
-    assert row.count == 2 and row.note is None
-    assert "組變了 2（GLW、USAR）" in row.work and "裁決點過了 1（GLW）" in row.work
+    assert row.count == 1 and row.note is None
+    assert "裁決點過了 1（GLW）" in row.work and "組變了" not in (row.work or "")
 
 
 def test_kinds_the_ledger_does_not_own_are_not_counted_twice() -> None:
@@ -253,31 +252,21 @@ def test_kinds_the_ledger_does_not_own_are_not_counted_twice() -> None:
 
 
 @pytest.mark.parametrize("candidates, note", [
-    (None, "候選板未讀到——騎舊讀圖、判讀／家數變了、新邊沒讀、裁決點過了、組變了、前提失效沒算進來"),
+    (None, "候選板未讀到——騎舊讀圖、判讀／家數變了、新邊沒讀、裁決點過了、前提失效沒算進來"),
     ({"counts": {}, "narrative_rewrite": [], "new_edges_check": {"status": "unavailable", "reason": "SystemExit"},
-      "reading_change_check": {"status": "ok", "unchecked": 0}, "checkpoint_check": CHECKPOINT_OK,
-      "cohort_check": COHORT_OK},
+      "reading_change_check": {"status": "ok", "unchecked": 0}, "checkpoint_check": CHECKPOINT_OK},
      "新邊沒讀這次沒算（候選板沒讀到圖）"),
-    ({"counts": {}, "narrative_rewrite": []},                                          # 改版前的舊 artifact：四種都沒算
+    ({"counts": {}, "narrative_rewrite": []},                                          # 改版前的舊 artifact：三種都沒算
      "新邊沒讀這次沒算（候選板沒讀到圖）；判讀／家數變了這次沒算（候選板沒讀到讀圖紀錄，或是舊板）；"
-     "裁決點過了只核了日期——申報、佔位字那一半這次沒核（舊板沒有這一格）；組變了這次沒算（舊板沒有這一格）"),
+     "裁決點過了只核了日期——申報、佔位字那一半這次沒核（舊板沒有這一格）"),
     ({"counts": {}, "narrative_rewrite": [], "new_edges_check": {"status": "ok"},
-      "reading_change_check": {"status": "ok", "unchecked": 2}, "checkpoint_check": CHECKPOINT_OK,
-      "cohort_check": COHORT_OK},
+      "reading_change_check": {"status": "ok", "unchecked": 2}, "checkpoint_check": CHECKPOINT_OK},
      "判讀／家數變了有 2 格沒比成（正文寫時騎的讀圖紀錄找不到）"),
     ({"counts": {}, "narrative_rewrite": [], "new_edges_check": {"status": "ok"},             # lead 池讀不到（2026-11-10）
       "reading_change_check": {"status": "ok", "unchecked": 0},
       "checkpoint_check": {"status": "partial", "filings": "unavailable", "calendar": "ok",
-                           "reason": "lead 池讀不到（OSError: x）"}, "cohort_check": COHORT_OK},
+                           "reason": "lead 池讀不到（OSError: x）"}},
      "裁決點過了只核了日期——申報那一半這次沒核（lead 池讀不到（OSError: x））"),
-    ({"counts": {}, "narrative_rewrite": [], "new_edges_check": {"status": "ok"},             # 組帳讀不到（2026-12-03）
-      "reading_change_check": {"status": "ok", "unchecked": 0}, "checkpoint_check": CHECKPOINT_OK,
-      "cohort_check": {"status": "unavailable", "reason": "OSError: x", "parse_errors": None}},
-     "組變了這次沒算（OSError: x）"),
-    ({"counts": {}, "narrative_rewrite": [], "new_edges_check": {"status": "ok"},             # 組帳有壞行：照算、說出來
-      "reading_change_check": {"status": "ok", "unchecked": 0}, "checkpoint_check": CHECKPOINT_OK,
-      "cohort_check": {"status": "partial", "reason": "x.jsonl:3: bad", "parse_errors": 1}},
-     "組變了照算，但組帳有 1 行壞掉、那幾行的組員資格這次看不到"),
 ])
 def test_new_edges_not_checked_is_said_not_printed_as_zero(candidates, note) -> None:
     """圖或候選板讀不到時「新邊沒讀」是沒算，不是 0（INV-3）——而且**印出來**：0 的格也帶著註記。"""
@@ -306,8 +295,8 @@ def test_thesis_due_counts_only_what_has_not_been_minted() -> None:
     assert rows["todo.thesis_due"].count == 1 and rows["todo.thesis_due"].work == "sivers"
 
 
-def test_story_gaps_count_per_company_and_split_never_from_a_new_brief_version() -> None:
-    """⑤「故事還沒寫」＝`python -m alpha stories --gaps` 同一個判定（L16）：敘事換版的那檔照樣算——故事過期會自己出現。"""
+def test_story_gaps_helper_still_works_while_ledger_cell_is_retired() -> None:
+    """Phase 9A Step 9A.4：9 格短故事維護（todo.story）移出 ⑤ 轉 retired_admin；底層 story_gaps 函式仍保留相容。"""
     from alpha.providers.stories import STORY_GAP_KINDS, story_gaps
 
     briefs = [_brief("co:a", brief_id="ib_new", ticker="A"), _brief("co:b", brief_id="ib_b", ticker="B"),
@@ -315,14 +304,8 @@ def test_story_gaps_count_per_company_and_split_never_from_a_new_brief_version()
     gaps = story_gaps(briefs, stories={"ib_c": {"story_id": "st_c"}}, all_story_briefs={"ib_old": "co:a"})
     assert [(g["ticker"], g["kind"]) for g in gaps] == [("A", "stale"), ("B", "never")]
     assert {g["kind"] for g in gaps} == set(STORY_GAP_KINDS)
-    row = _collect(loaders={"story_gaps": lambda: gaps})["todo.story"]
-    assert row.count == 2 and row.work == "從沒寫 1；敘事換版 1"
-
-    def boom():
-        raise OSError("ledger 壞了")
-
-    unread = _collect(loaders={"story_gaps": boom})["todo.story"]
-    assert unread.count is None and "OSError" in unread.reason
+    assert "todo.story" not in tl.LEDGER_BY_KEY
+    assert tl.COVERAGE["story:never"] == "retired_admin" and tl.COVERAGE["story:stale"] == "retired_admin"
 
 
 def _page_gap_rows(ticker: str, decl: dict, brief) -> list[dict]:
@@ -360,113 +343,27 @@ def test_story_page_ledger_unreadable_is_not_zero_and_other_cells_still_print() 
     def boom():
         raise ValueError("故事頁的帳有 1 行讀不懂")
 
-    rows = _collect(loaders={"story_page_gaps": boom, "story_gaps": lambda: [{"kind": "never", "ticker": "Z"}]})
+    rows = _collect(loaders={"story_page_gaps": boom, "classification_gaps": lambda: [{"lead_id": "L1"}]})
     assert rows["todo.story_page"].count is None and "ValueError" in rows["todo.story_page"].reason
-    assert rows["todo.story"].count == 1                                  # 隔壁那一格照算
+    assert rows["todo.unclassified"].count == 1                                  # 隔壁那一格照算
     lines = tl.render_cells(list(rows.values()))
     assert any(line.startswith("- ⚠ 未讀到") and "故事頁該對版" in line for line in lines)   # 未讀到另列，不是 0
     assert not any(line.startswith("- 0 的格") and "故事頁該對版" in line for line in lines)
 
 
-def test_fact_check_gaps_count_per_version_grouped_by_the_board_and_unreadable_is_not_zero() -> None:
-    """⑤「敘事還沒逐句核對」＝`python -m alpha brief-check --gaps` 同一個判定（L16）；工作量照候選板的組分（已持有先核）。"""
-    since = "2026-10-20T00:00:00+00:00"
-    gaps = [{"ticker": "A", "kind": "brief", "state": "open", "since": since},
-            {"ticker": "B", "kind": "story", "state": "pass", "since": since},
-            {"ticker": "H", "kind": "brief", "state": "open", "since": since}]
-    board = {"counts": {}, "new_edges_check": {"status": "ok"}, "reading_change_check": {"status": "ok", "unchecked": 0},
-             "checkpoint_check": CHECKPOINT_OK, "groups": {"held": [{"ticker": "H"}], "open": [{"ticker": "A"}]}}
-    row = _collect(candidates=board, loaders={"fact_check_gaps": lambda: gaps})["todo.fact_check"]
-    assert row.count == 3 and row.work == "已持有 1、可開 1、不要 1、其中故事換了 1" and row.oldest_days == 2
-    # 板沒讀到：照敘事宣告的狀態分，註記照寫（INV-3）
-    no_board = _collect(candidates=None, loaders={"fact_check_gaps": lambda: gaps})["todo.fact_check"]
-    assert no_board.work == "可開 2、不要 1、其中故事換了 1" and "候選板沒讀到" in no_board.note
-
-    def boom():
-        raise OSError("ledger 壞了")
-
-    unread = _collect(loaders={"fact_check_gaps": boom})["todo.fact_check"]
-    assert unread.count is None and "OSError" in unread.reason
-
-
-def test_fact_anchor_gaps_count_held_and_open_and_missing_holdings_is_unread() -> None:
-    """⑤「事實句還沒錨點」＝`python -m alpha brief-anchor --gaps` 同一個判定（L16）；已持有要讀候選板的持股——讀不到是未讀到，
-    不退回只數宣告可開（那會把已持有那一半當 0；INV-3）。"""
-    since = "2026-11-13T00:00:00+00:00"
-    gaps = [{"ticker": "H", "scope": "held", "facts": 4, "missing": 3, "since": since},
-            {"ticker": "A", "scope": "open", "facts": 9, "missing": 9, "since": since}]
-    board = {"counts": {}, "new_edges_check": {"status": "ok"}, "reading_change_check": {"status": "ok", "unchecked": 0},
-             "checkpoint_check": CHECKPOINT_OK, "holdings": {"status": "ok"}, "groups": {"held": [{"ticker": "H"}]}}
-    row = _collect(candidates=board, loaders={"fact_anchor_gaps": lambda: gaps})["todo.fact_anchor"]
-    assert (row.count, row.work) == (2, "已持有 1、可開 1；沒錨點的事實句 12")
-    unread = _collect(candidates=dict(board, holdings={"status": "error"}),
-                      loaders={"fact_anchor_gaps": lambda: gaps})["todo.fact_anchor"]
-    assert unread.count is None and "持股沒讀到" in unread.reason
-    assert _collect(candidates=None, loaders={"fact_anchor_gaps": lambda: gaps})["todo.fact_anchor"].count is None
-    assert _collect(candidates=board)["todo.fact_anchor"].count == 0
-
-
-def test_edge_without_narrative_ignores_non_edge_companies() -> None:
-    board = {"counts": {}, "no_narrative": [{"ticker": "AAPL", "edge": {"state": "not_edge"}},
-                                             {"ticker": "TINY", "edge": {"state": "edge"}}]}
-    rows = _collect(candidates=board)
-    assert rows["todo.edge_no_narrative"].count == 1 and rows["todo.edge_no_narrative"].work == "TINY"
-
-
-def test_edge_without_narrative_names_but_does_not_count_a_company_it_cannot_buy() -> None:
-    # 2026-11-19（688818.SS）：邊緣但名冊例外寫買不到——11-03 起不寫個股敘事，閉環母體判 not_buyable，⑤ 不得照舊叫人寫
-    board = {"counts": {}, "no_narrative": [
-        {"ticker": "TINY", "edge": {"state": "edge"}, "access": {"buyable": True}},
-        {"ticker": "688818.SS", "edge": {"state": "edge"}, "access": {"buyable": False, "recheck_by": "2026-12-21"}},
-        {"ticker": "UNKNOWN", "edge": {"state": "unmeasurable"}, "access": None}]}     # 不知道＝照數（INV-3）
-    row = _collect(candidates=board)["todo.edge_no_narrative"]
-    assert (row.count, row.work) == (2, "TINY、UNKNOWN") and "買不到不寫：688818.SS" in row.note
-
-
-def test_edge_without_narrative_names_but_does_not_count_a_company_awaiting_admission() -> None:
-    # failure log #51 的對稱面（2026-11-04 300757.SZ）：短檢查結論①的入圖包還在 pq2，閉環佇列判「不排」，⑤ 不得照舊叫人寫敘事
-    board = {"counts": {}, "no_narrative": [{"ticker": "TINY", "edge": {"state": "edge"}},
-                                             {"ticker": "300757.SZ", "edge": {"state": "edge"}}]}
-    row = _collect(candidates=board, loaders={"pending_admission": lambda: {"300757.SZ": 905}})["todo.edge_no_narrative"]
-    assert (row.count, row.work, row.note) == (1, "TINY", "300757.SZ 等入圖 [905]")
-
-    def boom():
-        raise OSError("待辦池壞了")
-
-    unread = _collect(candidates=board, loaders={"pending_admission": boom})["todo.edge_no_narrative"]
-    assert unread.count == 2 and "等入圖讀不到（OSError）" in unread.note    # 讀不到不扣、也不讓整格未讀到
-
-
-def test_edge_without_narrative_names_but_does_not_count_a_company_awaiting_its_theme_cohort() -> None:
-    # failure log #161（2026-11-12 [934]）：主題組提案還在 pq2，寫入端拒收第一份敘事、閉環佇列判「等主題組」——⑤ 不得照舊叫人寫
-    board = {"counts": {}, "no_narrative": [{"ticker": "TINY", "edge": {"state": "edge"}},
-                                             {"ticker": "6278.T", "edge": {"state": "edge"}},
-                                             {"ticker": "3167.TW", "edge": {"state": "edge"}}]}
-    row = _collect(candidates=board, loaders={"pending_cohort": lambda: {"6278.T": 934, "3167.TW": 934, "AAPL": 934}})[
-        "todo.edge_no_narrative"]
-    assert (row.count, row.work, row.note) == (1, "TINY", "等主題組 [934]：3167.TW、6278.T")
-
-    both = _collect(candidates=board, loaders={"pending_admission": lambda: {"TINY": 905},
-                                               "pending_cohort": lambda: {"6278.T": 934}})["todo.edge_no_narrative"]
-    assert (both.count, both.note) == (1, "TINY 等入圖 [905]；等主題組 [934]：6278.T")
-
-    def boom():
-        raise OSError("待辦池壞了")
-
-    unread = _collect(candidates=board, loaders={"pending_cohort": boom})["todo.edge_no_narrative"]
-    assert unread.count == 3 and "等主題組讀不到（OSError）" in unread.note    # 讀不到不扣、也不讓整格未讀到
-
-
-def test_edge_without_narrative_reads_the_cohort_proposal_from_the_pool_items() -> None:
-    # 預設 loader 讀待辦池同一份（alpha.closure.pending_cohort_members；L16）：已結案的組不算
-    board = {"counts": {}, "no_narrative": [{"ticker": "6278.T", "edge": {"state": "edge"}},
-                                             {"ticker": "8021.TW", "edge": {"state": "edge"}}]}
-    items = [{"n": 934, "frozen_spec": {"kind": "theme_cohort", "spec": {"members": [{"ticker": "6278.T"}]}}},
-             {"n": 931, "resolved_at": "2026-11-12", "frozen_spec": {"kind": "theme_cohort",
-                                                                     "spec": {"members": [{"ticker": "8021.TW"}]}}}]
-    loaders = {"pending_cohort": None}
-    row = _collect(candidates=board, todo_items=items, loaders=loaders)["todo.edge_no_narrative"]
-    assert (row.count, row.work, row.note) == (1, "8021.TW", "等主題組 [934]：6278.T")
+def test_retired_admin_cells_are_removed_from_ledger_and_routed_in_coverage() -> None:
+    """Phase 9A Step 9A.4：八個重複行政填空／舊門檻格自 LEDGER 移除，並在 COVERAGE 全數明確指向 retired_admin。"""
+    retired_cells = (
+        "todo.fact_anchor", "todo.fact_check", "todo.story", "todo.bet_line",
+        "todo.bet_vague", "todo.no_check_day", "todo.no_cohort", "todo.edge_no_narrative",
+    )
+    assert not (set(retired_cells) & set(tl.LEDGER_BY_KEY))
+    assert not (set(retired_cells) & set(_collect()))
+    for cov_key in ("fact_anchor:held", "fact_anchor:open", "fact_check:brief", "fact_check:story",
+                    "story:never", "story:stale", "bet_line:not_written", "bet_line:stale",
+                    "doubling:vague", "check_day:none", "cohort:none", "brief:cohort_changed",
+                    "candidate:no_narrative", "segment:forward_view_backlog"):
+        assert tl.COVERAGE[cov_key] == "retired_admin", cov_key
 
 
 def test_pending_admission_tickers_resolves_the_focus_through_the_research_action(monkeypatch) -> None:

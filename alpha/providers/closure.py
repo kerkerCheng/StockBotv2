@@ -118,6 +118,7 @@ def collect_backlog(*, artifact_dir: Path | None = None, state_dir: Path | None 
         awaiting = r.awaiting_report_since      # 已由 row_from_artifact 判好，這裡只照抄
         sector, has_edge = sector_edge.get(r.ticker.upper(), (None, (False if sector_edge else None)))
         info = board.get(r.ticker.upper()) or {}
+        edge_info = info.get("edge") or {}
         population, code = population_for(
             held=info.get("held") if board else None,
             has_thesis=(None if thesis is None else r.ticker.upper() in thesis),
@@ -125,7 +126,9 @@ def collect_backlog(*, artifact_dir: Path | None = None, state_dir: Path | None 
             edge_state=info.get("edge_state"),
             has_seat=(None if seats is None else r.ticker.upper() in seats),
             edge_pending=info.get("edge_pending"),
-            buyable=(info.get("access") or {}).get("buyable"))
+            buyable=(info.get("access") or {}).get("buyable"),
+            hard_gate_enabled=edge_info.get("hard_gate_enabled", True),
+            is_mega_anchor=bool(edge_info.get("is_mega_anchor", False)))
         reason, due = population_detail(population, code, info, board_day=board_day,
                                         last_brief=_last_brief_day(r.ticker) if population == "edge_no_seat" else None,
                                         today=today)

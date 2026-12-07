@@ -59,17 +59,11 @@ LEDGER: tuple[LedgerRow, ...] = (
     LedgerRow("todo.admission_audit", "入圖包抽中待核", "包",
               "`python -m engine_b.admission_audit status` → 抽中的包交乾淨 context 唯讀 reviewer 從頭核"
               "（research-drain「入圖包抽查」）→ `python -m engine_b.admission_audit record <n> --found-by 抽查 …`"),
-    LedgerRow("todo.edge_no_narrative", "邊緣卻沒敘事", "檔", "研究那一檔、寫第一份敘事（非邊緣、買不到的不寫）"),
     # 盲點修法第 18＋16 條（2026-11-03；使用者同日問「那系統會叫我去深挖嗎？還是得靠我自主？」——研究 session 去深挖）：
     # 加碼條件的 watch 只會被**新**文件叫醒，答案若在已經存在的年報、法說裡不會自己醒——要有一格叫人去查
     LedgerRow("todo.addon_unchecked", "加碼條件還沒查", "檔",
               "research-drain 段 5「加碼條件還沒查」：深挖清單十項逐項查（引用｜不適用：理由｜加碼條件：c<n>）→ "
               "`python -m alpha brief <T> --add spec.json`（depth_check）"),
-    # 2026-10-29 使用者（個股頁）：「怎麼確保呈現的精神不變…之後才不會又慢慢爛掉」——敘事換版、故事就過期，
-    # 首屏退回印依據；過期與沒寫是會自己出現的計數，不是要人記得的事（L14）
-    LedgerRow("todo.story", "故事還沒寫", "檔",
-              "`python -m alpha stories --gaps` → 照 research-drain「故事」段寫 → `python -m alpha stories --check "
-              "spec.json` → `--add spec.json`"),
     # Phase 8 Step 8.3（plan 2026-11-26-001 §2.6；使用者 2026-11-26「先開發完一版」）：故事頁（敘事的長版）和系統對不上的三種——
     # 敘事換版了、頁上寫的等待沒登記、押的單位對不上。三種都是互動 session 自己清得掉的：圖上缺的那一層只要求登記成線索、
     # 不要求入圖（否則這一格恆亮，L14④）
@@ -79,50 +73,17 @@ LEDGER: tuple[LedgerRow, ...] = (
     # （只用帳上已有的敘事與證據；讀完再點名做深）。頁首是故事的一部分，敘事換版就跟著故事過期——這一格會自己再亮（L14）
     LedgerRow("todo.hero", "頁首還沒寫", "檔",
               "`python -m alpha stories --hero-gaps` → 逐檔 `python -m alpha stories <T>` 讀現行故事、敘事與引用 → 照 stock-story"
-              "「淺寫頁首」段寫 `[{ticker, hero: {title, paragraphs}}]` → `python -m alpha stories --hero-only --check spec.json` → "
-              "`--add` → `python -m alpha brief-check <T> --record --changed K --note …`（故事換了要再核）"),
+              "「淺寫頁首」段寫 `[{ticker, hero: {title, paragraphs}}]` → `python -m alpha stories --hero-only --check spec.json` → `--add`"),
     # 做深每週幾檔（2026-12-04 使用者「改，每週 2 檔好了 但有token的情況我也會主動」；AGENTS：沒點名的週由研究 session 代點）：
     # 開了就算——做完沒有看那一則 lead 自己的終局（它在「待深挖 lead」那一格）。不在進展格：開一檔不讓任何一檔離決定更近
     LedgerRow("todo.deep_dive", "做深本週還沒開", "檔",
               "research-drain「做深挑選」段：可開與已持有、還沒有故事頁的檔裡照「做深能回答什麼」挑（不照會不會漲）→ "
               "`python -m engine_b.cli register --source directed:deep_dive …` 登一則、triage 理由寫那一句 → 照 skills/detective 做深"),
-    # 2026-11-12 使用者「先修吧」（事實抽樣① 11 份 8 份有錯，過了 registration 2026-11-03 的判讀線）：寫敘事沒有一步逐句對過原文。
-    # 現行每一版敘事（＋它現行的故事）都要有一筆核對紀錄；換版或故事換了就再核（上一版核過、一字不差的句子自動沿用）
-    LedgerRow("todo.fact_check", "敘事還沒逐句核對", "檔",
-              "`python -m alpha brief-check --gaps` → 逐檔 `python -m alpha brief-check <T>` 一句一句對原文行（research-drain"
-              "「逐句核對」段）→ 有錯就重述改字（`restates`）＋故事改字 → `python -m alpha brief-check <T> --record --changed K "
-              "--note …`"),
-    # 2026-11-13 使用者「照你推薦做吧」（plan 2026-11-13-001；failure log #163）：逐句核對在整份引用裡猜行、命中率約 13%——
-    # 事實句寫的時候各綁一段逐字原文。已持有與宣告可開（含前提失效）先補，其餘換版時才補
-    LedgerRow("todo.fact_anchor", "事實句還沒錨點", "檔",
-              "`python -m alpha brief-anchor --gaps` → 逐檔 `python -m alpha brief-anchor <T> --draft --format json > a.json`、"
-              "讀原文填 ref 與 quote（research-drain「事實句錨點」段）→ `python -m alpha brief-anchor <T> --spec a.json` → "
-              "`python -m alpha brief-check <T>` 看錨點比對"),
-    # A0 賭注句與對帳日曆（2026-11-22 使用者「A0 1b 2B 3b，S1–S3 做」；2026-11-20「難把敘事組成一個我們在賭的東西」「沒有 timing」）：
-    # 可開與已持有每檔一句四格（`alpha.bet_line`；候選列每次物化重算）。三格都不在進展格裡——清掉它不讓任何一檔離決定更近，
-    # 不推 drain。整批寫 2026-11-28 使用者放行（「1 go」：照現行敘事寫，不換版、不改候選狀態），當天 24 檔寫完、三格歸零；
-    # 之後新進可開或敘事換版的檔照 research-drain「賭注句」段寫
-    LedgerRow("todo.bet_line", "賭注句還沒寫", "檔",
-              "research-drain「賭注句」段（照現行敘事寫，不換版）：`python -m alpha stories <T>` → "
-              "寫 `[{ticker, bet: {stake, doubling, disproof}}]` → `python -m alpha stories --bet-only --check spec.json` → "
-              "`--bet-only --add spec.json`"),
-    LedgerRow("todo.bet_vague", "翻倍條件還沒寫成數字", "檔",
-              "依據（必須為真、量級那兩格）有數字：把賭注句的「翻倍要」改成數字＋哪一年哪一季看得到；依據沒有數字就先補依據，"
-              "補不出來寫「無法量：缺 X」（合法的寫法，不留在這一格）→ `python -m alpha stories --bet-only --add spec.json`"),
-    LedgerRow("todo.no_check_day", "沒有對帳日", "檔",
-              "何時格沒有寫得出是哪一天的日子、名冊也沒有今天以後的檢核點：重述這一版敘事的何時格——寫出帶年份的日期與"
-              "那一份文件（`python -m alpha brief <T> --add spec.json`）"),
-    # 2026-11-30 使用者看亞泰的個股頁「會死嗎 going concern 這一格為什麼還沒做」「我們雕了這麼久頁面 居然看到一個還沒做？」——
-    # 頁上印的「還沒做」有兩種沒有任何一格排（INV-4：產生端指不出消費端）：會計師意見（可開與已持有 48 檔 43 檔沒讀）、
-    # 主題等權組（17 檔不在任何一組，已定價②③印還沒做）。使用者同日「好 這邊補掉吧」
+    # 2026-11-30 起會死嗎第四盞；Phase 9A Step 9A.4（2026-12-06）收窄母體為**已持有＋已做深故事頁**必查，不再對未做深的可開檔空轉催讀
     LedgerRow("todo.going_concern", "會計師意見還沒讀", "檔",
-              "research-drain「會計師意見」段：讀最新一份年度查核報告、看有沒有繼續經營重大不確定性段 → "
+              "research-drain「會計師意見」段（母體：已持有＋已做深故事頁）：讀最新一份年度查核報告、看有沒有繼續經營重大不確定性段 → "
               "`engine_c.pending_observations.propose`（Python 呼叫，JSON 不經 PowerShell 傳參）→ `python -m engine_b.todo sync` "
               "鑄號 → 使用者 go → `python -m engine_b.todo complete-observation <n>`"),
-    LedgerRow("todo.no_cohort", "不在任何主題組", "檔",
-              "research-drain「主題組」段：照它騎的鏈判屬於哪一組、或寫明為什麼不歸組 → 那一組的新一版 spec（supersedes 現行版；"
-              "members 加它，或 excluded 寫理由與 company_ids）→ `python -m engine_b.todo add-theme-cohort --spec <file>` → "
-              "使用者 go → `python -m engine_b.todo complete-theme-cohort <n>`"),
 )
 #: 每週要開的做深檔數（使用者 2026-12-04）；本週＝排程時區的週一起。使用者點名的也登同一種來源、一起算——額度是 token，不是誰點的
 DEEP_DIVES_PER_WEEK = 2
@@ -143,6 +104,7 @@ DESTINATIONS: Mapping[str, str] = {
     "terminal": "終局（不是待做）",
     "question_bank": "研究題庫（走圖問句：機會不是承諾；research-drain 段 4 每次掃，不歸零）",
     "phase_plan": "Phase plan／ROADMAP（開發與 Phase 步驟；/phase-run 與 7.5 檢查點消費，『下一步貼』在研究計數全 0 時推它）",
+    "retired_admin": "已停辦重複行政填空／舊門檻（Phase 9A Step 9A.4；新做深數字紀律由 Phase 9B 承接）",
 }
 
 COVERAGE: Mapping[str, str] = {
@@ -165,7 +127,7 @@ COVERAGE: Mapping[str, str] = {
     "segment:fired_hypothesis_check": "todo.hypothesis",
     "segment:approved_work_orders": "todo.leads",
     "segment:triaged_go_leads": "todo.leads",
-    "segment:forward_view_backlog": "todo.edge_no_narrative",
+    "segment:forward_view_backlog": "retired_admin",   # Phase 9A.4：隨 100 億市值邊緣硬門檻停辦 todo.edge_no_narrative
     "segment:graph_holes": "question_bank",
     "segment:poll_hits_pending": "todo.t2",
     "segment:gated_gate_resolved": "todo.gated",
@@ -214,15 +176,15 @@ COVERAGE: Mapping[str, str] = {
     "candidate:edge_unmeasurable": "wait",       # 宣告可開、邊緣判定少一個輸入：不放行、等量得到（2026-10-30 起缺 X／不要照敘事分組）
     "candidate:legacy": "todo.narrative",
     "candidate:precondition_failed": "todo.narrative",
-    "candidate:no_narrative": "todo.edge_no_narrative",   # 只算邊緣或量不到的；非邊緣的是終局（不寫敘事）
+    "candidate:no_narrative": "retired_admin",           # Phase 9A.4：隨 100 億市值邊緣硬門檻停辦 todo.edge_no_narrative
     # --- 讀圖狀態（alpha.structure_reading.staleness.READING_STATUSES）
     "reading:current": "terminal",
     "reading:stale_low": "terminal",             # 只有證據等級變：記錄、不優先
     "reading:stale": "todo.reading",
     "reading:expired": "todo.reading",
-    # --- 個股頁故事（alpha.providers.stories.STORY_GAP_KINDS）
-    "story:never": "todo.story",
-    "story:stale": "todo.story",                 # 敘事換版：舊故事不算數，首屏退回印依據
+    # --- 個股頁故事（alpha.providers.stories.STORY_GAP_KINDS）：Phase 9A.4 停辦 9 格短故事重複維護
+    "story:never": "retired_admin",
+    "story:stale": "retired_admin",
     # --- 故事頁和系統對不上（alpha.providers.story_pages.STORY_PAGE_GAP_KINDS；Phase 8 Step 8.3）
     "story_page:stale": "todo.story_page",              # 敘事換版：對過新舊兩版，沒變就 rebind、變了才小修 add
     "story_page:unregistered_wait": "todo.story_page",  # 頁上寫了要等的事、等待 registry 還沒登記
@@ -231,22 +193,22 @@ COVERAGE: Mapping[str, str] = {
     "hero:written": "terminal",
     "hero:not_written": "todo.hero",
     "hero:has_page": "terminal",                 # 有故事頁：頁首在故事頁裡
-    "hero:no_story": "todo.story",               # 這一版敘事還沒有故事：先寫故事（不重複數）
-    # --- 敘事逐句核對（alpha.providers.fact_checks.FACT_CHECK_GAP_KINDS；2026-11-12）
-    "fact_check:brief": "todo.fact_check",       # 這一版敘事還沒有核對紀錄
-    "fact_check:story": "todo.fact_check",       # 核過之後故事換了
-    # --- 事實句錨點（alpha.providers.fact_anchors.ANCHOR_SCOPE；2026-11-13）：其餘狀態換版時才補，不進 ⑤
-    "fact_anchor:held": "todo.fact_anchor",
-    "fact_anchor:open": "todo.fact_anchor",       # 宣告可開（含前提失效、邊緣無法量）
-    # --- 賭注句（alpha.bet_line.BET_LINE_STATES；可開與已持有才算欠，2026-11-22）
+    "hero:no_story": "retired_admin",            # Phase 9A.4：停辦 9 格短故事維護；未做深檔改由淺寫頁首＋9B 快篩承接
+    # --- 敘事逐句核對（alpha.providers.fact_checks.FACT_CHECK_GAP_KINDS）：Phase 9A.4 停辦舊猜行核對（新做深交 9B 紅隊核數）
+    "fact_check:brief": "retired_admin",
+    "fact_check:story": "retired_admin",
+    # --- 事實句錨點（alpha.providers.fact_anchors.ANCHOR_SCOPE）：Phase 9A.4 停辦舊 338 句回填
+    "fact_anchor:held": "retired_admin",
+    "fact_anchor:open": "retired_admin",
+    # --- 賭注句（alpha.bet_line.BET_LINE_STATES）：Phase 9A.4 停辦獨立 4 格賭注句重複維護（做深住 9B 三條線卡＋故事頁）
     "bet_line:written": "terminal",
-    "bet_line:not_written": "todo.bet_line",
-    "bet_line:stale": "todo.bet_line",            # 敘事換版：照新的一版重寫
-    "bet_line:no_narrative": "todo.bet_line",     # 已持有、沒有 v2 敘事
-    # --- 賭注句的翻倍條件（alpha.narrative.story.DOUBLING_KINDS）：只標不擋
+    "bet_line:not_written": "retired_admin",
+    "bet_line:stale": "retired_admin",
+    "bet_line:no_narrative": "retired_admin",
+    # --- 賭注句的翻倍條件（alpha.narrative.story.DOUBLING_KINDS）
     "doubling:number": "terminal",
-    "doubling:unmeasurable": "terminal",          # 「無法量：缺 X」是合法的寫法——另印成現況，不逼人補（否則會硬掰數字）
-    "doubling:vague": "todo.bet_vague",
+    "doubling:unmeasurable": "terminal",
+    "doubling:vague": "retired_admin",
     # --- 其他來源
     "impact:undisposed": "todo.undisposed",
     "lead:classification_gap": "todo.unclassified",
@@ -259,21 +221,21 @@ COVERAGE: Mapping[str, str] = {
     "brief:reading_kind_changed": "todo.narrative",       # 候選板清單 kind=reading_kind：正文寫時騎的讀圖判讀與現行不同（2026-11-03）
     "brief:supply_count_changed": "todo.narrative",       # 候選板清單 kind=supply_count：供給側家數與正文寫時不同（2026-11-03）
     "brief:checkpoint_passed": "todo.narrative",          # 候選板清單 kind=checkpoint：何時格寫的裁決點已過（2026-11-10）
-    "brief:cohort_changed": "todo.narrative",             # 候選板清單 kind=cohort：已定價格寫下後組員資格變了（2026-12-03）
+    "brief:cohort_changed": "retired_admin",              # Phase 9A.4：隨舊三年百分位＋主題組重寫停辦
     "brief:link_break": "todo.narrative",
     # 可開／已持有的深挖清單還有沒查的項目（`alpha.candidates.addon_unchecked_rows`；2026-11-03 第 18＋16 條）
     "depth_check:unchecked": "todo.addon_unchecked",
-    # 可開／已持有、有敘事卻帶不出下一個對帳日（`alpha.bet_line.no_check_day_rows`；2026-11-22）
-    "check_day:none": "todo.no_check_day",
-    # --- 會死嗎第四盞（alpha.candidates.GOING_CONCERN_STATES；可開與已持有才算欠，2026-11-30）
+    # 對帳日曆（Phase 9A.4：隨獨立賭注句停辦）
+    "check_day:none": "retired_admin",
+    # --- 會死嗎第四盞（alpha.candidates.GOING_CONCERN_STATES；Phase 9A.4 收窄為已持有＋已做深故事頁）
     "going_concern:read": "terminal",             # 紅綠都算讀過：紅由起始門處理（可開失效進 todo.narrative）
     "going_concern:unread": "todo.going_concern",
     "going_concern:conflict": "todo.going_concern",   # 同一天多筆判讀：提取代關係（engine_c.observation_relations）
     "going_concern:unknown": "mechanical",        # 三題整份取不到＝取數問題（物化重試、首屏印未讀到），不是還沒讀查核報告——⑤ 那一格另印
-    # --- 主題等權組（alpha.providers.theme_cohorts.COHORT_STATES；可開與已持有才算欠，2026-11-30）
+    # --- 主題等權組（alpha.providers.theme_cohorts.COHORT_STATES）：Phase 9A.4 停辦 todo.no_cohort
     "cohort:member": "terminal",
-    "cohort:excluded": "terminal",                # 某一組現行版以 company_ids 排除、附理由：刻意不歸組
-    "cohort:none": "todo.no_cohort",
+    "cohort:excluded": "terminal",
+    "cohort:none": "retired_admin",
     # --- 做深每週幾檔（2026-12-04 使用者「改，每週 2 檔好了 但有token的情況我也會主動」）
     "deep_dive:week_short": "todo.deep_dive",     # 本週（週一起）開的做深不到 DEEP_DIVES_PER_WEEK
     "deep_dive:opened": "todo.leads",             # 開了的做深是一則 triaged_go lead：做到故事頁，照蒐證等級停放（trace_status）
@@ -391,9 +353,9 @@ def orphan_wake_briefs(watches: Iterable[Mapping[str, Any]], briefs: Iterable[An
 #: 讀圖相比，判讀變了／供給側家數變了——換騎不夠，正文要改。
 #: 已回落（#116）、重開達成／沒寫重開（#124）2026-11-03 隨等回落併回可開退役：價格動了不再叫研究重寫。
 #: `checkpoint`（2026-11-10，failure log #150）：何時格寫的裁決點已過——寫的日子過了、點名的定期報告交了、佔位字指的那件事過了。
-#: `cohort`（2026-12-03，failure log #164 第 3 次）：已定價那段文字寫下之後，組帳換版讓這一家加入或離開某一組。
+#: `cohort`（組變了）已於 Phase 9A Step 9A.4（2026-12-06）停辦，不再觸發敘事重寫。
 BEHIND_KINDS: Mapping[str, str] = {"rides": "騎舊讀圖", "reading_kind": "判讀變了", "supply_count": "家數變了",
-                                   "new_edges": "新邊沒讀", "checkpoint": "裁決點過了", "cohort": "組變了"}
+                                   "new_edges": "新邊沒讀", "checkpoint": "裁決點過了"}
 
 
 def _narrative_companies(watches: Sequence[Mapping[str, Any]], briefs: Sequence[Any]) -> dict[str, list[str]]:
@@ -422,9 +384,8 @@ def collect(*, today: date, leads_store: Mapping[str, Any], watches: Sequence[Ma
             candidates: Mapping[str, Any] | None, thesis_due: Sequence[str] | None,
             loaders: Mapping[str, Callable[[], Any]] | None = None) -> list[LedgerCount]:
     """⑤ 每一格的計數。注入的值是呼叫端讀過的 authority（心跳讀 artifact 與 ledger）；None＝那個 authority 沒讀到。
-    `loaders`：要另外讀檔才算得出的格（停放未處置對照、名冊重算、缺分類、故事還沒寫、故事頁該對版、頁首還沒寫
-    〔`current_stories`、`story_page_companies`〕、入圖包抽查帳、敘事還沒逐句核對、不在任何主題組〔`theme_cohorts`：
-    回 `(現行的組, 壞行)`〕）——測試可換掉。"""
+    `loaders`：要另外讀檔才算得出的格（停放未處置對照、名冊重算、缺分類、故事頁該對版、頁首還沒寫與會計師意見母體
+    〔`current_stories`、`story_page_companies`〕、入圖包抽查帳、待核會計師意見）——測試可換掉。"""
     from engine_b import event_watch as ew
     from engine_b import queue_segments as qs
 
@@ -542,7 +503,7 @@ def collect(*, today: date, leads_store: Mapping[str, Any], watches: Sequence[Ma
         # 沒讀到不是 0（INV-3）：候選板讀不到，後幾種都沒算進來；圖讀不到，新邊沒讀沒算；讀圖紀錄讀不到（或舊板沒有這一格），
         # 判讀／家數變了沒算
         if candidates is None:
-            note = "候選板未讀到——騎舊讀圖、判讀／家數變了、新邊沒讀、裁決點過了、組變了、前提失效沒算進來"
+            note = "候選板未讀到——騎舊讀圖、判讀／家數變了、新邊沒讀、裁決點過了、前提失效沒算進來"
         else:
             notes = []
             if (candidates.get("new_edges_check") or {}).get("status") != "ok":
@@ -557,12 +518,6 @@ def collect(*, today: date, leads_store: Mapping[str, Any], watches: Sequence[Ma
             unread = [w for k, w in (("filings", "申報"), ("calendar", "佔位字")) if cp.get(k) != "ok"]
             if unread:
                 notes.append(f"裁決點過了只核了日期——{'、'.join(unread)}那一半這次沒核（{cp.get('reason') or '舊板沒有這一格'}）")
-            # 組變了（2026-12-03）：組帳讀不到或是舊板＝沒算；有壞行＝那幾行的組員資格這次看不到
-            cc = candidates.get("cohort_check") or {}
-            if cc.get("status") not in ("ok", "partial"):
-                notes.append(f"組變了這次沒算（{cc.get('reason') or '舊板沒有這一格'}）")
-            elif cc.get("status") == "partial":
-                notes.append(f"組變了照算，但組帳有 {cc.get('parse_errors')} 行壞掉、那幾行的組員資格這次看不到")
             note = "；".join(notes) or None
         put("todo.narrative", len(companies) + extra, work="；".join(bits) or None,
             oldest_days=_oldest(stamps, today), note=note)
@@ -658,42 +613,15 @@ def collect(*, today: date, leads_store: Mapping[str, Any], watches: Sequence[Ma
 
     guarded("todo.admission_audit", admission_audit)
 
-    def edge_no_narrative() -> None:
-        if candidates is None:
-            return
-        rows_ = [r for r in candidates.get("no_narrative") or () if (r.get("edge") or {}).get("state") != "not_edge"]
-        # 買不到（2026-11-19，688818.SS）：11-03 起不寫個股敘事——閉環母體退出（not_buyable），這格同一份（列上的 access，L16）
-        not_buyable = [str(r.get("ticker")) for r in rows_ if (r.get("access") or {}).get("buyable") is False]
-        rows_ = [r for r in rows_ if (r.get("access") or {}).get("buyable") is not False]
-        buy_note = f"買不到不寫：{'、'.join(not_buyable)}" if not_buyable else None
-        # 等入圖（failure log #51 的對稱面）：短檢查結論①的入圖包還在 pq2，閉環佇列判「不排」——這格扣掉、點名在註記
-        try:
-            from alpha.providers.closure import pending_admission_tickers
+    def story_page_companies() -> set[str]:
+        if "story_page_companies" in loaders:
+            return set(loaders["story_page_companies"]())
+        from alpha.providers.story_pages import current_pages
 
-            awaiting = (loaders.get("pending_admission") or (lambda: pending_admission_tickers({"items": todo_items})))()
-            note = "、".join(f"{r.get('ticker')} 等入圖 [{awaiting[str(r.get('ticker')).upper()]}]" for r in rows_
-                            if str(r.get("ticker")).upper() in awaiting) or None
-            rows_ = [r for r in rows_ if str(r.get("ticker")).upper() not in awaiting]
-        except Exception as exc:  # noqa: BLE001 — 讀不到等入圖就照舊全數計，不讓整格未讀到
-            note = f"等入圖讀不到（{type(exc).__name__}），照舊全數計"
-        # 等主題組（failure log #161，同一格的另一個對稱面）：組提案還在 pq2，寫入端拒收第一份敘事、閉環佇列判「不排」
-        try:
-            from alpha.closure import pending_cohort_members
-            from alpha.providers.closure import _research_ticker
-
-            cohort = (loaders.get("pending_cohort")
-                      or (lambda: pending_cohort_members({"items": todo_items}, _research_ticker)))()
-            held = {n: sorted(str(r.get("ticker")) for r in rows_ if cohort.get(str(r.get("ticker")).upper()) == n)
-                    for n in sorted(set(cohort.values()))}
-            named = "；".join(f"等主題組 [{n}]：{'、'.join(ts)}" for n, ts in held.items() if ts)
-            rows_ = [r for r in rows_ if str(r.get("ticker")).upper() not in cohort]
-        except Exception as exc:  # noqa: BLE001 — 讀不到等主題組同樣照舊全數計
-            named = f"等主題組讀不到（{type(exc).__name__}），照舊全數計"
-        note = "；".join(x for x in (note, named, buy_note) if x) or None
-        put("todo.edge_no_narrative", len(rows_), work="、".join(str(r.get("ticker")) for r in rows_[:5]) or None,
-            note=note)
-
-    guarded("todo.edge_no_narrative", edge_no_narrative)
+        pages_map, errors = current_pages()
+        if errors:
+            raise ValueError(f"故事頁帳有壞行 {len(errors)} 行")
+        return set(pages_map)
 
     def addon_unchecked() -> None:
         # 可開／已持有、深挖清單還有沒查的檔（`alpha.candidates.addon_unchecked_rows`——候選板計數同一份，L16）。
@@ -719,16 +647,6 @@ def collect(*, today: date, leads_store: Mapping[str, Any], watches: Sequence[Ma
 
     guarded("todo.addon_unchecked", addon_unchecked)
 
-    def story() -> None:
-        from alpha.providers.stories import gaps_now
-
-        gaps = (loaders.get("story_gaps") or (lambda: gaps_now(today=today)[0]))()
-        kinds = {"never": "從沒寫", "stale": "敘事換版"}
-        bits = [f"{label} {n}" for kind, label in kinds.items() if (n := sum(1 for g in gaps if g["kind"] == kind))]
-        put("todo.story", len(gaps), work="；".join(bits) or None)
-
-    guarded("todo.story", story)
-
     def story_page() -> None:
         # `alpha.providers.story_pages.gaps_now`——`python -m alpha story-page gaps` 同一份判定（L16）。一檔可以同時有幾種，
         # 計數算檔；帳有壞行時 gaps_now raise、guarded 接住＝未讀到，不是 0（INV-3）
@@ -750,7 +668,6 @@ def collect(*, today: date, leads_store: Mapping[str, Any], watches: Sequence[Ma
         # 舊板（列上沒有 brief_id）都是未讀到，不是 0（INV-3）；故事帳或故事頁帳讀不到由 guarded 接住
         from alpha.bet_line import BET_GROUPS
         from alpha.providers.stories import current_stories, hero_gaps
-        from alpha.providers.story_pages import current_pages
 
         cell = rows["todo.hero"]
         groups = (candidates or {}).get("groups") or {}
@@ -764,58 +681,14 @@ def collect(*, today: date, leads_store: Mapping[str, Any], watches: Sequence[Ma
             cell.reason = "候選板是舊版（列上沒有 brief_id）"
             return
         stories = (loaders.get("current_stories") or (lambda: current_stories()[0]))()
-        pages = (loaders.get("story_page_companies") or (lambda: set(current_pages()[0])))()
+        pages = story_page_companies()
         found = hero_gaps(groups, stories=stories, page_companies=pages)
         put("todo.hero", len(found), work="、".join(r["ticker"] for r in found) or None)
 
     guarded("todo.hero", hero)
 
-    def fact_check() -> None:
-        # `alpha.providers.fact_checks.gaps_now`——`python -m alpha brief-check --gaps` 同一份判定（L16）。工作量照候選板的組分
-        # （已持有、可開先核）；板沒讀到就照敘事宣告的狀態分、已持有那一組併在宣告裡（註記照寫，INV-3）
-        from alpha.candidates import GROUP_LABELS, GROUPS
-        from alpha.providers.fact_checks import gaps_now
-
-        gaps = (loaders.get("fact_check_gaps") or (lambda: gaps_now(today=today)))()
-        groups = (candidates or {}).get("groups") or {}
-        label_of = {str(r.get("ticker")): GROUP_LABELS[g] for g in GROUPS for r in groups.get(g) or ()}
-        declared = {"open": "可開", "priced_wait": "可開", "missing": "缺 X", "pass": "不要"}
-        by: dict[str, int] = {}
-        for g in gaps:
-            label = label_of.get(str(g["ticker"])) or declared.get(str(g.get("state")), "其他")
-            by[label] = by.get(label, 0) + 1
-        order = ["已持有", "可開", "缺 X", "不要", "其他"]
-        bits = [f"{k} {by[k]}" for k in order if by.get(k)]
-        story_n = sum(1 for g in gaps if g["kind"] == "story")
-        if story_n:
-            bits.append(f"其中故事換了 {story_n}")
-        put("todo.fact_check", len(gaps), work="、".join(bits) or None,
-            oldest_days=_oldest((g.get("since") for g in gaps), today),
-            note=None if candidates is not None else "候選板沒讀到——已持有併在敘事宣告的狀態裡")
-
-    guarded("todo.fact_check", fact_check)
-
-    def fact_anchor() -> None:
-        # `alpha.providers.fact_anchors.gaps_now`——`python -m alpha brief-anchor --gaps` 同一份判定（L16）。已持有要讀候選板的
-        # 持股：板或持股沒讀到＝未讀到（INV-3）——不退回只數宣告可開，那會把已持有那一半當成 0
-        from alpha.providers.fact_anchors import ANCHOR_SCOPE, gaps_now as anchor_gaps_now, held_from_board
-
-        held = held_from_board(candidates)
-        if held is None:
-            rows["todo.fact_anchor"].reason = "候選板或持股沒讀到——已持有那一半數不到"
-            return
-        gaps = (loaders.get("fact_anchor_gaps") or (lambda: anchor_gaps_now(held=held, today=today)))()
-        labels = {"held": "已持有", "open": "可開"}
-        bits = [f"{labels[s]} {n}" for s in ANCHOR_SCOPE if (n := sum(1 for g in gaps if g["scope"] == s))]
-        missing = sum(int(g["missing"]) for g in gaps)
-        put("todo.fact_anchor", len(gaps), work="、".join(bits) + f"；沒錨點的事實句 {missing}" if gaps else None,
-            oldest_days=_oldest((g.get("since") for g in gaps), today))
-
-    guarded("todo.fact_anchor", fact_anchor)
-
     def board_scope(key: str, field: str | None, label: str | None = None) -> list[Mapping[str, Any]] | None:
-        # 可開與已持有的列（賭注句三格、會計師意見、主題組共用；與「加碼條件還沒查」同一套）：板沒讀到、持股沒讀到（已持有
-        # 那一半數不到）、舊板（列上沒有 `field`——候選列每次物化重算的加法欄）都是未讀到，不是 0（INV-3）
+        # 可開與已持有的列：板沒讀到、持股沒讀到（已持有那一半數不到）、舊板（列上沒有 `field`）都是未讀到，不是 0（INV-3）
         from alpha.candidates import ADDON_GROUPS
 
         groups = (candidates or {}).get("groups") or {}
@@ -830,56 +703,25 @@ def collect(*, today: date, leads_store: Mapping[str, Any], watches: Sequence[Ma
             return scope
         return None
 
-    def bet_groups(key: str) -> Mapping[str, Sequence[Mapping[str, Any]]] | None:
-        # 賭注句三格共用的輸入：候選板的列（`BET_GROUPS` 就是可開與已持有）；讀不到的判法同 `board_scope`
-        return None if board_scope(key, "bet_line", "賭注句") is None else (candidates or {}).get("groups") or {}
-
     def tickers(found: Sequence[Mapping[str, Any]]) -> str | None:
         return "、".join(str(r.get("ticker")) for r in found) or None
 
-    def bet_line() -> None:
-        from alpha.bet_line import bet_gap_rows
-
-        if (groups := bet_groups("todo.bet_line")) is None:
-            return
-        found = bet_gap_rows(groups)
-        words = {"not_written": "從沒寫", "stale": "敘事換版", "no_narrative": "沒有敘事"}
-        bits = [f"{label} {n}" for state, label in words.items()
-                if (n := sum(1 for r in found if r["bet_line"].get("state") == state))]
-        put("todo.bet_line", len(found), work="；".join(bits) or None)
-
-    guarded("todo.bet_line", bet_line)
-
-    def bet_vague() -> None:
-        from alpha.bet_line import doubling_rows
-
-        if (groups := bet_groups("todo.bet_vague")) is None:
-            return
-        found, unmeasurable = doubling_rows(groups, "vague"), doubling_rows(groups, "unmeasurable")
-        put("todo.bet_vague", len(found), work=tickers(found),
-            note=f"另有「無法量」{len(unmeasurable)} 檔（{tickers(unmeasurable)}）——現況，不是待做" if unmeasurable else None)
-
-    guarded("todo.bet_vague", bet_vague)
-
-    def no_check_day() -> None:
-        from alpha.bet_line import no_check_day_rows
-
-        if (groups := bet_groups("todo.no_check_day")) is None:
-            return
-        found = no_check_day_rows(groups)
-        put("todo.no_check_day", len(found), work=tickers(found))
-
-    guarded("todo.no_check_day", no_check_day)
-
     def going_concern() -> None:
         # 會死嗎第四盞還沒讀或判讀打架（`alpha.candidates.going_concern_gap_rows`——候選列照那一盞燈抄，L16）；
+        # Phase 9A Step 9A.4 收窄母體為**已持有＋已做深故事頁**（不再對未做深的可開檔空轉催讀）；
         # 燈整份沒讀到（unknown）是取數問題，另印、不算進來（L12）
-        from alpha.candidates import going_concern_gap_rows
+        from alpha.candidates import going_concern_gap_rows, going_concern_scope_rows
 
-        if (scope := board_scope("todo.going_concern", "going_concern")) is None:
+        if board_scope("todo.going_concern", "going_concern") is None:
             return
-        found = going_concern_gap_rows((candidates or {}).get("groups") or {})
-        # 等你核准（比照「邊緣卻沒敘事」扣等入圖）：判讀已提案、還在 pq2 的檔，session 那一側做完了——扣掉、點名在註記
+        pages = story_page_companies()
+        groups = (candidates or {}).get("groups") or {}
+        scope = going_concern_scope_rows(groups, story_page_companies=pages)
+        if any("going_concern" not in r for r in scope):
+            rows["todo.going_concern"].reason = "候選板是舊版（列上沒有 going_concern 那一格）"
+            return
+        found = going_concern_gap_rows(groups, story_page_companies=pages)
+        # 等你核准：判讀已提案、還在 pq2 的檔，session 那一側做完了——扣掉、點名在註記
         # （`engine_c.pending_observations.pending_field_tickers`；觀測與取代關係提案都算）。讀不到就照舊全數計
         try:
             from engine_c.pending_observations import pending_field_tickers
@@ -908,38 +750,6 @@ def collect(*, today: date, leads_store: Mapping[str, Any], watches: Sequence[Ma
             note="；".join(x for x in (wait_note, unknown_note) if x) or None)
 
     guarded("todo.going_concern", going_concern)
-
-    def no_cohort() -> None:
-        # 不是任何一組的組員、也沒被任何一組的排除名單點名（`alpha.providers.theme_cohorts.cohort_state`——組員比對與
-        # 已定價②③取組同一支 `memberships`，L16）。主題組帳有壞行＝未讀到：壞的那一行可能就是它那一組（INV-3）
-        from alpha.providers.theme_cohorts import cohort_state, current_cohorts
-
-        if (scope := board_scope("todo.no_cohort", None)) is None:
-            return
-        if not scope:                                    # 沒有可開與已持有：沒有要比的，不讀帳
-            put("todo.no_cohort", 0)
-            return
-        cohorts, errors = (loaders.get("theme_cohorts") or (lambda: current_cohorts(as_of=today)))()
-        if errors:
-            rows["todo.no_cohort"].reason = f"主題組帳有壞行 {len(errors)} 行"
-            return
-        found = [r for r in scope if cohort_state(str(r.get("ticker") or ""), r.get("company_id"), cohorts) == "none"]
-        # 等主題組（同「邊緣卻沒敘事」那一格的對稱面）：組提案還在 pq2、點名了它（組員或排除名單）——session 那一側做完了，扣掉、點名
-        try:
-            from alpha.closure import pending_cohort_members
-            from alpha.providers.closure import _research_ticker
-
-            pending = (loaders.get("pending_cohort")
-                       or (lambda: pending_cohort_members({"items": todo_items}, _research_ticker)))() if found else {}
-            waiting = [r for r in found if str(r.get("ticker") or "").upper() in pending]
-            wait_note = ("等主題組 " + "、".join(f"{r.get('ticker')} [{pending[str(r.get('ticker')).upper()]}]"
-                                               for r in waiting)) if waiting else None
-            found = [r for r in found if r not in waiting]
-        except Exception as exc:  # noqa: BLE001 — 讀不到等主題組就照舊全數計
-            wait_note = f"等主題組讀不到（{type(exc).__name__}），照舊全數計"
-        put("todo.no_cohort", len(found), work=tickers(found), note=wait_note)
-
-    guarded("todo.no_cohort", no_cohort)
 
     def deep_dive() -> None:
         # 本週開了的做深：來源 `DEEP_DIVE_SOURCE` 的 lead，照登記那一刻在排程時區的日期——週一起到今天；別的來源、上週的不算

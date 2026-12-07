@@ -162,7 +162,7 @@ def test_the_coverage_map_knows_every_hero_state() -> None:
 
     mapping = next(v for k, v in vars(todo_ledger).items() if isinstance(v, dict) and "hero:not_written" in v)
     assert {f"hero:{s}" for s in HERO_STATES} <= set(mapping)
-    assert mapping["hero:not_written"] == "todo.hero" and mapping["hero:no_story"] == "todo.story"
+    assert mapping["hero:not_written"] == "todo.hero" and mapping["hero:no_story"] == "retired_admin"
 
 
 # ---------------------------------------------------------------------------

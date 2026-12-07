@@ -147,7 +147,11 @@ def _candidate_overview(panel: Mapping[str, Any]) -> dict[str, Any]:
         # 非邊緣＝規定不寫，不是待做（產生端在面板 context 宣告 edge_state；不 parse 理由句，L16）。
         # 邊緣但買不到（2026-11-19）同樣是規定不寫；buyable 是 None（不知道）照「該寫」那一組
         ctx = panel.get("context") or {}
-        not_edge = ctx.get("edge_state") == "not_edge"
+        # Phase 9A Step 9A.2：硬門檻關閉（hard_gate_enabled=False）時，僅大買家錨點（is_mega_anchor）落不寫敘事，
+        # 中大型股（如 LITE）不再誤歸 not_edge_no_narrative；舊 artifact 缺 hard_gate_enabled 預設 True 維持相容。
+        not_edge = bool(ctx.get("is_mega_anchor")) or (
+            ctx.get("hard_gate_enabled", True) is not False and ctx.get("edge_state") == "not_edge"
+        )
         group = ("not_edge_no_narrative" if not_edge
                  else "not_buyable_no_narrative" if ctx.get("buyable") is False else "no_narrative")
     return {"list_group": group, "label": None,
@@ -657,7 +661,8 @@ def materialize(ticker: str, *, as_of: date | None = None, scenario: str | None 
                 labels_zh: Mapping[str, str] | None = None,
                 story_pages: Mapping[str, Any] | None = None,
                 graph_provider: Any = None,
-                fundamentals_provider: Any = None) -> tuple[Path, dict[str, Any]]:
+                fundamentals_provider: Any = None,
+                engine_c_conn: Any = None) -> tuple[Path, dict[str, Any]]:
     """跑一次完整鏈並寫下 artifact。**只有這裡會連 Neo4j／Engine C／private ledger。**
 
     `readings`：`readings_context()` 的結果（多檔時由 `materialize_many` 載入一次傳進來）；沒給就自己載一次。
@@ -690,15 +695,16 @@ def materialize(ticker: str, *, as_of: date | None = None, scenario: str | None 
     page_diagrams = None if loaded is None else diagrams_for_nodes(loaded, seats)
     names = node_names if node_names is not None else _seat_node_names({"seats": {"_": list(seats)}})
     anchor_ctx = anchors if anchors is not None else _anchor_context(as_of)
+    shared_conn = engine_c_conn if engine_c_conn is not None else getattr(fundamentals_provider, "conn", None)
     demand = _page_demand_anchor(anchor_ctx, candidate_ctx, view.identity.company_id)
-    capture = _page_capture(str(view.identity.ticker or ticker), demand, as_of)
+    capture = _page_capture(str(view.identity.ticker or ticker), demand, as_of, conn=shared_conn)
     analyst_dict = analyst.to_dict()
     graph_read = isinstance((context or {}).get("seats"), Mapping)        # 讀圖 context 讀不到＝說不出坐哪幾格（不是「沒有」）
     zh = labels_zh if labels_zh is not None else node_labels_zh()
     what = what_it_does(analyst_dict, seats if graph_read else None, names, page_diagrams, zh)
     path_ctx = paths if paths is not None else _path_context(as_of, context, anchor_ctx, None)
     path_layers = _page_path_layers(path_ctx, view.identity.company_id, what)
-    mix = _page_revenue_mix(str(view.identity.ticker or ticker), as_of)
+    mix = _page_revenue_mix(str(view.identity.ticker or ticker), as_of, conn=shared_conn)
     reps = layer_reps if layer_reps is not None else _layer_reps_loaded(as_of)
     bet = _page_bet_share(what, reps, view.identity.company_id, mix, names)
     event_ctx = events if events is not None else _event_context()
@@ -925,24 +931,27 @@ def _page_bet_share(what: Mapping[str, Any] | None, reps: Mapping[str, Any] | No
                      node_names=names, conflicts=(mix or {}).get("conflicts") or ())
 
 
-def _page_revenue_mix(ticker: str, as_of: date | None) -> dict[str, Any]:
+def _page_revenue_mix(ticker: str, as_of: date | None, *, conn: Any = None) -> dict[str, Any]:
     """一頁的「營收從哪來」（個股頁 S3d；`alpha.providers.revenue_mix`）。讀不到 Engine C → `unread`（那幾格印這一輪沒讀到，
-    不是「沒有紀錄」）。"""
+    不是「沒有紀錄」）。`conn`：批次物化傳入的共用唯讀連線；未傳時自行開關。"""
     from alpha.providers.revenue_mix import revenue_mix
     from engine_c.db import get_conn
 
-    try:
-        conn = get_conn()
-    except Exception as exc:  # noqa: BLE001 — 營收結構是 B3 的一格，讀不到不擋整份判讀
-        return {"shares": [], "regions": None, "customers": None, "backlog": None, "conflicts": [], "absences": {},
-                "unread": {"kind": "upstream_unavailable", "reason": f"Engine C 讀不到（{type(exc).__name__}）"}}
+    owned = conn is None
+    if owned:
+        try:
+            conn = get_conn()
+        except Exception as exc:  # noqa: BLE001 — 營收結構是 B3 的一格，讀不到不擋整份判讀
+            return {"shares": [], "regions": None, "customers": None, "backlog": None, "conflicts": [], "absences": {},
+                    "unread": {"kind": "upstream_unavailable", "reason": f"Engine C 讀不到（{type(exc).__name__}）"}}
     try:
         return revenue_mix(conn, ticker, as_of=as_of)
     except Exception as exc:  # noqa: BLE001
         return {"shares": [], "regions": None, "customers": None, "backlog": None, "conflicts": [], "absences": {},
                 "unread": {"kind": "upstream_unavailable", "reason": f"營收結構讀不到（{type(exc).__name__}: {str(exc)[:120]}）"}}
     finally:
-        conn.close()
+        if owned and conn is not None:
+            conn.close()
 
 
 def _path_context(as_of: date | None, readings: Mapping[str, Any] | None, anchor_ctx: Mapping[str, Any] | None,
@@ -1031,24 +1040,28 @@ def _page_demand_anchor(anchor_ctx: Mapping[str, Any] | None, candidate_ctx: Map
     return page_anchor(anchor_ctx, (bets.get("anchors") or {}).get(str(company_id)), bets.get("names"))
 
 
-def _page_capture(ticker: str, demand: Mapping[str, Any] | None, as_of: date | None) -> dict[str, Any]:
+def _page_capture(ticker: str, demand: Mapping[str, Any] | None, as_of: date | None, *,
+                  conn: Any = None) -> dict[str, Any]:
     """一頁的「吃到多少」（個股頁 S3b；`alpha.providers.capture`）：公司同一曆季的營收（換美元）÷ 錨。
-    讀不到 Engine C → 這一格印這一輪沒讀到（不是「吃到 0」）。"""
+    讀不到 Engine C → 這一格印這一輪沒讀到（不是「吃到 0」）。`conn`：批次物化共用唯讀連線；未傳時自行開關。"""
     from alpha.providers.capture import page_capture
     from engine_c.db import get_conn
 
-    try:
-        conn = get_conn()
-    except Exception as exc:  # noqa: BLE001 — 吃到多少是 B2 的一格，讀不到不擋整份判讀
-        return {"points": [], "gaps": [], "absence": {"kind": "upstream_unavailable",
-                                                      "reason": f"Engine C 讀不到（{type(exc).__name__}）"}}
+    owned = conn is None
+    if owned:
+        try:
+            conn = get_conn()
+        except Exception as exc:  # noqa: BLE001 — 吃到多少是 B2 的一格，讀不到不擋整份判讀
+            return {"points": [], "gaps": [], "absence": {"kind": "upstream_unavailable",
+                                                          "reason": f"Engine C 讀不到（{type(exc).__name__}）"}}
     try:
         return page_capture(conn, ticker, demand, as_of=as_of or date.today())
     except Exception as exc:  # noqa: BLE001
         return {"points": [], "gaps": [], "absence": {"kind": "upstream_unavailable",
                                                       "reason": f"吃到多少算不出來（{type(exc).__name__}: {str(exc)[:120]}）"}}
     finally:
-        conn.close()
+        if owned and conn is not None:
+            conn.close()
 
 
 def _seat_node_names(context: Mapping[str, Any] | None) -> dict[str, str]:
@@ -1097,10 +1110,16 @@ def materialize_many(tickers: Sequence[str], *, as_of: date | None = None,
     tags = _taglines_loaded() if tickers else None
     labels = node_labels_zh() if tickers else None
     stories = _story_pages_loaded() if tickers else None
-    # 圖與 Engine C 的 provider 也整批共用一份（failure log #108 第 2 次）：每檔各開一份＝每檔重新連圖、重抓整張圖、
-    # 重建結構表兩次（daily 卡片 `fetch_alpha_cards` 早就整批共用，個股頁這條路漏了）。開不了就退回逐檔各開——
-    # 每檔照舊自己失敗、理由照樣現形（INV-3），不因共用的那一份開不了而整批丟掉。
+    # 圖與 Engine C 的 provider 也整批共用一份（failure log #108 第 2 次；Phase 9A Step 9A.3）：
+    # 連同單一唯讀 SQLite 連線一起傳進 _page_capture 與 _page_revenue_mix，避免 120+ 檔每檔重開 get_conn()
+    # 反覆觸發 Windows Get-Acl 子行程（每檔省 ~8 秒）。
     graph_provider, fundamentals_provider = _shared_providers() if tickers else (None, None)
+    engine_c_conn = None
+    if fundamentals_provider is not None:
+        try:
+            engine_c_conn = fundamentals_provider._conn()
+        except Exception:  # noqa: BLE001 — 開不了則各檔自行降級回報
+            engine_c_conn = None
     try:
         for ticker in tickers:
             try:
@@ -1108,7 +1127,8 @@ def materialize_many(tickers: Sequence[str], *, as_of: date | None = None,
                                       layer_notes=notes_state, diagrams=loaded, node_names=names, anchors=anchors,
                                       paths=paths, layer_reps=reps, events=events, taglines=tags, labels_zh=labels,
                                       story_pages=stories,
-                                      graph_provider=graph_provider, fundamentals_provider=fundamentals_provider)
+                                      graph_provider=graph_provider, fundamentals_provider=fundamentals_provider,
+                                      engine_c_conn=engine_c_conn)
             except Exception as exc:  # noqa: BLE001 — 逐檔隔離；理由原樣回報
                 results.append((ticker, None, f"{type(exc).__name__}: {str(exc)[:200]}"))
             else:
@@ -1117,6 +1137,9 @@ def materialize_many(tickers: Sequence[str], *, as_of: date | None = None,
         close = getattr(getattr(graph_provider, "driver", None), "close", None)
         if callable(close):
             close()
+        close_ec = getattr(engine_c_conn, "close", None)
+        if callable(close_ec):
+            close_ec()
     return results
 
 
@@ -1716,141 +1739,8 @@ def materialize_graph_walk(*, store: StateArtifactStore | None = None, as_of: da
     return target.write(payload), payload
 
 
-# ---------------------------------------------------------------------------
-# state artifact：`watches`（在等什麼；照抄 Event Watch registry ＋ 追源 backlog）
-# ---------------------------------------------------------------------------
-
-WATCHES_MATERIALIZER_VERSION = "webapp-materialize-watches/1"
-
-WATCHES_THIS_IS_NOT = (
-    "不是提醒系統：這一頁不會通知你，它只讓「還有什麼在等」現形（L14：防呆要自己出現）。",
-    "**停滯（stalled）不等於死亡**：具名標的都觸發過一輪、被動層短期不會再醒，但到期日仍會兜底。",
-    "「等事件」不代表不用動作：`unwatched`／停滯需要人當場處置（補觸發條件／改主動輪詢／改 terminal）；"
-    "`expired` 的追源型由 daily 自動轉終局並計數，需要人決定的（假設型）才進 pq2。",
-    "本 APP 不寫任何東西：不喚醒 watch、不消化 fired、不改 lead 狀態——那些只能在對話裡做。",
-    "本 APP 不重算：每一格都是 materialize 當下 registry 的原值照抄。",
-)
-
-_WATCHES_AUTHORITY = {
-    "function": "engine_b.event_watch（registry）＋ engine_b.leads.trace_backlog",
-    "command": "python -m engine_b.event_watch counters｜list；python -m engine_b.cli trace-backlog --needs-attention",
-    "note": "等待狀態的單一 authority 是 Event Watch registry；本 artifact 照抄，不自己推導誰該醒。",
-}
-
-#: 「還會不會醒」的四種狀態——與 `trace_backlog` 的 `wake_state` 同一組字彙（L16）。
-WAKE_STATE_LABELS = {
-    "watching": "有機制在等（具名標的還沒全部觸發過）",
-    "stalled": "停滯——具名標的都觸發過一輪，只剩到期日或主動輪詢能救它",
-    "expired": "等待已到期——追源型由 daily 轉終局並計數；thesis／讀圖的反證併進複查與重讀、層說明的主張併進換版；只有假設型等才進 pq2 watch_decision",
-    "unwatched": "**沒有任何機制在等它**——唯一真正的黑洞，必須當場處置",
-}
-
-
-def _watch_row(watch: Mapping[str, Any]) -> dict[str, Any]:
-    from engine_b.event_watch import SEMANTIC_KIND, flag_for_current, is_stalled, watch_detail, wake_target
-
-    row = {
-        "watch_id": watch["watch_id"], "kind": watch["kind"], "status": watch.get("status"),
-        "detail": watch_detail(watch), "target": wake_target(watch),
-        "entities": list(watch.get("entities") or ()),
-        "consumed_entities": list(watch.get("consumed_entities") or ()),
-        "poll_eligible": bool((watch.get("poll") or {}).get("eligible")),
-        "poll_last_checked": (watch.get("poll") or {}).get("last_checked"),
-        "query_hint": watch.get("query_hint"),
-        "created_at": watch.get("created_at"), "expires": watch.get("expires"),
-        "stalled": is_stalled(watch),
-    }
-    if watch.get("kind") == SEMANTIC_KIND:
-        # 語意條件（Phase 1 Step 1.4）：原文逐字、指回來源、預篩標旗（提示，不是判定）與判定——APP 先讀得到。
-        row.update({
-            "condition": watch.get("condition"), "source_ref": watch.get("source_ref"),
-            "check_frequency": watch.get("check_frequency"), "action_48h": watch.get("action_48h"),
-            "woken_by": watch.get("woken_by"), "semantic_flag": flag_for_current(watch),
-            "judgment": watch.get("judgment"),
-        })
-    return row
-
-
-def build_watches_artifact(watch_data: Mapping[str, Any], *, config: Mapping[str, Any],
-                           backlog: Sequence[Mapping[str, Any]], due: Sequence[Mapping[str, Any]],
-                           generated_at: datetime | None = None) -> dict[str, Any]:
-    """Event Watch registry ＋ 追源 backlog → `watches` state artifact。**純函式**。"""
-    from engine_b.event_watch import counters
-    from engine_b.leads import trace_needs_attention
-
-    stamp = (generated_at or datetime.now(timezone.utc)).astimezone(timezone.utc)
-    watches = list(watch_data.get("watches") or ())
-    by_status: dict[str, list[dict[str, Any]]] = {}
-    for watch in watches:
-        by_status.setdefault(str(watch.get("status")), []).append(_watch_row(watch))
-    active = by_status.get("active") or []
-    needs_attention = trace_needs_attention(backlog)        # 判準只有 engine_b.leads 那一份（心跳同一個）
-    payload: dict[str, Any] = {
-        "schema_version": STATE_SCHEMA_VERSIONS["watches"],
-        "kind": "watches",
-        "title": "在等什麼（事件監看與追源 backlog）",
-        "generated_at": stamp.isoformat(),
-        "as_of": None,
-        "point_in_time": {"mode": "current", "as_of": None, "excluded": None},
-        "authority": dict(_WATCHES_AUTHORITY),
-        "counters": dict(counters(watch_data)),
-        "config": dict(config),
-        "active": active,
-        "stalled": [row for row in active if row["stalled"]],
-        "pollable": [row for row in active if row["poll_eligible"]],
-        "due_this_round": [_watch_row(w) for w in due],
-        "fired_unconsumed": by_status.get("fired") or [],
-        "expired": by_status.get("expired") or [],
-        # 反證與確認條件（語意 watch）：在盯的與醒來待檢的——判定只在互動 session（`event_watch judge`）
-        "semantic": [row for row in (by_status.get("active") or []) + (by_status.get("fired") or [])
-                     if row["kind"] == "semantic_condition"],
-        "trace_backlog": {
-            "needs_attention": needs_attention,
-            "total": len(backlog),
-            "wake_state_labels": dict(WAKE_STATE_LABELS),
-        },
-        "notes": {
-            "stalled": "停滯不等於死亡：到期日仍會兜底，主動輪詢也能撈回。持續攀升代表被動喚醒涵蓋率不足。",
-            "budget": "每輪主動輪詢的上限由 `config/event_watch.json` 的 `sweep_budget_per_run` 決定；"
-                      "budget=0 或 enabled=false 時系統退回純被動。",
-            "fired": "fired 未消化＝事件已觸發但還沒有人去處理；它不會自己消失。",
-            "semantic": "反證與確認條件由 thesis／讀圖登記、原文逐字；一手文件提到它的實體就醒來待檢。"
-                        "預篩標旗只是提示，**判定只在互動 session**："
-                        "`python -m engine_b.event_watch semantic-queue` → `judge`。",
-        },
-        "this_is_not": list(WATCHES_THIS_IS_NOT),
-        "materializer": {
-            "version": WATCHES_MATERIALIZER_VERSION,
-            "python": f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}",
-            "note": "artifact 是 derived cache，不是 authority——刪掉重跑就會回來（L10）",
-        },
-    }
-    payload = redact_private_paths(payload)
-    payload["freshness_identity"] = state_freshness_identity(
-        kind="watches", as_of=None,
-        # 認知狀態＝有哪些 watch、各自什麼狀態、哪些停滯、哪幾筆 backlog 需要人。
-        # `poll.last_checked` 動了不算認知變了（那只是「我今天查過了」）。
-        identity={"active": sorted(row["watch_id"] for row in active),
-                  "stalled": sorted(row["watch_id"] for row in active if row["stalled"]),
-                  "fired": sorted(row["watch_id"] for row in payload["fired_unconsumed"]),
-                  "expired": sorted(row["watch_id"] for row in payload["expired"]),
-                  "needs_attention": sorted(str(row.get("lead_id")) for row in needs_attention)})
-    payload["content_digest"] = canonical_digest(payload)
-    return payload
-
-
-def materialize_watches(*, store: StateArtifactStore | None = None,
-                        generated_at: datetime | None = None) -> tuple[Path, dict[str, Any]]:
-    """讀 Event Watch registry 與追源 backlog 並寫下 artifact。**唯讀**：不喚醒、不標記、不寫 lead。"""
-    from engine_b import event_watch as ew
-    from engine_b import leads as leads_mod
-
-    watch_data = ew.load_watches()
-    payload = build_watches_artifact(
-        watch_data, config=ew.load_config(), backlog=leads_mod.trace_backlog(leads_mod.load()),
-        due=ew.sweep_due(watch_data), generated_at=generated_at)
-    target = store or StateArtifactStore()
-    return target.write(payload), payload
+# ⚠ 2026-12-06（Phase 9A Step 9A.3）：`watches` state artifact（2.33 MB APP 孤兒快取；前端已於 10-28 併進首頁）
+# 已退役並自 STATE_SCHEMA_VERSIONS 移除。真實等待帳本 `library/leads/event_watches.json` 100% 保留不動。
 
 
 # ---------------------------------------------------------------------------
@@ -2267,6 +2157,7 @@ def build_candidates_artifact(board: Mapping[str, Any], *, generated_at: datetim
         # 不是 []（INV-3）。**不進 freshness_identity**——市值每天在動，落不落在帶內不是認知變了。
         "on_threshold": (list(board["on_threshold"]) if board.get("on_threshold") is not None else None),
         "on_threshold_band": board.get("on_threshold_band"),
+        "edge_hard_gate_enabled": board.get("edge_hard_gate_enabled"),
         "ledger": dict(board.get("ledger") or {}),
         "readings": dict(board.get("readings") or {}),
         "rollup": dict(board.get("rollup") or {}),
@@ -2456,23 +2347,8 @@ def _attach_ride_node_names(board: Mapping[str, Any]) -> None:
             ride["node_name"] = names[str(ride.get("node"))]
 
 
-def materialize_account_scorecard(*, store: StateArtifactStore | None = None,
-                                  allow_network: bool = True,
-                                  generated_at: datetime | None = None) -> tuple[Path, dict[str, Any]]:
-    """D5 帳號計分表（ROADMAP Phase 3）。
-
-    ⚠ **這是唯一會抓價格的 materializer**，所以它只能在 materialize 跑，不能在 request path
-    （APP 呈現契約：request path 不得抓外部資料）。心跳同理——心跳零網路，它只**讀**這份
-    artifact，算是在這裡算的。`allow_network=False` 時五欄裡與價格有關的會誠實回報沒有值。
-    """
-    from engine_b.account_scorecard import build_scorecard
-
-    loader = None if allow_network else (lambda *_: {})
-    payload = build_scorecard(price_loader=loader)
-    if generated_at is not None:
-        payload["generated_at"] = generated_at.isoformat()
-    target = store or StateArtifactStore()
-    return target.write(payload), payload
+# ⚠ 2026-12-06（Phase 9A Step 9A.3）：`materialize_account_scorecard` 隨舊股價帳號計分表退役（不再每日抓 200 檔價），
+# 待 Phase 9D 主張對帳本（Claim Track Record）接手。
 
 
 # ⚠ **2026-09-23（Phase 0 Step 0b.1b）：`materialize_multi_year` 已移除。**
@@ -2777,14 +2653,14 @@ def write_vocabularies(store: ArtifactStore | None = None) -> Path:
 
 __all__ = ["BETA_MATERIALIZER_VERSION", "BETA_THIS_IS_NOT", "GRAPH_WALK_MATERIALIZER_VERSION",
            "MATERIALIZER_VERSION", "STRUCTURE_TABLE_MATERIALIZER_VERSION",
-           "STRUCTURE_TABLE_THIS_IS_NOT", "WATCHES_MATERIALIZER_VERSION", "WATCHES_THIS_IS_NOT",
-           "WAKE_STATE_LABELS", "build_beta_artifact", "build_graph_walk_artifact", "build_overview",
-           "build_structure_table_artifact", "build_watches_artifact", "materialize", "materialize_beta",
+           "STRUCTURE_TABLE_THIS_IS_NOT",
+           "build_beta_artifact", "build_graph_walk_artifact", "build_overview",
+           "build_structure_table_artifact", "materialize", "materialize_beta",
            "materialize_graph_walk", "materialize_many", "materialize_structure_table", "materialize_view",
-           "materialize_watches", "POSITIONS_MATERIALIZER_VERSION", "POSITIONS_THIS_IS_NOT",
+           "POSITIONS_MATERIALIZER_VERSION", "POSITIONS_THIS_IS_NOT",
            "build_positions_artifact", "materialize_positions",
            "build_candidates_artifact", "materialize_candidates",
            "CANDIDATE_SERIES_NAME", "DEFAULT_MEASUREMENT_DIR", "append_candidate_series", "candidate_series_path",
            "candidate_series_row",
            "redact_private_paths", "write_vocabularies",
-           "materialize_account_scorecard", "materialize_daily", "materialize_layer_notes"]
+           "materialize_daily", "materialize_layer_notes"]

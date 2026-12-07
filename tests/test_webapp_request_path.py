@@ -32,11 +32,10 @@ from webapp.store import ArtifactStore, StateArtifactStore
 
 from test_webapp_materialize import fake_view
 from test_webapp_beta import fake_beta_payload
-from test_webapp_graph_walk_watches import fake_graph_walk_payload, fake_watches_payload
+from test_webapp_graph_walk_watches import fake_graph_walk_payload
 from test_webapp_positions import fake_positions_payload
 from test_webapp_candidates import fake_candidates_payload
 from test_webapp_structure_table import fake_table_payload
-from test_account_scorecard import fake_scorecard_payload
 from test_webapp_layer_notes import fake_layer_notes_payload
 from webapp.daily import build_daily_artifact
 from webapp.structure_readings import build_structure_readings_artifact
@@ -50,11 +49,9 @@ STATE_ROUTES: dict[str, str] = {
     "/api/v1/structure-table": "structure_table",
     "/api/v1/beta": "beta",
     "/api/v1/graph-walk": "graph_walk",
-    "/api/v1/watches": "watches",
     "/api/v1/positions": "positions",
     "/api/v1/structure-readings": "structure_readings",
     "/api/v1/candidates": "candidates",
-    "/api/v1/account-scorecard": "account_scorecard",
     "/api/v1/layer-notes": "layer_notes",
     "/api/v1/daily": "daily",
 }
@@ -116,11 +113,9 @@ def app_dir(tmp_path):
     StateArtifactStore(tmp_path / "state").write(fake_table_payload())
     StateArtifactStore(tmp_path / "state").write(fake_beta_payload())
     StateArtifactStore(tmp_path / "state").write(fake_graph_walk_payload())
-    StateArtifactStore(tmp_path / "state").write(fake_watches_payload())
     StateArtifactStore(tmp_path / "state").write(fake_positions_payload())
     StateArtifactStore(tmp_path / "state").write(fake_candidates_payload())
     StateArtifactStore(tmp_path / "state").write(build_structure_readings_artifact(rows=[]))
-    StateArtifactStore(tmp_path / "state").write(fake_scorecard_payload(tmp_path / "scorecard_inputs"))
     StateArtifactStore(tmp_path / "state").write(fake_layer_notes_payload())
     StateArtifactStore(tmp_path / "state").write(build_daily_artifact(day=date(2026, 10, 8), brief_md="Daily｜短版"))
     return tmp_path

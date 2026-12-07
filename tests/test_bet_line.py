@@ -390,41 +390,19 @@ def test_the_three_counts_read_the_board_rows() -> None:
     assert [r["ticker"] for r in no_check_day_rows(groups)] == ["C"]                  # 沒有敘事的已在第一格，不重複數
 
 
-def test_the_todo_ledger_carries_three_cells_and_unread_is_not_zero() -> None:
-    """⑤ 多三格：賭注句還沒寫｜翻倍條件還沒寫成數字（只數「還沒寫成數字」，「無法量」另印成現況）｜沒有對帳日。"""
+def test_the_todo_ledger_retires_the_three_bet_line_admin_cells() -> None:
+    """Phase 9A Step 9A.4：賭注句三格移出 ⑤ 待做清單並於 COVERAGE 標記 retired_admin（做深改由 Phase 9B 三條線卡承接）。"""
     from test_todo_ledger import CHECKPOINT_OK, _collect
-
-    def row(ticker, state, *, kind=None, check=True):
-        return {"ticker": ticker, "addon_unchecked": [], "deadline_disproof": 1,
-                "bet_line": {"state": state, "doubling": {"kind": kind} if kind else None,
-                             "next_check": {"date": "2026-12-10"} if check else None}}
-
-    def board(**groups):
-        return {"counts": {}, "groups": groups, "holdings": {"status": "ok"}, "new_edges_check": {"status": "ok"},
-                "reading_change_check": {"status": "ok", "unchecked": 0}, "checkpoint_check": CHECKPOINT_OK}
-
-    cells = _collect(candidates=board(
-        open=[row("A", "written", kind="number"), row("B", "written", kind="vague"), row("C", "not_written", check=False),
-              row("D", "written", kind="unmeasurable")],
-        held=[row("E", "stale"), row("F", "no_narrative", check=False)]))
-    assert (cells["todo.bet_line"].count, cells["todo.bet_line"].work) == (3, "從沒寫 1；敘事換版 1；沒有敘事 1")
-    assert (cells["todo.bet_vague"].count, cells["todo.bet_vague"].work) == (1, "B")
-    assert "無法量」1 檔（D）" in cells["todo.bet_vague"].note and "不是待做" in cells["todo.bet_vague"].note
-    assert (cells["todo.no_check_day"].count, cells["todo.no_check_day"].work) == (1, "C")
-    # 三格都不推 drain：清掉它們不讓任何一檔離決定更近（整批寫 2026-11-28 已放行），它們只是會自己出現的計數
     from engine_b import todo_ledger as tl
 
-    assert not {"todo.bet_line", "todo.bet_vague", "todo.no_check_day"} & set(tl.PROGRESS_LABELS)
-    # 沒讀到不是 0：板沒讀到、持股沒讀到、舊板（列上沒有這一格）各說各的
-    keys = ("todo.bet_line", "todo.bet_vague", "todo.no_check_day")
-    for candidates, why in ((None, "候選板未讀到"),
-                            ({**board(open=[row("A", "written", kind="number")]), "holdings": {"status": "failed"}}, "持股沒讀到"),
-                            (board(open=[{"ticker": "OLD", "addon_unchecked": [], "deadline_disproof": 1}]), "舊版")):
-        cells = _collect(candidates=candidates)
-        assert all(cells[k].count is None and why in cells[k].reason for k in keys), why
-    # 全部寫了、都有數字、都有對帳日：三格歸零
-    cells = _collect(candidates=board(open=[row("A", "written", kind="number")]))
-    assert [cells[k].count for k in keys] == [0, 0, 0]
+    cells = _collect(candidates={"counts": {}, "groups": {"open": [], "held": []}, "holdings": {"status": "ok"},
+                                 "new_edges_check": {"status": "ok"}, "reading_change_check": {"status": "ok", "unchecked": 0},
+                                 "checkpoint_check": CHECKPOINT_OK})
+    for key in ("todo.bet_line", "todo.bet_vague", "todo.no_check_day"):
+        assert key not in cells and key not in tl.LEDGER_BY_KEY and key not in tl.PROGRESS_LABELS
+    assert tl.COVERAGE["bet_line:not_written"] == "retired_admin"
+    assert tl.COVERAGE["doubling:vague"] == "retired_admin"
+    assert tl.COVERAGE["check_day:none"] == "retired_admin"
 
 
 # ---------------------------------------------------------------------------

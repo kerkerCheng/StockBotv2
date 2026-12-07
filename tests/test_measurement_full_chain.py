@@ -172,63 +172,9 @@ def _linear(step: float, base: float = 100.0) -> dict[date, float]:
 SCORE_PRICES = {"AAA": _linear(1.0), "BBB": _linear(0.5), "CCC": _linear(2.0), "QQQ": _linear(0.3), "SOXX": _linear(0.8)}
 
 
-def test_scorecard_cohort_cell_reaches_the_artifact_the_heartbeat_and_the_api(tmp_path, monkeypatch) -> None:
-    """一則點名 AAA（2026-08-01）；組＝BBB、CCC（AAA 不是成員）。30 天（08-01 → 08-31）手算：
-    AAA 131 → 161、BBB 115.5 → 130.5、CCC 162 → 222 → 對組超額＝161/131 − 1 − ((130.5/115.5 − 1)＋(222/162 − 1))/2。"""
-    from datetime import datetime as _dt
-
-    import alpha.providers.theme_cohorts as cohort_provider
-    import identity.registry as registry_mod
-    from alpha.theme_cohort import CohortMember, ThemeCohort
-    from engine_b import account_scorecard as sc
-    from engine_b import signal_source_registry as ssr
-    from webapp.materialize import materialize_account_scorecard
-
-    sources = tmp_path / "signal_sources.json"
-    sources.write_text(json.dumps({"version": 1, "schema_version": 2, "sources": [
-        {"source_id": "acct", "platform": "x", "handle": "acct", "status": "active", "tier": "probation",
-         "research_priority": 1, "auto_capture": True}]}), encoding="utf-8")
-    real_load = ssr.load
-    monkeypatch.setattr(ssr, "load", lambda path=None: real_load(sources))
-
-    class _Registry:
-        ticker_map = {"co:AAA": "AAA"}
-
-    monkeypatch.setattr(registry_mod, "get_registry", lambda: _Registry())
-    leads = tmp_path / "pending_leads.json"
-    leads.write_text(json.dumps({"leads": {"lead_1": {
-        "lead_id": "lead_1", "source": "x:acct", "published_at": "2026-08-01T12:00:00Z", "status": "parked",
-        "entities": {"company_ids": ["co:AAA"], "tickers": ["AAA"]}, "refs": {}}}}), encoding="utf-8")
-    monkeypatch.setattr(sc, "DEFAULT_LEADS_PATH", leads)
-    # 點名的 AAA 是組員（多主題等權組 S1：不是組員的點名不比）；組報酬排除本檔，所以手算式不變。
-    cohort = ThemeCohort(cohort_id="tc_chain", theme="測試題材",
-                         members=(CohortMember("AAA", "co:AAA", "成員"), CohortMember("BBB", "co:BBB", "成員"),
-                                  CohortMember("CCC", "co:CCC", "成員")),
-                         excluded=(), reason="測試", decided_on=date(2026, 9, 30), pq2_ref=1,
-                         created_at=_dt(2026, 9, 30, tzinfo=timezone.utc))
-    monkeypatch.setattr(cohort_provider, "current_cohorts", lambda **_kw: ([cohort], []))
-    asked: list[list[str]] = []
-
-    def prices(symbols, start, end, states=None):  # Phase 6 Step 6.7c：預設取價多一個可選的 states（收盤狀態收集器）
-        asked.append(list(symbols))
-        return {s: SCORE_PRICES[s] for s in symbols if s in SCORE_PRICES}
-
-    monkeypatch.setattr(sc, "_yfinance_closes", prices)
-
-    state = tmp_path / "state"
-    _path, payload = materialize_account_scorecard(store=StateArtifactStore(state))
-
-    expected = (161 / 131 - 1) - ((130.5 / 115.5 - 1) + (222 / 162 - 1)) / 2
-    cell = payload["accounts"][0]["metrics"]["excess_returns"]["excess_30d_vs_theme_cohort"]
-    assert cell["value"] == pytest.approx(expected) and cell["n"] == 1
-    assert asked == [["AAA", "BBB", "CCC", "QQQ", "SOXX"]]                    # 成員併進同一次取價
-    entry = payload["theme_cohort"]["cohorts"][0]
-    assert (entry["members_total"], entry["members_priced"]) == (3, 3)
-    assert payload["price_budget"]["theme_cohort_added"] == ["BBB", "CCC"]
-
-    line = hb.build_scorecard(state_dir=state).lines[-1]
-    assert line.endswith("已知偏差 4 條（也在 APP）｜主題等權組基準：有（1 組，每則點名只比自己的組）"), line
-
-    body = TestClient(create_app(tmp_path)).get("/api/v1/account-scorecard").json()
-    got = body["accounts"][0]["metrics"]["excess_returns"]["excess_30d_vs_theme_cohort"]["value"]
-    assert got == pytest.approx(expected)
+def test_scorecard_route_and_heartbeat_reflect_phase9a_retirement(tmp_path) -> None:
+    """Phase 9A Step 9A.3：舊股價帳號計分表退役，/api/v1/account-scorecard 回 404，心跳段 5 宣告退役。"""
+    body = TestClient(create_app(tmp_path)).get("/api/v1/account-scorecard")
+    assert body.status_code == 404
+    line = hb.build_scorecard(state_dir=tmp_path / "state").lines[-1]
+    assert "退役" in line and "Phase 9D" in line

@@ -104,12 +104,10 @@ async def meta(request: Request) -> Response:
             f"GET /api/{API_VERSION}/beta",
             f"GET /api/{API_VERSION}/graph-walk",
             f"GET /api/{API_VERSION}/structure-readings",
-            f"GET /api/{API_VERSION}/watches",
             f"GET /api/{API_VERSION}/positions",
             # 2026-10-02（Step 5.5）：/candidates（Phase 3 Step 3.6 加的路由）一直漏在這張清單外；
             # 清單與路由表的一致性改由 tests/test_webapp_request_path.py 守（不再靠人記得）。
             f"GET /api/{API_VERSION}/candidates",
-            f"GET /api/{API_VERSION}/account-scorecard",
             f"GET /api/{API_VERSION}/layer-notes",
             f"GET /api/{API_VERSION}/daily",
             # 2026-10-28：「圖」頁——讀圖、結構表、層說明、走圖、個股頁在請求時接起來（只接、不重算）
@@ -399,8 +397,6 @@ _STATE_NOTES = {
              "「artifact 讀不到」與「配置算不出來」是兩件事——後者會以 200 ＋ allocation.status=unavailable ＋ 理由回。"),
     "graph_walk": ("跑 `python -m webapp materialize --graph-walk`",
                    "「artifact 讀不到」與「走圖沒有命中」是兩件事——後者會以 200 ＋ 每型 hit_n=0（母體照印）回。"),
-    "watches": ("跑 `python -m webapp materialize --watches`",
-                "「artifact 讀不到」與「沒有東西在等」是兩件事——後者會以 200 ＋ counters.active=0 回。"),
     "positions": ("跑 `python -m webapp materialize --positions`",
                   "「artifact 讀不到」與「還沒有任何真實部位」是兩件事——後者會以 200 ＋ live.rows=[] 回。"),
 }
@@ -461,26 +457,13 @@ async def graph_walk(request: Request) -> Response:
     return await _serve_state(request, "graph_walk")
 
 
-async def watches(request: Request) -> Response:
-    """在等什麼：Event Watch registry ＋ 追源 backlog 的原值照抄。"""
-    return await _serve_state(request, "watches")
-
-
 async def positions(request: Request) -> Response:
     """部位與問責：outcome 腳本與 Decision Store 計數器的輸出照抄。"""
     return await _serve_state(request, "positions")
 
 
-# 2026-10-02（Phase 5 Step 5.5）：計分表 artifact 自 Phase 3 就 materialize，心跳段 5 也一直寫「完整表在 APP」，
-# 但 APP 從來沒有這個路由——補上。照抄 `build_scorecard` 的輸出，不重算（價格是 materialize 抓的，request path 不抓）。
-_STATE_NOTES["account_scorecard"] = (
-    "python -m webapp materialize --scorecard",
-    "「artifact 讀不到」與「某一格沒有值」是兩件事——後者會以 200 ＋ 該格的 absence_kind 與理由回。")
-
-
-async def account_scorecard(request: Request) -> Response:
-    """帳號計分表：哪個來源歷史上產出贏家（五欄＋三個基準＋已知偏差；照抄，不排序帳號、不給 tier 建議）。"""
-    return await _serve_state(request, "account_scorecard")
+# ⚠ 2026-12-06（Phase 9A Step 9A.3）：`/api/v1/watches` 與 `/api/v1/account-scorecard` 隨對應 state kind 退役
+# （不留別名：未登記的路由直接 404；真實等待帳本 `library/leads/event_watches.json` 不動，計分表由 Phase 9D 主張對帳本接手）。
 
 
 # 2026-10-07（個股頁 plan S4b）：層說明的純文字閱讀頁。整份 artifact 一次給（沒有路徑參數——不多開一個讀檔面）；
@@ -727,7 +710,7 @@ CLAIM_UNRECORDED = "unrecorded"
 async def report_card(request: Request) -> Response:
     """「成績單」頁：我們說過的話、追過的來源，後來對不對。
 
-    只**接**已 materialize 的 positions＋account_scorecard＋structure_readings（的圖預測對錯表），不重算、不加新數字：
+    只**接**已 materialize 的 positions＋structure_readings（的圖預測對錯表），不重算、不加新數字（舊 account_scorecard 已於 2026-12-06 Phase 9A 退役）：
     paper 線照「寫下判斷那天宣告的候選狀態」分組——組照 `.meta.json` 的 `claim_groups`（敘事現在能宣告的幾種，0 也印），
     退役的宣告值（11-03 前的等回落，中文在 `retired_states`）、字彙外或沒記下的狀態照列在後面（不消失，INV-3；
     當時說的話照當時的字分組，不改寫成今天的讀法——INV-6）；組內照 artifact 的列序（代號字母序），**不照報酬排**（排了就是
@@ -738,7 +721,6 @@ async def report_card(request: Request) -> Response:
         remedy, note = _STATE_NOTES["positions"]
         return _json({"error": {"kind": "artifact_unavailable", "state_kind": "positions",
                                 "reason": (missing or {}).get("reason"), "remedy": remedy, "note": note}}, status=503)
-    scorecard, scorecard_absence = _optional_state(request, "account_scorecard")
     readings, readings_absence = _optional_state(request, "structure_readings")
     vocab = _read_vocabularies(_store(request)).get("vocabularies") or {}
     declared = [str(g["key"]) for g in vocab.get("claim_groups") or () if g.get("key")]
@@ -792,11 +774,11 @@ async def report_card(request: Request) -> Response:
                       "0 檔的組不印；重跑 materialize 就會補上"}),
         "predictions": predictions,
         "prediction_groups": prediction_groups,
-        "scorecard": scorecard,
-        "absences": {"account_scorecard": scorecard_absence, "structure_readings": readings_absence},
+        "scorecard": None,
+        "scorecard_retired": "舊股價帳號計分表已於 2026-12-06（Phase 9A）退役（不再每日抓 200 檔價），由 Phase 9D 主張對帳本接手。",
+        "absences": {"structure_readings": readings_absence},
         "freshness": positions.get("freshness"),
-        "sources": {"account_scorecard": (scorecard or {}).get("freshness"),
-                    "structure_readings": (readings or {}).get("freshness")},
+        "sources": {"structure_readings": (readings or {}).get("freshness")},
         "analyst_view_tickers": _store(request).tickers(),
         "correlation_warning": _CORRELATION_WARNING,
     })
@@ -887,11 +869,9 @@ def create_app(directory: Path | None = None, state_directory: Path | None = Non
         Route(f"/api/{API_VERSION}/structure-table", structure_table, methods=["GET"]),
         Route(f"/api/{API_VERSION}/beta", beta, methods=["GET"]),
         Route(f"/api/{API_VERSION}/graph-walk", graph_walk, methods=["GET"]),
-        Route(f"/api/{API_VERSION}/watches", watches, methods=["GET"]),
         Route(f"/api/{API_VERSION}/positions", positions, methods=["GET"]),
         Route(f"/api/{API_VERSION}/structure-readings", structure_readings, methods=["GET"]),
         Route(f"/api/{API_VERSION}/candidates", candidates, methods=["GET"]),
-        Route(f"/api/{API_VERSION}/account-scorecard", account_scorecard, methods=["GET"]),
         Route(f"/api/{API_VERSION}/layer-notes", layer_notes, methods=["GET"]),
         Route(f"/api/{API_VERSION}/daily", daily, methods=["GET"]),
         Route(f"/api/{API_VERSION}/graph", graph, methods=["GET"]),

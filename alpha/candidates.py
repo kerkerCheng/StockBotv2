@@ -626,10 +626,49 @@ def addon_unchecked_rows(groups: Mapping[str, Sequence[Mapping[str, Any]]]) -> l
     return [r for g in ADDON_GROUPS for r in groups.get(g) or () if r.get("addon_unchecked")]
 
 
-def going_concern_gap_rows(groups: Mapping[str, Sequence[Mapping[str, Any]]]) -> list[Mapping[str, Any]]:
-    """可開與已持有裡、going concern 還沒讀（unread）或判讀打架（conflict）的列——⑤「會計師意見還沒讀」數它（L16）。
+def going_concern_scope_rows(
+    groups: Mapping[str, Sequence[Mapping[str, Any]]],
+    *,
+    story_page_companies: Iterable[str] | None = None,
+) -> list[Mapping[str, Any]]:
+    """⑤「會計師意見還沒讀」的查核母體（L16）：
+    - `story_page_companies is None`（舊相容）：可開與已持有（`ADDON_GROUPS`）。
+    - `story_page_companies` 有給定（Phase 9A Step 9A.4 起）：**已持有（`held`）∪ 已有故事頁（`story_page_companies`）**，
+      跨組去重，不再對沒做深故事頁的可開檔空轉催讀。"""
+    if story_page_companies is None:
+        return [r for g in ADDON_GROUPS for r in groups.get(g) or ()]
+    pages = {str(cid) for cid in story_page_companies if cid}
+    out: list[Mapping[str, Any]] = []
+    seen_cids: set[str] = set()
+    seen_tickers: set[str] = set()
+    # 已持有全數必查；其餘活躍組（open／missing；已判不要 pass 不再催讀會計師意見）只查已有故事頁的檔
+    for g in ("held", "open", "missing"):
+        for row in groups.get(g) or ():
+            cid = str(row.get("company_id") or "")
+            ticker = str(row.get("ticker") or "").strip().upper()
+            if g != "held" and cid not in pages:
+                continue
+            if (cid and cid in seen_cids) or (ticker and ticker in seen_tickers):
+                continue
+            if cid:
+                seen_cids.add(cid)
+            if ticker:
+                seen_tickers.add(ticker)
+            out.append(row)
+    return out
+
+
+def going_concern_gap_rows(
+    groups: Mapping[str, Sequence[Mapping[str, Any]]],
+    *,
+    story_page_companies: Iterable[str] | None = None,
+) -> list[Mapping[str, Any]]:
+    """母體裡 going concern 還沒讀（unread）或判讀打架（conflict）的列——⑤「會計師意見還沒讀」數它（L16）。
     順序照組、組內照板（ticker 字母），不是名次。"""
-    return [r for g in ADDON_GROUPS for r in groups.get(g) or () if r.get("going_concern") in ("unread", "conflict")]
+    return [
+        r for r in going_concern_scope_rows(groups, story_page_companies=story_page_companies)
+        if r.get("going_concern") in ("unread", "conflict")
+    ]
 
 
 def no_deadline_rows(groups: Mapping[str, Sequence[Mapping[str, Any]]]) -> list[Mapping[str, Any]]:
@@ -797,4 +836,4 @@ __all__ = ["ADDON_GROUPS", "ANSWER_WORDS", "CANDIDATES_THIS_IS_NOT", "CHECKPOINT
            "unread_new_edges", "wipeout_worst",
            "BODY_BEHIND_KINDS", "READING_KIND_CHANGED_PREFIX", "SUPPLY_COUNT_CHANGED_PREFIX", "body_behind_readings",
            "body_behind_reasons", "supply_side_companies",
-           "GOING_CONCERN_STATES", "going_concern_gap_rows", "going_concern_state"]
+           "GOING_CONCERN_STATES", "going_concern_gap_rows", "going_concern_scope_rows", "going_concern_state"]

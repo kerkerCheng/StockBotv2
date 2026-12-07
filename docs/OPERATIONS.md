@@ -25,7 +25,7 @@ Daily   Windows 工作 StockBotv2-Daily（時間只住 config/daily_routine.json
              → ② Engine C ETL → ③ FX 同步 → ④ beta 快照 → ⑤ outcome
              → ⑥ triage 批次（截上限前先替沒原文的 lead 抓全文；看不到內文的不送分類，failure log #105）→ ⑦a triage 提議（claude -p 零工具；Step 1.3 接上）→ ⑧ 保險檢查
              → ⑦b triage 套用（程式驗證後寫入；Step 1.3 接上）→ classification-health
-             → ⑨ consume-fired → ⑩ todo sync → ⑪ standing-go → ⑫ XBRL 基期補值 → ⑬ materialize
+             → ⑨ consume-fired → ⑩ todo sync → ⑫ XBRL 基期補值 → ⑬ materialize（--active-pages --prune-inactive；Phase 9A 起退役 ⑪ standing-go、--watches、--scorecard）
              → ⑭ 健康審查（--json）→ ⑮ invariants（--json）→ ⑯ 本機備份 → ⑰ 收尾（驗 state、釋放鎖）
              → ⑱ 心跳（零 LLM、零網路）→ ⑲ Discord（唯一發送者）
              → ⑳ 觸發排程 drain（只跑 schtasks /Run /TN StockBotv2-Drain；2026-12-06 起）
@@ -129,6 +129,26 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json    # 狀態、
 **回滾**：`drain.enabled` 改 `false`（⑳ 照跑、只寫「沒觸發」）；連工作一起停：`python scripts\register_drain_task.py --disable`。
 **你自己要開 drain 時不用先停它**——兩邊各有寫入身分，鎖在誰手上誰先做，另一邊的 check 會被擋。
 ⚠ 同 daily 為 `InteractiveToken`：只在你已登入時執行（不存密碼）。沒登入那天不會補跑（沒有時間觸發），心跳照實印。
+
+#### Sandbox impact review 五步（2026-12-06：Phase 9A Step 9A.3 退役 `watches`／`account_scorecard`／`11_standing_go` 與 `13_materialize` 效能止血）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | **嚴格縮減無人值守表面積（零新增能力、零新增連網主機）**：① `DAILY_STEPS` 移除每日空轉的 `11_standing_go`（`engine_b.todo standing-go` CLI 保留供手動相容）；② `13_materialize` 移除 `--watches`（2.33 MB APP 孤兒快取；**不動** `library/leads/event_watches.json`）與 `--scorecard`（每日停抓 200 檔 yfinance 價，由 Phase 9D 主張對帳本接手），並將 `--registry-listed` 改為 `--active-pages --prune-inactive`（只物化有現行敘事／已持有／有故事頁／追蹤中的活躍頁，並在 stdout 顯式列出清理掉的舊無敘事 derived cache，符合 L10 與 INV-3）；③ `webapp/materialize.py` 與 `crons/heartbeat.py` 改為批次共用單一已通過完整 ACL 與 `PRAGMA quick_check` 驗證的唯讀 Engine C 連線，不放寬 `storage/relational.py` 邊界。 |
+| **2 skill／prompt／本檔** | 本節更新 `DAILY_STEPS` 說明；`AGENTS.md`（Amendment A1）、`docs/ROADMAP.md`（Amendment A2）與 Phase 9A plan 同步對齊；`webapp/contracts.py::STATE_KINDS` 由 10 減為 8（退役 `watches` 與 `account_scorecard`，對應 API 路由回 404）。 |
+| **3 最窄 rule** | 不新增任何 `.codex/rules` 條目（維持 0 條）、不改 `.claude/settings*.json`、不新增外部主機；反而撤銷 `13_materialize` 的 `--scorecard` yfinance 網路面與 `11_standing_go` 寫入面。四個人工 gate 全部不變。 |
+| **4 permission contract test** | `tests/test_daily_task.py`（`EXPECTED_STEPS` 精確相等＋確認 `--scorecard`/`--watches`/`11_standing_go` 不在 `DAILY_STEPS`）；`tests/test_webapp_request_path.py`（8 個 state 路由＋2 個組合路由四重證明全過）；`tests/test_webapp_graph_walk_watches.py` 與 `tests/test_webapp_structure_table.py`（封閉字彙 8 個＋退役路由 404）。 |
+| **5 端到端 smoke** | 2026-12-06/07 實測：`engine_b.impact.undisposed` 由 92.5s 降至 1.49–1.56s（~60x，0 誤差、0 順序漂移）；**2026-12-07 05:30 實際 `StockBotv2-Daily` 完整排程實跑（連真 Neo4j 與外部網路，`daily_run_2026-12-07.json` `status=completed`）**：`13_materialize` 由基準 2,250s 降至 **962s**（-57%，完成 145/145 活躍頁，移除 88 檔無敘事空轉頁）、`18_heartbeat` 由 199s 降至 **30s**（-85%）、`15_invariants` 40.6s exit 0 全 PASS；`library/leads/event_watches.json` 核對 active=1,180（0 筆流失）；8 個 state kind 三方路由一致（剩餘 962s 中逐檔打 145 次 yfinance `close_series` 留待 Phase 9C 改讀本地 `daily_bars` 一併壓至 <180s）。 |
+
+#### Sandbox impact review 五步（2026-12-07：Phase 9A Step 9A.4 `todo_ledger` 精簡、`llm.step_models` 旋鈕與 `signal-triage`／`research-drain` 瘦身）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | **零新增能力、零新增外部主機、零放寬 gate**：① `engine_b/todo_ledger.py` 移除 8 格重複行政填空（32 → 24 格，`COVERAGE` 指向 `retired_admin`），`todo.going_concern` 收窄母體為「已持有 ∪ 已有故事頁」；② `config/daily_routine.json` 新增選填 `llm.step_models`（預設 `{}` 全部維持 `opus + xhigh` 不降級；`engine_b/routine_config.py` 採封閉步驟名與鍵名 fail closed，`crons/llm_step.py::resolve_step_model` 供 `daily_task.py` 與 `scripts/triage_catchup.py` 共用）；③ `skills/signal-triage/SKILL.md` 新增 `relay_no_new_fact` 硬濾規則擋純社群轉述舊聞；④ `skills/research-drain/SKILL.md` 瘦身並同步 `.agents/skills/`。 |
+| **2 skill／prompt／本檔** | `skills/signal-triage/SKILL.md`、`skills/research-drain/SKILL.md`（同步 `.agents/skills/`）、`config/daily_routine.json`、本節。 |
+| **3 最窄 rule** | 不新增任何 `.codex/rules` 條目、不改 `.claude/settings*.json`、不改任何工具權限或人工 gate。 |
+| **4 permission contract test** | `tests/test_phase9a_step9a4.py`（預設 5 步全 `opus+xhigh`、單步覆寫不波及他步、6 種非法 `step_models` 皆 fail closed、`DailyRun._llm_propose` 實際傳入 argv、`relay_no_new_fact` 可由 `triage_criteria()` 擷取、故事頁壞行 fail-closed 成未讀到）、`tests/test_todo_ledger.py`、`tests/test_todo_going_concern_cohort.py`、`tests/test_daily_task.py`、`tests/test_retired_mechanisms_stay_retired.py`。 |
+| **5 端到端 smoke** | Step 9A.4 全組離線測試與 `retired_mechanism_grep.py`（`0 / 0 / 0`）全綠；真資料跑 `profile_heartbeat.py` 驗證 24 格正常出數且心跳持續壓低。 |
 
 #### Sandbox impact review 五步（2026-12-06：新增無人值守入口 `crons/scheduled_drain.py run` 與 daily ⑳）
 
@@ -1322,12 +1342,12 @@ materialize 用**，不動 `discover_tracked_tickers`——那會連帶擴大 ED
 & '.venv\Scripts\python.exe' -m webapp materialize --structure-table         # 結構表（state artifact；照抄 structure_table，不排序、不設門檻，2026-09-23）
 & '.venv\Scripts\python.exe' -m webapp materialize --structure-table --as-of 2026-09-05   # as-of 視角的結構表；被排除的 assertion 計數帶在 artifact 內
 & '.venv\Scripts\python.exe' -m webapp materialize --beta                    # 資產配置（state artifact；daily_beta_snapshot --no-refresh --no-record-risk 照抄，2026-09-08）
-& '.venv\Scripts\python.exe' -m webapp materialize --graph-walk --watches    # 走圖九型＋在等什麼（唯讀照抄；2026-09-26 取代 --coverage）
+& '.venv\Scripts\python.exe' -m webapp materialize --graph-walk              # 走圖九型（唯讀照抄；2026-09-26 取代 --coverage；--watches 已於 2026-12-06 Phase 9A 退役，不動 event_watches.json）
 & '.venv\Scripts\python.exe' -m query.graph_walk                            # 走圖：九型問句各自「命中／母體」（零 LLM、不排序、不加總）；第 9 型逐對印兩端逐字與 registry note
 #   （重複節點與覆蓋缺口原本各有一支 CLI，2026-09-29 Phase 3 Step 3.1c 退役——跑它們會 exit 2 並指回走圖）
 & '.venv\Scripts\python.exe' -m webapp materialize --candidates              # 候選狀態板（2026-09-29 Phase 3 Step 3.6；不寫 authority：敘事 ledger、讀圖對圖、watch、Engine C、Sheet readonly、FX）
 & '.venv\Scripts\python.exe' -m webapp materialize --layer-notes             # 層說明閱讀頁（2026-10-07 個股頁 plan S4b；唯讀：ledger、watch、raw 檔頭與抽取檔、圖的邊）
-& '.venv\Scripts\python.exe' -m webapp materialize --tracked --registry-listed --structure-table --beta --graph-walk --watches --positions --structure-readings --scorecard --candidates --layer-notes   # Daily ⑬ 的完整一輪（crons/daily_task.py 是唯一權威）
+& '.venv\Scripts\python.exe' -m webapp materialize --tracked --active-pages --prune-inactive --structure-table --beta --graph-walk --positions --structure-readings --candidates --layer-notes   # Daily ⑬ 的完整一輪（crons/daily_task.py 是唯一權威）
 
 # 2) serve：純讀。**不重建任何東西**
 & '.venv\Scripts\python.exe' -m webapp serve                  # http://127.0.0.1:8790/

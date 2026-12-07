@@ -54,16 +54,13 @@ PREDICTIONS = {
 }
 
 
-def _client(tmp_path, *, vocab: bool = True, scorecard: bool = True, readings: bool = True) -> TestClient:
+def _client(tmp_path, *, vocab: bool = True, readings: bool = True) -> TestClient:
     lanes = {"live": {"n": 0, "rows": [], "empty_text": "還沒有列"},
              "paper": {"n": len(PAPER), "measured": 4, "rows": PAPER, "measurement_start": "2026-10-05"}}
     state = StateArtifactStore(tmp_path / "state")
     state.write(fake_positions_payload(lanes=lanes))
     if vocab:
         write_vocabularies(ArtifactStore(tmp_path))
-    if scorecard:
-        from test_account_scorecard import fake_scorecard_payload
-        state.write(fake_scorecard_payload(tmp_path / "scorecard"))
     if readings:
         from webapp.structure_readings import build_structure_readings_artifact
         state.write(build_structure_readings_artifact(rows=[], predictions=PREDICTIONS))
@@ -146,10 +143,9 @@ def test_the_outcome_script_only_emits_exits_the_vocabulary_names() -> None:
 # ---------------------------------------------------------------------------
 
 def test_missing_pieces_are_absences_and_missing_positions_is_503(tmp_path) -> None:
-    body = _client(tmp_path, scorecard=False, readings=False).get("/api/v1/report-card").json()
-    assert body["absences"]["account_scorecard"]["kind"] == "upstream_unavailable"
+    body = _client(tmp_path, readings=False).get("/api/v1/report-card").json()
     assert body["absences"]["structure_readings"]["kind"] == "upstream_unavailable"
-    assert body["claims"] and body["scorecard"] is None
+    assert body["claims"] and body["scorecard"] is None and "退役" in body["scorecard_retired"]
     empty = TestClient(create_app(tmp_path / "nothing"))
     assert empty.get("/api/v1/report-card").status_code == 503
 
@@ -173,9 +169,8 @@ def test_frontend_report_card_page() -> None:
     assert labels == ["公司", "每日", "圖", "成績單", "資產配置"], labels
     assert 'href="#/account-scorecard"' not in html and 'href="#/positions"' in html
     assert "target === 'account-scorecard'" in source and "renderReportCard('accounts')" in source
-    assert "function renderScorecard" not in source and "function renderPositions(" not in source
+    assert "function renderScorecard(" not in source and "function renderPositions(" not in source
+    assert "function scorecardAccounts(" not in source and "function excessTriple(" not in source
     assert "function renderReportCard(" in source and "function claimDots(" in source
-    triple = source.split("function excessTriple(", 1)[1].split("\nfunction ", 1)[0]
-    assert "benches.forEach" in triple                                         # 三個基準並排，不只印一個
-    assert "'theme_cohort'" in source.split("function scorecardAccounts(", 1)[1].split("\nfunction ", 1)[0]
+    assert "function renderScorecardRetired(" in source
     assert ".sort(" not in source

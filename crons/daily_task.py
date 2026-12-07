@@ -216,8 +216,7 @@ DAILY_STEPS: tuple[DailyStep, ...] = (
               ("-m", "engine_b.watch_poll", "apply", "--file", "{poll_result}", "--batch", "{poll_batch}",
                "--run-id", "{run_id}"),
               3, True, False, kind="apply", requires="10e_poll_propose"),
-    DailyStep("11_standing_go", "常規授權（封閉清單）",
-              ("-m", "engine_b.todo", "standing-go", "--run"), 5, True, False),
+    # ⚠ 2026-12-06（Phase 9A Step 9A.3）：退役每日空轉的 `11_standing_go`（常規清單為空；`engine_b.todo standing-go` CLI 保留供手動相容）。
     # ⑪b–⑪e 每日摘要（2026-10-07 使用者指示：「Lead 抓了哪些 TL;DR、Websearch 大事件 TL;DR」）：LLM 只寫兩段 TL;DR，
     # 每句都要指得回今天的 lead；⑪e 由程式驗證後寫 digest_<日期>.json（只寫 library/private/heartbeat，不取鎖）。
     # 待你決定、健康度、todo 不經 LLM，⑱ 心跳用程式組。LLM 失敗時沒有摘要檔，心跳照發並說「今天沒產生」。
@@ -234,13 +233,14 @@ DAILY_STEPS: tuple[DailyStep, ...] = (
               ("scripts/backfill_fiscal_year_results.py", "--write"), 10, True, True),
     # `--layer-notes`（2026-10-07 個股頁 plan S4b）：層說明閱讀頁，**只讀** ledger——寫層說明只在互動 session
     # （`tests/test_codex_daily_permissions.py::test_layer_note_ledger_is_written_only_interactively`）。
-    # 時限 25 → 45（2026-10-28）：個股頁約 7 秒一檔，名冊 157 → 186 檔後這步 10-24～10-27 已跑到 1,248–1,396 秒，
-    # 10-28 超過 1,500 秒逾時——排在個股頁後面的候選板、層說明沒更新，短版等回落印的是前一個交易日的收盤。
+    # 2026-12-06（Phase 9A Step 9A.3 止血＋退役）：
+    # - 退役 `--watches`（2.33 MB APP 孤兒快取；不動 `event_watches.json`）與 `--scorecard`（每日抓 200 檔價、由 9D 接手）。
+    # - `--registry-listed` 改為 `--active-pages --prune-inactive`（只物化有現行敘事／已持有／有故事頁／追蹤中的活躍頁，跳過無敘事 113 檔）。
     DailyStep("13_materialize", "APP materialize",
-              ("-m", "webapp", "materialize", "--tracked", "--registry-listed", "--structure-table",
-               "--beta", "--graph-walk", "--watches", "--positions", "--structure-readings", "--scorecard",
+              ("-m", "webapp", "materialize", "--tracked", "--active-pages", "--prune-inactive",
+               "--structure-table", "--beta", "--graph-walk", "--positions", "--structure-readings",
                "--candidates", "--layer-notes"),
-              45, True, True),
+              30, True, True),
     DailyStep("14_health_audit", "健康審查",
               ("query/health_audit.py", "--local", "--json"),
               5, False, False, kind="capture", capture="health_{date}.json"),
@@ -846,9 +846,12 @@ class DailyRun:
                              if (p / name).is_file()]
         if instruction_files:
             return fail("failed", f"llm.cwd 或上層目錄有指令檔 {instruction_files[:3]}——`agents-md@builtin` 會載入它們（R2-a NB-11）")
-        argv = spec.get("argv", llm_step.llm_argv)(self.llm["claude_path_resolved"], str(self.llm["claude_model"]),
+        model, effort = llm_step.resolve_step_model(self.llm, str(step.llm_task))
+        row["configured_model"] = model
+        row["configured_effort"] = effort
+        argv = spec.get("argv", llm_step.llm_argv)(self.llm["claude_path_resolved"], model,
                                                     llm_step.schema_text(spec["schema"]),
-                                                    effort=str(self.llm["claude_effort"]))
+                                                    effort=effort)
         env = llm_step.llm_env(self.parent_env)
         runner = self.llm_runner or llm_step.run_claude
         per_call = call_timeout_minutes(step, self.llm, self.radar)

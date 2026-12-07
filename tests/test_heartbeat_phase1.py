@@ -21,12 +21,10 @@ TODAY = NOW.astimezone().date()
 def test_snapshot_vocabularies_equal_their_ssot() -> None:
     from engine_b.event_watch import EXPIRY_RESOLUTION_KINDS
     from engine_b.leads import ALL_STATUSES
-    from engine_b.signal_source_registry import TIERS
     from thesis.pending_lifecycle import ALLOWED_TRANSITIONS
 
     assert set(hb.LEAD_STATUSES) == set(ALL_STATUSES)
     assert set(hb.THESIS_STATUSES) == set(ALLOWED_TRANSITIONS)
-    assert tuple(hb.SCORECARD_TIERS) == tuple(TIERS)
     assert set(hb.EXPIRY_KIND_LABELS) == set(EXPIRY_RESOLUTION_KINDS), "到期處置的每一格都要有標籤（L16）"
 
 
@@ -95,7 +93,8 @@ def test_collect_snapshot_never_raises_and_unread_is_none(tmp_path: Path) -> Non
                                  thesis_path=tmp_path / "nope.json", run_record_path=tmp_path / "nope.json",
                                  capture_dir=tmp_path)
     assert set(values) == set(hb.SNAPSHOT_KEYS)
-    assert values["lead.parked"] is None and values["health.red"] is None and values["tier.trusted"] is None
+    assert values["lead.parked"] is None and values["health.red"] is None
+    assert "tier.trusted" not in hb.SNAPSHOT_KEYS
 
 
 # ---------------------------------------------------------------------------
@@ -334,15 +333,16 @@ def test_watch_line_prints_stalled_and_trace_needing_attention(monkeypatch) -> N
     assert "停滯" not in short and "追源需處置" not in short                 # 短版 0 不印
 
 
-def test_trace_needs_attention_is_the_one_rule_the_app_artifact_and_heartbeat_share() -> None:
+def test_trace_needs_attention_is_the_one_rule_heartbeat_uses() -> None:
+    """2026-12-06 Phase 9A Step 9A.3：`watches` APP 孤兒快取退役，heartbeat 直接消費 `engine_b.leads.trace_needs_attention`。"""
     from engine_b.leads import TRACE_NEEDS_ATTENTION_STATES, trace_needs_attention
 
     assert TRACE_NEEDS_ATTENTION_STATES == {"stalled", "expired", "unwatched"}
     rows = [{"lead_id": s, "wake_state": s} for s in ("stalled", "expired", "unwatched", "watching", "pq2_manual")]
     assert [r["lead_id"] for r in trace_needs_attention(rows)] == ["stalled", "expired", "unwatched"]
     assert trace_needs_attention(None) == []
-    source = (Path(__file__).resolve().parents[1] / "webapp" / "materialize.py").read_text(encoding="utf-8")
-    assert "trace_needs_attention(backlog)" in source                       # artifact 不另抄一份狀態集合
+    source = (Path(__file__).resolve().parents[1] / "crons" / "heartbeat.py").read_text(encoding="utf-8")
+    assert "trace_needs_attention(" in source                               # 心跳不另抄一份狀態集合
 
 
 def test_expiry_line_parts_add_up_to_the_cumulative_total() -> None:

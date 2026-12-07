@@ -157,8 +157,8 @@ BRIEF_FRAME_V2: Mapping[str, Mapping[str, str]] = {
     },
     "priced_in": {
         "question": "已定價嗎？（自己跟自己的三年歷史比；主題等權組只當脈絡）",
-        "look_at": "三題稽核區：{own_history_pctile}（{own_history_basis}）、{cohort_median}；相對組漲幅只在稽核區看、不上首屏",
-        "do_not": "⚠ **必須含 {own_history_pctile}**；組中位數有值時必須一併引用 {cohort_median}。⚠ 不設門檻：幾分算已定價是你的判斷，"
+        "look_at": "三條線賠率卡（安全墊／現價反推已結帳未來／做滿天花板）與遠期共識倍數；舊三題稽核區 {own_history_pctile}（{own_history_basis}）、{cohort_median} 僅作選填參考",
+        "do_not": "⚠ 2026-12-06 Phase 9A 起不再強制含 {own_history_pctile}（避免 19 檔海外檔量不到與後照鏡失真）。⚠ 仍不寫單點目標價、不設分數門檻，"
                   "寫出理由，不寫目標價、不寫同業折價、不寫報酬（相對組漲幅也是報酬，只在稽核區）。"
                   "⚠ **不得在 placeholder 旁寫依賴數字大小的位置結論**（高檔、偏貴、便宜、中間、頂部……）：數字每天重填、這句不會——"
                   "2026-10-20 實測 6 份已定價格的形容詞和今天的百分位打架（FN「中段偏上」今天第 34）。判斷當時的百分位寫入端會自動記下"
@@ -839,9 +839,8 @@ class InvestorBrief:
         if problems:
             raise ContractViolation("；".join(problems))
         slots = {s.key: s for s in self.slots}
-        priced = slots.get("priced_in")
-        if priced is not None and "{own_history_pctile}" not in priced.text:
-            raise ContractViolation("priced_in 那一格必須含 {own_history_pctile}——已定價嗎的主參照是自己的歷史")
+        # 2026-12-06 Phase 9A Step 9A.1：不再強制 priced_in 必含 {own_history_pctile}（舊三年 P/S 百分位對海外檔常缺且失真）；
+        # PLACEHOLDERS_V2 保留該鍵以維持既有 append-only 紀錄 100% 可解析（L10）。
         position = slots.get("position")
         if self.answers.in_numbers in ("yes", "no") and position is not None \
                 and "{in_numbers_latest}" not in position.text and "{in_numbers_mix_latest}" not in position.text:

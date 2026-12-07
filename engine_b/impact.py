@@ -50,15 +50,86 @@ class Context:
     lifecycle: Mapping[str, Any] | None = None
     brief_ids: dict[str, list[str]] = field(default_factory=dict)
     node_forms: dict[str, frozenset[str]] = field(default_factory=dict)
+    node_patterns: dict[str, tuple[re.Pattern[str], ...]] = field(default_factory=dict)
+    company_matchers: dict[str, tuple[tuple[str, bool, bool, re.Pattern[str]], ...]] = field(default_factory=dict)
+    slot_mentions: dict[tuple[int, str], frozenset[str]] = field(default_factory=dict)
+    watch_by_entity: dict[str, list[tuple[int, Mapping[str, Any]]]] = field(default_factory=dict)
     reading_entities: dict[str, dict[str, set[str]]] = field(default_factory=dict)
     watch_owner: dict[str, list[str]] = field(default_factory=dict)
-    hubs: frozenset[str] = frozenset()
+    hubs: frozenset[str] = field(default_factory=frozenset)
 
     def __post_init__(self) -> None:
         self.node_forms = _node_forms(self.node_names)
+        self.node_patterns = {nid: tuple(_form_pattern(f) for f in forms) for nid, forms in self.node_forms.items()}
+        self.company_matchers = _build_company_matchers(self.companies, self.shared)
+        self.watch_by_entity = _build_watch_by_entity(self.watches)
+        self.slot_mentions = _build_slot_mentions(self.briefs, self.company_matchers)
         self.reading_entities = {node: _reading_entities(r) for node, r in self.readings.items()}
         self.watch_owner = _watch_owner(self)
         self.hubs = _hubs(self)
+
+
+def _build_company_matchers(
+    companies: Mapping[str, Any], shared: frozenset[str],
+) -> dict[str, tuple[tuple[str, bool, bool, re.Pattern[str]], ...]]:
+    """依公司快取 `query.bottleneck.usable_name_forms` 與 `_form_pattern`（Phase 9A Step 9A.3，failure log #155）。
+
+    規則仍唯一屬於 `query.bottleneck`（L16）：每筆為 `(needle, is_cjk, ignore_case, compiled_pattern)`，
+    先用 C 層子字串 `needle in text`（多詞不分大小寫用 `needle in text_lower`）短路 99% 未命中組合，
+    僅在子字串出現時才跑完全等價的 `compiled_pattern.search(text)`（CJK 形式 `re.escape(form)` 與子字串完全等價）。"""
+    from query.bottleneck import _CJK as _Q_CJK, _form_pattern as _q_form_pattern, usable_name_forms
+
+    out: dict[str, tuple[tuple[str, bool, bool, re.Pattern[str]], ...]] = {}
+    for cid, company in companies.items():
+        items: list[tuple[str, bool, bool, re.Pattern[str]]] = []
+        for form in usable_name_forms(company, shared):
+            is_cjk = bool(_Q_CJK.search(form))
+            ignore_case = (not is_cjk) and len(form.split()) > 1
+            needle = form.lower() if ignore_case else form
+            items.append((needle, is_cjk, ignore_case, _q_form_pattern(form)))
+        out[cid] = tuple(items)
+    return out
+
+
+def _matches_company(text: str, text_lower: str, matchers: Sequence[tuple[str, bool, bool, re.Pattern[str]]]) -> bool:
+    for needle, is_cjk, ignore_case, pat in matchers:
+        if is_cjk:
+            if needle in text:
+                return True
+        elif ignore_case:
+            if needle in text_lower and pat.search(text):
+                return True
+        else:
+            if needle in text and pat.search(text):
+                return True
+    return False
+
+
+def _build_watch_by_entity(watches: Sequence[Mapping[str, Any]]) -> dict[str, list[tuple[int, Mapping[str, Any]]]]:
+    out: dict[str, list[tuple[int, Mapping[str, Any]]]] = defaultdict(list)
+    for idx, w in enumerate(watches):
+        for ent in set(w.get("entities") or ()):
+            out[str(ent)].append((idx, w))
+    return out
+
+
+def _build_slot_mentions(
+    briefs: Sequence[Any],
+    company_matchers: Mapping[str, Sequence[tuple[str, bool, bool, re.Pattern[str]]]],
+) -> dict[tuple[int, str], frozenset[str]]:
+    out: dict[tuple[int, str], frozenset[str]] = {}
+    for brief in briefs:
+        bid = id(brief)
+        for slot in brief.slots or ():
+            text = str(slot.text or "")
+            if not text:
+                out[(bid, slot.key)] = frozenset()
+                continue
+            text_lower = text.lower()
+            hits = {cid for cid, matchers in company_matchers.items()
+                    if cid != brief.company_id and matchers and _matches_company(text, text_lower, matchers)}
+            out[(bid, slot.key)] = frozenset(hits)
+    return out
 
 
 def _node_forms(node_names: Mapping[str, str]) -> dict[str, frozenset[str]]:
@@ -120,13 +191,19 @@ def lead_text(lead: Mapping[str, Any]) -> str:
 
 def lead_entities(lead: Mapping[str, Any], ctx: Context) -> tuple[list[str], list[str]]:
     """(given, scanned)：結構化欄位給的；名冊名字在原文裡掃到、且不在 given 的。兩欄不混（L12）。"""
-    from query.bottleneck import quote_names_company
-
     given = [str(c) for c in (lead.get("entities") or {}).get("company_ids") or ()]
-    given += [str(c) for c in (lead.get("refs") or {}).get("radar_company_ids") or () if str(c) not in given]
+    given_set = set(given)
+    for c in (lead.get("refs") or {}).get("radar_company_ids") or ():
+        sc = str(c)
+        if sc not in given_set:
+            given.append(sc)
+            given_set.add(sc)
     text = lead_text(lead)
-    scanned = [cid for cid, company in ctx.companies.items()
-               if cid not in given and quote_names_company(text, company, shared=ctx.shared)]
+    if not text:
+        return given, []
+    text_lower = text.lower()
+    scanned = [cid for cid, matchers in ctx.company_matchers.items()
+               if cid not in given_set and matchers and _matches_company(text, text_lower, matchers)]
     return given, scanned
 
 
@@ -141,9 +218,8 @@ def _form_pattern(form: str) -> re.Pattern[str]:
 
 def node_mentions(text: str, ctx: Context) -> list[str]:
     hits = []
-    for nid, forms in ctx.node_forms.items():
-        for form in forms:
-            pattern = _form_pattern(form)
+    for nid, patterns in ctx.node_patterns.items():
+        for pattern in patterns:
             if pattern.search(text):
                 hits.append(nid)
                 break
@@ -152,8 +228,6 @@ def node_mentions(text: str, ctx: Context) -> list[str]:
 
 def _touch(entities: set[str], nodes_named: Sequence[str], ctx: Context):
     """(narratives, watches, readings)。narratives：ticker → 連結清單；readings：node → 理由；watches：watch dict 清單。"""
-    from query.bottleneck import quote_names_company
-
     readings: dict[str, list[str]] = {}
     for node, ent_map in ctx.reading_entities.items():
         why = sorted({f"{c}@{a}" for c in entities & set(ent_map) for a in ent_map[c]})
@@ -170,8 +244,8 @@ def _touch(entities: set[str], nodes_named: Sequence[str], ctx: Context):
         if rides:
             links.append("rides:" + ",".join(rides))
         for slot in brief.slots or ():
-            named = [c for c in sorted(entities) if c != brief.company_id and c in ctx.companies
-                     and quote_names_company(slot.text, ctx.companies[c], shared=ctx.shared)]
+            slot_hits = ctx.slot_mentions.get((id(brief), slot.key), frozenset())
+            named = sorted(entities & slot_hits)
             if named:
                 links.append(f"slot:{slot.key}<{','.join(named)}>")
         if links:
@@ -179,7 +253,11 @@ def _touch(entities: set[str], nodes_named: Sequence[str], ctx: Context):
     # 排列（不是排名）：公司本身 → 騎的讀圖碰到 → 只有某一格具名；同級照 ticker
     rank = {t: (0 if "own" in v else 1 if any(x.startswith("rides:") for x in v) else 2) for t, v in narratives.items()}
     narratives = dict(sorted(narratives.items(), key=lambda kv: (rank[kv[0]], kv[0])))
-    watches = [w for w in ctx.watches if entities & set(w.get("entities") or ())]
+    hits_by_idx: dict[int, Mapping[str, Any]] = {}
+    for ent in entities:
+        for idx, w in ctx.watch_by_entity.get(ent, ()):
+            hits_by_idx.setdefault(idx, w)
+    watches = [hits_by_idx[idx] for idx in sorted(hits_by_idx)]
     return narratives, watches, readings
 
 
@@ -288,14 +366,22 @@ def _undisposed(store: Mapping[str, Mapping[str, Any]], ctx: Context | None = No
         reason = " ".join([str((lead.get("refs") or {}).get("parked_reason") or "")]
                           + [str(h.get("parked_reason") or "") for h in lead.get("trace_history") or ()])
         parked = _instant(_parked_at(lead))
-        for watch in impact({**lead, "lead_id": lead_id}, ctx)["watches"]:
-            wid = str(watch["watch_id"])
+        # Phase 9A Step 9A.3：_undisposed 只需 specific 實體命中的在盯 watch（依原 watches 序保持確定性順序）
+        given, scanned = lead_entities({**lead, "lead_id": lead_id}, ctx)
+        specific = (set(given) | set(scanned)) - ctx.hubs
+        hits_by_idx: dict[int, Mapping[str, Any]] = {}
+        for ent in specific:
+            for idx, watch in ctx.watch_by_entity.get(ent, ()):
+                hits_by_idx.setdefault(idx, watch)
+        for idx in sorted(hits_by_idx):
+            watch = hits_by_idx[idx]
+            wid = str(watch.get("watch_id"))
             born = created.get(wid)
-            if parked and born and born > parked:                                    # 缺時戳的照算（不靜默放過）
+            if parked and born and born > parked:                                # 缺時戳的照算（不靜默放過）
                 continue
             short = _WATCH_SHORT.match(wid)
             forms = {wid} | ({short.group(1)} if short else set())
-            if any(re.search(re.escape(f) + r"(?!\d)", reason) for f in forms):     # ew_12 不算寫到 ew_1
+            if any(re.search(re.escape(f) + r"(?!\d)", reason) for f in forms):  # ew_12 不算寫到 ew_1
                 continue
             out.append({"lead_id": str(lead_id), "watch_id": wid})
     return out

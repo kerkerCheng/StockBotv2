@@ -512,9 +512,13 @@ def _candidate_panel(candidate: Mapping[str, Any] | None) -> AnalystPanel:
                         source_absence_kinds={"candidates": state.absence_kind}, lines=tuple(lines), notes=notes,
                         context={"available": row is not None, "today": candidate.get("today"),
                                  "sheet": dict(candidate.get("sheet") or {}),
-                                 # 沒有敘事時的邊緣判定（產生端宣告；首頁分「不寫（非邊緣）」與「還沒寫」兩組用）
+                                 # 沒有敘事時的邊緣判定與大買家錨點旗標（產生端宣告；首頁分「不寫」與「還沒寫」兩組用）
                                  "edge_state": (candidate.get("row_absence") or {}).get("edge_state") if row is None
                                  else None,
+                                 "hard_gate_enabled": (candidate.get("row_absence") or {}).get("hard_gate_enabled")
+                                 if row is None else None,
+                                 "is_mega_anchor": (candidate.get("row_absence") or {}).get("is_mega_anchor")
+                                 if row is None else None,
                                  # 買得到嗎（2026-11-19）：邊緣但買不到＝規定不寫，首頁另一組「不寫敘事（買不到）」；None＝不知道
                                  "buyable": (candidate.get("row_absence") or {}).get("buyable") if row is None
                                  else None},

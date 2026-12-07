@@ -299,15 +299,15 @@ SHORT_CHECK_DAYS = 90
 
 def population_for(*, held: bool | None, has_thesis: bool | None, candidate_state: str | None,
                    edge_state: str | None, has_seat: bool | None, edge_pending: bool | None = None,
-                   buyable: bool | None = None) -> tuple[str, str]:
+                   buyable: bool | None = None, hard_gate_enabled: bool = True,
+                   is_mega_anchor: bool = False) -> tuple[str, str]:
     """→ (母體, 理由代碼)。**每一檔各自判的是非題，不跨檔比較**（G2）。純函式。
 
     讀不到（None）的那一格一律往「留在母體」那一邊倒：邊緣判定讀不到 → in；座位讀不到 → in——
-    不因為讀不到就退出（INV-3）。非邊緣只看邊緣判定（市值 AND 覆蓋，`config/alpha_screen.json`）。
-    `edge_pending`（2026-11-01 遲滯）：今天才翻成非邊緣、候選板還沒列撤回建議 → 留在母體（`not_edge_pending`）——
-    母體與候選板不得一邊撤、一邊留。
-    `buyable`（2026-11-19）：只有明確 False（例外寫買不到、還沒過重查日）才退出；None（不知道）留在母體。
-    已持有、有 thesis、現行候選照舊在母體——已經寫了的敘事不因為這一格消失；非邊緣照舊是非倍率（理由更根本）。
+    不因為讀不到就退出（INV-3）。
+    2026-12-06 Phase 9A Step 9A.2：`hard_gate_enabled=False` 時拆除 100 億市值／12 家分析師排除門檻，
+    不再因 `edge_state == "not_edge"` 踢出母體；僅 `is_mega_anchor=True`（需求錨大買家與超大型 Beta 核心權值）
+    退出 Alpha 做深母體（`non_multiple` / `mega_anchor`）。
     """
     if held:
         return "in", "held"
@@ -315,13 +315,15 @@ def population_for(*, held: bool | None, has_thesis: bool | None, candidate_stat
         return "in", "thesis"
     if candidate_state in _CANDIDATE_STATES_IN:
         return "in", "candidate"
-    if edge_state == "not_edge":
+    if is_mega_anchor:
+        return "non_multiple", "mega_anchor"
+    if hard_gate_enabled and edge_state == "not_edge":
         if edge_pending:
             return "in", "not_edge_pending"
         return "non_multiple", "not_edge"
     if buyable is False:
         return "not_buyable", "not_buyable"
-    if edge_state in ("edge", "unmeasurable"):
+    if edge_state in ("edge", "unmeasurable") or (not hard_gate_enabled and edge_state == "not_edge"):
         if has_seat is False:
             return "edge_no_seat", "no_supply_seat"
         return "in", ("seat" if has_seat else "seat_unknown")

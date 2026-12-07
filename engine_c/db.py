@@ -27,6 +27,24 @@ _ROOT = Path(__file__).resolve().parent.parent
 
 _PG_ENVS = ("POSTGRES_DSN", "POSTGRES_HOST")
 
+#: 同一 process 內已通過 `PRAGMA quick_check` 的 SQLite 檔指紋快取（Phase 9A Step 9A.3 效能止血）：
+#: key = 解析後的檔案路徑；value = (主檔 size, 主檔 mtime_ns, wal size, wal mtime_ns)。
+#: 任何寫入、大小或時間戳變動、換檔、或新 process 都會使指紋失效並立刻重跑完整 `PRAGMA quick_check`，
+#: 不降低任何完整性保證，但消除 daily `13_materialize`（~500 次）與 `18_heartbeat`（~7 次）對同一顆未變動 DB
+#: 重複執行 4 秒全表掃描的開銷。
+_VERIFIED_SQLITE_FINGERPRINTS: dict[Path, tuple[int, int, int, int]] = {}
+
+
+def _sqlite_file_fingerprint(path: Path) -> tuple[int, int, int, int]:
+    st = path.stat()
+    wal = Path(f"{path}-wal")
+    try:
+        wst = wal.stat()
+        wal_sig = (wst.st_size, wst.st_mtime_ns)
+    except OSError:
+        wal_sig = (0, 0)
+    return (st.st_size, st.st_mtime_ns, wal_sig[0], wal_sig[1])
+
 
 def _use_postgres() -> bool:
     return any(os.environ.get(k) for k in _PG_ENVS)
@@ -65,14 +83,19 @@ def sqlite_path(
         )
         if not destination.is_file():
             raise RuntimeError("Engine C runtime pointer target is missing")
-        check_conn = sqlite3.connect(
-            f"file:{destination.as_posix()}?mode=ro", uri=True
-        )
-        try:
-            if check_conn.execute("PRAGMA quick_check").fetchone() != ("ok",):
-                raise RuntimeError("Engine C runtime pointer target is corrupt")
-        finally:
-            check_conn.close()
+        resolved_dest = destination.resolve()
+        fingerprint = _sqlite_file_fingerprint(resolved_dest)
+        if _VERIFIED_SQLITE_FINGERPRINTS.get(resolved_dest) != fingerprint:
+            _VERIFIED_SQLITE_FINGERPRINTS.pop(resolved_dest, None)
+            check_conn = sqlite3.connect(
+                f"file:{destination.as_posix()}?mode=ro", uri=True
+            )
+            try:
+                if check_conn.execute("PRAGMA quick_check").fetchone() != ("ok",):
+                    raise RuntimeError("Engine C runtime pointer target is corrupt")
+            finally:
+                check_conn.close()
+            _VERIFIED_SQLITE_FINGERPRINTS[resolved_dest] = fingerprint
         return destination
     legacy = repo / "engine_c" / "stockbot.db"
     if legacy.is_file():

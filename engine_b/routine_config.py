@@ -114,6 +114,9 @@ LLM_EXECUTORS = ("none", "claude")
 #: `llm.claude_effort` 的封閉字彙（`claude --effort` 收的值）。**必填、沒有預設**：不帶 `--effort` 就是 CLI 的預設，
 #: 而 CLI 升版會悄悄改掉它——2026-10-28 實測 2.1.281→2.1.311 由 high 變 medium，雷達一輪由 4–9 則掉到 1 則。
 CLAUDE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
+#: `llm.step_models` 可按步覆寫模型的封閉步驟名（Phase 9A Step 9A.4：預設空 dict 全部繼承頂層 `opus + xhigh`）。
+LLM_STEP_TASKS = ("triage", "prescreen", "poll", "digest", "radar")
+_STEP_MODEL_KEYS = frozenset({"claude_model", "claude_effort"})
 #: T2 輪詢（daily ⑩e）的每次呼叫 timeout 與每次幾條等待；config 沒寫時用這兩個值。
 #: 每次 1 條是刻意的（R2 條件 1）：⑩g 只認負責這條的那一次呼叫搜過的東西，一次多條就驗不出同一次呼叫裡的照抄。
 POLL_LLM_DEFAULTS: dict[str, Any] = {"poll_timeout_minutes": 3, "poll_chunk_size": 1,
@@ -174,7 +177,34 @@ def load_llm(path: Path = DEFAULT_CONFIG, *, repo_root: Path = ROOT) -> dict[str
         claude = Path(os.path.expandvars(raw_claude))
     else:
         raise ValueError("llm.claude_path 必須是 null 或非空字串")
+    raw_step_models = llm.get("step_models")
+    normalized_step_models: dict[str, dict[str, str]] = {}
+    if raw_step_models is not None:
+        if not isinstance(raw_step_models, dict):
+            raise ValueError("llm.step_models 必須是 object")
+        for task, override in raw_step_models.items():
+            if task not in LLM_STEP_TASKS:
+                raise ValueError(f"llm.step_models 包含未知步驟：{task!r}（只允許 {LLM_STEP_TASKS}）")
+            if not isinstance(override, dict):
+                raise ValueError(f"llm.step_models.{task} 必須是 object")
+            extra_keys = set(override) - _STEP_MODEL_KEYS
+            if extra_keys:
+                raise ValueError(f"llm.step_models.{task} 包含不認識的鍵：{sorted(extra_keys)}")
+            entry: dict[str, str] = {}
+            if "claude_model" in override and override["claude_model"] is not None:
+                step_model = override["claude_model"]
+                if not isinstance(step_model, str) or not step_model.strip():
+                    raise ValueError(f"llm.step_models.{task}.claude_model 不可為空")
+                entry["claude_model"] = step_model.strip()
+            if "claude_effort" in override and override["claude_effort"] is not None:
+                step_effort = override["claude_effort"]
+                if step_effort not in CLAUDE_EFFORTS:
+                    raise ValueError(f"llm.step_models.{task}.claude_effort 必須是 {CLAUDE_EFFORTS} 之一：{step_effort!r}")
+                entry["claude_effort"] = step_effort
+            if entry:
+                normalized_step_models[task] = entry
     resolved = dict(llm)
+    resolved["step_models"] = normalized_step_models
     resolved["cwd_path"] = cwd
     resolved["claude_path_resolved"] = claude
     return resolved

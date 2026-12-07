@@ -71,16 +71,16 @@ STATE_SCHEMA_VERSIONS: dict[str, str] = {
     "beta": "stockbot-app/beta/1",
     # /2（2026-10-01 Phase 4 Step 4.4c）：多一段 `layer_stats`（層計數器 ①②③）。
     "graph_walk": "stockbot-app/graph_walk/2",
-    "watches": "stockbot-app/watches/1",
+    # ⚠ 2026-12-06（Phase 9A Step 9A.3）：`watches`（2.33 MB APP 孤兒快取；前端已於 10-28 併進首頁不再消費）退役。
+    # 真實等待帳本 `library/leads/event_watches.json` 100% 保留不動，只停掉未消費的 derived cache。
     # /2（2026-10-02 Phase 5 Step 5.2）：多 `lanes`（live／paper／history）、`theme_cohort`、`price_budget`；`rows` 仍是 history。
     # /3（2026-10-06 多主題等權組 S1）：`theme_cohort` 改成 `{mode, cohorts: [...], absence}`；每一列只跟自己所屬的組比，
     # 非組員列帶 `theme_cohort_absence`，lane 摘要的 `theme_cohort_excess.absent` 依缺席種類逐檔列名。
     "positions": "stockbot-app/positions/3",
     # /2（2026-10-02 Phase 5 Step 5.4）：多 `predictions`（圖預測對錯表）。
     "structure_readings": "stockbot-app/structure_readings/2",
-    # /2（2026-10-02 Phase 5 Step 5.5）：多 `theme_cohort` 段與 `excess_{h}d_vs_theme_cohort` 格（第三個基準）。
-    # /3（2026-10-06 多主題等權組 S1）：`theme_cohort` 改成 `{mode, cohorts: [...], absence}`；每則點名只跟自己所屬的組比。
-    "account_scorecard": "stockbot-app/account_scorecard/3",
+    # ⚠ 2026-12-06（Phase 9A Step 9A.3）：舊 `account_scorecard`（每日抓 200 檔價、濾掉 95% 技術貼文、bonus 零接線）退役；
+    # 由 Phase 9D 主張對帳本（Claim Track Record）接手。
     # /2（2026-10-30 等回落的價格叫醒＋缺 X 三分法）：列多 `pulled_back`／`missing_kind`／`document_requests`，counts 多
     # `priced_wait_pulled_back`、`priced_wait_unknown`、`missing_asked`、`missing_fetchable_unasked`、`missing_unclassified`，
     # 板多 `document_requests_check`，清單多 `kind=pulled_back`。

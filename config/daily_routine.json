@@ -53,6 +53,8 @@
     "claude_path": null,
     "claude_model": "opus",
     "claude_effort": "xhigh",
+    "_doc_step_models": "Phase 9A Step 9A.4：選填按步覆寫模型（鍵限 triage/prescreen/poll/digest/radar，值可填 claude_model/claude_effort）。預設 {} 全部繼承頂層 opus+xhigh，不降級；日後週額度吃緊時只需改這裡一行即可單獨降級某步，零改程式。",
+    "step_models": {},
     "cwd": null,
     "triage_timeout_minutes": 12,
     "triage_chunk_size": 30,

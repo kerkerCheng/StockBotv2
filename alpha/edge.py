@@ -103,6 +103,14 @@ def replay_retraction_suggestions(states: Sequence[tuple[date, str]], *, confirm
             "confirm_runs": int(confirm_runs)}
 
 
+def is_mega_anchor(company_id: str | None, thresholds: Mapping[str, Any] | None) -> bool:
+    """紅隊煞車 B2（2026-12-06 Phase 9A Step 9A.2）：需求錨大買家或超大型 Beta 核心權值不進 Alpha 做深佇列。"""
+    if not company_id or not thresholds:
+        return False
+    excluded = thresholds.get("excluded_mega_anchors") or ()
+    return str(company_id) in {str(x) for x in excluded}
+
+
 def edge_state(*, market_cap_usd: float | None, analyst_count: int | None,
                thresholds: Mapping[str, Any], market_cap_absence: str | None = None) -> dict[str, Any]:
     """→ `{state, reasons[], market_cap_usd, analyst_count, thresholds, missing[]}`。
@@ -136,9 +144,10 @@ def edge_state(*, market_cap_usd: float | None, analyst_count: int | None,
             # 在門檻上（2026-11-01）：哪幾個輸入落在上限 ±1 家／±10% 的帶內——只計數、不改判定
             "on_threshold": on_threshold(market_cap_usd=market_cap_usd, analyst_count=analyst_count,
                                          thresholds={"market_cap_max_usd": cap_max, "analyst_count_max": cov_max}),
+            "hard_gate_enabled": bool(thresholds.get("hard_gate_enabled", True)),
             "thresholds": {"market_cap_max_usd": cap_max, "analyst_count_max": cov_max}}
 
 
 __all__ = ["EDGE_LABELS", "EDGE_REASONS", "EDGE_STATES", "NOT_EDGE_CONFIRM_RUNS", "ON_THRESHOLD_KEYS",
-           "THRESHOLD_BAND_ANALYSTS", "THRESHOLD_BAND_CAP_RATIO", "band_label", "edge_state", "not_edge_confirmed",
-           "on_threshold", "replay_retraction_suggestions"]
+           "THRESHOLD_BAND_ANALYSTS", "THRESHOLD_BAND_CAP_RATIO", "band_label", "edge_state", "is_mega_anchor",
+           "not_edge_confirmed", "on_threshold", "replay_retraction_suggestions"]

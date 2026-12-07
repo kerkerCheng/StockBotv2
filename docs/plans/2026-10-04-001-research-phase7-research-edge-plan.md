@@ -1,7 +1,9 @@
 ---
 date: 2026-10-04
 topic: phase7-research-edge
-status: active
+status: completed
+completed_at: 2026-12-06
+closeout: docs/reports/2026-12-06-phase7-period1-closeout.md
 derived_from: docs/brainstorms/2026-10-04-phase7-research-edge-proposal.md（能力盤點、failure analysis、十個假說、回放與前瞻設計、驗證集、§13 決策流程）、docs/ROADMAP.md（Phase 7 列；本 plan §0.4 amendment A1 新增）、docs/brainstorms/2026-09-22-graph-first-direction-decision.md（G1–G12、§6、§10）、docs/reports/2026-10-03-phase6-closeout.md §5、AGENTS.md（L7、L11、L12、L14、L16、L17、L18、L19；INV-2、INV-3、INV-5、INV-6）
 ---
 

@@ -84,24 +84,32 @@ def _board(**over) -> dict:
     return board
 
 
-def _rows(candidates, cohorts=None, *, todo_items=(), **over) -> dict:
+def _rows(candidates, *, todo_items=(), story_pages=("co:aaa", "co:ddd"), **over) -> dict:
     loaders = {"classification_gaps": lambda: [], "undisposed": lambda: [], "parked_without_expiry": lambda: [],
-               "stale_lead_entities": lambda: 0, "story_gaps": lambda: [], "pending_admission": lambda: {},
-               "pending_cohort": lambda: {}, "fact_check_gaps": lambda: [], "fact_anchor_gaps": lambda: [],
-               "story_page_gaps": lambda: [], "admission_audit_ledger": lambda: ([], []),
-               "pending_going_concern": lambda: {}, "theme_cohorts": cohorts or (lambda: ([], [])), **over}
+               "stale_lead_entities": lambda: 0, "story_page_gaps": lambda: [],
+               "story_page_companies": lambda: set(story_pages), "current_stories": lambda: {},
+               "admission_audit_ledger": lambda: ([], []),
+               "pending_going_concern": lambda: {}, **over}
     params = dict(today=TODAY, leads_store={"leads": {}}, watches=[], todo_items=list(todo_items), hypotheses=[],
                   briefs=[], reading_needs_reread=0, layer_note_reread=0, candidates=candidates, thesis_due=[],
                   loaders=loaders)
     return {r.key: r for r in tl.collect(**params)}
 
 
-def test_going_concern_cell_counts_only_open_and_held_and_prints_the_rest() -> None:
+def test_going_concern_cell_counts_only_held_and_story_pages_and_prints_the_rest() -> None:
+    """Phase 9A Step 9A.4：母體收窄為已持有（held）∪ 已有故事頁（story_page_companies）；未做深的 open 檔不再空轉催讀。"""
     assert [r["ticker"] for r in going_concern_gap_rows(_board()["groups"])] == ["AAA", "CCC"]
-    row = _rows(_board())["todo.going_concern"]
-    assert row.count == 2                                  # 缺 X 與不要不數（還沒過起始門／沒有加碼這件事）
-    assert row.work.startswith("AAA、CCC") and "判讀打架 1（CCC）" in row.work
+    assert [r["ticker"] for r in going_concern_gap_rows(_board()["groups"], story_page_companies={"co:aaa"})] == ["CCC", "AAA"]
+    row = _rows(_board(), story_pages=("co:aaa", "co:ddd"))["todo.going_concern"]
+    assert row.count == 2                                  # held(CCC) + story_page(AAA)；未做深的 open 不數
+    assert "CCC" in row.work and "AAA" in row.work and "判讀打架 1（CCC）" in row.work
     assert "燈沒讀到 1 檔（DDD）" in row.note             # 取數問題另印，不算進這一格（L12）
+    # 未做深的 open（co:aaa 不在故事頁）不再計入，只有 held(CCC) 被數
+    narrow = _rows(_board(), story_pages=())["todo.going_concern"]
+    assert narrow.count == 1 and narrow.work.startswith("CCC") and narrow.note is None
+    # 連 missing 裡已有故事頁的檔（co:eee）也會被納入必查
+    with_missing_page = _rows(_board(), story_pages=("co:eee",))["todo.going_concern"]
+    assert with_missing_page.count == 2 and "EEE" in with_missing_page.work
 
 
 def test_proposed_readings_move_from_the_cell_to_waiting_for_you() -> None:
@@ -112,7 +120,7 @@ def test_proposed_readings_move_from_the_cell_to_waiting_for_you() -> None:
     row = _rows(_board(), todo_items=items,
                 pending_going_concern=lambda: {"AAA": "po_a", "CCC": "po_c"})["todo.going_concern"]
     assert row.count == 0 and row.work is None
-    assert "等你核准 2 檔：AAA [951]、CCC（提案未鑄號" in row.note and "燈沒讀到 1 檔（DDD）" in row.note
+    assert "等你核准 2 檔：CCC（提案未鑄號" in row.note and "AAA [951]" in row.note and "燈沒讀到 1 檔（DDD）" in row.note
     broken = _rows(_board(), pending_going_concern=lambda: (_ for _ in ()).throw(OSError("x")))["todo.going_concern"]
     assert broken.count == 2 and "待核提案讀不到（OSError）" in broken.note
 
@@ -127,30 +135,18 @@ def test_pending_field_tickers_reads_both_kinds_of_proposal() -> None:
     assert pending_field_tickers("going_concern_opinion", records) == {"AAA": "po_1", "BBB": "pr_2"}
 
 
-def test_going_concern_cell_unread_board_is_not_zero() -> None:
+def test_going_concern_cell_unread_board_or_broken_pages_is_not_zero() -> None:
     assert _rows(None)["todo.going_concern"].count is None
     no_sheet = _rows(_board(holdings={"status": "unavailable"}))["todo.going_concern"]
     assert no_sheet.count is None and "持股沒讀到" in no_sheet.reason
     old = _rows(_board(groups={"open": [{"ticker": "AAA", "company_id": "co:aaa"}]}))["todo.going_concern"]
     assert old.count is None and "舊版" in old.reason
+    bad_pages = _rows(_board(), story_page_companies=lambda: (_ for _ in ()).throw(ValueError("故事頁帳有壞行 1 行")))["todo.going_concern"]
+    assert bad_pages.count is None and "壞行" in bad_pages.reason
 
 
-def test_no_cohort_cell_counts_open_and_held_that_are_neither_members_nor_excluded() -> None:
-    cohorts = [_cohort("電力", (("BBB", "co:bbb"),), ({"name": "丙公司", "reason": "r", "company_ids": ["co:ccc"]},))]
-    row = _rows(_board(), lambda: (cohorts, []))["todo.no_cohort"]
-    assert (row.count, row.work) == (2, "AAA、DDD")       # BBB 組員、CCC 被排除；缺 X 與不要不數
-    waiting = _rows(_board(), lambda: (cohorts, []), pending_cohort=lambda: {"AAA": 960})["todo.no_cohort"]
-    assert (waiting.count, waiting.work, waiting.note) == (1, "DDD", "等主題組 AAA [960]")   # 組提案還在 pq2：扣掉、點名
-    unreadable = _rows(_board(), lambda: (cohorts, []), pending_cohort=lambda: 1 / 0)["todo.no_cohort"]
-    assert unreadable.count == 2 and "等主題組讀不到" in unreadable.note
-    broken = _rows(_board(), lambda: (cohorts, ["x.jsonl:3: bad"]))["todo.no_cohort"]
-    assert broken.count is None and "壞行 1" in broken.reason      # 壞的那一行可能就是它那一組（INV-3）
-    assert _rows(None)["todo.no_cohort"].count is None
-    nobody = _rows(_board(groups={"open": [], "held": []}), lambda: (_ for _ in ()).throw(AssertionError("不該讀帳")))
-    assert nobody["todo.no_cohort"].count == 0
-
-
-def test_both_cells_are_maintenance_not_progress() -> None:
-    """進展格是使用者定的那幾格（盲點修法 §1 第 2 條）；這兩格清掉不讓候選狀態移動（going concern 讀到紅，起始門自己會擋）。"""
-    assert "todo.going_concern" not in tl.PROGRESS_LABELS and "todo.no_cohort" not in tl.PROGRESS_LABELS
-    assert tl.LEDGER_KEYS[-2:] == ("todo.going_concern", "todo.no_cohort")
+def test_no_cohort_cell_is_retired_and_going_concern_is_maintenance() -> None:
+    """Phase 9A Step 9A.4：todo.no_cohort 移出 ⑤（COVERAGE 指向 retired_admin）；todo.going_concern 仍為維護格。"""
+    assert "todo.no_cohort" not in tl.LEDGER_BY_KEY and tl.COVERAGE["cohort:none"] == "retired_admin"
+    assert "todo.going_concern" not in tl.PROGRESS_LABELS
+    assert tl.LEDGER_KEYS[-1] == "todo.going_concern"

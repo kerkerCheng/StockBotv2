@@ -1,7 +1,23 @@
 {
   "_doc": "Alpha 篩選層的機械門檻（ROADMAP Phase 4 / D11）。目標是邊緣小公司的 power-law 倍率（2–10 倍），不是大型股的 20% 錯價——所以候選門檻是『覆蓋厚薄與規模』，不是上市地（AGENTS.md D11）。⚠ 這裡是研究篩選，不是資本政策；資本的 numeric SSOT 仍是 investment_policy.json 與 beta_policy.json。⚠ 門檻是 filter 不是分數：它只在 rank_bottlenecks() 的既有順序上過濾，不重算任何結構分、不排序、不給部位尺寸。",
-  "version": 1,
-  "effective_from": "2026-09-19",
+  "version": 2,
+  "effective_from": "2026-12-06",
+
+  "hard_gate_enabled": false,
+  "_why_hard_gate_disabled": "2026-12-06 Phase 9A Step 9A.2（使用者定案）：拆掉 100 億市值 AND 12 家分析師的排除硬門檻，避免將 COHR 等 B 軌中型 2–5x 真鑽石踢去非倍率組。下面兩個數留作卡片覆蓋厚薄參考資訊；倍率天花板改由三條線賠率卡自然篩選。",
+  "excluded_mega_anchors": [
+    "co:nvidia",
+    "co:microsoft",
+    "co:google",
+    "co:amazon",
+    "co:meta",
+    "co:apple",
+    "co:tsmc",
+    "co:broadcom",
+    "co:oracle",
+    "co:amd"
+  ],
+  "_why_excluded_mega_anchors": "紅隊煞車 B2：拆掉 100 億市值門檻後，防止研究火力被需求錨大買家與超大型 Beta 核心權值吸走。這組公司只進「AI 大買家健康度」觀測，不進 Alpha 做深佇列。",
 
   "market_cap_max_usd": 10000000000,
   "analyst_count_max": 12,

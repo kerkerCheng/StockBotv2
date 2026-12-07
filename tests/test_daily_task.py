@@ -78,8 +78,6 @@ EXPECTED_STEPS = (
     ("10f_integrity_after_poll", (), 1, False, False, "integrity", True, None, None, None),
     ("10g_poll_apply", ("-m", "engine_b.watch_poll", "apply", "--file", "{poll_result}", "--batch", "{poll_batch}",
                         "--run-id", "{run_id}"), 3, True, False, "apply", False, None, "10e_poll_propose", None),
-    ("11_standing_go", ("-m", "engine_b.todo", "standing-go", "--run"), 5, True, False, "command", False, None,
-     None, None),
     # ⑪b–⑪e 每日摘要（2026-10-07 使用者指示）：LLM 只寫兩段 TL;DR、每句指得回今天的 lead；套用只寫 library/private/heartbeat
     ("11b_digest_prepare", ("-m", "engine_b.digest", "prepare", "--run-id", "{run_id}", "--out", "{digest_batch}"),
      2, False, False, "command", False, None, None, None),
@@ -89,10 +87,10 @@ EXPECTED_STEPS = (
                           "--run-id", "{run_id}"), 2, False, False, "apply", False, None, "11c_digest_propose", None),
     ("12_fiscal_year_backfill", ("scripts/backfill_fiscal_year_results.py", "--write"), 10, True, True,
      "command", False, None, None, None),
-    ("13_materialize", ("-m", "webapp", "materialize", "--tracked", "--registry-listed", "--structure-table",
-                        "--beta", "--graph-walk", "--watches", "--positions", "--structure-readings", "--scorecard", "--candidates",
-                        "--layer-notes"),
-     45, True, True, "command", False, None, None, None),  # 2026-10-28：25 分鐘在 186 檔個股頁時逾時
+    ("13_materialize", ("-m", "webapp", "materialize", "--tracked", "--active-pages", "--prune-inactive",
+                        "--structure-table", "--beta", "--graph-walk", "--positions", "--structure-readings",
+                        "--candidates", "--layer-notes"),
+     30, True, True, "command", False, None, None, None),  # 2026-12-06 Phase 9A Step 9A.3：退役 watches/scorecard、跳過無敘事 113 檔
     ("14_health_audit", ("query/health_audit.py", "--local", "--json"), 5, False, False, "capture", False,
      "health_{date}.json", None, None),
     ("15_invariants", ("-m", "audit", "invariants", "--json"), 5, False, False, "capture", False,
@@ -117,12 +115,10 @@ EXPECTED_STEPS = (
 
 
 def test_materialize_runs_page_independent_state_before_the_stock_pages() -> None:
-    """2026-10-28：個股頁跑超過時限時，排在後面的全部沒更新。不讀個股頁目錄的帳號計分表與結構讀圖排在前面；
-    候選板與層說明要讀同一輪新寫的個股頁，只能在後面（3.6 審查：候選板放前面會取到上一輪的目錄）。"""
+    """2026-10-28：不讀個股頁目錄的結構讀圖排在前面；候選板與層說明要讀同一輪新寫的個股頁，只能在後面。"""
     source = (ROOT / "webapp" / "__main__.py").read_text(encoding="utf-8")
     body = source[source.index("def cmd_materialize"):]
     pages = body.index("materialize_many(")
-    assert body.index("materialize_account_scorecard(store") < pages
     assert body.index("materialize_structure_readings(store") < pages
     assert body.index("materialize_candidates(tickers") > pages
     assert body.index("materialize_layer_notes(store") > pages
@@ -1189,8 +1185,10 @@ def test_daily_runs_materialize_but_never_serve() -> None:
 
 def test_mechanical_segments_run_but_user_verbs_never_do() -> None:
     joined = " ".join(" ".join(s.argv) for s in DAILY_STEPS)
-    for token in ("engine_b.cli consume-fired", "engine_b.todo standing-go --run", "--registry-listed"):
+    for token in ("engine_b.cli consume-fired", "--active-pages", "--prune-inactive"):
         assert token in joined, token
+    for retired in ("engine_b.todo standing-go --run", "--watches", "--scorecard"):
+        assert retired not in joined, retired
     for verb in ("engine_b.todo dispatch", "engine_b.todo resolve", "engine_b.todo batch",
                  "engine_b.todo complete", "reassess-stale"):
         assert verb not in joined, verb
@@ -1209,17 +1207,13 @@ def test_xbrl_backfill_is_the_only_engine_c_manual_writer_and_writes_one_field()
     assert validate_field_name("fiscal_year_results").verifiability == "mechanical"
 
 
-def test_scorecard_network_surface_has_a_hard_cap_in_code_and_the_review_admits_it() -> None:
-    import inspect
-
-    from engine_b.account_scorecard import MAX_PRICED_SYMBOLS, build_scorecard
-
-    assert isinstance(MAX_PRICED_SYMBOLS, int) and 0 < MAX_PRICED_SYMBOLS <= 500
-    assert "MAX_PRICED_SYMBOLS" in inspect.getsource(build_scorecard)
-    assert any("--scorecard" in s.argv for s in DAILY_STEPS)
+def test_scorecard_is_retired_from_daily_and_recorded_in_operations_review() -> None:
+    """2026-12-06 Phase 9A Step 9A.3：舊 --scorecard 已自 DAILY_STEPS 退役（不再每日抓 200 檔價），並留 review 紀錄。"""
+    assert not any("--scorecard" in s.argv for s in DAILY_STEPS)
+    assert not any("--watches" in s.argv for s in DAILY_STEPS)
+    assert not any(s.key == "11_standing_go" for s in DAILY_STEPS)
     review = (ROOT / "docs" / "OPERATIONS.md").read_text(encoding="utf-8")
-    block = review.split("Sandbox impact review 結論（2026-09-24，Phase 1 Step 1.2a", 1)[1][:4000]
-    assert "--scorecard" in block and "MAX_PRICED_SYMBOLS" in block and "yfinance" in block
+    assert "Phase 9A Step 9A.3" in review and "--active-pages --prune-inactive" in review
 
 
 def test_mops_hosts_are_written_in_the_review_and_monthly_revenue_stays_interactive() -> None:

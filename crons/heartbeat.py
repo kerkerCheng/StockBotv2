@@ -326,44 +326,38 @@ def build_freshness(*, now: datetime, state_dir: Path | None, leads_path: Path,
         line += f"｜降級 {len(degraded)} 檔" + ("：" + "、".join(degraded) if degraded else "")
         section.lines.append(line)
 
-    # (c) 台股月營收：**刻意不進無人值守**（ROADMAP Phase 6）——它的歷史頁按年月永久可查，
-    # 漏抓隨時補得回來（L10），與「漏一天就永久漏」的重訊性質相反。所以它不需要排程，
-    # 需要的是**該補的時候自己說話**：心跳每天印最新月份與落後幾個月，讓它變成會自己
-    # 出現的計數器而不是要人記得的段落（L14）。
+    # (c)–(c2) Engine C 唯讀新鮮度檢查共用一條連線（Phase 9A Step 9A.3）：原本五支各叫一次 get_conn()
+    # ＝反覆啟動 5 次 PowerShell Get-Acl 子行程（~20 秒）；共用單一唯讀連線且各自維持 fail-soft。
+    # 若連線開啟失敗，記下失敗型別並直接降級五個子行，避免失敗路徑重試放大 6 倍。
+    ec_conn = None
+    ec_error: str | None = None
     try:
-        section.lines.append(_monthly_revenue_line(now=now))
-    except Exception as exc:  # noqa: BLE001
-        absence = Absence("upstream_unavailable", f"月營收盤點失敗：{type(exc).__name__}")
-        section.lines.append(f"台股月營收：{absence.reason}（{absence.kind}）")
-    # (c1) 台股季報股數（2026-10-05）：同月營收——MOPS 按季永久可查，所以不排程，心跳印落後幾季。
-    try:
-        section.lines.append(_tw_share_capital_line(now=now))
-    except Exception as exc:  # noqa: BLE001
-        absence = Absence("upstream_unavailable", f"季報股數盤點失敗：{type(exc).__name__}")
-        section.lines.append(f"台股季報股數：{absence.reason}（{absence.kind}）")
-    # (c1b) 台股年報地區別（2026-10-14，個股頁 S3d 第二段）：同上——一年一次、永久可查，不排程，心跳印落後幾年。
-    try:
-        section.lines.append(_tw_region_revenue_line(now=now))
-    except Exception as exc:  # noqa: BLE001
-        absence = Absence("upstream_unavailable", f"年報地區別盤點失敗：{type(exc).__name__}")
-        section.lines.append(f"台股年報地區別：{absence.reason}（{absence.kind}）")
-    # (c1c) 日韓財報（2026-10-21 日韓財報來源 S4）：EDINET／OpenDART 永久可查、而且都帶 API key——不排程，心跳印落後幾檔。
-    try:
-        section.lines.append(_jp_kr_filings_line(now=now))
-    except Exception as exc:  # noqa: BLE001
-        absence = Absence("upstream_unavailable", f"日韓財報盤點失敗：{type(exc).__name__}")
-        section.lines.append(f"日韓財報：{absence.reason}（{absence.kind}）")
+        from engine_c.db import get_conn
 
-    # (c2) FX 觀測新鮮度（2026-09-19）。**它是一個已知會過期、而且沒有人在補的東西**：
-    # 四筆 fx_rate 觀測的 `_note` 逐字寫著「現價 bar_date 換了就要補新的一筆」，
-    # 消費端只接受 ±3 天內（`alpha.fx.FX_AS_OF_TOLERANCE_DAYS`）——於是跨幣別標的會在
-    # 觀測過期那天安靜地從「隱含報酬算得出來」退回「算不出來」，而**沒有任何地方印出這件事**。
-    # 這裡不修它（補觀測是寫 append-only authority，要人核准），只讓它每天自己說話（L18-5）。
+        ec_conn = get_conn()
+    except Exception as exc:  # noqa: BLE001 — 開不了記下錯誤，五個子行直接降級現形不重試放大
+        ec_conn = None
+        ec_error = type(exc).__name__
     try:
-        section.lines.append(_fx_freshness_line(now=now))
-    except Exception as exc:  # noqa: BLE001
-        absence = Absence("upstream_unavailable", f"FX 觀測盤點失敗：{type(exc).__name__}")
-        section.lines.append(f"FX 觀測：{absence.reason}（{absence.kind}）")
+        for title_prefix, label, fn in (
+            ("台股月營收", "月營收", lambda: _monthly_revenue_line(now=now, conn=ec_conn)),
+            ("台股季報股數", "季報股數", lambda: _tw_share_capital_line(now=now, conn=ec_conn)),
+            ("台股年報地區別", "年報地區別", lambda: _tw_region_revenue_line(now=now, conn=ec_conn)),
+            ("日韓財報", "日韓財報", lambda: _jp_kr_filings_line(now=now, conn=ec_conn)),
+            ("FX 觀測", "FX 觀測", lambda: _fx_freshness_line(now=now, conn=ec_conn)),
+        ):
+            if ec_error is not None:
+                absence = Absence("upstream_unavailable", f"{label}盤點失敗：{ec_error}")
+                section.lines.append(f"{title_prefix}：{absence.reason}（{absence.kind}）")
+                continue
+            try:
+                section.lines.append(fn())
+            except Exception as exc:  # noqa: BLE001
+                absence = Absence("upstream_unavailable", f"{label}盤點失敗：{type(exc).__name__}")
+                section.lines.append(f"{title_prefix}：{absence.reason}（{absence.kind}）")
+    finally:
+        if ec_conn is not None:
+            ec_conn.close()
 
     # (d) APP：今天沒被 materialize 必須印出來（L12；AGENTS「APP 先讀得到，Daily 才能不印」）。
     # ⚠ 同一段裡的四件事互不相干，所以**各自降級**：APP 那一格壞掉不該把 harvest 與行情一起帶走。
@@ -747,7 +741,7 @@ def _harvest_staleness(newest_raw: str, *, now: datetime) -> str | None:
     return None
 
 
-def _fx_freshness_line(*, now: datetime) -> str:
+def _fx_freshness_line(*, now: datetime, conn: Any = None) -> str:
     """跨幣別換算用的 FX 觀測還在不在容忍窗內。零網路——只讀本機 Engine C。
 
     容忍窗的 SSOT 是 `alpha.fx.FX_AS_OF_TOLERANCE_DAYS`，**這裡不重寫那個 3**
@@ -760,12 +754,15 @@ def _fx_freshness_line(*, now: datetime) -> str:
     from alpha.fx import FX_AS_OF_TOLERANCE_DAYS
     from engine_c.db import get_conn
 
-    conn = get_conn()
+    owned = conn is None
+    if owned:
+        conn = get_conn()
     try:
         rows = [tuple(r) for r in conn.execute(
             "SELECT ticker, as_of FROM manual_observations WHERE field_name = 'fx_rate'")]
     finally:
-        conn.close()
+        if owned:
+            conn.close()
     if not rows:
         return ("FX 觀測：一筆都沒有（capability_absent）——跨幣別標的沒有可稽核的換算依據"
                 "（原消費端隱含報酬已於 2026-09-23 退役；Phase 3 三題接手）")
@@ -794,7 +791,7 @@ def _fx_freshness_line(*, now: datetime) -> str:
     return line
 
 
-def _monthly_revenue_line(*, now: datetime) -> str:
+def _monthly_revenue_line(*, now: datetime, conn: Any = None) -> str:
     """台股月營收的新鮮度。零網路——只讀本機 Engine C。
 
     `lag` 是相對**法定公告期限**算的，不是相對今天：某月的營收要到次月 10 日才全部公告，
@@ -811,7 +808,9 @@ def _monthly_revenue_line(*, now: datetime) -> str:
     tickers = registry_taiwan_tickers()
     if not tickers:
         return "台股月營收：registry 裡沒有台股（capability_absent）"
-    conn = get_conn()
+    owned = conn is None
+    if owned:
+        conn = get_conn()
     try:
         latest: dict[str, str] = {}
         empty: list[str] = []
@@ -827,7 +826,8 @@ def _monthly_revenue_line(*, now: datetime) -> str:
 
         short = window_shortfall(conn, tickers, today=now.astimezone().date())["monthly"]
     finally:
-        conn.close()
+        if owned:
+            conn.close()
     if not latest:
         return f"台股月營收 {len(tickers)} 檔｜**一筆都沒有**（跑 `python -m engine_c.monthly_revenue --backfill 54`）"
     newest = max(latest.values())
@@ -855,7 +855,7 @@ def _monthly_revenue_line(*, now: datetime) -> str:
     return line
 
 
-def _tw_share_capital_line(*, now: datetime) -> str:
+def _tw_share_capital_line(*, now: datetime, conn: Any = None) -> str:
     """台股季報股數的新鮮度（已定價①的市值序列靠它）。零網路——只讀本機 Engine C。
 
     `落後` 相對**法定期限**算（一般業季後 45 日、年報 3 個月）：8 月 10 日還沒有 Q2 是正常的，8 月 20 日還沒有才是落後。
@@ -875,7 +875,9 @@ def _tw_share_capital_line(*, now: datetime) -> str:
         return "台股季報股數：registry 裡沒有台股（capability_absent）"
     today = now.astimezone().date()
     due_year, due_q = latest_due_quarter(today)
-    conn = get_conn()
+    owned = conn is None
+    if owned:
+        conn = get_conn()
     try:
         latest: dict[str, tuple[int, int]] = {}
         latest_unusable: list[str] = []
@@ -894,7 +896,8 @@ def _tw_share_capital_line(*, now: datetime) -> str:
 
         short = window_shortfall(conn, tickers, today=today)["shares"]       # 批次二 E1（#81）
     finally:
-        conn.close()
+        if owned:
+            conn.close()
     if not latest:
         return (f"台股季報股數 {len(tickers)} 檔｜**一筆都沒有**"
                 "（跑 `python -m engine_c.tw_share_capital --backfill 14`）")
@@ -916,7 +919,7 @@ def _tw_share_capital_line(*, now: datetime) -> str:
     return line
 
 
-def _tw_region_revenue_line(*, now: datetime) -> str:
+def _tw_region_revenue_line(*, now: datetime, conn: Any = None) -> str:
     """台股年報地區別的新鮮度（個股頁 B3 的地區那一塊靠它）。零網路——只讀本機 Engine C。
 
     落後相對**法定期限**算（年報次年 3/31）：每一檔看最新一份年報的年度；最新一份沒收（合計對不上月營收等）另列，
@@ -931,11 +934,14 @@ def _tw_region_revenue_line(*, now: datetime) -> str:
         return "台股年報地區別：registry 裡沒有台股（capability_absent）"
     today = now.astimezone().date()
     due = latest_due_year(today)
-    conn = get_conn()
+    owned = conn is None
+    if owned:
+        conn = get_conn()
     try:
         found = {t: region_revenue(conn, t, as_of=today) for t in tickers}
     finally:
-        conn.close()
+        if owned:
+            conn.close()
     have = {t: r for t, r in found.items() if r is not None and r.get("report_year") is not None}
     if not have:
         return (f"台股年報地區別 {len(tickers)} 檔｜**一筆都沒有**"
@@ -954,7 +960,7 @@ def _tw_region_revenue_line(*, now: datetime) -> str:
     return line
 
 
-def _jp_kr_filings_line(*, now: datetime) -> str:
+def _jp_kr_filings_line(*, now: datetime, conn: Any = None) -> str:
     """日韓財報的新鮮度（已定價①與「出現在數字裡了嗎」靠它）。零網路——只讀本機 Engine C 與最近一輪正式回填的報告。
 
     同台股季報股數：兩個來源都永久可查（L10）、而且都帶 API key，所以不排程；落後相對**法定期限**算（日本半期 45 日、
@@ -968,7 +974,9 @@ def _jp_kr_filings_line(*, now: datetime) -> str:
     sources = (("日本", edinet_history, edinet_history.jp_universe(), "python -m engine_c.edinet_history --sync"),
                ("韓國", dart_history, dart_history.kr_universe(), "python -m engine_c.dart_history --sync"))
     parts: list[str] = []
-    conn = get_conn()
+    owned = conn is None
+    if owned:
+        conn = get_conn()
     try:
         for label, module, tickers, command in sources:
             if not tickers:
@@ -1000,7 +1008,8 @@ def _jp_kr_filings_line(*, now: datetime) -> str:
                     part += f"、⛔ 那一輪中止：{last['aborted']}"
             parts.append(part)
     finally:
-        conn.close()
+        if owned:
+            conn.close()
     return ("日韓財報｜" + "｜".join(parts)) if parts else "日韓財報：registry 裡沒有日韓（capability_absent）"
 
 
@@ -1101,14 +1110,22 @@ def candidate_counts(board: Mapping[str, Any]) -> dict[str, Any]:
     # 「有沒有敘事」，沒有就不再判邊緣，同一件事拆進兩格（L12）。改成非倍率合一格、再拆有沒有舊敘事；
     # 真正的待做「邊緣（或量不到）卻沒敘事」單獨一格（⑤ 也有）。
     no_narr = [r for r in board.get("no_narrative") or () if isinstance(r, Mapping)]
-    non_edge = sum(1 for r in no_narr if (r.get("edge") or {}).get("state") == "not_edge")
+
+    def _excluded_by_edge(r: Mapping[str, Any]) -> bool:
+        edge = r.get("edge") or {}
+        if edge.get("is_mega_anchor"):
+            return True
+        return edge.get("hard_gate_enabled", True) is not False and edge.get("state") == "not_edge"
+
+    non_edge = sum(1 for r in no_narr if _excluded_by_edge(r))
     # 買不到（2026-11-19，688818.SS）：邊緣或量不到、但名冊例外寫買不到——規定不寫，不算「卻沒敘事」（閉環母體 not_buyable、
-    # ⑤ 同一份列上的 access，L16）。非邊緣的照舊算非倍率（理由更根本）。
+    # ⑤ 同一份列上的 access，L16）。大買家錨點／非邊緣（開門檻時）照舊算 non_edge（理由更根本）。
     def _not_buyable(r: Mapping[str, Any]) -> bool:
         return (r.get("access") or {}).get("buyable") is False
 
-    not_buyable = sum(1 for r in no_narr if (r.get("edge") or {}).get("state") != "not_edge" and _not_buyable(r))
-    unmeasured = sum(1 for r in no_narr if (r.get("edge") or {}).get("state") not in ("not_edge", "edge")
+    not_buyable = sum(1 for r in no_narr if not _excluded_by_edge(r) and _not_buyable(r))
+    unmeasured = sum(1 for r in no_narr if not _excluded_by_edge(r)
+                     and (r.get("edge") or {}).get("state") not in ("not_edge", "edge")
                      and not _not_buyable(r))
     out: dict[str, Any] = {key: counts.get(key, 0) for key in ("open", "missing", "pass")}
     # 邊緣無法量（2026-10-30 起是列上的標記、不是分組）：上板、非持有的 v2 敘事裡邊緣判定少一個輸入的檔數——
@@ -1119,11 +1136,17 @@ def candidate_counts(board: Mapping[str, Any]) -> dict[str, Any]:
     tagged = [r for key in ("open", "missing", "pass") for r in (board.get("groups") or {}).get(key) or ()]
     unmeasurable = len(side_unmeasured) + sum(1 for r in tagged if isinstance(r, Mapping)
                                               and (r.get("edge") or {}).get("state") not in ("edge", "not_edge"))
+    # Phase 9A Step 9A.2：硬門檻是否啟用由候選板頂層宣告；舊板缺席時 fallback 檢查列上 edge.hard_gate_enabled（預設 True）
+    hard_gate = board.get("edge_hard_gate_enabled")
+    if hard_gate is None:
+        all_edges = [r["edge"] for r in (tagged + no_narr) if isinstance(r, Mapping) and isinstance(r.get("edge"), Mapping)]
+        hard_gate = any(e.get("hard_gate_enabled", True) is not False for e in all_edges) if all_edges else True
     out.update(held=counts.get("held"), edge_unmeasurable=unmeasurable,
                open_unmeasurable=sum(1 for r in side_unmeasured if r.get("declared") == "open"),
                legacy=counts.get("legacy", 0), precondition_failed=counts.get("precondition_failed", 0),
                with_old=int(counts.get("not_multiple") or 0), non_edge=non_edge, unmeasured=unmeasured,
                edge_gap=len(no_narr) - non_edge - unmeasured - not_buyable, not_buyable=not_buyable,
+               edge_hard_gate_enabled=bool(hard_gate),
                oldest=dict(board.get("oldest_stall_days") or {}),
                # 邊緣門檻的遲滯與在門檻上（2026-11-01）：舊 artifact 沒有這兩格 → None（印「未算」），不壓成 0
                not_edge_pending=counts.get("not_edge_pending"), on_threshold=counts.get("on_threshold"))
@@ -1169,25 +1192,33 @@ def _candidate_lines(state_dir: Path | None) -> list[str]:
         return [f"候選板：{absence.reason}（{absence.kind}）",
                 f"三題：{absence.reason}（{absence.kind}）"]
     c = candidate_counts(board)
-    pending = "未算" if c.get("not_edge_pending") is None else c["not_edge_pending"]
-    lines = [f"候選：{candidate_states_text(c)}｜邊緣無法量 {c['edge_unmeasurable']}"
-             f"（其中宣告可開、不放行 {c['open_unmeasurable']}）"
-             f"｜舊版 {c['legacy']}｜前提失效 {c['precondition_failed']}"
-             f"｜非倍率 {c['with_old'] + c['non_edge']}（有舊敘事 {c['with_old']}｜不寫敘事 {c['non_edge']}）"
-             # 遲滯（2026-11-01）：「有舊敘事」只數連續兩次判非邊緣的；今天才翻的另印，不是待做
-             f"｜非邊緣待確認 {pending}"
-             f"｜邊緣卻沒敘事 {c['edge_gap']}｜量不到卻沒敘事 {c['unmeasured']}｜買不到不寫 {c['not_buyable']}"]
-    # 在門檻上（ROADMAP「邊緣門檻的遲滯與在門檻上計數器」，2026-11-01）：每天印檔數與名單；只計數、不排序、不改門檻。
-    # 板上沒有這一格（舊 artifact）印「未算」，不印 0（INV-3）。名單與帶寬的字都由候選板給（L16）。
-    from alpha.candidates import on_threshold_line
+    if c.get("edge_hard_gate_enabled", True):
+        pending = "未算" if c.get("not_edge_pending") is None else c["not_edge_pending"]
+        lines = [f"候選：{candidate_states_text(c)}｜邊緣無法量 {c['edge_unmeasurable']}"
+                 f"（其中宣告可開、不放行 {c['open_unmeasurable']}）"
+                 f"｜舊版 {c['legacy']}｜前提失效 {c['precondition_failed']}"
+                 f"｜非倍率 {c['with_old'] + c['non_edge']}（有舊敘事 {c['with_old']}｜不寫敘事 {c['non_edge']}）"
+                 # 遲滯（2026-11-01）：「有舊敘事」只數連續兩次判非邊緣的；今天才翻的另印，不是待做
+                 f"｜非邊緣待確認 {pending}"
+                 f"｜邊緣卻沒敘事 {c['edge_gap']}｜量不到卻沒敘事 {c['unmeasured']}｜買不到不寫 {c['not_buyable']}"]
+        # 在門檻上（ROADMAP「邊緣門檻的遲滯與在門檻上計數器」，2026-11-01）：每天印檔數與名單；只計數、不排序、不改門檻。
+        # 板上沒有這一格（舊 artifact）印「未算」，不印 0（INV-3）。名單與帶寬的字都由候選板給（L16）。
+        from alpha.candidates import on_threshold_line
 
-    entries = board.get("on_threshold")
-    if entries is None:
-        lines.append("在門檻上：未算（候選板沒有這一格——舊 artifact，重跑 materialize --candidates）")
+        entries = board.get("on_threshold")
+        if entries is None:
+            lines.append("在門檻上：未算（候選板沒有這一格——舊 artifact，重跑 materialize --candidates）")
+        else:
+            band = board.get("on_threshold_band") or "上限 ±1 家或 ±10%"
+            names = "、".join(on_threshold_line(e) for e in entries if isinstance(e, Mapping))
+            lines.append(f"在門檻上 {len(entries)}（{band}；只計數、不排序、不改門檻）" + (f"：{names}" if names else ""))
     else:
-        band = board.get("on_threshold_band") or "上限 ±1 家或 ±10%"
-        names = "、".join(on_threshold_line(e) for e in entries if isinstance(e, Mapping))
-        lines.append(f"在門檻上 {len(entries)}（{band}；只計數、不排序、不改門檻）" + (f"：{names}" if names else ""))
+        # Phase 9A Step 9A.2：100 億市值／12 家分析師硬門檻已拆除，清掉「邊緣無法量／非邊緣待確認／在門檻上」噪音；
+        # 改印大買家錨點隔離數與無敘事檔數。
+        no_narr_open = c["edge_gap"] + c["unmeasured"]
+        lines = [f"候選：{candidate_states_text(c)}｜舊版 {c['legacy']}｜前提失效 {c['precondition_failed']}"
+                 f"｜大買家錨點不寫 {c['non_edge']}（有舊敘事 {c['with_old']}）"
+                 f"｜無敘事 {no_narr_open}｜買不到不寫 {c['not_buyable']}"]
     # 逾期型反證（2026-11-03 盲點修法第 10 條②）：0 也印；舊板＝未算、持股沒讀到＝讀不到——整句由候選板給（L16）
     from alpha.candidates import deadline_line
 
@@ -2886,54 +2917,16 @@ def _document_request_score_line(state_dir: Path | None) -> str:
 
 
 def build_scorecard(*, state_dir: Path | None = None, previous: Mapping[str, Any] | None = None) -> Section:
-    """D5 帳號計分表：**每天印** tier 分布＋較昨變化（Phase 1 Step 1.8；原本只在 weekly）。完整表在 APP。
-
-    **只讀已 materialize 的 artifact**——心跳零網路，價格不在這裡抓（daily ⑬ 跑 `materialize --scorecard`）；
-    讀不到就誠實說讀不到，**不偷偷重建**（APP 呈現契約的同一條紀律）。`previous` 是上一份快照的值。
-    """
+    """段 5：文件請求計分＋來源可信度說明（Phase 9A Step 9A.3：舊股價帳號計分表已退役，不再讀 account_scorecard artifact）。"""
+    del previous
     section = Section(5, SECTION_TITLES[4])
     # 文件請求計分（2026-10-30，ROADMAP「缺 X 三分法與文件請求上限」⑤）：常駐、每天印；算法在 `engine_b.todo`
     try:
         section.lines.append(_document_request_score_line(state_dir))
-    except Exception as exc:  # noqa: BLE001 — 這一行壞掉不帶走計分表
+    except Exception as exc:  # noqa: BLE001 — 這一行壞掉不帶走段 5
         section.lines.append(f"文件請求計分：盤點失敗（{type(exc).__name__}；upstream_unavailable）")
-    card, absence = _load_state(state_dir, "account_scorecard")
-    if absence is not None or not card:
-        section.absence = absence or Absence(
-            "upstream_unavailable", "計分表 artifact 還沒 materialize 過")
-        section.lines.append(f"{section.absence.reason}（{section.absence.kind}）")
-        section.lines.append("→ 跑 `python -m webapp materialize --scorecard` 之後這一段才有內容")
-        return section
-    counts = card.get("tier_counts") or {}
-    line = ("tier 分佈：" + "／".join(f"{k} {v}" for k, v in counts.items())
-            + f"｜{len(card.get('accounts') or [])} 個帳號｜計分表 as-of {card.get('as_of')}")
-    if previous is None:
-        line += "｜較昨：尚無上一份快照"
-    else:
-        moved = [f"{t} {previous.get(f'tier.{t}')}→{counts.get(t)}" for t in SCORECARD_TIERS
-                 if previous.get(f"tier.{t}") != counts.get(t)]
-        line += "｜較昨：" + ("、".join(moved) if moved else "沒有變化")
-    section.lines.append(line)
-    biases = list(card.get("known_biases") or [])
-    # 2026-10-28：帳號計分表頁併進「成績單」最下面一段（`#/account-scorecard` 直接捲到那裡）
-    section.lines.append("完整表（每個帳號的量測窗、點名數、超額報酬、追源成功率）在 APP 成績單最下面一段"
-                         + (f"｜已知偏差 {len(biases)} 條（也在 APP）" if biases else "")
-                         + f"｜{_scorecard_cohort_cell(card)}")
+    section.lines.append("舊股價帳號計分表已於 2026-12-06（Phase 9A）退役（不再每日抓 200 檔價），由 Phase 9D 主張對帳本接手。")
     return section
-
-
-def _scorecard_cohort_cell(card: Mapping[str, Any]) -> str:
-    """段 5 的一格（Phase 5 Step 5.5）：計分表的第三個基準（主題等權組）**有沒有**——不印數字（數字在 APP）。
-    「無」帶缺席種類；artifact 早於 5.5 沒有這一段＝照實說，不壓成「無」（L12：兩種沒有不同形）。"""
-    block = card.get("theme_cohort")
-    if not isinstance(block, Mapping):
-        return "主題等權組基準：計分表 artifact 早於這一格"
-    absence = block.get("absence")
-    if absence:
-        return f"主題等權組基準：無（{(absence or {}).get('kind')}）"
-    if not isinstance(block.get("cohorts"), list):
-        return "主題等權組基準：計分表 artifact 早於每則點名分組（下一次 materialize --scorecard 補上）"
-    return f"主題等權組基準：有（{len(block['cohorts'])} 組，每則點名只比自己的組）"
 
 
 # ---------------------------------------------------------------------------
@@ -2948,7 +2941,6 @@ LEAD_STATUSES: tuple[str, ...] = ("pending", "triaged_go", "triaged_no_go", "res
                                   "applied", "parked")          # engine_b.leads.ALL_STATUSES
 THESIS_STATUSES: tuple[str, ...] = ("active", "watch", "review_required", "realized", "revised",
                                     "retired")                  # thesis.pending_lifecycle.ALLOWED_TRANSITIONS
-SCORECARD_TIERS: tuple[str, ...] = ("probation", "measured", "trusted")   # engine_b.signal_source_registry.TIERS
 
 #: 快照的鍵是**封閉清單**（鍵 → 人讀標籤）。改這裡就是改 diff 的語意，要一起改測試。
 SNAPSHOT_KEYS: dict[str, str] = {
@@ -2982,7 +2974,7 @@ SNAPSHOT_KEYS: dict[str, str] = {
     # 雷達精進 C4（2026-10-21）：停放理由沒寫到影響對照列出的在盯條件——會歸零的計數器
     "impact.undisposed": "停放未處置對照",
     "health.red": "健康紅燈", "invariants.fail": "invariants FAIL",
-    **{f"tier.{t}": f"帳號 {t}" for t in SCORECARD_TIERS},
+    # ⚠ 2026-12-06（Phase 9A Step 9A.3）：舊 account_scorecard 退役，不再由計分表 artifact 讀 tier.*。
     # 候選板（Phase 3 Step 3.6）：每一組一鍵——由候選推導的封閉字彙導出，不抄一份（L16）。
     **{f"candidate.{g}": f"候選 {CANDIDATE_GROUP_LABELS[g]}" for g in CANDIDATE_GROUPS},
     **{f"candidate.{g}": f"候選 {CANDIDATE_SIDE_LABELS[g]}" for g in CANDIDATE_SIDE_GROUPS},
@@ -3135,13 +3127,6 @@ def collect_snapshot(*, now: datetime, state_dir: Path | None, leads_path: Path,
             out["invariants.fail"] = sum(1 for c in checks or [] if c.get("status") == "FAIL")
         return out
 
-    def tiers() -> dict[str, Any]:
-        card, absence = _load_state(state_dir, "account_scorecard")
-        if absence is not None or not card:
-            return {}
-        counts = card.get("tier_counts") or {}
-        return {f"tier.{t}": counts.get(t) for t in SCORECARD_TIERS}
-
     def candidates() -> dict[str, Any]:
         board, absence = _load_state(state_dir, "candidates")
         if absence is not None:
@@ -3193,7 +3178,7 @@ def collect_snapshot(*, now: datetime, state_dir: Path | None, leads_path: Path,
         return {} if store is None else {"impact.undisposed": len(im.undisposed(store))}
 
     for fn in (watches, t2, pq2, lead_states, readings, layer_notes, walk, thesis, disproof_counts, confirm_counts,
-               prescreen, radar, impact_undisposed, captures, tiers, candidates, positions, predictions):
+               prescreen, radar, impact_undisposed, captures, candidates, positions, predictions):
         guard(fn)
     return values
 

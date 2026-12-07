@@ -45,6 +45,45 @@ def _registry_listed_tickers() -> list[str]:
     return sorted(tickers)
 
 
+def _active_page_tickers() -> tuple[list[str], list[str]]:
+    """有現行敘事 ∪ 已持有（Sheet readonly，讀不到時 fail-soft 並記錄警告）∪ 有故事頁的上市標的（Phase 9A Step 9A.3）。
+
+    回傳 `(tickers, warnings)`：任一來源讀不到都必須寫進 `warnings`（INV-3：不得靜默吞錯）；
+    搭配 `--prune-inactive` 時，只要 `warnings` 非空就跳過清理，絕不用殘缺宇宙誤刪既有快取。
+    """
+    from alpha.providers.story_pages import current_pages
+    from engine_b.disproof import current_briefs
+    from identity import get_registry
+
+    registry = get_registry()
+    warnings: list[str] = []
+    tickers: set[str] = {str(b.ticker).strip().upper() for b in current_briefs() if getattr(b, "ticker", None)}
+    try:
+        pages, errs = current_pages()
+        if errs:
+            warnings.append(f"故事頁帳有壞行 {len(errs)} 行")
+        for cid in pages:
+            rt = registry.research_ticker(cid)
+            if rt:
+                tickers.add(rt.strip().upper())
+    except Exception as exc:  # noqa: BLE001 — 故事頁帳讀不到不擋敘事與持有，但顯式回報（INV-3）
+        warnings.append(f"故事頁帳讀不到（{type(exc).__name__}: {str(exc)[:100]}）")
+    try:
+        from fetchers.gsheets import fetch_portfolio
+
+        for row in fetch_portfolio(strict_operational=True):
+            sym = str((row or {}).get("ticker") or "").strip()
+            if not sym:
+                continue
+            cid = registry.company_id_for_ticker(sym)
+            rt = registry.research_ticker(cid) if cid else None
+            if rt:
+                tickers.add(rt.strip().upper())
+    except Exception as exc:  # noqa: BLE001 — Sheet 讀不到不擋敘事與故事頁，但顯式回報並保護 --prune-inactive
+        warnings.append(f"持股 Sheet 讀不到（{type(exc).__name__}: {str(exc)[:100]}）")
+    return sorted(tickers), warnings
+
+
 def _stores(args: argparse.Namespace) -> tuple[ArtifactStore, StateArtifactStore]:
     analyst_dir = Path(args.dir) if getattr(args, "dir", None) else None
     explicit_state = Path(args.state_dir) if getattr(args, "state_dir", None) else None
@@ -53,20 +92,21 @@ def _stores(args: argparse.Namespace) -> tuple[ArtifactStore, StateArtifactStore
 
 #: 「只 materialize state artifact、不順手重跑每一檔」的旗標清單。
 #: 新增一個 state materializer 時**必須加進來**，否則它會被當成「沒指定」而重跑全部單檔。
+#: ⚠ 2026-12-06（Phase 9A Step 9A.3）：`watches` 與 `account_scorecard` 退役（10 → 8）。
 _STATE_FLAGS: tuple[str, ...] = (
-    "structure_table", "beta", "graph_walk", "watches", "positions",
-    "structure_readings", "account_scorecard", "candidates", "layer_notes", "daily",
+    "structure_table", "beta", "graph_walk", "positions",
+    "structure_readings", "candidates", "layer_notes", "daily",
 )
 
 
 def cmd_materialize(args: argparse.Namespace) -> int:
     """跑完整條鏈並寫下 artifact。**這是唯一會跑模型、連 DB、讀 private ledger 的入口。**"""
     from .materialize import (
-        candidate_context, materialize_account_scorecard, materialize_beta, materialize_candidates,
+        candidate_context, materialize_beta, materialize_candidates,
         materialize_daily, materialize_graph_walk, materialize_layer_notes,
         materialize_many, materialize_positions,
         materialize_structure_readings,
-        materialize_structure_table, materialize_watches, write_vocabularies,
+        materialize_structure_table, write_vocabularies,
     )
 
     store, state_store = _stores(args)
@@ -108,18 +148,6 @@ def cmd_materialize(args: argparse.Namespace) -> int:
 
             print(f"✓ graph_walk → {path.name}（{path.stat().st_size:,} bytes；{summary_line(payload)}）")
 
-    if args.watches:
-        total += 1
-        try:
-            path, payload = materialize_watches(store=state_store)
-        except Exception as exc:  # noqa: BLE001 — 理由原樣回報，不吞
-            failed += 1
-            print(f"✗ watches：{type(exc).__name__}: {str(exc)[:200]}", file=sys.stderr)
-        else:
-            k = payload["counters"]
-            print(f"✓ watches → {path.name}（{path.stat().st_size:,} bytes；"
-                  f"在等 {k['active']}／停滯 {k['stalled']}／fired 未消化 {k['fired_unconsumed']}）")
-
     if args.positions:
         total += 1
         try:
@@ -131,21 +159,7 @@ def cmd_materialize(args: argparse.Namespace) -> int:
             print(f"✓ positions → {path.name}（{path.stat().st_size:,} bytes；"
                   f"逐檔 {len(payload['rows'])}／真實成交 {len(payload['live']['tickers'])} 檔）")
 
-    # 帳號計分表與結構讀圖不讀個股頁目錄，所以**排在個股頁之前**（2026-10-28：個股頁 186 檔跑超過 daily 的 25 分鐘，
-    # 排在後面的這兩份與候選板、層說明一起沒更新）。候選板與層說明要讀同一輪新寫的個股頁，只能留在後面。
-    # 帳號計分表（Phase 3）：唯一會抓價格的 materializer，所以 fail-soft 且與其他各自獨立。
-    if getattr(args, "account_scorecard", False):
-        total += 1
-        try:
-            path, payload = materialize_account_scorecard(store=state_store)
-        except Exception as exc:  # noqa: BLE001
-            failed += 1
-            print(f"✗ account_scorecard：{type(exc).__name__}: {str(exc)[:200]}", file=sys.stderr)
-        else:
-            accounts = payload.get("accounts") or []
-            calls = sum(int(a.get("named_calls") or 0) for a in accounts)
-            print(f"✓ account_scorecard → {path.name}（{path.stat().st_size:,} bytes；"
-                  f"{len(accounts)} 個帳號／{calls} 則具名點名）")
+    # 結構讀圖不讀個股頁目錄，所以**排在個股頁之前**（2026-10-28）。候選板與層說明要讀同一輪新寫的個股頁，只能留在後面。
     # 結構讀圖：唯讀 ledger ＋ 查圖比對。與其他 state materializer 互不相干，所以**各自 fail-soft**。
     if getattr(args, "structure_readings", False):
         total += 1
@@ -168,16 +182,40 @@ def cmd_materialize(args: argparse.Namespace) -> int:
     # 當初那幾個 case，而且漏掉不會有東西壞掉——它只是安靜地多做了十分鐘的事）。
     # 改成一份清單：新增 flag 時只要加在這裡，不必記得改判斷式。
     state_only = any(getattr(args, flag, False) for flag in _STATE_FLAGS)
-    tickers = list(args.tickers) if args.tickers else ([] if state_only else store.tickers())
+    universe_flag = bool(args.tracked or getattr(args, "active_pages", False) or getattr(args, "registry_listed", False))
+    tickers = list(args.tickers) if args.tickers else ([] if (state_only or universe_flag) else store.tickers())
+    active_warnings: list[str] = []
     if args.tracked:
         tracked = _tracked_tickers()
         print(f"追蹤中 {len(tracked)} 檔（來源：thesis lifecycle ＋ Decision cohort ＋主題核心公司）")
         tickers = sorted(set(tickers) | set(tracked))
+    if getattr(args, "active_pages", False):
+        active, active_warnings = _active_page_tickers()
+        print(f"活躍研究頁 {len(active)} 檔（來源：現行敘事 ∪ 已持有 ∪ 故事頁；跳過無敘事背景檔）")
+        for warn in active_warnings:
+            print(f"⚠ --active-pages 來源不完整：{warn}", file=sys.stderr)
+        tickers = sorted(set(tickers) | set(active))
     if getattr(args, "registry_listed", False):
         listed = _registry_listed_tickers()
         print(f"registry 已上市 {len(listed)} 檔（來源：config/company_identity.json 的 research_ticker；"
               "不動 pq1 的 tracked 導出）")
         tickers = sorted(set(tickers) | set(listed))
+    if getattr(args, "prune_inactive", False) and tickers:
+        if active_warnings:
+            print("⚠ 跳過 --prune-inactive（部分活躍頁來源未讀到，避免以殘缺宇宙誤刪快取）："
+                  + "；".join(active_warnings), file=sys.stderr)
+        else:
+            keep_set = {t.upper() for t in tickers}
+            removed: list[str] = []
+            for existing in store.tickers():
+                if existing.upper() not in keep_set:
+                    try:
+                        store.path_for(existing).unlink(missing_ok=True)
+                        removed.append(existing)
+                    except OSError as exc:
+                        print(f"⚠ 無法清理非活躍快取 {existing}：{exc}", file=sys.stderr)
+            if removed:
+                print(f"清理非活躍個股快取 {len(removed)} 檔（derived cache，L10）：{'、'.join(removed)}")
     if not tickers and not state_only:
         print("✗ 沒有指定 ticker，而 artifact 目錄也是空的——第一次請明寫要 materialize 哪幾檔",
               file=sys.stderr)
@@ -351,9 +389,6 @@ def cmd_status(args: argparse.Namespace) -> int:
             from query.graph_walk import summary_line
 
             extra = f"｜{summary_line(payload)}"
-        elif kind == "watches":
-            extra = (f"｜在等 {payload['counters']['active']}"
-                     f"／停滯 {payload['counters']['stalled']}")
         elif kind == "positions":
             extra = (f"｜逐檔 {len(payload['rows'])}"
                      f"／真實成交 {len(payload['live']['tickers'])} 檔")
@@ -691,21 +726,18 @@ def build_parser() -> argparse.ArgumentParser:
                      help="另外（或只）materialize 資產配置：daily_beta_snapshot（--no-refresh --no-record-risk）的輸出照抄")
     mat.add_argument("--registry-listed", action="store_true",
                      help="materialize registry 裡所有有 research_ticker 的公司（APP 的第二種宇宙；不改 pq1 的 tracked 導出）")
+    mat.add_argument("--active-pages", dest="active_pages", action="store_true",
+                     help="materialize 有現行敘事、已持有或有故事頁的活躍公司（跳過無敘事背景檔，Phase 9A Step 9A.3）")
+    mat.add_argument("--prune-inactive", dest="prune_inactive", action="store_true",
+                     help="搭配 --active-pages／--tracked 時，清理目錄中不在本輪目標集合的非活躍個股快取（derived cache，並列印清單）")
     mat.add_argument("--tracked", action="store_true",
                      help="materialize 所有追蹤中的標的（與 pq1 drain 同一個導出權威，不手寫清單）")
     # dest 與 state kind 同名（`graph_walk`），`_STATE_FLAGS` 才比對得起來。
     # ⚠ 2026-09-26（Phase 2 Step 2.6）取代 `--coverage`：舊旗標刻意不留別名——留著就是一條沒人用、卻仍放行的入口。
     mat.add_argument("--graph-walk", dest="graph_walk", action="store_true",
                      help="另外（或只）materialize 走圖：query.graph_walk.collect() 九型問句的命中／母體照抄")
-    mat.add_argument("--watches", action="store_true",
-                     help="另外（或只）materialize 事件監看：Event Watch registry ＋ 追源 backlog 的原值照抄")
     mat.add_argument("--positions", action="store_true",
                      help="另外（或只）materialize 部位與問責：outcome 腳本 collect() ＋ Decision Store 計數器")
-    # dest 刻意與 state kind 同名（`account_scorecard`）——名字一致，`_STATE_FLAGS` 才比對得起來，
-    # 不必再維護一張 flag→kind 的映射表（而映射表正是下一個會忘記更新的東西）。
-    mat.add_argument("--scorecard", "--account-scorecard", dest="account_scorecard",
-                     action="store_true",
-                     help="另外（或只）materialize 帳號計分表：D5 五欄＋三個偏差（會抓價格，唯一連外的 materializer）")
     mat.add_argument("--candidates", action="store_true",
                      help="另外（或只）materialize 候選狀態板：敘事宣告 × Sheet 持有 × 前提每天重驗（唯讀；會讀 Sheet readonly）")
     mat.add_argument("--structure-readings", action="store_true",

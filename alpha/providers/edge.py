@@ -24,7 +24,13 @@ def load_edge_thresholds(path: Path | None = None) -> dict[str, Any]:
     cov = payload.get("analyst_count_max")
     if not isinstance(cap, (int, float)) or isinstance(cap, bool) or not isinstance(cov, int) or isinstance(cov, bool):
         raise ValueError("config/alpha_screen.json 缺 market_cap_max_usd／analyst_count_max 或型別不對")
+    hard_gate = payload.get("hard_gate_enabled", True)
+    if not isinstance(hard_gate, bool):
+        raise ValueError("config/alpha_screen.json 的 hard_gate_enabled 必須是布林值")
+    mega = payload.get("excluded_mega_anchors") or ()
     return {"market_cap_max_usd": float(cap), "analyst_count_max": int(cov),
+            "hard_gate_enabled": hard_gate,
+            "excluded_mega_anchors": tuple(str(x) for x in mega),
             "effective_from": payload.get("effective_from"), "version": payload.get("version")}
 
 
@@ -93,11 +99,12 @@ def attach_prior_judgments(edges: dict[str, dict[str, Any]], *, db_path: Path | 
 
 def edge_states_with_prior(tickers: Sequence[str], *, db_path: Path | None = None,
                            thresholds: Mapping[str, Any] | None = None) -> dict[str, dict[str, Any]]:
-    """候選板用的那一份：今天的判定＋今天判非邊緣的檔的前一次判定，兩趟共用一個 FX 快取（一輪仍只打一次外部）。"""
+    """候選板用的那一份：今天的判定＋（若仍開著邊緣硬門檻才算）前一次判定，兩趟共用一個 FX 快取。"""
     cache: dict[str, float | None] = {}
     limits = dict(thresholds or load_edge_thresholds())
     out = edge_states(tickers, db_path=db_path, thresholds=limits, fx_cache=cache)
-    attach_prior_judgments(out, db_path=db_path, thresholds=limits, fx_cache=cache)
+    if limits.get("hard_gate_enabled", True):
+        attach_prior_judgments(out, db_path=db_path, thresholds=limits, fx_cache=cache)
     return out
 
 

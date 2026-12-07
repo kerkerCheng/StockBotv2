@@ -405,7 +405,8 @@ def _derive_row(ticker: str, company_id: str | None, *, records: Sequence[Invest
         # （沒算時整板 `cohort_check` 說）
         "cohort_changed": None,
         "edge": {**{k: (edge or {}).get(k) for k in ("state", "label", "reasons", "market_cap_usd", "analyst_count",
-                                                     "on_threshold", "inputs_as_of", "prior", "prior_absence")},
+                                                     "on_threshold", "inputs_as_of", "prior", "prior_absence",
+                                                     "hard_gate_enabled", "is_mega_anchor")},
                  "market_cap_label": cap_label((edge or {}).get("market_cap_usd"))},
         # 邊緣判定少一個輸入時的那一句（下面判邊緣時才填；已持有、非邊緣確認、舊版不填）——是標記，不是分組；
         # 2026-11-01 起「非邊緣待確認」（今天才翻成非邊緣）也寫在這一格
@@ -556,32 +557,35 @@ def _derive_row(ticker: str, company_id: str | None, *, records: Sequence[Invest
     row["rewrite_words"] = rewrite_words(row["rewrite"])
     if row["group"] == "held":
         return row
+    # 紅隊煞車 B2（2026-12-06 Phase 9A Step 9A.2）：需求錨大買家／大型 Beta 核心權值只進大買家健康度觀測，不進 Alpha 做深
+    if (edge or {}).get("is_mega_anchor"):
+        row["edge_note"] = "需求錨大買家／大型 Beta 核心權值（只進大買家健康度觀測，不進 Alpha 做深）"
+        row.update(side="not_multiple", derived="not_multiple")
+        return row
+    hard_gate = (edge or {}).get("hard_gate_enabled", True)
     state = (edge or {}).get("state")
-    if state == "not_edge":
-        if not_edge_confirmed(edge):
-            row.update(side="not_multiple", derived="not_multiple")
+    if hard_gate:
+        if state == "not_edge":
+            if not_edge_confirmed(edge):
+                row.update(side="not_multiple", derived="not_multiple")
+                return row
+            prior = (edge or {}).get("prior") or {}
+            row["edge_pending"] = {"prior_state": prior.get("state") if prior else None,
+                                   "prior_inputs_as_of": prior.get("inputs_as_of") if prior else None,
+                                   "prior_absence": (edge or {}).get("prior_absence")}
+            row["edge_note"] = not_edge_pending_note(edge)
+            if eff == "open":
+                row.update(side="edge_unmeasurable", derived="edge_unmeasurable")
+                return row
+            row.update(group=eff, derived=eff)
             return row
-        # 遲滯（2026-11-01；failure log #110 第 4 次）：今天才翻成非邊緣（前一次判邊緣／無法量／沒有更早的／沒讀到）——
-        # 不列撤回建議，照敘事分組、列上帶標記；宣告可開的照「缺輸入不放行」那條既有的路（同一個附組、同一句標記）
-        prior = (edge or {}).get("prior") or {}
-        row["edge_pending"] = {"prior_state": prior.get("state") if prior else None,
-                               "prior_inputs_as_of": prior.get("inputs_as_of") if prior else None,
-                               "prior_absence": (edge or {}).get("prior_absence")}
-        row["edge_note"] = not_edge_pending_note(edge)
-        if eff == "open":
-            row.update(side="edge_unmeasurable", derived="edge_unmeasurable")
+        if state != "edge":
+            row["edge_note"] = edge_note(edge)
+            if eff == "open":
+                row.update(side="edge_unmeasurable", derived="edge_unmeasurable")
+                return row
+            row.update(group=eff, derived=eff)
             return row
-        row.update(group=eff, derived=eff)
-        return row
-    if state != "edge":
-        # 缺輸入不放行（`alpha.edge`）——要擋的只有宣告可開的那一種；缺 X／不要照敘事分組、帶標記
-        # （2026-10-30 使用者「好 改吧」：原本一律蓋掉宣告，敘事寫的 X 與「不要」的理由都被藏進這一組，L12）
-        row["edge_note"] = edge_note(edge)
-        if eff == "open":
-            row.update(side="edge_unmeasurable", derived="edge_unmeasurable")
-            return row
-        row.update(group=eff, derived=eff)
-        return row
     if eff == "open":
         blocking = blocking_for_open(str(company_id), ticker, watches=watches, lifecycle=lifecycle,
                                      brief_ids=brief_ids, current_brief=brief)
@@ -865,14 +869,21 @@ def candidate_context(tickers: Sequence[str], *, today: date | None = None,
         cohort_note = None
     except Exception as exc:  # noqa: BLE001 — 只讓「組變了」宣告沒算
         cohort_records, cohort_errors, cohort_note = None, [], f"{type(exc).__name__}: {str(exc)[:80]}"
+    from .edge import edge_states_with_prior, load_edge_thresholds
+    from ..edge import is_mega_anchor
+
+    limits = load_edge_thresholds()
+    edge_map = edge_states_with_prior(sorted(set(universe) | set(extra)), thresholds=limits)
+    for t, e in edge_map.items():
+        cid = extra.get(t) or registry.company_id_for_ticker(t)
+        e["is_mega_anchor"] = is_mega_anchor(cid, limits)
     return {"today": today, "registry": registry, "universe": universe, "extra": extra, "watches": watches,
             "cohort_records": cohort_records, "cohort_records_note": cohort_note,
             "cohort_parse_errors": list(cohort_errors),
             "execution_access": access_data, "execution_access_note": access_note,
             "lifecycle": lifecycle, "reading_rows": reading_rows, "reading_errors": list(reading_errors),
             "retracted_cells": retracted_cells,
-            # 今天的判定＋今天判非邊緣的檔的前一次判定（遲滯，2026-11-01）；兩趟共用一個 FX 快取
-            "held": held, "edges": edge_states_with_prior(sorted(set(universe) | set(extra))),
+            "held": held, "edges": edge_map, "edge_thresholds": limits,
             "ledger_present": ledger_present, "ledger_tickers": ledger_tickers,
             "bets": bet_index(structure, seats_from_edges(graph_edges)), "stories": stories,
             "company_assertions": company_assertions, "company_assertions_note": assertions_note,
@@ -933,7 +944,9 @@ def no_narrative_reason(edge: Mapping[str, Any] | None, records: Sequence[Any], 
     from .closure import population_detail
 
     edge = dict(edge or {})
-    if edge.get("state") == "not_edge":
+    if edge.get("is_mega_anchor"):
+        reason = "需求錨大買家／大型 Beta 核心權值——只進大買家健康度觀測，不進 Alpha 做深佇列"
+    elif edge.get("state") == "not_edge" and edge.get("hard_gate_enabled", True):
         line, _due = population_detail("non_multiple", "", {"edge": edge}, board_day=today.isoformat(),
                                        last_brief=None, today=today)
         # 判定日不上畫面（2026-10-29 使用者：「太多日期很沒必要」）；閉環那一邊照舊帶日期
@@ -1006,7 +1019,9 @@ def page_input(context: Mapping[str, Any], ticker: str, company_id: str | None, 
         access = access_payload(context, ticker, today)
         row_absence = {"kind": "not_yet_recorded", "reason": no_narrative_reason(edge, records, today=today),
                        "edge_state": (edge or {}).get("state"),
-                       # 買不到＝規定不寫（2026-11-19），與非邊緣同一種出口；None＝不知道（照「該寫」那一組）
+                       "hard_gate_enabled": bool((edge or {}).get("hard_gate_enabled", True)),
+                       "is_mega_anchor": bool((edge or {}).get("is_mega_anchor", False)),
+                       # 買不到＝規定不寫（2026-11-19），與非邊緣／大買家錨點同一種出口；None＝不知道（照「該寫」那一組）
                        "buyable": (access or {}).get("buyable")}
     else:
         # Sheet 讀不到時「也沒有持有」是沒驗過的否定（3.7 R1；L12）——產生端宣告暫停，不是「還沒做」。
@@ -1134,9 +1149,16 @@ def load_board(tickers: Sequence[str], *, today: date | None = None,
     # 帶寬的人話由產生端給（心跳、closure-gate 照抄，L16）；宇宙空就是空 list（不是沒算）、帶寬 None。
     from alpha.edge import band_label
 
-    board["on_threshold"] = on_threshold_entries({t: edges.get(t) for t in board_universe},
-                                                 {str(r.get("ticker")) for r in rows if r})
-    board["on_threshold_band"] = band_label(next((e.get("thresholds") for e in edges.values() if e), None))
+    hard_gate_on = bool((ctx.get("edge_thresholds") or {}).get("hard_gate_enabled", True))
+    if hard_gate_on:
+        board["on_threshold"] = on_threshold_entries({t: edges.get(t) for t in board_universe},
+                                                     {str(r.get("ticker")) for r in rows if r})
+        board["on_threshold_band"] = band_label(next((e.get("thresholds") for e in edges.values() if e), None))
+    else:
+        # 2026-12-06 Phase 9A Step 9A.2：100 億市值／12 家分析師硬門檻已拆除，不再印「在門檻上」噪音
+        board["on_threshold"] = []
+        board["on_threshold_band"] = None
+    board["edge_hard_gate_enabled"] = hard_gate_on
     board["counts"]["on_threshold"] = len(board["on_threshold"])
     board["document_requests_check"] = doc_check
     # ③ 算了沒有（INV-3）：圖讀不到時「新邊沒讀」是沒算，心跳 ⑤ 照這一格印「未算」，不印成 0

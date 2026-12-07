@@ -776,14 +776,21 @@ def candidate_short_lines(state_dir: Path | None) -> list[str]:
     from alpha.candidates import SIDE_LABELS
 
     c = hb.candidate_counts(board)
-    # 邊緣無法量＝卡片上帶標記的檔數（2026-10-30 起不是分組）；宣告可開而不放行的那一附組不是 0 才印
-    cover = f"- 覆蓋：邊緣無法量 {c['edge_unmeasurable']}｜邊緣卻沒敘事 {c['edge_gap']}"
-    # 非邊緣待確認／在門檻上（遲滯，2026-11-01）：短版不是 0 才印；完整心跳段 2 每天印名單
-    for key, label in (("open_unmeasurable", SIDE_LABELS["edge_unmeasurable"]), ("unmeasured", "量不到卻沒敘事"),
-                       ("legacy", "舊版"), ("precondition_failed", "前提失效"),
-                       ("not_edge_pending", "非邊緣待確認"), ("on_threshold", "在門檻上")):
-        if c.get(key):
-            cover += f"｜{label} {c[key]}"
+    if c.get("edge_hard_gate_enabled", True):
+        # 舊板（100 億市值／12 家硬門檻啟用時）：保留原本覆蓋行
+        cover = f"- 覆蓋：邊緣無法量 {c['edge_unmeasurable']}｜邊緣卻沒敘事 {c['edge_gap']}"
+        for key, label in (("open_unmeasurable", SIDE_LABELS["edge_unmeasurable"]), ("unmeasured", "量不到卻沒敘事"),
+                           ("legacy", "舊版"), ("precondition_failed", "前提失效"),
+                           ("not_edge_pending", "非邊緣待確認"), ("on_threshold", "在門檻上")):
+            if c.get(key):
+                cover += f"｜{label} {c[key]}"
+    else:
+        # Phase 9A Step 9A.2：硬門檻已拆，清掉「邊緣無法量／在門檻上」噪音；改印乾淨無敘事與大買家隔離計數
+        no_narr_open = c["edge_gap"] + c["unmeasured"]
+        cover = f"- 覆蓋：無敘事 {no_narr_open}｜大買家錨點隔離 {c['non_edge']}"
+        for key, label in (("legacy", "舊版"), ("precondition_failed", "前提失效"), ("not_buyable", "買不到不寫")):
+            if c.get(key):
+                cover += f"｜{label} {c[key]}"
     # 逾期型反證（2026-11-03 盲點修法第 10 條②）：每天印、0 也印——常駐計數器，不靠人記得（L14）
     from alpha.candidates import deadline_line
 

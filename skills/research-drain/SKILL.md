@@ -53,7 +53,7 @@ check 通過後**取鎖再開跑**（2026-09-02 起雙向互斥：排程 harvest
 ```powershell
 & '.venv\Scripts\python.exe' scripts\writer_guard.py acquire --minutes <預計時長> --purpose "research-drain"
 # …工作…
-& '.venv\Scripts\python.exe' -m webapp materialize --tracked --registry-listed --candidates   # 收尾重算（約 20 分鐘，背景跑）
+& '.venv\Scripts\python.exe' -m webapp materialize --tracked --active-pages --prune-inactive --candidates   # 收尾重算活躍頁與候選板
 & '.venv\Scripts\python.exe' scripts\writer_guard.py release
 ```
 
@@ -73,14 +73,12 @@ writer lock 是雙向互斥：排程 harvest 也會 acquire `scheduled`，互動
 git status --short
 & '.venv\Scripts\python.exe' -m engine_b.cli consume-fired          # 段 1：fired 的追源 watch 排回 pq1（零 token）
 & '.venv\Scripts\python.exe' -m engine_b.todo sync                  # 段 1 的 pq2 型翻醒＋同步待辦池
-& '.venv\Scripts\python.exe' -m engine_b.todo standing-go --run     # 段 2b：常規授權類別（config/standing_authorization.json）直接下使用者本來會下的 go
 & '.venv\Scripts\python.exe' -m engine_b.cli counts
 & '.venv\Scripts\python.exe' -m engine_b.todo list
 & '.venv\Scripts\python.exe' -m engine_b.cli drain                  # 首行是段 0–1 計數器；假設對照的 fired watch 逐筆列在這裡
 ```
 
-機械段不吃研究預算，跑完才知道研究段真正有多少工作——2026-09-08 實測 39 筆 fired 沒人接、
-`drain` 卻顯示佇列只剩 2 件，就是因為這三支從沒被排進任何流程。
+機械段不吃研究預算，跑完才知道研究段真正有多少工作（`11_standing_go` 已於 Phase 9A.3 從 daily 退役，保留 CLI 手動相容）。
 
 ⚠ **這一步在續跑時同樣要做。** token 用完後的新 session 必須能只靠 repo 狀態接手——
 `git status --short`、`todo_pool.json`、`counts`、各 action／decision receipt——
@@ -134,104 +132,27 @@ entity 型等待只比「發文的是不是這家公司」——醒來先擋著�
 與「缺 X」在等的事（`wake_brief` watch；11-03 前等回落舊紀錄建的照算）**醒來、被判觸及或到期未判**都進這一段——不鑄 pq2、
 不進假設對照。下一步是**重寫那一檔的敘事**（研究；寫敘事是強模型的工作，便宜模型只列出來交回）：
 
-- ⓪ **價格的叫醒 2026-11-03 退役**（盲點修法第 18＋16 條：已定價等回落併回可開）：已回落（#116）、重開條件達成／沒寫重開條件（#124）、
-  只差已定價（#123）都不再出現——價格動了不再叫研究重寫，已定價是可開那一句脈絡、由使用者在短版 ③「可開待你選」自己下。
-  舊的等回落紀錄讀成可開、每天走同一道起始門（下面段 5「可開分起始與加碼兩道門」）：過了就在「可開」、短版 ③ 列出來等使用者選；
-  沒過就在「前提失效」，照列上寫的那一項重寫（多半是沒寫反證、押的讀圖判 neither、會死嗎紅）。11-03 前等回落建的喚醒 watch
-  照舊等到期、醒了照本段重寫——新的一版寫不出等回落（寫入端 ④⁰ 拒收）：過得了起始門就宣告可開，過不了就照證據寫缺 X 或不要。
+- ⓪ **價格叫醒與舊等回落已退役（2026-11-03）**：價格動了不再叫研究重寫；舊的等回落紀錄讀成可開、走起始門，新版寫入只宣告可開／缺 X／不要。
 
 - ⓐ 讀那一檔的現行敘事（`python -m alpha brief <T>`）與觸發的 watch（`python -m engine_b.event_watch list`），
-  並列私有區點名它的報告（`python -m sourcing.private_docs <T>`；券商只指路——讀那幾頁，主張照舊要一手印證，原文與轉述都不進 repo；
-  failure log #141：AXTI 的反方線索在一份 10-20 就讀過的私有報告裡，讀圖與敘事一路沒引用）；台股另看它近 90 天的重訊在不在池裡——
-  心跳段 1「MOPS 重訊回補」的 90 天回補待做非 0 時（2026-11-11 起約十輪補完），讀台股前用 `python -m fetchers.mops_open_data --history <T>
-  --year Y --month M --with-detail` 手查它近幾個月（failure log #148：金居、高力三則重訊是逐檔上 MOPS 手查才找到）；
+  並列私有區點名它的報告（`python -m sourcing.private_docs <T>`；券商只指路——讀那幾頁，主張照舊要一手印證，原文與轉述都不進 repo）；
+  台股若 MOPS 近 90 天回補有缺，用 `python -m fetchers.mops_open_data --history <T> --year Y --month M --with-detail` 手查。
 - ⓑ 重跑 `python -m alpha research <T>` 的 packet（`brief_frame` 是 v2）與三題稽核區（`python -m alpha lights <T>`）；
-  **兩個都預設遮價格**（failure log #152）：packet 的市價、市值、目標價、本益比，讀燈的已定價三行與稀釋那盞的市值印成
-  「〔已遮：價格〕」——缺席照印。要答已定價那一格才加 `--prices`；Q3W 名單內的檔**先寫完裁決行再加**（ⓔ）。讀上一版全文用
-  `python -m alpha brief <T> --show [<id>]`（寫入端記下的已定價①同樣遮掉）。不要自己 dump 三題、不要直接開
-  `library/private/app/` 的個股頁或候選板物化檔與敘事 jsonl——那幾份是給 APP 的，同一份就帶價格；
-- ⓑ′ **連結斷了**（2026-09-29 Step 3.6；心跳段 3「敘事該重寫 N（其中連結斷 M）」、候選板那一列的「該重寫」）：敘事
-  `disproof[].link_source_ref` 連到的 watch 已不在盯，並寫出為什麼斷——來源已收掉（讀圖重讀、memo 換版）就把那條改成新來源鍵
-  （新讀圖的 `reading:<新 id>#n`）或改為新登；來源被判觸及／到期未判就先看來源那一邊（thesis 複查、節點重讀）怎麼處置，再改寫這份敘事；
-- ⓑ″ **騎舊讀圖／新邊沒讀**（2026-10-29 敘事 stale 計數器；⑤「敘事該重寫」點名是哪幾檔、候選板那一列的 `rewrite[]` 寫到哪條邊、
-  哪幾份文件——**心跳段 3 那一行只數 watch 與連結斷，不含這兩種**）：騎舊讀圖＝那一格現行已是另一份讀圖，讀新的那份、換騎
-  （判斷沒變也要換騎）；新邊沒讀＝正文最後一次改動之後，圖上這家公司多了邊、而敘事沒引過那條邊的任何一份來源——**讀列出的文件**，
-  照讀到的改寫正文，並把文件放進該格的 `evidence_refs`（`graph://source/<doc_id>` 或原始網址）。讀完判斷不變也要引：
-  只換騎、不改正文、不引那份文件，這一條不會滅；它指出的是「沒讀過」，引用就是讀過的收據。
-- ⓑ‴ **判讀變了／家數變了**（2026-11-03 敘事 stale ②④；⑤ 同一格點名、`rewrite[]` 寫出哪一格、正文寫於哪份讀圖、現行哪份、
-  供給側多了少了哪幾家）：正文最後一次改動時騎的那份讀圖，與這一格現行的讀圖判讀不同、或供給側家數不同——**換騎不夠，正文要改**：
-  讀現行讀圖的 `reading`（`python -m alpha structure-reading <node> --list`），改寫受影響的句子（需求側、瓶頸、我們的賭注、該為真；家數與
-  競爭格局寫到的地方）。**寫入端拒收**正文一字不改、卻跨過判讀或家數改變的換騎（⑫；不看 note 寫什麼）——判斷不變也要在正文裡
-  寫出新的判讀或家數為什麼不改變結論。
-- ⓑ⁗ **裁決點過了**（2026-11-10，failure log #150；⑤ 同一格點名、`rewrite[]` 寫出是哪一種）：何時格寫的日子過了、點名的 SEC 定期報告
-  （10-Q／10-K／20-F／40-F）在寫下之後交了（列上帶 lead id），或把 `{next_checkpoint_date}` 寫成某件事的日子而那件事已過——**先讀那份
-  文件或那件事的結果**，照讀到的改正文，再把何時格改成下一個裁決點。只改別格、照抄何時格的換版不會滅（「寫下那天」從這段文字最早
-  出現的那一版算），寫入收據也會印。佔位字單獨寫（「…。{next_checkpoint_date}。」）：它每天換成名冊上的下一個日子，寫成「{next_checkpoint_date}
-  的第三季財報」那件事一過句子就錯。每個月都有的（月營收）寫「每月 10 日前」——寫成「11 月 10 日前的 10 月營收」，它一過就叫重寫。
-  抓不到的：沒寫日期、點名的不是 SEC 定期報告（「等第三季財報」「等法說」「6-K」）——照舊自己看。
-  改期照實寫「11-30 的第三季報告（由原定 11-26 延後）」就好：同一句有改期的字和新的那一天，原定那天不算裁決點（failure log #174）；
-  只寫「原定 11-26 延後」沒寫新日子的照舊叫重寫——新日子出來再改這一格。
-- ⓑ⁵ **組變了**（2026-12-03，failure log #164 第 3 次；⑤ 同一格點名、`rewrite[]` 寫出加入或離開哪一組、哪一版、哪天起）：已定價那段文字
-  寫下之後，組帳換版讓這一家加入或離開某一組（只比組帳、比 company_id，不讀正文）——先跑 `python -m alpha theme-cohort <T>` 看現行組，
-  把已定價格講組的那句改成對得上組帳：在組裡寫「它在「X」主題等權組裡（某日起），同口徑中位數 {cohort_median}，只當脈絡」、離組寫哪天起不在；
-  再把那一句綁三題稽核區的錨點（`alpha://three_questions/v1/<T>#cohort_median`）。原本沒提組的也會被點名——寫出組主張才會滅；
-  只改別格、照抄已定價格的換版不會滅（「寫下那天」從這段文字最早出現的那一版算）。抓不到的：寫的當下就寫錯（組帳前後一樣）——
-  寫組那句前一律先跑 `theme-cohort`。
-- ⓒ 寫新的一版 `python -m alpha brief <T> --add spec.json`，`acknowledged_touched[]` **逐條處置本公司名下
-  所有**該重寫的 watch（`still_holds`／`thesis_changed`／`retired`／`confirmed`＋一句 note）——**不列就拒收**；
-  換版與撤回都不會吞掉它們（已過到期日但 daily 還沒標記的，寫入端會先照日期轉成到期）。處置寫成 watch 既有的收據
-  （fired → consumed、觸及 → `judgment.handled`、到期 → `expiry_resolution: narrative_rewritten`）。
-  寫入收據的「一手：上一版之後進池、這一版沒指到的 N 則」（2026-11-10，failure log #32；只印、不擋，最多列 5 則）逐則看：讀過且無關就略過；
-  相關的（稀釋、擴產、客戶、裁決點）先讀、改正文、引用，再換一版——「沒指到」是指標比對，不是「沒讀過」的證明。
-- ⓓ **加碼條件**（`confirm[]`、watch 帶 `condition_role=confirm`，2026-10-04 Phase 7 Step 7.0d）也走這一段：
-  **觸及＝「結構確認了」的提醒，不是買進訊號**——新的一版以 `confirmed` 處置，在敘事裡寫明確認了什麼、候選狀態換不換
-  （系統不自動改）；**到期沒觸及**＝「確認事件沒在期限內發生」，本身就是資訊，照實處置（`still_holds`／`thesis_changed`／`retired`）。
-  它不是反證：不算進「反證：在盯／觸及」，也不擋可開。契約上是選填欄（寫入端不擋），但**持有或可開、且候選狀態不是「不要」的敘事要寫**——ROADMAP Phase 7 驗收②（2026-10-21 A9）；形狀見 packet 的 `brief_frame.spec_shape`。**持有但判「不要」的非倍率持股**（例：COHR）不在敘事寫 `confirm[]`——它的加碼與反證住 thesis（`thesis/lifecycle.json` 指的 memo；反證由 `todo sync` 登記成 watch），要補就走 thesis mutation（人工 gate），不拿敘事代寫。
-- ⓔ **Phase 7 Q3W 名單內的檔**（`docs/reports/phase7/cases.md` Q3W 名單 28 列，2026-10-21 凍結；整體盲點審查 2026-11-01 §2 D）：財報後換版、複查或判不換版的
-  **同一個邊界內**，在 cases.md Q3W「### 裁決（」段 append 一行——日期｜代號｜文件｜新版 `ib_*` 或不換版理由｜「錯」的 kind；缺 X 的列另記
-  registration 2026-11-01 的三格（X 有沒有被回答／候選狀態有沒有移動／新的 X 是不是同一件）。被評的斷言用**凍結那一版**自己寫的；寫裁決行之前不看價格
-  （量測日＝財報後第 30 天，先看價格結構裁決就被污染）——讀燈、讀全文走 ⓑ 那幾個預設遮價格的出口，寫完裁決行才加 `--prices`；
-  還是看到了就在揭露欄照實記。短版 ④「Q3W 裁決：到點 N｜已寫 M」點名到點未寫的檔——研究端換了版、量測端沒寫，
-  是 10-21～11-01 五列 0 行的那個失敗（L13）。
+  **兩個都預設遮價格**（failure log #152）：要答已定價那一格才加 `--prices`。讀上一版全文用
+  `python -m alpha brief <T> --show [<id>]`；不要直接開 `library/private/app/` 的物化檔或敘事 jsonl（都帶價格）。
+- ⓑ′ **連結斷了**：敘事 `disproof[].link_source_ref` 連到的 watch 已不在盯——來源已收掉就改連新來源鍵或改新登；來源已觸及／到期就先處置來源端再改寫敘事。
+- ⓑ″ **騎舊讀圖／新邊沒讀**（⑤「敘事該重寫」點名、候選板 `rewrite[]` 寫出哪條邊與哪幾份文件）：騎舊讀圖＝讀新讀圖並換騎；新邊沒讀＝讀列出的文件、照讀到的改寫正文並把文件放進該格 `evidence_refs`（判斷不變也要引）。
+- ⓑ‴ **判讀變了／家數變了**（候選板 `rewrite[]`）：正文最後一次改動時騎的讀圖，與現行讀圖判讀或供給側家數不同——**換騎不夠，正文要改**（寫入端拒收正文一字不改的換騎）。
+- ⓑ⁗ **裁決點過了**（failure log #150）：何時格寫的日子過了、點名的 SEC 定期報告已交、或佔位字指的事件已過——先讀文件或結果、照讀到的改正文，再改成下一個裁決點（佔位字單獨寫，每個月都有的月營收寫「每月 10 日前」）。
+- ⓒ 寫新的一版 `python -m alpha brief <T> --add spec.json`，`acknowledged_touched[]` **逐條處置本公司名下所有**該重寫的 watch（`still_holds`／`thesis_changed`／`retired`／`confirmed`＋一句 note）——**不列就拒收**；寫入收據點名的上一版後新進一手逐則核閱。
+- ⓓ **加碼條件**（`confirm[]`、watch 帶 `condition_role=confirm`）：**觸及＝結構確認提醒，不是買進訊號**——新版以 `confirmed` 處置並寫明狀態換不換；到期沒觸及亦照實處置。持有或可開（非「不要」）的敘事必寫；持有但判「不要」的持股其反證與加碼住 thesis，走 thesis mutation（人工 gate）。
 
-**段「故事」（個股頁首屏的人話；2026-10-29 使用者看手機：「理由太冗長看不完」，同時「還是很 appreciate 這種說故事的方式……
-至少是一個故事我可以理解為什麼我可以投資或不能」）**：故事是敘事那一格的人話，**依據不搬家**——原文、日期、出處照舊住敘事，
-首屏的展開裡照印。兩個入口：①**每寫一版敘事（新寫、換版、改狀態），同一個邊界內接著寫它的故事**——換版那一刻舊故事就不算數，
-首屏退回印依據；②⑤「故事還沒寫」有數（從沒寫／敘事換版）——三段固定清空後、走圖之前清。
+> **Phase 9A Step 9A.4 退役清單（不再在 drain 重複維護，2026-12-06）**：
+> 已停辦 `todo.story`（9 格短故事）、`todo.bet_line`／`todo.bet_vague`／`todo.no_check_day`（獨立 4 格賭注句）、`todo.fact_anchor`（舊 338 句回填）、`todo.fact_check`（舊 13% 猜行核對）、`todo.no_cohort` 與 `brief:cohort_changed`（主題組重寫）、`todo.edge_no_narrative`（隨 100 億市值門檻退役）、以及已於 Phase 7 一期結案的 Q3W 名單裁決。新做深檔的數字紀律與估計防呆由 Phase 9B「三條線賠率卡＋財報三陷阱＋紅隊核數」承接。
 
-```powershell
-& '.venv\Scripts\python.exe' -m alpha stories --gaps                  # 缺哪幾檔（與 ⑤ 同一份判定）
-& '.venv\Scripts\python.exe' -m alpha brief <T>                       # 依據：故事只能說這裡有的
-& '.venv\Scripts\python.exe' -m alpha stories <T>                     # 舊故事（換版時照舊故事改）
-& '.venv\Scripts\python.exe' -m alpha stories --check spec.json       # 乾跑：逐條說哪裡不過
-& '.venv\Scripts\python.exe' -m alpha stories --add spec.json         # 一批全過才寫
-& '.venv\Scripts\python.exe' -m webapp materialize <T…> --candidates   # 個股頁與首頁卡片才看得到
-```
-
-spec：`{ticker, brief_id, slots: {敘事七格 ＋ revenue（營收從哪來）＋ events（最近發生什麼、影響多大）}, evidence: {revenue: [library/raw/…], events: […]}, candidate: {story, missing_label}}`。寫入端擋得到的（字數、完整日期、相對年、內部 id、系統詞、英文長串、長引文、禁字表）`--check` 會逐條說，不必背；**擋不到的是下面四條**：
-
-- **讀者是拿手機的人，要的是「為什麼可以投資或不能」**：每格一到兩句；主詞是公司、產品、客戶，動詞是發生過的事。
-- **拿掉查核用的，留下因果**：讀圖版本、「寫這句時」的口徑、逐家點名、英文逐字、日期（裁決點寫「11 月上旬」）照舊在依據裡；
-  留下的是誰付錢、卡不卡在它、客戶為什麼選它、什麼會換掉它、翻倍要什麼為真、錯的訊號。
-- **故事不比依據多主張**：不加新事實與新數字（數字用敘事的 placeholder 或依據裡寫明的數）；營收、事件兩格沒有依據格，evidence 指 `library/raw/` 的一手檔。
-  「讀到邊」照舊——依據答不出客戶為什麼選它，故事就寫缺什麼，不得為了好讀寫成有。
-- **股價走勢帶截至**（2026-11-19，寫入端拒收）：寫回落、見高點、反彈，同一句帶月份粒度的截至——「脈絡（10 月底）：…」；
-  截至取**依據寫那句的日子**（「寫這句的 2026-10-28」→「（10 月底）」），不是今天：寫成今天就比依據多主張，要更新數字就換一版敘事。
-- **候選理由一句（≤80 字）講為什麼是這個狀態；缺 X 的短標 ≤6 字、看了就知道缺什麼**（「客戶具名」「合約金額」）。
-  ⚠ 故事每一格都不用 `{next_checkpoint_date}`（寫入檢查擋）：它填的是名冊上最近的未來催化劑日，不是你講的那個裁決點，日子一過就換成下一個或「（尚無）」——`when` 寫月份字（「11 月中的第三季財報」）。
-
-例（COHR「卡在哪」，依據 459 字 → 故事 96 字）：依據寫了讀圖版本與日期、圖上 11 家逐家點名與各自何時補產能、NVIDIA 部落格的英文逐字、
-季報「非獨家」、Lumentum 內製兩成；故事是「卡的是這一層的量，不是它：做這種雷射的有十來家，補產能的速度量不到；NVIDIA 把它和
-Lumentum、住友並列，協議也是非獨家。它和別家不同在六吋磷化銦產線；會讓它被換掉的是買家自己做。」
-
-**段「故事頁對版」（Phase 8；⑤「故事頁該對版」有數時，和「故事還沒寫」同一個時點清）**：故事頁是做深過的那幾檔的長版
-（`skills/stock-story`），它對著一版敘事寫；這一格點名三種對不上——敘事換版、頁上寫的等待沒登記、押的單位對不上。
+**段「故事頁對版」（Phase 8；⑤「故事頁該對版」有數時清）**：故事頁是做深過的那幾檔的長版（`skills/stock-story`），它對著一版敘事寫；這一格點名三種對不上——敘事換版、頁上寫的等待沒登記、押的單位對不上。
 **敘事換版**：先讀新舊兩版的差（`python -m alpha brief <T> --show <舊 id>` 對 `--show`），頁上講的沒變就 `rebind` 附一句差在哪，
-變了才照 stock-story 小修那幾節、`check` 過再 `add`——**不重寫整頁**。條件逐字沒變、還在等的反證與加碼條件換版時沿用原編號
-（2026-11-27），頁上不必動。⚠ 改了字的（或舊的已醒來要處置的）新版另開編號，等待還掛在舊編號上時 `rebind` 會拒收（照抄會把還在等的條件
-印成「已處理」）：照 watch 來源的 `brief:<id>#<第幾條>` 把 `page.json` 的那幾列換成新版的編號，`brief_id` 一起換，再 `check`、`add`
-（`add` 同一條規則擋）。**等待沒登記**：在敘事換版時把它登記成反證或加碼條件，
-再 `add` 一版補上 `watch_id`；不該等的就從頁上拿掉。**押的單位對不上**：敘事換版改押；圖上缺的那一層只登記成線索（入圖照人工 `go`）。
+變了才照 stock-story 小修那幾節、`check` 過再 `add`——**不重寫整頁**。條件逐字沒變、還在等的反證與加碼條件換版時沿用原編號；改了字的新版另開編號時，`page.json` 要換成新版編號與 `brief_id` 再 `check`/`add`。**等待沒登記**：換版時補登記或從頁上移除。**押的單位對不上**：換版改押；圖上缺層只登記線索（入圖照人工 `go`）。
 
 ```powershell
 & '.venv\Scripts\python.exe' -m alpha story-page gaps                        # 哪幾檔、哪一種、怎麼清（與 ⑤ 同一份判定）
@@ -241,56 +162,21 @@ Lumentum、住友並列，協議也是非獨家。它和別家不同在六吋磷
 & '.venv\Scripts\python.exe' -m webapp materialize <T>                        # APP 個股頁才看得到
 ```
 
-**段「賭注句」（一檔一句四格：押什麼｜翻倍要哪個營業數字｜下一個對帳日｜認錯看哪一條；2026-11-20 使用者：「難把敘事組成一個
-我們在賭的東西」「沒有 timing」）**：可開與已持有每檔一句，住故事紀錄的選填鍵 `bet`——**不換敘事版本**。寫的人只寫三樣；
-押哪一層（照抄敘事的 `rides[]`）、下一個對帳日（何時格裡寫得出是哪一天的日子與名冊檢核點，取較早的）、那一條反證的 watch 與
-到期日，都由候選列每次物化重算。
-整批寫 2026-11-28 使用者放行（「1 go」：照現行敘事寫，不換敘事版本、不改候選狀態、不對外蒐證；當天 24 檔寫完、三格歸零）。
-之後新進可開或已持有、或敘事換版而過期的檔，三格照常清：照這一段寫，「沒有對帳日」是何時格沒寫出日子——重述何時格。
-
-```powershell
-& '.venv\Scripts\python.exe' -m alpha stories <T>                                # 現行故事與賭注句（沒寫印「還沒寫」）
-& '.venv\Scripts\python.exe' -m alpha brief <T>                                  # 依據：反證的序號、必須為真與量級那兩格的數字
-& '.venv\Scripts\python.exe' -m alpha stories --bet-only --check spec.json       # spec：[{ticker, bet: {stake, doubling, disproof}}]
-& '.venv\Scripts\python.exe' -m alpha stories --bet-only --add spec.json         # 故事其他格沿用現行那一筆，只加或換賭注句
-& '.venv\Scripts\python.exe' -m alpha brief-check <T> --flags-only               # 賭注句跟故事一起逐句核：被標的句子回原文核過，要改字就再 --add
-& '.venv\Scripts\python.exe' -m alpha brief-check <T> --record --changed K --note "加賭注句：…"   # 故事換了：記核對紀錄（K＝核對後改了幾句）
-& '.venv\Scripts\python.exe' -m webapp materialize <T…> --candidates             # 個股頁、依層頁、首頁日曆才看得到
-```
-
-- **`stake`（≤60 字）**：押的是哪一個量、為什麼是它。不重寫層名——畫面自己印押的層。
-- **`doubling`（≤80 字）**：翻倍要哪個**營業數字**到多少、最晚哪一年哪一季的哪一份文件看得到。數字只能來自依據；依據沒有數字就先補依據，
-  補不出來寫「無法量：缺 X」——**不得為了讓計數歸零自己生一個數字**（「無法量」是合法的寫法，不留在待做格裡）。
-  不寫價格、目標價、報酬率、本益比，不用佔位字（這一句也印在依層頁與日曆，那裡沒有值可填）：只寫門檻，現在是多少留在依據——寫入端都會擋。
-- **`disproof`**：這一版敘事 `disproof[]` 的序號（從 1 起）——挑**最要命**的那一條，不是最近到期的那一條。
-- **對帳日不是你寫的，是程式讀何時格讀到的**：何時格寫出帶年份的日期與那一份文件（「2026 年報，法定期限 2027-04-30」）它才讀得到；
-  只寫「2027 年初」「約 2–3 月」讀不出日子。畫面把那一句原文跟日子一起印，讀錯看得出來。
-- 寫了之後它跟故事其他句一起進逐句核對；敘事換版，賭注句跟著過期（⑤ 那一格會自己出現）。
-
-**段「淺寫頁首」（⑤「頁首還沒寫」；2026-11-27 使用者：沒做深的檔「我看不懂」、不知道要不要做深 →「走2」）**：可開與已持有、
-還沒有故事頁的每一檔，故事帶一段頁首——標題一句＋三到四段（它是誰、已經知道的、夢在哪、什麼會讓夢醒），住故事紀錄的選填鍵
-`hero`，**不換敘事版本**。寫法照 [`skills/stock-story/SKILL.md`](../stock-story/SKILL.md)「淺寫頁首」段：只用帳上已有的敘事、
-故事與它們的引用，**不對外蒐證**（要蒐證就是做深，由使用者點名）；每句句尾帶來源標記。
+**段「淺寫頁首」（⑤「頁首還沒寫」）**：可開與已持有、還沒有故事頁的每一檔，故事帶一段頁首——標題一句＋三到四段（它是誰、已經知道的、夢在哪、什麼會讓夢醒），住故事紀錄的 `hero`，**不換敘事版本**。寫法照 [`skills/stock-story/SKILL.md`](../stock-story/SKILL.md)「淺寫頁首」段：只用帳上已有的敘事與引用，**不對外蒐證**（要蒐證就是做深）；每句句尾帶來源標記。
 
 ```powershell
 & '.venv\Scripts\python.exe' -m alpha stories --hero-gaps                         # 該寫的那幾檔（與 ⑤ 同一份判定）
-& '.venv\Scripts\python.exe' -m alpha stories <T>                                # 現行故事、賭注句、頁首
+& '.venv\Scripts\python.exe' -m alpha stories <T>                                # 現行故事與頁首
 & '.venv\Scripts\python.exe' -m alpha brief <T> --show                           # 依據原文（價格欄預設遮住）
 & '.venv\Scripts\python.exe' -m alpha stories --hero-only --check spec.json      # spec：[{ticker, hero: {title, paragraphs}}]
-& '.venv\Scripts\python.exe' -m alpha stories --hero-only --add spec.json        # 故事其他格與賭注句沿用現行那一筆
-& '.venv\Scripts\python.exe' -m alpha brief-check <T> --record --changed 0 --note "加淺寫頁首"   # 故事換了要再核（頁首的句子也核）
+& '.venv\Scripts\python.exe' -m alpha stories --hero-only --add spec.json        # 只加或換淺寫頁首
 & '.venv\Scripts\python.exe' -m webapp materialize <T>                           # 個股頁才看得到
 ```
 
-**段「做深挑選」（⑤「做深本週還沒開」；2026-12-04 使用者：「改，每週 2 檔好了 但有token的情況我也會主動」——AGENTS「個股的
-消費單位是一頁故事」）**（排程喚醒的那一輪不跑本段，見「排程喚醒」）：每週（排程時區週一起）開 2 檔做深；使用者點名的一起算、多點不限（額度是 token，不是誰點的）。不到 2 檔
-就由研究 session 代點——**醒來待檢的語意等待判完、`python -m webapp materialize --candidates` 之後**挑（還在三段固定之前，
-同一輪的 pq1 排得到）：醒來沒判的等待會讓那一檔暫時離開可開，早上的板看不到它（12-04 第一次挑時少看了 10 檔）。
-- **挑誰**：可開與已持有、還沒有故事頁的檔（已有頁的看 `python -m alpha story-page list`；不要、買不到、非倍率的不挑）。
-  照「做深能回答什麼」挑，理由要說得出是哪一種：①深挖清單「缺」或加碼條件還沒查的多、做深一次答得掉 ②讀到邊沒做（客戶為什麼選它、
-  什麼會換掉它答不出）③等的事件快到（對帳日或裁決點在兩週內）——先做深，事件來時讀得懂 ④新的一手剛入庫（新的一半剛出現，偵探最值錢）。
-  **不照「看起來會不會漲」、漲多少、多便宜挑**——那是換了名字的「該買誰」（L19）；理由裡出現價格、漲幅、估值就重寫。
-- **登記**（使用者點名的也照登、`picked_by=user`；⑤ 數的是本週登了幾則）：
+**段「做深挑選」（⑤「做深本週還沒開」；排程喚醒輪跳過）**：每週（排程時區週一起）開 2 檔做深；使用者點名的一起算、多點不限。不到 2 檔就由研究 session 代點——**醒來待檢的語意等待判完、`python -m webapp materialize --candidates` 之後**挑：
+- **挑誰**：可開與已持有、還沒有故事頁、且非需求錨大買家／大型 Beta 錨點（`config/alpha_screen.json::excluded_mega_anchors`）的檔（已有頁看 `python -m alpha story-page list`；不要、買不到的不挑）。
+  照「做深能回答什麼」挑：①深挖清單「缺」或加碼條件還沒查的多 ②讀到邊沒做（客戶為什麼選它、什麼會換掉它答不出）③等的事件快到（兩週內）④新的一手剛入庫。**不照「看起來會不會漲」、漲多少、多便宜挑**（L19）。
+- **登記**（使用者點名的也照登、`picked_by=user`）：
 
 ```powershell
 & '.venv\Scripts\python.exe' -m engine_b.cli register --source directed:deep_dive --url "deep-dive://<T>/<YYYY-MM-DD>" --title "做深 <T>：<做深能回答什麼的一句>"
@@ -298,57 +184,24 @@ Lumentum、住友並列，協議也是非獨家。它和別家不同在六吋磷
 & '.venv\Scripts\python.exe' -m engine_b.cli triage <lead_id> --go --tier 4 --reason "<①–④哪一種＋缺的是什麼>" --content-type structural_fact --decision-impact candidate_set --classified-by interactive:directed
 ```
 
-- **做**：照 [`skills/detective`](../detective/SKILL.md)「做深」做到蒐證包，再照 [`skills/stock-story`](../stock-story/SKILL.md) 出故事頁；
-  做完 `advance <lead_id> parked`，`trace_status` 照蒐證等級（拿到一手＝`original_obtained`、只到二手＝`tier_1_2_honest_passthrough`），
-  `parked_reason` 寫故事頁、敘事版本與新登的等待。一輪做不完照 Step 5 中斷收：lead 留在 pq1、下一輪接著做。
-- **成本先說**：做深的內勤子代理一次約 30 萬 tokens（偵探 skill）；一輪要開兩位以上先報規模。
-- **量**（INV-5）：一季看一次被挑的與同期沒被挑的可開——候選狀態有沒有移動、使用者有沒有據以選擇（看了沒買的帳、成交收據）；
-  `picked_by` 分開數使用者點的與 session 代點的。
+- **做**：照 [`skills/detective`](../detective/SKILL.md)「做深」做到蒐證包，再照 [`skills/stock-story`](../stock-story/SKILL.md) 出故事頁；做完 `advance <lead_id> parked`（`trace_status` 照蒐證等級，`parked_reason` 寫故事頁、敘事版本與新登等待）。做深子代理一次約 30 萬 tokens，一輪要開兩位以上先報規模。
 
-**段「會計師意見」（⑤「會計師意見還沒讀」；2026-11-30 使用者看亞泰個股頁：「會死嗎 going concern 這一格為什麼還沒做」）**：
-會死嗎第四盞燈要讀**最新一份年度查核報告**，經 pq2 寫進 Engine C（`going_concern_opinion`，judgment）——可開與已持有每檔都要有；
-判讀打架（同一天多筆）也落在這一格，處置是提取代關係，不是再寫一筆。一段做幾檔、同市場的一起做；每檔一個提案，收尾摘要逐號列
-（`engine_c_observation` 不收裸 `go`，常規授權也不含它）。哪幾檔：⑤ 那一格點名（物化候選板後才是現值）；單檔看 `alpha lights <T>`。
-提案交了，這一格就扣掉那一檔、註記印「等你核准 [n]」（還沒 sync 的印「提案未鑄號」）——session 這一側到此算做完。
+**段「會計師意見」（⑤「會計師意見還沒讀」；Phase 9A.4 收窄母體為已持有＋已做深故事頁）**：
+會死嗎第四盞燈要讀**最新一份年度查核報告**，經 pq2 寫進 Engine C（`going_concern_opinion`，judgment）——**已持有與已做深故事頁**必查（未做深的可開檔不再空轉催讀）；判讀打架（同一天多筆）提取代關係。哪幾檔看 ⑤ 點名；提案交了、sync 鑄號後該檔即自 ⑤ 扣減並註記「等你核准 [n]」。
 
-- **哪一份**：最新會計年度的年報或合併財報裡的會計師查核報告。台股 MOPS 電子書 `t57sb01`（`mtype=A`、第四季 IFRSs 合併財報
-  `<年>04_<代號>_AI1.pdf`，兩步下載；自己組標頭、UA 用 `research-reader/1.0`——`fetchers/mops.py` 的 UA 帶信箱，不用它）；
-  美股 10-K 的 Report of Independent Registered Public Accounting Firm（找 "substantial doubt"）；A 股年报审计报告
-  （「与持续经营相关的重大不确定性」）；日股有報 監査報告書（「継続企業の前提に関する重要な不確実性」）；其他市場年報的
-  "Material Uncertainty Related to Going Concern"。下載檔放新的空資料夾，讀它的 Python 加 `-I`。
-- **判什麼**：查核報告**有沒有那一段**——有＝`substantial_doubt`，沒有＝`no_substantial_doubt`。責任段的制式文字也會出現
-  「繼續經營」，不算；強調事項或其他事項段提到繼續經營，照實寫進 `source_ref`，判讀照那一段的原文。
-- **寫什麼**：`quote` 逐字抄查核意見段（有重大不確定性段就抄那一段），`page` 寫 PDF 第幾頁與查核報告的頁區間，`report_date`＝
-  會計師簽署日，`as_of` 同簽署日；`source_ref` 寫檔名與網址、事務所與會計師、意見類型、查核報告有哪幾段、「沒有那一段」憑什麼
-  ——照 [950] 亞泰那一筆的寫法。讀不到報告（沒有一手、要付費）就不提案，照「來源拿不到要開口要」鑄文件請求，不拿新聞或二手補。
+- **哪一份**：最新會計年度年報或合併財報的會計師查核報告（台股 MOPS `t57sb01` `mtype=A` 第四季 IFRSs 合併財報，UA 用 `research-reader/1.0`；美股 10-K Report of Independent Registered Public Accounting Firm 找 "substantial doubt"；A 股审计报告找「与持续经营相关的重大不确定性」；日股有報監査報告書找「継続企業の前提に関する重要な不確実性」；其他市場 "Material Uncertainty Related to Going Concern"）。下載檔放新空資料夾，讀它的 Python 加 `-I`。
+- **判與寫**：有繼續經營重大不確定性段＝`substantial_doubt`、沒有＝`no_substantial_doubt`（責任段制式文字不算）。`quote` 逐字抄意見段、`page` 寫 PDF 頁碼、`report_date`/`as_of`＝會計師簽署日、`source_ref` 寫檔名網址與事務所；拿不到報告就鑄文件請求，不拿新聞二手補。
 
 ```powershell
-& '.venv\Scripts\python.exe' -m alpha lights <T…>                    # 第四盞燈的現值（還沒讀／打架）
-# 提案：寫一支 Python 呼叫（value 是 JSON，不經 PowerShell 傳參）——
+& '.venv\Scripts\python.exe' -m alpha lights <T…>                    # 第四盞燈現值
+# 提案（Python 呼叫，JSON 不經 PowerShell 傳參）：
 #   from engine_c import pending_observations
 #   pending_observations.propose(ticker=..., field_name="going_concern_opinion", value=json.dumps({opinion, quote, page, report_date}),
 #                                source_ref=..., as_of=<簽署日>, author="session")
 & '.venv\Scripts\python.exe' -m engine_b.todo sync                    # 鑄號
 & '.venv\Scripts\python.exe' -m engine_b.todo recommend <n> --verb go --reason "…"
 & '.venv\Scripts\python.exe' -m engine_b.todo complete-observation <n>        # 使用者 go 之後
-& '.venv\Scripts\python.exe' -m webapp materialize <T…> --candidates  # 燈與 ⑤ 才看得到
-```
-
-**段「主題組」（⑤「不在任何主題組」；同日同一個起因：已定價②③在 17 檔印「還沒做」）**：可開與已持有每一檔都要對得上一組——
-**組員**（已定價②③取那一組的中位數與相對漲幅），或被某一組現行版的 `excluded` 用 `company_ids` 點名（刻意不歸組、附理由，
-已定價②③照印「不在組」是終局）。兩者都不是就是這一格。判準照各組 `reason` 寫的選員準則（主業就是這一層、名冊解析得到、
-有價格歷史；需求端、替代路、綜合集團不入組）；**沒有一組合適＝它騎的是一條還沒有組的鏈**，照上面段 5「等主題組」先鑄新組。
-
-- 照它的敘事押的那一條鏈，判它屬於哪一組；新一版 spec 從現行那一版抄起、`supersedes_id` 指現行版，`members` 加它（`reason` 寫主業
-  憑哪份一手），或 `excluded` 加一項寫理由並帶 `company_ids`。同一組要動的幾檔併成**一版**（一組一個號）；
-  鑄號後這一格扣掉它們、註記印「等主題組 [n]」。
-- 組只是已定價的脈絡，不當錨、不設門檻——**不為了讓這一格歸零把不合準則的檔塞進組**，排除並寫理由同樣是終局。
-
-```powershell
-& '.venv\Scripts\python.exe' -m alpha theme-cohort <T>                # 它在哪幾組（空＝這一格）
-& '.venv\Scripts\python.exe' -m alpha theme-cohort --format json      # 各組現行版全文（抄 spec 的起點）
-& '.venv\Scripts\python.exe' -m engine_b.todo add-theme-cohort --spec <file>  # 鑄號；身分與排除名單不對會在這裡拒收
-& '.venv\Scripts\python.exe' -m engine_b.todo complete-theme-cohort <n>       # 使用者 go 之後
+& '.venv\Scripts\python.exe' -m webapp materialize <T…> --candidates
 ```
 
 以下是**三段固定**：
@@ -371,64 +224,15 @@ Lumentum、住友並列，協議也是非獨家。它和別家不同在六吋磷
    `drain` 首行的「段5 每檔閉環」一行與 `python -m webapp status` 的「每檔閉環」段，都由
    `alpha/closure.py` 從 analyst view artifact 的 `readiness.blocker_details` 照抄（每格帶
    `absence_kind`／`settled`）。
-   **母體（`closure.population_for`；每檔各自的是非題，不跨檔比較）**——深度住在層、廣度住在檔（plan 2026-10-04-001 A4）：
-   - **在母體**：已持有、有 thesis（lifecycle）、現行候選（缺 X／可開；11-03 前的等回落讀成可開）、邊緣或量不到**且**供給側有座位（結構表 `supplies_to` 列）。
-     邊緣判定或座位讀不到的，一律留在母體（INV-3）。
-     ⚠ **研究時碰到名冊外（或還沒 materialize）的公司，判邊緣一律跑 `python -m alpha edge <代號…>`**——同一個判定與門檻，
-     缺的輸入用 yfinance 補、逐欄標來源；**不得目測市值就寫「邊緣大小」**（failure log #43：冷板讀圖把分析師 16 家的雙鴻寫成邊緣）。
-     讀圖、敘事、層說明裡寫「邊緣」時附上那一列的判定與來源；「邊緣無法量」照實寫缺哪一項。
-   - **非倍率**（非邊緣、以上皆非）：**不寫敘事、不寫讀圖、不為了湊終局鑄 Abstention**——它的文件進層說明當在位者或客戶的證據
-     （例：Dover 的 10-Q 是快接頭與板式熱交換器兩份層說明的關鍵證據）。closure-gate 逐檔列名附市值與覆蓋；每次 materialize 重算，翻回邊緣就自己回母體。
-     ⚠ **不得替非倍率檔寫「不要（非邊緣）」敘事**：那是把 filter 的結果冒充研究判斷（L12）——10-05 寫的 39 份之後 0 筆改判。
-     ⚠ **撤回要連續兩次判非邊緣（2026-11-01 遲滯；failure log #110）：** ⑤「非邊緣仍有敘事」與候選板「非倍率候選」只數今天與前一次
-     （輸入日前一天）都判非邊緣的檔；今天才翻的列帶「非邊緣待確認——明天再看」、照敘事分組、閉環母體也留著——**不撤回**。
-     心跳段 2 與 closure-gate 的「在門檻上」名單（上限 ±1 家或 ±10%）只告訴你哪幾檔會翻，不排序、不改門檻；
-     回放某檔的判定序列：`python -m alpha edge <T…> --replay --from YYYY-MM-DD`。
-   - **買不到的**（2026-11-03 盲點修法第 19 條；使用者 11-02「我基本上是台股+IB，IB有就有」、11-03「IB這些都可以下」）：台股走台灣券商、
-     其餘 IB 能下單就算；一個市場一條規則、個別代號可例外，住 `config/execution_access.json`（判法 `identity.execution_access`）。
-     買不到的只當層證據與主題組成員：**不寫個股敘事**、不進 paper lane（追蹤表照 config 自動排除、過濾行列名）。
-     ⚠ IB 的 A 股走滬深港通——**寫 A 股第一份敘事前**對一次 HKEX 合資格名單（買賣皆可：`SSE_Securities.xls`／`SZSE_Securities.xls`，
-     代號存成數字，先拿 600519／300750 確認讀法抓得到）；不在名單上的登記成例外（出處、查核日、重查日）、不寫敘事。
-     名冊出現表上沒有的市場時 `tests/test_execution_access.py` 會紅：先問使用者買不買得到，再加一格（不得自己填「IB」讓它變綠）。
-     11-03：名冊 19 個市場都買得到；26 檔 A 股 24 檔在名單上，688836.SS、688818.SS 不在（兩檔都已非倍率）。
-     **閉環母體也讀它（2026-11-19 使用者「可以做」）：** 688818.SS 翻回邊緣後，閉環門與 ⑤「邊緣卻沒敘事」一直叫人寫一份規定不寫的敘事——
-     候選板沒有敘事的列附 `access`（`identity.execution_access.payload`），閉環母體判 `not_buyable`（closure-gate 列「母體外·買不到」
-     附理由與重查日）、⑤ 扣掉並在註記點名、心跳印「買不到不寫 N」、APP 首頁分到「不寫敘事（買不到）」。只有例外明寫買不到才退出；
-     config 讀不到＝不知道、留在母體（INV-3）；已持有、有 thesis、現行候選照舊在母體；例外過了重查日照市場規則算、自己回母體。
-   - **邊緣沒座位**：做一次「坐哪一層」**短檢查**——讀它自己的年報／決算的業務段與客戶段（不用供應商自述補，L8），結論三選一：
-     ①**補供貨邊**（研究包走 pq2 `ra_admission`；入圖後它就在母體）②**開發中**（只有 develops 邊、還沒供貨）③**不坐任何層／在需求側**
-     （只有公司對公司供貨邊、層沒開的也是這一種——閉包的座位與讀圖面板同一個判準 `is_seat_edge`；2026-11-11 failure log #159）。
-     ②③寫一份 v2 敘事（候選狀態照研究結論，理由寫明是哪一種；**不押讀圖就不另立 `rides[]`**——理由那一句就是 ROADMAP Phase 7 驗收②要的說明，A9）；closure-gate 以 90 天內有沒有 v2 敘事判「查過」，到期自己回到佇列重問。
-     ①的入圖包鑄號之後（focus＝這一檔），closure-gate 列成「等入圖（[n]）」、不排，⑤「邊緣卻沒敘事」也扣掉它、在註記點名
-     （同一個判斷 `pending_admission_tickers`；2026-11-04 failure log #127）——go＋apply 之後它有座位、自己進母體；
-     drop 了短檢查又到期（2026-10-08，failure log #51：原本只認得②③的出口，①掛 pq2 之後仍被列成可推進）。
-     ⚠ ②③若寫成「缺 X」（現行候選），它就進了母體，卡點照母體的路走（例：讀圖「圖上沒有它供貨或開發的層」→ 補座位走 pq2）。
-   - ⚠ **「已定價」不是分流條件**（不設門檻）：已定價寫成可開那一句脈絡——已定價時翻倍條件寫得更嚴（「現價已假設了什麼、再翻一倍需要
-     那之外的什麼」），**不得寫成「不要」**（「不要」不帶到期，會讓它安靜地離開視野），也寫不出等回落（2026-11-03 起寫入端 ④⁰ 拒收；
-     等回落與它的重開條件併回可開，盲點修法第 18＋16 條）。
-   - **已漲到 2 倍的檔，自家三年百分位不是「不能開」的理由**（2026-11-03 盲點修法第 7 條；整體盲點審查 2026-11-01：倍率股漲過一倍，
-     自家歷史百分位必然偏高——拿它擋，等於系統性地錯過還在走的贏家）：自入圖或第一次接觸起（追蹤表 paper lane 的錨點）已達 2 倍的，
-     自家三年百分位只在稽核區照印、不得單獨寫成缺 X 或不要的理由；已定價那一格寫「現價已假設了什麼、再翻一倍需要那之外的什麼」，
-     候選狀態照那一句的研究結論宣告。
-   - **等主題組**（2026-10-08，failure log #26）：一條**新鏈**的主題等權組要在它第一份 v2 敘事之前定義（plan 7.1 ④）——順序是
-     `python -m engine_b.todo add-theme-cohort --spec <file>` 鑄號 → 使用者 go → `complete-theme-cohort <n>` → 才寫第一份敘事。
-     組提案還在 pq2 時，那幾檔在 closure-gate 列成「等主題組（[n]）」、不排；`alpha brief --add` 對它們的第一份敘事整筆拒收。
-     **新鏈的「第一份敘事」以鏈計，不以檔計**：組提案**排除在外**的檔同樣要等——spec 的 `excluded` 每一項寫 `company_ids`
-     （這一項點名的名冊公司；一家都沒有寫 `[]`），閉環與寫入端就連它們一起擋（2026-10-30，failure log #114：10-18 台玻、10-30 四家曾被列成可推進）；
-     名字或代號點名的有代號名冊公司漏寫，鑄號前就拒收。
-     ⚠ 機器只認得「已經鑄號的組提案」：新鏈的候選名單只寫在文件裡、沒鑄號，就擋不到——**新鏈先鑄組提案**，再進段 5。
-     ⚠ 機器還擋不到的形狀：**已經有別鏈敘事**、第一次換騎到新鏈讀圖的檔（例：SOFC 鏈的高力——「寫過的重寫不擋」）。
-     第一份騎新鏈讀圖的 v2 敘事（含換騎）一律等該鏈的組 go＋`complete-theme-cohort` 落地後才寫（failure log #26 第 2 次）。
+   **母體（`closure.population_for`；每檔各自的是非題，不跨檔比較）**——深度住在層、廣度住在檔（Phase 9A.2 起已拆除 100 億市值／12 家分析師硬門檻，市值與分析師數降為參考資訊）：
+   - **在母體**：已持有、有 thesis、現行候選（缺 X／可開）、以及供給側有座位（結構表 `supplies_to` 列）且不在下方兩類排除清單的檔；座位讀不到的留在母體（INV-3）。
+   - **需求錨大買家與超大型 Beta 錨點**（`config/alpha_screen.json::excluded_mega_anchors`）：只進大買家健康度觀測，不進 Alpha 做深佇列與個股敘事；其文件進層說明當需求側／在位者證據。
+   - **買不到的**（`config/execution_access.json`；台股走台灣券商、其餘 IB 能下單就算；A 股寫首份敘事前核 HKEX 滬深港通合資格名單）：只當層證據，不寫個股敘事、不進 paper lane；config 讀不到留在母體（INV-3）。
+   - **沒座位短檢查**：讀公司年報業務段與客戶段，三選一：①補供貨邊（入圖走 pq2 `ra_admission`）②開發中 ③不坐任何層／在需求側（②③寫 v2 敘事；①掛 pq2 後 closure-gate 列等入圖、不排）。
+   - ⚠ **「已定價」不是分流條件**：已定價寫成可開那一句脈絡（不再強綁舊三年百分位，也不得寫成「不要」或等回落）；漲過 2 倍的贏家以「現價已結帳多少未來、再翻倍需要什麼」判讀。
    **下一檔選誰不是自由心證**——`closure.NEXT_PICK_RULE` 五條依序比：
-   使用者沒有明示 defer → 產業能加一（所屬產業尚無 ready 檔）→ 有帶 substitutability 的結構邊 → 已有基期觀測 → ticker
-   （2026-10-07 刪「有同期 EPS 共識」「forward EPS 為正」：理由引用的 bridge.py 在 Phase 0 已刪，而它們讓有共識的大型股排在前面）。
-   ⚠ 第一條是**使用者的明示指示**（pq2 有未結案的 `deferred_at`），所以排在研究判準之前；
-   它往後排、**不過濾**——藏起來會讓「沒做」與「不存在」同形。
-   ⚠ 倒數第二條的成本維度**只破平手**：前面幾條的相對順序一格都沒動。
-   **廣度短敘事的範圍**（邊緣、有座位、還沒有現行敘事——或它的 watch 醒了）：每檔**一份**有範圍的 v2 敘事，上限一份年報＋packet；
-   先宣告賭注騎在層還是插槽；三題引用稽核區的數字；候選狀態＋有到期的 watch。**三項必查**（三個錯都是「證據在手上卻沒讀到」）：
-   ①致股東報告書／經營者的話（failure log #32）②財報表頭是個體還是合併（#35）③這一層在圖上有沒有同義節點（#36：讀圖與走圖只讀其中一個 id）。
-   「缺 X」的 X 若是層的問題（幾家能做、客戶為什麼選、什麼會換掉它）→ 那是**層深讀**的入口（下方），不在段 5 深挖個股。
+   使用者沒有明示 defer → 產業能加一 → 有帶 substitutability 的結構邊 → 已有基期觀測 → ticker。
+   **廣度短敘事的範圍**：每檔一份有範圍的 v2 敘事（上限一份年報＋packet），三項必查：①致股東報告書／經營者的話 ②財報表頭個體或合併 ③該層在圖上有無同義節點。「缺 X」若屬層的問題 → 走**層深讀**，不在段 5 深挖個股。
    **可開分起始與加碼兩道門**（2026-11-03 盲點修法第 18＋16 條；使用者「Ok 做完吧」；決定紀錄 §10.3；AGENTS「候選狀態是封閉字彙」
    ——取代 10-31 的「可開要用深挖換」：十項對邊緣小公司天生答不齊，拿它擋，可開自 10-02 起每天都是 0）：
    - **起始門**（候選板每天重驗四項，破了進「前提失效」；寫入端 ⑥ 只擋寫入當下驗得到的押的層與反證——**會死嗎不在寫入端驗**，
@@ -489,36 +293,8 @@ Lumentum、住友並列，協議也是非獨家。它和別家不同在六吋磷
    （SNS 當洞的答案來源，不當選股器——「正面看法」過不了 L14 的三個免 outcome 測試；查到才算這條路的第一個案例，記 failure log）。
    ⚠ 首屏敘事與故事**不寫燈色、不寫收盤價與漲幅**（2026-10-31，failure log #120）：燈每天重算、首屏另有一行——寫「現金跑道紅燈」，
    燈一變就錯（寫入端拒收）；價格只用文字描述方向（9-30 使用者定案首屏不放價格報酬；寫了收盤價寫入端會提示）。
-   **只改字面值的換版要寫 `restates`**（failure log #121）：判斷日的鍵含已定價那一格原文（11-03 前的等回落另含理由），只改字（燈色、價格、
-   日期標記）也會把判斷日歸零、可開待你選的「判斷日以來」跟著重算——spec 寫 `"restates": "<被重述的那一版 brief_id>"`，判斷日與正文版就
-   沿用那一版（寫入端核對同一條鏈、候選狀態與 answers 沒變）。判斷真的變了就不寫。
-   **逐句核對**（2026-11-12 使用者「先修吧」；事實抽樣① 11 份 8 份有句子和它引用的一手不符——把引用收窄或放寬一格、
-   日期錯、數字過精）：敘事與故事**寫入之前**跑 `python -m alpha brief-check <T> --spec <spec.json> [--story-spec <story.json>]`，
-   **每一句**都跟它列出的原文行並排讀，不只看帶旗標的句子——主詞收窄（「多數相關業者」寫成「主要半導體廠多數」）字面上每個詞都對得到，
-   機器看不出來；旗標是要先看的句子、不是判定（L18）。對不上就改字，或改寫成推論口氣（敘事寫「讀圖推一步」；故事拒收「推一步」、
-寫「看來」）、或刪掉；故事還有兩條常撞的拒收：相對年份（「去年」寫成絕對年份）、候選理由超過 80 字。只對到文件日期的月份
-   （「8 月簽了」而原文只說 8 月的法說宣布）改寫成文件的動作。**寫入之後**跑
-   `python -m alpha brief-check <T> --record --changed <K> --note "<一句>"`（K＝這次核對改了幾句，含寫入前在草稿裡改的）；
-   一字沒改的句子下一版沿用、只核換過的。⑤「敘事還沒逐句核對」由研究 session 歸零：`python -m alpha brief-check --gaps` 列檔，
-   順序已持有 → 可開 → 缺 X → 不要；有錯就重述改字（`restates`，判斷不變）＋故事改字，再 `--record`——判斷要變就照常換版。
-   **事實句錨點**（2026-11-13 使用者「照你推薦做吧」；plan 2026-11-13-001；failure log #163——猜行的命中率約 13%）：寫入（敘事＋故事）
-   之後、`--record` 之前，每一句**事實句**（有數字、引號、英文名稱，或說某份文件寫了什麼；何時格與條件句除外，賭注句「翻倍要」
-   最後那句「哪份文件看得到」也除外——同一句有基期或門檻數字的照舊算，failure log #180）綁一段逐字原文：
-   `python -m alpha brief-anchor <T> --draft --format json > a.json` 列還沒錨點的句子與候選行（候選行是猜的、只是起點）→ 讀原文，
-   每項填 `ref`（一手：`library/raw/…` 或 `graph://source/…`；講我們自己的句子綁自家，見下；節錄檔的 NOTE、改寫、筆記不收）與 `quote`（撐這一句的那一段，逐字照抄、
-   原文是簡體就照簡體）→ 同一個事實撐好幾句就把那幾句都放進同一項的 `sentences`（只寫一處）→ 比例、成長率這種自己算的數寫
-   `derive`（`{"op": "share", "of": ["79%", "87%"], "shown": "…"}`，`of` 照原文寫法、`shown` 照句子寫法）→
-   `python -m alpha brief-anchor <T> --spec a.json --dry-run` 過了再去掉 `--dry-run` → `brief-check <T>` 的「錨點比對」一段每個旗標
-   都讀：主詞收窄、保留語氣被拿掉、分數與比例算不回原文，照「逐句核對」的規則改字或換版（改過的句子指紋變了，要重綁）。
-   **講我們自己的句子綁自家**（2026-11-13 使用者「自家句 A」）：我們的判斷與讀圖結論、圖上幾家與哪天入圖、估值脈絡、「量不到」、
-   邊緣門檻——一手原文撐不了它們，`ref` 寫讀圖 id（`sr_…`，`quote` 逐字抄那份讀圖的文字，判讀文字也收）或 authority
-   （`alpha://three_questions/…`、`alpha://edge/<T>`、`engine_c://…`，要是這一檔自己的；`quote` 寫這句哪幾個數靠它、照句子的寫法，
-   例「2026-10-20 第 77 百分位（三題稽核區，寫入那天的值）」——沒寫進去的數照樣標）。`brief-check` 分開數「一手 X、自家 Y」。
-   **一手事實不綁自家**：經讀圖轉述的一手事實（別家的擴產、出貨、功率）追到讀圖引用的那份一手再綁；本機沒有那份一手原文就讓比對
-   標出來、補節錄或改字，不拿讀圖的轉述頂替。數字來自 Engine C／三題的（分部營收占比、年增）優先用 placeholder 由 authority 填，
-   或把那份申報的表節錄進 `library/raw` 再綁（比例用 `derive` 算）——不手寫成「約四分之三」；寫入那天的值（「寫這句的 10-20 是第 77
-   百分位」）照寫、綁 authority。
-   ⑤「事實句還沒錨點」只管已持有與宣告可開（含前提失效），其餘狀態換版時才補；一手與自家都算綁了；只印、不擋寫入。
+   **只改字面值的換版要寫 `restates`**（failure log #121）：只修正字面值、不改判斷時，spec 寫 `"restates": "<被重述的那一版 brief_id>"`，沿用原判斷日與正文版。
+   （舊未做深檔的「逐句核對 `todo.fact_check`」與「338 句事實錨點 `todo.fact_anchor`」已於 Phase 9A.4 停辦；新做深檔數字紀律由 Phase 9B 財報三陷阱＋Python 全算術＋紅隊核數承接。）
    **缺 X 三分法**（2026-10-30 使用者「好 可以」；failure log #117；ROADMAP「缺 X 三分法與文件請求上限」）：每一檔缺 X 寫敘事時
    `candidate_state.missing_kind` 必答三選一——`filing`（X 會在下一份公開文件出現：等事件，watch 的 until 寫那一天）、
    `layer`（X 是層的問題：層深讀的入口，上一行）、`user_document`（X 可能寫在使用者拿得到的券商報告／法說 memo 裡）。
@@ -623,17 +399,6 @@ Lumentum、住友並列，協議也是非獨家。它和別家不同在六吋磷
      ⑧的下一步是補邊（入圖走 pq2），不是重新研究。
 
 ---
-
-## Step 1.5 — ~~寫 assessment 之前先查該軸接受什麼~~（2026-09-22 退役）
-
-原本這一步跑 `decision_lab references <cohort_id>`，查每個信心軸接受哪些 authority
-（`financial_resilience` 只吃 `engine_c_financial`／`engine_c_manual`、`valuation_payoff` 只吃
-`engine_c_valuation`／`fx`／`market`…），並分辨「引用對不上」與「證據不足」這兩種完全不同的失敗。
-
-**五軸、Coverage 分數與 assessment JSON 整組在 Phase 0 退役**（ROADMAP Phase 0／G12）。
-**那條判準本身沒有退役，只是換了主詞**：寫任何判斷時，`evidence_refs` 必須解析得到，
-而「我找不到」與「它不存在」是兩個 claim（L11-5）。今天檢查它的地方是敘事 ledger 自己的
-ref 解析，不是一支前置查詢命令。
 
 ## Step 2 — 每一條的終局只有兩種，沒有第三種
 
@@ -748,7 +513,6 @@ Samsung／SKH 側」）。這種問題 park 成 pq2 並繼續下一條，收尾�
 
 ```powershell
 & '.venv\Scripts\python.exe' -m engine_b.event_watch counters   # fired_unconsumed 只剩假設對照型（lead 型與 pq2 型為 0）
-& '.venv\Scripts\python.exe' -m engine_b.todo standing-go       # 候選 0（常規授權類別都已排入 pq1）
 & '.venv\Scripts\python.exe' -m engine_b.cli counts          # triaged_go 為 0
 & '.venv\Scripts\python.exe' -m engine_b.todo list           # 無 queued／researching 的 dispatch_status
 & '.venv\Scripts\python.exe' -m query.graph_walk           # 段 4：九型每一筆命中都已有終局（packet／park／pq1／讀圖已寫）
@@ -796,15 +560,7 @@ Samsung／SKH 側」）。這種問題 park 成 pq2 並繼續下一條，收尾�
 
 成績單（Step 6）固定加三個數：到終局檔數（ready＋settled）、有 ready 檔的產業數、
 下一檔與它還缺的格。走圖的洞可能因為新節點入圖而增加，**增加不代表退步**，代表發現了新的層。
-
-⚠ **2026-09-22（Phase 0）：原本 `closure-gate` 還印三個估值品質數**（隱含報酬正負分布｜
-倍數＝校準倍數的檔數｜有折溢價主張的檔與貢獻）。**整條估值鏈退役**（ROADMAP Phase 0／G3），
-三個數一併退役。
-
-⚠ **它們要防的那件事沒有退役：** 68 檔的 blocker 完全同形，意味著最省事的做法是套同一份模板
-——而模板化的判斷在 readiness 上看起來跟真的一模一樣（ready 就是 ready）。
-接手這個角色的是 Phase 5 的量測（追蹤表三個 power-law 統計量＋來源標籤跟著 lead 走到 outcome）。
-**在它落地之前，「衝檔數沒有犧牲品質」沒有機械證據**——不得假裝有（L14-2：gate 本身也要驗）。
+品質驗收由追蹤表三個 power-law 統計量、來源對帳與 Phase 9B 紅隊核數承擔，不得以模板化文字灌 ready 檔數（L14）。
 
 ⚠ **token 用完不是停止條件，是中斷。** 中斷時必須：
 ① 所有 in-flight lead 都 checkpoint 在合法狀態（不留 `researching` 懸空）；
@@ -948,15 +704,7 @@ Samsung／SKH 側」）。這種問題 park 成 pq2 並繼續下一條，收尾�
   「本段候選狀態移動 N（代號：舊→新）／鑄 ra_admission M」——兩個都是 0 就照印 0。清掉的格數量的是維護，這一行量的才是進展；
   ⑤ 的「下一步貼」也照同一個判準：進展格（反證／加碼條件觸及、加碼條件還沒查、使用者 go 的工單；11-03 前的「重開達成／已回落」隨等回落退役）非 0 或任一格最老 ≥ 7 天才推 drain，
   否則印「只剩維護」（plan Q8 每週 2–3 次清）
-- **量測抽樣**（2026-11-03 起；種子、判讀線、怎麼記住 `docs/reports/phase7/registration.md` 檔尾「量測追加三條」①③，這裡不另寫一份）：
-  **每段**收尾以當天日期字串為種子抽一份現行敘事、逐句對照它引用的一手，`cases.md`「敘事事實抽樣與影子重寫」① append 一行
-  （2026-11-13 起那一行加寫抽到的那一版有沒有逐句核對紀錄：`fc_…` 或「未核」——修法有沒有效靠這一欄分開算）；
-  **每月第一段**（2026-12 起）另以當月字串為種子抽 5 份做影子重寫，同段 ③ append 一行——乾淨 context 只能是新 session 或子代理，
-  子代理要使用者逐次 opt-in（11-02 的常規 opt-in 只涵蓋入圖包抽樣 reviewer），沒有 opt-in 就交 WORK_REQUEST 給新 session。
-  工單拿 `docs/reports/phase7/shadow-rewrite-2026-12.md` 換種子與抽中清單，**連 12-02 更正一起抄**：先寫下候選狀態那一行、
-  判可開或不要才跑 `alpha lights <T> --prices` 答已定價（不看價格就答不了那一格）；子代理會自動載入記憶索引，③ 那一行照記偏差。
-  分歧要變成工作就鑄 `directed:shadow_rewrite_<月>` lead（12-02 AEHR 的前例），不只寫在 ③ 那一行。
-  沒做就寫「量測抽樣：沒做（原因）」，不得省略
+- **量測抽樣**：Phase 7 第一期已於 2026-12-06 結案（見 `docs/reports/2026-12-06-phase7-period1-closeout.md`）；舊未做深敘事的每日事實抽樣停止重複空轉，新做深檔的紅隊核數改由 Phase 9B 承接。每月若有新抽樣指令由使用者指定。
 - **研究日誌「發現」的落點欄是封閉字彙**（2026-12-02 使用者「照你說的改完」；Phase 7 plan 7.1b：每段收尾在
   `docs/reports/phase7/research-log.md` 檔尾追加一段）：每條寫成「發現｜連到哪個目標｜落在哪」，**落在哪只准兩種**——
   ①帶登記 id：`lead_…`、`ew_…`、待辦池編號 `[n]`、`hy_…`、ROADMAP「<項名>」、failure log #N；
