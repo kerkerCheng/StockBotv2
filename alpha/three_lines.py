@@ -533,16 +533,21 @@ CARD_LABELS: Mapping[str, str] = {
     "consensus_net_margin": "明年共識淨利率", "versus": "現價要求的營收是它的幾倍", "ceiling": "做滿天花板（約現價幾倍）",
 }
 
-_NUMBER = re.compile(r"^\(?[-−]?\d[\d,]*(?:\.\d+)?\)?$")
+_NUMBER = re.compile(r"^\(?\s*[-−]?\d[\d,]*(?:\.\d+)?\s*\)?$")
 
 
 def parse_number(text: Any) -> float:
-    """文件上的數字原字 → 數。認得千分位與括號負數；其餘（單位、幣別符號、文字）一律拒絕——單位寫在 `scale`，不猜。"""
+    """文件上的數字原字 → 數。認得千分位與括號負數；其餘（單位、幣別符號、文字）一律拒絕——單位寫在 `scale`，不猜。
+
+    括號裡貼著括號的空白照收：台灣財報的抽字把負數印成「( 651,195 )」（2026-12-08 富喬 2023 年的虧損抄不進來——
+    當時只收得進不帶括號的 "651,195"，會把虧損年記成獲利；對稱的那一面是 `bracketed_in_quote`）。
+    """
     raw = unicodedata.normalize("NFKC", text).strip() if isinstance(text, str) else ""  # 日文、中文財報的全形數字照收
     if not _NUMBER.match(raw):
-        raise ThreeLinesInputError(f"text 必須是文件上的數字原字（例：\"1,552,929\"、\"(12.3)\"），收到 {text!r}")
-    negative = (raw.startswith("(") and raw.endswith(")")) or raw.lstrip("(").startswith(("-", "−"))
-    return (-1.0 if negative else 1.0) * float(raw.strip("()").lstrip("-−").replace(",", ""))
+        raise ThreeLinesInputError(f"text 必須是文件上的數字原字（例：\"1,552,929\"、\"(12.3)\"、\"( 651,195 )\"），收到 {text!r}")
+    inner = raw.strip("()").strip()
+    negative = (raw.startswith("(") and raw.endswith(")")) or inner.startswith(("-", "−"))
+    return (-1.0 if negative else 1.0) * float(inner.lstrip("-−").replace(",", ""))
 
 
 def _spaced(text: str) -> str:
@@ -559,6 +564,19 @@ def number_in_quote(text: str, quote: str) -> bool:
     """`text` 是不是以**完整的一個數**出現在引文裡（"17.5" 不算出現在 "117.5" 或 "17.52" 裡）。"""
     needle = _spaced(text)
     return bool(needle) and re.search(_whole_number(needle), _spaced(quote)) is not None
+
+
+def bracketed_in_quote(text: Any, quote: Any) -> bool:
+    """引文裡這個數是不是**每一次出現**都被括號包著（財報的負數寫法：「(259)」「( 651,195 )」），而 `text` 沒把括號抄下來。
+
+    `text` 自己帶括號或負號時不問（它已經是負數）；同一個數在引文裡有一次沒被包住就不算——寧可少擋，不替模稜兩可的引文下判斷。
+    """
+    needle = _spaced(text) if isinstance(text, str) else ""
+    if not needle or not isinstance(quote, str) or needle.startswith(("(", "-", "−")):
+        return False
+    body = _spaced(quote)
+    hits = [(hit.start(), hit.end()) for hit in re.finditer(_whole_number(needle), body)]
+    return bool(hits) and all(re.search(r"\(\s*$", body[:start]) and re.match(r"\s*\)", body[end:]) for start, end in hits)
 
 
 #: 引文裡**緊跟在數字後面**的單位字 → 倍率。只收不會認錯的寫法（單一字母的 m／k／b 不收）；組得出來但 `SCALES` 沒有的
@@ -784,6 +802,10 @@ class _SpecReader:
             number = None
         if number is not None and scale is not None:
             entry["value"] = number * scale
+        # 金額在引文裡是括號包著的（財報的負數寫法），text 卻沒抄括號＝正負號反了：虧損年會被記成獲利
+        if kind == "money" and number is not None and entry["source"] and bracketed_in_quote(node.get("text"), entry["source"]["quote"]):
+            self.error("E-FACT", f"{path}.text：引文裡這個數是括號包著的（財報的負數寫法），text 卻抄成正數——"
+                                 "連括號照原文抄（例：\"( 651,195 )\"）")
         # 引文自己寫了單位（"$583 million"、「3.5 億元」）就照它核 scale：這是唯一不必問第二個來源就能抓到「差一千倍」的地方
         word = unit_word_scale(node.get("text"), entry["source"]["quote"]) if entry["source"] and kind != "fraction" else None
         if word is not None:
@@ -1637,7 +1659,7 @@ __all__ = [
     "CANCELLABILITY", "CARD_SCHEMA", "CARD_THIS_IS_NOT", "NOTE_MAX_CHARS", "QUOTE_CONTEXT_MIN", "SCALES", "SCREEN_CELLS",
     "SCREEN_LABELS", "SCREEN_SCHEMA", "SCREEN_SHORT", "SPEC_BLOCKS", "SPEC_SCHEMA", "SUMMABLE", "THIS_IS_NOT", "TRACKS",
     "ThreeLinesInputError", "UNIT_COUNT", "UNIT_FRACTION", "UNIT_MONEY", "UNIT_RATIO",
-    "cell", "cell_counts", "check_notes", "check_yardstick", "compute_card", "format_cell", "incompatible_cells",
+    "bracketed_in_quote", "cell", "cell_counts", "check_notes", "check_yardstick", "compute_card", "format_cell", "incompatible_cells",
     "number_in_document", "number_in_quote", "parse_number", "price_keys", "render_card", "render_screen", "scale_text",
     "screen_row", "screen_table", "spec_inputs", "stale_cells", "unit_word_scale", "validate_spec", "yardstick_review_due",
 ]

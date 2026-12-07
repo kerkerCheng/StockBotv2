@@ -301,7 +301,10 @@ def test_parse_number_reads_what_filings_print_and_nothing_else() -> None:
     assert core.parse_number("-7") == -7 and core.parse_number("−7") == -7
     assert core.parse_number(" 0.5 ") == 0.5
     assert core.parse_number("１２，３４５") == 12_345 and core.parse_number("（１２．３）") == -12.3  # 全形（日文、中文財報）
-    for bad in ("$5", "5%", "1.2bn", "about 5", "", "1,5 5", None, 5, "十二", "1e6", "1.2.3", "()"):
+    # 台灣財報的抽字：括號和數字之間有空白（富喬 2023 年「本年度淨（損）利 ( 651,195 )」）——照原字收、是負數
+    assert core.parse_number("( 651,195 )") == -651_195 and core.parse_number("（ 12.3 ）") == -12.3
+    assert core.parse_number("( -5 )") == core.parse_number("(-5)") == -5  # 括號裡再帶負號：不負負得正
+    for bad in ("$5", "5%", "1.2bn", "about 5", "", "1,5 5", None, 5, "十二", "1e6", "1.2.3", "()", "( )", "( 1 2 )", "(1,5 5)"):
         with pytest.raises(core.ThreeLinesInputError):
             core.parse_number(bad)
 
@@ -315,6 +318,45 @@ def test_number_must_stand_whole_in_the_quote() -> None:
                         ("1,552", "Cash 1,552,929"), ("1,552", "Cash 21,552"), ("1,552", "Cash 1,552.5"), ("552", "Cash 1,552")):
         assert not core.number_in_quote(text, quote), (text, quote)
     assert not core.number_in_quote("", "anything")
+
+
+LOSS_ROW = "8200 本年度淨（損）利 ( 651,195 ) ( 21 ) 31,523 1"  # 富喬 112 年度合併綜合損益表（112、111 年度兩欄）
+
+
+def test_bracketed_number_is_copied_with_its_brackets() -> None:
+    """括號是財報的負號。照原字抄（連括號、連裡面的空白）對得上引文與全文；只抄數字＝正負號反了。"""
+    assert core.number_in_quote("( 651,195 )", LOSS_ROW) and core.number_in_quote("(651,195)", "Net loss (651,195)")
+    assert core.number_in_document("( 651,195 )", LOSS_ROW, "合併綜合損益表\n" + LOSS_ROW + "\n9710 基 本")
+    assert core.bracketed_in_quote("651,195", LOSS_ROW) and core.bracketed_in_quote("259", "Net loss (259)")
+    assert core.bracketed_in_quote("651,195", "本年度淨（損）利 （651,195）")  # 全形括號
+    assert not core.bracketed_in_quote("31,523", LOSS_ROW)       # 同一列裡沒被包住的另一個數
+    assert not core.bracketed_in_quote("( 651,195 )", LOSS_ROW)  # 已經連括號抄了
+    assert not core.bracketed_in_quote("12", "accounted for 12% (2025: 15%) of revenue")
+    assert not core.bracketed_in_quote("15", "accounted for 12% (2025: 15%) of revenue")  # 括號裡還有別的字，不是負數寫法
+    assert not core.bracketed_in_quote("15", "accounted for 12 (2025: 15)")           # 只有右邊貼著括號
+    assert not core.bracketed_in_quote("259", "issued (259 thousand shares)")         # 只有左邊貼著括號
+    assert not core.bracketed_in_quote("259", "Net loss (259) … restated 259")  # 有一次沒被包住：不替模稜兩可的引文下判斷
+    assert not core.bracketed_in_quote("", LOSS_ROW) and not core.bracketed_in_quote("651,195", None)
+    assert not core.bracketed_in_quote("999", LOSS_ROW)  # 引文裡根本沒有這個數：那是另一條規則的事，這裡不說它被包住
+
+
+def test_a_loss_year_cannot_be_entered_as_a_profit() -> None:
+    """2026-12-08 富喬：2023 年虧損 651,195 仟元。修之前唯一收得進去的寫法是不帶括號的正數。"""
+    spec = fx.case_spec()
+    year = spec["margin_history"]["years"][1]
+    year["net_income"]["source"]["quote"] = LOSS_ROW
+    year["net_income"]["text"] = "651,195"
+    refused(spec, "E-FACT", "margin_history.years[1].net_income.text", "括號")
+    year["net_income"]["text"] = "( 651,195 )"
+    assert core.validate_spec(spec) == []
+    parsed = {entry["path"]: entry for entry in core.spec_inputs(spec)}
+    assert parsed["margin_history.years[1].net_income"]["value"] == -651_195 * 1e6
+    year["net_income"]["text"] = "31,523"  # 同一列的另一欄（上一年度是獲利）照收
+    assert core.validate_spec(spec) == []
+    # 只擋金額：股數、比例的括號不是負號（「（585,514 仟股）」這種寫法照收）
+    shares = spec["ownership"]["basic_shares"]
+    shares["source"]["quote"] = f"Shares of common stock outstanding ({shares['text']})"
+    assert core.validate_spec(spec) == []
 
 
 def test_number_must_stand_whole_in_the_document_with_its_label() -> None:
