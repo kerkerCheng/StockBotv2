@@ -4,7 +4,7 @@
 （使用者指示；事發：7.0f 與多主題等權組 S1 兩週內各帶進一筆回流，季檢看不到——Phase 7 failure log #30）。
 L16-4 的誤報顧慮由 keep-list 的合法類別承擔：誤報的處理是改字、或列 keep-list 並寫出類別與理由，不是放寬 regex。
 八組 regex（A～H）對應 ROADMAP「Phase 0 退役清單」；驗收＝code／static／skills／tests／config 全部命中 0。
-第九組 I（遠端 Graph MCP，2026-09-25 Phase 2 Step 2.1）掃**所有 tracked 檔**（`git ls-files`，含每一個 .md），
+第九組 I（遠端 Graph MCP，2026-09-25 Phase 2 Step 2.1）掃**所有 tracked 檔＋還沒 add、沒被 ignore 的新檔**（`git ls-files --cached --others --exclude-standard`，含每一個 .md），
 keep-list 只准 historical_record；A～H 的驗收範圍維持 Phase 0 的定義不動（改它等於事後改 Phase 0 的驗收）。
 排除 docs/archive、docs/lessons-incidents.md、library/。`livedocs`（OPERATIONS／ARCHITECTURE／CONCEPTS）的命中要在 STEP_RESULT 逐句列出，
 禁止句（「不做 X」「X 已退役」）可留；`docs` 那一列只供參考，不計入驗收。
@@ -361,6 +361,7 @@ KEEP_MCP: dict[str,str] = {
     'docs/plans/2026-09-22-001-refactor-phase0-retire-plan.md': 'historical_record: completed plan（Phase 0；get_decision_brief 遠端工具退役的紀錄）',
     'docs/plans/2026-09-24-001-feat-phase1-waiting-heartbeat-plan.md': 'historical_record: completed plan（Phase 1；C5 停用遠端入口的決定）',
     'docs/plans/2026-09-25-001-feat-phase2-reading-units-graph-walk-plan.md': 'historical_record: 本次退役的決定紀錄（§0.4 A6 五欄、Step 2.1）',
+    'docs/plans/2026-12-06-001-refactor-phase9a-foundation-cleanup-plan.md': 'historical_record: completed plan（Phase 9A；L11-6 第④問拿「Graph MCP 釘住句」當改錯會先紅的測試，講的是這道防線本身）',
     # ---- 活文件裡的紀錄列 ----
     'docs/ROADMAP.md': 'historical_record: 已交付索引的「Graph MCP 退役」一行、Phase 0 退役清單的封存指標（I 組）、硬約束 12 的改寫註記；原列 2026-11-01 逐字封存於 docs/archive/',
     'docs/plans/README.md': 'historical_record: plan 索引列的主題描述（2026-07-24 v1.1 的 leads 同步、Phase 2 的退役項）',
@@ -375,8 +376,10 @@ KEEP_MCP_PIN: dict[str,int] = {
 MCP_UNREADABLE: list[str] = []
 
 def _tracked_files():
+    # 含還沒 add 的新檔（--others；被 ignore 的照樣排除）：只看 tracked 時，新檔在 git add 前怎麼寫都不紅
+    # （2026-12-07 用未追蹤試探檔實測；同日 9A plan 的一處命中是進了 master 才被看到）。
     import subprocess
-    out=subprocess.run(['git','ls-files','-z'],capture_output=True,check=True).stdout.decode('utf-8','replace')
+    out=subprocess.run(['git','ls-files','-z','--cached','--others','--exclude-standard'],capture_output=True,check=True).stdout.decode('utf-8','replace')
     return [p for p in out.split('\0') if p]
 
 def _mcp_hits():
