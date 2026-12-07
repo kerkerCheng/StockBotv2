@@ -265,10 +265,11 @@ ws.Run """C:\Users\Cheng\code\StockBotv2\.venv\Scripts\python.exe"" -m webapp se
 **驗收（2026-09-07 實跑）：** 把新增的兩行抽成獨立 vbs 單獨執行（不碰 Neo4j／cloudflared），
 結果——APP 起得來（`/api/v1/health` 回 `ok`）、**沒有任何可見視窗**、
 `Get-NetTCPConnection -LocalPort 8790` 顯示 **`LocalAddress = 127.0.0.1`**（不是 `0.0.0.0`，
-確認安全預設生效）。原檔備份在同目錄 `stockbotv2-graph-services.vbs.bak-2026-09-07`；
-`diff` 確認除了檔尾那 6 行之外**一個位元組都沒動**。
+確認安全預設生效）。當時以原檔備份做 `diff`，確認除了檔尾那 6 行之外**一個位元組都沒動**。
+該備份與 09-25 另留的一份已於 2026-12-07 刪除：兩份都還帶著已退役的遠端 graph server
+（09-07 那份會啟動它、09-25 那份留著怎麼恢復它的註解），沒有還原價值。
 
-**要停用：** 把那兩行（與上面四行註解）刪掉，或直接還原備份。
+**要停用：** 把那兩行（與上面四行註解）刪掉。
 
 ## 安全邊界（分層）
 

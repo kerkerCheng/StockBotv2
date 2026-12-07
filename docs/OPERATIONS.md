@@ -1309,7 +1309,7 @@ optional 的 entry 缺席只會出現在 `optional_unavailable`，**不會**讓 
 |---|---|---|---|
 | `python -m webapp materialize --tracked --structure-table --beta --coverage --watches --positions` | 寫 **ignored derived cache**（`library/private/app/{analyst_view,state}/*.json`，atomic）。**不寫任何 authority**：不入圖、不寫 Engine C、不建 decision、不 append 風險快照、不碰 `.git` 或任何 tracked 檔 | Neo4j bolt（本機）＋Engine C SQLite＋private ledger（唯讀）＋Google Sheet `spreadsheets.readonly`＋yfinance FX——**與既有 fixed entry `daily_beta_snapshot.py`／`decision_lab today` 完全同一組**，無新增網路主機或憑證 | **納入 Daily 收尾**（第十七個 fixed entry）。ticker 清單由 `engine_b.routine_config` 導出，與 pq1 drain 同一權威，不手寫 |
 | `python -m webapp materialize --structure-readings`（2026-09-17 Q5 新增的旗標，**不是新入口**） | 同上：只寫 `library/private/app/state/structure_readings.json`。**唯讀** append-only 讀圖 ledger 與圖，不寫 ledger、不重新推理、不排 pq1 | Neo4j bolt（本機）＋ private ledger（唯讀）——**既有 prefix `-m webapp materialize` 已涵蓋，fixed entry 數量不變**（查證：`pytest tests/test_codex_daily_permissions.py`） | **納入 Daily 收尾**同一行指令。重新推理不在這裡：那是研究，只在互動 session（D12） |
-| `python -m webapp serve` | **綁定本機 port**（listener surface） | 新增 listener；外部認證邊界在 Cloudflare Access 而非程式本身 | **仍不在 rule 內**。它由開機自啟的 `stockbot-graph-services.vbs` 長駐，排程不啟動它。放行整個 `-m webapp` 會把它一併帶進去 |
+| `python -m webapp serve` | **綁定本機 port**（listener surface） | 新增 listener；外部認證邊界在 Cloudflare Access 而非程式本身 | **仍不在 rule 內**。它由開機自啟的 `stockbotv2-graph-services.vbs` 長駐，排程不啟動它。放行整個 `-m webapp` 會把它一併帶進去 |
 | `python -m webapp status｜verify` | 唯讀 | 無 | **互動專用**，不在 rule 內（prefix 只到 `materialize`） |
 
 **為什麼 fail-soft：** materialize 失敗只記入健康段、不中止 Daily——artifact 是 derived cache，舊的那份仍在，且 APP 會自己顯示 stale。這與 harvest 失敗必須中止整輪**刻意不同**：harvest 持有 writer lock 且會寫共用檔，跳過它續跑會讓兩個 writer 撞上；materialize 不碰任何共用檔，失敗的代價只是「畫面舊了一天」，而那是看得見的。
