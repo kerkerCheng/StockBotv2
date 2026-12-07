@@ -537,6 +537,8 @@ def _reconcile(spec: Mapping[str, Any], inputs: Sequence[Mapping[str, Any]], tic
     客戶預收款 Engine C 根本沒有。所以這兩格各自成一項——短期投資對快照的「現金含短期投資」；客戶預收款金額沒得比，
     只看它的倍率有沒有旁證（`SCALE_EVIDENCE`），沒有就印「沒核」。另外兩條不靠 Engine C 的倍率檢查：同一份出處檔的金額倍率要一致
     （Engine C 沒有的金額靠這一條）、稀釋股數不該比基本股數多。
+
+    幾格相加（`sum`）的格子：合計當一個數去比；倍率的旁證逐格看（`cells`）、同檔倍率一致也是逐格比。
     """
     by_path = {entry["path"]: entry for entry in inputs}
     explain = _written_explain(spec)
@@ -586,12 +588,23 @@ def _reconcile(spec: Mapping[str, Any], inputs: Sequence[Mapping[str, Any]], tic
         findings.append(Finding(code, message + (f"已寫說明：{said}" if said else ask), (key,)))
         return said
 
-    def scale_evidence(path: str) -> str | None:
+    def cells(path: str) -> list[Mapping[str, Any]]:
+        """這一格底下真的附出處的格子：單格事實是它自己；幾格相加（`sum`）是它的各格——倍率的旁證逐格看。"""
         entry = by_path.get(path) or {}
-        if entry.get("form") == "fact" and entry.get("unit_word_scale") is not None:
-            return "unit_word"
-        bare = _bare_money(entry)
-        return "same_doc" if bare is not None and bare in anchors else None
+        return [by_path.get(part) or {} for part in entry.get("parts") or ()] or [entry]
+
+    def scale_evidence(path: str) -> str | None:
+        """這一格的倍率有沒有旁證。幾格相加的要**每一格**都有——有一格沒有，合計就沒有。"""
+        proofs: list[str | None] = []
+        for one in cells(path):
+            if one.get("form") == "fact" and one.get("unit_word_scale") is not None:
+                proofs.append("unit_word")
+            else:
+                bare = _bare_money(one)
+                proofs.append("same_doc" if bare is not None and bare in anchors else None)
+        if None in proofs:
+            return None
+        return "same_doc" if "same_doc" in proofs else "unit_word"
 
     def settle(item: str, variants: list[dict[str, Any]], comparands: list[dict[str, Any]], why_not: str | None, *,
                evidence: str | None = None, fatal: str | None = None) -> dict[str, Any]:
@@ -608,7 +621,8 @@ def _reconcile(spec: Mapping[str, Any], inputs: Sequence[Mapping[str, Any]], tic
                 return row
             row.update(status="not_checked", reason=why_not)
             hint = "（引文沒有自帶單位字，也沒有和對過帳的金額出自同一份出處檔、同一個倍率）" if evidence else ""
-            findings.append(Finding("W-NOCHECK", f"{label}沒對帳：{why_not}——這一項的 scale 沒有第二個來源把關{hint}", (key,)))
+            tail = f"——這一項的 scale 沒有第二個來源把關{hint}" if variants else ""  # 假設檔那一格缺席：沒有數，也就沒有倍率可言
+            findings.append(Finding("W-NOCHECK", f"{label}沒對帳：{why_not}{tail}", (key,)))
             return row
         # 有「非對上不可」的對照（股數：現在的掛牌單位數）就只認它——別的對照對上了也救不回來
         pool = [c for c in comparands if c.get("required")] or comparands
@@ -635,9 +649,14 @@ def _reconcile(spec: Mapping[str, Any], inputs: Sequence[Mapping[str, Any]], tic
         return row
 
     def anchor(row: Mapping[str, Any], path: str) -> None:
-        bare = _bare_money(by_path.get(path) or {})
-        if row["status"] == "matched" and bare is not None:
-            anchors.add(bare)
+        """對上 Engine C 的金額，它的（出處檔, 倍率）可以借給同一份檔的其他金額當旁證。
+
+        幾格相加的合計對上了，只在**每一格都出自同一份檔、同一個倍率**時才借得出去：合計差在容忍內擋不住其中一小格倍率錯
+        （88 裡的 5.7 少三個 0，合計只差 6%）——各格同檔同倍率時這種錯不存在，分散在幾份檔時就不替任何一份作保。
+        """
+        bares = [_bare_money(one) for one in cells(path)]
+        if row["status"] == "matched" and None not in bares and len(set(bares)) == 1:
+            anchors.add(bares[0])
 
     # 現金：假設檔的幾種加總 × Engine C 的同期現金／快照現金
     cash = known("cash.unrestricted_cash")
@@ -724,8 +743,9 @@ def _reconcile(spec: Mapping[str, Any], inputs: Sequence[Mapping[str, Any]], tic
                                             "差的可能就是三個 0；先回頭看原文的表頭。")
     dilutive = known("ownership.dilutive_shares")
     if shares and dilutive and dilutive > shares:
-        flag("W-SCALE", "scale:ownership.dilutive_shares", f"稀釋股數 {_amount(dilutive)} 比基本股數 {_amount(shares)} 還多——"
-                                                           "多半是 scale 多寫了三個 0；先回頭看原文。")
+        flag("W-SCALE", "scale:ownership.dilutive_shares",
+             f"稀釋股數（基本股數以外的增量）{_amount(dilutive)} 比基本股數 {_amount(shares)} 還多——真有這麼多可轉債、認股權的公司不多，"
+             "更常見的是 scale 多寫了三個 0，或把「稀釋後的總股數」填成了增量；先回頭看原文。")
 
     for key in declared:
         if key not in issues:

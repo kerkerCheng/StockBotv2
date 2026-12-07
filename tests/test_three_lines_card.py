@@ -380,6 +380,152 @@ def test_scale_must_agree_with_the_unit_word_in_the_quote() -> None:
 
 
 # ---------------------------------------------------------------------------
+# 幾格相加（sum）：財報把一個數拆成幾列時，每一列各抄原字，加總由程式做
+# ---------------------------------------------------------------------------
+
+BALANCE = "library/raw/case_a_10q.md"
+
+
+def loans(*texts: str, scale: float = 1e6, doc: str = BALANCE) -> dict:
+    labels = ("Short-term borrowings", "Current portion of long-term debt", "Long-term debt", "Convertible notes")
+    return {"sum": [fx.fact(text, scale, label=labels[index], doc=doc) for index, text in enumerate(texts)]}
+
+
+def entry_of(spec: dict, path: str) -> dict:
+    return next(entry for entry in core.spec_inputs(spec) if entry["path"] == path)
+
+
+def test_sum_adds_the_parts_and_each_part_is_a_fact_of_its_own() -> None:
+    """有息負債在財報上是三列：三列各附出處、各自照單格事實的規則核，合計由程式加——不收人心算的合計。"""
+    spec = fx.case_spec()
+    spec["cash"]["interest_bearing_debt"] = loans("3,000", "350", "1,000")  # 合計 4,350：和夾具原本的那一個數一樣
+    assert core.validate_spec(spec) == []
+    total = entry_of(spec, "cash.interest_bearing_debt")
+    paths = [f"cash.interest_bearing_debt.sum[{index}]" for index in range(3)]
+    assert total["form"] == "fact" and total["value"] == 4350e6 and total["parts"] == paths
+    assert total["period_end"] == fx.BS_END and total["currency"] == "USD" and "source" not in total
+    order = [entry["path"] for entry in core.spec_inputs(spec)]
+    assert order[order.index("cash.interest_bearing_debt"):][:4] == ["cash.interest_bearing_debt", *paths]  # 合計在前、組成在後
+    for path, value in zip(paths, (3000e6, 350e6, 1000e6)):
+        part = entry_of(spec, path)
+        assert part["form"] == "fact" and part["value"] == value and part["part_of"] == "cash.interest_bearing_debt"
+        assert part["source"]["doc"] == BALANCE and part["period_end"] == fx.BS_END
+    summed, single = card(spec=spec), card()
+    assert summed["lines"] == single["lines"] and summed["basis"]["own_net_cash"]["value"] == single["basis"]["own_net_cash"]["value"]
+    assert summed["traps"]["cash"]["interest_bearing_debt"] == {**single["traps"]["cash"]["interest_bearing_debt"], "summed": 3}
+    text = core.render_card(summed)
+    assert "有息負債 43.50億 USD（3 格相加）" in text and "格相加）" not in core.render_card(single)
+    assert "事實 21 格（附逐字出處）" in text  # 19 格裡的 1 格換成 3 格；合計本身不另算一格
+
+
+def test_sum_needs_two_or_more_parts_and_only_facts() -> None:
+    for bad in ([], [fx.fact("4,350", 1e6, label="Total debt", doc=BALANCE)], "4,350", {"a": 1}, None):
+        spec = fx.case_spec()
+        spec["cash"]["interest_bearing_debt"] = {"sum": bad}
+        refused(spec, "E-FACT", "cash.interest_bearing_debt.sum", "兩格以上")
+        assert entry_of(spec, "cash.interest_bearing_debt")["value"] is None
+    spec = fx.case_spec()
+    spec["cash"]["interest_bearing_debt"] = loans("3,000", "350")
+    spec["cash"]["interest_bearing_debt"]["sum"].append(fx.none("Note 8", "沒有可轉債", doc=BALANCE))
+    refused(spec, "E-SHAPE", "cash.interest_bearing_debt.sum[2]", "不能宣告 none")
+    assert codes(spec) == ["E-SHAPE"]  # 只報這一條——不因為那一格沒有期末日再多報一條「期末日不一樣」
+    assert entry_of(spec, "cash.interest_bearing_debt")["value"] is None  # 有一格不成立＝合計沒有值，不拿剩下的湊
+    spec["cash"]["interest_bearing_debt"]["sum"][2] = fx.absent("provider_missing", "Note 8", "沒揭露", doc=BALANCE)
+    refused(spec, "E-SHAPE", "cash.interest_bearing_debt.sum[2]", "不能宣告 absent")
+    assert entry_of(spec, "cash.interest_bearing_debt")["value"] is None
+    spec["cash"]["interest_bearing_debt"]["sum"][2] = "待查"
+    refused(spec, "E-SHAPE", "cash.interest_bearing_debt.sum[2]")
+    assert codes(spec) == ["E-SHAPE"] and entry_of(spec, "cash.interest_bearing_debt")["value"] is None
+    spec["cash"]["interest_bearing_debt"]["sum"][2] = loans("600", "400")
+    refused(spec, "E-SHAPE", "cash.interest_bearing_debt.sum[2]", "sum 裡不能再放 sum")
+    spec["cash"]["interest_bearing_debt"] = {**loans("3,000", "1,350"), "total": "4,350"}
+    refused(spec, "E-SHAPE", "cash.interest_bearing_debt.total", "不認得的欄位")
+    spec["cash"]["interest_bearing_debt"] = {**loans("3,000", "1,350"), "note": {"why": "x"}}
+    refused(spec, "E-SHAPE", "cash.interest_bearing_debt.note", "只收一句話")
+    spec["cash"]["interest_bearing_debt"] = {**loans("3,000", "1,350"), "note": "短期借款與長期借款各一列"}
+    assert core.validate_spec(spec) == []
+
+
+def test_sum_parts_follow_every_rule_of_a_single_fact() -> None:
+    """相加不是後門：每一格的倍率、單位字、幣別、期末日、正負號，都照單格事實的規則。"""
+    spec = fx.case_spec()
+    debt = spec["cash"]["interest_bearing_debt"] = loans("3,000", "350", "1,000")
+    debt["sum"][1]["scale"] = 1e5
+    refused(spec, "E-FACT", "cash.interest_bearing_debt.sum[1].scale")
+    debt["sum"][1]["scale"] = 1e6
+    debt["sum"][1]["source"]["quote"] = "Current portion of long-term debt of $350 thousand"
+    refused(spec, "E-SCALE", "cash.interest_bearing_debt.sum[1].scale", "×1,000")
+    debt["sum"][1]["source"]["quote"] = "Current portion of long-term debt of $350 million"
+    assert core.validate_spec(spec) == [] and entry_of(spec, "cash.interest_bearing_debt.sum[1]")["unit_word_scale"] == 1e6
+    debt["sum"][2]["currency"] = "CNY"
+    refused(spec, "E-CURRENCY", "cash.interest_bearing_debt.sum[2].currency")
+    debt["sum"][2]["currency"] = "USD"
+    debt["sum"][2]["period_end"] = "2026-06-30"  # 現金那一塊的每一格都要是資產負債表日
+    refused(spec, "E-PERIOD", "cash.interest_bearing_debt.sum[2].period_end")
+    debt["sum"][2]["period_end"] = fx.BS_END
+    debt["sum"][0]["text"] = "(3,000)"
+    refused(spec, "E-FACT", "cash.interest_bearing_debt.sum[0]", "不該是負數")
+    debt["sum"][0]["text"] = "3,000"
+    debt["sum"][0]["source"] = {"doc": BALANCE}
+    refused(spec, "E-FACT", "cash.interest_bearing_debt.sum[0].source")
+    assert entry_of(spec, "cash.interest_bearing_debt")["value"] == 4350e6  # 值算得出來；擋下它的是那一格沒有引文
+
+
+def test_sum_refuses_mixed_periods_and_a_row_copied_twice() -> None:
+    spec = fx.case_spec()
+    annual = "library/raw/case_a_10k.md"
+    backlog = spec["orders"]["backlog"] = {"sum": [
+        fx.fact("1,700", 1e6, label="Backlog, Datacenter", doc=annual, period_end="2026-06-30"),
+        fx.fact("1,000", 1e6, label="Backlog, Industrial", doc=annual, period_end="2026-06-30")]}
+    assert core.validate_spec(spec) == [] and entry_of(spec, "orders.backlog")["value"] == 2700e6
+    assert entry_of(spec, "orders.backlog")["period_end"] == "2026-06-30"
+    backlog["sum"][1]["period_end"] = "2026-03-31"  # 在手訂單這一格沒有「整塊的期末日」可以對：各格之間自己要一樣
+    refused(spec, "E-PERIOD", "orders.backlog.sum", "2026-03-31、2026-06-30", "不同期的數不相加")
+    assert entry_of(spec, "orders.backlog")["value"] is None
+    backlog["sum"][1] = copy.deepcopy(backlog["sum"][0])
+    refused(spec, "E-FACT", "orders.backlog.sum", "同一列抄了兩次")
+    assert entry_of(spec, "orders.backlog")["value"] is None
+    backlog["sum"][1]["source"]["quote"] = "Backlog, Industrial 1,700"  # 同一個數、不同的列：是兩列
+    assert core.validate_spec(spec) == [] and entry_of(spec, "orders.backlog")["value"] == 3400e6
+
+
+def test_sum_is_only_taken_where_statements_really_split_a_number() -> None:
+    """收 sum 的格子是封閉的一張表；股數與比例也能相加，其餘（歸屬比例、最大客戶、指引、逐年損益）財報上本來就是一個數。"""
+    spec = fx.case_spec()
+    annual = "library/raw/case_a_10k.md"
+    spec["ownership"]["dilutive_shares"] = {"sum": [
+        fx.fact("497", 1e3, label="Common stock options", doc=BALANCE, currency=None, period_end=None),
+        fx.fact("1,750", 1e3, label="Restricted stock awards", doc=BALANCE, currency=None, period_end=None)]}
+    spec["orders"]["top3_customer_share"] = {"sum": [
+        fx.fact(text, 0.01, label=f"customer {index} accounted for percent of revenue", doc=annual, currency=None, period_end=None)
+        for index, text in enumerate(("26", "14", "11"))]}
+    assert core.validate_spec(spec) == []
+    assert entry_of(spec, "ownership.dilutive_shares")["value"] == 2_247_000
+    assert entry_of(spec, "ownership.dilutive_shares")["currency"] is None
+    assert entry_of(spec, "orders.top3_customer_share")["value"] == pytest.approx(0.51)
+    out = card(spec=spec)
+    assert out["basis"]["diluted_shares"]["value"] == fx.case_shares("CASE.A") + 2_247_000
+    assert "前三大占比 51.0%（3 格相加）" in core.render_card(out) and "稀釋股數 224.70萬 股（2 格相加）" in core.render_card(out)
+    spec["orders"]["top3_customer_share"]["sum"][0]["text"] = "86"
+    refused(spec, "E-FACT", "orders.top3_customer_share.sum", "比例加起來要在 0 到 1 之間")
+
+    assert set(core.SUMMABLE) < set(TRAP_FIELDS) and len(core.SUMMABLE) == 9
+    two = {"sum": [fx.fact("10", 0.01, label="first", doc=annual, currency=None, period_end=None),
+                   fx.fact("12", 0.01, label="second", doc=annual, currency=None, period_end=None)]}
+    for block, name in (("ownership", "attributable_share"), ("orders", "top_customer_share")):
+        spec = fx.case_spec()
+        spec[block][name] = copy.deepcopy(two)
+        refused(spec, "E-SHAPE", f"{block}.{name}", "這一格不收 sum")
+    spec = fx.case_spec("CASE.B")
+    spec["guidance"] = {"sum": [spec["guidance"], spec["guidance"]], "fiscal_label": "FY2027"}
+    refused(spec, "E-SHAPE", "guidance", "這一格不收 sum")
+    spec = fx.case_spec()
+    year = spec["margin_history"]["years"][0]
+    year["revenue"] = {"sum": [year["revenue"], year["net_income"]]}
+    refused(spec, "E-SHAPE", "margin_history.years[0].revenue", "這一格不收 sum")
+
+
+# ---------------------------------------------------------------------------
 # 算術：重現手工卡
 # ---------------------------------------------------------------------------
 

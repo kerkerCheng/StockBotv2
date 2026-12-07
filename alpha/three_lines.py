@@ -474,6 +474,9 @@ def render_screen(table: Mapping[str, Any]) -> str:
 #   沒有  {"none":   {"searched": [{"doc", "where"}], "reason"}}          ← 查過、確定沒有；算術上是 0
 #   缺席  {"absent": {"kind", "searched": [{"doc", "where"}], "reason"}}  ← 查不到；算術上**不是 0**（見 `compute_card`）
 #   假設  {"low", "high", "scale"?, "reason", "based_on"?}
+# 事實另有一種寫法——**幾格相加** {"sum": [事實, 事實, …]}：財報把一個數拆成幾列（短期借款＋一年內到期＋長期借款；選擇權＋限制股的
+# 稀釋增量）時，每一列各抄原字、各附出處，加總由程式做——不讓人把心算的合計填進 `text`。只有 `SUMMABLE` 列的那幾格收；
+# 每一格照單格事實的全部規則核（引文、倍率、幣別、期末日），不收巢狀、不收 none／absent、同一列不得抄兩次。
 #
 # 這裡只看形狀與內部一致（純）；「引文在不在原文裡」「和 Engine C 對不對得上」是取數層的兩道機械核對。
 # 內部一致包含兩件 R2（2026-12-07）之後補上的事：
@@ -497,6 +500,13 @@ TRACKS: Mapping[str, str] = {"b_track": "B 軌", "a_track": "A 軌", "cycle_timi
 CANCELLABILITY: tuple[str, ...] = ("cancellable", "non_cancellable", "take_or_pay", "prepaid", "mixed", "not_disclosed")
 #: 事實與假設的倍率（封閉；少寫一個 0 就不在裡面）：百分比、個、千、萬、百萬、億、十億。
 SCALES: tuple[float, ...] = (0.01, 1.0, 1e3, 1e4, 1e6, 1e8, 1e9)
+#: 收「幾格相加」（`{"sum": [...]}`）的格子——財報上真的會拆成幾列的那幾項（2026-12-07 四檔示範卡：AXTI 的借款是三列、
+#: 稀釋增量是選擇權與限制股兩列；年報把前幾大客戶各寫一個百分比）。其餘的格子（歸屬比例、最大客戶、逐年營收與淨利、指引）
+#: 財報上本來就是一個數，不收。
+SUMMABLE: tuple[str, ...] = (
+    "cash.unrestricted_cash", "cash.short_term_investments", "cash.restricted_cash", "cash.customer_deposits",
+    "cash.interest_bearing_debt", "ownership.basic_shares", "ownership.dilutive_shares", "orders.top3_customer_share",
+    "orders.backlog")
 #: 欄名裡帶這些字的一律當成價格欄位拒收——假設檔沒有價格，做深蒐證才不必看價格。**整份假設檔每一層的欄名都掃**（`price_keys`）。
 _PRICE_KEY_HINTS: tuple[str, ...] = ("price", "market_cap", "marketcap", "mktcap", "target", "valuation", "per_share", "worth")
 #: `note` 只收一句話、最長這麼多字：自由欄位一收結構（object、清單、數字），價格就能夾在裡面寫進帳。
@@ -749,6 +759,11 @@ class _SpecReader:
             return entry
         if not isinstance(node, Mapping):
             return self.invalid(path, kind, "要嘛是事實（text＋scale＋source），要嘛宣告 none 或 absent（帶 searched）——不收空白或「待查」這類字串")
+        if "sum" in node:
+            if path not in SUMMABLE:
+                return self.invalid(path, kind, "這一格不收 sum（幾格相加）——抄財報上的那一個數"
+                                                if ".sum[" not in path else "sum 裡不能再放 sum")
+            return self.summed(node, path, kind=kind, period_end=period_end, domain=domain)
         self.keys(node, ("text", "scale", "currency", "period_end", "source", "fiscal_label", "note"), path)
         self.note(node, path)
         label = node.get("fiscal_label")
@@ -793,6 +808,48 @@ class _SpecReader:
                 self.error("E-FACT", f"{path}：要是正數，算出來是 {value:g}")
             elif domain == "non_negative" and value < 0:
                 self.error("E-FACT", f"{path}：不該是負數，算出來是 {value:g}")
+        return entry
+
+    def summed(self, node: Mapping[str, Any], path: str, *, kind: str, period_end: str | None, domain: str) -> dict[str, Any]:
+        """幾格相加的事實（`SUMMABLE` 的格子才收）：每一格各抄原字、各附出處，加總由程式做。
+
+        每一格走 `fact()` 的全部規則（所以引文、倍率、幣別、期末日逐格核，取數層的兩道核對也是逐格）；另外三條只有相加才有的：
+        兩格以上、期末日要一樣（不同期的數不相加）、同一列不得抄兩次（重複計算）。任一格不成立＝合計沒有值，不拿剩下的幾格湊。
+        ⚠ 機械上擋不住的一種錯：把小計和它的組成一起列進來（「短期借款」已含「一年內到期的長期借款」）——靠第二道對帳的總額把關。
+        """
+        self.keys(node, ("sum", "note"), path)
+        self.note(node, path)
+        entry: dict[str, Any] = {"path": path, "kind": kind, "form": "fact", "value": None, "parts": [],
+                                 "currency": self.currency if kind == "money" else None, "period_end": None}
+        self.inputs.append(entry)  # 合計排在它的各格前面：讀的人先看到總數，再看組成
+        rows = node.get("sum")
+        if not (isinstance(rows, list) and len(rows) >= 2):
+            self.error("E-FACT", f"{path}.sum：要是兩格以上的事實清單（每一格各有 text、scale、source）——只有一格就直接寫成事實")
+            return entry
+        parts = []
+        for index, row in enumerate(rows):
+            part = self.fact(row, f"{path}.sum[{index}]", kind=kind, forms=("fact",), period_end=period_end, domain=domain)
+            part["part_of"] = path
+            parts.append(part)
+        entry["parts"] = [part["path"] for part in parts]
+        facts = [part for part in parts if part.get("form") == "fact"]  # 不是事實的那幾格（none／absent／形狀不對）已經各自報過錯
+        ends = sorted({str(part.get("period_end")) for part in facts})
+        if len(ends) > 1:
+            self.error("E-PERIOD", f"{path}.sum：各格的期末日不一樣（{'、'.join(ends)}）——不同期的數不相加")
+        elif facts:
+            entry["period_end"] = facts[0].get("period_end")
+        cited = [(part.get("text"), (part.get("source") or {}).get("doc"), (part.get("source") or {}).get("quote"))
+                 for part in facts]
+        twice = len(set(cited)) < len(cited)
+        if twice:
+            self.error("E-FACT", f"{path}.sum：同一列抄了兩次（text、出處檔、引文都一樣）——重複計算")
+        values = [part.get("value") for part in facts]
+        if len(facts) == len(parts) and len(ends) == 1 and not twice and all(value is not None for value in values):
+            total = float(sum(values))
+            if kind == "fraction" and total > 1:
+                self.error("E-FACT", f"{path}.sum：比例加起來要在 0 到 1 之間，算出來是 {total:g}")
+            else:
+                entry["value"] = total
         return entry
 
     def assumption(self, node: Any, path: str, *, positive: bool = True, at_most_one: bool = False) -> tuple[float, float] | None:
@@ -1298,7 +1355,10 @@ def compute_card(spec: Any, market: Mapping[str, Any], *, min_margin_years: int 
 def _trap(entry: Mapping[str, Any]) -> dict[str, Any]:
     """財報三陷阱的一格：是事實、查過沒有、還是查不到——三種不同形。"""
     keep = ("form", "kind", "value", "currency", "period_end", "choice", "summary", "reason", "absence_kind")
-    return {key: entry[key] for key in keep if entry.get(key) is not None}
+    out = {key: entry[key] for key in keep if entry.get(key) is not None}
+    if entry.get("parts"):
+        out["summed"] = len(entry["parts"])  # 這個數是幾格相加來的——卡上要看得出來它不是財報上的一個原字
+    return out
 
 
 def _paid_for(base: float, multiple: tuple[float, float], margin: tuple[float, float], *, currency: str, when: Any,
@@ -1401,12 +1461,13 @@ def _trap_text(label: str, trap: Mapping[str, Any], currency: str | None) -> str
         return f"{label}：查過、沒有（{trap.get('reason')}）"
     if form == "absent":
         return f"{label}：查不到（{trap.get('absence_kind')}：{trap.get('reason')}）"
+    tail = f"（{trap['summed']} 格相加）" if trap.get("summed") else ""
     if trap.get("kind") == "money":
-        return f"{label} {_money(trap['value'], currency)}"
+        return f"{label} {_money(trap['value'], currency)}{tail}"
     if trap.get("kind") == "fraction":
-        return f"{label} {trap['value']:.1%}"
+        return f"{label} {trap['value']:.1%}{tail}"
     if trap.get("kind") == "count":
-        return f"{label} {_fmt_number(trap['value'], UNIT_COUNT)} 股"
+        return f"{label} {_fmt_number(trap['value'], UNIT_COUNT)} 股{tail}"
     return f"{label}：{trap.get('choice') or trap.get('summary')}"
 
 
@@ -1429,8 +1490,8 @@ def check_notes(summary: Any) -> list[str]:
             gap = (row.get("best") or {}).get("rel_diff") if isinstance(row.get("best"), Mapping) else None
             size = f"差 {gap:.0%}" if isinstance(gap, (int, float)) else "差多少沒記"
             notes.append(f"寫卡時{label}對不上 Engine C（{size}）、寫了說明才收：{row.get('explain') or '（帳上沒有說明）'}")
-        elif row.get("status") == "not_checked":
-            unchecked.append(label)
+        elif row.get("status") == "not_checked" and row.get("spec"):
+            unchecked.append(label)  # 假設檔那一格宣告缺席的不列——它沒有倍率可言，缺口已經寫在「這張卡的缺口」
     explained = summary.get("explained")
     for key, text in (explained.items() if isinstance(explained, Mapping) else ()):
         if str(key).startswith("scale:"):
@@ -1553,6 +1614,8 @@ def render_card(view: Mapping[str, Any]) -> str:
         out.append(f"- {title}：" + "｜".join(parts))
     forms: dict[str, int] = {}
     for entry in view["inputs"]:
+        if entry.get("parts"):  # 幾格相加的合計不另算一格——算的是它底下各附出處的那幾格
+            continue
         forms[entry["form"]] = forms.get(entry["form"], 0) + 1
     out.append(f"這張卡用了：事實 {forms.get('fact', 0)} 格（附逐字出處）、假設 {forms.get('assumption', 0)} 格（附理由）、"
                f"查過沒有 {forms.get('none', 0)} 格、查不到 {forms.get('absent', 0)} 格——逐格明細用 --format json")
@@ -1561,7 +1624,7 @@ def render_card(view: Mapping[str, Any]) -> str:
 
 __all__ = [
     "CANCELLABILITY", "CARD_SCHEMA", "CARD_THIS_IS_NOT", "NOTE_MAX_CHARS", "QUOTE_CONTEXT_MIN", "SCALES", "SCREEN_CELLS",
-    "SCREEN_LABELS", "SCREEN_SCHEMA", "SCREEN_SHORT", "SPEC_BLOCKS", "SPEC_SCHEMA", "THIS_IS_NOT", "TRACKS",
+    "SCREEN_LABELS", "SCREEN_SCHEMA", "SCREEN_SHORT", "SPEC_BLOCKS", "SPEC_SCHEMA", "SUMMABLE", "THIS_IS_NOT", "TRACKS",
     "ThreeLinesInputError", "UNIT_COUNT", "UNIT_FRACTION", "UNIT_MONEY", "UNIT_RATIO",
     "cell", "cell_counts", "check_notes", "check_yardstick", "compute_card", "format_cell", "incompatible_cells",
     "number_in_document", "number_in_quote", "parse_number", "price_keys", "render_card", "render_screen", "scale_text",

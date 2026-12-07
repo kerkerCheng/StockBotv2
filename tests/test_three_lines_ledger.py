@@ -479,6 +479,11 @@ def test_declared_absence_on_the_spec_side_is_not_checked_either(tmp_path, conn)
     report = check(spec, tmp_path, conn)
     assert recon(report)["debt"]["status"] == "not_checked" and "宣告缺席" in recon(report)["debt"]["reason"]
     assert [finding.code for finding in report.warnings] == ["W-NOCHECK"]
+    # 缺席的那一格沒有數、也就沒有倍率可言：警告不說「scale 沒人把關」，卡頭「倍率只有引文一個依據」那一行也不列它
+    assert report.warnings[0].message == "有息負債沒對帳：假設檔的有息負債宣告缺席"
+    record, _report = add(spec, tmp_path, conn)
+    assert core.check_notes(record["check_summary"]) == []
+    assert "查不到，自有淨現金算不出來" in core.render_card(view_of("CASE.A", tmp_path, conn))  # 缺口寫在「這張卡的缺口」
 
 
 def test_currencies_are_compared_never_converted(tmp_path, conn) -> None:
@@ -674,6 +679,110 @@ def test_only_a_reconciled_amount_can_vouch_for_its_neighbours(tmp_path, conn) -
     assert report.unexplained == [] and [finding.code for finding in report.warnings] == ["W-RECON", "W-NOCHECK"]
 
 
+# ---------------------------------------------------------------------------
+# 幾格相加（sum）：兩道核對逐格做，合計只當一個數去對帳
+# ---------------------------------------------------------------------------
+
+def split_debt(spec: dict, *texts: str, scale: float = 1e6, docs: tuple[str, ...] = ()) -> dict:
+    """把有息負債換成幾格相加（預設都抄自資產負債表那一份檔）。"""
+    balance = doc_of(spec, "cash.unrestricted_cash")
+    labels = ("Short-term borrowings", "Current portion of long-term debt", "Long-term debt")
+    spec["cash"]["interest_bearing_debt"] = {"sum": [
+        fx.fact(text, scale, label=labels[index], doc=docs[index] if docs else balance) for index, text in enumerate(texts)]}
+    return spec
+
+
+def test_a_summed_amount_reconciles_as_one_number_and_every_part_is_quoted(tmp_path, conn) -> None:
+    seed(conn)  # Engine C 的總債照夾具原本那一個數（4,350 百萬）
+    spec = split_debt(fx.case_spec(), "3,000", "350", "1,000")
+    fx.write_docs(tmp_path, spec)
+    report = check(spec, tmp_path, conn)
+    assert report.findings == [] and report.quotes_checked == 21  # 19 格事實裡的 1 格換成 3 格，三格都核了引文
+    debt = recon(report)["debt"]
+    assert debt["status"] == "matched" and debt["best"]["spec_value"] == 4350 * MILLION and debt["best"]["rel_diff"] == 0
+    assert recon(report)["customer_deposits"]["scale_evidence"] == "same_doc"
+    record, _report = add(spec, tmp_path, conn)
+    assert record["spec"]["cash"]["interest_bearing_debt"] == spec["cash"]["interest_bearing_debt"]  # 帳上存的是各格，不是合計
+    assert "有息負債 43.50億 USD（3 格相加）" in core.render_card(view_of("CASE.A", tmp_path, conn))
+
+    spec["cash"]["interest_bearing_debt"]["sum"][1]["source"]["quote"] = "Current portion of long-term debt 3,500"
+    report = check(spec, tmp_path, conn)  # 第二格的引文不在出處檔裡
+    assert [finding.code for finding in report.errors] == ["E-QUOTE"]
+    assert "cash.interest_bearing_debt.sum[1]：引文不在" in report.errors[0].message
+    with pytest.raises(ContractViolation, match="假設檔拒收"):
+        add(spec, tmp_path, conn, reason="第二格的引文抄錯了，應該被擋下來")
+
+
+def test_a_part_with_the_wrong_scale_shows_up_in_the_total_or_in_its_document(tmp_path, conn) -> None:
+    """合計對 Engine C 抓大的錯；小的那一格倍率錯了、合計還在容忍內，就靠「同一份出處檔的倍率要一致」抓。"""
+    seed(conn)
+    spec = split_debt(fx.case_spec(), "3,000", "350", "1,000")
+    fx.write_docs(tmp_path, spec)
+    spec["cash"]["interest_bearing_debt"]["sum"][0]["scale"] = 1e9  # 最大的一格多三個 0：合計差很多
+    report = check(spec, tmp_path, conn)
+    assert recon(report)["debt"]["status"] == "mismatch" and sorted(f.code for f in report.unexplained) == ["W-RECON", "W-SCALE"]
+    spec["cash"]["interest_bearing_debt"]["sum"][0]["scale"] = 1e6
+    spec["cash"]["interest_bearing_debt"]["sum"][1]["scale"] = 1e3  # 350 百萬寫成 350 千：合計 4,000 對 4,350，差 8%，還在容忍內
+    report = check(spec, tmp_path, conn)
+    assert recon(report)["debt"]["status"] == "matched" and recon(report)["debt"]["best"]["rel_diff"] == pytest.approx(0.0804, abs=1e-3)
+    assert [finding.code for finding in report.unexplained] == ["W-SCALE"]
+    assert "×1,000：cash.interest_bearing_debt.sum[1]" in report.unexplained[0].message
+    with pytest.raises(ContractViolation, match="倍率有疑問、又沒寫說明"):
+        add(spec, tmp_path, conn)
+
+
+def test_a_matched_sum_vouches_for_its_document_only_when_every_part_shares_it(tmp_path, conn) -> None:
+    """對上的合計能不能替別的金額的倍率作保：各格同一份檔、同一個倍率才行。分散在幾份檔時，合計差在容忍內擋不住其中一小格
+    倍率錯——所以誰也不保。"""
+    seed(conn, "CASE.A")
+    spec = fx.case_spec()
+    note = "library/raw/case_a_note8.md"
+    cash = spec["cash"]["unrestricted_cash"]  # 現金改成自帶單位字：能替客戶預收款作保的只剩有息負債
+    cash["source"]["quote"] = "cash and cash equivalents of $1,750 million"
+    spec["cash"]["customer_deposits"] = fx.fact("333", 1e6, label="Customer deposits and contract liabilities", doc=note)
+    split_debt(spec, "3,000", "350", "1,000", docs=(note, note, note))
+    fx.write_docs(tmp_path, spec)
+    report = check(spec, tmp_path, conn)
+    assert report.findings == [] and recon(report)["customer_deposits"]["scale_evidence"] == "same_doc"
+
+    split_debt(spec, "3,000", "350", "1,000", docs=(note, "library/raw/case_a_note9.md", note))
+    fx.write_docs(tmp_path, spec)
+    report = check(spec, tmp_path, conn)
+    assert recon(report)["debt"]["status"] == "matched" and recon(report)["customer_deposits"]["status"] == "not_checked"
+    assert [finding.code for finding in report.findings] == ["W-NOCHECK"]
+
+    split_debt(spec, "3,000", "350", "1,000", docs=(note, note, note))
+    spec["cash"]["interest_bearing_debt"]["sum"][1]["source"]["quote"] = "Current portion of long-term debt of $350 million"
+    fx.write_docs(tmp_path, spec)
+    report = check(spec, tmp_path, conn)  # 有一格自帶單位字：它的倍率不是從表頭來的，這個合計也不替表格作保
+    assert recon(report)["debt"]["status"] == "matched" and recon(report)["customer_deposits"]["status"] == "not_checked"
+
+
+def test_summed_deposits_need_scale_evidence_for_every_part(tmp_path, conn) -> None:
+    """客戶預收款（Engine C 沒有、金額沒得比）拆成兩列時，倍率的旁證逐格看：有一格沒有，合計就是「沒核」。"""
+    spec = ready(tmp_path, conn)
+    balance = doc_of(spec, "cash.unrestricted_cash")
+
+    def deposits(second_doc: str, second_quote: str | None = None) -> provider.SpecReport:
+        second = fx.fact("161", 1e6, label="Contract liabilities, non-current", doc=second_doc)
+        if second_quote:
+            second["source"]["quote"] = second_quote
+        spec["cash"]["customer_deposits"] = {"sum": [fx.fact("172", 1e6, label="Contract liabilities, current", doc=balance), second]}
+        fx.write_docs(tmp_path, spec)
+        return check(spec, tmp_path, conn)
+
+    report = deposits(balance)
+    assert report.findings == [] and recon(report)["customer_deposits"]["scale_evidence"] == "same_doc"
+    assert recon(report)["customer_deposits"]["spec"][0]["value"] == 333 * MILLION
+    report = deposits("library/raw/case_a_note7.md")  # 第二格抄自另一份檔的表：沒有東西替它作保
+    assert recon(report)["customer_deposits"]["status"] == "not_checked" and [f.code for f in report.findings] == ["W-NOCHECK"]
+    report = deposits("library/raw/case_a_note7.md", "non-current contract liabilities of $161 million")
+    assert report.findings == [] and recon(report)["customer_deposits"]["scale_evidence"] == "same_doc"  # 一格靠同檔、一格靠單位字
+    spec["cash"]["customer_deposits"]["sum"][0]["source"]["quote"] = "current contract liabilities of $172 million"
+    fx.write_docs(tmp_path, spec)
+    assert recon(check(spec, tmp_path, conn))["customer_deposits"]["scale_evidence"] == "unit_word"  # 兩格都自帶單位字
+
+
 def test_more_dilutive_shares_than_basic_shares_needs_a_sentence(tmp_path, conn) -> None:
     """稀釋股數沒有第二個來源；多寫三個 0 會讓市值大幾十倍、三條線全部縮水。比基本股數還多就要寫一句說明。"""
     spec = ready(tmp_path, conn)
@@ -683,7 +792,7 @@ def test_more_dilutive_shares_than_basic_shares_needs_a_sentence(tmp_path, conn)
     report = check(spec, tmp_path, conn)
     assert report.errors == [] and [finding.code for finding in report.warnings] == ["W-SCALE"]
     assert report.warnings[0].samples == ("scale:ownership.dilutive_shares",) and report.unexplained == report.warnings
-    assert "比基本股數" in report.warnings[0].message
+    assert "比基本股數" in report.warnings[0].message and "基本股數以外的增量" in report.warnings[0].message
     spec["ownership"]["dilutive_shares"]["scale"] = 1e3  # 表上的單位是千股
     assert check(spec, tmp_path, conn).findings == []
 

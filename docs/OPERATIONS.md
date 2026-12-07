@@ -1526,6 +1526,11 @@ materialize 用**，不動 `discover_tracked_tickers`——那會連帶擴大 ED
 - **出處檔只收 `library/raw/` 的文字節錄**（和敘事逐句核對同一條分類）：`library/private/` 底下是自家筆記與只指路的券商報告，不算原文；
   原文只在私有區有全文的，把那幾頁存成 `library/raw/` 的節錄再引用。節錄檔裡我們自己寫的行（檔頭的出處與日期行、`NOTE:` 段、
   `Research excerpt` 改寫）也不算原文——引文要抄原文的那一列。
+- **財報把一個數拆成幾列時用「幾格相加」**：`{"sum": [事實, 事實, …]}`（例：短期借款＋一年內到期的長期借款＋長期借款；選擇權＋限制股的
+  稀釋增量；年報把前三大客戶各寫一個百分比）。每一列各抄原字、各附出處，合計由程式加——**不要把自己加出來的合計填進 `text`**（引文裡找不到那個數）。
+  只有九格收（`alpha/three_lines.py` 的 `SUMMABLE`：現金那一塊五格、基本股數、稀釋股數、前三大占比、在手訂單）；每一格照單格事實的全部規則核，
+  不收巢狀、不收 none／absent、各格期末日要一樣、同一列不得抄兩次。⚠ 機械上擋不住的一種錯：把小計和它的組成一起列進來
+  （「短期借款」已含「一年內到期」）——有息負債與現金靠第二道對帳的總額把關，其餘各格自己核一次。
 - **引文把列名和數字抄在同一段**（中間不放刪節號），數字照原文的寫法：不抄短、不換單位。千元的表配百萬的 `scale` 這種差一千倍的錯，
   靠這一條與第二道對帳抓。
 - **引文自己寫了單位（"$583 million"、「3.5 億元」）就照它填 `scale`**——單位字和 `scale` 對不上＝ERROR（`E-SCALE`）。
@@ -1541,7 +1546,9 @@ materialize 用**，不動 `discover_tracked_tickers`——那會連帶擴大 ED
 Engine C 沒有可比的數＝印「沒核」（不擋、記在帳上、卡頭也印），**不是通過**。**客戶預收款** Engine C 沒有這一項：金額沒得比，只看倍率有沒有旁證——
 引文自帶單位字，或和一筆**對過帳的**金額（現金、有息負債）出自同一份出處檔、同一個倍率；兩種都沒有＝「沒核」。
 另外兩條不靠 Engine C、同樣「寫一句說明才收」的倍率檢查（`W-SCALE`）：同一份出處檔的金額倍率不一致（鍵 `scale:<出處檔路徑>`）、
-稀釋股數比基本股數還多（鍵 `scale:ownership.dilutive_shares`）。警告訊息會印出該填的鍵，照抄即可。
+稀釋股數（基本股數以外的**增量**，不是稀釋後的總股數）比基本股數還多（鍵 `scale:ownership.dilutive_shares`）。警告訊息會印出該填的鍵，照抄即可。
+**幾格相加的格子**：第一道逐格核引文；第二道拿合計當一個數去對 Engine C。倍率的旁證逐格看——有一格沒有，合計就是「沒核」；
+對上的合計要替同檔的其他金額作保，得每一格都出自同一份檔、同一個倍率（分散在幾份檔時，合計差在容忍內擋不住其中一小格倍率錯，所以誰也不保）。
 
 **股數與掛牌單位。** 快照有股數時只認快照（財報封面的股數和假設檔來自同一份文件，對得上不算數）；掛存託憑證的公司照名冊的
 `ordinary_per_listed_unit` 換算，20-F／40-F 發行人沒登記比率＝不算、不猜。**申報類別判不出來、名冊也沒登記的**（非美國掛牌的多半是這一種），
@@ -1564,7 +1571,7 @@ Engine C 沒有可比的數＝印「沒核」（不擋、記在帳上、卡頭�
 | **2 canonical skill／prompt／本檔** | 本節；`CONCEPTS.md` 的三條線條目（Step 9B.0）。偵探 skill 的「做深落帳時寫卡」一小段在 Step 9B.3 加；無人值守的 prompt 不動 |
 | **3 最窄 rule** | 不新增 rule、allowlist、daily 步驟；`.codex/rules` 仍 0 條。排程研究以 auto 權限跑、拿得到 shell，所以補償控制不放在權限清單、放在寫入路徑上：`add_card` 只收沒有寫入身分或身分是 `interactive` 的行程（白名單——`scheduled`、`scheduled_drain` 與任何認不得的身分都拒收，在檢查之前就擋） |
 | **4 contract test** | `tests/test_three_lines_ledger.py::test_unattended_identities_cannot_write_cards`（三種身分拒收、唯讀的 `check` 不擋、`interactive` 收）與 `::test_entry_is_in_no_unattended_allowlist`（codex rules、`crons/daily_task.py`、`crons/scheduled_drain.py`、專案 `.claude/settings.json` 的 permissions 都沒有這個指令）；`tests/test_webapp_request_path.py` 的 `FORBIDDEN_RUNTIME_MODULES` 含兩個模組；`tests/test_three_lines.py::test_importing_the_core_loads_nothing_that_can_do_io`（計算核連 import 鏈都不帶 I/O） |
-| **5 端到端 smoke** | 12-07 真資料：`three-lines screen` 跑真的候選板 55 檔（每格有值或宣告缺席，分布見 plan Step 9B.1 實測紀錄）；`check` 用真的 Engine C、名冊、等待 registry 核 COHR／AEHR／POWL／AXTI 四份夾具假設檔——現金、有息負債、股數和快照差 0.0–0.3%、都對上，夾具的 watch 編號在真的等待 registry 找不到＝ERROR（符合預期）；`add` → `show` 在暫存帳本走一輪（IQE.L：27.1 便士 → 0.271 英鎊）。真的帳本這一步還沒建（第一筆在 Step 9B.3）。三條線三個測試檔 305 過；改壞 76 處、測試 76 處全紅。**R2 條件修正（同日）沒有改變可執行面**——沒有新指令、新的寫入或新的讀取來源，只有 `check` 多攔幾種錯、`show` 的卡頭多印幾行；修正後三個測試檔 348 過、另改壞 49 處全紅，真資料乾跑四檔的短期投資對快照差 0.0–0.1%、故意寫錯的倍率與夾帶價格的 `note` 都被攔下 |
+| **5 端到端 smoke** | 12-07 真資料：`three-lines screen` 跑真的候選板 55 檔（每格有值或宣告缺席，分布見 plan Step 9B.1 實測紀錄）；`check` 用真的 Engine C、名冊、等待 registry 核 COHR／AEHR／POWL／AXTI 四份夾具假設檔——現金、有息負債、股數和快照差 0.0–0.3%、都對上，夾具的 watch 編號在真的等待 registry 找不到＝ERROR（符合預期）；`add` → `show` 在暫存帳本走一輪（IQE.L：27.1 便士 → 0.271 英鎊）。真的帳本這一步還沒建（第一筆在 Step 9B.3）。三條線三個測試檔 305 過；改壞 76 處、測試 76 處全紅。**R2 條件修正（同日）沒有改變可執行面**——沒有新指令、新的寫入或新的讀取來源，只有 `check` 多攔幾種錯、`show` 的卡頭多印幾行；修正後三個測試檔 348 過、另改壞 49 處全紅，真資料乾跑四檔的短期投資對快照差 0.0–0.1%、故意寫錯的倍率與夾帶價格的 `note` 都被攔下。**Step 9B.3 補的「幾格相加」（同日）也沒有改變可執行面**——假設檔多一種寫法、`check` 逐格核，沒有新指令、新的寫入或新的讀取來源；三個測試檔 357 過、另改壞 31 處全紅 |
 
 ### Engine C
 ```powershell
