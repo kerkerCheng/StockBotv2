@@ -1,0 +1,91 @@
+Source URL: https://data.sec.gov/api/xbrl/companyfacts/CIK0000820318.json
+
+Excerpt:
+[EXCERPT — XBRL 逐字列] Coherent Corp.（COHR）Form 10-Q（quarter ended 2026-09-30，accession 0000820318-26-000023）與 Form 10-K（fiscal year ended 2026-06-30，accession 0000820318-26-000020 等）的 XBRL 數值：現金、短期投資、受限現金、合約負債、借款、租賃負債、非控制權益、封面股數、加權股數與稀釋增量、FY2022–FY2026 營收與淨利
+PUBLISHED: 2026-11-04（最新一份 10-Q 的 EDGAR 申報日；每一列的 filed 欄是那一列所屬申報的日期）
+RETRIEVED: 2026-12-07（data.sec.gov companyfacts API，CIK0000820318；通用 UA；下列每一行都是 JSON 原文的連續片段，存檔前逐行核對過在原檔裡）
+NOTE: 發行人的申報（自述；年度數字附會計師查核，季度數字未經查核）。單位美元、股數為股。每個 concept 先列它在 JSON 裡的名稱與標籤那一段，再列用到的幾列。
+  會計年度 7 月到隔年 6 月（FY2026＝2025-07-01 到 2026-06-30）。NetIncomeLoss 是歸屬 Coherent Corp. 的淨利（不含非控制權益那一份）。
+  給三條線賠率卡（Phase 9B Step 9B.3）的現金三項、有息負債、股數與逐年營收／淨利用。
+  2026-12-07 以關鍵字 remainingperformance、backlog 掃過整份 companyfacts：沒有任何剩餘履約義務或在手訂單的 concept（任何日期都沒有）。
+  暫時性權益（可贖回的 B 系列可轉換特別股）在 2026-06-30 與 2026-09-30 的流通股數與帳面金額都是 0；特別股轉換帶來的稀釋增量這一季是 0。
+
+【us-gaap:CashAndCashEquivalentsAtCarryingValue——現金與約當現金（2026-09-30）】
+"CashAndCashEquivalentsAtCarryingValue":{"label":"Cash and Cash Equivalents, at Carrying Value"
+{"end":"2026-09-30","val":1552929000,"accn":"0000820318-26-000023","fy":2026,"fp":"Q1","form":"10-Q","filed":"2026-11-04","frame":"CY2026Q3I"}
+
+【us-gaap:ShortTermInvestments——短期投資（2026-09-30）】
+"ShortTermInvestments":{"label":"Short-term Investments"
+{"end":"2026-09-30","val":200000000,"accn":"0000820318-26-000023","fy":2026,"fp":"Q1","form":"10-Q","filed":"2026-11-04","frame":"CY2026Q3I"}
+
+【us-gaap:RestrictedCashCurrent——受限現金，流動（2026-09-30）】
+"RestrictedCashCurrent":{"label":"Restricted Cash, Current"
+{"end":"2026-09-30","val":44576000,"accn":"0000820318-26-000023","fy":2026,"fp":"Q1","form":"10-Q","filed":"2026-11-04","frame":"CY2026Q3I"}
+
+【us-gaap:RestrictedCashNoncurrent——受限現金，非流動（2026-09-30）】
+"RestrictedCashNoncurrent":{"label":"Restricted Cash, Noncurrent"
+{"end":"2026-09-30","val":538838000,"accn":"0000820318-26-000023","fy":2026,"fp":"Q1","form":"10-Q","filed":"2026-11-04","frame":"CY2026Q3I"}
+
+【us-gaap:ContractWithCustomerLiability——合約負債（客戶預收；2026-09-30）】
+"ContractWithCustomerLiability":{"label":"Contract with Customer, Liability"
+{"end":"2026-09-30","val":333000000,"accn":"0000820318-26-000023","fy":2026,"fp":"Q1","form":"10-Q","filed":"2026-11-04","frame":"CY2026Q3I"}
+
+【us-gaap:LongTermDebt——借款合計，含一年內到期（2026-09-30）】
+"LongTermDebt":{"label":"Long-term Debt"
+{"end":"2026-09-30","val":4000598000,"accn":"0000820318-26-000023","fy":2026,"fp":"Q1","form":"10-Q","filed":"2026-11-04","frame":"CY2026Q3I"}
+
+【us-gaap:OperatingLeaseLiabilityCurrent——營業租賃負債，流動（2026-09-30）】
+"OperatingLeaseLiabilityCurrent":{"label":"Operating Lease, Liability, Current"
+{"end":"2026-09-30","val":68321000,"accn":"0000820318-26-000023","fy":2026,"fp":"Q1","form":"10-Q","filed":"2026-11-04","frame":"CY2026Q3I"}
+
+【us-gaap:OperatingLeaseLiabilityNoncurrent——營業租賃負債，非流動（2026-09-30）】
+"OperatingLeaseLiabilityNoncurrent":{"label":"Operating Lease, Liability, Noncurrent"
+{"end":"2026-09-30","val":278061000,"accn":"0000820318-26-000023","fy":2026,"fp":"Q1","form":"10-Q","filed":"2026-11-04","frame":"CY2026Q3I"}
+
+【us-gaap:MinorityInterest——非控制權益（2026-09-30）】
+"MinorityInterest":{"label":"Stockholders' Equity Attributable to Noncontrolling Interest"
+{"end":"2026-09-30","val":331716000,"accn":"0000820318-26-000023","fy":2026,"fp":"Q1","form":"10-Q","filed":"2026-11-04","frame":"CY2026Q3I"}
+
+【us-gaap:TemporaryEquitySharesOutstanding——暫時性權益流通股數（可贖回特別股；2026-09-30）】
+"TemporaryEquitySharesOutstanding":{"label":"Temporary Equity, Shares Outstanding"
+{"end":"2026-09-30","val":0,"accn":"0000820318-26-000023","fy":2026,"fp":"Q1","form":"10-Q","filed":"2026-11-04","frame":"CY2026Q3I"}
+
+【us-gaap:TemporaryEquityCarryingAmountAttributableToParent——暫時性權益帳面金額（2026-09-30）】
+"TemporaryEquityCarryingAmountAttributableToParent":{"label":"Temporary Equity, Carrying Amount, Attributable to Parent"
+{"end":"2026-09-30","val":0,"accn":"0000820318-26-000023","fy":2026,"fp":"Q1","form":"10-Q","filed":"2026-11-04","frame":"CY2026Q3I"}
+
+【us-gaap:IncrementalCommonSharesAttributableToConversionOfPreferredStock——特別股轉換帶來的稀釋增量（2026-07-01 到 2026-09-30）】
+"IncrementalCommonSharesAttributableToConversionOfPreferredStock":{"label":"Incremental Common Shares Attributable to Dilutive Effect of Conversion of Preferred Stock"
+{"start":"2026-07-01","end":"2026-09-30","val":0,"accn":"0000820318-26-000023","fy":2026,"fp":"Q1","form":"10-Q","filed":"2026-11-04","frame":"CY2026Q3"}
+
+【dei:EntityCommonStockSharesOutstanding——封面流通股數（2026-11-02）】
+"EntityCommonStockSharesOutstanding":{"label":"Entity Common Stock, Shares Outstanding"
+{"end":"2026-11-02","val":196958669,"accn":"0000820318-26-000023","fy":2026,"fp":"Q1","form":"10-Q","filed":"2026-11-04","frame":"CY2026Q3I"}
+
+【us-gaap:WeightedAverageNumberOfSharesOutstandingBasic——基本加權股數（2026-07-01 到 2026-09-30）】
+"WeightedAverageNumberOfSharesOutstandingBasic":{"label":"Weighted Average Number of Shares Outstanding, Basic"
+{"start":"2026-07-01","end":"2026-09-30","val":196213000,"accn":"0000820318-26-000023","fy":2026,"fp":"Q1","form":"10-Q","filed":"2026-11-04","frame":"CY2026Q3"}
+
+【us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding——稀釋加權股數（2026-07-01 到 2026-09-30）】
+"WeightedAverageNumberOfDilutedSharesOutstanding":{"label":"Weighted Average Number of Shares Outstanding, Diluted"
+{"start":"2026-07-01","end":"2026-09-30","val":202026000,"accn":"0000820318-26-000023","fy":2026,"fp":"Q1","form":"10-Q","filed":"2026-11-04","frame":"CY2026Q3"}
+
+【us-gaap:IncrementalCommonSharesAttributableToShareBasedPaymentArrangements——股權獎酬帶來的稀釋增量（2026-07-01 到 2026-09-30）】
+"IncrementalCommonSharesAttributableToShareBasedPaymentArrangements":{"label":"Incremental Common Shares Attributable to Dilutive Effect of Share-based Payment Arrangements"
+{"start":"2026-07-01","end":"2026-09-30","val":5813000,"accn":"0000820318-26-000023","fy":2026,"fp":"Q1","form":"10-Q","filed":"2026-11-04","frame":"CY2026Q3"}
+
+【us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax——營收（FY2022–FY2026）】
+"RevenueFromContractWithCustomerExcludingAssessedTax":{"label":"Revenue from Contract with Customer, Excluding Assessed Tax"
+{"start":"2021-07-01","end":"2022-06-30","val":3316616000,"accn":"0000820318-24-000016","fy":2024,"fp":"FY","form":"10-K","filed":"2024-08-16","frame":"CY2022"}
+{"start":"2022-07-01","end":"2023-06-30","val":5160100000,"accn":"0000820318-25-000014","fy":2025,"fp":"FY","form":"10-K","filed":"2025-08-15"}
+{"start":"2023-07-01","end":"2024-06-30","val":4707688000,"accn":"0000820318-26-000020","fy":2026,"fp":"FY","form":"10-K","filed":"2026-08-14","frame":"CY2024"}
+{"start":"2024-07-01","end":"2025-06-30","val":5810115000,"accn":"0000820318-26-000020","fy":2026,"fp":"FY","form":"10-K","filed":"2026-08-14","frame":"CY2025"}
+{"start":"2025-07-01","end":"2026-06-30","val":7118181000,"accn":"0000820318-26-000020","fy":2026,"fp":"FY","form":"10-K","filed":"2026-08-14","frame":"CY2026"}
+
+【us-gaap:NetIncomeLoss——歸屬 Coherent Corp. 的淨利（FY2022–FY2026）】
+"NetIncomeLoss":{"label":"Net Income (Loss) Attributable to Parent"
+{"start":"2021-07-01","end":"2022-06-30","val":234759000,"accn":"0000820318-24-000016","fy":2024,"fp":"FY","form":"10-K","filed":"2024-08-16"}
+{"start":"2022-07-01","end":"2023-06-30","val":-259458000,"accn":"0000820318-25-000014","fy":2025,"fp":"FY","form":"10-K","filed":"2025-08-15"}
+{"start":"2023-07-01","end":"2024-06-30","val":-156154000,"accn":"0000820318-26-000020","fy":2026,"fp":"FY","form":"10-K","filed":"2026-08-14"}
+{"start":"2024-07-01","end":"2025-06-30","val":49364000,"accn":"0000820318-26-000020","fy":2026,"fp":"FY","form":"10-K","filed":"2026-08-14"}
+{"start":"2025-07-01","end":"2026-06-30","val":804998000,"accn":"0000820318-26-000020","fy":2026,"fp":"FY","form":"10-K","filed":"2026-08-14"}

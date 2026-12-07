@@ -1,0 +1,71 @@
+Source URL: https://data.sec.gov/api/xbrl/companyfacts/CIK0000080420.json
+
+Excerpt:
+[EXCERPT — XBRL 逐字列] Powell Industries, Inc.（POWL）Form 10-K（fiscal year ended 2026-09-30，accession 0000080420-26-000143 等）的 XBRL 數值：現金、短期投資、合約負債、租賃負債、剩餘履約義務、封面股數、加權股數、FY2022–FY2026 營收與淨利
+PUBLISHED: 2026-11-17（FY2026 10-K 的 EDGAR 申報日；每一列的 filed 欄是那一列所屬申報的日期）
+RETRIEVED: 2026-12-07（data.sec.gov companyfacts API，CIK0000080420；通用 UA；下列每一行都是 JSON 原文的連續片段，存檔前逐行核對過在原檔裡）
+NOTE: 發行人的申報（自述；年度數字附會計師查核）。單位美元、股數為股。每個 concept 先列它在 JSON 裡的名稱與標籤那一段，再列用到的幾列。
+  會計年度 10 月到隔年 9 月（FY2026＝2025-10-01 到 2026-09-30）。XBRL 裡沒有任何借款的 concept 在 2026-09-30 有值。
+  2026-12-07 以關鍵字 debt、borrow、notespayable、lineofcredit、convertible、marketable、availableforsale、minorityinterest、temporaryequity、redeemable、restrictedcash 掃過整份 companyfacts：
+    在 2026-09-30 有值的只有下面列出的短期投資（0）、特別股帳面金額（0）與「現金＋受限現金」合計（等於現金，＝沒有受限現金）；借款最後一次有標是 2022-09-30（0）、受限現金最後一次有標是 2019-09-30（0）、從來沒有非控制權益的 concept。
+  給三條線賠率卡（Phase 9B Step 9B.3）的現金三項、股數與逐年營收／淨利用。同一份 10-K 的毛利、營業利益在 powl_xbrl_fy2026_10k_income_shares.txt。
+
+【us-gaap:CashAndCashEquivalentsAtCarryingValue——現金與約當現金（2026-09-30）】
+"CashAndCashEquivalentsAtCarryingValue":{"label":"Cash and Cash Equivalents, at Carrying Value"
+{"end":"2026-09-30","val":860825000,"accn":"0000080420-26-000143","fy":2026,"fp":"FY","form":"10-K","filed":"2026-11-17","frame":"CY2026Q3I"}
+
+【us-gaap:ShortTermInvestments——短期投資（2026-09-30）】
+"ShortTermInvestments":{"label":"Short-term Investments"
+{"end":"2026-09-30","val":0,"accn":"0000080420-26-000143","fy":2026,"fp":"FY","form":"10-K","filed":"2026-11-17","frame":"CY2026Q3I"}
+
+【us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents——現金＋受限現金合計（現金流量表；2026-09-30）】
+"CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents":{"label":"Cash, Cash Equivalents, Restricted Cash and Restricted Cash Equivalents"
+{"end":"2026-09-30","val":860825000,"accn":"0000080420-26-000143","fy":2026,"fp":"FY","form":"10-K","filed":"2026-11-17","frame":"CY2026Q3I"}
+
+【us-gaap:PreferredStockValue——特別股帳面金額（2026-09-30）】
+"PreferredStockValue":{"label":"Preferred Stock, Value, Issued"
+{"end":"2026-09-30","val":0,"accn":"0000080420-26-000143","fy":2026,"fp":"FY","form":"10-K","filed":"2026-11-17","frame":"CY2026Q3I"}
+
+【us-gaap:ContractWithCustomerLiabilityCurrent——合約負債，流動（客戶預收；2026-09-30）】
+"ContractWithCustomerLiabilityCurrent":{"label":"Contract with Customer, Liability, Current"
+{"end":"2026-09-30","val":578717000,"accn":"0000080420-26-000143","fy":2026,"fp":"FY","form":"10-K","filed":"2026-11-17","frame":"CY2026Q3I"}
+
+【us-gaap:OperatingLeaseLiability——營業租賃負債（2026-09-30）】
+"OperatingLeaseLiability":{"label":"Operating Lease, Liability"
+{"end":"2026-09-30","val":2566000,"accn":"0000080420-26-000143","fy":2026,"fp":"FY","form":"10-K","filed":"2026-11-17","frame":"CY2026Q3I"}
+
+【us-gaap:RevenueRemainingPerformanceObligation——剩餘履約義務（2026-09-30）】
+"RevenueRemainingPerformanceObligation":{"label":"Revenue, Remaining Performance Obligation, Amount"
+{"end":"2026-09-30","val":2700000000,"accn":"0000080420-26-000143","fy":2026,"fp":"FY","form":"10-K","filed":"2026-11-17","frame":"CY2026Q3I"}
+
+【dei:EntityCommonStockSharesOutstanding——封面流通股數（2026-11-16）】
+"EntityCommonStockSharesOutstanding":{"label":"Entity Common Stock, Shares Outstanding"
+{"end":"2026-11-16","val":36458474,"accn":"0000080420-26-000143","fy":2026,"fp":"FY","form":"10-K","filed":"2026-11-17","frame":"CY2026Q4I"}
+
+【us-gaap:WeightedAverageNumberOfSharesOutstandingBasic——基本加權股數（FY2026）】
+"WeightedAverageNumberOfSharesOutstandingBasic":{"label":"Weighted Average Number of Shares Outstanding, Basic"
+{"start":"2025-10-01","end":"2026-09-30","val":36405000,"accn":"0000080420-26-000143","fy":2026,"fp":"FY","form":"10-K","filed":"2026-11-17","frame":"CY2026"}
+
+【us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding——稀釋加權股數（FY2026）】
+"WeightedAverageNumberOfDilutedSharesOutstanding":{"label":"Weighted Average Number of Shares Outstanding, Diluted"
+{"start":"2025-10-01","end":"2026-09-30","val":36581000,"accn":"0000080420-26-000143","fy":2026,"fp":"FY","form":"10-K","filed":"2026-11-17","frame":"CY2026"}
+
+【us-gaap:IncrementalCommonSharesAttributableToShareBasedPaymentArrangements——股權獎酬帶來的稀釋增量（FY2026）】
+"IncrementalCommonSharesAttributableToShareBasedPaymentArrangements":{"label":"Incremental Common Shares Attributable to Dilutive Effect of Share-based Payment Arrangements"
+{"start":"2025-10-01","end":"2026-09-30","val":176000,"accn":"0000080420-26-000143","fy":2026,"fp":"FY","form":"10-K","filed":"2026-11-17","frame":"CY2026"}
+
+【us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax——營收（FY2022–FY2026）】
+"RevenueFromContractWithCustomerExcludingAssessedTax":{"label":"Revenue from Contract with Customer, Excluding Assessed Tax"
+{"start":"2021-10-01","end":"2022-09-30","val":532582000,"accn":"0000080420-24-000086","fy":2024,"fp":"FY","form":"10-K","filed":"2024-11-20","frame":"CY2022"}
+{"start":"2022-10-01","end":"2023-09-30","val":699308000,"accn":"0000080420-25-000152","fy":2025,"fp":"FY","form":"10-K","filed":"2025-11-19","frame":"CY2023"}
+{"start":"2023-10-01","end":"2024-09-30","val":1012356000,"accn":"0000080420-26-000143","fy":2026,"fp":"FY","form":"10-K","filed":"2026-11-17","frame":"CY2024"}
+{"start":"2024-10-01","end":"2025-09-30","val":1104318000,"accn":"0000080420-26-000143","fy":2026,"fp":"FY","form":"10-K","filed":"2026-11-17","frame":"CY2025"}
+{"start":"2025-10-01","end":"2026-09-30","val":1256246000,"accn":"0000080420-26-000143","fy":2026,"fp":"FY","form":"10-K","filed":"2026-11-17","frame":"CY2026"}
+
+【us-gaap:NetIncomeLoss——淨利（FY2022–FY2026）】
+"NetIncomeLoss":{"label":"Net Income (Loss) Attributable to Parent"
+{"start":"2021-10-01","end":"2022-09-30","val":13737000,"accn":"0000080420-24-000086","fy":2024,"fp":"FY","form":"10-K","filed":"2024-11-20","frame":"CY2022"}
+{"start":"2022-10-01","end":"2023-09-30","val":54525000,"accn":"0000080420-25-000152","fy":2025,"fp":"FY","form":"10-K","filed":"2025-11-19","frame":"CY2023"}
+{"start":"2023-10-01","end":"2024-09-30","val":149848000,"accn":"0000080420-26-000143","fy":2026,"fp":"FY","form":"10-K","filed":"2026-11-17","frame":"CY2024"}
+{"start":"2024-10-01","end":"2025-09-30","val":180747000,"accn":"0000080420-26-000143","fy":2026,"fp":"FY","form":"10-K","filed":"2026-11-17","frame":"CY2025"}
+{"start":"2025-10-01","end":"2026-09-30","val":220985000,"accn":"0000080420-26-000143","fy":2026,"fp":"FY","form":"10-K","filed":"2026-11-17","frame":"CY2026"}

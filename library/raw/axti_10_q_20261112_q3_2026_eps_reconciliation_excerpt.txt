@@ -1,0 +1,30 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/1051627/000143774926036542/R64.htm
+Source URL (10-Q): https://www.sec.gov/Archives/edgar/data/1051627/000143774926036542/axti20261101_10q.htm
+
+Excerpt:
+[EXCERPT — 有限逐字引文] AXT, Inc.（AXTI）Form 10-Q（quarter ended 2026-09-30，accession 0001437749-26-036542）的 XBRL 報表分頁 R64：Note 10 - Net Income (Loss) Per Share - Reconciliation of Earnings Per Share (Details)——每股盈餘分母與稀釋增量
+PUBLISHED: 2026-11-12（10-Q 的 EDGAR 申報日）
+RETRIEVED: 2026-12-07（本機直接抓 www.sec.gov/Archives 回 403，不換 UA；10-Q 主文件太長、網頁讀取代理讀不到 Note 10，改讀同一份申報的報表分頁 R64.htm。
+  下列各列是代理回傳的表格文字（儲存格依欄序併成一行）——**是代理的轉錄，不是本機逐字切出**。
+  核對：基本 63,827、稀釋 65,862 千股與 data.sec.gov companyfacts 的 WeightedAverageNumberOfSharesOutstandingBasic／
+  WeightedAverageNumberOfDilutedSharesOutstanding（2026-07-01 到 2026-09-30，同一 accession）相同；
+  兩列稀釋增量 430＋1,605＝2,035，等於兩者之差。）
+NOTE: 發行人的申報（自述，季度數字未經查核）。頁首單位："$ / shares in Units, shares in Thousands, $ in Thousands"（股數是千股）。
+  欄序：3 Months Ended Sep. 30, 2026｜3 Months Ended Sep. 30, 2025｜9 Months Ended Sep. 30, 2026｜9 Months Ended Sep. 30, 2025。
+  這一頁把兩列稀釋增量都印成 "Common stock options (in shares)"，靠上一行的成員標頭分辨：選擇權的是 430、限制股的是 1,605
+  （已讀的第二季 10-Q 內文表格把這兩列寫成 Common stock options 與 Restricted stock awards）。
+  companyfacts 沒有稀釋增量的 concept（這兩列帶成員維度，companyfacts 不收）。給三條線賠率卡（Phase 9B Step 9B.3）的稀釋股數用。
+
+【分母】
+"Basic (in shares) 63,827 43,842 59,474 43,701"
+"Denominator for diluted net income (loss) per common share (in shares) 65,862 43,842 61,731 43,701"
+
+【選擇權——成員標頭與它底下的兩列】
+"Share-Based Payment Arrangement, Option [Member]"
+"Common stock options (in shares) 430 0 513 0"
+"Anti-dilutive securities (in shares) 0 1,133 0 1,133"
+
+【限制股——成員標頭與它底下的兩列】
+"Restricted Stock [Member]"
+"Common stock options (in shares) 1,605 0 1,744 0"
+"Anti-dilutive securities (in shares) 55 2,325 20 2,325"

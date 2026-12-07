@@ -127,6 +127,11 @@ description: >
    已登記的等待被這次蒐證碰到的，照 `python -m engine_b.event_watch semantic-queue` 判；來不及判的在蒐證包標「碰到、還沒判」。
 5. **短故事跟著換版**：敘事一換版舊的短故事就過期——照 research-drain「故事」段重寫（`python -m alpha stories --check`／`--add`）。
 6. **案例庫與 Q3W 裁決行**：同 B5、B7。
+7. **三條線卡**（2026-12-07，Phase 9B）：把這次核過的財報數字與情境填成假設檔——事實照一手文件的原字抄、附 `library/raw` 節錄的逐字引文，
+   假設寫區間與理由；**假設檔沒有任何價格欄位，這一步也不看價格**。供給時鐘的每個日期先照第 4 條登記等待，把 `watch_id` 填進去。
+   `python -m alpha three-lines check <假設檔>` 跑到沒有 ERROR、每條差異都寫了說明，再 `python -m alpha three-lines add <假設檔>`
+   （已有卡＝改版，`--reason` 必填）。`three-lines show` 由現價導出，和股價一樣**等蒐證包定稿之後才看**。
+   欄位與寫法在 `docs/OPERATIONS.md`「三條線賠率卡」。卡只印、不擋、不進候選狀態。
 
 ## D. 蒐證包（做深才做）
 
