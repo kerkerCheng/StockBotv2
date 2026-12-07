@@ -81,14 +81,14 @@ derived_from: docs/ROADMAP.md（Phase 9B，A3 修訂）、AGENTS.md（2026-12-06
 **續工指令：** `/phase-run docs/plans/2026-12-07-001-feat-phase9b-three-lines-card-plan.md`
 （不能用 skill 時：「讀這份 plan，依 §0.5 進度表與 `git log --oneline -20` 從第一個未 ✅ 的 Step 接續，走 `skills/development-flow/SKILL.md`，每步 commit＋push 並更新進度表，收工放鎖。」）
 
-| Step | 內容 | 執行者 | Zoom／Review | 狀態 | commit |
+| Step | 內容 | 狀態 | 執行者 | Zoom／Review | commit |
 |---|---|---|---|---|---|
-| **9B.0** | 文件對齊：本 plan 轉 active（改檔名）、ROADMAP A3、CONCEPTS 條目、`plans/README.md`、9A 結案報告的連結 | 強模型 | Z2／R1 | ✅ 2026-12-07 | 本 commit |
-| **9B.1** | 純函式計算核 `alpha/three_lines.py`（零 I/O）＋`config/three_lines.json`＋快篩 provider 與 `three-lines screen`＋request path 禁 import | 強／中模型 | Z2／R1 | ○ | — |
-| **9B.2** | 做深卡：假設檔契約、`check` 兩道機械核對、append-only 帳本、`add`／`show`／`list`、給 9C 的 view 函式、過期判定 | 強／中模型 | Z2／**R2** | ○ | — |
-| **9B.3** | 先用：四檔示範卡對照手工卡＋偵探 skill 加一小段「做深落帳時寫卡」→ 等兩檔做深 → **使用者讀六張卡** | 強模型（互動） | Z2／R1＋人讀 | ○ | — |
-| **9B.4** | 讀過六張卡之後：高峰旗門檻（使用者定）、`detective` 五張搜查令、`stock-story` 定版、同步 `.agents/skills/` | 強模型＋使用者 | Z2／R1 | ○ | — |
-| **9B.5** | 結案：全套 pytest、`audit invariants`、retired grep 0/0/0、結案 R2、closeout（交接 9C）、ARCHITECTURE／OPERATIONS 補一節 | 最後接手者 | **R2** | ○ | — |
+| **9B.0** | 文件對齊：本 plan 轉 active（改檔名）、ROADMAP A3、CONCEPTS 條目、`plans/README.md`、9A 結案報告的連結 | ✅ 2026-12-07 | 強模型 | Z2／R1 | `4db21e72` |
+| **9B.1** | 純函式計算核 `alpha/three_lines.py`（零 I/O）＋`config/three_lines.json`＋快篩 provider 與 `three-lines screen`＋request path 禁 import | ○ | 強／中模型 | Z2／R1 | — |
+| **9B.2** | 做深卡：假設檔契約、`check` 兩道機械核對、append-only 帳本、`add`／`show`／`list`、給 9C 的 view 函式、過期判定 | ○ | 強／中模型 | Z2／**R2** | — |
+| **9B.3** | 先用：四檔示範卡對照手工卡＋偵探 skill 加一小段「做深落帳時寫卡」→ 等兩檔做深 → **使用者讀六張卡** | ○ | 強模型（互動） | Z2／R1＋人讀 | — |
+| **9B.4** | 讀過六張卡之後：高峰旗門檻（使用者定）、`detective` 五張搜查令、`stock-story` 定版、同步 `.agents/skills/` | ○ | 強模型＋使用者 | Z2／R1 | — |
+| **9B.5** | 結案：全套 pytest、`audit invariants`、retired grep 0/0/0、結案 R2、closeout（交接 9C）、ARCHITECTURE／OPERATIONS 補一節 | ○ | 最後接手者 | **R2** | — |
 
 ---
 

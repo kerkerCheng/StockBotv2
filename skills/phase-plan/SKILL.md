@@ -25,6 +25,8 @@ description: >
    [`2026-09-22-001-refactor-phase0-retire-plan.md`](../../docs/plans/2026-09-22-001-refactor-phase0-retire-plan.md)：
    frontmatter（`status: active`）、§0.5 核准狀態＋進度表＋開工指令、不可越線、Steps（改哪裡／怎麼改／怎麼驗）、
    驗收數的是哪一層（只准圖／讀圖／敘事／registry／追蹤表）、每批的 L11-6 第④問、已知陷阱、結案 R2 的 `WORK_REQUEST`、結案後停。
+   **進度表前四欄固定 `| Step | 內容 | 狀態 | 執行者 |`**（Zoom／Review、commit 等接在後面）：開 session 的提示（`crons/phase_status_hint.py`）
+   照這個順序讀，狀態不在第三欄它會一直報第一個 Step（Phase 8、9A、9B 三份 plan 都放到第五欄過；2026-12-07 對齊）。
 5. 登記到 `docs/plans/README.md` 對照表（`active`）；plan 需要改 ROADMAP 的 Phase 定義走五欄 amendment，不偷改。commit、push。
 6. 收尾只印一行：「plan 寫好了。切便宜模型，貼 `/phase-run`。」
 
