@@ -506,6 +506,14 @@ def test_sum_refuses_mixed_periods_and_a_row_copied_twice() -> None:
         fx.fact("800", 1e6, label="Industrial", doc=annual, period_end="2026-06-30")]}
     refused(spec, "E-FACT", "orders.backlog.sum", "第 2 格與第 3 格")  # 指得出是哪兩格
     assert codes(spec) == ["E-FACT"] and "第 1 格" not in messages(spec)
+    # 寧可錯擋：兩列同額、列名一個是另一個的結尾——擋下，訊息說怎麼過（各自多抄一點、抄到互不包含）
+    spec["orders"]["backlog"] = {"sum": [
+        fx.fact("500", 1e6, label="Loans", doc=annual, period_end="2026-06-30"),
+        fx.fact("500", 1e6, label="Other loans", doc=annual, period_end="2026-06-30")]}
+    refused(spec, "E-FACT", "orders.backlog.sum", "同一列抄了兩次", "抄到互不包含")
+    for part, quote in zip(spec["orders"]["backlog"]["sum"], ("Loans 500 480", "Other loans 500 300")):
+        part["source"]["quote"] = quote
+    assert core.validate_spec(spec) == [] and entry_of(spec, "orders.backlog")["value"] == 1000e6
     prose = "short-term borrowings of $66.8 million and long-term loans of $15.5 million"  # 同一句話裡的兩個數：是兩格
     spec = fx.case_spec()
     spec["cash"]["interest_bearing_debt"] = {"sum": [
