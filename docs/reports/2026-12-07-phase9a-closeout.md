@@ -57,7 +57,7 @@ Phase 9A 共進行兩輪唯讀 R2 獨立審查（Step 9A.3 階段審查 ＋ Step
   - v2 敘事 `priced_in` 不再強綁 `{own_history_pctile}`。
   - `COHR` 等 B 軌中型鑽石已回主組；10 家 `excluded_mega_anchors` 已隔離。
   - 舊行政填空 8 格（含 `todo.fact_anchor`、`todo.fact_check`、`todo.bet_line`）已停辦，新做深檔的數字紀律正式由 Phase 9B 承接。
-- **Phase 9B 啟動前需使用者確認的 3 個判斷點**（詳見草案 [`docs/plans/2026-12-07-001-feat-phase9b-payoff-card-engine-plan.md`](../plans/2026-12-07-001-feat-phase9b-payoff-card-engine-plan.md)）：
+- **Phase 9B 啟動前需使用者確認的 3 個判斷點**（當時的草案同日已定案、改檔名為 [`docs/plans/2026-12-07-001-feat-phase9b-three-lines-card-plan.md`](../plans/2026-12-07-001-feat-phase9b-three-lines-card-plan.md)；下面三題是結案當下的問法，定案內容見該檔 §0.1）：
   1. 第 1 層「0 Token 機械快篩三條線」的產業常態倍數寬區間表（如 `config/sector_multiples.json`）是否直接沿用四大瓶頸區段預設寬區間（電力設備／光通訊上游／先進封裝與測試／散熱，外加硬體泛用預設），並對無覆蓋檔明確輸出「無法量：缺前瞻共識」？
   2. 第 2 層做深卡 `payoff_card.json` 的存放與版本模型：比照故事頁採 append-only 私有帳本 `library/private/alpha/payoff_cards.jsonl`（一版綁一版敘事 `brief_id`），還是內嵌進 `story_pages/<T>/page.json` 宣告？
   3. 雙自動紅燈門檻預設值：「週期高峰利潤紅燈」（當期／預期淨利率 > 歷史 5 年常態淨利率 × 1.5 或 > 歷史中位數 + 10pp）與「供給時鐘撞車紅燈」（同層競爭者新增產能落地日 ≤ 該檔翻倍驗證日），是否直接採用這組保守寬鬆起點，日後依案例再微調？

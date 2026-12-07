@@ -1,0 +1,264 @@
+---
+date: 2026-12-07
+topic: phase9b-three-lines-card
+status: active
+derived_from: docs/ROADMAP.md（Phase 9B，A3 修訂）、AGENTS.md（2026-12-06 消費契約）、docs/reports/2026-12-07-phase9a-closeout.md、使用者 2026-12-07 十題作答
+---
+
+# Phase 9B：三條線賠率卡引擎與跨模型防呆（給執行模型的完整 plan）
+
+> **執行者：強／中模型皆可，全程走 `skills/development-flow/SKILL.md`（Z1 以上預設 R1）。**
+> **開工前必讀（順序）：** `AGENTS.md` 全文 → `docs/ROADMAP.md` Phase 9B 列 → `CONCEPTS.md`「Phase 9 消費與研究詞彙」→ 本 plan
+> → 對照組 `library/private/alpha/three_lines/handmade_2026-12-06.md`（私有、不進 Git；12-06 使用者讀過的四張手工卡）。
+> **每個 Step 交回 `HUMAN SUMMARY` ＋ 八欄；Acceptance status 每個數字註明數的是哪一層，不得出現「幾檔通過某個 filter」型驗收（G10）。**
+>
+> **一句話目標：** 把 12-06 四檔手工卡（COHR／AEHR／POWL／AXTI）做成換哪個模型都算得出同一張的東西——假設由研究 session 填、
+> 每個數字指得回原文、全部算術由 Python 算；卡片只給人讀，不擋、不排、不給尺寸。
+
+---
+
+## 0.1 定案紀錄（使用者 2026-12-07 作答）
+
+草案（同日稍早、另一個 session 寫的）經盲點檢查後，使用者答「**1B 2A+ 3A+ 4A 5A 6A 7開 8A 繼續吧**」，讀到手工卡原文後再補答兩題。
+
+| # | 判斷點 | 定案 |
+|---|---|---|
+| 1 | 換算倍數 | **1B**：快篩用**單一泛用換算尺**（本益比 15–25 倍，標成「使用者定的錨」＋日期＋重看日），不分產業區段、不建「哪檔屬哪一區段」對照。分區段的區間只出現在做深卡，由研究 session 宣告並附理由 |
+| 2 | 做深卡的載體 | **2A＋**：獨立 append-only 私有帳本；**只存假設、不存算好的結果**；`brief_id` 只當「寫的時候對著哪一版敘事」的紀錄，不當綁定鍵；過期看財報期，不看敘事換版 |
+| 3 | 兩面警示旗 | **3A＋**：只做在做深卡；改叫**警示旗**（不是會死嗎那四盞燈，不進候選狀態）。供給時鐘撞車＝純日期比較，兩個日期各掛 watch。週期高峰利潤＝逐年淨利率序列印在卡上，**門檻等六張卡後由使用者定**，之前只印數字 |
+| 4 | 英文識別字 | **4A**：模組與指令用 `three_lines`／`three-lines`；中文名「三條線賠率卡」不變 |
+| 5 | 輸出鐵則 | **5A（第二條已撤回、改由第 9 題取代）**：沒有每股價位或「值多少」欄；三條線並排、不相除成單一賠率數字；快篩表列序固定、沒有總分欄 |
+| 6 | 軌別標籤 | **6A**：照 CONCEPTS 四類（B 軌／A 軌／週期時間差／Pass・等條件），研究 session 宣告並附一句理由，使用者可改判；不進任何狀態、排序、尺寸 |
+| 7 | 執行期間命中的 R2 | **開**（常規 opt-in，同 9A） |
+| 8 | 四檔對照組 | **8A**：12-06 手工卡已從逐字稿整理進私有區；四檔輸出**由使用者讀過才算驗收** |
+| 9 | 安全墊算法 | **照手工卡**：允許「低谷情境」（低谷營收 × 淨利率 × 倍數 ＋ 自有淨現金），假設逐項附出處或理由，只印「約現價幾倍」的區間 |
+| 10 | 倍數幾把尺 | **只能往保守調**：一張卡宣告一個成熟常態區間，已結帳與天花板共用（天花板不准假設倍數擴張）；安全墊預設用區間下緣，可另宣告更低的低谷倍數並附理由 |
+
+**併入的三點方向調整（同日使用者同意）：**
+① 快篩只印事實和反推那一行，不下「高於／低於區間」的判定、不亮旗；② 第 1 題由 1A 改 1B（理由見 §0.2）；
+③ **先用再磨**——純函式與輸入核對做完就先出六張卡（四檔示範＋兩檔做深），旗的門檻與 skill 的措辭等使用者讀過六張卡再定。
+
+## 0.2 這張卡是什麼、不是什麼
+
+**是什麼（12-06 手工卡的三條線，白話）：**
+1. **安全墊**——夢落空或晚兩年，靠老本行＋自有淨現金，撐得住現在股價的幾折。
+2. **現價已結帳多少未來**——用今天的市值和一個成熟常態倍數反推，市場已經要求它做到多少營收／淨利；再拿去對共識、指引、產能。
+3. **做滿天花板**——產能做滿 × 合理淨利率，同一個常態倍數下大約是現價的幾倍。
+
+**和 Phase 0 退役機制的差別（防線在行為，不在名字）：** 三條線回答的題目，Phase 0 退役的估值鏈也答過（現價反推、同業倍數、要幾倍、賭注四價）。
+這次准做的是：**區間不是單點、對現價的比例不是價位、只給人讀不進任何排序／filter／gate、假設與算術分家**。四條都有測試（§0）。
+
+**09-11 否決過的東西不重做：** 同業分組估值（`peer_groups.json`）當時量過——同一組 7 檔遠期本益比 9.9–33.2 倍，「需求同源不代表估值可比」
+（`docs/archive/roadmap-pre-alpha-edge.md:472`）。所以快篩**不把個股本益比拿去對產業區間下判定**，也不建區段對照表；換算尺只是把市值翻成
+「現價要求的淨利」的單位換算。
+
+**手工卡原文裡三件要由引擎收斂的事（對照組檔尾）：** ①安全墊是低谷情境算的（第 9 題）；②三條線各用一把倍數、天花板含倍數擴張（第 10 題）；
+③反推用的出價口徑不一致（COHR 用市值、另外三檔用市值扣自有淨現金）——引擎統一成「**稀釋後市值 − max(自有淨現金, 0)**」，口徑印在卡上。
+
+**12-06 brainstorm 裡沒進憲法、本 plan 不做的：** 「賠率 ≥ 3:1」的進場條件、試錯倉占 NAV 幾 % 的尺寸建議、「等跌到某個價位區間」的價位。
+
+## 0.4 ROADMAP 修訂 A3（五欄；使用者 2026-12-07 核准內容，本 plan 入庫的同一個 commit 改 ROADMAP）
+
+| 欄 | 內容 |
+|---|---|
+| **原 roadmap** | 9B 列：引擎 `alpha/payoff_card.py`、做深卡 `payoff_card.json`、「封閉產業常態倍數寬區間」、「自動亮週期高峰利潤與供給時鐘撞車雙紅燈」；先升級兩份 skill 再做四檔示範；驗收含「全候選機械快篩產出率（對照 48–50/50 基準）」「4 檔通過雙紅燈測試」 |
+| **新觀察** | （實測命令與數字住 §3 已知陷阱）①指令名會命中退役守門 E 組；②Engine C 沒有淨利欄位、55 檔裡 38 檔沒有任何損益歷史，草案的高峰紅燈第 1 層 0/55 算得出；用營業利益率代理試算，示範檔 POWL 不亮；③55 檔裡遠期 EPS 共識為正的只有 47 檔；④同業分組估值 09-11 量過否決；⑤APP request path 不能讀帳本、不能跑模型；⑥手工卡原文：安全墊是低谷情境、三條線各用一把倍數、出價口徑不一致 |
+| **proposed change** | 9B 列改寫成 §0.1 的十題定案：識別字 `three_lines`；快篩用單一泛用換算尺、只印事實與反推行；做深卡一個常態區間只能往保守調、安全墊照手工卡；警示旗只在做深卡、高峰旗門檻後定；順序改成先出六張卡再定 skill；驗收改成「每檔每格有值或宣告缺席（有值率只印）＋等待 registry 的供給時鐘 watch 條數＋使用者讀過六張卡」 |
+| **why** | 不改的話：守門會紅或被迫靠 keep-list 放行新機制；高峰紅燈做不出來或只在做深卡亮卻宣稱全候選；快篩長回否決過的同業比較；9C 接不上；四檔示範對不上使用者讀過的那一版 |
+| **impact** | 檔名與指令名改變（CONCEPTS 同步）；9B 會跨到使用者讀完六張卡才結案；交給 9C 的是 view 函式與有版本號的輸出 schema，不是帳本；不動 `AGENTS.md` 任何判準句 |
+
+## 0.5 核准狀態、續工方式、進度表
+
+- **本 plan 已核准**（§0.1）。Z2 的 Step 不再停等核准；`AGENTS.md`「常規推進授權」照用——Verdict `GO` 且無待使用者決定事項就接下一個 Step。
+- **會停下來的地方只有三個：** ①Step 9B.3 結尾（六張卡等使用者讀）；②Step 9B.4 開頭（高峰旗門檻由使用者定）；③六條停止條件。
+- **執行期間六條 trigger 命中的 R2：常規 opt-in（開）。** 已知命中：**9B.2**（新的 append-only 帳本與寫入契約；單位／幣別／期別——一併審 9B.1 的同一類處理）
+  與 **9B.5**（結案）。開 R2 前先跑 `python -m crons.llm_quota` 印週額度（不擋，只印）；R2 進行中不寫主樹。
+- **每個 Step 一個 commit，訊息第一行寫 Step 編號；GO 就 push**（push 前 `git ls-files library/private` 必為空）。進度表由執行者在該 Step 的 commit 把 `○` 改 `✅`。
+- **同一 working tree 只讓一個 writer：** 開工 `& '.venv\Scripts\python.exe' scripts\writer_guard.py check --minutes <N>` → `acquire --minutes <N> --purpose "Phase 9B Step <編號>"`，
+  收工（含中斷交棒）必跑 `release`。台北 **05:15–07:05** 是 daily 避讓窗，跨窗前在 Step 邊界 commit＋push＋release。
+- **本 Phase 不動排程：** 不改 `crons/`、不加 daily 步驟、不新增待做清單 ⑤ 的格子（快篩與卡片進每日物化是 9C 的事）；無人值守的 drain 不得寫卡（做深不在它的範圍）。
+
+**續工指令：** `/phase-run docs/plans/2026-12-07-001-feat-phase9b-three-lines-card-plan.md`
+（不能用 skill 時：「讀這份 plan，依 §0.5 進度表與 `git log --oneline -20` 從第一個未 ✅ 的 Step 接續，走 `skills/development-flow/SKILL.md`，每步 commit＋push 並更新進度表，收工放鎖。」）
+
+| Step | 內容 | 執行者 | Zoom／Review | 狀態 | commit |
+|---|---|---|---|---|---|
+| **9B.0** | 文件對齊：本 plan 轉 active（改檔名）、ROADMAP A3、CONCEPTS 條目、`plans/README.md`、9A 結案報告的連結 | 強模型 | Z2／R1 | ✅ 2026-12-07 | 本 commit |
+| **9B.1** | 純函式計算核 `alpha/three_lines.py`（零 I/O）＋`config/three_lines.json`＋快篩 provider 與 `three-lines screen`＋request path 禁 import | 強／中模型 | Z2／R1 | ○ | — |
+| **9B.2** | 做深卡：假設檔契約、`check` 兩道機械核對、append-only 帳本、`add`／`show`／`list`、給 9C 的 view 函式、過期判定 | 強／中模型 | Z2／**R2** | ○ | — |
+| **9B.3** | 先用：四檔示範卡對照手工卡＋偵探 skill 加一小段「做深落帳時寫卡」→ 等兩檔做深 → **使用者讀六張卡** | 強模型（互動） | Z2／R1＋人讀 | ○ | — |
+| **9B.4** | 讀過六張卡之後：高峰旗門檻（使用者定）、`detective` 五張搜查令、`stock-story` 定版、同步 `.agents/skills/` | 強模型＋使用者 | Z2／R1 | ○ | — |
+| **9B.5** | 結案：全套 pytest、`audit invariants`、retired grep 0/0/0、結案 R2、closeout（交接 9C）、ARCHITECTURE／OPERATIONS 補一節 | 最後接手者 | **R2** | ○ | — |
+
+---
+
+## 0. 不可越線（違反即 NO_GO）
+
+1. **四個人工 gate 零放寬。** 三條線卡是 A3 研究判斷（可重算、append-only）：不入圖、不改 thesis、不下單、**不是「可開」的前提、不進候選狀態**。
+2. **輸出鐵則（每條一個測試）：**
+   - a. 輸出除了觀測到的現價，**沒有每股價位、沒有「值多少」的金額欄**——只有對現市值的比例區間與營業量（營收、淨利、淨利率）。
+   - b. **三條線並排、不相除**：不得有單一「賠率」數字、上檔除以下檔、綜合分數。
+   - c. 快篩表**列序固定用代號**，沒有可排序的總分或名次欄；artifact 帶 `this_is_not`。
+   - d. **全部是區間**：任何一條線的輸出若上下限相等，必須來自輸入本身是單點事實，不得由程式取中點。
+3. **倍數只能往保守調：** 一張卡一個 `normal.multiple` 區間；已結帳與天花板用它；安全墊的倍數上限 ≤ 區間下緣；任何情境自帶的倍數都不得高於常態區間。
+   違反＝`check` 的 ERROR。
+4. **假設與算術分家：** 研究 session 只填假設檔（事實附逐字出處、假設附理由）；假設檔**不得有任何價格、市值欄位**；所有加減乘除在 `alpha/three_lines.py`。
+   改假設＝新版，必附一句改版理由，卡上印第幾版。
+5. **缺席不補 0（INV-3，每個 filter 都能報 input／accepted／filtered／reasons）：** 每一格有值，或宣告 `alpha/absence.py` 既有封閉字彙的 `absence_kind`＋一句理由；
+   假設檔的缺席另須寫 `searched`（查過哪份文件的哪一節）。「待查」「無」這類字串拒收。
+6. **不靠名字過守門：** `scripts/retired_mechanism_grep.py` 全程 `0／0／0`，**不新增 keep-list 條目、不改 regex**。新程式、測試、skill、config 不得出現 §3 列的禁詞。
+7. **`alpha/three_lines.py` 零 I/O**（`tests/test_layer_separation.py`）；I/O 只在 `alpha/providers/three_lines.py`；兩個模組都加進
+   `tests/test_webapp_request_path.py` 的 `FORBIDDEN_RUNTIME_MODULES`（放行一個新的財務算式的同一個 change 補上「request path 碰不到它」）。
+8. **新 config 進 `.gitignore` 白名單**（`tests/test_config_tracking.py`）；`git ls-files library/private` 恆為空；測試一律用 `tmp_path`，不讀寫真的私有帳本。
+9. **對外請求不帶使用者信箱、姓名、專案名**（9B.3 補抓財報時；UA 用 `research-reader/1.0`）；券商原文不進 repo。
+
+---
+
+## 1. Step 規格
+
+### Step 9B.1｜純函式計算核、設定檔、快篩
+
+**改哪裡**
+1. `config/three_lines.json`（新）：`schema_version`；`yardstick`＝`{low: 15, high: 25, basis: "user_anchor", as_of, review_by, note}`（note 寫明：單位換算用，不是估值判斷）；
+   `cross_check_tolerance`（0.10）；`margin_history_min_years`（5）；`peak_margin_flag`＝`{status: "pending"}`。`.gitignore` 補白名單。
+2. `alpha/three_lines.py`（新，零 I/O）。快篩部分 `screen_row(inputs, yardstick)`，輸入是 provider 組好的一個 dict，輸出每一格是 `{value, source, as_of, basis}` 或
+   `{absence_kind, reason}`（比照 `alpha/three_questions.py::line`，兩者不同時出現）。欄位照 CONCEPTS 釘死：
+   - 事實：現價與日期、距 52 週高點回撤、市值、淨現金占市值（機械口徑，標明未扣預收款與受限現金）、EV／明年共識營收、明年共識本益比（附會計年度標籤與分析師家數）。
+   - 反推行（單一換算尺）：現價要求的淨利區間＝市值 ÷ 尺；**現價要求的淨利率**＝要求淨利 ÷ 明年共識營收；共識 EPS 為正時另印「現價要求的淨利是明年共識淨利的幾倍」。
+   - **不輸出任何判定欄**（沒有「高於／低於」、沒有旗）。換算尺過了 `review_by` → artifact 多一行「換算尺過了重看日」。
+3. `alpha/providers/three_lines.py`（新，I/O）：`screen_rows(tickers=None)`。候選名單取候選板（可開＋已持有）；價格的報價單位與結算幣別一律問 registry
+   （比照 `alpha/providers/market_normalization.py::normalized_market_cap`，但**停在結算幣別、不換 USD、不打外部**）；共識取 `consensus_estimates` 的 `+1y`
+   （帶 `fiscal_period_end`、`analyst_count`、`currency`）；52 週高點取 `price_history`。**唯讀、零網路。**
+4. `alpha/cli.py`：`python -m alpha three-lines screen [--format json]`。
+5. `tests/test_three_lines.py`（新）：鐵則 2a–2d、缺值／零值／負值、幣別不一致、空殼共識列、換算尺過期提示、零 I/O 邊界。
+   `tests/test_webapp_request_path.py`：`FORBIDDEN_RUNTIME_MODULES` 加 `alpha.three_lines`、`alpha.providers.three_lines`。
+
+**怎麼驗**
+- `pytest tests/test_three_lines.py tests/test_layer_separation.py tests/test_retired_mechanisms_stay_retired.py tests/test_config_tracking.py tests/test_webapp_request_path.py` 全綠。
+- 真資料唯讀試跑 `three-lines screen`：STEP_RESULT 記**每一格的有值／各種缺席檔數**（只印、不設門檻），並逐檔列出幣別對不上的。
+
+**L11-6 第④問（修法若錯，最先壞哪一筆）：** IQE.L（報價便士、財報英鎊）與財報幣別不同於交易幣別的檔——單位錯了市值會差 100 倍或差一個匯率。
+落地前拿 IQE.L 與 SIVE.ST 兩列和手算對一次，並把這兩個形狀寫成測試。
+
+### Step 9B.2｜做深卡：假設檔、兩道機械核對、帳本、view（⚠ R2）
+
+**改哪裡**
+1. `alpha/three_lines.py` 加做深部分（仍零 I/O）：
+   - **兩種輸入**：事實＝`{text, scale, currency, period_end, source:{doc, quote}}`（`text` 是文件上的原字，換算由程式做）；
+     假設＝`{low, high, reason}`（可帶 `based_on` 指向用到的事實）；缺席＝`{absent:{kind, searched:[{doc, where}], reason}}`。
+   - **假設檔的必填區塊**（缺任一塊＝ERROR；塊內允許誠實缺席）：
+     ①`cash`（不受限現金、短期投資、受限現金、**客戶預收款／合約負債**、有息負債）；
+     ②`ownership`（基本股數、可轉債／權證／選擇權／RSU 的稀釋股數、營運資產在非全資子公司時的歸屬比例、贖回條款）；
+     ③`orders`（最大客戶與前三大占比、在手訂單可否取消——封閉字彙 `cancellable／non_cancellable／take_or_pay／prepaid／mixed／not_disclosed`）；
+     ④`margin_history`（逐年營收與淨利，至少 `margin_history_min_years` 年，盡量含一個低谷）；
+     ⑤`normal`（成熟常態倍數區間與常態淨利率區間，各附理由）；⑥`floor`（低谷情境）；⑦`ceiling`（一個以上的做滿情境，各寫「要什麼成立」與「哪一年」）；
+     ⑧`supply_clock`（同層對手新產能落地日、本檔的驗證日，各帶出處與 `watch_id`）；⑨`track`（四類之一＋理由）。
+   - **算式**（全部區間對區間；口徑印在卡上）：
+     自有淨現金＝不受限現金＋短期投資−客戶預收款−有息負債（受限現金不算；有歸屬比例就乘上）；稀釋後市值＝現價 × 稀釋後股數；
+     出價＝稀釋後市值 − max(自有淨現金, 0)；
+     **已結帳**＝出價 ÷ 常態倍數 → 現價要求的淨利；分別用「共識淨利率」與「常態淨利率」換成要求的營收，再對共識營收、公司指引、做滿營收各算一個比例（雙口徑）；
+     **安全墊**＝（低谷營收 × 低谷淨利率 × 低谷倍數 ＋ max(自有淨現金, 0)）÷ 稀釋後市值；
+     **天花板**＝每個情境（做滿營收 × 淨利率 × 常態倍數 ＋ max(自有淨現金, 0)）÷ 稀釋後市值。
+   - **警示旗**：供給時鐘撞車＝最早的對手落地日 ≤ 驗證日（任一邊缺席＝這面旗缺席，不是沒亮）；週期高峰利潤＝印逐年淨利率、排除最新一年的中位數、現值、
+     倍數與差幾個百分點（中位數 ≤ 0 時倍數缺席並印「基期虧損」），`flag` 一律 `pending`（門檻 9B.4 才定）。
+2. `alpha/providers/three_lines.py` 加：
+   - `check_spec`：ERROR／WARN 兩級。**第一道**——每個事實的 `quote` 逐字在 `doc` 裡（沿用 `alpha/narrative/story_page.py::quote_found`），`text` 逐字在 `quote` 裡；
+     **第二道**——現金、有息負債、股數和 Engine C 同期（`fundamental_history` 同 `period_end`，沒有就取最新快照並標明）對帳，相對差超過容忍＝WARN，
+     必須在假設檔寫一句 `explain` 才能 `add`；另查幣別一致、資產負債表各項同一個期末、假設檔沒有價格欄位、倍數只能往保守調、缺席有 `searched`。
+   - 帳本 `library/private/alpha/three_line_cards.jsonl`（append-only；壞行回報不吞）：`card_id`、`ticker`、`company_id`、`brief_id`（紀錄用）、`created_at`、
+     `supersedes_id`、`revision`、`revision_reason`、`spec`、`check_summary`。**不存算好的結果。**
+   - `card_view(ticker, today=None)`：讀現行卡＋Engine C 當天現價，回 `schema_version: "three_lines_card/1"` 的 dict（三條線、旗、每格的事實／假設標記、
+     用的是哪一天的價、`revision`、過期狀態）；`render_text(view)` 給 CLI。**這個函式與 schema 就是交給 9C 的介面。**
+   - 過期：Engine C 有比卡上 `balance_sheet_period_end` 更新的已申報期 → `stale: newer_filing`；Engine C 沒有該檔損益歷史時改用期別年齡
+     （沿用 `alpha/three_questions.py::PERIOD_KINDS` 的 `max_age`）。
+3. `alpha/cli.py`：`three-lines check <spec.json>`、`add <spec.json> [--reason]`、`show <T>`、`list`（每檔現行卡、第幾版、過期與否）。
+4. `tests/test_three_lines_ledger.py`（新）＋擴 `tests/test_three_lines.py`：三塊陷阱缺欄拒收、兩道核對各自的紅與綠、倍數往上調拒收、價格欄位拒收、
+   改版必附理由、壞行不吞、**用對照組四檔的假設當匿名夾具，安全墊與已結帳兩行重現手工卡的數字**（取到小數兩位）。
+
+**怎麼驗**：上列測試＋`tests/test_retired_mechanisms_stay_retired.py`＋`tests/test_webapp_request_path.py` 全綠；R2 唯讀審查（範圍含 9B.1 的單位／幣別／期別）。
+
+**L11-6 第④問：** 最先壞的是「千／百萬」與「期末日」——`scale` 填錯差一千倍但算式照跑。所以第二道對帳不可省；R2 要拿一筆故意填錯 `scale` 的假設檔確認被攔。
+
+### Step 9B.3｜先用：四檔示範卡＋兩檔做深，交給使用者讀
+
+**做什麼**
+1. 為 COHR／AEHR／POWL／AXTI 各寫一份假設檔（事實從 `library/` 既有節錄取；缺的照 `skills/source-trace` 補抓並存節錄），`check` → `add`。
+   **假設先照對照組的填**（低谷情境、做滿情境、常態淨利率）；常態倍數區間用對照組「已結帳」那一把。
+2. 寫一份對照表 `docs/reports/phase9b/demo-cards.md`：每檔三條線「手工卡｜引擎」並排，差異逐條歸因（倍數規則、出價口徑、稀釋、或一手財報對不上）。
+   **對不上一手財報的地方照實寫，不改數字去遷就手工卡。**
+3. 供給時鐘的兩個日期各登記一條 watch（已有同一事件的沿用原編號）。
+4. `skills/detective/SKILL.md` 加**一小段**：做深落帳時多一步「填三條線假設檔 → `check` → `add`」；同步 `.agents/skills/`。（五張搜查令與故事頁的定版留到 9B.4。）
+5. 之後兩次做深（研究 session 照 skill 做）各出一張卡。
+
+**怎麼驗**：四檔 `three-lines show` 有輸出、`check` 無 ERROR；對照表每一條差異有歸因；等待 registry 多出的 watch 條數寫進 STEP_RESULT。
+**停：** 帳本有六張卡後，把六張 `show` 的輸出交給使用者讀（`AWAITING_HUMAN`）。四檔先做完可以先給讀，不必等另外兩檔。
+
+**L11-6 第④問：** 最先壞的是「卡片照著手工卡的結論長」——執行者為了對上手工卡去調假設。所以順序固定：先照一手財報填事實、照對照組填假設、算出來再比；
+差異只准歸因、不准回頭調。
+
+### Step 9B.4｜讀過六張卡之後定版
+
+**開頭先問使用者（不自行決定）：** 高峰旗要不要亮、門檻多少——附六張卡各自的「現值／中位數／倍數／差幾個百分點」一張表；選「維持只印數字」也是合法答案。
+**改哪裡**：`config/three_lines.json` 的 `peak_margin_flag`；`skills/detective/SKILL.md`（五張搜查令：財報三陷阱一手核實、技術岔路與物理瓶頸、供給時鐘、
+週期位置與逐年淨利率、反向證據與被取代路徑）；`skills/stock-story/SKILL.md`（**卡由程式放在首屏、故事不抄卡上的數**；岔路明朗度表照 CONCEPTS 三級燈，
+每條附物理硬卡點數字與翻牌時間窗，「何時見分曉」與「會翻盤的反證」對到敘事已登記的 watch，不另開第三處；交稿前核數清單以 `check` 的兩道核對為主體，
+不新增子代理）；`python scripts/sync_agent_skills.py`。
+**怎麼驗**：`sync_agent_skills.py --check`、`tests/test_detective.py`、`tests/test_story_page.py`、`tests/test_webapp_ask_claude.py`、`tests/test_skill_decision_contract.py`、
+`tests/test_retired_mechanisms_stay_retired.py` 全綠；既有契約句（`觸發詞：偵探`、`不改候選狀態`、不看價格）不得被刪。
+**L11-6 第④問：** 偵探的子代理不看價格——假設檔沒有價格欄位（§0 第 4 條）就是為了保住這一條；改 skill 時若要子代理讀 `three-lines show` 的輸出，這條就破了。
+
+### Step 9B.5｜結案
+
+全套 `pytest`（背景跑、輸出寫檔、不包短 timeout）、`python -m audit invariants`、`python scripts/retired_mechanism_grep.py`（0／0／0）、結案 R2（§4）；
+`docs/ARCHITECTURE.md` 與 `docs/OPERATIONS.md` 各補一節；寫 `docs/reports/2026-12-XX-phase9b-closeout.md`，其中「交接 9C」必含：
+`card_view`／`screen_rows` 的 schema、物化接點（每日用當天價重算）、首屏擺位（`SYSTEM_PLACES`）、接進 daily 時要做的 sandbox impact review、卡過期要不要進待做清單、
+大買家健康度條仍是 9C 的範圍。更新 `plans/README.md` 與 ROADMAP。**結案後停，不開 9C。**
+
+---
+
+## 2. 驗收數的是哪一層
+
+| 驗收 | 哪一層 |
+|---|---|
+| 純函式零 I/O、鐵則四條、兩道核對、request path 四種證明、retired grep 0／0／0、全套 pytest、invariants | 機制 |
+| 快篩：每檔每格「有值或宣告缺席」＝全部（**有值率只印、不設門檻**） | 機制（缺席語意），不是 filter 通過數 |
+| 示範卡登記的供給時鐘 watch 條數 | 等待 registry |
+| 六張卡使用者讀過；對照表每條差異有歸因 | 人工 checkpoint（8A） |
+
+**不當驗收的：** 「幾檔算得出 P/E」「幾檔沒亮旗」「POWL 有沒有亮」——前兩個是 filter 通過數，第三個是拿定門檻的案例回頭驗門檻。
+
+## 3. 已知陷阱（2026-12-07 實測）
+
+1. **禁詞**（`scripts/retired_mechanism_grep.py`；程式、測試、skill、config、`.agents/` 都算）：獨立的 `payoff`（後面接連字號、空白、引號都中；所以指令不叫那個名字）、
+   `required_eps`、`market_implied_eps`、`implied_return`、`calibrat`（任何 calibrate／calibration）、`multi_year`、`multiple_horizon`、`目標倍數`、`要幾倍`、`倍率射程`、
+   `隱含報酬`、`賭對了值`、`判斷錯了值`、`首選`、`籃子`、`basket`、`reassess`、`from .fundamentals`（H 組的 `from \.fundamental` 會中——provider 之間用絕對 import）。
+   建議用字：三條線＝`floor`／`paid_for`／`ceiling`；反推＝`asked_net_income`／`asked_net_margin`；換算尺＝`yardstick`。
+2. **Engine C 有什麼**（唯讀探針，55 檔＝53 可開＋2 已持有）：現價、股數、現金、負債、TTM 營收、明年營收共識 55/55；`pe_forward` 有值 50、為正 46；
+   明年 EPS 共識有值 50、為正 47。**沒有淨利欄位**；`fundamental_history` 有營收列的 17 檔、有營業利益的 16 檔、年度營業利益率 ≥5 點的 7 檔。
+   查證：對 `financial_snapshots`、`consensus_estimates`、`fundamental_history` 各數一次（`three-lines screen` 落地後它的缺席分布就是常駐的查證）。
+3. **`pe_forward` 的「明年」是相對標籤**，公司一報完年報就換年度（`engine_c/estimates.py` 檔頭，COHR 一天跳 +62%）。快篩不用它，改用 `consensus_estimates`
+   帶 `fiscal_period_end` 的列自己除。
+4. **報價單位 ≠ 結算幣別 ≠ 財報幣別**：IQE.L 報便士；有的檔交易幣別和財報幣別不同。對不上又沒有本地匯率＝`inputs_incompatible`，不猜。
+5. **共識空殼列**：`analyst_count = 0` 且估值 0.0 的列當缺值（`market_normalization.coverage_counts` 的同一條判準）；`+1y` 在換年度當天家數會驟降，家數照印。
+6. **Engine C 的財報列可能停在舊期**（COHR 的營業利益 tag 停在 2024-06）：第二道對帳先比 `period_end`，期別不同就標明、不硬比。
+7. **滾動窗的中位數會被高峰自己墊高**：高峰旗的基期用「卡上列出的全部年度、排除最新一年」，並把序列印出來給人看；不要改回固定 5 年滾動。
+8. **Windows**：暫存 `.py` 不帶 BOM；改既有檔沿用原換行；子行程用 `sys.executable`；長測試背景跑、輸出寫檔；全套跑時不並行物化。
+
+## 4. 結案 R2 `WORK_REQUEST`
+
+```text
+WORK_REQUEST（R2 — Phase 9B 結案審查）
+Target: docs/plans/2026-12-07-001-feat-phase9b-three-lines-card-plan.md 與 Phase 9B 全部 commits
+Claimed acceptance:
+  1. alpha/three_lines.py 零 I/O；鐵則 2a–2d 各有測試且非空跑（改壞實作測試會紅）
+  2. 倍數只能往保守調、假設檔沒有價格欄位、改版必附理由——寫入端都擋得住
+  3. 兩道機械核對：數字不在引文裡、scale 填錯一千倍、幣別或期末日不一致，各攔得到
+  4. 快篩每格有值或宣告既有封閉字彙的缺席；沒有判定欄、沒有旗、列序固定
+  5. 帳本 append-only、不存算好的結果；card_view 用當天價重算；過期判定看財報期
+  6. 兩個模組在 request path 禁 import 清單；retired grep 0/0/0 且 keep-list 沒有為本 Phase 新增條目
+  7. 示範卡對照表每條差異有歸因；供給時鐘 watch 已登記
+  8. 全套 pytest、audit invariants 全綠
+Do not trust: 上面宣稱皆為待驗證，不是事實
+Task: 直接讀 repo 與 diff，自己跑可證偽的檢查，回 REVIEW（GO / CONDITIONAL_GO / NO_GO）
+Boundaries: 嚴格唯讀——不改 code、不 commit、不寫任何帳本、不核准 pq2、不入圖、不動 thesis
+```
