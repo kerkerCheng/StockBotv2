@@ -40,7 +40,7 @@ def test_each_command_step_records_the_timeout_it_ran_with(tmp_path: Path) -> No
     assert ran and rows["13_materialize"]["status"] == "ok"
     for step in ran:
         assert rows[step.key]["timeout_seconds"] == round(dt.step_timeout_minutes(step, run.llm, run.radar) * 60, 1)
-    assert rows["13_materialize"]["timeout_seconds"] == 2700.0
+    assert rows["13_materialize"]["timeout_seconds"] == 1800.0  # 清單上的時限 45 → 30 分鐘（2026-12-06 Phase 9A Step 9A.3）
 
 
 def test_a_step_near_the_deadline_records_the_clamped_timeout_not_the_listed_one(tmp_path: Path) -> None:
@@ -97,8 +97,8 @@ def test_an_old_record_without_the_field_falls_back_to_the_listed_timeout_and_sa
                                      "seconds": 966.0}])
     headroom = hb.timeout_headroom(record, record_dir=tmp_path)
     row = headroom["rows"][0]
-    assert (row["timeout"], row["source"], row["previous"], headroom["near"]) == (2700.0, "清單", None, [])
-    assert hb.headroom_line(headroom) == "離時限最近：APP materialize 966／2,700 秒＝36%，時限照清單"
+    assert (row["timeout"], row["source"], row["previous"], headroom["near"]) == (1800.0, "清單", None, [])  # 清單 30 分鐘（9A.3）
+    assert hb.headroom_line(headroom) == "離時限最近：APP materialize 966／1,800 秒＝54%，時限照清單"
 
 
 def test_the_step_still_running_is_measured_by_its_previous_run(tmp_path: Path) -> None:

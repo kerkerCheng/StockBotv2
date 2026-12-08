@@ -236,4 +236,5 @@ def test_the_app_prints_the_count_on_both_pages_only_when_something_happened() -
     body = source.split("function closingBarsNote(budget)", 1)[1].split("\n}\n", 1)[0]
     assert "if (!dropped.length && !unknown.length) return null;" in body
     assert "bars.labels" in body                                          # 字彙跟著 artifact，前端不另存
-    assert source.count("closingBarsNote(budget)") == 3                   # 定義一次、部位頁與計分表頁各一次
+    # 定義一次、成績單的部位段一次（計分表段隨 account_scorecard 於 2026-12-06 Phase 9A Step 9A.3 退役）
+    assert source.count("closingBarsNote(budget)") == 2
