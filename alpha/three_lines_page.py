@@ -323,10 +323,9 @@ def ladder_figure(view: Mapping[str, Any]) -> str:
 def _head(view: Mapping[str, Any]) -> list[str]:
     price = view["price"]
     bits = [f'<span class="tl-pill">{_esc(view["track"]["label"])}</span>']
-    flags = view["flags"]  # 亮起來的旗在卡頭先講一聲（細節在「兩面旗」那一節）；沒亮、查不到的不佔卡頭
-    for name, flag in (("供給時鐘撞車", flags["supply_clock"]), ("週期高峰利潤", flags["peak_margin"])):
-        if flag.get("raised") is True:
-            bits.append(f'<span class="tl-chip tl-chip-on"><span class="tl-ic">▲</span>{name}</span>')
+    # 亮起來的旗在卡頭先講一聲（細節在旗那一塊）；沒亮、查不到的不佔卡頭。週期高峰利潤不亮燈（2026-12-08 使用者選 C），不在這裡
+    if view["flags"]["supply_clock"].get("raised") is True:
+        bits.append('<span class="tl-chip tl-chip-on"><span class="tl-ic">▲</span>供給時鐘撞車</span>')
     if _gone(price):
         bits.append(f"<span>現價{_esc(core._line_text(price))}</span>")
     else:
@@ -481,21 +480,28 @@ def _clock_block(clock: Mapping[str, Any]) -> list[str]:
 def _peak_block(view: Mapping[str, Any]) -> list[str]:
     peak = view["flags"]["peak_margin"]
     series = [row for row in peak.get("series") or () if row.get("net_margin") is not None]
-    out = ['<div class="tl-flag">']
-    if peak.get("absence_kind"):
-        out += ['<p class="tl-flag-head"><b>週期高峰利潤</b><span class="tl-chip tl-chip-na">比不出來</span></p>',
-                f"<p>{_esc(peak.get('reason'))}</p>"]
+    # 不亮燈、三個數並排（2026-12-08 使用者選 C）：最新完整年度、分析師估明年、之前各年的中位數——差多少讀的人一眼比，
+    # 不印倍數與「差幾個百分點」（那兩個留在 json 與文字卡）；是不是高峰由故事「夢醒」那一節判斷
+    out = ['<div class="tl-flag">', '<p class="tl-flag-head"><b>週期高峰利潤</b></p>']
+    nxt = peak.get("consensus_next") or {}
+    rows: list[tuple[str, str, str]] = []  # (名字, 哪一年, 已跳脫的值)
+    newest = peak.get("latest")
+    if newest:
+        rows.append(("最新一年", str(newest["fiscal_label"]), f"<b>{_esc(_pct(newest['net_margin']))}</b>"))
+    if nxt.get("net_margin") is not None:
+        count = f"·{nxt['analyst_count']} 家" if nxt.get("analyst_count") is not None else ""
+        rows.append(("分析師估", f"{nxt.get('fiscal_label') or '明年'}{count}", f"<b>{_esc(_pct(nxt['net_margin']))}</b>"))
     else:
-        raised = peak.get("raised")
-        chip = ('<span class="tl-chip tl-chip-on"><span class="tl-ic">▲</span>高峰</span>' if raised is True
-                else '<span class="tl-chip">沒亮</span>' if raised is False
-                else '<span class="tl-chip tl-chip-na">門檻未定</span>')
-        multiple = peak.get("multiple_of_baseline")  # 最新一年虧損時倍數是負的，讀不出意思：只印差幾個百分點
-        times = f"是它的 {multiple:.2f} 倍、" if multiple is not None and multiple >= 0 else ""
-        out += [f'<p class="tl-flag-head"><b>週期高峰利潤</b>{chip}</p>',
-                f"<p>最新 {_esc(peak['latest']['fiscal_label'])} 淨利率 <b>{_esc(_pct(peak['latest']['net_margin']))}</b>；"
-                f"之前 {_esc(peak['baseline_years'])} 年的中位數 {_esc(_pct(peak['baseline_median']))}"
-                f"（{_esc(times)}差 {peak['diff_pp']:+.1f} 個百分點）</p>"]
+        rows.append(("分析師估", "明年", "算不出來"))
+    if not peak.get("absence_kind"):
+        rows.append(("歷史中位數", f"之前 {peak['baseline_years']} 年", _esc(_pct(peak["baseline_median"]))))
+    out += ['<table class="tl-kv">', "<tbody>"]
+    out += [f'<tr><th>{_esc(k)}</th><td class="when">{_esc(when)}</td><td class="r">{value}</td></tr>' for k, when, value in rows]
+    out += ["</tbody>", "</table>"]
+    if nxt.get("net_margin") is None:
+        out.append(f'<p class="tl-sub">分析師估明年算不出來：{_esc(nxt.get("reason") or "沒有共識")}</p>')
+    if peak.get("absence_kind"):
+        out.append(f'<p class="tl-sub">歷史中位數比不出來：{_esc(peak.get("reason"))}</p>')
     if series:
         latest = str((peak.get("latest") or series[-1])["fiscal_label"])
         out.append(time_bars([(str(row["fiscal_label"]), round(float(row["net_margin"]) * 100, 1)) for row in series], "%",

@@ -1007,11 +1007,31 @@ def test_supply_clock_absence_is_not_a_clear_flag() -> None:
         assert f"供給時鐘撞車：{word}（" in text, word
 
 
-def test_peak_margin_flag_prints_numbers_only_until_the_threshold_is_decided() -> None:
-    """週期高峰利潤：門檻要等使用者讀過六張卡才定（Step 9B.4）——現在只印逐年、最新、基期中位數、倍數與差距，`status: pending`。"""
-    peak = card("CASE.C")["flags"]["peak_margin"]
+def test_peak_margin_never_lights_and_puts_three_numbers_side_by_side() -> None:
+    """週期高峰利潤（2026-12-08 使用者讀過六張卡後選 C）：不亮燈、永遠沒有 `raised`；三個數並排——最新完整年度、
+    分析師估明年（和 ② 的共識淨利率是同一個數，不各算一次）、之前各年的中位數；逐年、倍數與差距照附。
+    分析師估明年不需要現價；算不出來就說為什麼，不補 0。"""
+    view = card("CASE.C")
+    peak = view["flags"]["peak_margin"]
     margins = [14 / 533, 55 / 699, 150 / 1012, 181 / 1104, 214 / 1256]
-    assert peak["status"] == "pending" and "raised" not in peak
+    assert peak["status"] == core.PEAK_MARGIN_MODE == "numbers_only" and "raised" not in peak
+    rate = view["lines"]["paid_for"]["asked_revenue_consensus_margin"]["detail"]["consensus_net_margin"]
+    nxt = peak["consensus_next"]
+    assert nxt["net_margin"] == pytest.approx(rate) and nxt["fiscal_label"] == "FY2028" and nxt["analyst_count"] == 4
+    text = core.render_card(view)
+    assert "週期高峰利潤（不亮燈，三個數並排）" in text and f"分析師估 FY2028 {rate:.1%}（共識 EPS 口徑·4 家）" in text
+    assert "門檻還沒定" not in text
+    no_price = fx.case_market("CASE.C")
+    no_price["price"] = {"absence_kind": "provider_missing", "reason": "沒有快照"}
+    blind = card("CASE.C", market=no_price)
+    assert blind["lines"]["paid_for"]["asked_revenue_consensus_margin"].get("absence_kind")  # ② 要現價，算不出來
+    assert blind["flags"]["peak_margin"]["consensus_next"]["net_margin"] == pytest.approx(rate)  # 這一塊不要現價，照算
+    negative = fx.case_market("CASE.C")
+    negative["eps_next"]["value"] = -0.4
+    loss_view = card("CASE.C", market=negative)
+    gone = loss_view["flags"]["peak_margin"]["consensus_next"]
+    assert gone["absence_kind"] == "method_not_applicable" and "≤ 0" in gone["reason"] and "net_margin" not in gone
+    assert "分析師估明年：算不出來（明年共識 EPS ≤ 0" in core.render_card(loss_view)
     assert [row["net_margin"] for row in peak["series"]] == pytest.approx(margins)
     assert peak["latest"]["fiscal_label"] == "FY2026" and peak["baseline_years"] == 4
     median = (margins[1] + margins[2]) / 2
@@ -1025,8 +1045,9 @@ def test_peak_margin_flag_prints_numbers_only_until_the_threshold_is_decided() -
     spec["margin_history"] = {"years": spec["margin_history"]["years"][-1:],
                               "short_reason": fx.absent("insufficient_evidence", "10-K", "剛上市", doc=DOC)}
     short = card("CASE.C", spec=spec)["flags"]["peak_margin"]
-    assert short["absence_kind"] == "insufficient_evidence" and short["status"] == "pending"
-    assert "比不出來" in core.render_card(card("CASE.C", spec=spec))
+    assert short["absence_kind"] == "insufficient_evidence" and short["status"] == core.PEAK_MARGIN_MODE
+    assert short["latest"]["fiscal_label"] == "FY2026" and short["consensus_next"]["net_margin"] == pytest.approx(rate)
+    assert "之前各年比不出來" in core.render_card(card("CASE.C", spec=spec))
 
 
 # ---------------------------------------------------------------------------

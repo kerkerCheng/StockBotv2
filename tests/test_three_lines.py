@@ -574,7 +574,8 @@ def test_tracked_config_loads_and_bad_config_is_refused(tmp_path) -> None:
     assert config["schema_version"] == provider.CONFIG_SCHEMA
     assert core.check_yardstick(config["yardstick"]) == (15.0, 25.0)
     assert config["yardstick"]["basis"] == "user_anchor" and config["yardstick"]["review_by"]
-    assert config["peak_margin_flag"] == {"status": "pending"}  # 門檻要等使用者讀過六張卡才定（Step 9B.4）
+    # 週期高峰利潤不亮燈、三個數並排（使用者讀過六張卡後 2026-12-08 選 C）：設定檔與引擎釘同一個字
+    assert config["peak_margin_flag"] == {"mode": core.PEAK_MARGIN_MODE, "decided": "2026-12-08"}
     for name, payload in (("wrong_schema.json", {"schema_version": "x", "yardstick": YARDSTICK}),
                           ("point.json", {"schema_version": provider.CONFIG_SCHEMA, "yardstick": {"low": 20, "high": 20}})):
         path = tmp_path / name

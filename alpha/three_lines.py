@@ -1167,11 +1167,22 @@ def _gone(key: str, absence_kind: str, reason: str, detail: Mapping[str, Any] | 
     return one
 
 
-def _peak_margin(years: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    """週期高峰利潤：逐年淨利率、最新一年、之前各年的中位數、倍數與差幾個百分點。**門檻未定，只印數字**（`status: pending`）。"""
+#: 週期高峰利潤那一塊的作法（2026-12-08 使用者選 C；`config/three_lines.json` 的 `peak_margin_flag.mode` 釘著同一個字）
+PEAK_MARGIN_MODE = "numbers_only"
+
+
+def _peak_margin(years: Sequence[Mapping[str, Any]], consensus_next: Mapping[str, Any]) -> dict[str, Any]:
+    """週期高峰利潤：**不亮燈，三個數並排**——最新完整年度的淨利率、分析師估明年的淨利率（`consensus_next`，和 ② 同一個數）、
+    之前各年的中位數；另附逐年淨利率、最新對中位數的倍數與差幾個百分點。
+
+    2026-12-08 使用者選 C（plan Step 9B.4）：「在高峰是事實 不過我們原本就是買那件事吧」——押的就是獲利不回到從前，
+    門檻燈分不出高峰和新常態、押對的反而最會亮；是不是高峰由故事「夢醒」那一節判斷。所以這一塊永遠沒有 `raised`。"""
     series = [{"fiscal_label": row["fiscal_label"], "period_end": row["period_end"],
                "net_margin": row["net_income"]["value"] / row["revenue"]["value"]} for row in years]
-    out: dict[str, Any] = {"status": "pending", "series": series, "rule": "最新一年的淨利率，對「卡上列出的其餘年度」的中位數（不含最新一年）"}
+    out: dict[str, Any] = {"status": PEAK_MARGIN_MODE, "series": series, "consensus_next": dict(consensus_next),
+                           "rule": "最新一年的淨利率，對「卡上列出的其餘年度」的中位數（不含最新一年）；分析師估明年的並排、不比門檻"}
+    if series:
+        out["latest"] = series[-1]
     if len(series) < 2:
         return {**out, "absence_kind": "insufficient_evidence", "reason": f"只有 {len(series)} 年，比不出高低"}
     latest, base = series[-1], sorted(row["net_margin"] for row in series[:-1])
@@ -1377,7 +1388,8 @@ def compute_card(spec: Any, market: Mapping[str, Any], *, min_margin_years: int 
                   "normal_net_margin": {**_range(*margin), "reason": normal["net_margin_reason"]},
                   "net_margin_definition": "歸屬母公司的淨利 ÷ 營收"},
         "lines": lines,
-        "flags": {"supply_clock": _supply_clock(model["supply_clock"]), "peak_margin": _peak_margin(model["margin_years"])},
+        "flags": {"supply_clock": _supply_clock(model["supply_clock"]),
+                  "peak_margin": _peak_margin(model["margin_years"], _consensus_next(revenue, eps, units, currency))},
         "traps": {"cash": {name: _trap(entry) for name, entry in cash.items()},
                   "ownership": {name: _trap(entry) for name, entry in own.items()},
                   "orders": {name: _trap(entry) for name, entry in orders.items()}},
@@ -1392,6 +1404,40 @@ def _trap(entry: Mapping[str, Any]) -> dict[str, Any]:
     if entry.get("parts"):
         out["summed"] = len(entry["parts"])  # 這個數是幾格相加來的——卡上要看得出來它不是財報上的一個原字
     return out
+
+
+def _consensus_rate(key: str, revenue: Mapping[str, Any], eps: Mapping[str, Any], units: float | None, currency: str
+                    ) -> tuple[float | None, dict[str, Any] | None]:
+    """明年共識淨利率＝共識 EPS × 稀釋後的掛牌單位數 ÷ 共識營收——三個都要有、同一個幣別、同一個會計年度，而且是正的。
+
+    回 (淨利率, None) 或 (None, 這一格為什麼算不出來)。② 的反推與週期高峰利潤那一塊用同一個函式，兩處不各算一次。
+    （共識 EPS 和現價一樣是「每個掛牌單位」的；用普通股數乘，掛存託憑證的公司會差一個比率）不需要現價。"""
+    blocked = _blocked(key, [("明年共識營收", revenue), ("明年共識 EPS", eps)],
+                       undefined_unless_positive=[("明年共識營收", revenue), ("明年共識 EPS", eps)])
+    if blocked is None:
+        seen = {"財報": currency, "明年共識營收": str(revenue.get("currency") or "").upper() or None,
+                "明年共識 EPS": str(eps.get("currency") or "").upper() or None}
+        if len(set(seen.values())) != 1:
+            shown = "、".join(f"{name}＝{cur or '沒寫幣別'}" for name, cur in seen.items())
+            blocked = _gone(key, "inputs_incompatible", f"幣別對不上（{shown}）——不換算、不猜", {"currencies": seen})
+        elif revenue.get("fiscal_period_end") != eps.get("fiscal_period_end"):
+            blocked = _gone(key, "inputs_incompatible",
+                            f"共識營收（{revenue.get('fiscal_label')}）和共識 EPS（{eps.get('fiscal_label')}）不是同一個會計年度——不相除")
+        elif units is None:
+            blocked = _gone(key, "upstream_unavailable", "稀釋後的掛牌單位數算不出來（股數或掛牌單位比率查不到）")
+    if blocked is not None:
+        return None, blocked
+    return float(eps["value"]) * float(units) / float(revenue["value"]), None
+
+
+def _consensus_next(revenue: Mapping[str, Any], eps: Mapping[str, Any], units: float | None, currency: str) -> dict[str, Any]:
+    """週期高峰利潤那一塊的「分析師估明年」：`{net_margin, fiscal_label, fiscal_period_end, analyst_count}`，
+    或 `{absence_kind, reason}`（算不出來就說為什麼，不補 0）。"""
+    rate, blocked = _consensus_rate("consensus_net_margin", revenue, eps, units, currency)
+    if blocked is not None or rate is None:
+        return {"absence_kind": (blocked or {}).get("absence_kind") or "upstream_unavailable",
+                "reason": (blocked or {}).get("reason") or "共識淨利率算不出來"}
+    return {"net_margin": rate, **_consensus_detail(eps)}
 
 
 def _paid_for(base: float, multiple: tuple[float, float], margin: tuple[float, float], *, currency: str, when: Any,
@@ -1411,26 +1457,13 @@ def _paid_for(base: float, multiple: tuple[float, float], margin: tuple[float, f
                                              as_of=when, basis=f"要求的淨利 ÷ 常態淨利率（{margin[0]:.1%}–{margin[1]:.1%}）"),
     }
 
-    # 共識淨利率＝共識 EPS × 稀釋後的掛牌單位數 ÷ 共識營收——三個都要有、同一個幣別、同一個會計年度，而且是正的
-    # （共識 EPS 和現價一樣是「每個掛牌單位」的；用普通股數乘，掛存託憑證的公司會差一個比率）
-    blocked = _blocked("asked_revenue_consensus_margin", [("明年共識營收", revenue), ("明年共識 EPS", eps)],
-                       undefined_unless_positive=[("明年共識營收", revenue), ("明年共識 EPS", eps)])
-    if blocked is None:
-        seen = {"財報": currency, "明年共識營收": str(revenue.get("currency") or "").upper() or None,
-                "明年共識 EPS": str(eps.get("currency") or "").upper() or None}
-        if len(set(seen.values())) != 1:
-            shown = "、".join(f"{name}＝{cur or '沒寫幣別'}" for name, cur in seen.items())
-            blocked = _gone("asked_revenue_consensus_margin", "inputs_incompatible", f"幣別對不上（{shown}）——不換算、不猜",
-                            {"currencies": seen})
-        elif revenue.get("fiscal_period_end") != eps.get("fiscal_period_end"):
-            blocked = _gone("asked_revenue_consensus_margin", "inputs_incompatible",
-                            f"共識營收（{revenue.get('fiscal_label')}）和共識 EPS（{eps.get('fiscal_label')}）不是同一個會計年度——不相除")
+    rate, blocked = _consensus_rate("asked_revenue_consensus_margin", revenue, eps, units, currency)
     by_consensus: tuple[float, float] | None = None
-    if blocked is not None:
+    if blocked is not None or rate is None:
+        blocked = blocked or _gone("asked_revenue_consensus_margin", "upstream_unavailable", "共識淨利率算不出來")
         blocked["label"] = CARD_LABELS["asked_revenue_consensus_margin"]
         out["asked_revenue_consensus_margin"] = blocked
     else:
-        rate = float(eps["value"]) * units / float(revenue["value"])
         by_consensus = (asked[0] / rate, asked[1] / rate)
         out["asked_revenue_consensus_margin"] = _span(
             *by_consensus, unit=UNIT_MONEY, key="asked_revenue_consensus_margin", currency=currency, as_of=when,
@@ -1630,13 +1663,20 @@ def render_card(view: Mapping[str, Any]) -> str:
         bits.append(str(clock["reason"]))
     out.append("｜".join(bits))
     peak = flags["peak_margin"]
+    nxt = peak.get("consensus_next") or {}
+    if nxt.get("net_margin") is not None:
+        count = f"·{nxt['analyst_count']} 家" if nxt.get("analyst_count") is not None else ""
+        guess = f"分析師估 {nxt.get('fiscal_label') or '明年'} {nxt['net_margin']:.1%}（共識 EPS 口徑{count}）"
+    else:
+        guess = f"分析師估明年：算不出來（{nxt.get('reason') or '沒有共識'}）"
     if peak.get("absence_kind"):
-        out.append(f"- 週期高峰利潤：比不出來（{peak['reason']}）")
+        out.append(f"- 週期高峰利潤（不亮燈，三個數並排）：之前各年比不出來（{peak['reason']}）｜{guess}")
     else:
         times = (f"{peak['multiple_of_baseline']:.2f} 倍" if peak.get("multiple_of_baseline") is not None
                  else str(peak.get("multiple_reason")))
-        out.append(f"- 週期高峰利潤（門檻還沒定，只印數字）：最新 {peak['latest']['fiscal_label']} 淨利率 {peak['latest']['net_margin']:.1%}"
-                   f"｜之前 {peak['baseline_years']} 年的中位數 {peak['baseline_median']:.1%}｜{times}｜差 {peak['diff_pp']:+.1f} 個百分點")
+        out.append(f"- 週期高峰利潤（不亮燈，三個數並排）：最新 {peak['latest']['fiscal_label']} 淨利率 {peak['latest']['net_margin']:.1%}"
+                   f"｜{guess}｜之前 {peak['baseline_years']} 年的中位數 {peak['baseline_median']:.1%}"
+                   f"｜最新對中位數 {times}｜差 {peak['diff_pp']:+.1f} 個百分點")
     series = "、".join(f"{row['fiscal_label']} {row['net_margin']:.1%}" for row in peak["series"])
     out.append(f"  逐年淨利率：{series or '（沒有）'}")
 

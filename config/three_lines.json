@@ -4,7 +4,7 @@
     "yardstick 是快篩用的換算尺：把市值除以一個本益比區間，翻成「現價要求的淨利」。它是單位換算，不是估值判斷——不分產業、不拿個股倍數去對它下「高於或低於」的結論（同業分組估值 2026-09-11 量過否決）。",
     "basis=user_anchor：這兩個數是使用者 2026-12-07 定的錨（判斷點 1B），不是從同業倍數回歸出來的；過了 review_by，快篩會自己多印一行提醒重看。",
     "做深卡不用這把尺：每張卡自己宣告一個成熟常態倍數區間並附理由（沒宣告才退回這把）。",
-    "peak_margin_flag.status=pending：週期高峰利潤那面警示旗的門檻，等使用者讀過六張卡才定（plan Step 9B.4）；之前卡上只印數字。"
+    "peak_margin_flag.mode=numbers_only：週期高峰利潤不亮燈、三個數並排（最新完整年度、分析師估明年、之前各年的中位數）——使用者讀過六張卡後 2026-12-08 選 C（plan Step 9B.4）：「在高峰是事實 不過我們原本就是買那件事吧」。是不是高峰由故事「夢醒」那一節判斷，不設門檻。"
   ],
   "schema_version": "three_lines_config/1",
   "yardstick": {
@@ -19,6 +19,7 @@
   "margin_history_min_years": 5,
   "stale_after_days": 14,
   "peak_margin_flag": {
-    "status": "pending"
+    "mode": "numbers_only",
+    "decided": "2026-12-08"
   }
 }

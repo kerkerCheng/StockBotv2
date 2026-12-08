@@ -205,11 +205,22 @@ def test_supply_clock_states(raised, chip: str, up_front: bool) -> None:
         assert "w_fixture_rival" not in fragment  # watch 編號是查核用的，留在 json
 
 
-def test_peak_margin_prints_numbers_and_the_yearly_bars() -> None:
+def test_peak_margin_puts_three_numbers_side_by_side_without_a_light() -> None:
+    """2026-12-08 使用者選 C：不亮燈、沒有門檻字樣；最新一年、分析師估明年、歷史中位數三列並排，逐年那張圖照畫。"""
     view = card("CASE.C")
     peak = view["flags"]["peak_margin"]
     fragment = page.card_fragment(view)
-    assert "門檻未定" in fragment and f"最新 {peak['latest']['fiscal_label']} 淨利率" in fragment
+    block = fragment[fragment.index("<b>週期高峰利潤</b>"):]
+    block = block[:block.index("</table>")]
+    assert "門檻" not in block and "tl-chip" not in block and "週期高峰利潤</span>" not in fragment.split("</header>")[0]
+    for name, value in (("最新一年", peak["latest"]["net_margin"]), ("分析師估", peak["consensus_next"]["net_margin"]),
+                        ("歷史中位數", peak["baseline_median"])):
+        assert f"<th>{name}</th>" in block and page._pct(value) in block, name
+    assert "FY2028·4 家" in block and f"之前 {peak['baseline_years']} 年" in block
+    negative = fx.case_market("CASE.C")
+    negative["eps_next"]["value"] = -0.4
+    gone = page.card_fragment(card("CASE.C", market=negative))
+    assert "分析師估明年算不出來：明年共識 EPS ≤ 0" in gone  # 算不出來說為什麼，不補 0
     assert fragment.count('class="bar-alt"') == 2 and "最新一年" in fragment  # 圖例一格＋最新那一根
     assert fragment.count('class="bar"') == len(peak["series"]) - 1
 
