@@ -11,14 +11,14 @@ NOTE: 發行人簡報（自述）。圖表頁抽出來的字是數字串，對�
 【p.10 產品藍圖（抽字：Multi-probe LayerMapper、Quadruple TM speed、1.6T optical module bonding pad precision <25µm）】
 "Stress suppression Scalable expansionIn ProductionPrecision routerPrecision routerPipeline -> ProductionMulti-probe LayerMapperMulti-probe LayerMapper StubMapper Early Production AdoptionGlass Edge CoaterGlass Edge Coater Quadruple TM speed1.6T optical module Blocks ambient light AR Glasses Glass InterposerDie DieTIA <25µm WAVEGUIDE 1.6T OPTICAL MODULEBONDING PAD PRECISION <25µm10"
 
-【p.12 Machine Shipment Breakdown (2026Q1-Q3)（抽字：左圖 standard 28%／High-end 72%，右圖 High-end 裡 Back Drilling 53%／Routing 35%／TM 12%——對應依頁面影像）】
+【p.12 Machine Shipment Breakdown (2026Q1-Q3)（抽字：左圖 standard 28%／High-end 72%，右圖 High-end 裡 Back Drilling 53%／Routing 35%／TM 12%——對應依頁面影像；圖上沒寫是台數還是金額，公司口頭說台數以一般機種居多，見媒體節錄文末，所以這頁比較像出貨金額，是我們的判斷）】
 "Machine Shipment Breakdown (2026Q1-Q3) 12High-end 53%35%12%0%10%20%30%40%50%60%70%80%90%100% Back Drilling Routing TM 28%72% 0%10%20%30%40%50%60%70%80%90%100% standard High-end"
 
 【p.14 PCB Inner Layer Measurement Machine（抽字：數字串 19、51、10 之後是縱軸刻度，35 另成一段——對應見下一段讀數）】
 "1951100102030405060708090100 ShippedConfirmed on goingTM2/3TM4TM2/3TM4 PCB Inner Layer Measurement Machine 352025 2026 20262027"
 
 【p.14 圖表讀數（PDF 頁面當影像讀，不是抽字；上面那行抽字串的對應由此確定）】
-NOTE（我們讀圖，不是原文引文）：圖名「PCB Inner Layer Measurement Machine」，圖例 Shipped（橘）／Confirmed（綠）／on going（淡藍漸層）。四根柱由左到右：TM2/3 2025 年 Shipped 19；TM2/3 2026 年 Shipped 51；TM4 2026 年 Shipped 35、Confirmed 10（疊起來 45，推一步）；TM4 2027 年只有一小段 Confirmed、柱上沒標數字——依縱軸刻度目測約 5（推一步、目測，誤差約 ±2），其上 on going 淡藍漸層到圖頂（約 90）並畫一個向上箭頭。抽字串「19 51 10 0 10 20 … 100」的 0 起是縱軸刻度，不是 2027 年的數。單位圖上沒寫，依圖名是量測機的台數。推一步：2026 年量測機合計約 96 台（51＋45），同一年高階 CCD 機約 1,488 台（第 13 頁 1,189＋299），其中背鑽占高階機出貨台數的 53%（第 12 頁，前三季）——約 790 台背鑽機配 96 台量測機，約 8 比 1。
+NOTE（我們讀圖，不是原文引文）：圖名「PCB Inner Layer Measurement Machine」，圖例 Shipped（橘）／Confirmed（綠）／on going（淡藍漸層）。四根柱由左到右：TM2/3 2025 年 Shipped 19；TM2/3 2026 年 Shipped 51；TM4 2026 年 Shipped 35、Confirmed 10（疊起來 45，推一步）；TM4 2027 年只有一小段 Confirmed、柱上沒標數字——依縱軸刻度目測約 5（推一步、目測，誤差約 ±2），其上 on going 淡藍漸層到圖頂（約 90）並畫一個向上箭頭。抽字串「19 51 10 0 10 20 … 100」的 0 起是縱軸刻度，不是 2027 年的數。單位圖上沒寫，依圖名是量測機的台數。推一步：2026 年量測機合計約 96 台（51＋45），同一年高階 CCD 機約 1,488 台（第 13 頁 1,189＋299）。第 12 頁的背鑽 53% 圖上沒寫是台數還是金額，不拿它算台數（2026-12-08 更正：原本寫成約 790 台背鑽機、約 8 比 1）；照另一則轉述——前三季出貨的 CCD 機種裡成型占三到四成（媒體節錄）——背鑽約 890 到 1,040 台，配 96 台量測機約 9 到 11 比 1（推一步）。
 "PCB Inner Layer Measurement Machine"
 
 【p.28 TLSmart Machine classification (2026Q1-Q3)（抽字：產品別 AOI 63%／Automation 18%／Metrology 19%，客戶別 OSAT 91%／Foundry 9%）】

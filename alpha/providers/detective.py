@@ -350,8 +350,12 @@ def listed_files(pack_dir: Path) -> frozenset[str] | None:
 
 
 def make_reader(pack_dir: Path | None):
-    """核引文的讀檔：先找包裡的 docs/（回溯），再找自家庫；都沒有回 None。"""
-    roots = [p for p in ((pack_dir / "docs") if pack_dir else None, RAW_DIR) if p is not None]
+    """核引文的讀檔：先找包裡的 docs/（回溯）與包本身（敘事 narrative.json），再找自家庫與讀圖帳；都沒有回 None。
+    包本身與讀圖帳是 2026-12-08 補的：1815.TWO 3 條、3167.TW 8 條引文引的是包裡的敘事與讀圖那一列，以前一律報「檔不存在」。"""
+    from .structure_readings import STRUCTURE_READING_DIR
+
+    roots = [p for p in ((pack_dir / "docs") if pack_dir else None, pack_dir, RAW_DIR, STRUCTURE_READING_DIR)
+             if p is not None]
 
     def read_lines(name: str) -> list[str] | None:
         for root in roots:

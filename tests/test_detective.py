@@ -208,6 +208,23 @@ def test_verify_report_ellipsis_parts_and_whitespace() -> None:
     assert [c.status for c in verify_report(report, lambda n: files.get(n))] == ["ok"]
 
 
+def test_reader_finds_pack_narrative_and_reading_ledger(tmp_path, monkeypatch) -> None:
+    # 2026-12-08：1815.TWO 3 條、3167.TW 8 條引文引包裡的 narrative.json 與讀圖那一列，以前一律報「檔不存在」
+    import alpha.providers.detective as provider
+    import alpha.providers.structure_readings as readings
+
+    pack, ledger_dir, raw = tmp_path / "pack", tmp_path / "readings", tmp_path / "raw"
+    for folder in (pack, ledger_dir, raw):
+        folder.mkdir()
+    (pack / "narrative.json").write_text('{\n "text": "客戶分散（2025 年沒有單一客戶占一成以上）"\n}\n', encoding="utf-8")
+    (ledger_dir / "tech_x.jsonl").write_text('{"a": 1}\n{"text": "點名鑽孔／成型機廠的"}\n', encoding="utf-8")
+    monkeypatch.setattr(readings, "STRUCTURE_READING_DIR", ledger_dir)
+    monkeypatch.setattr(provider, "RAW_DIR", raw)
+    report = "「客戶分散（2025 年沒有單一客戶占一成以上）」（narrative.json:2）\n「點名鑽孔／成型機廠的」（tech_x.jsonl:2）"
+    assert [c.status for c in verify_report(report, provider.make_reader(pack))] == ["ok", "ok"]
+    assert [c.status for c in verify_report(report, provider.make_reader(None))] == ["no_file", "ok"]
+
+
 def test_verify_report_checks_short_quotes_instead_of_flagging_them() -> None:
     # 2026-11-18 回溯 B2：「月 結 30 天」去空白後不到 6 字，以前一律報「原文沒有」
     files = {"d.txt": ["其 他 關 係 人 銷 貨 $334,110 8% 月  結  30  天"]}
