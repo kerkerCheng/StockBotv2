@@ -122,9 +122,18 @@ def story_since(record: Mapping[str, Any], *, company_id: str | None, stale: boo
 
 
 def shelf_entry(story_page: Mapping[str, Any], view: Mapping[str, Any], card: Mapping[str, Any] | None) -> dict[str, Any]:
-    """overview 的 `story`：書架那一列要印的字（後端組好，前端照印）。`story_page` 是物化時的故事頁那一塊（帶 `since`、`rides`）。"""
+    """overview 的 `story`：書架那一列要印的字（後端組好，前端照印）。`story_page` 是物化時的故事頁那一塊（帶 `since`、`rides`）。
+
+    醒來還沒判的等待超過 `RAW_SHOWN` 條就收成一行計數（2026-12-08 使用者：「現在的APP首頁，被故事頁塞滿了」——COHR 一份 8-K
+    一次叫醒 62 條、一條一行）；判碰到的照舊逐條印。"""
     since = story_page.get("since") if isinstance(story_page.get("since"), Mapping) else {}
-    lines = [str(item.get("text")) for item in since.get("items") or () if isinstance(item, Mapping) and item.get("text")]
+    items = [item for item in since.get("items") or () if isinstance(item, Mapping) and item.get("text")]
+    woken = [item for item in items if item.get("kind") == "wait_woken"]
+    if len(woken) > RAW_SHOWN:
+        latest = max((str(item.get("at") or "") for item in woken), default="")
+        items = [item for item in items if item.get("kind") != "wait_woken"]
+        items.append({"text": f"等待醒來還沒判 {len(woken)} 條（最新 {latest or '日期不明'}；研究 session 逐條判）"})
+    lines = [str(item.get("text")) for item in items]
     base_day = _day(since.get("since"))
     passed = [r for r in _candidate_row(view).get("check_past") or ()
               if isinstance(r, Mapping) and base_day and str(r.get("date") or "") > base_day]

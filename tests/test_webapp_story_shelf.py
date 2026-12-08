@@ -156,6 +156,20 @@ def test_check_days_count_only_after_the_page_newest_first() -> None:
     assert line.index("2026-12-02") < line.index("2026-11-30") and "（ew_0301_x）" in line and "寫之前" not in line
 
 
+def test_many_woken_waits_fold_into_one_count_line_on_the_shelf() -> None:
+    """2026-12-08 使用者：「現在的APP首頁，被故事頁塞滿了」（COHR 一份 8-K 一次叫醒 62 條、一條一行）。
+    醒來還沒判超過三條收成一行計數；判碰到的照舊逐條印；三條以內照舊逐條。"""
+    woken = [{"watch_id": f"ew_09{i:02d}_x", "entities": [CO], "status": "fired", "condition": f"條件 {i}",
+              "woken_by": {"at": f"2026-12-0{1 + i % 3}T00:00:00+00:00"}} for i in range(5)]
+    touched = {"watch_id": "ew_0999_x", "entities": [CO], "status": "consumed", "condition": "客戶改用第二家",
+               "judgment": {"at": "2026-12-01T00:00:00+00:00", "touches": "yes"}}
+    entry = shelf_entry(_page(since=_since(watches=[*woken, touched])), _view_with(), {})
+    assert entry["lines"] == ["等待 ew_0999 判碰到了（2026-12-01）：客戶改用第二家",
+                              "等待醒來還沒判 5 條（最新 2026-12-03；研究 session 逐條判）"]
+    few = shelf_entry(_page(since=_since(watches=woken[:3])), _view_with(), {})
+    assert len(few["lines"]) == 3 and all("醒來還沒判（" in line for line in few["lines"])
+
+
 def test_the_provider_keeps_the_passed_check_days_apart_from_the_calendar() -> None:
     """`alpha.providers.candidates._bet_fields`：同一份輸入，今天以後進日曆、今天以前進 `check_past`——只呈現。"""
     from alpha.bet_line import check_calendar
