@@ -550,6 +550,8 @@ def parse_number(text: Any) -> float:
     raw = unicodedata.normalize("NFKC", text).strip() if isinstance(text, str) else ""  # 日文、中文財報的全形數字照收
     if not _NUMBER.match(raw):
         raise ThreeLinesInputError(f"text 必須是文件上的數字原字（例：\"1,552,929\"、\"(12.3)\"、\"( 651,195 )\"），收到 {text!r}")
+    if raw.startswith("(") != raw.endswith(")"):  # 只抄半邊括號＝正負號讀不出來（結案 R2 F3：「( 55」原本讀成 +55）
+        raise ThreeLinesInputError(f"text 的括號要成對（負數連兩邊括號照原文抄：\"( 651,195 )\"），收到 {text!r}")
     inner = raw.strip("()").strip()
     negative = (raw.startswith("(") and raw.endswith(")")) or inner.startswith(("-", "−"))
     return (-1.0 if negative else 1.0) * float(inner.lstrip("-−").replace(",", ""))

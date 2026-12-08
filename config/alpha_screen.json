@@ -4,7 +4,7 @@
   "effective_from": "2026-12-06",
 
   "hard_gate_enabled": false,
-  "_why_hard_gate_disabled": "2026-12-06 Phase 9A Step 9A.2（使用者定案）：拆掉 100 億市值 AND 12 家分析師的排除硬門檻，避免將 COHR 等 B 軌中型 2–5x 真鑽石踢去非倍率組。下面兩個數留作卡片覆蓋厚薄參考資訊；倍率天花板改由三條線賠率卡自然篩選。",
+  "_why_hard_gate_disabled": "2026-12-06 Phase 9A Step 9A.2（使用者定案）：拆掉 100 億市值 AND 12 家分析師的排除硬門檻，避免將 COHR 等 B 軌中型 2–5x 真鑽石踢去非倍率組。下面兩個數留作卡片覆蓋厚薄參考資訊；倍率天花板改由三條線賠率卡呈現（卡只印、不濾、不排——AGENTS 消費契約；2026-12-08 Phase 9B 結案 R2 指出原句「自然篩選」與此相反）。",
   "excluded_mega_anchors": [
     "co:nvidia",
     "co:microsoft",

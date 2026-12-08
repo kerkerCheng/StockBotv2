@@ -60,7 +60,8 @@ def test_card_splits_into_four_blocks_keyed_by_the_story_section(name: str) -> N
     assert ">訂單<" in blocks["q8"] and ">現金<" not in blocks["q8"]
     assert ">現金<" in blocks["q12"] and ">股權<" in blocks["q12"] and "<b>週期高峰利潤</b>" in blocks["q12"]
     whole = page.card_fragment(view)
-    pieces = re.compile(r'<p class="tl-main">.*?</p>|<b>週期高峰利潤</b>|<b>供給時鐘</b>|<figure>.*?</figure>', flags=re.S)
+    pieces = re.compile(r'<p class="tl-main">.*?</p>|<b>週期高峰利潤</b>|<b>供給時鐘</b>|<figure>.*?</figure>'
+                        r'|<ul class="tl-gaps">.*?</ul>', flags=re.S)  # 缺口段也要在（結案 R2 F6）
     assert "<h3>① 撿錯掉到哪、③ 做滿到哪</h3>" in blocks["q6"] and "<h3>② 現價已經結帳多少</h3>" in blocks["q6"]  # 兩條線都在夢多大
     assert sorted(pieces.findall("".join(blocks.values()))) == sorted(pieces.findall(whole))  # 一塊不少、一塊不重複
 

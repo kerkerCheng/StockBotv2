@@ -304,7 +304,9 @@ def test_parse_number_reads_what_filings_print_and_nothing_else() -> None:
     # 台灣財報的抽字：括號和數字之間有空白（富喬 2023 年「本年度淨（損）利 ( 651,195 )」）——照原字收、是負數
     assert core.parse_number("( 651,195 )") == -651_195 and core.parse_number("（ 12.3 ）") == -12.3
     assert core.parse_number("( -5 )") == core.parse_number("(-5)") == -5  # 括號裡再帶負號：不負負得正
-    for bad in ("$5", "5%", "1.2bn", "about 5", "", "1,5 5", None, 5, "十二", "1e6", "1.2.3", "()", "( )", "( 1 2 )", "(1,5 5)"):
+    # 半邊括號（結案 R2 F3）：「( 55」原本讀成 +55——正負號讀不出來就拒收
+    for bad in ("$5", "5%", "1.2bn", "about 5", "", "1,5 5", None, 5, "十二", "1e6", "1.2.3", "()", "( )", "( 1 2 )", "(1,5 5)",
+                "( 55", "55 )", "(55", "55)", "（ 12.3", "12.3 ）"):
         with pytest.raises(core.ThreeLinesInputError):
             core.parse_number(bad)
 
@@ -347,6 +349,9 @@ def test_a_loss_year_cannot_be_entered_as_a_profit() -> None:
     year["net_income"]["source"]["quote"] = LOSS_ROW
     year["net_income"]["text"] = "651,195"
     refused(spec, "E-FACT", "margin_history.years[1].net_income.text", "括號")
+    for half in ("( 651,195", "651,195 )"):  # 只抄半邊括號：引文與全文都對得上，原本讀成正數（結案 R2 F3）
+        year["net_income"]["text"] = half
+        refused(spec, "E-FACT", "margin_history.years[1].net_income.text", "括號要成對")
     year["net_income"]["text"] = "( 651,195 )"
     assert core.validate_spec(spec) == []
     parsed = {entry["path"]: entry for entry in core.spec_inputs(spec)}
@@ -770,6 +775,8 @@ def test_iron_rule_d_everything_is_a_range_and_no_midpoint_is_taken(name) -> Non
                                                              "asked_revenue_consensus_margin")]]
     spans += [row[leg]["value"] for row in lines["paid_for"]["versus"] for leg in ("normal_margin", "consensus_margin")]
     seen = numbers(view)
+    # 每個案例至少要有一條真的區間——全部收成同一個數時，下面「不取中點」那一句會空過（結案 R2 F5）
+    assert any(span["low"] < span["high"] for span in spans), name
     for span in spans:
         assert set(span) == {"low", "high"} and span["low"] <= span["high"]
         if span["low"] < span["high"]:
