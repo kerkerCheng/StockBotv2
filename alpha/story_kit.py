@@ -259,7 +259,8 @@ def time_bars(rows: Sequence[tuple[str, float | None]], unit: str, highlight: st
 
 _PRICE_H = 218
 _PRICE_LEFT = 40
-_PRICE_TOP = 34          # 最高點上的事件圓圈不壓到「畫到哪一天」那一行
+_PRICE_TOP = 40          # 最高點上的事件圓圈不壓到「畫到哪一天」那一行（原 34：2026-12-08 大量手機寬自檢，最高點的圈
+#                          離那一行只剩約 5 單位，Edge 的中文字框就碰到了——估算的字框量不到，只能多留白）
 _PRICE_BOTTOM = 26
 _MARK_R = 7
 _MAX_POINTS = 360

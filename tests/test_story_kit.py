@@ -190,6 +190,16 @@ def test_events_stacked_near_the_top_do_not_climb_into_the_as_of_line() -> None:
         assert abs(xa - xb) >= 16 - 1e-6 or abs(ya - yb) >= 16 - 1e-6
 
 
+def test_a_single_event_on_the_all_time_high_keeps_clear_of_the_as_of_line() -> None:
+    """2026-12-08 大量：只有一件事落在三年最高點，圈沒有往上疊，卻還是碰到「畫到哪一天」那一行——手機寬自檢用的是
+    瀏覽器的真實字框（中文字型的上下緣比估算的大），估算的字框量不到；所以圈的上緣要離那一行的基線至少 8 單位。"""
+    chart = kit.price_log([("2023-12-01", 50.0), ("2026-10-12", 1085.0), ("2026-12-07", 640.0)],
+                          [("2026-10-12", "三年最高")], "2026-12-07")
+    note = next(t for t in _texts(chart) if t[3].startswith("畫到"))
+    (cy,) = [float(y) for y in re.findall(r'<circle [^>]*cy="([^"]+)"', chart)]
+    assert cy - 7 >= note[1] + 8
+
+
 def test_large_prices_fit_the_axis_and_narrow_ranges_still_have_ticks() -> None:
     def ticks(chart: str) -> list:
         return [t for t in _texts(chart) if t[2] == "end" and t[0] == 36.0]     # 左邊那一欄（plot_left − 4）
