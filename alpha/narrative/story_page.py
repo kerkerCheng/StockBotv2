@@ -10,7 +10,7 @@
 讀帳、核現行敘事、核等待 registry 與圖上節點的在 `alpha.providers.story_pages`。
 
 檢查只決定「這一頁收不收進故事頁的帳」：**不是 authority**——不決定候選狀態、不擋任何別的寫入、不入圖。
-ERROR（E1–E6）拒收；WARN（W1–W10）照印、記進帳的那一列，由寫的人逐條看過。
+ERROR（E1–E6）拒收；WARN（W1–W13；W10 在 provider）照印、記進帳的那一列，由寫的人逐條看過。
 
 ⚠ `html.parser` 會把標籤與屬性名轉小寫：SVG 的 `viewBox`、`preserveAspectRatio` 在這裡一律用小寫比對；
 前端重建時保留瀏覽器解析出的大小寫（plan §5 已知陷阱）。
@@ -27,8 +27,17 @@ from typing import Any, Iterator, Mapping, Sequence
 # ---------------------------------------------------------------- 契約：節序
 
 #: 節序（`id` 是契約）。`system-gap` 選填，其餘都要有、順序固定。
-SECTION_IDS: tuple[str, ...] = ("hero", *(f"q{i}" for i in range(1, 13)), "bet-kind", "system", "system-gap",
-                                "self-eval", "sources")
+_FOOTER_IDS: tuple[str, ...] = ("bet-kind", "system", "system-gap", "self-eval", "sources")
+SECTION_IDS: tuple[str, ...] = ("hero", *(f"q{i}" for i in range(1, 13)), *_FOOTER_IDS)
+#: v4 起的節序：照一條主線排——背景（1、2）→ 夢（3、4）→ 夢多大（6）→ 路上三個阻礙：對手（7）、買方（8）、技術岔路（5）→
+#: 夢醒（12）→ 再一次（11）→ 股價（9）、誰看多看空（10）。2026-12-08 使用者讀富喬試排頁：「整個跳來跳去的我有點跟不上」
+#: 「文字部分專注於怎麼讓我意識到夢多大 而這條路上的阻礙 對手 買方 技術岔路等等」。節的 id 不變（APP 的灰框照 id 接、自評照題號）；
+#: 宣告 `checklist_version` 是 `v4` 的頁照這個順序核，其餘（v2、v3）照題號順序——帳上的舊頁不因改版從 APP 消失。
+MAIN_LINE_VERSION = "v4"
+MAIN_LINE_IDS: tuple[str, ...] = ("hero", "q1", "q2", "q3", "q4", "q6", "q7", "q8", "q5", "q12", "q11", "q9", "q10",
+                                  *_FOOTER_IDS)
+#: 物化時沒有宣告：兩種都收。
+SECTION_ORDERS: tuple[tuple[str, ...], ...] = (SECTION_IDS, MAIN_LINE_IDS)
 OPTIONAL_SECTION_IDS: frozenset[str] = frozenset({"system-gap"})
 QUESTION_IDS: tuple[str, ...] = tuple(f"q{i}" for i in range(1, 13))
 #: 節用哪個標籤（沒列的是 section）。
@@ -76,8 +85,16 @@ SOURCE_LEVEL_NOTES: Mapping[str, str] = {
 WAIT_KINDS: tuple[str, ...] = ("disproof", "confirm", "date")
 #: 自評的三個值（十二題各一個）。
 SELF_EVAL_VALUES: tuple[str, ...] = ("full", "half", "none")
-#: 看得到的字的合理範圍（skill：1.1 到 1.5 萬為度；低於八千多半是缺節）。只 WARN。
+#: 看得到的字的合理範圍（v3 以前：skill 寫 1.1 到 1.5 萬為度；低於八千多半是缺節）。只 WARN。
 VISIBLE_CHARS_RANGE: tuple[int, int] = (8_000, 15_000)
+#: v4 的長度（只 WARN；skill「頁面 v4」）。2026-12-08 量過帳上九頁：全頁 9.3k–15.3k 字，富喬 1.38 萬被說「好長」；富喬、大量各有
+#: 26 段超過 120 字、一段最多 13 個帶單位的數；第一份範本亞泰最長一段 184 字、一段最多 6 個數。
+MAIN_LINE_CHARS_RANGE: tuple[int, int] = (4_000, 8_000)
+SECTION_CHARS_MAX = 600            # 一節看得到的字：圖上的字不算；表、圖說、股價圖下的事件清單都算
+PARAGRAPH_CHARS_MAX = 120          # 一段（`<p>`、`<li>`；表、圖、摺疊裡的不算）
+HERO_PARAGRAPH_CHARS_MAX = 160     # 頁首每一段（和淺寫頁首同一把尺）
+TITLE_CHARS_MAX = 40               # 標題一句
+PARAGRAPH_NUMBERS_MAX = 4          # 一段裡帶單位的數字（同 W3 的單位表；日期不算）
 #: 片段大小上限（一頁 1.5 萬字加幾張圖約 0.2 MB；超過十倍多半是貼錯檔）。
 MAX_HTML_BYTES = 2_000_000
 
@@ -110,6 +127,8 @@ _NUMBER_UNIT = re.compile(
     r"(?<![\d.,])(\d[\d,]*(?:\.\d+)?)\s*"
     r"(百萬美元|億美元|萬美元|美元|億元|萬元|元|億|萬|%|％|倍|個月|週|天|千瓦|瓦|顆|台|片|張|家|位|筆|則|吋|奈米|nm|GW|MW|kW)")
 REPEAT_LIMIT = 4
+#: v4：skill 一直寫「同一個數不寫三次」，W3 以前從四次才亮；v4 的頁照字面從三次亮。
+MAIN_LINE_REPEAT_LIMIT = 3
 #: W5：系統的詞不直接上頁（「系統裡的它」由程式填；`#system-gap` 那一節可以用）。
 SYSTEM_WORD_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("會死嗎", re.compile("會死嗎")),
@@ -135,7 +154,7 @@ TEXT = "#text"
 
 @dataclass(frozen=True)
 class Finding:
-    """一條檢查結果。`code`：E1–E6 拒收；W1–W10 照印。`samples`：命中的句子或數（最多十筆）。"""
+    """一條檢查結果。`code`：E1–E6 拒收；W1–W13 照印。`samples`：命中的句子或數（最多十筆）。"""
 
     code: str
     message: str
@@ -368,8 +387,14 @@ def _article(root: Node) -> Node | None:
     return None
 
 
-def structure_problems(root: Node) -> list[Finding]:
-    """E2：根元素、節序、每節的標題、頁首的段落數、id 不重複。"""
+def section_order(version: object) -> tuple[str, ...]:
+    """宣告的版本要的節序：`v4` 照主線（`MAIN_LINE_IDS`），其餘（v2、v3）照題號（`SECTION_IDS`）。"""
+    return MAIN_LINE_IDS if version == MAIN_LINE_VERSION else SECTION_IDS
+
+
+def structure_problems(root: Node, *, order: Sequence[str] | None = None) -> list[Finding]:
+    """E2：根元素、節序、每節的標題、頁首的段落數、id 不重複。`order`＝宣告的版本要的節序（`section_order`）；
+    None＝物化時沒有宣告，兩種節序都收。"""
     out: list[Finding] = []
     article = _article(root)
     if article is None:
@@ -381,8 +406,10 @@ def structure_problems(root: Node) -> list[Finding]:
         out.append(Finding("E2", "<article> 底下直接有字——字要寫在節裡"))
     kids = article.elements
     ids = [k.attr("id") or f"<{k.tag}>" for k in kids]
-    expected = [sid for sid in SECTION_IDS if sid not in OPTIONAL_SECTION_IDS or sid in ids]
-    if ids != expected:
+    orders = [tuple(order)] if order is not None else list(SECTION_ORDERS)
+    candidates = [[sid for sid in o if sid not in OPTIONAL_SECTION_IDS or sid in ids] for o in orders]
+    if ids not in candidates:
+        expected = candidates[0]
         missing = [sid for sid in expected if sid not in ids]
         extra = [i for i in ids if i not in SECTION_IDS]
         bits = []
@@ -392,7 +419,8 @@ def structure_problems(root: Node) -> list[Finding]:
             bits.append("多了 " + "、".join(extra))
         if not bits:
             bits.append("順序不對")
-        out.append(Finding("E2", "節序不對：" + "；".join(bits) + f"——要 {' → '.join(expected)}", _sample(ids, 30, 30)))
+        want = " 或 ".join(" → ".join(c) for c in candidates)
+        out.append(Finding("E2", "節序不對：" + "；".join(bits) + f"——要 {want}", _sample(ids, 30, 30)))
     for kid in kids:
         sid = kid.attr("id") or ""
         want = SECTION_TAGS.get(sid, "section")
@@ -473,12 +501,12 @@ _INVISIBLE_SVG: frozenset[str] = frozenset({"title", "desc"})
 _NL, _TAB, _GAP = "\x00", "\x01", "\x02"
 
 
-def _walk_text(node: Node, out: list[str], *, include_details: bool) -> None:
+def _walk_text(node: Node, out: list[str], *, include_details: bool, include_svg: bool = True) -> None:
     for child in node.children:
         if child.tag == TEXT:
             out.append(child.text)
             continue
-        if child.svg and child.tag in _INVISIBLE_SVG:
+        if child.svg and (child.tag in _INVISIBLE_SVG or not include_svg):
             continue
         if child.tag in _SECTION_BLOCK:
             out.append(_NL + _GAP + _NL)
@@ -487,14 +515,14 @@ def _walk_text(node: Node, out: list[str], *, include_details: bool) -> None:
         if child.tag == "details" and not include_details:
             summary = next((e for e in child.elements if e.tag == "summary"), None)
             if summary is not None:
-                _walk_text(summary, out, include_details=include_details)
+                _walk_text(summary, out, include_details=include_details, include_svg=include_svg)
             out.append(_NL + _GAP + _NL)
             continue
         if child.tag in _CELL:
             out.append(_TAB)
         if child.has_attr("data-src"):          # 來源等級：畫面上是一個小標，文字版寫成（買方）
             out.append("（")
-        _walk_text(child, out, include_details=include_details)
+        _walk_text(child, out, include_details=include_details, include_svg=include_svg)
         if child.has_attr("data-src"):
             out.append("）")
         if child.tag in _SECTION_BLOCK:
@@ -533,6 +561,29 @@ def all_text(node: Node) -> str:
     out: list[str] = []
     _walk_text(node, out, include_details=True)
     return _tidy("".join(out))
+
+
+def text_outside_svg(node: Node) -> str:
+    """看得到的字，但不含圖上的字（SVG 裡的標籤一眼掃過、不是一行一行讀的）——W11 量一節多長用。"""
+    out: list[str] = []
+    _walk_text(node, out, include_details=False, include_svg=False)
+    return _tidy("".join(out))
+
+
+#: 一段正文：`<p>`、`<li>`；表、圖、摺疊裡的不算，段落裡的段落併在外面那一段（W12、W13 量的單位）。
+_PROSE_TAGS: frozenset[str] = frozenset({"p", "li"})
+_NOT_PROSE_INSIDE: frozenset[str] = frozenset({"table", "figure", "details"})
+
+
+def prose_units(node: Node) -> Iterator[Node]:
+    """`node` 底下一段一段的正文（照頁上的順序）。"""
+    for child in node.elements:
+        if child.svg:
+            continue
+        if child.tag in _PROSE_TAGS:
+            yield child
+        elif child.tag not in _NOT_PROSE_INSIDE:
+            yield from prose_units(child)
 
 
 def visible_chars(text: str) -> int:
@@ -718,15 +769,61 @@ def _company_name_pattern(company_names: Mapping[str, Sequence[str]]) -> tuple[r
     return re.compile("|".join(parts)), forms
 
 
+#: W11 量長度的節：十二題與「回頭看」（頁首量段落；對不上的、自評、出處不量節長）。
+_MEASURED_SECTIONS: tuple[str, ...] = (*QUESTION_IDS, "bet-kind")
+
+
+def _length_warnings(root: Node, sections: Mapping[str, Node]) -> list[Finding]:
+    """W11 節太長、W12 段太長（含標題與頁首）、W13 一段的數字太多——只量 v4 的頁（skill「頁面 v4」）。
+    每一條照長短由長到短列：使用者 2026-12-08「過長的段落優先檢視 字數過多的段落優先檢視」。"""
+    out: list[Finding] = []
+    long_sections = []
+    for sid in _MEASURED_SECTIONS:
+        node = sections.get(sid)
+        if node is not None:
+            n = visible_chars(text_outside_svg(node))
+            if n > SECTION_CHARS_MAX:
+                long_sections.append((n, f"#{sid} {n:,} 字"))
+    if long_sections:
+        out.append(Finding("W11", f"節太長（一節 ≤ {SECTION_CHARS_MAX} 字；圖上的字不算，表、圖說、事件清單都算）"
+                                  "——先刪重複、再刪不改變判斷的細節",
+                           _sample([label for _n, label in sorted(long_sections, reverse=True)])))
+    units: list[tuple[str, int, int, str]] = []          # (在哪, 上限, 字數, 字)
+    title = next((n for n in root.iter() if n.tag == "h1"), None)
+    if title is not None:
+        words = visible_text(title)
+        units.append(("標題", TITLE_CHARS_MAX, visible_chars(words), words))
+    for sid, node in sections.items():
+        if sid in ("sources", "system"):
+            continue
+        cap = HERO_PARAGRAPH_CHARS_MAX if sid == "hero" else PARAGRAPH_CHARS_MAX
+        for unit in prose_units(node):
+            words = visible_text(unit)
+            units.append((f"#{sid}", cap, visible_chars(words), words))
+    too_long = sorted((u for u in units if u[2] > u[1]), key=lambda u: -u[2])
+    if too_long:
+        out.append(Finding("W12", f"段太長（標題 ≤ {TITLE_CHARS_MAX} 字、頁首每段 ≤ {HERO_PARAGRAPH_CHARS_MAX} 字、"
+                                  f"其餘每段 ≤ {PARAGRAPH_CHARS_MAX} 字）",
+                           _sample([f"{n} 字｜{where}｜{words}" for where, _cap, n, words in too_long])))
+    dense = sorted(((len(_NUMBER_UNIT.findall(words)), where, words) for where, _cap, _n, words in units
+                    if where != "標題"), key=lambda d: -d[0])
+    dense = [d for d in dense if d[0] > PARAGRAPH_NUMBERS_MAX]
+    if dense:
+        out.append(Finding("W13", f"一段的數字太多（帶單位的 ≤ {PARAGRAPH_NUMBERS_MAX} 個）——只留會改變判斷的，時間序列畫成圖",
+                           _sample([f"{k} 個｜{where}｜{words}" for k, where, words in dense])))
+    return out
+
+
 def writing_warnings(root: Node, *, decl: Mapping[str, Any] | None,
                      company_names: Mapping[str, Sequence[str]] | None = None,
                      quote_corpus: str | None = None, quote_note: str | None = None) -> list[Finding]:
-    """W1–W9。`quote_corpus`：`normalize_for_match` 過的出處全文（None＝沒核，`quote_note` 說為什麼）。"""
+    """W1–W9、W11–W13（後三條只量 v4 的頁）。`quote_corpus`：`normalize_for_match` 過的出處全文（None＝沒核，`quote_note` 說為什麼）。"""
     out: list[Finding] = []
     sections = _section_nodes(root)
     page_text = visible_text(root)
     chars = visible_chars(page_text)
-    low, high = VISIBLE_CHARS_RANGE
+    main_line = isinstance(decl, Mapping) and decl.get("checklist_version") == MAIN_LINE_VERSION
+    low, high = MAIN_LINE_CHARS_RANGE if main_line else VISIBLE_CHARS_RANGE
     if not low <= chars <= high:
         out.append(Finding("W1", f"看得到的字 {chars:,}——以 {low:,} 到 {high:,} 為度"
                            + ("：超過先刪重複、再刪細節" if chars > high else "：太少多半是缺節或寫太簡略")))
@@ -740,10 +837,13 @@ def writing_warnings(root: Node, *, decl: Mapping[str, Any] | None,
         unit = "%" if m.group(2) in ("%", "％") else m.group(2)
         key = m.group(1).replace(",", "") + unit
         counts[key] = counts.get(key, 0) + 1
-    repeated = sorted(((k, n) for k, n in counts.items() if n >= REPEAT_LIMIT), key=lambda kv: -kv[1])
+    limit = MAIN_LINE_REPEAT_LIMIT if main_line else REPEAT_LIMIT
+    repeated = sorted(((k, n) for k, n in counts.items() if n >= limit), key=lambda kv: -kv[1])
     if repeated:
-        out.append(Finding("W3", f"同一個數字出現 {REPEAT_LIMIT} 次以上——每個事實只有一個家",
+        out.append(Finding("W3", f"同一個數字出現 {limit} 次以上——每個事實只有一個家",
                            _sample([f"{k} ×{n}" for k, n in repeated])))
+    if main_line:
+        out.extend(_length_warnings(root, sections))
     if company_names:
         compiled = _company_name_pattern(company_names)
         if compiled is not None:
@@ -790,12 +890,14 @@ def page_wait_keys(root: Node) -> frozenset[str]:
 
 def check_page(html: str, decl: Any, *, company_names: Mapping[str, Sequence[str]] | None = None,
                quote_corpus: str | None = None, quote_note: str | None = None) -> PageCheck:
-    """片段＋宣告的全部純檢查（E1–E6 的形狀部分、W1–W9）。跨帳的核對（現行敘事、registry、圖）在 provider。"""
+    """片段＋宣告的全部純檢查（E1–E6 的形狀部分、W1–W9、W11–W13）。跨帳的核對（現行敘事、registry、圖）在 provider。
+    節序照宣告的版本核（`section_order`）；宣告不是 object 時照題號順序。"""
     if len(html.encode("utf-8")) > MAX_HTML_BYTES:
         return PageCheck([Finding("E2", f"片段超過 {MAX_HTML_BYTES:,} bytes")], 0, "")
     root, problems = parse_fragment(html)
     keys = page_wait_keys(root)
-    findings = [*problems, *whitelist_problems(root), *structure_problems(root), *system_slot_problems(root),
+    order = section_order(decl.get("checklist_version") if isinstance(decl, Mapping) else None)
+    findings = [*problems, *whitelist_problems(root), *structure_problems(root, order=order), *system_slot_problems(root),
                 *private_string_problems(html, root), *declaration_problems(decl, page_wait_keys=keys)]
     findings += writing_warnings(root, decl=decl if isinstance(decl, Mapping) else None, company_names=company_names,
                                  quote_corpus=quote_corpus, quote_note=quote_note)
@@ -853,12 +955,16 @@ def cold_read_prompt(page_path: str) -> str:
 
 __all__ = [
     "COLD_READ_DIR", "COLD_READ_PROMPT", "COLD_READ_SECTIONS", "DECLARATION_KEYS", "Finding", "GLOBAL_ATTRS", "HTML_TAGS",
-    "Node", "PageCheck", "QUESTION_IDS", "SECTION_IDS",
-    "SELF_EVAL_VALUES", "SOURCE_LEVEL_NOTES", "SOURCE_LEVELS", "SVG_ATTRS", "SVG_TAGS", "SVG_TEXT_ONLY", "TAG_ATTRS", "VISIBLE_CHARS_RANGE",
+    "HERO_PARAGRAPH_CHARS_MAX", "MAIN_LINE_CHARS_RANGE", "MAIN_LINE_IDS", "MAIN_LINE_REPEAT_LIMIT", "MAIN_LINE_VERSION",
+    "Node", "PARAGRAPH_CHARS_MAX", "PARAGRAPH_NUMBERS_MAX", "PageCheck", "QUESTION_IDS", "SECTION_CHARS_MAX", "SECTION_IDS",
+    "SECTION_ORDERS",
+    "SELF_EVAL_VALUES", "SOURCE_LEVEL_NOTES", "SOURCE_LEVELS", "SVG_ATTRS", "SVG_TAGS", "SVG_TEXT_ONLY", "TAG_ATTRS",
+    "TITLE_CHARS_MAX", "VISIBLE_CHARS_RANGE",
     "WAIT_KINDS",
     "all_text", "check_page", "cold_read_problems", "cold_read_prompt", "declaration_problems", "fragment_problems",
     "normalize_for_match",
-    "page_wait_keys", "parse_fragment", "private_string_problems", "quote_found", "quotes_in", "structure_problems",
-    "system_slot_problems", "visible_chars", "visible_text", "whitelist_payload", "whitelist_problems",
+    "page_wait_keys", "parse_fragment", "private_string_problems", "prose_units", "quote_found", "quotes_in",
+    "section_order", "structure_problems",
+    "system_slot_problems", "text_outside_svg", "visible_chars", "visible_text", "whitelist_payload", "whitelist_problems",
     "writing_warnings",
 ]

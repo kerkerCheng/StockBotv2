@@ -1,8 +1,13 @@
-"""故事頁的三張圖（Phase 8 plan `docs/plans/2026-11-26-001-feat-phase8-story-page-app-plan.md` Step 8.4b）。
+"""故事頁的圖（Phase 8 plan `docs/plans/2026-11-26-001-feat-phase8-story-page-app-plan.md` Step 8.4b；後兩張 2026-12-08 加）。
 
 - `ladder_map`：誰賣給誰——由下往上幾排，主角標色。
 - `time_bars`：量或錢的時間長條（可以有負的、可以缺）。
 - `price_log`：對數股價折線＋編號事件，圖上寫明畫到哪一天；圖下一張編號清單（編號、日期、那天的收盤、一句）。
+- `maker_grid`：產品 × 誰在做——列是產品、欄是廠商，每格一個記號（量產／少量／開發中／沒有／不知道），主角那一欄標色。
+- `supply_clock`：供給的時間線——誰的新量哪天開出、缺口撐到哪天，一列一件事，畫一條「今天」。
+  後兩張是 skill「頁面 v4」的背景圖與對手那一節的圖：2026-12-08 使用者讀富喬試排頁「怎麼把這麼多產品與這麼多對手的
+  background簡潔的一目了然」。⚠ 頁面上 svg 的字一律 12px（`story.css` 的 `.story-page svg text`，蓋過字級屬性），
+  所以這兩張只換行、截斷，不靠縮字。
 
 純函式：呼叫的人把數列傳進來，回傳一段 `<figure><svg>…</svg><figcaption>…</figcaption></figure>`（股價圖在 svg 與圖說之間
 多一張 `<ol class="events">`）——只用片段白名單裡的標籤與屬性
@@ -15,9 +20,10 @@ from __future__ import annotations
 
 import html
 import math
+import re
 import unicodedata
-from datetime import date
-from typing import Iterable, Sequence
+from datetime import date, timedelta
+from typing import Iterable, Mapping, Sequence
 
 WIDTH = 360
 _PAD = 10
@@ -72,11 +78,13 @@ def _fit(text: str, width: float, *, size: int = _FONT) -> tuple[list[str], int]
 
 
 def _text(lines: Sequence[str], *, x: float, y: float, size: int, anchor: str = "middle",
-          cls: str | None = None) -> str:
+          cls: str | None = None, bold: bool = False) -> str:
     """一段字（`y`＝第一行的基線）；兩行用 tspan。"""
     attrs = f'x="{_f(x)}" y="{_f(y)}" text-anchor="{anchor}"'
     if size != _FONT:
         attrs += f' font-size="{size}"'
+    if bold:
+        attrs += ' font-weight="700"'
     if cls:
         attrs += f' class="{cls}"'
     if len(lines) == 1:
@@ -350,5 +358,203 @@ def price_log(closes: Sequence[tuple[object, float | None]], events: Sequence[tu
     aria = f"{title}，{first.isoformat()} 到 {last.isoformat()}，{_num(points[0][1])} 到 {_num(points[-1][1])}；{note}"
     return _figure(_PRICE_H, aria, body, text, after=['<ol class="events">', *items, "</ol>"] if items else ())
 
+# ---------------------------------------------------------------- 產品 × 誰在做
 
-__all__ = ["WIDTH", "ladder_map", "price_log", "text_width", "time_bars"]
+#: 每一格的記號（封閉字彙，也是圖例的順序）。沒填的格畫成「不知道」——不當「沒有」（缺席不壓成零）。
+GRID_MARKS: tuple[str, ...] = ("量產", "少量", "開發中", "沒有", "不知道")
+_GRID_TOP = 8
+_GRID_HEAD = 36
+_GRID_ROW = 34
+_DOT_R = 6
+_LINE_GAP = _FONT * 1.2
+
+
+def _wrap12(text: str, width: float, max_lines: int = 2) -> list[str]:
+    """12px（頁上 svg 的字級）放進 `width`：一行 → 兩行 → 截斷加「…」。不縮字——縮了瀏覽器也照 12px 畫。"""
+    lines = [text] if text_width(text) <= width or max_lines < 2 or len(text) < 2 else _split2(text)
+    out = []
+    for line in lines:
+        if text_width(line) > width:
+            while line and text_width(line + "…") > width:
+                line = line[:-1]
+            line += "…"
+        out.append(line)
+    return out
+
+
+def _grid_mark(mark: str, cx: float, cy: float, *, focus: bool) -> list[str]:
+    """一格的記號：量產＝實心圓、少量＝左半實心、開發中＝虛線圈、沒有＝一槓、不知道＝問號（形狀不同，不只靠顏色）。"""
+    fill = "bar-alt" if focus else "bar"
+    ring = f'cx="{_f(cx)}" cy="{_f(cy)}" r="{_DOT_R}"'
+    if mark == "量產":
+        return [f'<circle class="{fill}" {ring}></circle>']
+    if mark == "少量":
+        half = f"M{_f(cx)},{_f(cy - _DOT_R)} A{_DOT_R},{_DOT_R} 0 0 0 {_f(cx)},{_f(cy + _DOT_R)} Z"
+        return [f'<path class="{fill}" d="{half}"></path>', f'<circle class="line" {ring} stroke-width="1.5"></circle>']
+    if mark == "開發中":
+        return [f'<circle class="line" {ring} stroke-width="1.5" stroke-dasharray="2 2"></circle>']
+    if mark == "沒有":
+        return [f'<line class="muted" x1="{_f(cx - 5)}" y1="{_f(cy)}" x2="{_f(cx + 5)}" y2="{_f(cy)}" '
+                'stroke-width="1.5"></line>']
+    return [_text(["?"], x=cx, y=cy + 4, size=_FONT, cls="muted")]
+
+
+def maker_grid(products: Sequence[str], makers: Sequence[str], cells: Mapping[tuple[str, str], str], *,
+               focus: str | None = None, bet: str | Iterable[str] = (), label: str = "誰做哪一種",
+               caption: str | None = None) -> str:
+    """產品 × 誰在做。`products` 由上到下（押的那一種放第一列）、`makers` 由左到右（主角放第一欄）；
+    `cells`＝{(產品, 廠商): 記號}，記號只收 `GRID_MARKS`，對不到列或欄的格子也不收（都丟 ValueError：拼錯不猜、不靜默丟）；
+    沒填的格畫「?」。`focus`＝主角那一欄（整欄標色），`bet`＝押的那幾種產品（列名粗體）。圖下一排圖例。"""
+    rows = [str(p).strip() for p in products if str(p).strip()]
+    cols = [str(m).strip() for m in makers if str(m).strip()]
+    if not rows or not cols:
+        return _empty(label, caption)
+    bad = sorted({str(v) for v in cells.values() if v not in GRID_MARKS})
+    if bad:
+        raise ValueError(f"maker_grid 的記號只收 {'／'.join(GRID_MARKS)}（收到 {'、'.join(bad)}）")
+    stray = sorted(f"{p}×{m}" for p, m in cells if p not in rows or m not in cols)
+    if stray:
+        raise ValueError(f"maker_grid 的格子對不到列或欄：{'、'.join(stray)}")
+    bets = {bet} if isinstance(bet, str) else {str(b) for b in bet}
+    label_w = min(128.0, max(84.0, max(text_width(r) for r in rows) + 6))
+    col_w = (WIDTH - 2 * _PAD - label_w) / len(cols)
+    head_bottom = _GRID_TOP + _GRID_HEAD
+    body: list[str] = []
+    if focus in cols:
+        left = _PAD + label_w + cols.index(focus) * col_w
+        body.append(f'<rect class="focus" x="{_f(left + 2)}" y="{_GRID_TOP}" width="{_f(col_w - 4)}" '
+                    f'height="{_f(_GRID_HEAD + len(rows) * _GRID_ROW)}" rx="6"></rect>')
+    for j, maker in enumerate(cols):
+        lines = _wrap12(maker, col_w - 6)
+        first = head_bottom - 9 - (_LINE_GAP if len(lines) == 2 else 0)
+        body.append(_text(lines, x=_PAD + label_w + col_w * (j + 0.5), y=first, size=_FONT, bold=maker == focus))
+    for i, product in enumerate(rows):
+        top = head_bottom + i * _GRID_ROW
+        cy = top + _GRID_ROW / 2
+        body.append(f'<line class="grid" x1="{_PAD}" y1="{_f(top)}" x2="{WIDTH - _PAD}" y2="{_f(top)}"></line>')
+        lines = _wrap12(product, label_w - 6)
+        body.append(_text(lines, x=_PAD, y=cy + 4 - (_LINE_GAP / 2 if len(lines) == 2 else 0), size=_FONT,
+                          anchor="start", bold=product in bets))
+        for j, maker in enumerate(cols):
+            body += _grid_mark(cells.get((product, maker), "不知道"), _PAD + label_w + col_w * (j + 0.5), cy,
+                               focus=maker == focus)
+    # 圖例：一排放不下就換到第二排
+    y = head_bottom + len(rows) * _GRID_ROW + 22
+    x = float(_PAD)
+    for mark in GRID_MARKS:
+        width = 2 * _DOT_R + 4 + text_width(mark)
+        if x + width > WIDTH - _PAD:
+            x, y = float(_PAD), y + 20
+        body += _grid_mark(mark, x + _DOT_R, y - 4, focus=False)
+        body.append(_text([mark], x=x + 2 * _DOT_R + 4, y=y, size=_FONT, anchor="start", cls="muted"))
+        x += width + 12
+    height = y + 10
+    aria = f"{label}：" + "；".join(f"{p}——" + "、".join(f"{m}{cells.get((p, m), '不知道')}" for m in cols) for p in rows)
+    text = caption or (f"{label}：列是產品、欄是廠商" + (f"；標色的那一欄是{focus}" if focus in cols else "")
+                       + ("；粗體的是這一檔押的" if bets & set(rows) else "") + "。")
+    return _figure(height, aria, body, text)
+
+# ---------------------------------------------------------------- 供給的時間線
+
+#: 一列的種類：`from`＝從那天起有（新產能、新廠開出；畫到右邊）；`until`＝撐到那天（缺口、報價；從左邊畫到那天）。
+CLOCK_KINDS: tuple[str, ...] = ("from", "until")
+_CLOCK_TOP = 22
+_CLOCK_ROW = 38
+_CLOCK_BAR = 10
+
+
+def _clock_day(value: object, *, end: bool) -> date:
+    """日期、或「YYYY-MM」（`end`＝那個月的最後一天）。"""
+    if isinstance(value, date):
+        return value
+    text = str(value).strip()
+    if re.fullmatch(r"\d{4}-\d{2}", text):
+        year, month = int(text[:4]), int(text[5:7])
+        if not end:
+            return date(year, month, 1)
+        return date(year + (month == 12), month % 12 + 1, 1) - timedelta(days=1)
+    return date.fromisoformat(text[:10])
+
+
+def _half_floor(day: date) -> date:
+    return date(day.year, 1 if day.month <= 6 else 7, 1)
+
+
+def _half_ceil(day: date) -> date:
+    floor = _half_floor(day)
+    if floor == day:
+        return day
+    return date(floor.year, 7, 1) if floor.month == 1 else date(floor.year + 1, 1, 1)
+
+
+def supply_clock(rows: Sequence[tuple[str, str, object, object, str]], as_of: object, *,
+                 focus: str | Iterable[str] = (), label: str = "誰的新量哪天到", caption: str | None = None) -> str:
+    """供給的時間線，一列一件事：`rows`＝(名字, 時間的寫法, 最早, 最晚, 種類)。日期可寫「YYYY-MM」；最早到最晚之間畫淺色
+    （「2027 下半年」＝2027-07 到 2027-12：說了時間、還不確定落在哪一天），確定有的那一段畫深色。種類只收 `CLOCK_KINDS`
+    （拼錯丟 ValueError）。`focus` 的那幾列（照名字）用主角色、名字粗體。`as_of` 在每一列畫一段「今天」的虛線。"""
+    items = []
+    for name, when, lo, hi, kind in rows:
+        if kind not in CLOCK_KINDS:
+            raise ValueError(f"supply_clock 的種類只收 {'／'.join(CLOCK_KINDS)}（收到 {kind!r}）")
+        a, b = sorted((_clock_day(lo, end=False), _clock_day(hi, end=True)))
+        items.append((str(name).strip(), str(when).strip(), a, b, kind))
+    if not items:
+        return _empty(label, caption)
+    marked = {focus} if isinstance(focus, str) else {str(f) for f in focus}
+    today = _day(as_of)
+    start = _half_floor(min([today] + [a for _n, _w, a, _b, _k in items]))
+    end = _half_ceil(max([today] + [b for _n, _w, _a, b, _k in items]) + timedelta(days=92))
+    if (end - start).days < 540:
+        end = _half_ceil(start + timedelta(days=540))
+    x0, x1 = float(_PAD), float(WIDTH - _PAD)
+
+    def x_of(day: date) -> float:
+        return x0 + min(max((day - start).days, 0), (end - start).days) / (end - start).days * (x1 - x0)
+
+    axis_y = _CLOCK_TOP + len(items) * _CLOCK_ROW + 2
+    body: list[str] = []
+    marks = [date(y, m, 1) for y in range(start.year, end.year + 1) for m in (1, 7) if start <= date(y, m, 1) <= end]
+    for mark in marks:
+        body.append(f'<line class="grid" x1="{_f(x_of(mark))}" y1="{_CLOCK_TOP}" x2="{_f(x_of(mark))}" '
+                    f'y2="{_f(axis_y)}"></line>')
+    for i, (name, when, a, b, kind) in enumerate(items):
+        top = _CLOCK_TOP + i * _CLOCK_ROW
+        mine = name in marked
+        solid, light = ("bar-alt", "focus") if mine else ("bar", "tier")
+        bar_y = top + 20
+        words = f"{name}｜{when}" if when else name
+        body.append(_text(_wrap12(words, x1 - x0, max_lines=1), x=x0, y=top + 14, size=_FONT, anchor="start", bold=mine))
+        if kind == "from":
+            segments = [(light, x_of(a), x_of(b)), (solid, x_of(b), x1 - 6)]
+        else:
+            segments = [(solid, x0, x_of(a)), (light, x_of(a), x_of(b))]
+        for cls, left, right in segments:
+            if right - left >= 0.5:
+                body.append(f'<rect class="{cls}" x="{_f(left)}" y="{_f(bar_y)}" width="{_f(right - left)}" '
+                            f'height="{_CLOCK_BAR}" rx="2"></rect>')
+        if kind == "from":                                  # 一直有：右端一個箭頭
+            mid = bar_y + _CLOCK_BAR / 2
+            body.append(f'<polygon class="{solid}" points="{_f(x1 - 7)},{_f(bar_y - 3)} {_f(x1)},{_f(mid)} '
+                        f'{_f(x1 - 7)},{_f(bar_y + _CLOCK_BAR + 3)}"></polygon>')
+        tx = x_of(today)
+        body.append(f'<line class="axis" x1="{_f(tx)}" y1="{_f(bar_y - 3)}" x2="{_f(tx)}" '
+                    f'y2="{_f(bar_y + _CLOCK_BAR + 3)}" stroke-dasharray="2 2"></line>')
+    tx = x_of(today)
+    note_w = text_width("今天")
+    body.append(_text(["今天"], x=min(max(tx, x0 + note_w / 2), x1 - note_w / 2), y=14, size=_FONT, cls="muted"))
+    body.append(f'<line class="axis" x1="{_f(x0)}" y1="{_f(axis_y)}" x2="{_f(x1)}" y2="{_f(axis_y)}"></line>')
+    for mark in marks:
+        if mark.month == 1:
+            words = str(mark.year)
+            w = text_width(words)
+            body.append(_text([words], x=min(max(x_of(mark), x0 + w / 2), x1 - w / 2), y=axis_y + 16, size=_FONT,
+                              cls="muted"))
+    height = axis_y + 24
+    aria = f"{label}（今天 {today.isoformat()}）：" + "；".join(
+        f"{name} {when or (a.isoformat() + ' 到 ' + b.isoformat())}" for name, when, a, b, _k in items)
+    text = caption or f"{label}：深色是確定有的那一段，淺色是說了時間、還不確定落在哪一天；虛線是今天。"
+    return _figure(height, aria, body, text)
+
+
+__all__ = ["CLOCK_KINDS", "GRID_MARKS", "WIDTH", "ladder_map", "maker_grid", "price_log", "supply_clock", "text_width",
+           "time_bars"]

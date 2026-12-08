@@ -1143,16 +1143,17 @@ plan：[`docs/plans/2026-11-26-001-feat-phase8-story-page-app-plan.md`](plans/20
 
 | 件 | 住哪／長什麼樣 |
 |---|---|
-| 片段 | 一個 `page.html`，根元素 `<article class="story-page">`，節序與 `id` 是契約：`hero` → `q1`…`q12` → `bet-kind` → `system`（**必須是空的**；APP 把系統現值拆進各節，空位用不到就拿掉）→ `system-gap`（選填，對不上的地方由人寫）→ `self-eval` → `details#sources`。等待 `data-wait="<key>"`、來源等級 `<span class="src" data-src>`（封閉字彙：自述／買方／第三方／推一步／網路）、圖一律行內 SVG |
+| 片段 | 一個 `page.html`，根元素 `<article class="story-page">`，節序與 `id` 是契約：`hero` → 十二題（`q1`…`q12`）→ `bet-kind` → `system`（**必須是空的**；APP 把系統現值拆進各節，空位用不到就拿掉）→ `system-gap`（選填，對不上的地方由人寫）→ `self-eval` → `details#sources`。十二題的順序有兩種、由宣告的 `checklist_version` 決定（`section_order`）：`v4` 照一條主線（`MAIN_LINE_IDS`：q1 q2 q3 q4 **q6 q7 q8 q5 q12** q11 q9 q10；2026-12-08 使用者讀富喬試排頁「整個跳來跳去的我有點跟不上」），v2／v3 照題號；物化那一道沒有宣告，兩種都收（帳上的舊頁不因改版從 APP 消失）。id 不因順序改變——APP 的灰框照 id 接（`SYSTEM_PLACES`）、自評照題號。等待 `data-wait="<key>"`、來源等級 `<span class="src" data-src>`（封閉字彙：自述／買方／第三方／推一步／網路）、圖一律行內 SVG |
 | 宣告 | 同資料夾的 `page.json`：`ticker`、`brief_id`（寫的當下這一檔的現行敘事）、`checklist_version`、`written_on`、`evidence_pack`、`quote_sources`、`prices_seen`、`price_as_of`、`self_eval`（十二題 `full`／`half`／`none`）、`key_question`、`rides`、`graph_gaps[{text, lead_ids}]`、`waits[{key, kind ∈ disproof／confirm／date, watch_id 或 null}]`、`cold_read`（`{report, restated_ok, asked, asked_outside}` 或 `{skipped}`） |
 | 帳 | `library/private/alpha/story_pages.jsonl`，一列一版、只追加；**現行頁＝這家公司的最後一列**。`page_id`＝`sp_`＋（`company_id`、`brief_id`、片段 sha256）的 sha256 前 16 碼；`kind` 是 `page` 或 `rebind`（同一份片段綁到新一版敘事，必附一句差在哪、為什麼還站得住）；另有 `html_sha256`、`html_path`、`visible_chars`、`warnings`、`declaration`、`supersedes_id`。壞行報出來、不靜默跳過（INV-3） |
 | 片段原文 | `library/private/story_pages/<代號>/<page_id>.html`，寫入後不改 |
 | 白名單 | 只有 `alpha/narrative/story_page.py` 那一份（標籤、屬性、網址規則、svg 的 `title`／`desc` 只放字）；物化經 `write_vocabularies` 寫進 `.meta.json` 的 `story_page`，前端照它重建（L16） |
-| 圖 | `alpha/story_kit.py`：`ladder_map`（誰賣給誰）、`time_bars`（時間長條）、`price_log`（對數股價，`as_of` 之後不畫）——純函式、只用白名單、顏色只用 class、viewBox 寬 360、同樣輸入一字不差；樣式住 `webapp/static/story.css` |
+| 圖 | `alpha/story_kit.py`：`ladder_map`（誰賣給誰）、`maker_grid`（產品 × 誰在做；記號是封閉字彙 `GRID_MARKS`，沒填的格是「不知道」、不當「沒有」）、`supply_clock`（供給時間線；`from`＝從那天起有、`until`＝撐到那天）、`time_bars`（時間長條）、`price_log`（對數股價，`as_of` 之後不畫）——純函式、只用白名單、顏色只用 class、viewBox 寬 360、同樣輸入一字不差；樣式住 `webapp/static/story.css`（頁上 svg 的字一律 12px，字級屬性會被蓋掉——新圖只換行、截斷，不靠縮字） |
 | 冷讀包 | `cold-pack` 寫 `coldread/PAGE.txt`（看得到的字；量字數、W 類檢查同一個函式）與 `coldread/PROMPT.md`（提示唯一一份 `COLD_READ_PROMPT`） |
 
 **三道清洗，同一份白名單**：寫入時 `check`（E1–E6 拒收：白名單外的標籤屬性網址、節序、`#system` 有內容、私有網址與本機路徑、宣告與跨帳核對、
-冷讀紀錄；W 類照印、記在那一列）→ 物化再檢查一次（E1–E4；不過＝`story_page.absence`）→ 前端 `DOMParser` 照 `.meta.json` 重建節點
+冷讀紀錄；W 類照印、記在那一列——v4 的頁另量長度：全頁 4,000–8,000 字、W11 節太長、W12 段太長、W13 一段數字太多，門檻住 `story_page.py`
+的常數、規則住 `skills/stock-story`「頁面 v4」）→ 物化再檢查一次（E1–E4；不過＝`story_page.absence`）→ 前端 `DOMParser` 照 `.meta.json` 重建節點
 （HTML 用 `createElement`、SVG 用 `createElementNS`，白名單外的丟掉並在主控台記一筆；不用 `innerHTML`）。安全標頭（CSP）不放寬。
 物化讀現行頁 → 個股物化檔多一格 `story_page`（`page_id`、`brief_id`、`current_brief_id`、`stale`、`html`、`waits[]` 帶 registry 狀態、`gaps[]`、
 `rides`、`since`…）；沒有故事頁＝`null`。

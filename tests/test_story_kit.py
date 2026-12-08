@@ -32,12 +32,23 @@ BARS = kit.time_bars([("2023", 12.5), ("2024", 30.0), ("2025", None), ("2026E", 
                      highlight="2026E", highlight_label="公司財測")
 PRICE = kit.price_log([("2025-01-02", 10.0), ("2025-06-02", 20.0), ("2025-12-01", 40.0), ("2026-03-02", 35.0)],
                       [("2025-06-02", "法說上調財測"), ("2026-03-02", "大客戶下單")], "2026-03-31", currency="美元")
+GRID_ARGS = (["高階布", "一般布", "載板布"], ["範例精密", "對手甲", "對手乙（日本）", "大陸廠"],
+             {("高階布", "範例精密"): "量產", ("高階布", "對手甲"): "量產", ("高階布", "對手乙（日本）"): "少量",
+              ("一般布", "範例精密"): "量產", ("一般布", "大陸廠"): "量產", ("一般布", "對手甲"): "沒有",
+              ("載板布", "範例精密"): "開發中"})
+GRID = kit.maker_grid(*GRID_ARGS, focus="範例精密", bet="高階布")
+CLOCK_ROWS = [("一般布的缺口（範例精密估）", "到 2027 上半年", "2027-01", "2027-06", "until"),
+              ("對手甲新設備", "2026 年 12 月", "2026-12", "2026-12", "from"),
+              ("範例精密泰國廠", "2027 下半年", "2027-07", "2027-12", "from")]
+CLOCK = kit.supply_clock(CLOCK_ROWS, "2026-12-08", focus="範例精密泰國廠")
 EMPTY = {
     "ladder": kit.ladder_map([]),
     "bars": kit.time_bars([], "億元"),
     "bars_all_missing": kit.time_bars([("2024", None)], "億元"),
     "price": kit.price_log([], [], "2026-01-01"),
     "price_all_after_cutoff": kit.price_log([("2026-02-01", 10.0)], [], "2026-01-01"),
+    "grid": kit.maker_grid([], ["甲"], {}),
+    "clock": kit.supply_clock([], "2026-12-08"),
 }
 
 
@@ -84,8 +95,8 @@ def _overlap(a, b) -> bool:
 
 # ---------------------------------------------------------------- 1. 過得了片段檢查
 
-@pytest.mark.parametrize("name, chart", [("ladder", LADDER), ("bars", BARS), ("price", PRICE),
-                                         *[(f"empty_{k}", v) for k, v in EMPTY.items()]])
+@pytest.mark.parametrize("name, chart", [("ladder", LADDER), ("bars", BARS), ("price", PRICE), ("grid", GRID),
+                                         ("clock", CLOCK), *[(f"empty_{k}", v) for k, v in EMPTY.items()]])
 def test_each_chart_passes_the_fragment_check(name: str, chart: str) -> None:
     page = _embed(chart)
     assert sp.fragment_problems(page) == [], (name, [f.line() for f in sp.fragment_problems(page)])
@@ -95,7 +106,7 @@ def test_each_chart_passes_the_fragment_check(name: str, chart: str) -> None:
 
 def test_every_class_the_charts_use_has_a_style() -> None:
     css = (ROOT / "webapp" / "static" / "story.css").read_text(encoding="utf-8")
-    charts = (LADDER, BARS, PRICE, *EMPTY.values())
+    charts = (LADDER, BARS, PRICE, GRID, CLOCK, *EMPTY.values())
     in_svg = set().union(*(_classes(_split_svg(c)[0]) for c in charts))
     outside = set().union(*(_classes(_split_svg(c)[1]) for c in charts))
     assert in_svg and outside, "抓不到 class，這條守衛等於沒作用"
@@ -120,6 +131,8 @@ def test_the_same_input_draws_the_same_bytes() -> None:
     assert kit.price_log([("2025-01-02", 10.0), ("2025-06-02", 20.0), ("2025-12-01", 40.0), ("2026-03-02", 35.0)],
                          [("2025-06-02", "法說上調財測"), ("2026-03-02", "大客戶下單")], "2026-03-31",
                          currency="美元") == PRICE
+    assert kit.maker_grid(*GRID_ARGS, focus="範例精密", bet="高階布") == GRID
+    assert kit.supply_clock(CLOCK_ROWS, "2026-12-08", focus="範例精密泰國廠") == CLOCK
 
 
 @pytest.mark.parametrize("name", sorted(EMPTY))
@@ -248,3 +261,90 @@ def test_long_names_wrap_or_shrink_inside_their_box() -> None:
         assert all(kit.text_width(line, size) <= width - 8 + 0.01 for line in lines), (lines, size, width)
         checked += 1
     assert checked == 5
+
+# ---------------------------------------------------------------- 4. 產品 × 誰在做、供給的時間線（skill「頁面 v4」的兩張背景圖）
+
+def _lines(chart: str) -> list[tuple[float, float, str, str]]:
+    """每一行字（含 tspan 的第二行）：(x, 基線 y, anchor, 字)。頁上 svg 的字一律 12px（story.css），照 12px 量。"""
+    out = []
+    for attrs, inner in re.findall(r"<text ([^>]*)>(.*?)</text>", chart):
+        get = dict(re.findall(r'([a-z-]+)="([^"]*)"', attrs))
+        x, y, anchor = float(get["x"]), float(get["y"]), get.get("text-anchor", "start")
+        spans = re.findall(r'<tspan x="([^"]+)" dy="([^"]+)">([^<]*)</tspan>', inner)
+        if not spans:
+            out.append((x, y, anchor, inner))
+        for sx, dy, words in spans:
+            y += float(dy)
+            out.append((float(sx), y, anchor, words))
+    return out
+
+
+def _no_text_overlaps(chart: str) -> list:
+    boxes = [_box(x, y, anchor, words, 12) for x, y, anchor, words in _lines(chart)]
+    assert all(-0.01 <= b[0] and b[2] <= kit.WIDTH + 0.01 for b in boxes), boxes
+    return [(a, b) for a, b in itertools.combinations(boxes, 2) if _overlap(a, b)]
+
+
+def test_grid_marks_have_distinct_shapes_and_a_legend() -> None:
+    svg = _split_svg(GRID)[0]
+    assert svg.count('<circle class="bar-alt"') == 2               # 主角那一欄兩格量產：主角色
+    assert '<path class="bar-alt"' not in svg and '<path class="bar"' in svg     # 少量＝半圓（對手乙）
+    assert 'stroke-dasharray="2 2"' in svg                          # 開發中＝虛線圈
+    assert all(f">{mark}</text>" in svg for mark in kit.GRID_MARKS)  # 圖例五個都在
+    assert '<rect class="focus"' in svg                             # 主角整欄標色
+    assert re.search(r'font-weight="700"[^>]*>高階布</text>', svg)   # 押的那一列粗體
+
+
+def test_an_empty_grid_cell_is_unknown_not_none() -> None:
+    """沒填的格是「不知道」（問號），不是「沒有」（一槓）——缺席不壓成零。"""
+    chart = kit.maker_grid(["布"], ["甲", "乙"], {("布", "甲"): "量產"}, focus="甲")
+    assert "乙不知道" in chart and "乙沒有" not in chart
+    assert ">?</text>" in _split_svg(chart)[0].split(">量產</text>")[0]      # 圖例之前（格子裡）就有問號
+
+
+@pytest.mark.parametrize("cells, needle", [
+    ({("布", "甲"): "量产"}, "記號只收"),                 # 簡體、拼錯：不猜
+    ({("布", "丙"): "量產"}, "對不到列或欄"),              # 對不到欄：不靜默丟
+])
+def test_grid_rejects_marks_and_cells_it_cannot_place(cells: dict, needle: str) -> None:
+    with pytest.raises(ValueError, match=needle):
+        kit.maker_grid(["布"], ["甲", "乙"], cells)
+
+
+def test_grid_names_wrap_instead_of_overflowing() -> None:
+    chart = kit.maker_grid(["第二代低介電玻纖布（低損耗）", "一般電子級玻纖布"],
+                           ["主角工業", "日本大廠玻纖", "台灣同業", "南亞塑膠", "大陸廠商們"],
+                           {("一般電子級玻纖布", "主角工業"): "量產"}, focus="主角工業")
+    assert _no_text_overlaps(chart) == []
+
+
+def test_clock_from_runs_to_the_right_edge_and_until_stops_at_its_end() -> None:
+    svg = _split_svg(CLOCK)[0]
+    rects = re.findall(r'<rect class="([^"]+)" x="([^"]+)" y="([^"]+)" width="([^"]+)"', svg)
+    rows: dict[float, list[tuple[str, float, float]]] = {}
+    for cls, x, y, w in rects:
+        rows.setdefault(float(y), []).append((cls, float(x), float(x) + float(w)))
+    gap, rival, mine = (sorted(rows[y], key=lambda r: r[1]) for y in sorted(rows))
+    assert gap[0][0] == "bar" and gap[0][1] == 10 and gap[-1][0] == "tier"            # 缺口：從左邊畫起，最後一段淺色
+    assert gap[-1][2] < 300                                                            # 撐到 2027-06 就停
+    assert rival[-1][0] == "bar" and rival[-1][2] > 330                               # 對手的新量：一路畫到右邊
+    assert [r[0] for r in mine] == ["focus", "bar-alt"] and mine[-1][2] > 330          # 主角：淺色是 2027 下半年，之後深色
+    assert mine[0][1] > rival[-1][1]                                                   # 主角的新量排在對手後面——一眼看得出
+    assert svg.count('<polygon class=') == 2                                           # 兩條「從那天起」的箭頭
+    assert _no_text_overlaps(CLOCK) == []
+
+
+def test_clock_rejects_an_unknown_kind_and_reads_year_month() -> None:
+    with pytest.raises(ValueError, match="種類只收"):
+        kit.supply_clock([("甲", "", "2027-01", "2027-03", "since")], "2026-12-08")
+    chart = kit.supply_clock([("甲", "", "2027-02", "2027-02", "until")], "2026-12-08")
+    assert "甲 2027-02-01 到 2027-02-28" in chart                                       # 「YYYY-MM」的最晚＝那個月最後一天
+
+
+def test_today_is_marked_on_every_row_without_crossing_the_names() -> None:
+    svg = _split_svg(CLOCK)[0]
+    dashes = re.findall(r'<line class="axis" x1="([^"]+)" y1="([^"]+)" x2="[^"]+" y2="([^"]+)" stroke-dasharray', svg)
+    assert len(dashes) == len(CLOCK_ROWS)
+    names = [y for _x, y, _a, words in _lines(svg) if "｜" in words]
+    for _x, top, bottom in dashes:
+        assert all(not (float(top) <= y <= float(bottom)) for y in names)              # 虛線只畫在長條那一帶

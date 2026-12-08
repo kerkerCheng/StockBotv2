@@ -429,3 +429,94 @@ def test_findings_line_for_the_ledger() -> None:
     finding = sp.Finding("W3", "同一個數字出現 4 次以上", ("3300萬美元 ×4",))
     assert finding.line() == "W3 同一個數字出現 4 次以上（1 處）"
     assert not finding.is_error and sp.Finding("E1", "x").is_error
+
+# ---------------------------------------------------------------- v4：一條主線（skill「頁面 v4」，2026-12-08）
+
+_BLOCK = re.compile(r"<(header|section|details) id=\"([^\"]+)\"[^>]*>.*?</\1>\n", flags=re.S)
+
+
+def _reorder(html: str, order) -> str:
+    """把範例頁的節照 `order` 重排（內容一字不動）。"""
+    blocks = {m.group(2): m.group(0) for m in _BLOCK.finditer(html)}
+    assert set(blocks) == set(order), sorted(set(blocks) ^ set(order))
+    head, tail = html.index(">", html.index("<article")) + 2, html.rindex("</article>")
+    return html[:head] + "".join(blocks[sid] for sid in order) + html[tail:]
+
+
+V4_HTML = _reorder(HTML, sp.MAIN_LINE_IDS)
+V4_DECL = {**DECL, "checklist_version": "v4"}
+
+
+def test_v4_sections_follow_the_main_line_and_old_pages_keep_their_order() -> None:
+    """節序照宣告的版本核：v4 的頁照主線（夢多大 → 對手、買方、技術岔路 → 夢醒），v2／v3 的頁照題號——帳上的舊頁照收。"""
+    assert "E2" not in _codes(_check(V4_HTML, V4_DECL))
+    assert "順序不對" in _messages(_check(V4_HTML), "E2")                     # 宣告 v3、卻照主線排
+    assert "順序不對" in _messages(_check(HTML, V4_DECL), "E2")               # 宣告 v4、卻照題號排
+    assert sp.MAIN_LINE_IDS.index("q6") < sp.MAIN_LINE_IDS.index("q7") < sp.MAIN_LINE_IDS.index("q8") \
+        < sp.MAIN_LINE_IDS.index("q5") < sp.MAIN_LINE_IDS.index("q12")
+    assert set(sp.MAIN_LINE_IDS) == set(sp.SECTION_IDS)                       # id 不變：APP 的灰框照 id 接、自評照題號
+
+
+def test_materialize_check_accepts_either_order_but_not_any_order() -> None:
+    """物化那一道沒有宣告：兩種節序都收（舊頁不因改版從 APP 消失），其他順序照樣擋。"""
+    assert sp.fragment_problems(V4_HTML) == [] and sp.fragment_problems(HTML) == []
+    shuffled = _reorder(HTML, [*sp.MAIN_LINE_IDS[:5], "q7", "q6", *sp.MAIN_LINE_IDS[7:]])
+    assert "順序不對" in "\n".join(f.message for f in sp.fragment_problems(shuffled) if f.code == "E2")
+
+
+def _v4_inject(snippet: str, sid: str = "q4") -> str:
+    where = re.search(rf"<section id=\"{sid}\">\n<h2>[^<]*</h2>", V4_HTML).group(0)
+    return V4_HTML.replace(where, where + "\n" + snippet, 1)
+
+
+def _src(text: str) -> str:
+    return f"<p>{text}<span class=\"src\" data-src=\"推一步\">推一步</span></p>"
+
+
+def _samples(result: sp.PageCheck, code: str) -> str:
+    return "\n".join(s for f in result.findings if f.code == code for s in f.samples)
+
+
+def test_v4_length_warnings_list_the_longest_first() -> None:
+    """W11 節太長、W12 段太長、W13 一段數字太多——只量 v4；照長短由長到短列（使用者：「過長的段落優先檢視」）。"""
+    long_para, longer_para = _src("甲" * 130), _src("乙" * 150)
+    dense = _src("營收 1 億元、2 億元、3 億元、4 億元、5 億元")
+    html = _v4_inject(long_para + longer_para + dense + _src("丙" * 100) * 3)
+    found = _check(html, V4_DECL)
+    assert "#q4" in _samples(found, "W11")
+    w12 = next(f for f in found.findings if f.code == "W12")
+    assert w12.samples[0].startswith("155 字｜#q4｜乙") and w12.samples[1].startswith("135 字｜#q4｜甲")  # 來源小標（推一步）算 5 字
+    assert "5 個｜#q4" in next(f for f in found.findings if f.code == "W13").samples[0]
+    assert not {"W11", "W12", "W13"} & set(_codes(_check(_inject(long_para + longer_para + dense))))   # v3 的頁不量
+
+
+def test_v4_title_and_hero_have_their_own_caps() -> None:
+    long_title = V4_HTML.replace(re.search(r"<h1>[^<]*</h1>", V4_HTML).group(0), "<h1>" + "標" * 41 + "</h1>")
+    assert "41 字｜標題" in _samples(_check(long_title, V4_DECL), "W12")
+    hero_p = re.findall(r"<p>[^<]*</p>", V4_HTML.split("</header>")[0])[0]
+    at_cap = V4_HTML.replace(hero_p, "<p>" + "頁" * 160 + "</p>", 1)
+    over = V4_HTML.replace(hero_p, "<p>" + "頁" * 161 + "</p>", 1)
+    assert "W12" not in _codes(_check(at_cap, V4_DECL))                     # 頁首一段 160 字是上限、不是 120
+    assert "161 字｜#hero" in _samples(_check(over, V4_DECL), "W12")
+
+
+def test_v4_chart_labels_do_not_count_toward_a_section_but_captions_and_tables_do() -> None:
+    labels = "".join(f"<text x=\"10\" y=\"{20 + i}\">{'圖' * 30}</text>" for i in range(30))
+    chart = f"<figure><svg viewBox=\"0 0 360 200\">{labels}</svg><figcaption>短</figcaption></figure>"
+    assert "W11" not in _codes(_check(_v4_inject(chart), V4_DECL))           # 圖上 900 個字：一眼掃過，不算
+    caption = "<figure><svg viewBox=\"0 0 360 20\"></svg><figcaption>" + "說" * 700 + "</figcaption></figure>"
+    assert "#q4" in _samples(_check(_v4_inject(caption), V4_DECL), "W11")
+    table = "<table><tr><td><p>" + "表" * 700 + "</p></td></tr></table>"
+    found = _check(_v4_inject(table), V4_DECL)
+    assert "#q4" in _samples(found, "W11") and "W12" not in _codes(found)   # 表算節長、不算段長（格子裡包了 <p> 也一樣）
+    events = ("<figure><svg viewBox=\"0 0 360 20\"></svg><ol class=\"events\"><li>" + "事" * 130
+              + "</li></ol><figcaption>短</figcaption></figure>")
+    assert "W12" not in _codes(_check(_v4_inject(events), V4_DECL))         # 股價圖下的事件清單由節長管、不算段長
+
+
+def test_v4_counts_the_whole_page_and_repeats_from_three() -> None:
+    found = _check(V4_HTML, V4_DECL)
+    assert "4,000 到 8,000" in _messages(found, "W1")                        # 範例頁 1,259 字：照 v4 的尺是太少
+    line = _src("營收 3,300 萬美元")
+    assert "3300萬美元 ×3" in _samples(_check(_v4_inject(line * 3), V4_DECL), "W3")
+    assert "W3" not in _codes(_check(_inject(line * 3)))                     # v3 照舊從四次才亮
