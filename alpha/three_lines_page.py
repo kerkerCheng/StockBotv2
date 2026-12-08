@@ -10,7 +10,7 @@
   （唯一的顯示用比例：稀釋股數 ÷ 基本股數）。除了觀測到的現價，沒有每股價位；三條線並排、不相除。
 
 純函式、零 I/O：同樣的 view 兩次輸出一字不差。`card_fragment` 只用故事頁片段白名單裡的標籤與屬性（`alpha.narrative.story_page`），
-顏色與字級只用 class（APP 的安全標頭擋行內樣式）——之後整塊嵌進 APP 個股頁的故事裡（第 9 題後面，9C）不必另寫一套；`CARD_CSS` 只用 APP 的色票變數。
+顏色與字級只用 class（APP 的安全標頭擋行內樣式）——之後嵌進 APP 個股頁的故事裡（拆進四節，9C；plan 修訂 A5）不必另寫一套；`CARD_CSS` 只用 APP 的色票變數。
 `card_page` 是自帶色票的單檔網頁（截圖、離線看用），色票的值由測試釘在 `webapp/static/styles.css` 上。
 """
 from __future__ import annotations
