@@ -1054,6 +1054,28 @@ def test_peak_margin_never_lights_and_puts_three_numbers_side_by_side() -> None:
 # 三陷阱與輸入明細、文字版
 # ---------------------------------------------------------------------------
 
+def test_concentration_period_is_printed_and_only_takes_a_year_plus_period() -> None:
+    """集中度那兩格帶期間（Step 9B.4 定版）：全年還是單季印在卡上；`fiscal_label` 在這兩格只收「年份＋期間」——卡面會印它，
+    自由文字（例如夾一個價格）不收。幾格相加的前三大：各格同一個期間，合計才帶它。沒寫期間的舊卡照舊、不印。"""
+    spec = fx.case_spec("CASE.C")
+    spec["orders"]["top_customer_share"]["fiscal_label"] = "2026Q3 單季"
+    view = card("CASE.C", spec=spec)
+    assert view["traps"]["orders"]["top_customer_share"]["fiscal_label"] == "2026Q3 單季"
+    assert "最大客戶占比 12.0%（2026Q3 單季）" in core.render_card(view)
+    for bad in ("第三季，股價 168 元", "最近", "2026 Q3 加上前一季"):
+        spec["orders"]["top_customer_share"]["fiscal_label"] = bad
+        refused(spec, "E-SHAPE", "集中度的期間")
+    assert "fiscal_label" not in card("CASE.C")["traps"]["orders"]["top_customer_share"]
+
+    def part(text: str, who: str, label: str) -> dict:
+        return {**fx.fact(text, 0.01, label=who, doc=DOC, currency=None, period_end=None), "fiscal_label": label}
+
+    spec = fx.case_spec("CASE.C")
+    spec["orders"]["top3_customer_share"] = {"sum": [part("12", "Customer A", "FY2026 全年"), part("9", "Customer B", "FY2026 全年")]}
+    assert card("CASE.C", spec=spec)["traps"]["orders"]["top3_customer_share"]["fiscal_label"] == "FY2026 全年"
+    spec["orders"]["top3_customer_share"]["sum"][1]["fiscal_label"] = "2026Q3 單季"
+    assert "fiscal_label" not in card("CASE.C", spec=spec)["traps"]["orders"]["top3_customer_share"]  # 期間不一樣：合計不帶
+
 def test_traps_show_fact_none_and_absent_as_three_different_things() -> None:
     traps = card("CASE.B")["traps"]
     assert traps["cash"]["unrestricted_cash"] == {"form": "fact", "kind": "money", "value": 105e6, "currency": "USD",

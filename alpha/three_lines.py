@@ -511,6 +511,11 @@ SUMMABLE: tuple[str, ...] = (
 _PRICE_KEY_HINTS: tuple[str, ...] = ("price", "market_cap", "marketcap", "mktcap", "target", "valuation", "per_share", "worth")
 #: `note` 只收一句話、最長這麼多字：自由欄位一收結構（object、清單、數字），價格就能夾在裡面寫進帳。
 NOTE_MAX_CHARS = 600
+#: 集中度那兩格的期間（Phase 9B Step 9B.4 定版，2026-12-08）：全年還是單季要印在卡上——同一家公司單季常比全年集中得多
+#: （AEHR 全年最大客戶 26%、最近一季 47.5%；當時只寫在不印的 note 裡）。`fiscal_label` 在這兩格只收「年份＋期間」這一種寫法：
+#: 卡面印它，自由文字會把價格夾帶進卡面。
+CONCENTRATION_CELLS: tuple[str, ...] = ("orders.top_customer_share", "orders.top3_customer_share")
+PERIOD_LABEL = re.compile(r"^(FY)?\d{4}\s?年?\s?(全年|上半年|下半年|前三季|前九個月|第[一二三四]季|Q[1-4])\s?(單季)?$")
 
 
 def scale_text(scale: float) -> str:
@@ -785,11 +790,17 @@ class _SpecReader:
         self.keys(node, ("text", "scale", "currency", "period_end", "source", "fiscal_label", "note"), path)
         self.note(node, path)
         label = node.get("fiscal_label")
+        concentration = path.split(".sum[")[0] in CONCENTRATION_CELLS
         if label is not None and not (isinstance(label, str) and label.strip()):
             self.error("E-SHAPE", f"{path}.fiscal_label：要是一句話（字串），收到 {type(label).__name__}")
+        elif label is not None and concentration and not PERIOD_LABEL.match(label.strip()):
+            self.error("E-SHAPE", f"{path}.fiscal_label：集中度的期間只收「2025 全年」「FY2026 全年」「2026Q3 單季」「2026 前三季」"
+                                  f"這類寫法（卡面會印它），收到 {label!r}")
         entry = {"path": path, "kind": kind, "form": "fact", "value": None, "text": node.get("text"),
                  "scale": node.get("scale"), "currency": node.get("currency"), "period_end": None,
                  "source": self.source(node.get("source"), path)}
+        if concentration and isinstance(label, str) and PERIOD_LABEL.match(label.strip()):
+            entry["fiscal_label"] = label.strip()
         self.inputs.append(entry)
         scale = _num(node.get("scale"))
         if scale is None or scale not in SCALES:
@@ -864,6 +875,9 @@ class _SpecReader:
             self.error("E-PERIOD", f"{path}.sum：各格的期末日不一樣（{'、'.join(ends)}）——不同期的數不相加")
         elif facts:
             entry["period_end"] = facts[0].get("period_end")
+        labels = {part.get("fiscal_label") for part in facts}
+        if path in CONCENTRATION_CELLS and len(labels) == 1 and None not in labels:  # 各格同一個期間，合計才帶它
+            entry["fiscal_label"] = labels.pop()
         marks = []  # 每一格的（出處檔, 數）與去掉空白、不分大小寫的引文
         for part in facts:
             source = part.get("source") or {}
@@ -1399,7 +1413,7 @@ def compute_card(spec: Any, market: Mapping[str, Any], *, min_margin_years: int 
 
 def _trap(entry: Mapping[str, Any]) -> dict[str, Any]:
     """財報三陷阱的一格：是事實、查過沒有、還是查不到——三種不同形。"""
-    keep = ("form", "kind", "value", "currency", "period_end", "choice", "summary", "reason", "absence_kind")
+    keep = ("form", "kind", "value", "currency", "period_end", "fiscal_label", "choice", "summary", "reason", "absence_kind")
     out = {key: entry[key] for key in keep if entry.get(key) is not None}
     if entry.get("parts"):
         out["summed"] = len(entry["parts"])  # 這個數是幾格相加來的——卡上要看得出來它不是財報上的一個原字
@@ -1531,7 +1545,8 @@ def _trap_text(label: str, trap: Mapping[str, Any], currency: str | None) -> str
     if trap.get("kind") == "money":
         return f"{label} {_money(trap['value'], currency)}{tail}"
     if trap.get("kind") == "fraction":
-        return f"{label} {trap['value']:.1%}{tail}"
+        when = f"（{trap['fiscal_label']}）" if trap.get("fiscal_label") else ""
+        return f"{label} {trap['value']:.1%}{when}{tail}"
     if trap.get("kind") == "count":
         return f"{label} {_fmt_number(trap['value'], UNIT_COUNT)} 股{tail}"
     return f"{label}：{trap.get('choice') or trap.get('summary')}"

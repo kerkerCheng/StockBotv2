@@ -26,6 +26,7 @@ _PAD = 2            # 圖沒有外框，左右只留一點（長條的圓角不�
 _NAME = 13          # 一列的名字
 _VALUE = 14         # 一列的數字（粗體）
 _SMALL = 11         # 刻度字
+_LINE = 16          # 名字折成兩行時，第二行往下的距離（這一列跟著長這麼多）
 _PLOT = WIDTH - 2 * _PAD
 
 #: 可否取消的封閉字彙（`three_lines.CANCELLABILITY`）印成的字
@@ -142,16 +143,35 @@ def _figure(height: float, label: str, body: Sequence[str], caption: str) -> str
     ])
 
 
-def _row_head(name: str, value: str, y: float, *, strong: bool = False, quiet: bool = False) -> list[str]:
-    """一列的字：名字靠左、數字靠右（數字那一欄上下對齊，一眼掃得完）。字級住 class（樣式表蓋得過屬性）。"""
+def _wrap(text: str, width: float, size: int = _NAME) -> list[str]:
+    """放得下就一行；放不下折成兩行（優先斷在「、，／：」與空白之後、「（」之前），第二行再放不下才截斷加「…」。
+
+    情境名要和故事第 6 題用同一組字（Phase 9B Step 9B.4 定版，2026-12-08），所以折行、不縮短。"""
+    if text_width(text, size) <= width:
+        return [text]
+    cut = len(text)
+    while cut > 1 and text_width(text[:cut], size) > width:
+        cut -= 1
+    for i in range(cut, max(1, cut * 2 // 3), -1):  # 只在後三分之一找好斷點，免得第一行太短
+        if text[i - 1] in "、，,／/：: " or text[i] in "（(":
+            cut = i
+            break
+    first, rest = text[:cut].rstrip(), text[cut:].lstrip()
+    return [first, _clip(rest, width, size)] if rest else [first]
+
+
+def _row_head(name: str, value: str, y: float, *, strong: bool = False, quiet: bool = False) -> tuple[list[str], float]:
+    """一列的字：名字靠左、數字靠右（數字那一欄上下對齊，一眼掃得完）。字級住 class（樣式表蓋得過屬性）。
+
+    名字放不下就折成兩行（第二行在數字下面，不和數字同一行）→ 回 (svg 片段, 這一列多佔的高度)。"""
     room = _PLOT - text_width(value, _VALUE) * 1.08 - 10
     name_cls = "tl-n tl-b" if strong else "tl-n"
     value_cls = "tl-n tl-q" if quiet else "tl-v"
-    return [
-        # 字寬是估的：名字留一成的餘裕（粗體再多一點），寧可早一點截、不疊到數字上
-        f'<text x="{_PAD}" y="{_f(y)}" class="{name_cls}">{_esc(_clip(name, room / (1.16 if strong else 1.09)))}</text>',
-        f'<text x="{WIDTH - _PAD}" y="{_f(y)}" text-anchor="end" class="{value_cls}">{_esc(value)}</text>',
-    ]
+    # 字寬是估的：名字留一成的餘裕（粗體再多一點），寧可早一點折、不疊到數字上
+    lines = _wrap(name, room / (1.16 if strong else 1.09))
+    out = [f'<text x="{_PAD}" y="{_f(y + k * _LINE)}" class="{name_cls}">{_esc(line)}</text>' for k, line in enumerate(lines)]
+    out.append(f'<text x="{WIDTH - _PAD}" y="{_f(y)}" text-anchor="end" class="{value_cls}">{_esc(value)}</text>')
+    return out, (len(lines) - 1) * _LINE
 
 
 def _round_right(x: float, y: float, width: float, height: float, cls: str) -> str:
@@ -187,12 +207,14 @@ def lines_figure(view: Mapping[str, Any]) -> str:
 
     body: list[str] = []
     said: list[str] = []
-    for i, (name, cell) in enumerate(rows):
-        y0 = 2 + i * _ROW
-        track_y = y0 + 22
+    y0 = 2.0
+    for name, cell in rows:
         value = "算不出來" if _gone(cell) else _ratio_span(cell["value"])
         said.append(f"{name} {value}")
-        body += _row_head(name, value, y0 + 14, quiet=_gone(cell))
+        head, extra = _row_head(name, value, y0 + 14, quiet=_gone(cell))
+        body += head
+        track_y = y0 + 22 + extra
+        y0 += _ROW + extra
         body.append(f'<rect class="tl-track" x="{_PAD}" y="{_f(track_y)}" width="{_PLOT}" height="{_TRACK_H}" rx="5"></rect>')
         if not _gone(cell):
             low, high = x_of(cell["value"]["low"]), x_of(cell["value"]["high"])
@@ -207,7 +229,7 @@ def lines_figure(view: Mapping[str, Any]) -> str:
         body.append(f'<line class="tl-now" x1="{_f(now)}" y1="{_f(track_y - 4)}" x2="{_f(now)}" '
                     f'y2="{_f(track_y + _TRACK_H + 4)}"></line>')
 
-    base = 2 + len(rows) * _ROW + 10
+    base = y0 + 10
     count = int(round(x_max / step))
     ticks = [(1.0, "現價", True)]
     for k in range(count + 1):
@@ -296,12 +318,14 @@ def ladder_figure(view: Mapping[str, Any]) -> str:
 
     body: list[str] = []
     said: list[str] = []
-    for i, (name, low, high, strong) in enumerate(rows):
-        y0 = 2 + i * _STEP_H
-        bar_y = y0 + 21
+    y0 = 2.0
+    for name, low, high, strong in rows:
         value = _money_span(low, high, scale)
         said.append(f"{name} {value}")
-        body += _row_head(name, value, y0 + 14, strong=strong)
+        head, extra = _row_head(name, value, y0 + 14, strong=strong)
+        body += head
+        bar_y = y0 + 21 + extra
+        y0 += _STEP_H + extra
         solid, soft = ("tl-hi", "tl-hi-soft") if strong else ("tl-bar", "tl-bar-soft")
         x_low, x_high = x_of(low), x_of(high)
         if x_high - x_low >= 2:  # 區間：到下限是實的、下限到上限是淡的
@@ -310,7 +334,7 @@ def ladder_figure(view: Mapping[str, Any]) -> str:
             body.append(_round_right(x_low, bar_y, x_high - x_low, _BAR_H, soft))
         else:
             body.append(_round_right(_PAD, bar_y, max(x_high - _PAD, 2.0), _BAR_H, solid))
-    bottom = 2 + len(rows) * _STEP_H - 6
+    bottom = y0 - 6
     paid_base = basis["paid_base"]
     how = (f"現價要求的營收＝出價 {_money(paid_base['value'], _scale([paid_base['value']]))} ÷ 常態倍數 "
            f"{_times_span(basis['normal_multiple'])} ÷ 淨利率" if not _gone(paid_base) else "現價要求的營收由出價反推")
@@ -500,6 +524,8 @@ def _peak_block(view: Mapping[str, Any]) -> list[str]:
     out += ["</tbody>", "</table>"]
     if nxt.get("net_margin") is None:
         out.append(f'<p class="tl-sub">分析師估明年算不出來：{_esc(nxt.get("reason") or "沒有共識")}</p>')
+    else:  # 口徑標出來（2026-12-08 使用者照推薦）：美股的分析師數多半不含一次性項目，和財報的淨利率不是同一把尺
+        out.append('<p class="tl-sub">分析師估是分析師口徑（由共識 EPS 推回來）；另兩列是財報口徑。</p>')
     if peak.get("absence_kind"):
         out.append(f'<p class="tl-sub">歷史中位數比不出來：{_esc(peak.get("reason"))}</p>')
     if series:
@@ -529,9 +555,15 @@ def _state(cell: Mapping[str, Any]) -> str:
 
 
 def _traps_section(view: Mapping[str, Any]) -> list[str]:
+    rows = _trap_rows(view)
+    return ["<section>", "<h3>財報三陷阱</h3>", *rows["cash"], *rows["ownership"], *rows["orders"], "</section>"]
+
+
+def _trap_rows(view: Mapping[str, Any]) -> dict[str, list[str]]:
+    """財報三陷阱的三列（現金、股權、訂單），各自一段——拆進故事時訂單接買方、現金與股權接夢醒（`card_blocks`）。"""
     traps, basis = view["traps"], view["basis"]
     currency = basis["currency"]
-    out = ["<section>", "<h3>財報三陷阱</h3>"]
+    rows: dict[str, list[str]] = {}
 
     # 現金：自有淨現金一個數＋它是怎麼扣出來的
     cash = traps["cash"]
@@ -564,17 +596,19 @@ def _traps_section(view: Mapping[str, Any]) -> list[str]:
     restricted = cash["restricted_cash"]
     extra.append(f"受限現金 {_money(restricted['value'], scale)}，不算" if _fact(restricted) else f"受限現金：{_state(restricted)}")
     sub.append("；".join(extra))
-    out += _trap_row("現金", main, sub)
+    rows["cash"] = _trap_row("現金", main, sub)
 
     # 股權：稀釋、歸屬、贖回條款
     own_cells = traps["ownership"]
     basic, extra_shares, redeem = own_cells["basic_shares"], own_cells["dilutive_shares"], own_cells["redemption_terms"]
     main, sub = [], []
+    # 「還沒發的」寫在標籤上（2026-12-08 試排 B）：故事講的多半是已經發出去的股數（例如兩年多三成），
+    # 卡上這一格是可轉債、權證、選擇權、RSU 換成股會多出來的——不寫明，兩個數並排會讀成矛盾
     if _fact(basic) and _fact(extra_shares) and basic["value"]:
-        main.append(f"稀釋 <b>+{_esc(_pct(extra_shares['value'] / basic['value']))}</b>")
-        sub.append(f"基本 {_shares(basic['value'])} ＋ 稀釋 {_shares(extra_shares['value'])}")
+        main.append(f"還沒發的股數 <b>+{_esc(_pct(extra_shares['value'] / basic['value']))}</b>")
+        sub.append(f"基本 {_shares(basic['value'])} ＋ 還沒發的 {_shares(extra_shares['value'])}（可轉債、權證、選擇權、RSU）")
     elif _fact(basic):
-        main.append(f"稀釋股數：{_state(extra_shares)}")
+        main.append(f"還沒發的股數：{_state(extra_shares)}")
         sub.append(f"基本 {_shares(basic['value'])}" + (f"；{extra_shares.get('reason')}" if extra_shares.get("form") == "absent" else ""))
     else:
         main.append(f"基本股數：{_state(basic)}")
@@ -592,14 +626,15 @@ def _traps_section(view: Mapping[str, Any]) -> list[str]:
         main.append(f"贖回條款：{_state(redeem)}")
         if redeem.get("form") == "absent":
             sub.append(f"贖回條款查不到：{redeem.get('reason')}")
-    out += _trap_row("股權", main, sub)
+    rows["ownership"] = _trap_row("股權", main, sub)
 
     # 訂單：集中度、在手訂單、可否取消
     orders = traps["orders"]
     main, sub = [], []
     for key, word in (("top_customer_share", "最大客戶"), ("top3_customer_share", "前三大")):
         cell = orders[key]
-        main.append(f"{word} {_esc(_pct(cell['value']))}" if _fact(cell) else f"{word}{_state(cell)}")
+        when = f"（{cell['fiscal_label']}）" if cell.get("fiscal_label") else ""  # 全年還是單季（9B.4 定版；沒寫的舊卡不印）
+        main.append(f"{word} {_esc(_pct(cell['value']))}{_esc(when)}" if _fact(cell) else f"{word}{_state(cell)}")
         if cell.get("form") == "absent":
             sub.append(f"{word}查不到：{cell.get('reason')}")
     backlog = orders["backlog"]
@@ -616,9 +651,8 @@ def _traps_section(view: Mapping[str, Any]) -> list[str]:
         main.append(f"可否取消：{_state(cancel)}")
         if cancel.get("form") == "absent":
             sub.append(f"可否取消查不到：{cancel.get('reason')}")
-    out += _trap_row("訂單", main, sub)
-    out.append("</section>")
-    return out
+    rows["orders"] = _trap_row("訂單", main, sub)
+    return rows
 
 
 def _more(view: Mapping[str, Any], notes: Sequence[str]) -> list[str]:
@@ -675,6 +709,37 @@ def card_fragment(view: Mapping[str, Any]) -> str:
              "<section>", "<h3>兩面旗</h3>", *_clock_block(view["flags"]["supply_clock"]), *_peak_block(view),
              "</section>", *_traps_section(view), *_more(view, notes), "</article>"]
     return "\n".join(parts)
+
+
+#: 卡拆成四塊、各接在故事頁講同一件事的那一節後面（Phase 9B plan 修訂 A5：2026-12-08 使用者讀試排 B「可以先訂一版」；
+#: 9C 用 APP 的真實頁面驗過才定版）。鍵＝故事頁那一節的 id（題號），值＝那一塊的灰框標題；順序＝故事頁 v4 的節序。
+CARD_BLOCK_PLACES: tuple[tuple[str, str], ...] = (
+    ("q6", "三條線賠率卡・照當天的價格現算"),
+    ("q7", "三條線賠率卡・供給時鐘"),
+    ("q8", "三條線賠率卡・財報三陷阱：訂單"),
+    ("q12", "三條線賠率卡・財報三陷阱：現金與股權、週期高峰利潤"),
+)
+
+
+def card_blocks(view: Mapping[str, Any]) -> dict[str, str]:
+    """卡拆成四塊（各自一個 `<article class="tl-card">`，卡的樣式照套）：鍵照 `CARD_BLOCK_PLACES`。
+
+    q6＝卡頭、這張卡自己的缺口、①③ 尺、② 營收階梯、口徑與假設的摺疊（夢多大）；q7＝供給時鐘（對手）；q8＝訂單（買方）；
+    q12＝現金與股權、週期高峰利潤（夢醒）。內容和 `card_fragment` 同一批函式產生、一個字都不另寫；接進 APP、頁首那一行連結、
+    拿掉第 9 題的「已定價嗎」灰框是 9C 的事——9C 照鍵接，不必自己拆 HTML（試排 B 是照結構拆的）。"""
+    notes = core.check_notes(view.get("check_summary"))
+    rows = _trap_rows(view)
+
+    def block(*parts: str) -> str:
+        return "\n".join(['<article class="tl-card">', *parts, "</article>"])
+
+    return {
+        "q6": block(*_head(view), *_gaps(view, notes), *_lines_section(view), *_paid_section(view), *_more(view, notes)),
+        "q7": block("<section>", *_clock_block(view["flags"]["supply_clock"]), "</section>"),
+        "q8": block("<section>", "<h3>財報三陷阱：訂單</h3>", *rows["orders"], "</section>"),
+        "q12": block("<section>", "<h3>財報三陷阱：現金與股權</h3>", *rows["cash"], *rows["ownership"], "</section>",
+                     "<section>", *_peak_block(view), "</section>"),
+    }
 
 
 # ---------------------------------------------------------------- 樣式與單檔網頁

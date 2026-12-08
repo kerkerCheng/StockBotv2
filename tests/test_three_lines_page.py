@@ -45,6 +45,27 @@ def test_fragment_passes_the_story_page_whitelist(name: str) -> None:
 
 
 @pytest.mark.parametrize("name", fx.case_names())
+def test_card_splits_into_four_blocks_keyed_by_the_story_section(name: str) -> None:
+    """修訂 A5（2026-12-08 先訂一版）：卡拆成四塊、各接在夢多大、對手、買方、夢醒後面——鍵照 `CARD_BLOCK_PLACES`，
+    每一塊各自過白名單；四塊合起來就是整張卡的內容（同一批函式產生），只少了「兩面旗」那個總標題。"""
+    view = card(name)
+    blocks = page.card_blocks(view)
+    assert list(blocks) == [key for key, _title in page.CARD_BLOCK_PLACES] == ["q6", "q7", "q8", "q12"]
+    for key, html_text in blocks.items():
+        root, findings = story_page.parse_fragment(html_text)
+        assert not findings and not story_page.whitelist_problems(root), key
+        assert html_text.startswith('<article class="tl-card">') and html_text.endswith("</article>")
+    assert "<header>" in blocks["q6"] and "營收" in blocks["q6"] and 'class="tl-more"' in blocks["q6"]
+    assert "<b>供給時鐘</b>" in blocks["q7"] and "週期高峰利潤" not in blocks["q7"]
+    assert ">訂單<" in blocks["q8"] and ">現金<" not in blocks["q8"]
+    assert ">現金<" in blocks["q12"] and ">股權<" in blocks["q12"] and "<b>週期高峰利潤</b>" in blocks["q12"]
+    whole = page.card_fragment(view)
+    pieces = re.compile(r'<p class="tl-main">.*?</p>|<b>週期高峰利潤</b>|<b>供給時鐘</b>|<figure>.*?</figure>', flags=re.S)
+    assert "<h3>① 撿錯掉到哪、③ 做滿到哪</h3>" in blocks["q6"] and "<h3>② 現價已經結帳多少</h3>" in blocks["q6"]  # 兩條線都在夢多大
+    assert sorted(pieces.findall("".join(blocks.values()))) == sorted(pieces.findall(whole))  # 一塊不少、一塊不重複
+
+
+@pytest.mark.parametrize("name", fx.case_names())
 def test_no_inline_style_no_script_no_outside_link(name: str) -> None:
     view = card(name)
     fragment, whole = page.card_fragment(view), page.card_page(view)
@@ -128,8 +149,32 @@ def test_paid_for_ladder_shows_the_asked_revenue_against_the_references() -> Non
         assert f'{span["low"]:.2f}–{span["high"]:.2f} 倍' in fragment
 
 
+def test_long_scenario_names_wrap_instead_of_being_cut() -> None:
+    """情境名要和故事第 6 題同一組字（Step 9B.4 定版）：放不下折成兩行、不截斷；折了的那一列往下長，長條不壓到第二行字。"""
+    name = "現有產能做滿兩波調價都落地而且第二代布占比過半"
+    spec = fx.case_spec("CASE.C")
+    spec["ceiling"][0]["name"] = name
+    view, short = card("CASE.C", spec=spec), card("CASE.C")
+    for draw in (page.lines_figure, page.ladder_figure):
+        figure = draw(view)
+        assert "…" not in figure.split("</title>")[1]
+        found = texts(figure)
+        ys = re.findall(r'<text x="[\d.\-]+" y="([\d.\-]+)"', figure)
+        starts = [(words, float(y)) for (_x, anchor, words, _size), y in zip(found, ys) if anchor == "start"]
+        pairs = [(a, b) for a, b in zip(starts, starts[1:]) if name in a[0] + b[0]]
+        assert len(pairs) == 1 and pairs[0][1][1] - pairs[0][0][1] == page._LINE, starts  # 第二行緊接在下面
+        second_y = pairs[0][1][1]
+        bars = [float(y) for y in re.findall(r'<rect class="(?:tl-track|tl-hi|tl-bar)[^"]*"[^>]*y="([\d.]+)"', figure)]
+        bars += [float(y) for y in re.findall(r'<path class="(?:tl-hi|tl-bar)[^"]*" d="M[\d.\-]+,([\d.\-]+)', figure)]  # 單點畫成 path
+        assert bars
+        assert all(not (second_y - 12 < y < second_y + 3) for y in bars)  # 長條不壓在第二行字上
+        height = lambda svg: float(re.search(r'viewBox="0 0 [\d.]+ ([\d.]+)"', svg).group(1))
+        assert height(figure) == height(draw(short)) + page._LINE
+
+
 def test_text_stays_inside_the_figure() -> None:
-    long_name = "一個名字很長很長的做滿情境用來確認放不下的時候會截斷而不是疊到數字上"
+    long_name = ("一個名字很長很長的做滿情境用來確認放不下的時候先折成兩行"
+                 "第二行還是放不下才截斷而不是疊到數字上也不會一直往下長成三行四行")
     spec = fx.case_spec("CASE.C")
     spec["ceiling"][0]["name"] = long_name
     view = card("CASE.C", spec=spec)
@@ -162,6 +207,21 @@ def test_absent_and_none_read_differently() -> None:
     assert "贖回條款：沒有" in fragment and "沒有少數股權" in fragment
     assert "沒有：短期投資" in fragment and "受限現金：沒有" in fragment
     assert "部分可取消" in fragment and "mixed" not in fragment
+
+
+def test_unissued_shares_and_concentration_period_say_which_kind() -> None:
+    """2026-12-08 試排 B：卡上的稀釋是「還沒發的」股數（故事講的多半是已經發的，並排會讀成矛盾）；集中度寫明全年還是單季。"""
+    spec = fx.case_spec("CASE.C")
+    spec["orders"]["top_customer_share"]["fiscal_label"] = "2026Q3 單季"
+    fragment = page.card_fragment(card("CASE.C", spec=spec))
+    assert "最大客戶 12%（2026Q3 單季）" in fragment
+    spec = fx.case_spec("CASE.A")  # 夾具的稀釋股數都是「沒有」：補一格還沒發的股數
+    spec["ownership"]["dilutive_shares"] = fx.fact("1,500,000", 1.0, label="Dilutive effect of stock options",
+                                                   doc="library/raw/case_a_10k.md", currency=None, period_end=None)
+    view = card("CASE.A", spec=spec)
+    assert view["traps"]["ownership"]["dilutive_shares"]["form"] == "fact"
+    plain = page.card_fragment(view)
+    assert "還沒發的股數 <b>+" in plain and "還沒發的 " in plain and "稀釋 <b>" not in plain
 
 
 def test_net_debt_card_says_cash_is_not_counted() -> None:
@@ -221,6 +281,7 @@ def test_peak_margin_puts_three_numbers_side_by_side_without_a_light() -> None:
     negative["eps_next"]["value"] = -0.4
     gone = page.card_fragment(card("CASE.C", market=negative))
     assert "分析師估明年算不出來：明年共識 EPS ≤ 0" in gone  # 算不出來說為什麼，不補 0
+    assert "分析師估是分析師口徑" in fragment and "分析師估是分析師口徑" not in gone  # 口徑標出來（2026-12-08 照推薦）；算不出來就不標
     assert fragment.count('class="bar-alt"') == 2 and "最新一年" in fragment  # 圖例一格＋最新那一根
     assert fragment.count('class="bar"') == len(peak["series"]) - 1
 
