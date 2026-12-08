@@ -1,0 +1,375 @@
+---
+date: 2026-12-09
+topic: phase9c-app-declutter
+status: active
+derived_from: docs/ROADMAP.md（Phase 9C，A6 修訂）、docs/reports/2026-12-08-phase9b-closeout.md §5、docs/reports/2026-12-07-phase9a-closeout.md §4、docs/brainstorms/2026-12-07-sns-radar-decompose-loop.md、使用者 2026-12-08／09 作答
+---
+
+# Phase 9C：APP 去蕪存菁大改版（給執行模型的完整 plan）
+
+> **執行者：便宜模型即可，全程走 `skills/development-flow/SKILL.md`（Z1 以上預設 R1）。**
+> **開工前必讀（順序）：** `AGENTS.md` 全文（特別是「APP：LLM changes cognition; APP reads cognition」一節）→ `docs/ROADMAP.md` Phase 9C 列
+> → `docs/reports/2026-12-08-phase9b-closeout.md` §5（9B 交接清單）→ 本 plan → `docs/ARCHITECTURE.md` §6.12（個股頁）與 §6.16（三條線賠率卡）。
+> **每個 Step 交回 `HUMAN SUMMARY` ＋ 八欄；Acceptance status 每個數字註明數的是哪一層，不得出現「幾檔通過某個 filter」型驗收（G10）。**
+>
+> **一句話目標：** 使用者打開 APP 的四種頁（首頁、做深的個股頁、沒做深的個股頁、每日頁），第一個畫面就看到他要的東西——
+> 走勢與現價、這檔在賭什麼、今天變了什麼——其餘重複的系統框拿掉，不是收起來。
+
+---
+
+## 0.1 定案紀錄（使用者 2026-12-08、12-09 作答）
+
+2026-12-08 晚使用者看著首頁截圖說：「順便提一下現在的APP首頁，被故事頁塞滿了／然後點進去最上面，還是有個大橫屏現在的走勢吧，
+看要candle或是啥的都可以，基本的圖要有，不然現在連價格都沒有也太少了」。書架洗版當晚當下修（`9291e9d6`）；走勢圖他定「照推薦放進 9C」
+（先做收盤價線圖，K 線另議）。2026-12-09 八題他答「**都照你推薦**」。
+
+| # | 判斷點 | 定案 |
+|---|---|---|
+| 0 | 個股頁頂端走勢圖 | **進 9C**：每一檔個股頁最上面一張整寬收盤價線圖＋現價與當日漲跌，可切三個月／一年／三年。K 線不做（本機日線只有收盤價，見 §3 第 2 條） |
+| 1 | 做深頁（有故事頁）留哪些系統框 | **A**：留七樣——頂端走勢圖＋現價、狀態與燈一行、同一個賭注還有誰一行、三條線卡四塊、四盞燈、在等什麼（確認與反證的到期）、和系統對不上的。**拿掉**：需求錨（搬首頁）、營收條、示意圖、財報隔天反應、舊的「已定價嗎」尺 |
+| 2 | 沒做深的頁 | **A**：極簡一頁——走勢圖＋現價、短故事（押什麼／翻倍要什麼／認錯看什麼）、快篩九格、狀態與四盞燈各一行、在等什麼。十個收合區塊全拿掉 |
+| 3 | 首頁的候選清單 | **A**：一檔一行（名字｜距 52 週高點｜明年共識本益比｜現價要求的淨利率），點開看其餘快篩格與一句賭注；照代號排，**不提供排序** |
+| 4 | 三條線卡過期要不要進待做清單 | **A**：進，只加一格，只算已持有與可開的 |
+| 5 | 9B 結案審查者留下的兩個假設檔提案 | **A**：只做第一個——低谷／做滿的營收假設若在最新一年營收的 0.1–20 倍以外，要寫一句說明才收。第二個（掃卡面文字裡的價格字眼）不做 |
+| 6 | 沒有敘事的大買家（NVDA、微軟等）個股頁 | **A**：不再產頁，由首頁健康度條代表；已持有、有敘事或有故事頁的照樣有頁 |
+| 7 | 使用者讀真實頁面的時間點 | **A**：兩次——個股頁（做深＋沒做深）做完讀一次，首頁＋每日頁做完讀一次；**兩次都讀過才拆舊程式** |
+| 8 | 執行期間命中的 R2 | **開**（常規 opt-in，同 9A、9B） |
+
+**沒有拿去問、照既有規則直接定的（同一則訊息列給使用者看過）：**
+① 走勢圖讀本機日線，每日物化不再逐檔連外抓價；② 健康度條用現有四條需求錨序列，只印數、不亮燈；③ 每日頁的可開只印檔數與今天的變動，
+新增「今天的事碰到圖上哪一層」；④「未開層線索」靠停放時多寫一個登記過的欄位，不靠比對文字；⑤ 前端沒在用的 API 路由退役（實查是 5 條，見 §0.4）。
+
+## 0.2 這次改版是什麼、不是什麼
+
+**現況（2026-12-08 手機寬 390px 實量；歷史數字，執行者在 Step 9C.1 開頭重量一次當基準）**
+
+| 頁 | 長度 | 問題 |
+|---|---|---|
+| 首頁 | 6,484px（約 7.7 個畫面） | 可開 31 檔的卡片占約 3,065px、缺 X 9 檔約 955px、故事頁書架 1,025px |
+| 做深的個股頁（COHR） | 22,485px（約 26.6 個畫面，16,858 字） | 第一張股價圖在約 10,897px 才出現；多數節後面各跟一個系統灰框（ROADMAP 原列記 10 個） |
+| 沒做深的個股頁（AXTI） | 7,053px（約 8.4 個畫面） | 十個收合區塊 |
+| 每日頁 | 4,971px（約 5.9 個畫面） | 短版 107 行裡第 30–62 行是 31 檔可開逐檔列 |
+
+**是什麼：** 版面與資料擺放的整理——同一件事只在一個地方出現；每天都一樣的住首頁與個股頁，今天變了的住每日頁。
+
+**不是什麼：**
+- **不是新的判讀。** 不新增任何分數、排序、燈號、首選；快篩與三條線卡的算法是 9B 定的，這裡只接進畫面。
+- **走勢圖是脈絡，不是訊號**（AGENTS「量測、訊號、脈絡三分」）：只畫收盤價線與區間高低，不畫均線、RSI、買賣區，不標「便宜／貴」。
+- **健康度條不是健康分數：** 只印四條序列各自的最新一季、年增、可知日與缺哪一家；不亮燈、不合成一個數、不給動作。
+- **不做 9D 的事：** 缺層線索自動鑄號、主張對帳本、死碼大掃除（`legacy_axes` 等）、三個 skill 瘦身都留給 9D。
+
+**新詞（Step 9C.4 落地時照這一段寫進 `CONCEPTS.md`）——大買家健康度條：** 首頁最上面一條，印現行題材的需求錨序列
+（`config/demand_anchor_series.json`：雲端四大現金資本支出合計、NVIDIA 營收、Oracle 資本支出、CoreWeave 資本支出）各自最新一季的值、年增、
+可知日與缺哪一家。它回答「需求那一頭還在不在長」，全 APP 只有這一份（個股頁不再各帶一份）。只印不判。
+
+## 0.4 ROADMAP 修訂 A6（五欄；使用者 2026-12-08／09 作答，本 plan 入庫的同一個 commit 改 ROADMAP 9C 列）
+
+| 欄 | 內容 |
+|---|---|
+| **原 roadmap** | 9C 列四項：①首頁健康度條＋升級書架＋全候選快篩表；②個股頁＝故事頁、卡拆四塊、移除 10 個重複系統灰框、`bet_share`、`event_reaction`、`rulerChart`、`page_fill`、「7 條無用獨立 API 路由」與過期文案；③沒做深頁改極簡快篩＋淺寫頁首；④每日頁移除「45 檔可開平列」、承接「今日大事碰到哪一層」與「未開層線索」。驗收：request path 四種證明、手機 390px 自檢全 0、體積下降、每日頁新區塊唯讀、R2 GO |
+| **新觀察** | ①使用者 12-08 看首頁與個股頁：「點進去最上面，還是有個大橫屏現在的走勢吧…不然現在連價格都沒有也太少了」——COHR 頁第一張股價圖在第 13 個畫面。②12-08 實量四種頁的長度（§0.2）。③前端實際呼叫的 API 只有 9 條（`grep -o '\${API}/[a-z-]*' webapp/static/app.js`），沒被前端呼叫的是 **5 條**（`structure-table`、`graph-walk`、`positions`、`structure-readings`、`candidates`），不是 7 條。④每日頁那一長串可開逐檔列，來自 Discord 短版 ③ 的「可開待你選」（`crons/daily_brief.py::open_choice_block`）——APP 與 Discord 是同一份字，12-08 是 31 檔。⑤`sqlite3` 在 request path 禁用清單（`tests/test_webapp_request_path.py::FORBIDDEN_RUNTIME_MODULES`），走勢圖的資料只能在物化時放進 artifact；本機日線表 `price_history` 只有收盤價，沒有開高低。⑥停放的線索沒有「缺哪一層」的結構化欄位（12-08：停放 2,553 筆，文字提到缺層或待 decompose 的 91 筆）。⑦9B 結案時三條線卡「可能過期」只印在卡頭；結案審查者留下兩個假設檔提案（9B closeout §4 第 5、9 條） |
+| **proposed change** | 9C 列改寫成 §0.1 的定案：加一項「每一檔個股頁頂端整寬走勢圖＋現價」；做深頁留七樣、其餘拿掉；沒做深頁極簡；首頁候選一檔一行、不提供排序；健康度條只印數；每日頁可開只印檔數與今天的變動（APP 首頁先印得出「還沒選」才准拿掉）；卡過期進待做清單一格；假設檔加營收倍率把關；沒有敘事的大買家不產頁；物化改讀本機日線；「7 條」更正為 5 條。驗收加兩條：每日物化秒數（目標 180 秒內，只印）、使用者讀過兩次 |
+| **why** | 不改的話：使用者 12-08 點名要的走勢圖與現價沒有落點；執行者會照「7 條」去找不存在的兩條路由；每日頁拿掉可開清單時，Discord 那一則跟著變、而 APP 還沒有地方讀得到「哪幾檔還沒選」（AGENTS：APP 先讀得到，Daily 才能不印） |
+| **impact** | 9C 多一個價格資料底座（順便完成 9A 交接的「物化不逐檔連外」）；會動到排程會跑的東西（每日物化的輸入、Discord 短版 ③、待做清單多一格、停放多一個登記欄位），各 Step 在同一個 change 做 sandbox impact review；不動 `AGENTS.md` 任何判準句；9D 的範圍不變 |
+
+## 0.5 核准狀態、續工方式、進度表
+
+- **本 plan 已核准**（§0.1）。Z2 的 Step 不再停等核准；`AGENTS.md`「常規推進授權」照用——Verdict `GO` 且無待使用者決定事項就接下一個 Step。
+- **會停下來的地方只有三個：** ①Step 9C.3 結尾（使用者讀個股頁：做深一頁、沒做深一頁）；②Step 9C.5 結尾（使用者讀首頁與每日頁）；③六條停止條件。
+  交給使用者讀之前，執行者先自己用手機寬看過整頁（§3 第 6 條的做法）、修到自己從頭讀得順；判斷不了版面好壞就停下交回，不硬交。
+- **執行期間六條 trigger 命中的 R2：常規 opt-in（開）。** 已知命中：**9C.2**（財務數字的單位與日期——每日用當天價重算卡與快篩、價格來源換成本機日線；
+  假設檔寫入契約多一條規則；一併審 9C.1 的同一類處理）與 **9C.7**（結案）。開 R2 前先跑 `python -m crons.llm_quota` 印週額度（不擋，只印）；
+  R2 進行中不寫主樹；條件修正後的覆核開新的窄範圍審查者，只審修正的那個 commit。
+- **每個 Step 一個 commit，訊息第一行寫 Step 編號；GO 就 push**（push 前 `git ls-files library/private` 必為空）。進度表由執行者在該 Step 的 commit 把 `○` 改 `✅`。
+- **同一 working tree 只讓一個 writer：** 開工 `& '.venv\Scripts\python.exe' scripts\writer_guard.py check --minutes <N>` → `acquire --minutes <N> --purpose "Phase 9C Step <編號>"`，
+  收工（含中斷交棒）必跑 `release`。台北 **05:15–07:05** 是 daily 避讓窗；daily 收工後排程 drain 會自己起來、持鎖可到數小時
+  （2026-12-09 實例：06:15 取鎖、到期 11:30）——`check` 不過就等，不搶鎖、不在主樹寫。
+- **改了 `webapp/` 或重新物化之後：** 重啟 8790 的 serve（`Start-Process` 隱藏視窗、`-X utf8`），驗 `/api/v1/health` 的 `code.stale=false`。不碰 8791。
+- **本 Phase 會動排程會跑的東西**（每日物化的輸入、短版 ③、待做清單、停放欄位）：每一處都在同一個 change 寫 sandbox impact review
+  （`docs/OPERATIONS.md` 既有的五步寫法），不新增任何 broad permission。
+
+**續工指令：** `/phase-run docs/plans/2026-12-09-001-feat-phase9c-app-declutter-plan.md`
+（不能用 skill 時：「讀這份 plan，依 §0.5 進度表與 `git log --oneline -20` 從第一個未 ✅ 的 Step 接續，走 `skills/development-flow/SKILL.md`，每步 commit＋push 並更新進度表，收工放鎖。」）
+
+| Step | 內容 | 狀態 | 執行者 | Zoom／Review | commit |
+|---|---|---|---|---|---|
+| **9C.0** | 文件對齊：本 plan 入庫、ROADMAP A6、`plans/README.md` | ✅ 2026-12-09 | 寫 plan 的 session | Z2／R1 | 本 plan 入庫的那個 commit |
+| **9C.1** | 價格底座：物化改讀本機日線、頂端走勢圖的資料、沒有敘事的大買家不產頁、量基準 | ○ | 便宜模型 | Z2／R1（單位與日期併入 9C.2 的 R2） | |
+| **9C.2** | 三條線卡與快篩進每日物化；假設檔營收倍率把關；卡過期進待做清單一格 | ○ | 便宜模型 | Z2／**R2** | |
+| **9C.3** | 個股頁改版（做深留七樣、沒做深極簡、頂端走勢圖）→ **使用者讀①** | ○ | 便宜模型＋使用者讀 | Z2／R1＋人讀 | |
+| **9C.4** | 首頁改版：健康度條、候選一檔一行、書架短標、「還沒選」 | ○ | 便宜模型 | Z2／R1 | |
+| **9C.5** | 每日頁改版：短版 ③ 改寫、碰到哪一層、未開層線索 → **使用者讀②** | ○ | 便宜模型＋使用者讀 | Z2／R1＋人讀 | |
+| **9C.6** | 拆舊（兩次都讀過之後）：artifact 的鍵、前端死函式、5 條路由、過期文案；量體積與秒數 | ○ | 便宜模型 | Z2／R1 | |
+| **9C.7** | 結案：全套 pytest、`audit invariants`、retired grep 0／0／0、手機自檢、結案 R2、closeout、ARCHITECTURE／OPERATIONS | ○ | 便宜模型 | **R2** | |
+
+---
+
+## 0. 不可越線（違反即 NO_GO）
+
+1. **四個人工 gate 零放寬；APP 沒有任何寫入端點。** request path 不跑 LLM、不連外、不讀任何帳本與資料庫、不因 cache miss 重建；
+   `tests/test_webapp_request_path.py` 的四種證明全程綠；`FORBIDDEN_RUNTIME_MODULES`（含三條線三個模組與 `sqlite3`）不得縮。
+2. **不長回排序、分數、首選。** 首頁每一組的列序固定用代號，沒有可點的排序欄、沒有總分或名次欄；健康度條不亮燈、不合成分數；
+   走勢圖不畫任何技術指標。快篩表照 9B 的 `cell_order`，不加判定欄、不加旗。
+3. **價格是脈絡：** 不進 artifact 的新鮮度身分（`freshness_identity`）、不進候選狀態、不觸發任何等待、不參與任何比較。
+4. **帳不存價格與算好的線**（9B 的規矩）：卡與快篩每天用當天價重算後放進 artifact；artifact 是可重建的 projection，刪掉重跑就會回來。
+5. **先讀得到，才能不印**（AGENTS「APP 先讀得到，Daily 才能不印」）：短版 ③ 的可開逐檔列，要等 APP 首頁印得出每一檔「這一版還沒選」之後才准改成只印檔數——
+   同一個 commit 或更後，不得更早。
+6. **拆舊在兩次使用者讀過之後**（§0.1 第 7 題）：9C.3–9C.5 只換畫面、只加新資料；artifact 的舊鍵、API 路由、產生端程式到 9C.6 才刪。
+   每刪一個鍵或一條路由之前，先 grep 讀它的人（`webapp/`、`crons/`、`engine_b/`、`alpha/`、`briefing/`、`scripts/`、`skills/`、`tests/`）；還有 APP 以外的讀者就不刪、寫進 closeout。
+7. **缺席不補 0、三件事不同形（L12 一個表示不承載兩種語意、INV-3 不靜默丟）：**「沒有產頁」（大買家）、「讀不到」（artifact 壞了）、「沒有」（真的沒有這個數）各有各的字；
+   沒有卡印「還沒有三條線卡」，不印空框。
+8. **未開層線索只列、不鑄號、不替使用者挑題。** `decompose` 選哪個系統由使用者決定（AGENTS：永不列入常規授權）；9D 才做自動提案的閉環。
+9. **不改故事頁的字與帳。** 故事片段照舊由研究 session 寫；這次只改片段周圍的系統框與它們放在哪一節。
+10. **不靠名字過守門：** `scripts/retired_mechanism_grep.py` 全程 `0／0／0`，不新增 keep-list、不改 regex。禁詞見 9B plan §3 第 1 條（新程式、測試、skill、config 都算）。
+11. **排程可執行面的改動同一個 change 做 sandbox impact review**；不得用更寬的權限蓋過整合缺口。無人值守的 drain 仍不得寫卡。
+12. **新 config 進 `.gitignore` 白名單**（`tests/test_config_tracking.py`）；`git ls-files library/private` 恆為空；測試一律用 `tmp_path`；
+    對外請求不帶使用者信箱、姓名、專案名；公開 repo 不寫自然人姓名。
+
+---
+
+## 1. Step 規格
+
+### Step 9C.1｜價格底座：本機日線、頂端走勢圖的資料、大買家不產頁
+
+**改哪裡**
+1. **先量基準（只讀）：** 四種頁在 390px 的長度（首頁、COHR、AXTI、每日頁；量法見 §3 第 6 條）、`library/private/app/analyst_view/*.json` 的檔數與總位元組、
+   artifact 各頂層鍵的體積、最近一次真排程 `13_materialize` 的秒數（daily 執行紀錄）。寫進本 Step 的實作紀錄，9C.6 用同一個量法再量一次。
+2. `alpha/providers/close_series.py`：加一個讀本機日線的函式（讀 Engine C 的 `price_history`：`ticker, bar_date, close_raw, close_adjusted, quote_unit, settlement_currency`；
+   欄位定義在 `engine_c/schema.sql`），回傳形狀與 `fetch_close_series` 相容，並另帶每一檔「最後一根的日期」。唯讀、零網路。
+3. `webapp/materialize.py::_close_series`：**先讀本機**；本機一列都沒有的檔才退回原本的連外抓取（`fetch_close_series`），並逐檔記下來源。
+   物化結果印一行「價格來源：本機 N 檔／連外 M 檔／都沒有 K 檔（列名）」（INV-3）。
+4. artifact 多一格頂端走勢圖的資料（鍵名執行者定，下稱「頂端價格格」）：最多三年的日收盤、用兩條等長陣列存（日期、收盤）以省體積；
+   物化時算好三個區間（三個月／一年／三年）各自的起日、區間高點與低點（值與日期）、以及**現價**（最後一根的 `close_raw`、日期、報價單位）
+   與**當日漲跌**（最後兩根 `close_adjusted` 的比）。前端只切陣列畫線、照印算好的數，不另算。資料不足一個區間就宣告那個區間缺席（不畫半條當整條）。
+5. **沒有敘事的大買家不產頁（第 6 題）：** `python -m webapp materialize` 的 `--tracked`／`--active-pages` 目標集合，排除 `config/alpha_screen.json` 的
+   `excluded_mega_anchors` 裡「沒有現行敘事、沒有持有、沒有故事頁」的檔；`--prune-inactive` 照舊列出被清掉的快取。被排除的名單寫進 `.meta.json`
+   （`write_vocabularies`），讓 API 與前端分得出「沒有產頁」與「讀不到」。
+6. 測試：`tests/test_webapp_materialize.py`（本機優先、退回連外、來源計數、頂端價格格的形狀與缺席）、`tests/test_webapp_universe.py`（大買家排除與三種例外）、
+   request path 測試照綠。價格相關一律注入假序列，不連網。
+
+**怎麼驗**
+- 上面三個測試檔＋`tests/test_webapp_request_path.py`＋`tests/test_layer_separation.py` 全綠。
+- 真資料：`python -m webapp materialize COHR AXTI 3167.TW IQE.L`（四種形狀：美股、沒做深、台股、報價單位是便士）→ 逐檔核對頂端價格格的現價、日期、單位。
+- 背景跑一次每日那條物化命令（`crons/daily_task.py` 的 `13_materialize` 參數），記秒數與價格來源計數；**跑的時候不跑全套 pytest**。
+
+**L11-6 第④問（修法若錯，最先壞哪一筆）：** ①`price_history` 每檔最後一根的日期不一（12-08 實查：118 檔到 12-07、114 檔到 12-04、1 檔到 11-04）——
+先查清楚那 114 檔為什麼停在 12-04（市場別、還是增量沒跑到），圖上一律印最後一根的日期，落後的檔看得出來；②IQE.L（報價便士）——現價的單位照 registry，
+不得印成英鎊；③台股減資與面額變更，資料源的還原收盤不還原（已知，`docs/reports/phase7/replay-h17-results.md` 的覆核）——三年線可能有斷崖，圖下註記「還原口徑照資料源」，不自己修。
+
+### Step 9C.2｜三條線卡與快篩進每日物化；假設檔營收倍率把關；卡過期一格（⚠ R2）
+
+**改哪裡**
+1. **卡進 artifact：** 物化每一檔時呼叫 `alpha.providers.three_lines.card_view(ticker, today=…)`；`status=ok` 的再交 `alpha.three_lines_page.card_blocks(view)`
+   拆成四塊（`q6`／`q7`／`q8`／`q12`，接哪一節照 `CARD_BLOCK_PLACES`），連同卡頭的幾個欄位（第幾版、寫於哪天、現價日期、是否可能過期）放進 artifact；
+   `no_card`＝印「還沒有三條線卡」，`unreadable`＝具名缺席。四塊是 Python 產的 HTML 片段。
+2. **快篩進 artifact：** 每一檔一列 `alpha.providers.three_lines.screen_table([...], today=…)` 的結果（九格，每格有值或 `absence_kind`；`cell_order` 照抄）。
+   首頁用其中三格（距 52 週高點、明年共識本益比、現價要求的淨利率）放進 `overview`，其餘六格點開才印。整批算一次，不逐檔各開連線。
+3. **片段怎麼上畫面（9C.3 會用到，這裡先把資料備好）：** 前端不用 `innerHTML`——卡的片段和故事片段走同一條「照白名單重建節點」的路
+   （`webapp/static/app.js::storyFragment`；白名單唯一的家是 `alpha.narrative.story_page`，L16）。卡用到而白名單沒有的標籤、屬性、class，
+   在那一個家補，並補測試；`CARD_CSS` 搬進 APP 的樣式檔。物化時先用同一份白名單檢查一次卡的片段（與故事片段同樣的三道檢查中的第二道）。
+4. **假設檔營收倍率把關（第 5 題）：** `python -m alpha three-lines check`／`add` 多一條規則——低谷情境與每個做滿情境的營收假設，除以同一份假設檔裡
+   已過兩道核對的最新一個完整年度營收，落在 0.1–20 倍以外，就要寫一句說明才收（和既有「寫了說明才收」的那一類同一種處理：說明會印在卡上）。
+   門檻放 `config/three_lines.json`。假設檔沒有可比的年度營收 → `check` 印「這條核對做不了」，不當通過也不擋。
+5. **卡過期進待做清單（第 4 題）：** `engine_b/todo_ledger.py` 的 `LEDGER` 加一格「三條線卡該改版」（單位：張）：母體＝已持有與可開、有卡、
+   而且 `card_view` 的過期判定為真（看財報期，9B 的判法，不另寫一份）。`COVERAGE` 登記、涵蓋測試、`skills/research-drain` 的 ⑤ 對照一併補。
+   歸零的做法寫明「互動 session 改版（`three-lines add`）」——無人值守的 drain 清不掉這一格，照「做深本週還沒開」那一格的前例。
+6. **sandbox impact review**（`docs/OPERATIONS.md`）：`13_materialize` 的命令不變，但多讀卡帳本、多讀 Engine C（快篩）；心跳多數一格。照五步寫。
+7. 測試：`tests/test_webapp_materialize.py`（三種卡狀態、快篩九格、片段過白名單）、`tests/test_three_lines_card.py`（倍率規則：界內、界外沒說明、界外有說明、沒有可比年度）、
+   `tests/test_todo_ledger.py`（新的一格與涵蓋登記）、`tests/test_webapp_request_path.py`。
+
+**怎麼驗**
+- 上列測試全綠；倍率規則與「卡過期」各做一次變異（把規則改壞、測試要紅；只認輸出裡的「 failed」）。
+- **帳上現有的假設檔全部重跑 `check`，exit 0**（L11-6：規則若訂錯，最先壞的就是現有的六張卡；9B 結案時六張的營收假設是最新一年的 0.51–14 倍）。
+- 真資料：有卡的檔（`python -m alpha three-lines list`）逐檔物化，核對 artifact 裡卡的現價日期與頂端價格格的日期——**不同天時各印各的日期，不對齊、不改 9B 的口徑**。
+- 「三條線卡該改版」落地當天的數字寫進 STEP_RESULT（數的是待做清單這個常駐計數器），並答三個免結果測試：會不會恆亮（新一季財報進 Engine C 才亮）、
+  會不會滅（改版後滅）、講得出因果（財報期比卡新）。
+
+**R2 的範圍（審查者唯讀）：** 9C.1＋9C.2 的 diff；重點是單位與日期（現價來源、報價單位、兩個收盤欄各用在哪、卡與頂端價格的日期）、
+倍率規則擋不擋得到錯一級的 `scale`（9B closeout §4 第 9 條的探針：COHR 做滿情境 `scale` 1e8→1e9）、request path 碰不碰得到新資料的產生端、
+物化失敗時是不是具名缺席而不是空框。
+
+### Step 9C.3｜個股頁改版 → 使用者讀①
+
+**改哪裡**（`webapp/static/app.js` 與樣式；資料都是 9C.1、9C.2 備好的，這一步不改物化）
+1. **頂端（每一檔都有）：** 頁首名字與「做什麼」那一行之後，先放整寬走勢圖（沿用既有 `lineChart`，有十字線讀每一天的值）＋現價、收盤日、當日漲跌；
+   三個區間用按鈕切換，預設一年。原本頁首小字的「現在股價」（`headerLine`）併進這一塊——**一頁只有一個現價**。
+   緊接一行狀態：候選狀態（`candidateLine`）＋會死嗎一行（`lampLine`）。不放表格、不放問題清單。
+2. **做深頁（有故事片段）：`SYSTEM_PLACES`／`systemPieces` 只留這幾項**——
+   同一個賭注還有誰（`shared`→第 3 題）；三條線卡四塊（接夢多大、對手、買方、夢醒四節，即 `q6`／`q7`／`q8`／`q12`）；在等什麼的確認條件（`confirm`→第 11 題）
+   與反證（`disproof`→第 12 題）；四盞燈（`dies`→第 12 題）；和系統對不上的（`gaps`→`#system-gap`）。頁首加一行連結跳到卡的第一塊，不放數字。
+   **不再畫的：** `demand`（需求錨與吃到多少）、`revenue`（營收條、分部與押的那一塊）、`diagram`（示意圖）、`events`（財報隔天反應）、
+   `priced`（「已定價嗎」的參考尺與倍數）、`reading`（押的那一層讀成什麼）、原本放在「回頭看」那一節的 `verdict`（搬到頂端那一行）。
+   這一步只是不畫，函式與資料先留著（§0 第 6 條）。
+3. **沒做深的頁：** 頂端那一塊 → 淺寫頁首（有寫才印，`heroBlock` 照舊）→ 短故事三句（押什麼／翻倍要什麼／認錯看什麼，`betLines`）→ 快篩九格
+   （每格值＋口徑一句，缺席印缺席的中文）→ 四盞燈一行 → 在等什麼（確認與反證各自的到期）。原本逐格的灰框與十個收合區塊不再畫。
+   還沒寫敘事的檔照舊印那一句規則（`shortStory` 現有的分支）。
+4. 「做深這一檔」「問 Claude」兩顆按鈕照舊（提示只用頁上印出來的字）。
+5. 測試：`tests/test_webapp_static_js.py` 與個股頁相關測試（`tests/test_stock_page_*.py`、`tests/test_webapp_ask_claude.py`）照新版面改；
+   加一條靜態檢查——個股頁不再呼叫第 2 點列的那幾個元件。
+
+**怎麼驗**
+- 測試全綠；改 `app.js` 之後用 headless Edge 對一頁 dump-dom，確認不是整頁空白（2026-10-08 函式撞名、測試全綠、整頁壞）。
+- 手機 390px 自檢：全部有故事頁的檔（`python -m alpha story-page list` 或書架上的每一檔）＋三檔沒做深的，網址加 `?selfcheck=1&w=390`，
+  再加 `&open=1` 量一次；`#selfcheck` 的 `page_overflow_px`、`text_overlaps`、`side_scroll` 三個都是 0。
+- 重量 COHR 與 AXTI 兩頁的長度，與基準並列（只印，不設門檻）。
+- **使用者讀①**：重啟 APP 後請他讀一頁做深的（COHR）與一頁沒做深的（AXTI）。HUMAN SUMMARY 明列三件請他特別看的事：
+  ①頂端走勢圖與現價夠不夠；②三條線卡拆在四節的位置（9B 修訂 A5 說好「用 APP 真實頁面驗過才定版」）；③`reading` 那一句拿掉後第 7 題讀起來缺不缺。
+  他的回饋照 `skills/stock-story` 的規矩分清「每一檔都適用的規則」與「這一檔的經驗」；位置定版後回寫 `skills/stock-story` 頁面 v4 第 10 條（並同步 `.agents/skills/`）。
+
+**L11-6 第④問：** 舊片段（還沒照頁面 v4 重寫的故事頁）可能沒有某一節的錨點——卡的某一塊找不到它要接的那一節時，照既有規則放進「回頭看」那一節或片段最後，
+**不丟**（`placeInStory` 的 fallback）。落地前拿一頁最舊的故事頁（書架最後一列）實際看一次。
+
+### Step 9C.4｜首頁改版：健康度條、候選一檔一行、書架短標、「還沒選」
+
+**改哪裡**
+1. **健康度條的資料：** 新的 state kind（需求錨序列一份；`webapp/contracts.py` 的 `STATE_SCHEMA_VERSIONS` 登記、`python -m webapp materialize` 加同名旗標、
+   `13_materialize` 的參數加上它並補 sandbox impact review）。內容照抄 `alpha.providers.demand_anchor.anchor_context` 的四條序列：最新一季的值、年增、可知日、缺哪一家；
+   帶 `this_is_not`。`/api/v1/stocks` 的回應多一格照抄這份 state（讀法比照現有的 `_benchmarks`）；讀不到就說讀不到。
+2. **首頁順序：** 健康度條 → 大盤同期（現有）→ 故事頁書架 → 對帳日曆 → 各組候選 → 各組檔數與常駐計數器（照舊）。
+3. **候選一檔一行（第 3 題）：** 攤開的組每檔一行——名字、代號、狀態短標（缺 X 印缺什麼）、三格快篩；缺席的格印短的缺席字，不留白。
+   點一下展開：其餘六格、一句做什麼、一句賭注、30 日折線、這個狀態幾天與哪天重看。**組內照代號排；表頭不可點、沒有排序控制。**
+   「依層」的檢視改用同一種列。收合的組照舊收合。
+4. **「這一版還沒選」短標：** 可開組的每一列，若這一版敘事還沒在「看了沒買」的帳上選過，印一個短標。資料在物化時從候選板取
+   （和心跳「可開待你選」同一個判法，`crons/heartbeat.py` 那一段的 owner 不另寫一份——抽成共用函式或由候選板 artifact 帶出來）。這是 9C.5 第 1 點的前置。
+5. **書架短標：** 每一列多一個「三條線卡：第 N 版／可能過期／還沒有」。
+6. `CONCEPTS.md` 加「大買家健康度條」（§0.2 那一段）。
+7. 測試：`tests/test_webapp_api.py`、`tests/test_webapp_home_cards.py`、`tests/test_webapp_story_shelf.py`、`tests/test_webapp_static_js.py`
+   （含一條：首頁程式裡沒有任何依數值排序候選的程式碼）、`tests/test_webapp_request_path.py`（新 state kind 也要被四種證明走到）。
+
+**怎麼驗**
+- 測試全綠；`python -m webapp status` 列得出新的 kind，而且首頁真的印出它（AGENTS 的機械判準）。
+- 手機自檢：首頁（依狀態、依層各一次，含 `&open=1`）三個數都是 0；重量首頁長度與基準並列。
+- 真資料核對一檔：首頁那一行的三格，等於 `python -m alpha three-lines screen` 同一檔同一天的三格。
+
+**L11-6 第④問：** 契約升版後舊的 serve 對新 artifact 回 503——全量重物化＋重啟 serve，確認 `code.stale=false` 才量。
+
+### Step 9C.5｜每日頁改版 → 使用者讀②
+
+**改哪裡**
+1. **短版 ③ 的可開（`crons/daily_brief.py::open_choice_block`；Discord 與 APP 每日頁是同一份字）：** 改成一行檔數＋較昨天的變動
+   （今天新進「待你選」的逐檔一行照舊格式；離開的列名字）＋一句「完整名單在 APP 首頁可開組」。拿不到昨天的名單時照舊逐檔列，並說明原因（退回舊行為，不靜默少印）。
+   **前置：9C.4 第 4 點已上線**（§0 第 5 條）。完整心跳（落檔那一份）不動。
+2. **「今天的事碰到圖上哪一層」（APP 每日頁新區塊，不進 Discord）：** `webapp.materialize.materialize_daily` 對當天那一批（和每日摘要同一批，不另定義「今天」）
+   逐則跑 `engine_b.impact.impact()`（確定性、零 LLM），照圖上的節點分組：層的名字（連到圖頁那一層）、碰到它的每一則一句（事實首句＋lead 編號）。
+   另印四個計數：沒有具名任何實體、只碰到樞紐、一層都沒碰到、原文是中日韓字而節點名對不到（`absence_kind` 與 `language_gap`，照 `impact()` 的字彙）。
+3. **「浮出來、圖上還沒有的層」（同上，APP 每日頁）：** `config/lead_ref_keys.json` 登記兩個新欄位——缺的那一層的白話名字、它掛在哪個既有節點或需求錨底下（不知道就不填）。
+   `skills/research-drain` 與 `skills/lead-intake` 的停放段各加一句：因為「圖上沒有這一層」而停放時填這兩個欄位（走既有的 `annotate`／停放命令，不新增入口）；改 skill 後跑同步。
+   每日頁把帶這個欄位、仍在停放的線索照層名分組：幾則、最新日期、幾個不同來源、一兩則標題；區塊尾寫「要不要拆由你點名；系統不鑄號」。
+4. **回填（一次性）：** 2026-11-01 之後停放、停放理由提到缺層的那一批（12-08 文字命中 91 筆；brainstorm 記 55 筆）——逐筆讀停放理由原文，
+   真的是在說「圖上沒有這一層」的才標，其餘不標並記原因。STEP_RESULT 報：讀了幾筆、標了幾筆、沒標的理由分布、標出來的層名清單。標籤可重建，不是 authority。
+5. **每日頁的排法：** 短版照抄在上（它現在短了），兩個新區塊接在下面；讀不到各自說讀不到。`webapp/daily.py` 的契約升版。
+6. **sandbox impact review**：短版 ③ 的輸出改了（Discord 那一則會變短）、`18b_materialize_daily` 多跑 `impact()`（時限 2 分鐘，實測秒數寫進 STEP_RESULT）、
+   無人值守的 drain 停放時會多寫一個登記過的欄位（同一個命令、沒有新的可執行面）。
+7. 測試：`tests/test_open_two_gates.py`（「可開待你選」那一塊現有的測試在這裡——補 ③ 的三種情況：有變動、沒變動、昨天讀不到）、
+   `tests/test_webapp_api.py`／`tests/test_daily_task.py`（每日頁兩個新區塊、缺席）、`tests/test_lead_ref_registry.py`（兩個新欄位）、
+   `tests/test_skill_decision_contract.py`、`tests/test_routine_prompts.py`、`tests/test_codex_daily_permissions.py`。
+
+**怎麼驗**
+- 測試全綠；手機自檢每日頁三個數都是 0。
+- **自己先試跑**：用當天真資料把心跳的短版寫到暫存檔（不發 Discord），與前一天那一則並排看 ③ 的差別；物化每日頁後看兩個新區塊。
+- 兩個新區塊各答三個免結果測試：沒有事碰到任何層的那天，區塊印「今天沒有」而不是消失；回填後「圖上還沒有的層」不是 0，而且之後某一層入圖、
+  線索離開停放時會從清單消失。
+- **使用者讀②**：請他讀首頁與每日頁（隔天真排程跑過的那一版更好；等得到就等）。
+
+**L11-6 第④問：** 最先壞的是「可開待你選」的漏球——③ 變短之後，若首頁的「還沒選」短標判錯（例如敘事換版後沒重新亮），使用者就不知道有檔在等他。
+落地前拿當天的名單逐檔對：短版舊格式列的 N 檔＝首頁有短標的 N 檔，名字一一對上。
+
+### Step 9C.6｜拆舊（兩次使用者讀過之後才開工）
+
+**改哪裡**
+1. **artifact 的鍵（逐一 grep 讀者後才刪產生端）：** 候選名單——`demand_anchor`（個股那一份；首頁那一份留）、`capture`、`path_layers`、`revenue_mix`、`bet_share`、
+   `event_reaction`、`page_fill`、`diagrams`、舊的 `price_series` 與 `price_context`（若首頁折線與其他讀者都已改讀頂端價格格）。
+   連同只為它們存在的產生端函式（`webapp/materialize.py` 的 `_page_*`、`_anchor_context` 的逐頁用法等）與一輪載入一次的前置。`view` 裡沒人讀的面板只量、不動
+   （`view` 是 Analyst View 的照抄，瘦它是另一件事——寫進 closeout 交給 9D 決定）。
+2. **前端死函式：** 9C.3–9C.5 之後不再被呼叫的（`rulerChart`、`marketMultiples`、`pricedInPlain`、`betShareLines`、`eventReactionLines`、`eventBlock`、
+   `anchorFigures`、`captureFigure`、`revenueBars`、`mixFigures`、`mixDetail`、`pathSentences`、`chainDetail`、`seatsSentence`、`seatsDetail`、`timelineDetail`、
+   `downsideDetail`、`rideReadingLine`、`pageDiagrams`、`priceFigure`、`renderCard`／`cardGrid` 等——以實際 grep 為準，圖頁、成績單、資產配置頁還在用的留）。
+3. **5 條路由：** `structure-table`、`graph-walk`、`positions`、`structure-readings`、`candidates`——只拿掉 HTTP 路由與它們的測試引用、meta 的路由清單、
+   文件裡的網址；**state kind 與它們的物化一個都不動**（圖頁、成績單、首頁大盤同期與心跳在伺服端或物化端讀這些 kind）。
+4. **過期文案：** 9A 交接的 NB-1（`alpha/providers/closure.py` 對 `mega_anchor` 的說明、`engine_b/todo_ledger.py` 對 `not_multiple` 的兩句；行號已位移，用 grep）；
+   前端與短版裡還在講已退役做法的句子（例：把「自家三年百分位」說成主尺的說明字）。
+5. `page_schema`（`briefing/analyst_view/page_schema.py` 與 `.meta.json` 的那一份）：`page_fill` 沒人讀之後，合約裡只留還有讀者的部分（例：前端 `blockTitle` 讀的塊名）；判斷不了就留著並記錄。
+
+**怎麼驗**
+- 每刪一項，STEP_RESULT 記「grep 到的讀者：無／有（留著）」。全套 pytest（背景、輸出寫檔、不並行物化）。
+- 全量重物化＋重啟 serve；四種頁各 dump-dom 一次確認沒有哪一塊變成空白或「undefined」。
+- **再量一次（與 9C.1 的基準同一個量法）：** 四種頁長度、artifact 檔數與總位元組、各鍵體積、`13_materialize` 秒數（本機一次；真排程那一次等隔天、寫進 9C.7）。
+- `python -m webapp verify` 全過；`python -m webapp status` 的 kind 清單與拆之前相比只多不少（多的是健康度條那一個）。
+
+**L11-6 第④問：** 最先壞的是 APP 以外的讀者——心跳與待做清單若有哪一格讀 `analyst_view/*.json` 的某個鍵，刪了之後它會靜默變成 0 或缺席。
+刪之前對 `crons/`、`engine_b/` grep 每一個鍵名；刪之後跑一次心跳（不發送）與前一天逐行比，差異只准是 9C.5 預期的那幾行。
+
+### Step 9C.7｜結案
+
+全套 `pytest`（背景跑、輸出寫檔、另印 `pytest_exit`）、`python -m audit invariants`、`python scripts/retired_mechanism_grep.py`（0／0／0）、
+`tests/test_webapp_request_path.py` 單獨再跑一次、四種頁的手機自檢彙總表、隔天真排程的 `13_materialize` 與 `18b_materialize_daily` 秒數；結案 R2（§4）；
+`docs/ARCHITECTURE.md` 更新 §6.12（個股頁的新排法、頂端價格格）、§6.16「還沒做的」、APP 一節的路由與 kind 清單；`docs/OPERATIONS.md` 補齊各 Step 的
+sandbox impact review 與「價格來源」那一行怎麼讀；寫 `docs/reports/2026-12-XX-phase9c-closeout.md`，其中必含：
+前後對照表（長度、體積、秒數）、使用者兩次讀後定的事、沒刪成的鍵與原因、`view` 面板的量測（交 9D）、「圖上還沒有的層」回填清單（交 9D 的閉環）、
+K 線沒做的原因與做的前提（本機要先有開高低）。更新 `plans/README.md` 與 ROADMAP。**結案後停，不開 9D。**
+
+---
+
+## 2. 驗收數的是哪一層
+
+| 驗收 | 哪一層 |
+|---|---|
+| request path 四種證明、`FORBIDDEN_RUNTIME_MODULES` 不縮、retired grep 0／0／0、全套 pytest、invariants、手機 390px 自檢三個數全 0 | 機制 |
+| 頁面長度、artifact 體積、每日物化秒數的前後對照（**只印、不設門檻**；物化秒數的目標 180 秒內沒到就逐段列出剩下花在哪，不為了過線砍功能） | 機制（量測） |
+| 快篩每檔每格有值或宣告缺席；卡三種狀態各有各的字 | 機制（缺席語意），不是 filter 通過數 |
+| 「三條線卡該改版」落地當天的張數與之後的變化 | 待做清單的常駐計數器（等待與待做 registry） |
+| 「圖上還沒有的層」回填標了幾筆、哪幾層 | lead registry（pq1） |
+| 每日頁兩個新區塊唯讀呈現；短版 ③ 與首頁「還沒選」名單一一對上 | 機制＋等待與待做 registry |
+| 使用者讀過兩次；卡在故事頁的位置定版 | 人工 checkpoint |
+
+**不當驗收的：**「首頁少了幾檔」「幾檔有卡」「健康度條幾條是正的」——第一個是版面不是認知，後兩個是 filter 通過數或把觀測當判定。
+
+## 3. 已知陷阱（2026-12-08／09 實查）
+
+1. **request path 碰不到資料庫：** `sqlite3` 在禁用清單。切區間（三個月／一年／三年）只能切 artifact 裡已有的陣列，不能到請求時才去查。
+2. **本機日線 `price_history`：** 只有收盤（`close_raw`、`close_adjusted`），沒有開高低，所以這次沒有 K 線；12-08 有 233 檔、最早 2023-08-31，
+   當時 138 檔個股 artifact 全部涵蓋，但每檔最後一根的日期不一（118 檔 12-07、114 檔 12-04、1 檔 11-04）。本機沒有 `daily_bars` 這張表（9A 交接寫錯，9B 已更正）。
+3. **兩個收盤欄各有用途（L12）：** 畫線與漲跌用還原收盤，現價印原始收盤；除權息日兩者不同。頁上只留一個現價（原本頁首小字那一個要併掉）。
+4. **卡與快篩自己帶現價日期：** 來源是 Engine C 的快照，和頂端價格格可能差一天——各印各的日期，不要為了對齊去改 9B 的口徑。
+5. **前端不用 `innerHTML`：** 卡的片段要走故事片段同一條白名單重建；白名單只有 `alpha.narrative.story_page` 那一份，前端讀 `.meta.json`。
+   SVG 命名空間用既有的 `SVG_NS`，不另宣告（2026-10-08 撞名整頁空白、測試全綠）。
+6. **看整頁與量長度：** 本機有 node、沒有 playwright。headless Edge 開偵錯埠（`--headless=new --remote-debugging-port=9333 --user-data-dir=<暫存>`），用 node 經偵錯埠
+   設手機寬再量與截圖（私有區 `library/private/alpha/three_lines/tools/` 有現成腳本可參考）；`--window-size=390` 會切掉右邊，不要用。
+   APP 擋 iframe。收尾只關命令列含 9333 或那個暫存資料夾的 msedge 行程。自檢用網址參數 `?selfcheck=1&w=390`（`&open=1` 把展開全打開再量）。
+7. **契約升版：** 改 artifact 或 state 的 schema 版本後，要全量重物化並重啟長駐的 serve，否則舊 server 對新 artifact 回 503。全量物化要十幾到三十幾分鐘，
+   背景跑、不包短 timeout；跑的時候不跑全套 pytest（request path 測試對私有區算摘要會假紅）。
+8. **路由與 kind 是兩件事：** `tests/test_webapp_request_path.py::test_every_api_route_is_in_meta_and_walked_by_the_four_proofs` 會對路由清單；
+   12-09 實查有 16 個檔提到那 5 條路由（測試 6 個檔、`docs/ARCHITECTURE.md`、`docs/OPERATIONS.md` 等）。`/api/v1/graph`、`/api/v1/report-card` 與首頁大盤同期
+   在伺服端讀同名的 state kind——kind 不能動。
+9. **Discord 與每日頁同一份字：** 改 `crons/daily_brief.py` 就是改推播。`notifications/publisher.py` 依 `### ` 切訊息，段落標題不要改。
+10. **需求錨的設定不要動：** 讀圖會比整條需求錨鏈，改 `config/demand_anchor_series.json` 或錨的設定會讓讀圖大面積變 stale（12-04 試做過：34 份 stale、可開 47→24）。
+    這次只改「同一份序列放在哪裡」。
+11. **圖頁的公司晶片會連到個股頁：** 大買家不產頁之後，點到它要印「這是大買家，只在首頁健康度條觀測」，不是「讀不到判讀」。
+12. **禁詞**（`scripts/retired_mechanism_grep.py`）：清單見 9B plan §3 第 1 條；新程式裡表示一組候選不要用「籃子」那個詞，反推相關的鍵名沿用 9B 的
+    `asked_net_income`／`asked_net_margin`。
+13. **Windows：** 暫存 `.py` 用寫檔工具寫、不帶 BOM；改既有檔沿用原換行（`read_text`＋`write_text` 會把 LF 寫成 CRLF）；子行程用 `sys.executable`；
+    命令裡不寫 `python -`、heredoc 裡不放程式碼；commit 訊息寫成檔再 `git commit -F`；停全套 pytest 要殺 pytest 的 python 行程（不要碰 serve 與別的專案的行程）。
+14. **排程 drain 與互動 session 搶同一棵樹：** daily 收工後它自己起來，會改 `config/company_identity.json`、`library/raw/` 等；`writer_guard check` 不過就等。
+15. **物化不是從此零連外：** 首頁「大盤同期」（`webapp.materialize.home_benchmarks`）每輪仍連外抓一次指數，不在這次範圍；本機沒有列的個股也會退回連外。
+    量秒數時把「價格來源」那一行一起記下來，才分得出慢在哪。
+
+## 4. 結案 R2 `WORK_REQUEST`
+
+```text
+WORK_REQUEST（R2 — Phase 9C 結案審查）
+Target: docs/plans/2026-12-09-001-feat-phase9c-app-declutter-plan.md 與 Phase 9C 全部 commits
+Claimed acceptance:
+  1. request path 四種證明全綠；FORBIDDEN_RUNTIME_MODULES 沒有縮；新 state kind 與新 artifact 欄位都被四種證明走到
+  2. 個股頁頂端的現價、日期、單位、當日漲跌都在物化時算好；前端不另算；價格不進新鮮度身分
+  3. 首頁與快篩沒有任何排序、總分、判定欄、燈；健康度條只印數
+  4. 卡與快篩每天用當天價重算後放進 artifact；帳沒有多存任何價格或算好的線；三種卡狀態各有各的字
+  5. 假設檔營收倍率規則擋得到錯一級的 scale；帳上現有假設檔全部照過
+  6. 短版 ③ 變短之前，APP 首頁已印得出「這一版還沒選」，兩邊名單一一對上
+  7. 每日頁兩個新區塊唯讀、零 LLM；未開層線索沒有鑄任何 pq2 編號
+  8. 拆掉的鍵與路由都沒有 APP 以外的讀者；state kind 一個都沒少；心跳除了預期的幾行以外逐行相同
+  9. 手機 390px 自檢四種頁三個數全 0；全套 pytest、audit invariants 全綠；retired grep 0/0/0 且 keep-list 沒有為本 Phase 新增條目
+ 10. 排程會跑的每一處改動都有 sandbox impact review，沒有新增 broad permission
+Do not trust: 上面宣稱皆為待驗證，不是事實
+Task: 直接讀 repo 與 diff，自己跑可證偽的檢查，回 REVIEW（GO / CONDITIONAL_GO / NO_GO）
+Boundaries: 嚴格唯讀——不改 code、不 commit、不寫任何帳本、不核准 pq2、不入圖、不動 thesis
+```

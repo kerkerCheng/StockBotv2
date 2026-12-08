@@ -35,7 +35,7 @@
 | 7 研究使用與量測（第一期） | [2026-10-04-001](2026-10-04-001-research-phase7-research-edge-plan.md) | completed（2026-12-06 提前一期結案；closeout `docs/reports/2026-12-06-phase7-period1-closeout.md`；日常研究回歸常態運作＋每季健檢） |
 | 9A 憲法校準與止血退役 | [2026-12-06-001](2026-12-06-001-refactor-phase9a-foundation-cleanup-plan.md) | completed（2026-12-07；closeout `docs/reports/2026-12-07-phase9a-closeout.md`；結案 R2 C1–C5 修畢覆核 GO） |
 | 9B 三條線賠率卡引擎與跨模型防呆 | [2026-12-07-001](2026-12-07-001-feat-phase9b-three-lines-card-plan.md) | completed（2026-12-08；closeout `docs/reports/2026-12-08-phase9b-closeout.md`；結案 R2 CONDITIONAL_GO → 條件修正 → 窄範圍覆核 GO） |
-| 9C APP 去蕪存菁大改版 | 尚無 | — |
+| 9C APP 去蕪存菁大改版 | [2026-12-09-001](2026-12-09-001-feat-phase9c-app-declutter-plan.md) | active（2026-12-09 入庫；使用者 12-08 定走勢圖進 9C、12-09 八題「都照你推薦」；會停兩次等使用者讀真實頁面） |
 
 ---
 
@@ -69,6 +69,7 @@
 | [Phase 7 研究使用與量測 (2026-10-04)](2026-10-04-001-research-phase7-research-edge-plan.md) | 持續型研究期（第一期 2026-10-04～12-06 結案）：預先登記十個 edge 假說與 14 個 case、T0 凍結；外部雷達 56 天試驗（裁定續留）；兩波研究與 Q3 財報季裁決 | completed（2026-12-06 一期結案） |
 | [Phase 9A 憲法校準與止血退役 (2026-12-06)](2026-12-06-001-refactor-phase9a-foundation-cleanup-plan.md) | 憲法校準（B 軌為主＋A 軌小注、三條線賠率卡、拆 100 億市值門檻）、Phase 7 一期結案、鬆綁 `pe_forward` 與舊三年百分位硬擋、心跳與物化效能止血、退役孤兒空轉與精簡行政待辦；驗收＝機制、物化／心跳秒數、`event_watches` 零流失、R2 GO | completed（2026-12-07；closeout `docs/reports/2026-12-07-phase9a-closeout.md`） |
 | [Phase 9B 三條線賠率卡引擎與跨模型防呆 (2026-12-07)](2026-12-07-001-feat-phase9b-three-lines-card-plan.md) | 純 Python 三條線引擎 `alpha/three_lines.py`：快篩（只印事實與現價反推行、單一泛用換算尺、不下判定）＋做深卡（財報三陷阱必填、低谷與做滿情境、一個常態倍數區間只能往保守調、兩面警示旗）、輸入兩道機械核對、append-only 假設帳本與給 9C 的 view；先出六張卡（四檔示範對照 12-06 手工卡＋兩檔做深）給使用者讀，再定旗的門檻並升級偵探與故事頁兩份 skill | completed（2026-12-08；closeout `docs/reports/2026-12-08-phase9b-closeout.md`） |
+| [Phase 9C APP 去蕪存菁大改版 (2026-12-09)](2026-12-09-001-feat-phase9c-app-declutter-plan.md) | 每一檔個股頁頂端整寬走勢圖＋現價（讀本機日線，物化不再逐檔連外）；做深頁系統框只留七樣、三條線卡拆四塊接進故事；沒做深頁極簡；首頁健康度條＋候選一檔一行（不提供排序）；每日頁可開只印檔數與變動、加「碰到哪一層」與「圖上還沒有的層」；卡過期進待做清單、假設檔營收倍率把關、沒有敘事的大買家不產頁；使用者兩次讀過之後拆舊（artifact 的鍵、前端死函式、5 條路由） | active（2026-12-09） |
 | [台股歷史股數 (2026-10-05)](2026-10-05-001-feat-tw-historical-shares-proposal.md) | Phase 7 旁支 PLAN_PROPOSAL（Z2）：海外財報來源①格——台股季報股數進 Engine C，三題對台股由缺席變有值 | completed（2026-10-05 使用者 go；R2 CONDITIONAL_GO 兩條條件已修） |
 | [多主題等權組 (2026-10-05)](2026-10-05-002-feat-multi-theme-cohort-proposal.md) | Phase 7 旁支 PLAN_PROPOSAL（Z2）：追蹤表與計分表的組基準改成每一列用自己所屬的組；題材 ledger 以題材分組 | completed（S1 ✅ 2026-10-06 複審 GO；S2 兩鏈的組 [713]、[714] 10-06 go） |
 | [雷達精進 C (2026-10-21)](2026-10-21-001-feat-radar-impact-mapping-plan.md) | Phase 7 旁支 PLAN_PROPOSAL（Z2）：一則 lead 碰到哪些敘事／讀圖／在盯條件（確定性對照）、每日摘要「可能怎麼影響」、雷達主題層加讀過的層每日輪替、停放前處置對照 | completed（2026-10-21 使用者「全部 go」；C1–C4） |
@@ -86,6 +87,6 @@
 **Phase 8 個股故事頁進 APP 已結案（2026-11-27）**——plan `2026-11-26-001-feat-phase8-story-page-app-plan.md`、closeout `docs/reports/2026-11-27-phase8-closeout.md`
 （五題使用者 11-27 已答，見 §5）；登記在上面第二張表，不在「Phase ↔ plan」那張表，因為那張表的 active 只能有一份。
 
-**目前沒有 active plan（2026-12-08 Phase 9B 結案 R2 GO）**——下一個是 Phase 9C（APP 去蕪存菁），待 `/phase-plan` 寫 plan；9B 交給 9C 的清單在
-closeout `docs/reports/2026-12-08-phase9b-closeout.md` §5（plan `2026-12-07-001-feat-phase9b-three-lines-card-plan.md`）。Phase 9 分 9A ✅ 止血退役 → 9B ✅ 三條線引擎與跨模型防呆 →
-9C ○ APP 去蕪存菁 → 9D ○ SNS 主張對帳與大掃除。排程現況住 [`OPERATIONS.md`](../OPERATIONS.md)「Daily」：Windows 工作排程跑 `crons/daily_task.py`（並觸發 `StockBotv2-Drain` B 試跑），weekly 2026-09-24 退役。
+**目前 active：Phase 9C（APP 去蕪存菁）**——plan `2026-12-09-001-feat-phase9c-app-declutter-plan.md`（2026-12-09 入庫），貼 `/phase-run` 從 Step 9C.1 開始；
+9B 交給 9C 的清單在 closeout `docs/reports/2026-12-08-phase9b-closeout.md` §5。Phase 9 分 9A ✅ 止血退役 → 9B ✅ 三條線引擎與跨模型防呆 →
+9C ▶ APP 去蕪存菁 → 9D ○ SNS 主張對帳與大掃除。排程現況住 [`OPERATIONS.md`](../OPERATIONS.md)「Daily」：Windows 工作排程跑 `crons/daily_task.py`（並觸發 `StockBotv2-Drain` B 試跑），weekly 2026-09-24 退役。
