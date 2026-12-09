@@ -141,6 +141,16 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json    # 狀態、
 **你自己要開 drain 時不用先停它**——兩邊各有寫入身分，鎖在誰手上誰先做，另一邊的 check 會被擋。
 ⚠ 同 daily 為 `InteractiveToken`：只在你已登入時執行（不存密碼）。沒登入那天不會補跑（沒有時間觸發），心跳照實印。
 
+#### Sandbox impact review 五步（2026-12-09：Phase 9C Step 9C.1 每日物化改讀本機日線、大買家沒有敘事不產頁）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | **`13_materialize` 的命令字串一個字沒改**；變的是它讀什麼、產哪幾頁：①每檔的收盤序列**先讀本機日線**（Engine C `price_history`，同一條已驗證的唯讀連線；`alpha.providers.close_series.local_close_series`），本機一列都沒有的檔才退回原本的 yfinance 唯讀抓取——**少了逐檔連外，不新增任何主機**；首頁「大盤同期」照舊每輪連外抓一次指數（不在這次範圍）。②個股 artifact 多一格 `price_top`（最多三年收盤、三個區間的高低、現價與當日漲跌），`.meta.json` 多 `price_top` 字彙與 `no_page` 名單。③宇宙旗標（`--tracked`／`--active-pages`／`--registry-listed`）帶進來的大買家（`config/alpha_screen.json` 的 `excluded_mega_anchors`）若沒有現行敘事、沒有持有、沒有故事頁就**不產頁**，`--prune-inactive` 照既有規則清掉它們的舊快取並逐檔列名（derived cache，L10）；活躍頁來源讀不到時整輪不套用。④物化結果多印一行「價格來源：本機 N 檔／連外 M 檔（列名）／都沒有 K 檔（列名）」。API 在缺頁時多一種回應（`no_page`，404）——仍是照抄 artifact，request path 不碰資料庫。 |
+| **2 skill／prompt／本檔** | 本節；ROADMAP 9C 列（A6 已寫物化改讀本機日線）；failure log #206（亞股日線在清晨抓取時落後一天，只記）。AGENTS 沒有句子因此變假（request path 規則不變）。 |
+| **3 最窄 rule** | 不新增 `.codex/rules`（仍 0 條）、不改 `.claude/settings*.json`、不加任何放行；收縮的是網路面（每日約 140 次逐檔 yfinance 改成本機讀取）。四個人工 gate 不變。 |
+| **4 permission contract test** | `tests/test_webapp_materialize.py`（本機優先且有列就不連外、本機沒有才連外、都沒有具名缺席、回看視角不連外、三個區間與資料不足的區間缺席、現價是原始收盤而線是還原收盤、報價單位照存、價格不進新鮮度身分、`no_page` 沿用上一份）；`tests/test_webapp_universe.py`（大買家不產頁、有敘事／持有／故事頁照產、命令列點名照產、來源讀不到整輪不套用）；`tests/test_webapp_api.py`（`no_page` 與讀不到不同形）；`tests/test_daily_task.py`（步驟清單精確相等，命令字串未變）；`tests/test_webapp_request_path.py` 四種證明照綠。 |
+| **5 端到端 smoke** | 2026-12-09 12:19 在真實工作樹用**每日那條命令原字串**跑一次（連真 Neo4j 與 Engine C）：exit 0、完成 143/143、**381 秒**（同日 05:5x 真排程 395.5 秒、12-08 389.9 秒——逐檔連外抓價不是大頭，180 秒目標沒到，剩下花在哪由 9C.6 逐段量）；「價格來源：本機 136 檔／連外 0 檔／都沒有 0 檔」；「大買家沒有敘事、不產頁 2 檔：AVGO、TSM」並由 `--prune-inactive` 清掉兩檔舊快取（NVDA、GOOGL 在活躍頁裡照產）；重啟 8790 後 `code.stale=false`，`/api/v1/stocks/AVGO` 回 404＋`no_page`、名單外的缺頁照舊 503。真資料核對四種形狀（COHR、AXTI、3167.TW、IQE.L）：現價＝本機最後一根原始收盤、IQE.L 單位 `GBp`、當日漲跌＝最後兩根還原收盤的比，三個區間都有值；3167.TW 最後一根 12-07（亞股落後一天，failure log #206）。⚠ 真的端到端要等**隔天 05:30 的真排程**：`daily_run_<日期>.json` 的 `13_materialize` stdout 出現「價格來源」那一行（L13）。 |
+
 #### Sandbox impact review 五步（2026-12-09：排程 drain 跳過帶證據＋停放的新節錄不擋；failure log #205）
 
 | 步 | 結論 |

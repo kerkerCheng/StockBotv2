@@ -308,6 +308,98 @@ def _as_date(value: Any) -> date | None:
         return None
 
 
+#: 個股頁頂端走勢圖（Phase 9C Step 9C.1）：三個區間（鍵、中文、往回幾個日曆天）。順序＝按鈕順序；預設一年。
+#: 中文跟著字彙表走到前端（`write_vocabularies` 的 `price_top`），前端不另抄一份（L16）。
+PRICE_TOP_WINDOWS: tuple[tuple[str, str, int], ...] = (("3m", "三個月", 91), ("1y", "一年", 365), ("3y", "三年", 1095))
+PRICE_TOP_DEFAULT_WINDOW = "1y"
+#: 區間起點往後容許幾個日曆天才有第一根（連假、農曆年最長約九天）；超過就宣告那個區間缺席——不畫半條當整條。
+PRICE_TOP_START_SLACK_DAYS = 10
+#: 本機日線往回讀幾天（三年區間＋區間起點的容許＋週末）。
+PRICE_TOP_LOOKBACK_DAYS = 1095 + 30
+#: 連外退回時抓幾個交易日（三年約 756 根）。
+PRICE_TOP_ONLINE_SESSIONS = 760
+#: 舊的 `price_series`（首頁卡片折線、`price_context`）照舊只留最後幾根——口徑與數量不變，只是改讀本機。
+PRICE_SERIES_SESSIONS = 180
+#: 價格來源（封閉字彙）：`_close_series` 每檔記一個，物化結果逐檔計數（INV-3）。
+PRICE_SOURCES: dict[str, str] = {
+    "local": "本機日線（Engine C price_history，daily 每天整段重抓）",
+    "online": "連外（本機沒有這一檔的日線，退回 yfinance 唯讀）",
+    "none": "都沒有（本機沒有、連外也沒抓到）",
+}
+#: 頂端價格格怎麼讀（跟著字彙表走到前端）。
+PRICE_TOP_NOTES: dict[str, str] = {
+    "line_basis": "線是還原收盤（分割＋股利調整，口徑照資料源；台股減資與面額變更資料源不還原，三年線可能有斷崖）",
+    "current_basis": "現價是最後一根的原始收盤（當天實際成交價）；當日漲跌是最後兩根還原收盤的比",
+    "context": "價格是脈絡不是訊號：不畫均線與技術指標、不標便宜或貴、不參與任何排序與判讀",
+}
+
+
+def _sig(value: float) -> float:
+    """存進 artifact 的收盤只留 7 位有效數字（省體積；畫線與照印都夠）。"""
+    return float(f"{float(value):.7g}")
+
+
+def build_price_top(bundle: Mapping[str, Any] | None) -> dict[str, Any]:
+    """`_close_series` 的結果 → 個股頁頂端價格格（Phase 9C Step 9C.1）。**純函式**；前端只切陣列畫線、照印算好的數，不另算。
+
+    - `dates`／`closes`：兩條等長陣列（最多三年的還原收盤，升序）。
+    - `windows`：三個區間各自的起日、在陣列裡從第幾根開始、區間高點與低點（值與日期，取自畫的那條線）；
+      資料蓋不到區間起點（第一根晚於起點超過容許天數）→ 那個區間宣告缺席。
+    - `current`：最後一根的**原始收盤**、日期、報價單位（照名冊，不改寫成 ISO）；連外退回的沒有原始收盤欄，印 provider 的最後一根並標明。
+    - `day_change`：最後兩根還原收盤的比。
+    價格是脈絡：不進新鮮度身分、不參與任何比較。
+    """
+    from datetime import timedelta
+
+    bundle = bundle or {}
+    source = str(bundle.get("source") or "none")
+    base = {"source": source, "source_reason": bundle.get("reason"), "default_window": PRICE_TOP_DEFAULT_WINDOW}
+    rows = [r for r in (bundle.get("rows") or ()) if isinstance(r.get("close"), (int, float)) and r.get("session_date")]
+    if not rows:
+        return {**base, "dates": [], "closes": [], "windows": [], "current": None, "day_change": None,
+                "absence": {"kind": "upstream_unavailable",
+                            "reason": bundle.get("reason") or "本機日線沒有這一檔、連外也沒抓到"}}
+    last_day = date.fromisoformat(str(rows[-1]["session_date"])[:10])
+    first_needed = last_day - timedelta(days=max(days for _k, _l, days in PRICE_TOP_WINDOWS))
+    kept = [r for r in rows if str(r["session_date"])[:10] >= first_needed.isoformat()] or rows
+    dates = [str(r["session_date"])[:10] for r in kept]
+    closes = [_sig(r["close"]) for r in kept]
+    windows = []
+    for key, label, days in PRICE_TOP_WINDOWS:
+        start = last_day - timedelta(days=days)
+        first = date.fromisoformat(dates[0])
+        if (first - start).days > PRICE_TOP_START_SLACK_DAYS:
+            windows.append({"key": key, "label": label, "start_date": start.isoformat(), "start_index": None,
+                            "high": None, "low": None,
+                            "absence": {"kind": "provider_missing",
+                                        "reason": f"日線只從 {dates[0]} 起，蓋不到{label}的起點 {start.isoformat()}"}})
+            continue
+        index = next(i for i, d in enumerate(dates) if d >= start.isoformat())
+        span = list(range(index, len(dates)))
+        hi = max(span, key=lambda i: closes[i])
+        lo = min(span, key=lambda i: closes[i])
+        windows.append({"key": key, "label": label, "start_date": dates[index], "start_index": index,
+                        "high": {"value": closes[hi], "date": dates[hi]}, "low": {"value": closes[lo], "date": dates[lo]},
+                        "absence": None})
+    last = rows[-1]
+    if source == "local":
+        raw = last.get("close_raw")
+        current = ({"value": _sig(raw), "date": dates[-1], "basis": "close_raw"} if isinstance(raw, (int, float))
+                   else {"value": None, "date": dates[-1], "basis": "close_raw",
+                         "absence": {"kind": "provider_missing", "reason": "最後一根沒有原始收盤（只有還原收盤）"}})
+    else:
+        current = {"value": closes[-1], "date": dates[-1], "basis": "provider_close"}
+    current.update({"quote_unit": last.get("quote_unit"), "settlement_currency": last.get("settlement_currency")})
+    if len(kept) >= 2 and kept[-2]["close"]:
+        day_change = {"ratio": round(float(kept[-1]["close"]) / float(kept[-2]["close"]) - 1, 6),
+                      "from_date": dates[-2], "to_date": dates[-1]}
+    else:
+        day_change = {"ratio": None, "absence": {"kind": "provider_missing",
+                                                 "reason": "算不出當日漲跌（日線少於兩根，或前一根收盤是 0）"}}
+    return {**base, "dates": dates, "closes": closes, "windows": windows, "current": current,
+            "day_change": day_change, "absence": None}
+
+
 def _price_context(series: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
     rows = [r for r in series if isinstance(r.get("close"), (int, float)) and r.get("session_date")]
     if not rows:
@@ -334,8 +426,12 @@ def materialize_view(analyst_view_dict: Mapping[str, Any], *,
                      event_reaction: Mapping[str, Any] | None = None,
                      tagline: Mapping[str, Any] | None = None,
                      labels_zh: Mapping[str, str] | None = None,
-                     story_page: Mapping[str, Any] | None = None) -> dict[str, Any]:
+                     story_page: Mapping[str, Any] | None = None,
+                     price_top: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """`AnalystView.to_dict()` → artifact payload（含遮蔽、overview、兩個 digest）。純函式。
+
+    `price_top`：個股頁頂端走勢圖與現價（`build_price_top`；Phase 9C Step 9C.1）——脈絡不是判讀，不進新鮮度身分。
+    None＝這一輪沒給（舊呼叫端；前端當「還沒物化這一格」）。
 
     `story_page`：這一檔的故事頁格（`_page_story`；Phase 8 Step 8.2）——None＝沒有故事頁，`{absence}`＝有但讀不到。
     呈現用，不進新鮮度身分（`content_digest` 照常涵蓋）。
@@ -374,6 +470,9 @@ def materialize_view(analyst_view_dict: Mapping[str, Any], *,
         # 尺的脈絡（2026-09-15）：最近 N 個已收盤交易日的高低點與日期。**脈絡不是訊號**：不排序、不決定尺寸；
         # 只是讓「現價在哪」有個參照。純選取（min／max 是挑點，不是模型）。
         "price_context": _price_context(price_series or ()),
+        # 頂端價格格（Phase 9C Step 9C.1）：最多三年日收盤（日期、收盤兩條等長陣列）、三個區間的起點與高低、現價（原始收盤）與當日漲跌，
+        # 都在這裡算好；前端只切陣列與照印。價格是脈絡：不進新鮮度身分、不參與任何比較。
+        "price_top": dict(price_top) if price_top is not None else None,
         # 個股頁 schema 的填得滿表（2026-10-08，個股頁 S2）：每個元素有值或具名缺席，每次 materialize 重算、印在稽核區。
         # 合約（塊、元素、缺席宣告、證據等級對照）在 `.meta.json` 的 `page_schema`，這裡只放這一檔的逐格結果。
         "page_fill": _page_fill(view, page_extra, fill_table, fill_summary, PAGE_SCHEMA_VERSION),
@@ -662,8 +761,11 @@ def materialize(ticker: str, *, as_of: date | None = None, scenario: str | None 
                 story_pages: Mapping[str, Any] | None = None,
                 graph_provider: Any = None,
                 fundamentals_provider: Any = None,
-                engine_c_conn: Any = None) -> tuple[Path, dict[str, Any]]:
+                engine_c_conn: Any = None,
+                price_sources: dict[str, str] | None = None) -> tuple[Path, dict[str, Any]]:
     """跑一次完整鏈並寫下 artifact。**只有這裡會連 Neo4j／Engine C／private ledger。**
+
+    `price_sources`：給了就記下這一檔的價格從哪來（`PRICE_SOURCES` 三選一；物化結果那一行「價格來源」的計數）。
 
     `readings`：`readings_context()` 的結果（多檔時由 `materialize_many` 載入一次傳進來）；沒給就自己載一次。
     3.7 起它同時餵讀圖面板與 argument 鏈段的需求端（同一份，不各載一次）。
@@ -713,8 +815,13 @@ def materialize(ticker: str, *, as_of: date | None = None, scenario: str | None 
     tags = taglines if taglines is not None else _taglines_loaded()
     story = _page_story(str(view.identity.ticker or ticker), view.identity.company_id,
                         story_pages if story_pages is not None else _story_pages_loaded(), event_ctx, as_of)
+    prices = _close_series(ticker, conn=shared_conn, as_of=as_of)
+    if price_sources is not None:
+        price_sources[str(ticker)] = str(prices.get("source") or "none")
     payload = materialize_view(analyst_dict, generated_at=generated_at,
-                               price_series=_close_series(ticker),
+                               price_series=[{"session_date": r["session_date"], "close": r["close"]}
+                                             for r in (prices.get("rows") or ())[-PRICE_SERIES_SESSIONS:]],
+                               price_top=build_price_top(prices),
                                page_extra=page_extra_for(ticker, notes_state, page_diagrams, demand, capture, what,
                                                          path_layers, mix, bet, reaction),
                                diagrams=page_diagrams,
@@ -1074,26 +1181,90 @@ def _seat_node_names(context: Mapping[str, Any] | None) -> dict[str, str]:
         return {}
 
 
-def _close_series(ticker: str, *, sessions: int = 180) -> list[dict[str, Any]]:
-    """這檔自己的已收盤收盤價序列。抓失敗只是沒有折線，**不讓整份 artifact 失敗**。
+def _close_series(ticker: str, *, conn: Any = None, as_of: date | None = None,
+                  fetch: Any = None) -> dict[str, Any]:
+    """這檔自己的日線（最多三年，升序）與它從哪來：`{"rows", "source", "last_bar", "reason"}`。
 
-    ⚠ 只取已收盤的交易日（provider 會回一根未結算的當日 bar，那會讓「單日報酬」時而是
-    昨收到現價、時而是昨收到今收——一個欄位兩種語意，L12）。
+    ⚠ 2026-12-09（Phase 9C Step 9C.1）：**先讀本機**（Engine C `price_history`，`alpha.providers.close_series.local_close_series`；
+    唯讀、零網路）；本機一列都沒有的檔才退回原本的連外抓取（`fetch_close_series`，只取已收盤的交易日）。`source` 是 `PRICE_SOURCES`
+    三選一，物化結果逐檔計數。回看視角（`as_of`）本機照 `bar_date ≤ T` 取；**不連外**——連外只有現在的價（INV-6；
+    舊版回看時照樣抓今天的價）。抓失敗只是沒有線，**不讓整份 artifact 失敗**（價格是脈絡）。
+    `conn`：批次物化共用的唯讀連線（每檔重開會觸發 Windows 權限檢查子行程，failure log #108）；未傳時自行開關。
     """
-    from alpha.providers.close_series import fetch_close_series
+    from datetime import timedelta
 
+    from alpha.providers.close_series import fetch_close_series, local_close_series
+
+    day = as_of or date.today()
+    last: dict[str, str | None] = {}
+    rows: list[dict[str, Any]] = []
+    local_reason = None
+    owned = conn is None
     try:
-        return list(fetch_close_series([ticker], sessions=sessions).get(ticker) or ())
+        if owned:
+            from engine_c.db import get_conn
+
+            conn = get_conn()
+        rows = list(local_close_series(conn, [ticker], as_of=day, start=day - timedelta(days=PRICE_TOP_LOOKBACK_DAYS),
+                                       last_bars=last).get(ticker) or ())
+    except Exception as exc:  # noqa: BLE001 — 本機讀不到退回連外，理由照記
+        local_reason = f"本機日線讀不到（{type(exc).__name__}: {str(exc)[:80]}）"
+    finally:
+        if owned and conn is not None:
+            close = getattr(conn, "close", None)
+            if callable(close):
+                close()
+    if rows:
+        return {"rows": rows, "source": "local", "last_bar": last.get(ticker), "reason": None}
+    reason = local_reason or "本機日線沒有這一檔"
+    if as_of is not None:
+        return {"rows": [], "source": "none", "last_bar": None,
+                "reason": f"{reason}；回看視角不連外（連外只有現在的價，INV-6）"}
+    try:
+        online = list((fetch or fetch_close_series)([ticker], sessions=PRICE_TOP_ONLINE_SESSIONS).get(ticker) or ())
     except Exception:  # noqa: BLE001 — 價格是脈絡，缺了不該讓判讀讀不到
-        return []
+        online = []
+    if not online:
+        return {"rows": [], "source": "none", "last_bar": None, "reason": f"{reason}；連外也沒抓到"}
+    unit, currency = _registry_price_units(ticker)
+    return {"rows": [{**r, "close_raw": None, "quote_unit": unit, "settlement_currency": currency} for r in online],
+            "source": "online", "last_bar": None, "reason": reason}
+
+
+def price_sources_line(sources: Mapping[str, str]) -> str:
+    """物化結果那一行（INV-3：連外與都沒有的逐檔列名）。"""
+    by: dict[str, list[str]] = {key: [] for key in PRICE_SOURCES}
+    for ticker, source in sorted(sources.items()):
+        by.setdefault(source, []).append(ticker)
+    parts = [f"本機 {len(by['local'])} 檔"]
+    for key, word in (("online", "連外"), ("none", "都沒有")):
+        names = by.get(key) or []
+        parts.append(f"{word} {len(names)} 檔" + (f"（{'、'.join(names)}）" if names else ""))
+    return "價格來源：" + "／".join(parts)
+
+
+def _registry_price_units(ticker: str) -> tuple[str | None, str | None]:
+    """連外退回時的報價單位與結算幣別：照名冊（與本機日線寫入時同一個來源，`engine_c.history_backfill._registry_units`）。
+    名冊沒有這一檔＝兩個 None（前端印「單位不明」，不猜）。"""
+    try:
+        from identity.registry import get_registry
+
+        registry = get_registry()
+        company_id = registry.company_id_for_ticker(ticker)
+        company = registry.company(company_id) if company_id else None
+    except Exception:  # noqa: BLE001
+        return None, None
+    return (getattr(company, "market_quote_unit", None), getattr(company, "market_currency", None))
 
 
 def materialize_many(tickers: Sequence[str], *, as_of: date | None = None,
                      store: ArtifactStore | None = None,
                      candidates: Mapping[str, Any] | None = None,
-                     state_store: StateArtifactStore | None = None) -> list[tuple[str, Path | None, str | None]]:
+                     state_store: StateArtifactStore | None = None,
+                     price_sources: dict[str, str] | None = None) -> list[tuple[str, Path | None, str | None]]:
     """一次 materialize 多檔。**一檔失敗不影響其他檔**——失敗以理由現形，不靜默跳過（INV-3）。
-    `state_store`：沒給 `candidates` 時，候選輸入讀哪一份結構表（「是不是新賭注」；Phase 7 Step 7.0e）。"""
+    `state_store`：沒給 `candidates` 時，候選輸入讀哪一份結構表（「是不是新賭注」；Phase 7 Step 7.0e）。
+    `price_sources`：給了就逐檔記下價格從哪來（`price_sources_line` 印成一行）。"""
     target = store or ArtifactStore()
     results: list[tuple[str, Path | None, str | None]] = []
     # 讀圖面板的輸入只載一次（節點數會長，查詢次數不該跟著檔數長）；候選狀態的輸入同理（Sheet、watch、讀圖對圖）。
@@ -1128,7 +1299,7 @@ def materialize_many(tickers: Sequence[str], *, as_of: date | None = None,
                                       paths=paths, layer_reps=reps, events=events, taglines=tags, labels_zh=labels,
                                       story_pages=stories,
                                       graph_provider=graph_provider, fundamentals_provider=fundamentals_provider,
-                                      engine_c_conn=engine_c_conn)
+                                      engine_c_conn=engine_c_conn, price_sources=price_sources)
             except Exception as exc:  # noqa: BLE001 — 逐檔隔離；理由原樣回報
                 results.append((ticker, None, f"{type(exc).__name__}: {str(exc)[:200]}"))
             else:
@@ -2566,11 +2737,34 @@ def _outcome_series(limit: int = 180) -> dict[str, Any]:
             "reason": None if rows else "檔案存在但沒有可解析的列"}
 
 
-def write_vocabularies(store: ArtifactStore | None = None) -> Path:
+#: 「沒有產頁」的規則句（Phase 9C 第 6 題）——跟著 `.meta.json` 的 `no_page` 走到 API 與前端。
+NO_PAGE_RULE = ("大買家（需求錨那一頭的超大型公司，config/alpha_screen.json 的 excluded_mega_anchors）沒有現行敘事、"
+                "沒有持有、沒有故事頁時不產個股頁——只當需求那一頭觀測；有敘事、持有或故事頁的照樣有頁。")
+
+
+def no_page_entry(skipped: Mapping[str, str | None], *, as_of: date | None = None) -> dict[str, Any]:
+    """`.meta.json` 的 `no_page`：這一輪因為「大買家、沒有敘事」而沒產頁的檔（ticker → company_id）。"""
+    return {"rule": NO_PAGE_RULE, "as_of": (as_of or date.today()).isoformat(),
+            "tickers": {str(t): {"company_id": cid} for t, cid in sorted(skipped.items())}}
+
+
+def _previous_no_page(target: ArtifactStore) -> dict[str, Any] | None:
+    """上一份 `.meta.json` 的 `no_page`（只物化幾檔時沿用——那一輪沒算宇宙，不知道誰被跳過；不是清空）。"""
+    try:
+        previous = json.loads((target.directory / ".meta.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    block = previous.get("no_page") if isinstance(previous, Mapping) else None
+    return dict(block) if isinstance(block, Mapping) else None
+
+
+def write_vocabularies(store: ArtifactStore | None = None, *, no_page: Mapping[str, Any] | None = None) -> Path:
     """把封閉字彙寫成 `.meta.json`，讓 serve 端讀得到而**不必 import `alpha`／`briefing`**。
 
     這是 L16 的直接應用：分類已經有 SSOT，要做的是**讓它跟著資料走到需要它的地方**，
     而不是在 APP 端再寫一份「absence_kind 是什麼意思」的對照表。
+
+    `no_page`：這一輪算過宇宙時，因大買家規則沒產頁的檔（`no_page_entry`）；沒給＝沿用上一份（只物化幾檔的那一輪不知道）。
     """
     from alpha.absence import ABSENCE_KINDS, SETTLED_ABSENCE_KINDS
     from alpha.candidates import (
@@ -2643,6 +2837,14 @@ def write_vocabularies(store: ArtifactStore | None = None) -> Path:
         # 對不上的三種、怎麼清、等待徽章的字也跟著走
         "story_page": {**story_whitelist(), "gap_kinds": list(STORY_PAGE_GAP_KINDS),
                        "gap_remedy": dict(STORY_PAGE_GAP_REMEDY), "wait_status_labels": dict(WAIT_STATUS_LABELS)},
+        # 個股頁頂端走勢圖（Phase 9C Step 9C.1）：三個區間的鍵與中文、預設區間、價格來源與怎麼讀——前端不另抄（L16）
+        "price_top": {"windows": [{"key": k, "label": label} for k, label, _days in PRICE_TOP_WINDOWS],
+                      "default_window": PRICE_TOP_DEFAULT_WINDOW, "sources": dict(PRICE_SOURCES),
+                      "notes": dict(PRICE_TOP_NOTES)},
+        # 沒有產頁的大買家（Phase 9C 第 6 題）：API 與前端分得出「沒有產頁」與「讀不到」（L12）
+        # 沒算過宇宙、也沒有上一份＝說不出誰被跳過（as_of=None），不是「沒有人被跳過」
+        "no_page": dict(no_page) if no_page is not None else (_previous_no_page(target)
+                                                              or {"rule": NO_PAGE_RULE, "as_of": None, "tickers": {}}),
     }
     path = target.directory / ".meta.json"
     tmp = path.with_suffix(".json.tmp")
@@ -2656,6 +2858,8 @@ __all__ = ["BETA_MATERIALIZER_VERSION", "BETA_THIS_IS_NOT", "GRAPH_WALK_MATERIAL
            "STRUCTURE_TABLE_THIS_IS_NOT",
            "build_beta_artifact", "build_graph_walk_artifact", "build_overview",
            "build_structure_table_artifact", "materialize", "materialize_beta",
+           "PRICE_SOURCES", "PRICE_TOP_WINDOWS", "build_price_top", "price_sources_line",
+           "NO_PAGE_RULE", "no_page_entry",
            "materialize_graph_walk", "materialize_many", "materialize_structure_table", "materialize_view",
            "POSITIONS_MATERIALIZER_VERSION", "POSITIONS_THIS_IS_NOT",
            "build_positions_artifact", "materialize_positions",

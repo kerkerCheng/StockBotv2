@@ -84,6 +84,28 @@ def _active_page_tickers() -> tuple[list[str], list[str]]:
     return sorted(tickers), warnings
 
 
+def _mega_anchor_tickers() -> dict[str, str]:
+    """大買家（`config/alpha_screen.json` 的 `excluded_mega_anchors`，讀法只有 `alpha.providers.edge.load_edge_thresholds` 一份）
+    → `{research_ticker: company_id}`；名冊沒有上市代號的不列。"""
+    from alpha.providers.edge import load_edge_thresholds
+    from identity import get_registry
+
+    registry = get_registry()
+    out: dict[str, str] = {}
+    for company_id in load_edge_thresholds()["excluded_mega_anchors"]:
+        ticker = registry.research_ticker(company_id)
+        if ticker:
+            out[ticker.strip().upper()] = company_id
+    return out
+
+
+def _mega_skips(universe: set[str], *, explicit: set[str], active: set[str]) -> dict[str, str]:
+    """這一輪因為「大買家、沒有現行敘事、沒有持有、沒有故事頁」而不產頁的檔（Phase 9C 第 6 題）：`{ticker: company_id}`。
+    只從宇宙旗標帶進來的檔裡挑；命令列明寫的代號照產（使用者點名）。`active`＝現行敘事 ∪ 已持有 ∪ 故事頁（`_active_page_tickers`）。"""
+    megas = _mega_anchor_tickers()
+    return {t: megas[t] for t in sorted(universe) if t in megas and t not in explicit and t not in active}
+
+
 def _stores(args: argparse.Namespace) -> tuple[ArtifactStore, StateArtifactStore]:
     analyst_dir = Path(args.dir) if getattr(args, "dir", None) else None
     explicit_state = Path(args.state_dir) if getattr(args, "state_dir", None) else None
@@ -106,7 +128,7 @@ def cmd_materialize(args: argparse.Namespace) -> int:
         materialize_daily, materialize_graph_walk, materialize_layer_notes,
         materialize_many, materialize_positions,
         materialize_structure_readings,
-        materialize_structure_table, write_vocabularies,
+        materialize_structure_table, price_sources_line, write_vocabularies,
     )
 
     store, state_store = _stores(args)
@@ -184,7 +206,9 @@ def cmd_materialize(args: argparse.Namespace) -> int:
     state_only = any(getattr(args, flag, False) for flag in _STATE_FLAGS)
     universe_flag = bool(args.tracked or getattr(args, "active_pages", False) or getattr(args, "registry_listed", False))
     tickers = list(args.tickers) if args.tickers else ([] if (state_only or universe_flag) else store.tickers())
+    explicit = {str(t).strip().upper() for t in (args.tickers or ())}
     active_warnings: list[str] = []
+    active: list[str] | None = None
     if args.tracked:
         tracked = _tracked_tickers()
         print(f"追蹤中 {len(tracked)} 檔（來源：thesis lifecycle ＋ Decision cohort ＋主題核心公司）")
@@ -200,6 +224,29 @@ def cmd_materialize(args: argparse.Namespace) -> int:
         print(f"registry 已上市 {len(listed)} 檔（來源：config/company_identity.json 的 research_ticker；"
               "不動 pq1 的 tracked 導出）")
         tickers = sorted(set(tickers) | set(listed))
+    # 大買家沒有敘事不產頁（Phase 9C 第 6 題）：只動宇宙旗標帶進來的檔。分不出誰有敘事／持有／故事頁（來源讀不到）就整輪不套用——
+    # 寧可多產幾頁，也不把有持有的大買家當成沒有（INV-3；與 --prune-inactive 的保護同一個理由）。
+    no_page = None
+    if universe_flag and tickers:
+        mega_warnings = active_warnings
+        if active is None:          # 只給 --tracked／--registry-listed：另讀一次活躍頁來源（警告只管這一段，不改 --prune-inactive 的保護）
+            active, mega_warnings = _active_page_tickers()
+            for warn in mega_warnings:
+                print(f"⚠ 活躍頁來源不完整：{warn}", file=sys.stderr)
+        if mega_warnings:
+            print("⚠ 大買家不產頁這一輪不套用（活躍頁來源不完整，分不出哪幾檔有敘事、持有或故事頁）", file=sys.stderr)
+        else:
+            try:
+                skipped = _mega_skips(set(tickers), explicit=explicit, active={t.upper() for t in active})
+            except Exception as exc:  # noqa: BLE001 — 名單讀不到：照舊產頁，理由照印
+                print(f"⚠ 大買家名單讀不到，這一輪不套用（{type(exc).__name__}: {str(exc)[:120]}）", file=sys.stderr)
+            else:
+                from .materialize import no_page_entry
+
+                no_page = no_page_entry(skipped, as_of=as_of)
+                tickers = [t for t in tickers if t.upper() not in skipped]
+                print(f"大買家沒有敘事、不產頁 {len(skipped)} 檔"
+                      + (f"：{'、'.join(skipped)}" if skipped else "") + "（只當需求那一頭觀測）")
     if getattr(args, "prune_inactive", False) and tickers:
         if active_warnings:
             print("⚠ 跳過 --prune-inactive（部分活躍頁來源未讀到，避免以殘缺宇宙誤刪快取）："
@@ -227,8 +274,10 @@ def cmd_materialize(args: argparse.Namespace) -> int:
     if tickers and getattr(args, "candidates", False) and as_of is None:
         shared = candidate_context(sorted(set(tickers) | set(store.tickers())), board=True, state_store=state_store)
     if tickers:
-        results = materialize_many(tickers, as_of=as_of, store=store, candidates=shared, state_store=state_store)
-        vocab_path = write_vocabularies(store)
+        price_sources: dict[str, str] = {}
+        results = materialize_many(tickers, as_of=as_of, store=store, candidates=shared, state_store=state_store,
+                                   price_sources=price_sources)
+        vocab_path = write_vocabularies(store, no_page=no_page)
         total += len(results)
         for ticker, path, reason in results:
             if path is None:
@@ -237,6 +286,7 @@ def cmd_materialize(args: argparse.Namespace) -> int:
             else:
                 size = path.stat().st_size
                 print(f"✓ {ticker} → {path.name}（{size:,} bytes）")
+        print(price_sources_line(price_sources))
         print(f"字彙表 → {vocab_path.name}")
     # 候選狀態板（Phase 3 Step 3.6）：**放在單檔 materialize 之後**——宇宙取自同一個 store 的目錄，
     # 同一輪新 materialize 的檔要算進去（3.6 審查：原本在前面，取樣到的是上一輪的目錄）。各自 fail-soft。

@@ -1,4 +1,5 @@
-"""已收盤日線序列的 provider（yfinance 唯讀），以及「最後一根 K 棒收盤了沒」的**唯一 owner**。
+"""已收盤日線序列的 provider（yfinance 唯讀；本機 Engine C `price_history` 唯讀：`local_close_series`），
+以及「最後一根 K 棒收盤了沒」的**唯一 owner**。
 
 從 `alpha/position_events.py` 分出來的抓取段：那一支必須維持零外部相依才能離線
 測試（`FORBIDDEN_IN_ALPHA` 含 `yfinance`），而 I/O 的家在 `alpha/providers/`。
@@ -18,7 +19,7 @@ from datetime import datetime, timezone
 from typing import Any, Iterable, Mapping, MutableMapping
 
 __all__ = ["BAR_STATE_LABELS", "bar_state", "closed_points", "closing_bars_line", "fetch_close_series",
-           "summarize_bar_states"]
+           "local_close_series", "summarize_bar_states"]
 
 #: 最後一根 K 棒的收盤狀態（封閉字彙）。取價端每檔記一個，呼叫端計數——拿掉的與說不出的都要數得到（INV-3）。
 BAR_STATE_LABELS: Mapping[str, str] = {
@@ -100,6 +101,55 @@ def closing_bars_line(summary: Mapping[str, Any] | None) -> str | None:
     return (f"未收盤 K 棒：拿掉 {len(dropped)} 檔" + (f"（{'、'.join(dropped)}）" if dropped else "")
             + f"——那幾檔的現價是前一個收盤；收盤狀態未知 {len(unknown)} 檔"
             + (f"（{'、'.join(unknown)}，照用最後一根）" if unknown else ""))
+
+
+def local_close_series(
+    conn: Any,
+    tickers: Iterable[str],
+    *,
+    as_of: Any = None,
+    start: Any = None,
+    sessions: int | None = None,
+    last_bars: MutableMapping[str, str | None] | None = None,
+) -> dict[str, list[dict[str, Any]]]:
+    """讀本機日線（Engine C `price_history`，daily `02b_history_incremental` 每天整段重抓）→ {ticker: [{session_date, close, …}]}。
+    **唯讀、零網路**（Phase 9C Step 9C.1：每日物化不再逐檔連外抓價）。
+
+    形狀與 `fetch_close_series` 相容：`close`＝還原收盤（`close_adjusted`，分割＋股利調整——與 yfinance `history()` 預設的
+    `Close` 同一種口徑）；另帶 `close_raw`（當天實際成交的收盤，現價用這個）、`quote_unit`、`settlement_currency`（照名冊存，
+    不改寫成 ISO code）。兩個收盤欄各有用途（L12）：畫線與漲跌用還原、現價印原始——除權息日兩者不同。
+
+    `as_of`：只取 `bar_date ≤ as_of`（回看視角，INV-6；預設今天）；`start`：只取 ≥ 那一天；`sessions`：只留最後 N 根。
+    沒有還原收盤的列不收（不是觀測——畫不出來）。`last_bars` 給了就逐檔記下「本機最後一根的日期」，本機一列都沒有＝None
+    （呼叫端分得出「本機沒有」與「有但落後」：daily 05:30 抓的時候亞股前一個交易日常常還沒進來，2026-12-09 實查 114 檔落後一天）。
+    取數走 `engine_c.history.price_series`（同一張表只有一個讀法，L16）。
+    """
+    from datetime import date as _date
+
+    from engine_c.history import price_series
+
+    day = as_of or _date.today()
+    out: dict[str, list[dict[str, Any]]] = {}
+    for ticker in tickers:
+        symbol = str(ticker).strip()
+        if not symbol:
+            continue
+        rows = []
+        for bar in price_series(conn, symbol, as_of=day, start=start):
+            adjusted = bar.get("close_adjusted")
+            if adjusted is None:
+                continue
+            raw = bar.get("close_raw")
+            rows.append({"session_date": str(bar["bar_date"])[:10], "close": float(adjusted),
+                         "close_raw": float(raw) if raw is not None else None,
+                         "quote_unit": bar.get("quote_unit"), "settlement_currency": bar.get("settlement_currency")})
+        if sessions is not None:
+            rows = rows[-int(sessions):]
+        if last_bars is not None:
+            last_bars[symbol] = rows[-1]["session_date"] if rows else None
+        if rows:
+            out[symbol] = rows
+    return out
 
 
 def fetch_close_series(

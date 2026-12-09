@@ -423,3 +423,160 @@ def test_vocabularies_carry_the_one_story_page_whitelist(tmp_path) -> None:
         re.compile(pattern)
     assert re.fullmatch(meta["patterns"]["href"], "https://example.com/a")
     assert not re.fullmatch(meta["patterns"]["href"], "javascript:alert(1)")
+
+
+# ---------------------------------------------------------------------------
+# 頂端價格格（Phase 9C Step 9C.1）：本機日線優先、退回連外、三種來源、區間與缺席
+# ---------------------------------------------------------------------------
+
+def _bars(start: str, n: int, *, raw0: float = 100.0, unit: str = "USD", currency: str = "USD",
+          dividend_gap: float = 0.0) -> list[dict]:
+    """n 個工作日的日線（還原＝原始 − dividend_gap，模擬除權息後兩欄不同）。"""
+    from datetime import date as _d, timedelta as _td
+
+    day, out = _d.fromisoformat(start), []
+    while len(out) < n:
+        if day.weekday() < 5:
+            raw = raw0 + len(out)
+            out.append({"session_date": day.isoformat(), "close": raw - dividend_gap, "close_raw": raw,
+                        "quote_unit": unit, "settlement_currency": currency})
+        day += _td(days=1)
+    return out
+
+
+def _price_db(tmp_path, rows_by_ticker):
+    import sqlite3
+
+    from engine_c.history_backfill import ensure_history_schema
+
+    conn = sqlite3.connect(tmp_path / "ec.sqlite")
+    ensure_history_schema(conn)
+    for ticker, rows in rows_by_ticker.items():
+        conn.executemany(
+            "INSERT INTO price_history VALUES (?,?,?,?,?,?,?,?)",
+            [(ticker, r["session_date"], r["close_raw"], r["close"], r["quote_unit"], r["settlement_currency"],
+              "test", "2026-12-08T22:00:00+00:00") for r in rows])
+    conn.commit()
+    return conn
+
+
+def test_price_top_three_windows_current_is_raw_close_and_line_is_adjusted() -> None:
+    """畫線與漲跌用還原、現價印原始（L12）；三個區間各有起點與高低；報價單位照存（GBp 不改成 GBP）。"""
+    from webapp.materialize import PRICE_TOP_WINDOWS, build_price_top
+
+    rows = _bars("2023-11-01", 800, unit="GBp", currency="GBP", dividend_gap=0.5)
+    top = build_price_top({"rows": rows, "source": "local"})
+    assert top["absence"] is None and top["source"] == "local"
+    assert len(top["dates"]) == len(top["closes"]) and top["dates"] == sorted(top["dates"])
+    assert top["closes"][-1] == rows[-1]["close"] and top["current"]["value"] == rows[-1]["close_raw"]
+    assert top["current"]["quote_unit"] == "GBp" and top["current"]["settlement_currency"] == "GBP"
+    assert top["current"]["date"] == rows[-1]["session_date"] and top["current"]["basis"] == "close_raw"
+    assert [w["key"] for w in top["windows"]] == [k for k, _l, _d in PRICE_TOP_WINDOWS]
+    for window in top["windows"]:
+        assert window["absence"] is None
+        span = top["closes"][window["start_index"]:]
+        assert window["high"]["value"] == max(span) and window["low"]["value"] == min(span)
+        assert top["dates"][window["start_index"]] == window["start_date"]
+    assert abs(top["day_change"]["ratio"] - (rows[-1]["close"] / rows[-2]["close"] - 1)) < 1e-6
+    assert top["dates"][0] >= "2023-11-01" and len(top["dates"]) < 800, "三年以前的根不存（省體積）"
+
+
+def test_price_top_short_history_declares_the_missing_windows_instead_of_drawing_half() -> None:
+    from webapp.materialize import build_price_top
+
+    top = build_price_top({"rows": _bars("2026-06-01", 130), "source": "local"})
+    by = {w["key"]: w for w in top["windows"]}
+    assert by["3m"]["absence"] is None
+    for key in ("1y", "3y"):
+        assert by[key]["absence"]["kind"] == "provider_missing" and by[key]["high"] is None
+        assert by[key]["start_index"] is None
+
+
+def test_price_top_none_and_online_are_named_not_blank() -> None:
+    """都沒有＝具名缺席（不是空框）；連外退回沒有原始收盤欄——現價印 provider 的最後一根並標明。"""
+    from webapp.materialize import build_price_top
+
+    none = build_price_top({"rows": [], "source": "none", "reason": "本機日線沒有這一檔；連外也沒抓到"})
+    assert none["absence"]["kind"] == "upstream_unavailable" and "連外也沒抓到" in none["absence"]["reason"]
+    assert none["current"] is None and none["dates"] == []
+    online = build_price_top({"rows": [{**r, "close_raw": None} for r in _bars("2026-11-02", 20)],
+                              "source": "online", "reason": "本機日線沒有這一檔"})
+    assert online["current"]["basis"] == "provider_close" and online["current"]["value"] == online["closes"][-1]
+    one = build_price_top({"rows": _bars("2026-12-07", 1), "source": "local"})
+    assert one["day_change"]["ratio"] is None and one["day_change"]["absence"]["kind"] == "provider_missing"
+
+
+def test_close_series_reads_local_first_and_never_fetches_when_local_has_rows(tmp_path) -> None:
+    from webapp.materialize import _close_series
+
+    conn = _price_db(tmp_path, {"AAA": _bars("2026-01-05", 200)})
+
+    def boom(*_a, **_k):
+        raise AssertionError("本機有列就不連外")
+
+    got = _close_series("AAA", conn=conn, fetch=boom)
+    assert got["source"] == "local" and got["rows"][-1]["session_date"] == got["last_bar"]
+    assert got["rows"][-1]["close_raw"] is not None
+
+
+def test_close_series_falls_back_online_only_when_local_has_nothing(tmp_path) -> None:
+    from webapp.materialize import _close_series
+
+    conn = _price_db(tmp_path, {"AAA": _bars("2026-01-05", 5)})
+    calls = []
+
+    def fake_fetch(tickers, *, sessions, **_k):
+        calls.append((list(tickers), sessions))
+        return {"BBB": [{"session_date": "2026-12-07", "close": 9.0}, {"session_date": "2026-12-08", "close": 10.0}]}
+
+    got = _close_series("BBB", conn=conn, fetch=fake_fetch)
+    assert got["source"] == "online" and calls == [(["BBB"], 760)] and got["reason"] == "本機日線沒有這一檔"
+    assert got["rows"][-1]["close_raw"] is None
+    nothing = _close_series("CCC", conn=conn, fetch=lambda *a, **k: {})
+    assert nothing["source"] == "none" and nothing["rows"] == [] and "連外也沒抓到" in nothing["reason"]
+
+
+def test_close_series_as_of_reads_local_up_to_that_day_and_never_goes_online(tmp_path) -> None:
+    """回看視角：本機照 bar_date ≤ T 取；本機沒有就說沒有——不連外（連外只有現在的價，INV-6）。"""
+    from datetime import date as _d
+
+    from webapp.materialize import _close_series
+
+    conn = _price_db(tmp_path, {"AAA": _bars("2026-01-05", 200)})
+    got = _close_series("AAA", conn=conn, as_of=_d(2026, 3, 2), fetch=lambda *a, **k: 1 / 0)
+    assert got["source"] == "local" and got["rows"][-1]["session_date"] <= "2026-03-02"
+    missing = _close_series("ZZZ", conn=conn, as_of=_d(2026, 3, 2), fetch=lambda *a, **k: 1 / 0)
+    assert missing["source"] == "none" and "INV-6" in missing["reason"]
+
+
+def test_price_sources_line_names_every_online_and_missing_ticker() -> None:
+    from webapp.materialize import price_sources_line
+
+    line = price_sources_line({"A": "local", "B": "online", "C": "none", "D": "local"})
+    assert line == "價格來源：本機 2 檔／連外 1 檔（B）／都沒有 1 檔（C）"
+
+
+def test_price_top_rides_in_the_artifact_but_not_in_freshness() -> None:
+    from webapp.materialize import build_price_top
+
+    top = build_price_top({"rows": _bars("2026-01-05", 200), "source": "local"})
+    with_top, without = materialize_view(fake_view(), price_top=top), materialize_view(fake_view())
+    assert with_top["price_top"]["current"]["value"] == top["current"]["value"] and without["price_top"] is None
+    assert with_top["freshness_identity"] == without["freshness_identity"], "價格動了不算認知變了"
+    validate_artifact("TEST", with_top)
+
+
+def test_vocabularies_carry_price_top_words_and_keep_the_last_no_page_list(tmp_path) -> None:
+    """`no_page`：算過宇宙的那一輪寫下名單；只物化幾檔的那一輪沿用上一份（不是清空）；從沒算過＝as_of None（說不出，不是沒有）。"""
+    from webapp.materialize import PRICE_SOURCES, no_page_entry, write_vocabularies
+
+    store = ArtifactStore(tmp_path)
+    first = json.loads(write_vocabularies(store).read_text(encoding="utf-8"))
+    assert first["no_page"]["as_of"] is None and first["no_page"]["tickers"] == {}
+    assert [w["key"] for w in first["price_top"]["windows"]] == ["3m", "1y", "3y"]
+    assert first["price_top"]["default_window"] == "1y" and first["price_top"]["sources"] == PRICE_SOURCES
+    written = json.loads(write_vocabularies(store, no_page=no_page_entry({"NVDA": "co:nvidia"})).read_text(
+        encoding="utf-8"))
+    assert written["no_page"]["tickers"] == {"NVDA": {"company_id": "co:nvidia"}}
+    kept = json.loads(write_vocabularies(store).read_text(encoding="utf-8"))
+    assert kept["no_page"] == written["no_page"]

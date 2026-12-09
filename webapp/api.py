@@ -377,6 +377,20 @@ async def stock_detail(request: Request) -> Response:
     try:
         payload, freshness = store.read(ticker)
     except ArtifactUnavailable as exc:
+        # 「沒有產頁」與「讀不到」是兩件事（L12；Phase 9C 第 6 題）：大買家沒有敘事時物化刻意不產頁——名單由物化寫進
+        # `.meta.json`（`no_page`），這裡只照抄；檔案還在（壞掉）就照舊是讀不到。
+        no_page = (_read_vocabularies(store).get("vocabularies") or {}).get("no_page") or {}
+        entry = (no_page.get("tickers") or {}).get(str(ticker).upper()) if isinstance(no_page, Mapping) else None
+        try:
+            exists = store.path_for(ticker).exists()
+        except Exception:  # noqa: BLE001 — 代號不合 slug 規則：照舊回讀不到
+            exists = True
+        if isinstance(entry, Mapping) and not exists:
+            return _json({"error": {"kind": "no_page", "ticker": str(ticker).upper(),
+                                    "company_id": entry.get("company_id"), "reason": no_page.get("rule"),
+                                    "as_of": no_page.get("as_of"),
+                                    "note": "這不是讀不到——是刻意不產頁：大買家只當需求那一頭觀測，不做個股研究。"}},
+                         status=404)
         return _json({"error": {"kind": "artifact_unavailable", "ticker": exc.ticker,
                                 "reason": exc.reason,
                                 "remedy": "跑 `python -m webapp materialize " + str(exc.ticker) + "`",

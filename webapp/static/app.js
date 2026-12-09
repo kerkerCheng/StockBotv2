@@ -1497,6 +1497,15 @@ async function renderDetail(ticker) {
     app.appendChild(backLink);
     const box = el('div', 'error');
     const detail = (err.body && err.body.error) || {};
+    // 「沒有產頁」（大買家沒有敘事，物化刻意不產）不是讀不到（Phase 9C 第 6 題；L12）——標題不同、不印修法
+    if (detail.kind === 'no_page') {
+      box.className = 'note-box';
+      box.appendChild(el('h2', null, `${ticker} 沒有個股頁`));
+      box.appendChild(el('p', null, detail.reason || ''));
+      if (detail.note) box.appendChild(el('p', 'note', detail.note));
+      app.appendChild(box);
+      return;
+    }
     box.appendChild(el('h2', null, `讀不到 ${ticker} 的判讀`));
     box.appendChild(el('p', null, detail.reason || detail.message || 'request failed'));
     if (detail.remedy) {

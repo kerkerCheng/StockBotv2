@@ -188,6 +188,24 @@ def test_errors_never_leak_paths_tracebacks_or_credentials(client) -> None:
             assert leak not in text, (path, leak)
 
 
+def test_a_mega_without_a_page_is_no_page_not_unreadable(tmp_path) -> None:
+    """Phase 9C 第 6 題：大買家沒有敘事時物化刻意不產頁——API 回 `no_page`（404），不是「讀不到」（503）；
+    名單外的缺頁、以及名單內但檔案壞掉的，照舊是讀不到（L12：兩種沒有不同形）。"""
+    from webapp.materialize import no_page_entry
+
+    store = ArtifactStore(tmp_path)
+    store.write(materialize_view(fake_view("READY")))
+    write_vocabularies(store, no_page=no_page_entry({"NVDA": "co:nvidia", "MSFT": "co:microsoft"}))
+    store.path_for("MSFT").write_text("{half", encoding="utf-8")
+    client = TestClient(create_app(tmp_path))
+    nvda = client.get("/api/v1/stocks/NVDA")
+    assert nvda.status_code == 404 and nvda.json()["error"]["kind"] == "no_page"
+    assert nvda.json()["error"]["company_id"] == "co:nvidia" and "大買家" in nvda.json()["error"]["reason"]
+    for ticker in ("NOPE", "MSFT"):
+        other = client.get(f"/api/v1/stocks/{ticker}")
+        assert other.status_code == 503 and other.json()["error"]["kind"] == "artifact_unavailable", ticker
+
+
 def test_an_unexpected_exception_returns_a_fixed_shape_not_its_message(client, monkeypatch) -> None:
     """未預期例外的訊息可能含檔案路徑或查詢內容——**一律不得回給用戶端**。
 

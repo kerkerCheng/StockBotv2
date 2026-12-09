@@ -87,7 +87,7 @@ def test_prune_inactive_removes_only_non_target_caches_and_prints_full_list(tmp_
         return [(t, store.path_for(t), None) for t in tickers]
 
     monkeypatch.setattr("webapp.materialize.materialize_many", fake_materialize_many)
-    monkeypatch.setattr("webapp.materialize.write_vocabularies", lambda s: tmp_path / ".meta.json")
+    monkeypatch.setattr("webapp.materialize.write_vocabularies", lambda s, **_k: tmp_path / ".meta.json")
     monkeypatch.setattr(web_main, "_active_page_tickers", lambda: (["COHR"], []))
 
     rc = web_main.main(["materialize", "--active-pages", "--prune-inactive", "--dir", str(tmp_path)])
@@ -106,7 +106,7 @@ def test_prune_inactive_skips_fail_safe_when_active_source_unavailable(tmp_path:
 
     monkeypatch.setattr("webapp.materialize.materialize_many",
                         lambda tickers, **_kw: [(t, store.path_for(t), None) for t in tickers])
-    monkeypatch.setattr("webapp.materialize.write_vocabularies", lambda s: tmp_path / ".meta.json")
+    monkeypatch.setattr("webapp.materialize.write_vocabularies", lambda s, **_k: tmp_path / ".meta.json")
     monkeypatch.setattr(web_main, "_active_page_tickers", lambda: (["COHR"], ["持股 Sheet 讀不到（ConnectionError）"]))
 
     rc = web_main.main(["materialize", "--active-pages", "--prune-inactive", "--dir", str(tmp_path)])
@@ -135,7 +135,7 @@ def test_active_page_tickers_flags_story_page_parse_errors_to_protect_prune(tmp_
     store.write(materialize_view(fake_view("PROTECTED")))
     monkeypatch.setattr("webapp.materialize.materialize_many",
                         lambda ts, **_kw: [(t, store.path_for(t), None) for t in ts])
-    monkeypatch.setattr("webapp.materialize.write_vocabularies", lambda s: tmp_path / ".meta.json")
+    monkeypatch.setattr("webapp.materialize.write_vocabularies", lambda s, **_k: tmp_path / ".meta.json")
 
     rc = web_main.main(["materialize", "--active-pages", "--prune-inactive", "--dir", str(tmp_path)])
     assert rc == 0

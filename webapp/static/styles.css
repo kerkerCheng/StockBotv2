@@ -271,6 +271,11 @@ details[open] > summary::before { content: "▾ "; }
   border-radius: var(--radius); padding: 14px; color: var(--text);
 }
 .error code { background: var(--surface-2); padding: 1px 5px; border-radius: 5px; font-size: 12px; }
+/* 沒有產頁（大買家沒有敘事；Phase 9C 第 6 題）：不是錯誤，框不用錯誤的紅邊 */
+.note-box {
+  background: var(--surface); border: 1px solid var(--border, var(--surface-2));
+  border-radius: var(--radius); padding: 14px; color: var(--text);
+}
 
 /* APP 跑的是舊程式（Phase 6 Step 6.7b）：頁面最上方、每一頁都在，直到重啟。 */
 .code-banner {

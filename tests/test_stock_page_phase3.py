@@ -796,7 +796,8 @@ def test_materialize_many_loads_each_context_once_and_wires_them_into_every_page
     monkeypatch.setattr(mat, "readings_context", fake_readings)
     monkeypatch.setattr(mat, "candidate_context", fake_candidates)
     monkeypatch.setattr(sources, "fetch_alpha_investment_view", fake_fetch)
-    monkeypatch.setattr(mat, "_close_series", lambda ticker, **k: [])
+    monkeypatch.setattr(mat, "_close_series", lambda ticker, **k: {"rows": [], "source": "none", "last_bar": None,
+                                                                   "reason": "測試"})
     seen = []
     real_input = mat.candidate_input_for
     monkeypatch.setattr(mat, "candidate_input_for", lambda ctx, view: (seen.append(ctx), real_input(ctx, view))[1])
@@ -945,7 +946,7 @@ def test_cmd_materialize_shares_one_board_context_between_pages_and_board(tmp_pa
     monkeypatch.setattr(mat, "candidate_context", fake_ctx)
     monkeypatch.setattr(mat, "materialize_many", fake_many)
     monkeypatch.setattr(mat, "materialize_candidates", fake_board)
-    monkeypatch.setattr(mat, "write_vocabularies", lambda store=None: tmp_path / ".meta.json")
+    monkeypatch.setattr(mat, "write_vocabularies", lambda store=None, **_k: tmp_path / ".meta.json")
     args = cli.build_parser().parse_args(["materialize", "AXTI", "--candidates", "--dir", str(tmp_path / "av"),
                                           "--state-dir", str(tmp_path / "state")])
     cli.cmd_materialize(args)
