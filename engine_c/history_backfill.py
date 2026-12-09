@@ -580,20 +580,68 @@ def build_price_rows(bars: Sequence[Mapping[str, Any]], *, ticker: str, quote_un
             "close_raw": (float(close) * factor if close is not None else None),
             "close_adjusted": (float(bar["adj_close"]) if bar.get("adj_close") is not None else None),
             "quote_unit": quote_unit, "settlement_currency": settlement_currency,
-            "source": SOURCE_PRICES, "fetched_at": fetched_at,
+            "source": SOURCE_QUOTE if bar.get("from_quote") else SOURCE_PRICES, "fetched_at": fetched_at,
         })
     return rows, actions
 
 
-def fetch_price_bars(ticker: str, *, today: date) -> list[dict[str, Any]]:
-    """yfinance 3 年日線（含今天）。取不到就 raise——空序列會被讀成「沒有價格」。"""
+#: 日線少了最後一個已收盤交易日時，用同一個回應的報價補的那一根（#206，Phase 9C 修訂 A9）——來源分開標（L12）；
+#: 隔天整段重抓時 yfinance 的日線有了，同一天那一列就被覆寫回 `SOURCE_PRICES`。
+SOURCE_QUOTE = "yfinance://history_metadata.regularMarketPrice"
+
+
+def settle_last_session(bars: Sequence[Mapping[str, Any]], metadata: Mapping[str, Any] | None, *,
+                        now: datetime | None = None) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """yfinance 日線的最後一段只留**已收盤**的交易日（#206，2026-12-09；純函式）。回 `(bars, note)`。
+
+    1. 最後一根是交易所當地今天、還沒收盤 → 拿掉（`alpha.providers.close_series.bar_state` 同一個判法——白天互動跑回填時，
+       台股與歐股的進行中那一根不准寫進本機日線）。
+    2. 日線少了最後一個已收盤的交易日（清晨 05:40 抓的時候，亞股前一個交易日的日線常常還沒有：11-20 起台股 ETF 幾乎天天落後一天、
+       2330 不會；12-09 那一輪 74 檔停在 12-07）→ 用同一個回應的 `history_metadata`（`regularMarketTime`／`regularMarketPrice`）
+       補那一根：報價的交易所當地日期晚於最後一根、而且那一段已收盤（同一個 `bar_state`）才補；收盤與還原收盤都用報價
+       （最後一根之後沒有除權息，還原收盤就是收盤）。還沒收盤或說不出收盤了沒 → 不補。
+    `note`：`{"last_bar": 狀態, "dropped": 拿掉的日期或 None, "filled": 補的日期或 None}`——進報告（INV-3）。"""
+    from zoneinfo import ZoneInfo
+
+    from alpha.providers.close_series import bar_state
+
+    out = [dict(b) for b in bars]
+    note: dict[str, Any] = {"last_bar": None, "dropped": None, "filled": None}
+    meta = metadata or {}
+    tz_name = meta.get("exchangeTimezoneName")
+    try:
+        tz = ZoneInfo(str(tz_name)) if tz_name else None
+    except Exception:  # noqa: BLE001 — 認不得的時區＝說不出交易所的今天，不拿掉也不補
+        tz = None
+    if out and tz is not None:
+        stamp = datetime.combine(out[-1]["date"], datetime.min.time(), tzinfo=tz)
+        note["last_bar"] = bar_state(stamp, meta, now=now)
+        if note["last_bar"] == "dropped_unfinished":
+            note["dropped"] = out.pop()["date"].isoformat()
+    when, price = meta.get("regularMarketTime"), meta.get("regularMarketPrice")
+    if tz is None or not isinstance(when, (int, float)) or not isinstance(price, (int, float)) or price <= 0:
+        return out, note
+    quote_day = datetime.fromtimestamp(when, tz).date()
+    if out and quote_day <= out[-1]["date"]:
+        return out, note
+    if bar_state(datetime.combine(quote_day, datetime.min.time(), tzinfo=tz), meta, now=now) != "closed":
+        return out, note
+    out.append({"date": quote_day, "close": float(price), "adj_close": float(price), "split": 0.0, "from_quote": True})
+    note["filled"] = quote_day.isoformat()
+    return out, note
+
+
+def fetch_price_bars(ticker: str, *, today: date, notes: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    """yfinance 3 年日線（含今天）。取不到就 raise——空序列會被讀成「沒有價格」。
+    最後一段照 `settle_last_session` 只留已收盤的交易日（拿掉進行中的、補日線還沒有的那一根）；`notes` 給了就寫進它的結果。"""
     import math
 
     import yfinance as yf
 
     start = today - timedelta(days=365 * PRICE_HISTORY_YEARS + 30)
-    frame = yf.Ticker(ticker).history(start=start.isoformat(), end=(today + timedelta(days=1)).isoformat(),
-                                      auto_adjust=False, actions=True)
+    handle = yf.Ticker(ticker)
+    frame = handle.history(start=start.isoformat(), end=(today + timedelta(days=1)).isoformat(),
+                           auto_adjust=False, actions=True)
     if frame is None or frame.empty:
         raise HistoryBackfillError(f"{ticker}：yfinance 沒有回任何日線")
     bars = []
@@ -607,6 +655,9 @@ def fetch_price_bars(ticker: str, *, today: date) -> list[dict[str, Any]]:
             "adj_close": None if adj is None or (isinstance(adj, float) and math.isnan(adj)) else float(adj),
             "split": float(split) if split and not (isinstance(split, float) and math.isnan(split)) else 0.0,
         })
+    bars, note = settle_last_session(bars, getattr(handle, "history_metadata", None))
+    if notes is not None:
+        notes.update(note)
     return bars
 
 
@@ -907,7 +958,8 @@ def run(conn: Any, *, tickers: Sequence[str] | None = None, incremental: bool = 
         if prices:
             quote_unit, settlement = _registry_units(company_id)
             try:
-                bars = fetch_price_bars(ticker, today=today)
+                last: dict[str, Any] = {}
+                bars = fetch_price_bars(ticker, today=today, notes=last)
                 rows, actions = build_price_rows(bars, ticker=ticker, quote_unit=quote_unit,
                                                  settlement_currency=settlement, fetched_at=fetched_at)
                 upsert_prices(conn, rows, actions)
@@ -916,7 +968,9 @@ def run(conn: Any, *, tickers: Sequence[str] | None = None, incremental: bool = 
                                    "empty_bars_skipped": len(bars) - len(rows),
                                    "earliest": rows[0]["bar_date"] if rows else None,
                                    "latest": rows[-1]["bar_date"] if rows else None,
-                                   "quote_unit": quote_unit, "settlement_currency": settlement}
+                                   "quote_unit": quote_unit, "settlement_currency": settlement,
+                                   # #206：最後一段拿掉了哪一根（進行中）、用報價補了哪一根（日線還沒有）
+                                   "unfinished_dropped": last.get("dropped"), "filled_from_quote": last.get("filled")}
             except Exception as exc:  # noqa: BLE001
                 entry["prices"] = {"outcome": "unavailable", "absence": f"{type(exc).__name__}: {exc}"[:300]}
         if edgar:
@@ -960,6 +1014,9 @@ def summarize(report: Mapping[str, Any]) -> dict[str, Any]:
         "edgar": dict(Counter((e.get("edgar") or {}).get("outcome", "skipped") for e in tickers.values())),
         # 募資文件清單（Phase 6 Step 6.6）：寫了幾檔、沒抓（增量沒順帶到）、抓不到——daily 印的 summary 看得到（INV-3）
         "offerings": dict(Counter((e.get("offerings") or {}).get("outcome", "skipped") for e in tickers.values())),
+        # #206（Phase 9C 修訂 A9）：日線少了最後一個已收盤交易日、用報價補的檔數；進行中那一根拿掉的檔數——daily 的 summary 看得到
+        "prices_filled_from_quote": sum(1 for e in tickers.values() if (e.get("prices") or {}).get("filled_from_quote")),
+        "prices_unfinished_dropped": sum(1 for e in tickers.values() if (e.get("prices") or {}).get("unfinished_dropped")),
         "filer_class": dict(Counter((e.get("edgar") or {}).get("filer_class", "—") for e in tickers.values())),
         "rejected_groups": sum(1 for e in tickers.values() for r in (e.get("edgar") or {}).get("rejected") or ()
                                if r.get("kind") != "irregular_period"),

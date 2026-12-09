@@ -420,6 +420,23 @@ def test_next_prompt_orders_decisions_then_research_then_phase() -> None:
     assert "48 小時內" in tl.next_prompt(_counts(disproof_touched=1))
 
 
+def test_the_old_ruler_cell_counts_but_is_passive() -> None:
+    """Phase 9C 修訂 A9（2026-12-09）：現行敘事還帶退役記號的份數照數（寫入端 ⑮ 同一個判法），但它是被動格——換版時照新題目寫、
+    不專程清：不推 /research-drain、不給最老天數。變異：拿掉 next_prompt 的 PASSIVE_KEYS → 第三個 assert 紅。"""
+    slot = SimpleNamespace(key="priced_in", text="已定價：自家三年 {own_history_basis} 第 {own_history_pctile} 百分位。")
+    old = SimpleNamespace(**{**vars(_brief("co:a")), "slots": (slot,)})
+    reason = _brief("co:b", brief_id="ib_2")
+    reason.candidate_state.reason = "不要：非邊緣"
+    clean = SimpleNamespace(**{**vars(_brief("co:c", brief_id="ib_3")),
+                               "slots": (SimpleNamespace(key="priced_in", text="現價只結帳到 FY2027 共識"),)})
+    row = _collect(briefs=[old, reason, clean])["todo.retired_ruler"]
+    assert (row.count, row.oldest_days) == (2, None) and "被動格" in (row.note or "")
+    assert "todo.retired_ruler" in tl.PASSIVE_KEYS
+    assert tl.next_prompt(_counts(retired_ruler=2)).startswith("今天沒有要貼的")
+    assert "舊尺" not in tl.next_prompt(_counts(retired_ruler=2, semantic=1, progress=1))
+    assert _collect(briefs=None)["todo.retired_ruler"].reason == "敘事 ledger 未讀到"
+
+
 def test_next_prompt_says_when_a_cell_was_not_read() -> None:
     counts = _counts()
     counts["todo.semantic"] = None

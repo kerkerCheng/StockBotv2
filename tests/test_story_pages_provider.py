@@ -43,7 +43,7 @@ def _slots() -> dict:
     return {"demand": {"text": "買方擴產。", "evidence_refs": ev},
             "position": {"text": "坐在檢測層，年增 {in_numbers_latest}（{in_numbers_as_of}）。", "evidence_refs": ev},
             "bottleneck": {"text": "卡的是高階機台的量。", "evidence_refs": ev},
-            "priced_in": {"text": "自家三年 {own_history_basis} 第 {own_history_pctile} 百分位。", "evidence_refs": ev},
+            "priced_in": {"text": "現價大致只結帳到 FY2027 共識（三條線卡 ②）。", "evidence_refs": ev},
             "our_bet": {"text": "賭高階機台。", "evidence_refs": ev},
             "what_must_be_true": {"text": "買方照計畫擴產。", "evidence_refs": ev},
             "when": {"text": "{next_checkpoint_date} 檢核點。", "evidence_refs": ev}}
@@ -172,6 +172,54 @@ def test_quote_sources_that_match_nothing_say_so(tmp_path) -> None:
     report = spp.check_folder(folder, **_kw(tmp_path))
     assert "一個檔都沒對到" in _text(report.warnings, "W6")
     assert report.quote_files == []
+
+# ---------------------------------------------------------------- 跨頁逐字一樣（E8 跨頁那一半，Phase 9C 修訂 A9）
+
+def _fake_current_page(tmp_path: Path, company_id: str, ticker: str, html: str) -> None:
+    """帳上另一家的現行頁（片段＋一列帳；sha256 對得上），給跨頁比對讀。"""
+    import hashlib
+
+    data = html.encode("utf-8")
+    rel = Path("library") / "private" / "story_pages" / ticker / "page.html"
+    (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / rel).write_bytes(data)
+    row = {"page_id": f"sp_{ticker.lower():0<16}", "company_id": company_id, "ticker": ticker, "brief_id": "ib_x",
+           "created_at": NOW.isoformat(), "kind": "page", "html_path": rel.as_posix(),
+           "html_sha256": hashlib.sha256(data).hexdigest(), "declaration": {}}
+    _ledger(tmp_path).parent.mkdir(parents=True, exist_ok=True)
+    with _ledger(tmp_path).open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+def test_a_sentence_word_for_word_in_two_other_current_pages_is_refused(tmp_path) -> None:
+    """帳跟著 root 走：讀的是這個根底下的帳與片段（不是真帳）。只和一頁一樣不算；兩頁以上才是「每頁都一樣的話」。"""
+    from alpha.narrative.story_page import parse_fragment, prose_sentences
+
+    folder = _layout(tmp_path)
+    page = (folder / spp.PAGE_FILE).read_text(encoding="utf-8")
+    shared = prose_sentences(parse_fragment(page)[0])[0]
+    other = f"<article class=\"story-page\"><section id=\"q1\"><p>{shared}</p></section></article>"
+    _fake_current_page(tmp_path, "co:aaa", "AAA", other)
+    assert "E8" not in _codes(spp.check_folder(folder, **_kw(tmp_path)).errors)
+    _fake_current_page(tmp_path, "co:bbb", "BBB", other)
+    report = spp.check_folder(folder, **_kw(tmp_path))
+    assert "E8" in _codes(report.errors) and any("也在 AAA、BBB" in s for f in report.errors for s in f.samples)
+    with pytest.raises(ContractViolation, match="E8"):
+        _add(tmp_path, folder)
+
+
+def test_unreadable_other_pages_are_said_not_passed(tmp_path) -> None:
+    def boom(_cid):
+        raise OSError("disk")
+
+    report = spp.check_folder(_layout(tmp_path), **_kw(tmp_path), other_pages=boom)
+    assert "W14" in _codes(report.warnings) and "不是通過" in _text(report.warnings, "W14")
+    _ledger(tmp_path).parent.mkdir(parents=True, exist_ok=True)
+    _ledger(tmp_path).write_text("{not json\n", encoding="utf-8")                # 帳有壞行：比不到那一家，不當核過
+    assert "壞行" in _text(spp.check_folder(_layout(tmp_path / "c"), **_kw(tmp_path)).warnings, "W14")
+    assert "W14" not in _codes(spp.check_folder(_layout(tmp_path / "b"), **_kw(tmp_path / "b"),
+                                                other_pages=lambda _cid: {}).warnings)
+
 
 # ---------------------------------------------------------------- 寫入
 

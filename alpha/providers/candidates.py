@@ -21,7 +21,7 @@ from typing import Any, Callable, Mapping, Sequence
 from ..bet_line import BET_GROUPS, bet_line, check_calendar
 from ..candidates import (
     ANSWER_WORDS, CANDIDATES_THIS_IS_NOT, GROUP_LABELS, GROUPS, IN_NUMBERS_LINES, RETIRED_STATE_LABELS,
-    PRICED_IN_LINES, REWRITE_STATE_WORDS, SIDE_GROUPS, SIDE_LABELS, UNANSWERED, assemble_board, body_version, cap_label,
+    REWRITE_STATE_WORDS, SIDE_GROUPS, SIDE_LABELS, UNANSWERED, assemble_board, body_version, cap_label,
     cited_identities, edge_note, held_index, judgment_version, new_edge_reason, not_edge_pending_note,
     on_threshold_entries, priced_since, rewrite_words, rides_reason, rollup,
     squash, stall_since, three_words, unread_new_edges, wipeout_worst,
@@ -33,7 +33,7 @@ from ..narrative.checkpoints import (PLACEHOLDER, checkpoint_passed, checkpoint_
 from ..narrative.contracts import CANDIDATE_STATES_RETIRED, RECORD_VERSION_V2, InvestorBrief, select_brief
 from ..narrative.depth_check import unchecked_items
 from ..structure_reading.contracts import READING_KINDS, READING_UNITS
-from .briefs import CURRENT_READING_STATUSES, OPEN_READING_KINDS, PRICED_IN_WRITE_LINES
+from .briefs import CURRENT_READING_STATUSES, OPEN_READING_KINDS, priced_in_card_problems
 
 
 def _valued(three_questions: Mapping[str, Any] | None, question: str, keys: Sequence[str]) -> bool:
@@ -61,13 +61,17 @@ def raw_text(ref: str) -> str:
 
 def open_preconditions(brief: InvestorBrief, *, reading_rows: Mapping[tuple[str, str], Mapping[str, Any]],
                        three_questions: Mapping[str, Any] | None, blocking: Sequence[str],
-                       breaks: Sequence[Mapping[str, Any]]) -> list[str]:
+                       breaks: Sequence[Mapping[str, Any]], card: Mapping[str, Any] | None = None) -> list[str]:
     """「可開」的起始門，每天重驗；回傳失效理由（空＝全部成立）。
 
     2026-11-03 起（盲點修法第 18＋16 條；AGENTS「讀到邊是加碼的門、不是起始的門」）起始門＝會死嗎不是紅、押的那一層讀過
     且判讀不是 neither、反證已寫下且有到期、已定價寫成一句脈絡（v2 契約本來就要七格與 answers）——加上本來就有的
     「宣告時的稽核行還在」「沒有待處置的反證」「連結來源仍在盯」。讀到邊與深挖清單是加碼條件，不在這裡。
-    寫入端（`alpha.providers.briefs.v2_write_problems` ⑥）擋同一套，這裡是每天的對稱面（L17）。"""
+    寫入端（`alpha.providers.briefs.v2_write_problems` ⑥）擋同一套，這裡是每天的對稱面（L17）。
+
+    已定價那一條（Phase 9C 修訂 A9，2026-12-09 使用者核准「改成看三條線卡、沒卡不擋」）：舊尺的稽核行（自家三年百分位、
+    主題等權組中位數）不再看；`card`＝`alpha.three_lines_page.priced_in_line` 的回答——**有卡**時答 yes／no 卡的 ② 要算得出來，
+    答量不到而卡算得出來也算失效；沒卡（`has_card` 不是 True）或這一輪沒載入（None）不擋。"""
     failed: list[str] = []
     if not brief.rides:                                                        # ① 押的那一層讀過、判讀不是 neither
         # 寫入端擋新寫的；舊紀錄（11-03 前的等回落讀成可開）可能沒押——驗不了押的層，不放行
@@ -92,16 +96,12 @@ def open_preconditions(brief: InvestorBrief, *, reading_rows: Mapping[tuple[str,
             failed.append(f"會死嗎四盞燈都讀不到（灰 {grey}）——驗不了不是紅（fail closed）")
     answers = brief.answers
     if answers is not None and three_questions is not None:
-        if answers.priced_in in ("yes", "no") and not _valued(three_questions, "priced_in", PRICED_IN_LINES):
-            failed.append("已定價的稽核行已全部缺席（宣告時有值）")
         if answers.in_numbers in ("yes", "no") and not _valued(three_questions, "in_numbers", IN_NUMBERS_LINES):
             failed.append("出現在數字裡的稽核行已缺席（宣告時有值）")
-        # 對稱面（ROADMAP 已定價變動計數器）：答量不到、今天量得到了——宣告時的前提也失效了。稽核行用**寫入端同一份**
-        # （不含相對組漲幅：它有值並不強迫答 yes／no，用 PRICED_IN_LINES 會讓量不到的列大批誤判失效）。
-        if answers.priced_in == "unmeasurable" and _valued(three_questions, "priced_in", PRICED_IN_WRITE_LINES):
-            failed.append("已定價答量不到，今天稽核行有值（宣告時量不到）")
+        # 對稱面：答量不到、今天量得到了——宣告時的前提也失效了
         if answers.in_numbers == "unmeasurable" and _valued(three_questions, "in_numbers", IN_NUMBERS_LINES):
             failed.append("出現在數字裡答量不到，今天稽核行有值（宣告時量不到）")
+    failed.extend(priced_in_card_problems(answers.priced_in if answers is not None else None, card))
     failed.extend(f"待處置的反證 watch：{b}" for b in blocking)                # ④ 歸屬本檔的 watch 沒有待判
     failed.extend(f"連結 {b['link_source_ref']}：{b.get('label') or '已換版'}" for b in breaks)   # ⑤ 連結來源仍在盯
     return failed
@@ -329,7 +329,7 @@ def _derive_row(ticker: str, company_id: str | None, *, records: Sequence[Invest
                 lifecycle: Mapping[str, Any] | None, edge: Mapping[str, Any] | None,
                 three_questions: Mapping[str, Any] | None, held: Mapping[str, Any],
                 three_questions_note: str | None = None, bets: Mapping[str, Any] | None = None,
-                registry: Any = None, own_history_at: Callable[..., Mapping[str, Any]] | None = None,
+                registry: Any = None,
                 bars_at: Callable[[str, date], Sequence[tuple[date, float | None]]] | None = None,
                 stories: Mapping[str, Mapping[str, Any]] | None = None,
                 company_assertions: Sequence[Mapping[str, Any]] | None = None,
@@ -339,8 +339,12 @@ def _derive_row(ticker: str, company_id: str | None, *, records: Sequence[Invest
                 company_filings: Sequence[Mapping[str, Any]] | None = None,
                 calendar_checkpoints: Sequence[Mapping[str, Any]] | None = None,
                 cohort_records: Sequence[Any] | None = None,
+                priced_card: Mapping[str, Any] | None = None,
                 ) -> dict[str, Any] | None:
     """一檔的候選狀態。沒有敘事、也沒有持有 → None（不上板，計數另印「無敘事」）。
+
+    `priced_card`：這一檔的「已定價嗎」（Phase 9C 修訂 A9：唯一來源是三條線卡的 ②，`alpha.three_lines_page.priced_in_line`）——
+    照抄到列上的 `priced_in_card`（短版 ③、完整心跳照印），也是起始門已定價那一條的輸入；None＝這一輪沒載入（不擋、列上照說）。
 
     `cohort_records`：全部主題等權組紀錄（含被取代的；`alpha.providers.theme_cohorts.all_cohort_records`）——「組變了」
     比已定價那段文字寫下那一刻與現在的組員資格（failure log #164 第 3 次，2026-12-03）；None＝沒載入，`cohort_changed`
@@ -438,6 +442,8 @@ def _derive_row(ticker: str, company_id: str | None, *, records: Sequence[Invest
         # 會死嗎第四盞的狀態（2026-11-30；`alpha.candidates.going_concern_state`）：⑤「會計師意見還沒讀」數可開與已持有裡的
         # unread／conflict。加法欄、不升版：舊板沒有這一格，⑤ 照「候選板是舊版」印未讀到（INV-3）
         "going_concern": going_concern_state(three_questions),
+        # 已定價嗎（Phase 9C 修訂 A9）：三條線卡的 ② 照抄；None＝這一輪沒載入（不是「沒有卡」——那是 has_card=False）
+        "priced_in_card": dict(priced_card) if priced_card is not None else None,
         "note": None,
     }
     if brief is not None:
@@ -549,9 +555,8 @@ def _derive_row(ticker: str, company_id: str | None, *, records: Sequence[Invest
     # 「今天」是排程時區的今天；since 是 UTC 時戳——換到同一個時區再相減，否則台北 00:00–08:00 寫的會多算一天。
     row["stall_days"] = (today - since.astimezone(ew._local_timezone()).date()).days
     # 已定價變動（只印不判；在 held 提早 return 之前——持有的也印）。loader 沒給（測試、個股頁單檔）就不算。
-    row["priced_since"] = (_priced_since_row(ticker, records, brief, three_questions=three_questions, today=today,
-                                             own_history_at=own_history_at, bars_at=bars_at)
-                           if own_history_at is not None and bars_at is not None else None)
+    row["priced_since"] = (_priced_since_row(ticker, records, brief, today=today, card=priced_card, bars_at=bars_at)
+                           if bars_at is not None else None)
     # 2026-11-03：等回落的價格叫醒（#116）、重開條件（#124）、只差已定價（#123）隨等回落併回可開一起退役——已定價是可開那一列
     # 的脈絡（`priced_since` 照印），價格動了不再叫研究重寫；要不要等價格是使用者在短版 ③ 的選擇（看了沒買）。
     row["rewrite_words"] = rewrite_words(row["rewrite"])
@@ -590,7 +595,7 @@ def _derive_row(ticker: str, company_id: str | None, *, records: Sequence[Invest
         blocking = blocking_for_open(str(company_id), ticker, watches=watches, lifecycle=lifecycle,
                                      brief_ids=brief_ids, current_brief=brief)
         row["preconditions"] = open_preconditions(brief, reading_rows=reading_rows, three_questions=three_questions,
-                                                  blocking=blocking, breaks=breaks)
+                                                  blocking=blocking, breaks=breaks, card=priced_card)
         if row["preconditions"]:
             row.update(side="precondition_failed", derived="precondition_failed")
             return row
@@ -624,47 +629,31 @@ def knowable_bar_day(created_at: datetime) -> date:
     return (local - timedelta(hours=hh, minutes=mm)).date() - timedelta(days=1)
 
 
-def _then_row(ticker: str, version: InvestorBrief, cutoff: date,
-              own_history_at: Callable[..., Mapping[str, Any]]) -> tuple[dict[str, Any], str]:
-    """某一版判斷當時的已定價①：寫入端記下的優先（`recorded`）；舊版本點時回算（`recomputed`，截點＝`knowable_bar_day`）。
-    寫入當下偶發讀不到（記下的是 upstream_unavailable）也退回回算——不讓一次讀取失敗永久蓋掉可回算的值（R2）。
-    回算失敗照實記缺席——**不得拿今天的值頂替**（INV-6）。"""
+def _return_base_day(version: InvestorBrief) -> date:
+    """判斷日以來報酬的基準那一根：寫入端記下的那一根收盤（`priced_at_write.as_of`，寫的人當時手上最後一根）優先；
+    沒記下（舊版本、或寫入當下讀不到）退回 `knowable_bar_day`——**不拿今天的值頂替**（INV-6）。"""
     snap = version.priced_at_write
-    if snap is not None and snap.absence_kind != "upstream_unavailable":
-        return snap.as_dict(), "recorded"
-    hnc = version.history_not_comparable.as_dict() if version.history_not_comparable else None
-    try:
-        row = dict(own_history_at(ticker, cutoff, history_not_comparable=hnc))
-    except Exception as exc:  # noqa: BLE001 — 回算壞了照實記缺席，不帶走整列
-        row = {"absence_kind": "upstream_unavailable", "reason": f"判斷日回算失敗：{type(exc).__name__}"}
-    return row, "recomputed"
+    if snap is not None and snap.absence_kind is None and snap.as_of:
+        return date.fromisoformat(str(snap.as_of)[:10])
+    return knowable_bar_day(version.created_at)
 
 
-def _priced_since_row(ticker: str, records: Sequence[InvestorBrief], brief: InvestorBrief, *,
-                      three_questions: Mapping[str, Any] | None, today: date,
-                      own_history_at: Callable[..., Mapping[str, Any]],
+def _priced_since_row(ticker: str, records: Sequence[InvestorBrief], brief: InvestorBrief, *, today: date,
+                      card: Mapping[str, Any] | None,
                       bars_at: Callable[[str, date], Sequence[tuple[date, float | None]]]) -> dict[str, Any] | None:
-    """判斷日的自家三年百分位 → 今天，與判斷日以來報酬（調整後收盤）。
-    判斷日印日曆日；回算的截點與報酬基準一律用 `knowable_bar_day`（同一個函式，三處共用）。"""
+    """已定價嗎（三條線卡的 ②，修訂 A9）＋判斷日以來報酬（調整後收盤）。判斷日印日曆日（最後一次真的改判的那一版）。"""
     from engine_b import event_watch as ew
 
-    tz = ew._local_timezone()
-    now = next((dict(r) for r in (three_questions or {}).get("priced_in") or () if r.get("key") == "own_history_pctile"),
-               None)
-    answer = brief.answers.priced_in if brief.answers else None
-    if answer not in ("yes", "no") and not (answer == "unmeasurable" and (now or {}).get("value") is not None):
-        return None                                    # 不會出列的不必回算（R2：40 份答量不到、147 次多餘取數）
+    if brief.answers is None:
+        return None
     judged = judgment_version(records, brief)
-    jday = judged.created_at.astimezone(tz).date()
-    jcut = knowable_bar_day(judged.created_at)
-    then, source = _then_row(ticker, judged, jcut, own_history_at)
+    jday = judged.created_at.astimezone(ew._local_timezone()).date()
     try:
         bars = list(bars_at(ticker, today))
-    except Exception:  # noqa: BLE001 — 報酬算不出來就不印報酬，百分位照印
+    except Exception:  # noqa: BLE001 — 報酬算不出來就不印報酬，卡那一句照印
         bars = []
-    base_day = (date.fromisoformat(str(then["as_of"])[:10]) if source == "recorded" and then.get("as_of") else jcut)
-    return priced_since(ticker, brief, judged, judgment_day=jday.isoformat(), then=then, then_source=source, now=now,
-                        return_since=_return_between(bars, base_day, today))
+    return priced_since(ticker, brief, judged, judgment_day=jday.isoformat(), card=card,
+                        return_since=_return_between(bars, _return_base_day(judged), today))
 
 
 def _until_reached(watch: Mapping[str, Any], today: date) -> bool:
@@ -877,7 +866,17 @@ def candidate_context(tickers: Sequence[str], *, today: date | None = None,
     for t, e in edge_map.items():
         cid = extra.get(t) or registry.company_id_for_ticker(t)
         e["is_mega_anchor"] = is_mega_anchor(cid, limits)
+    # 已定價嗎（Phase 9C 修訂 A9，2026-12-09 舊尺全拆）：唯一來源是三條線卡的 ②——整板一次，只有帳上有卡的才現算卡。
+    # 讀不到＝整板 None（起始門那一條不擋、列上與心跳照說讀不到；「沒有卡」是 has_card=False，兩者不同形，L12）
+    try:
+        from .three_lines import priced_in_states
+
+        priced_cards, priced_cards_note = priced_in_states(sorted(set(universe) | set(extra)), today=today,
+                                                           registry=registry), None
+    except Exception as exc:  # noqa: BLE001 — 卡帳讀不到只讓已定價那一格說讀不到
+        priced_cards, priced_cards_note = None, f"三條線卡帳讀不到（{type(exc).__name__}: {str(exc)[:80]}）"
     return {"today": today, "registry": registry, "universe": universe, "extra": extra, "watches": watches,
+            "priced_cards": priced_cards, "priced_cards_note": priced_cards_note,
             "cohort_records": cohort_records, "cohort_records_note": cohort_note,
             "cohort_parse_errors": list(cohort_errors),
             "execution_access": access_data, "execution_access_note": access_note,
@@ -975,6 +974,14 @@ def no_narrative_reason(edge: Mapping[str, Any] | None, records: Sequence[Any], 
 RETRACTION_NOTE_SHOWN = 24
 
 
+def priced_card_for(context: Mapping[str, Any], ticker: str) -> Mapping[str, Any] | None:
+    """這一檔的「已定價嗎」（三條線卡的 ②；修訂 A9）。整板沒載入＝None；宇宙外的檔（不該發生）也是 None——不猜成「沒有卡」。"""
+    cards = context.get("priced_cards")
+    if cards is None:
+        return None
+    return cards.get(str(ticker)) or cards.get(str(ticker).upper())
+
+
 def page_input(context: Mapping[str, Any], ticker: str, company_id: str | None, *,
                three_questions: Mapping[str, Any] | None, three_questions_note: str | None = None) -> dict[str, Any]:
     """個股頁首屏的候選狀態＋三個字、downside 的反證對 watch（Step 3.7）。**與候選板同一個 `derive_row`**——
@@ -994,6 +1001,7 @@ def page_input(context: Mapping[str, Any], ticker: str, company_id: str | None, 
                      stories=context.get("stories"),
                      company_assertions=assertions_for(context, company_id), raw_text=raw_text,
                      readings_by_id=context.get("readings_by_id"), cohort_records=context.get("cohort_records"),
+                     priced_card=priced_card_for(context, ticker),
                      **checkpoint_inputs(context, ticker, company_id))
     brief = select_brief(records, as_of=None, today=today)
     v2 = brief if brief is not None and brief.record_version == RECORD_VERSION_V2 else None
@@ -1070,7 +1078,7 @@ def load_board(tickers: Sequence[str], *, today: date | None = None,
     from engine_b.narrative_watches import link_breaks
 
     from . import briefs as briefs_provider
-    from .three_questions import adjusted_bars, own_history_at
+    from .three_questions import adjusted_bars
 
     ctx = context if context is not None else candidate_context(tickers, today=today,
                                                                  holdings_loader=holdings_loader, structure=structure)
@@ -1115,11 +1123,12 @@ def load_board(tickers: Sequence[str], *, today: date | None = None,
         row = derive_row(ticker, cid, records=records, today=today, reading_rows=reading_rows,
                          watches=watches, lifecycle=lifecycle, edge=edges.get(ticker), three_questions=tq,
                          held=held, three_questions_note=note, bets=bets, registry=registry,
-                         own_history_at=own_history_at, bars_at=adjusted_bars, stories=ctx.get("stories"),
+                         bars_at=adjusted_bars, stories=ctx.get("stories"),
                          company_assertions=assertions_for(ctx, cid), raw_text=raw_text,
                          open_document_requests=(doc_requests.get(str(cid), []) if doc_check["status"] == "ok"
                                                  else None),
                          readings_by_id=ctx.get("readings_by_id"), cohort_records=ctx.get("cohort_records"),
+                         priced_card=priced_card_for(ctx, ticker),
                          **checkpoint_inputs(ctx, ticker, cid))
         rows.append(row)
         if row is None:

@@ -97,7 +97,8 @@ def rewrite_words(rewrite: Iterable[str] | None) -> list[str]:
                      if (text.startswith(key) if key == "連結 " else key in text)), "其他")
         counts[word] = counts.get(word, 0) + 1
     return [f"{word} × {n}" if n > 1 else word for word, n in counts.items()]
-PRICED_IN_LINES: tuple[str, ...] = ("own_history_pctile", "cohort_median", "rel_return_30d", "rel_return_90d")
+
+
 #: 營收序列與占比序列（2026-10-14 拆成兩行，L12）：任一行有值，「出現在數字裡了嗎」就量得到。
 IN_NUMBERS_LINES: tuple[str, ...] = ("in_numbers_series", "in_numbers_mix_series")
 WIPEOUT_LINES: tuple[str, ...] = ("wipeout_cash_runway", "wipeout_debt", "wipeout_dilution", "wipeout_going_concern")
@@ -540,48 +541,28 @@ def _signed_pct(value: float) -> str:
     return f"{value * 100:+.1f}%".replace("-", "−")
 
 
-def _point(row: Mapping[str, Any] | None) -> str:
-    if not row or row.get("value") is None:
-        return f"量不到（{(row or {}).get('absence_kind') or '未讀到'}）"
-    return f"第 {float(row['value']):.1f}"
-
-
-def _then_point(row: Mapping[str, Any] | None, source: str | None) -> str:
-    """當時的值＋它是哪一根收盤、怎麼來的（回算或寫入時記下）——兩個數字並列時才分得出哪個是當時看到的（R2）。"""
-    if not row or row.get("value") is None:
-        return _point(row)
-    how = "回算" if source == "recomputed" else "寫入時記下"
-    return f"{_point(row)}（{str(row.get('as_of') or '')[5:10]} 收盤，{how}）"
+#: 這一輪沒載入三條線卡（整板讀不到、或單檔頁沒給）時那一格的字——不印成「還沒有三條線卡」（沒載入≠沒有卡，L12）。
+CARD_NOT_LOADED_LINE = "三條線卡這一輪沒載入"
 
 
 def priced_since(ticker: str, brief: InvestorBrief, judged: InvestorBrief, *, judgment_day: Any,
-                 then: Mapping[str, Any] | None, then_source: str, now: Mapping[str, Any] | None,
-                 return_since: float | None) -> dict[str, Any] | None:
-    """一檔「判斷日 vs 今天」的列與一句話（候選板、心跳、短版共用這句——前端與心跳不組字，L16）。
+                 card: Mapping[str, Any] | None, return_since: float | None) -> dict[str, Any] | None:
+    """一檔「已定價嗎＋判斷日以來」的列與一句話（候選板、心跳、短版共用這句——前端與心跳不組字，L16）。
 
-    `then`／`now`：自家三年百分位那一行（`{value|absence_kind, basis, as_of}`）；`then_source`＝`recorded`（寫入端記下的）
-    或 `recomputed`（舊版本：判斷日前一天收盤點時回算，與寫入當時看到的可能不同）。只在答 yes／no、或答量不到而今天
-    有值時回列；其餘回 None。2026-11-03 起等回落併回可開：已定價是可開那一列的脈絡，這一句不再分「等回落」。"""
+    Phase 9C 修訂 A9（2026-12-09 舊尺全拆）：已定價那一格只剩一個來源——三條線卡的 ②（`card`＝
+    `alpha.three_lines_page.priced_in_line` 的回答；沒卡印「還沒有三條線卡」、沒載入照說）。舊尺的「判斷日的自家三年百分位 →
+    今天」拿掉；判斷日以來的報酬照留（價格脈絡，不是訊號）。敘事沒有 answers（v1）回 None。"""
     answer = brief.answers.priced_in if brief.answers else None
-    state = brief.candidate_state.effective if brief.candidate_state else None
-    now_valued = bool(now) and now.get("value") is not None
-    if answer not in ("yes", "no") and not (answer == "unmeasurable" and now_valued):
+    if answer is None:
         return None
+    state = brief.candidate_state.effective if brief.candidate_state else None
     day = str(judgment_day)[5:10]
-    label = {"yes": "已定價答是", "no": "已定價答否"}.get(str(answer), "答量不到")
-    then_basis, now_basis = (then or {}).get("basis"), (now or {}).get("basis")
-    then_text = _then_point(then, then_source)
-    now_text = _point(now) + (f"（{str((now or {}).get('as_of') or '')[5:10]} 收盤）" if now_valued else "")
-    if then_basis and now_basis and then_basis != now_basis:
-        basis = f"判斷時 {then_basis}、今天 {now_basis}——兩把尺"
-    else:
-        basis = "自家三年" + (f" {now_basis or then_basis}" if (now_basis or then_basis) else "")   # 兩邊都沒口徑不印 None
-    line = f"{label} {ticker}｜判斷日 {day}：{basis} {then_text} → 今天 {now_text}"
+    label = {"yes": "已定價答是", "no": "已定價答否"}.get(str(answer), "已定價答量不到")
+    line = f"{label} {ticker}｜{(card or {}).get('line') or CARD_NOT_LOADED_LINE}｜判斷日 {day}"
     if return_since is not None:
         line += f"｜判斷日以來 {_signed_pct(return_since)}（調整後收盤）"
     return {"answer": answer, "state": state, "judgment_brief_id": judged.brief_id, "judgment_day": str(judgment_day),
-            "then": dict(then or {}), "then_source": then_source, "now": dict(now or {}),
-            "return_since": return_since, "line": line}
+            "card": dict(card) if card is not None else None, "return_since": return_since, "line": line}
 
 
 # ---------------------------------------------------------------------------
@@ -823,9 +804,9 @@ def assemble_board(rows: Sequence[Mapping[str, Any] | None], *, universe: Sequen
             "narrative_rewrite": [dict(b) for b in narrative_rewrite]}
 
 
-__all__ = ["ADDON_GROUPS", "ANSWER_WORDS", "CANDIDATES_THIS_IS_NOT", "CHECKPOINT_PASSED_PREFIX", "GROUPS", "GROUP_LABELS", "IN_NUMBERS_LINES",
+__all__ = ["ADDON_GROUPS", "ANSWER_WORDS", "CANDIDATES_THIS_IS_NOT", "CARD_NOT_LOADED_LINE", "CHECKPOINT_PASSED_PREFIX", "GROUPS", "GROUP_LABELS", "IN_NUMBERS_LINES",
            "LIGHT_ORDER", "LIGHT_WORDS", "LIST_GROUPS", "LIST_GROUP_LABELS", "NEW_EDGES_PREFIX", "NOT_EDGE_PENDING_PREFIX",
-           "ON_THRESHOLD_WORDS", "PRICED_IN_LINES", "RETIRED_READ_SINCE", "RETIRED_STATE_LABELS",
+           "ON_THRESHOLD_WORDS", "RETIRED_READ_SINCE", "RETIRED_STATE_LABELS",
            "REWRITE_STATE_WORDS", "REWRITE_WHY", "RIDES_SUPERSEDED_PREFIX", "SIDE_GROUPS", "SIDE_LABELS", "UNANSWERED",
            "WIPEOUT_LINES", "Cited", "addon_unchecked_rows", "assemble_board", "body_key", "body_version", "cap_label",
            "cited_identities", "deadline_line", "edge_note",

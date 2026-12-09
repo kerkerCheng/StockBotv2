@@ -447,6 +447,28 @@ def card_summary(view: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+#: 沒有卡時「已定價嗎」那一句（修訂 A9：系統只剩卡一個來源，沒卡就照說，不退回舊尺）。
+NO_CARD_PRICED_LINE = "還沒有三條線卡"
+
+
+def priced_in_line(view: Mapping[str, Any]) -> dict[str, Any]:
+    """「已定價嗎」的**唯一來源**（Phase 9C 修訂 A9，2026-12-09 舊尺全拆）：三條線卡的 ②——現價要的營收是哪一年共識的幾倍。
+    短版 ③、完整心跳、候選板與「可開」起始門都照這一份（L16）。`view`＝`alpha.providers.three_lines.card_view` 的回答。
+
+    回 `{has_card, measurable, line, card_id, revision}`：沒卡 `has_card=False`（不擋可開）；卡讀不到 `measurable=False`；
+    ② 算得出來（有明年共識可以比、或現價要的營收算得出來）`measurable=True`，`line` 是 `card_summary` 的那一句。"""
+    status = view.get("status")
+    head = {"card_id": view.get("card_id"), "revision": view.get("revision")}
+    if status == "no_card":
+        return {"has_card": False, "measurable": None, "line": NO_CARD_PRICED_LINE, **head}
+    if status != "ok":
+        return {"has_card": True, "measurable": False,
+                "line": f"三條線卡讀不到：{view.get('reason') or '沒說為什麼'}", **head}
+    asked = view["lines"]["paid_for"]["asked_revenue_normal_margin"]
+    measurable = _consensus_revenue(view) is not None or not _gone(asked)
+    return {"has_card": True, "measurable": measurable, "line": card_summary(view)["paid"], **head}
+
+
 # ---------------------------------------------------------------- 各節
 
 def _head(view: Mapping[str, Any]) -> list[str]:
@@ -981,4 +1003,5 @@ def card_page(view: Mapping[str, Any], *, theme: str = "auto") -> str:
     ])
 
 
-__all__ = ["CANCELLABILITY_WORDS", "CARD_CSS", "PAGE_TOKENS", "THEMES", "card_fragment", "card_page", "ladder_figure", "lines_figure"]
+__all__ = ["CANCELLABILITY_WORDS", "CARD_CSS", "NO_CARD_PRICED_LINE", "PAGE_TOKENS", "THEMES", "card_fragment", "card_page",
+           "ladder_figure", "lines_figure", "priced_in_line"]

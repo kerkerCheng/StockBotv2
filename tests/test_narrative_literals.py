@@ -23,7 +23,7 @@ from engine_b import event_watch as ew
 
 CO, T = "co:axt", "AXTI"
 READ = "sr_" + "b" * 16
-PRICED = "已定價：自家三年 {own_history_basis} 的第 {own_history_pctile} 百分位。"
+PRICED = "已定價：現價大致只結帳到 FY2027 共識（三條線卡 ②）。"
 
 
 def _slots(**over) -> dict:

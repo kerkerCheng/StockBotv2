@@ -159,14 +159,15 @@ BRIEF_FRAME_V2: Mapping[str, Mapping[str, str]] = {
         # 2026-12-09 Phase 9C 讀①（修訂 A8）：題目從「自己跟自己的三年歷史比」（9A 已退役的尺）改成三條線——
         # 使用者讀 COHR：「為何這邊說長約內容已定價 但三條線那邊說長約做滿能到2x?」（兩邊講的年份不同、頁上沒說）。
         "question": "已定價嗎？現價買到哪一年（三條線 ②：現價要的營收是哪一年共識的幾倍），還沒買的是哪一段（③ 做滿要的哪些不在共識裡）",
-        "look_at": "三條線賠率卡（安全墊／現價反推已結帳未來／做滿天花板）與遠期共識倍數、共識是哪個會計年度；舊三題稽核區 {own_history_pctile}（{own_history_basis}）、{cohort_median} 僅作選填參考",
+        "look_at": "三條線賠率卡（安全墊／現價反推已結帳未來／做滿天花板；`python -m alpha three-lines card <T>`）與遠期共識倍數、共識是哪個會計年度；"
+                   "沒有卡就寫現價對哪一年的共識營收或盈餘是幾倍、出處",
         "do_not": "⚠ 寫「已反映」「已定價」一定寫到哪一年（例：『明年 FY2028 的共識現價大致付了；長約做滿要的營收與淨利率不在共識裡』），"
                   "不寫沒有年份的「已反映」。"
-                  "⚠ 2026-12-06 Phase 9A 起不再強制含 {own_history_pctile}（避免 19 檔海外檔量不到與後照鏡失真）。⚠ 仍不寫單點目標價、不設分數門檻，"
+                  "⚠ 舊尺（自家三年 P/S 百分位、主題等權組中位數）2026-12-06 退役、12-09 拆乾淨：{own_history_pctile}、{own_history_basis}、"
+                  "{cohort_median} 與「自家三年」一出現就拒收（`RETIRED_RULE_MARKS`）。⚠ 仍不寫單點目標價、不設分數門檻，"
                   "寫出理由，不寫目標價、不寫同業折價、不寫報酬（相對組漲幅也是報酬，只在稽核區）。"
-                  "⚠ **不得在 placeholder 旁寫依賴數字大小的位置結論**（高檔、偏貴、便宜、中間、頂部……）：數字每天重填、這句不會——"
-                  "2026-10-20 實測 6 份已定價格的形容詞和今天的百分位打架（FN「中段偏上」今天第 34）。判斷當時的百分位寫入端會自動記下"
-                  "（priced_at_write），你不必手打；要描述位置就寫明日期（「寫這句的 YYYY-MM-DD 當天…」）。",
+                  "⚠ **不得寫依賴數字大小、卻沒寫日期的位置結論**（高檔、偏貴、便宜、中間、頂部……）：數字每天在動、這句不會——"
+                  "2026-10-20 實測 6 份已定價格的形容詞和當天的數字打架。要描述位置就寫明日期（「寫這句的 YYYY-MM-DD 當天…」）。",
     },
     "our_bet": {
         "question": "我們賭的是哪一件事？押的是層還是插槽？",
@@ -191,9 +192,10 @@ BRIEF_FRAME_V2: Mapping[str, Mapping[str, str]] = {
         # 2026-11-18 使用者「量獨立一個」：11-17 試點的量級四段（研究日誌三十九）收成一格。選填。
         "question": "（選填）量級四段：①成長拆解——營收成長裡量、價、組合各占多少；②量的天花板——基期 × 產能倍數 × 單價變化 × 稼動率，"
                     "算出天花板是近四季營收的幾倍、是哪一季的跑速；③供給時鐘——別家的新產能何時開出、買方的長約鎖到哪一年，"
-                    "天花板跑到的時候窗口還開著嗎；④兩因子並排——營收天花板倍數｜現行倍數在自家三年區間的位置（{own_history_pctile}），**並排不相乘**",
+                    "天花板跑到的時候窗口還開著嗎；④兩因子並排——營收天花板倍數｜現價買到哪一年（三條線卡 ②：現價要的營收是哪一年共識的幾倍），"
+                    "**並排不相乘**（2026-12-09 舊尺全拆：原本的第二因子是自家三年百分位）",
         "look_at": "法說與季報的產能、產量、單價說法；同層別家的擴產與長約（偵探的線索包）；共識營收軌跡；"
-                   "{revenue_ttm}（近四季營收）、{market_cap}、{own_history_pctile}（{own_history_basis}）",
+                   "{revenue_ttm}（近四季營收）、{market_cap}、三條線卡 ②",
         "do_not": "⚠ **兩因子不相乘、不換算價格**：不寫目標價、價格區間、報酬率、「倍數回到中位數時值多少」（G3 不復活）。"
                   "{price} 不得出現在這一格。⚠ 缺輸入就寫「無法量：缺哪個輸入」，不補假設；推一步要標。"
                   "⚠ 位置詞（高檔、偏貴…）要寫明日期，規則同已定價那一格。⚠ 算得出天花板的，登一條加碼條件（confirm[]）、下一次財報後到期。",
@@ -249,6 +251,34 @@ PLACEHOLDERS_V2: Mapping[str, str] = {
     "market_cap": "翻倍的起點：市值（Engine C 快照的現價 × 流通股數，報價單位換成結算幣別、不做匯率換算；含幣別與日期）",
     "revenue_ttm": "近四季營收（Engine C 快照的 TTM，財報幣別；日期是快照的取數日，不是財報期末）",
 }
+#: 已退役的規則留在敘事裡的記號（Phase 9C 修訂 A9，2026-12-09 舊尺全拆；使用者：「不要只改一個個股喔 要改就改整個架構」）。
+#: 記號 → 它指的是哪一條已退役的規則。**新寫的敘事任何一格與候選理由帶到就拒收**（`alpha.providers.briefs.v2_write_problems`）；
+#: 現行敘事帶到的份數是待做清單的被動格「敘事還在用舊尺」（`engine_b.todo_ledger`）——舊紀錄 append-only 不改，換版時照新題目寫。
+#: 三個 placeholder 仍在 `PLACEHOLDERS_V2`：舊紀錄照填照印（拿掉的話舊敘事一讀就是解析錯誤），只是不准再寫。
+#: 只收逐字記號（L16：不用會誤報的 linter）——「自家三年」只出現在舊尺的寫法裡（12-09 實查 130 份現行敘事：127 份的已定價格、
+#: 23 份候選理由），「非邊緣」只出現在已拆的市值與分析師門檻（25 份候選理由、19 份 our_bet 的「不是因為非邊緣」）。
+RETIRED_RULE_MARKS: Mapping[str, str] = {
+    "{own_history_pctile}": "已定價的舊尺：自家三年 P/S 百分位（2026-12-06 Phase 9A 退役；已定價看三條線卡 ②）",
+    "{own_history_basis}": "已定價的舊尺：自家三年百分位的口徑（同上）",
+    "{cohort_median}": "已定價的舊尺：主題等權組中位數（同上）",
+    "自家三年": "已定價的舊尺：自家三年 P/S 百分位（同上）",
+    "非邊緣": "已拆的邊緣門檻（市值 100 億美元、分析師 12 家；2026-12-06 Phase 9A 拆，不必再寫「不是因為非邊緣」）",
+}
+
+
+def retired_marks_in(text: str) -> list[str]:
+    """一段字裡帶到的退役記號（照 `RETIRED_RULE_MARKS` 的順序）。寫入端與待做清單的被動格共用這一個（L16）。"""
+    return [mark for mark in RETIRED_RULE_MARKS if mark in (text or "")]
+
+
+def brief_retired_marks(brief: Any) -> list[tuple[str, str]]:
+    """一份敘事每一格與候選理由裡的退役記號 → [(格, 記號)]。寫入端 ⑮ 與 ⑤「敘事還在用舊尺」共用這一個（L16）。"""
+    cs = getattr(brief, "candidate_state", None)
+    places = [*((s.key, s.text) for s in getattr(brief, "slots", ()) or ()),
+              ("candidate_state.reason", (getattr(cs, "reason", None) or "") if cs is not None else "")]
+    return [(label, mark) for label, text in places for mark in retired_marks_in(text)]
+
+
 #: `what_must_be_true` 不得出現的 placeholder：價格與已定價的數字（「對了值多少」已退役，那一格只談條件）。
 WHAT_MUST_BE_TRUE_FORBIDDEN: frozenset[str] = frozenset({
     "price", "own_history_pctile", "cohort_median"})
@@ -844,7 +874,8 @@ class InvestorBrief:
             raise ContractViolation("；".join(problems))
         slots = {s.key: s for s in self.slots}
         # 2026-12-06 Phase 9A Step 9A.1：不再強制 priced_in 必含 {own_history_pctile}（舊三年 P/S 百分位對海外檔常缺且失真）；
-        # PLACEHOLDERS_V2 保留該鍵以維持既有 append-only 紀錄 100% 可解析（L10）。
+        # PLACEHOLDERS_V2 保留該鍵以維持既有 append-only 紀錄 100% 可解析（L10）。2026-12-09 起新寫的拒收（`RETIRED_RULE_MARKS`，
+        # 在寫入端擋、不在這裡——這裡是 parse 路徑，舊紀錄要讀得回來）。
         position = slots.get("position")
         if self.answers.in_numbers in ("yes", "no") and position is not None \
                 and "{in_numbers_latest}" not in position.text and "{in_numbers_mix_latest}" not in position.text:
@@ -1118,6 +1149,7 @@ __all__ = [
     "REOPEN_NOT_APPLICABLE_PREFIX", "Reopen",
     "NarrativeConfirm", "NarrativeDisproof", "PLACEHOLDERS_V2", "PRICED_DATE_MARK", "PRICED_POSITION_WORDS",
     "PricedSnapshot", "RECORD_VERSION_V1", "RECORD_VERSION_V2", "RECORD_VERSIONS", "undated_position_claims",
+    "RETIRED_RULE_MARKS", "brief_retired_marks", "retired_marks_in",
     "LATEST_PERIOD_CLAIM", "latest_period_claims",
     "LAMP_COLOUR_CLAIM", "PRICE_QUOTE_CLAIM", "lamp_colour_claims", "price_quote_claims",
     "PRICE_AS_OF_MONTH", "PRICE_MOVE_CLAIM", "undated_price_move_claims",

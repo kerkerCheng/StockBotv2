@@ -46,7 +46,7 @@ def _slots() -> dict:
     return {"demand": {"text": "客戶預付產能。", "evidence_refs": ev},
             "position": {"text": "坐在基板層，年增 {in_numbers_latest}（{in_numbers_as_of}）。", "evidence_refs": ev},
             "bottleneck": {"text": "三家供應。", "evidence_refs": ev},
-            "priced_in": {"text": "自家三年 {own_history_basis} 第 {own_history_pctile} 百分位。", "evidence_refs": ev},
+            "priced_in": {"text": "現價大致只結帳到 FY2027 共識（三條線卡 ②）。", "evidence_refs": ev},
             "our_bet": {"text": "賭層的量。", "evidence_refs": ev},
             "what_must_be_true": {"text": "擴產沒提前。", "evidence_refs": ev},
             "when": {"text": "{next_checkpoint_date} 財報。", "evidence_refs": ev}}
@@ -355,9 +355,11 @@ def _fresh(**kw) -> dict:
 # ---------------------------------------------------------------------------
 
 NOW = datetime(2026, 11, 3, 1, 0, tzinfo=timezone.utc)
-OPEN_ROWS = [{"ticker": "AAA", "company_id": "co:aaa", "brief_id": "ib_a2", "stall_days": 3,
-              "priced_since": {"answer": "yes", "then": {"value": 88.4}, "now": {"value": 81.6}, "return_since": -0.174}},
-             {"ticker": "BBB", "company_id": "co:bbb", "brief_id": "ib_b1", "stall_days": 0, "priced_since": None}]
+CARD_AAA = {"has_card": True, "measurable": True, "line": "現價要的營收是 FY2027 共識的 1.3 倍"}
+OPEN_ROWS = [{"ticker": "AAA", "company_id": "co:aaa", "brief_id": "ib_a2", "stall_days": 3, "priced_in_card": CARD_AAA,
+              "priced_since": {"answer": "yes", "card": CARD_AAA, "return_since": -0.174}},
+             {"ticker": "BBB", "company_id": "co:bbb", "brief_id": "ib_b1", "stall_days": 0, "priced_since": None,
+              "priced_in_card": {"has_card": False, "measurable": None, "line": "還沒有三條線卡"}}]
 LOOKED_RECEIPT = {"version": "research-receipt/v1", "side": "看了沒買", "narrative": "present",
                   "company_id": "co:aaa", "research_ticker": "AAA", "declared": {"brief_id": "ib_a1"}}
 
@@ -502,8 +504,15 @@ def test_the_decision_block_lists_each_open_row_with_its_priced_context_and_stay
     from engine_b import todo
 
     lines = open_choice_lines(OPEN_ROWS, label=lambda r: f"名 {r['ticker']}")
-    assert lines[0] == "- 名 AAA：可開 3 天｜已定價答是｜自家三年百分位 88→82｜判斷日以來 −17.4%"
-    assert lines[1] == "- 名 BBB：可開 0 天｜已定價答量不到（今天也量不到）"
+    assert lines[0] == "- 名 AAA：可開 3 天｜已定價答是｜現價要的營收是 FY2027 共識的 1.3 倍｜判斷日以來 −17.4%"
+    # 沒卡：那一行不逐行印「還沒有三條線卡」（12-09 是 55 檔裡的 51 檔），收成標題一個計數；沒載入是取數問題，照印
+    assert lines[1] == "- 名 BBB：可開 0 天"
+    assert open_choice_lines([{**OPEN_ROWS[1], "priced_in_card": None}])[0].endswith("三條線卡這一輪沒載入")
+    assert not any("百分位" in x for x in lines)                                    # 修訂 A9：舊尺不再印
+    from crons.daily_brief import open_choice_block, open_choice_no_card
+    assert open_choice_no_card(OPEN_ROWS) == 1 and open_choice_no_card(None) == 0
+    assert "其中 1 檔還沒有三條線卡" in open_choice_block(lines, None, no_card=1)[0]
+    assert "三條線卡" not in open_choice_block(lines, None)[0]
     item = {"n": 900, "type": "manual", "title": "題目", "recommendation": {"verb": "go", "reason": "r"}}
     block, batch = decisions_block(actionable=[item], problem=None, todo_mod=todo, open_choice=lines)
     assert block[0] == "### ③ 待你決定（1＋可開待你選 2）"

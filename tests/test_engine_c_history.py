@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 import pytest
@@ -414,6 +414,74 @@ def test_bars_without_any_close_are_not_observations() -> None:
     rows, _ = hb.build_price_rows(bars, ticker="IQE.L", quote_unit="GBp", settlement_currency="GBP",
                                   fetched_at=FETCHED)
     assert [r["bar_date"] for r in rows] == ["2026-09-25"]
+
+
+def _taipei_meta(*, quote_at: datetime, price: float, period: tuple[datetime, datetime]) -> dict:
+    return {"exchangeTimezoneName": "Asia/Taipei", "regularMarketTime": int(quote_at.timestamp()),
+            "regularMarketPrice": price,
+            "currentTradingPeriod": {"regular": {"start": int(period[0].timestamp()), "end": int(period[1].timestamp())}}}
+
+
+def test_missing_last_closed_session_is_filled_from_the_same_responses_quote() -> None:
+    """#206（2026-12-09）：清晨 05:40 抓的時候日線少了亞股前一個交易日（12-08）——用同一個回應的報價補那一根、來源分開標；
+    還原收盤就是收盤（最後一根之後沒有除權息）。"""
+    from zoneinfo import ZoneInfo
+
+    tz = ZoneInfo("Asia/Taipei")
+    bars = [{"date": date(2026, 12, 4), "close": 711.0, "adj_close": 711.0, "split": 0.0},
+            {"date": date(2026, 12, 7), "close": 640.0, "adj_close": 640.0, "split": 0.0}]
+    meta = _taipei_meta(quote_at=datetime(2026, 12, 8, 13, 30, tzinfo=tz), price=632.0,
+                        period=(datetime(2026, 12, 9, 9, 0, tzinfo=tz), datetime(2026, 12, 9, 13, 30, tzinfo=tz)))
+    now = datetime(2026, 12, 9, 5, 40, tzinfo=tz)
+    got, note = hb.settle_last_session(bars, meta, now=now)
+    assert [b["date"] for b in got][-1] == date(2026, 12, 8) and got[-1]["close"] == 632.0
+    assert note == {"last_bar": "closed", "dropped": None, "filled": "2026-12-08"}
+    rows, _ = hb.build_price_rows(got, ticker="3167.TW", quote_unit="TWD", settlement_currency="TWD", fetched_at=FETCHED)
+    assert rows[-1]["source"] == hb.SOURCE_QUOTE and rows[-2]["source"] == hb.SOURCE_PRICES
+    # 日線已經有那一天：不補、不動
+    same, note2 = hb.settle_last_session(bars + [{"date": date(2026, 12, 8), "close": 632.0, "adj_close": 632.0,
+                                                  "split": 0.0}], meta, now=now)
+    assert len(same) == 3 and note2["filled"] is None
+
+
+def test_unfinished_session_is_never_written() -> None:
+    """白天互動跑回填（台北 10:00）：今天那一根還沒收盤——日線裡的拿掉、報價也不補（`close_series.bar_state` 同一個判法）。"""
+    from zoneinfo import ZoneInfo
+
+    tz = ZoneInfo("Asia/Taipei")
+    period = (datetime(2026, 12, 9, 9, 0, tzinfo=tz), datetime(2026, 12, 9, 13, 30, tzinfo=tz))
+    bars = [{"date": date(2026, 12, 8), "close": 632.0, "adj_close": 632.0, "split": 0.0},
+            {"date": date(2026, 12, 9), "close": 625.0, "adj_close": 625.0, "split": 0.0}]
+    meta = _taipei_meta(quote_at=datetime(2026, 12, 9, 10, 0, tzinfo=tz), price=625.0, period=period)
+    got, note = hb.settle_last_session(bars, meta, now=datetime(2026, 12, 9, 10, 0, tzinfo=tz))
+    assert [b["date"] for b in got] == [date(2026, 12, 8)]
+    assert note == {"last_bar": "dropped_unfinished", "dropped": "2026-12-09", "filled": None}
+    # 日線裡沒有今天那一根、報價是今天盤中：也不補
+    got2, note2 = hb.settle_last_session(bars[:1], meta, now=datetime(2026, 12, 9, 10, 0, tzinfo=tz))
+    assert [b["date"] for b in got2] == [date(2026, 12, 8)] and note2["filled"] is None
+    # 收盤後（16:50）：今天那一根留著
+    kept, note3 = hb.settle_last_session(bars, meta, now=datetime(2026, 12, 9, 16, 50, tzinfo=tz))
+    assert [b["date"] for b in kept][-1] == date(2026, 12, 9) and note3["dropped"] is None
+
+
+def test_the_daily_summary_counts_filled_and_dropped_bars() -> None:
+    """#206 的驗收讀 02b summary：補了幾檔、拿掉幾檔——daily 印的那一份看得到（INV-3）。"""
+    report = {"tickers": {"3167.TW": {"prices": {"outcome": "written", "filled_from_quote": "2026-12-08",
+                                                  "unfinished_dropped": None}},
+                          "2330.TW": {"prices": {"outcome": "written", "filled_from_quote": None,
+                                                  "unfinished_dropped": "2026-12-09"}},
+                          "COHR": {"prices": {"outcome": "written", "filled_from_quote": None, "unfinished_dropped": None}},
+                          "XXX": {"prices": {"outcome": "unavailable"}}}}
+    out = hb.summarize(report)
+    assert out["prices_filled_from_quote"] == 1 and out["prices_unfinished_dropped"] == 1
+
+
+def test_quote_without_timezone_or_price_changes_nothing() -> None:
+    bars = [{"date": date(2026, 12, 7), "close": 640.0, "adj_close": 640.0, "split": 0.0}]
+    for meta in (None, {}, {"exchangeTimezoneName": "Asia/Taipei", "regularMarketTime": None, "regularMarketPrice": 1.0},
+                 {"exchangeTimezoneName": "Not/AZone", "regularMarketTime": 1796700000, "regularMarketPrice": 1.0}):
+        got, note = hb.settle_last_session(bars, meta)
+        assert got == bars and note["filled"] is None and note["dropped"] is None
 
 
 def test_price_series_reads_as_of() -> None:

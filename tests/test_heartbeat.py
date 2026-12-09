@@ -305,7 +305,9 @@ def test_retired_panels_declare_an_absence_instead_of_disappearing(tmp_path: Pat
     assert "候選：可開 1（最老 0 天）｜缺 X 0｜不要 0｜已持有 0" in changes and "等回落" not in changes, changes
     # 2026-10-22：「無敘事」拆開——沒有邊緣判定的兩列算「量不到卻沒敘事」（待做，⑤ 也有），不是非倍率
     assert "量不到卻沒敘事 2" in changes and "持股解析不到 1（使用者決定不研究 0）：7803.T" in changes
-    assert "三題（3 檔）：已定價① 有值 1／缺席 2" in changes and "不是結論" in changes
+    # 修訂 A9（2026-12-09 舊尺全拆）：已定價改數板上各列的三條線卡；fake 那一列沒帶 priced_in_card＝這一輪沒載入（不是「沒有卡」）
+    assert ("三題（3 檔）：已定價看三條線卡——板上 1 列有卡 0（② 算得出來 0）／還沒有卡 0／沒載入 1"
+            "｜出現在數字裡 有值 2／缺席 1") in changes and "已定價①" not in changes and "不是結論" in changes
     # 盞數與有紅燈的檔分開、灰依 kind 分——灰不是綠（ARCHITECTURE §4.1 段 4）
     assert ("歸零旗標 3 檔 × 4 盞：紅 1｜黃 4｜綠 3｜**灰（沒量到）4**（insufficient_evidence 1、not_yet_recorded 3）"
             "——⚠ 灰不是綠；有紅燈 1 檔：COHR") in positions, positions

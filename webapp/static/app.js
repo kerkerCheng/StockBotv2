@@ -1616,13 +1616,12 @@ function priceTopHead(top, notes) {
   return head;
 }
 
-/** 頂端緊接的一塊狀態（9C.3）：敘事的狀態燈＋候選狀態（理由、在等的那一筆）＋會不會死那一排（四個色點，不是綠的接一句；
- *  2026-12-09 讀① 起燈只在這裡出現一次）。原本放在故事頁「回頭看」那一節的 verdict 搬到這裡；沒有候選面板的舊 artifact 只印燈。 */
+/** 頂端緊接的一塊狀態（9C.3）：候選狀態（理由、在等的那一筆）＋會不會死那一排（四個色點，不是綠的接一句；
+ *  2026-12-09 讀① 起燈只在這裡出現一次）。原本放在故事頁「回頭看」那一節的 verdict 搬到這裡。
+ *  敘事的舊狀態燈（舊 refresh 判法「有假設改過，判斷還沒重看」）2026-12-09 修訂 A9 不上頁——30 頁亮、說不出是哪一條；
+ *  artifact 的 `brief_status_light` 那一格 9C.6 才拆。 */
 function statusLine(view) {
   const box = el('div', 'status-line');
-  const light = view.brief && lineMap(view.brief).brief_status_light;
-  const lit = light && light.datum && light.datum.value;
-  if (lit && lit.label) box.appendChild(el('span', 'badge badge-light light-' + (lit.state || 'unknown'), lit.label));
   const candidate = candidateLine(view, true, true);
   if (candidate) box.appendChild(candidate);
   const lamp = lampLine(view);

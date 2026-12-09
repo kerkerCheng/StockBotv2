@@ -141,6 +141,16 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json    # 狀態、
 **你自己要開 drain 時不用先停它**——兩邊各有寫入身分，鎖在誰手上誰先做，另一邊的 check 會被擋。
 ⚠ 同 daily 為 `InteractiveToken`：只在你已登入時執行（不存密碼）。沒登入那天不會補跑（沒有時間觸發），心跳照實印。
 
+#### Sandbox impact review 五步（2026-12-09：Phase 9C 修訂 A9「舊尺全拆」＋#206 抓取補最後一根）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | **daily 每一步的命令字串一個字沒改**。①`02b_history_incremental`（`engine_c.history_backfill --incremental`）：同一個 yfinance 請求多讀回應裡本來就有的 `history_metadata`（`settle_last_session`）——日線少了最後一個已收盤交易日時用報價補那一根（`source` 另標 `yfinance://history_metadata.regularMarketPrice`，隔天整段重抓覆寫）、進行中那一根不寫；summary 多 `prices_filled_from_quote`／`prices_unfinished_dropped` 兩格。不多打任何主機、不多一次請求。`engine_c` 因此 import `alpha.providers.close_series.bar_state`（純函式，不碰網路與 DB）。②`13_materialize`：候選板每輪多讀一次三條線卡（`alpha.providers.three_lines.priced_in_states`，9C.2 已開的同一條 Engine C 唯讀連線＋卡帳本），起始門的已定價那一條改看卡；舊尺的回算（`own_history_at`）刪掉——少讀。③心跳與短版：只改印的字（③ 可開那幾行印卡那一句、沒卡收成標題一個計數；段 2 多一行卡的計數；⑤ 多一格被動格「敘事還在用舊尺」），不多讀任何來源。④寫入端（`alpha brief --add`，互動與排程 drain 都會走）：多一條拒收（⑮ 退役記號）、已定價對卡（③⑥）——只會多擋、不會多寫。⑤故事頁 `add`／`check`（只在互動 session）：跨頁比對讀同一個根底下的帳與片段（唯讀）。不跑 LLM、不碰任何人工 gate |
+| **2 skill／prompt／本檔** | 本節；ARCHITECTURE（起始門、寫入端 ⑮、短版 ③、§6.12、故事頁 E7／E8／W14）；`skills/research-drain`（被動格不在「⑤ 每格歸零」裡；寫敘事時已定價照卡寫）、`skills/investment-research`、`skills/daily-brief`（③ 可開那一行）、`skills/lead-intake`、`skills/stock-story`（E7／E8）；`alpha/models/session_assessor.py` 的寫法說明改成照卡寫；failure log #206（已改）、#207（機制已落地）。AGENTS 沒有句子因此變假（「已定價」那一句寫的本來就是三條線卡）。 |
+| **3 最窄 rule** | 不新增 `.codex/rules`（仍 0 條）、不改 `.claude/settings*.json`、不加任何放行。排程 drain 的可執行面不變（仍不得寫卡）；它寫敘事時多被擋兩條，擋下＝那一份不寫、照 drain 的停放規則記下。四個人工 gate 不變。 |
+| **4 permission contract test** | `tests/test_engine_c_history.py`（補最後一根、拿掉進行中那一根、說不出收盤了沒就不補、來源另標、summary 兩格）；`tests/test_narrative_v2.py`（已定價對卡四種：有卡算得出／算不出／沒卡／讀不到 fail closed；退役記號每一格與理由都擋）；`tests/test_candidates.py`、`tests/test_priced_since.py`（起始門只看卡、沒卡與沒載入不擋、判斷日以來的基準那一根、心跳卡的計數）；`tests/test_open_two_gates.py`（③ 那一行與標題計數）；`tests/test_todo_ledger.py`（被動格照數、不推 drain）；`tests/test_story_page.py`、`tests/test_story_pages_provider.py`（E7、E8 單頁與跨頁、W14 讀不到與帳有壞行）。10 條變異檢查（逐條拿掉規則）全紅。 |
+| **5 端到端 smoke** | 2026-12-09 17:2x 在真實工作樹：①`python -m webapp materialize --candidates`：可開 56→55，離開的只有 AEHR——敘事答「已定價量不到」、卡的 ② 算得出來（現價要的營收＝FY2028 共識的 1.12–1.37 倍），進前提失效、理由照印；可開 55 檔裡有卡 4、還沒有卡 51、沒載入 0。②9 檔新版故事頁逐檔物化：exit 0、「三條線卡：有卡 5 張／還沒有卡 4 檔」。③心跳與短版寫到暫存檔（不發）：③「其中 51 檔還沒有三條線卡」一句、有卡的 3 行印卡那一句；段 2「三條線卡：有卡 4（② 算得出來 4）｜還沒有卡 51」；⑤「敘事還在用舊尺 130 份（被動格…）」、下一步貼沒有算它。④#206 只抓不寫：17:2x 抓 2330.TW、3167.TW、6857.T 最後一根都是 12-09、沒補也沒拿掉（補的路徑只在清晨那一窗走）。⚠ 真的端到端要等**隔天 05:30 的真排程**：`daily_run_2026-12-10.json` 的 `02b_history_incremental` summary 出現 `prices_filled_from_quote` 一格、台股最後一根＝12-09（L13）。 |
+
 #### Sandbox impact review 五步（2026-12-09：Phase 9C Step 9C.2 三條線卡與快篩進每日物化、假設檔營收倍率把關、⑤ 多一格「三條線卡該改版」）
 
 | 步 | 結論 |

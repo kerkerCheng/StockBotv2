@@ -493,34 +493,39 @@ def _impact_text(graph_impact: Any) -> str | None:
     return f"{delta}｜來源：{sources}"
 
 
-def _pctile(value: Any) -> str:
-    return "量不到" if value is None else str(int(float(value) + 0.5))
-
-
 def _signed(value: float) -> str:
     return f"{value * 100:+.1f}%".replace("-", "−")
 
 
 def open_choice_lines(rows: Sequence[Mapping[str, Any]], *, label: Any = None) -> list[str]:
-    """可開待你選的每一檔一行：「名字：可開幾天｜已定價答什麼｜自家三年百分位 判斷日→今天｜判斷日以來」。已定價是脈絡、
-    不是門檻（2026-11-03 第 18＋16 條：已定價不擋可開）——數字照抄候選板的 `priced_since`，不另算（L16）。
-    候選板的可開列一律是 v2 敘事；`priced_since` 是 None＝答量不到、今天也量不到（只有那時候不出列）。"""
+    """可開待你選的每一檔一行：「名字：可開幾天｜已定價答什麼｜三條線卡那一句｜判斷日以來」。已定價是脈絡、不是門檻
+    （2026-11-03 第 18＋16 條：已定價不擋可開）——照抄候選板的 `priced_in_card` 與 `priced_since`，不另算（L16）。
+    Phase 9C 修訂 A9（2026-12-09 舊尺全拆）：已定價只剩三條線卡的 ②；舊尺的百分位不再印。**沒卡的那一行只印敘事的答案**——
+    「還沒有三條線卡」12-09 是 55 檔裡的 51 檔，每行都一樣的話收成標題一個計數（`open_choice_block` 的 `no_card`）；
+    這一輪沒載入照印（那是取數問題，不是這一檔的狀態）。"""
+    from alpha.candidates import CARD_NOT_LOADED_LINE
+
     out = []
     for row in rows:
         name = label(row) if label else str(row.get("ticker"))
-        info = row.get("priced_since") if isinstance(row.get("priced_since"), Mapping) else None
-        if info is None:
-            priced = "已定價答量不到（今天也量不到）"
-        else:
-            word = {"yes": "是", "no": "否"}.get(str(info.get("answer")), "量不到")
-            priced = (f"已定價答{word}｜自家三年百分位 {_pctile((info.get('then') or {}).get('value'))}"
-                      f"→{_pctile((info.get('now') or {}).get('value'))}")
-            if info.get("return_since") is not None:
-                priced += f"｜判斷日以來 {_signed(float(info['return_since']))}"
+        info = row.get("priced_since") if isinstance(row.get("priced_since"), Mapping) else {}
+        card = row.get("priced_in_card") if isinstance(row.get("priced_in_card"), Mapping) else None
+        word = {"yes": "是", "no": "否", "unmeasurable": "量不到"}.get(str(info.get("answer")))
+        said = None if card is not None and card.get("has_card") is False else str(
+            (card or {}).get("line") or CARD_NOT_LOADED_LINE)
+        since = (f"判斷日以來 {_signed(float(info['return_since']))}"
+                 if info.get("return_since") is not None else None)
         expired = row.get("wait_expired") if isinstance(row.get("wait_expired"), Mapping) else None
-        again = f"｜上次說等到條件（{expired.get('why')}），{expired.get('until')} 到期重問" if expired else ""
-        out.append(f"- {name}：可開 {row.get('stall_days', '?')} 天｜{priced}{again}")
+        again = f"上次說等到條件（{expired.get('why')}），{expired.get('until')} 到期重問" if expired else None
+        parts = [f"可開 {row.get('stall_days', '?')} 天", f"已定價答{word}" if word else None, said, since, again]
+        out.append(f"- {name}：" + "｜".join(p for p in parts if p))
     return out
+
+
+def open_choice_no_card(rows: Sequence[Mapping[str, Any]] | None) -> int:
+    """可開待你選裡還沒有三條線卡的檔數（標題那一個計數；`open_choice_lines` 那幾行不再逐行印）。"""
+    return sum(1 for r in rows or () if isinstance(r.get("priced_in_card"), Mapping)
+               and r["priced_in_card"].get("has_card") is False)
 
 
 def open_waiting_line(waiting: Sequence[tuple[Mapping[str, Any], Any]] | None, *, label: Any = None) -> str | None:
@@ -537,7 +542,7 @@ def open_waiting_line(waiting: Sequence[tuple[Mapping[str, Any], Any]] | None, *
 
 
 def open_choice_block(lines: Sequence[str] | None, problem: str | None, waiting: str | None = None,
-                      stale: bool = False) -> list[str]:
+                      stale: bool = False, no_card: int = 0) -> list[str]:
     """③ 的「可開待你選」（2026-11-03 第 18＋16 條；決定紀錄 §10.1 停止條件第一子句量的就是它）：起始門都過、這一版敘事
     你還沒選（或等到條件已到期）的檔。進／不要／等到條件是你的，所以住 ③；沒有 pq2 編號、不進批次指令；0 檔不印（④ 候選
     那一行照印可開 0）——但還有等到條件在等時，那一句照印（`open_waiting_line`）。`stale`＝候選板比它讀的事件舊：
@@ -547,7 +552,8 @@ def open_choice_block(lines: Sequence[str] | None, problem: str | None, waiting:
     if not lines:
         return [waiting] if waiting else []
     note = "——⚠ 候選板比它讀的事件舊，這份名單可能過期（見 ④）" if stale else ""
-    return [f"**可開 {len(lines)} 檔待你選**（起始門都過、這一版敘事你還沒選；已定價是脈絡、不是門檻）{note}", *lines,
+    cards = f"｜其中 {no_card} 檔還沒有三條線卡，那幾行只印敘事的已定價答案" if no_card else ""
+    return [f"**可開 {len(lines)} 檔待你選**（起始門都過、這一版敘事你還沒選；已定價是脈絡、不是門檻{cards}）{note}", *lines,
             *([waiting] if waiting else []),
             "- 回法：進＝下單後照成交記；不要／等到條件＝看了沒買 `python scripts/record_trade.py looked --symbol <代號> "
             "--choice 不要|等到條件 --why … [--until YYYY-MM-DD]`——不要＝這一版不再列；等到條件＝到期那天（不給＝30 天後）"
@@ -557,7 +563,7 @@ def open_choice_block(lines: Sequence[str] | None, problem: str | None, waiting:
 def decisions_block(*, actionable: Sequence[Mapping[str, Any]] | None, problem: str | None,
                     todo_mod: Any, open_choice: Sequence[str] | None = (),
                     open_problem: str | None = None, open_waiting: str | None = None,
-                    open_stale: bool = False) -> tuple[list[str], str | None]:
+                    open_stale: bool = False, open_no_card: int = 0) -> tuple[list[str], str | None]:
     """③ 待你決定：一條一塊——**[編號] 主詞**、細節一行、go＝、不含、圖會變、建議（2026-10-28 使用者核可的排版）。
     清單與批次指令跟心跳段 3 同一份（`todo.actionable_items`、`heartbeat.recommended_batch`）；go／不含的白話取自
     `todo.GO_PLAIN`（與 `GO_AUTHORIZATION` 同鍵，L16）。回（這一塊的行, 建議的批次指令或 None）——批次指令由
@@ -565,7 +571,7 @@ def decisions_block(*, actionable: Sequence[Mapping[str, Any]] | None, problem: 
     `open_choice_lines` 組好的行；None＝讀不到；`open_waiting`＝等到條件在等的那一句）排在編號前面。"""
     from crons.heartbeat import PQ2_LIST_LIMIT, recommended_batch
 
-    choice = open_choice_block(open_choice, open_problem, open_waiting, stale=open_stale)
+    choice = open_choice_block(open_choice, open_problem, open_waiting, stale=open_stale, no_card=open_no_card)
     if actionable is None:
         return [f"### ③ 待你決定（讀不到：{problem}）", *choice], None
     extra = f"＋可開待你選 {len(open_choice)}" if open_choice else ""
@@ -973,6 +979,7 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
             actionable = asking = None
             problem = type(exc).__name__
         waiting = None
+        rows = None
         try:
             # 「今天」用這一則的 today（由 now 換算），不讓等到條件的到期改看真實時鐘（11-04 R2 覆核）
             rows, open_problem = hb.open_choice_rows(state_dir, today=today)
@@ -988,7 +995,8 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
         # 板子比事件舊：與摘要行、④ 同一個快照計數（`heartbeat.candidate_board_staleness`）
         lines, batch[0] = decisions_block(actionable=actionable, problem=problem, todo_mod=todo_mod,
                                           open_choice=choice, open_problem=open_problem, open_waiting=waiting,
-                                          open_stale=bool(snapshot.get("candidate.board_stale_events")))
+                                          open_stale=bool(snapshot.get("candidate.board_stale_events")),
+                                          open_no_card=open_choice_no_card(rows) if choice is not None else 0)
         return [*lines, "", *documents_block(asking=asking, problem=problem, todo_mod=todo_mod, today=today)]
 
     def line(build: Any, label: str) -> list[str]:

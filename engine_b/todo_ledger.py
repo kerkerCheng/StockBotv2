@@ -84,6 +84,12 @@ LEDGER: tuple[LedgerRow, ...] = (
     LedgerRow("todo.three_lines_card", "三條線卡該改版", "張",
               "互動 session 改版：`python -m alpha three-lines list` 看哪幾張舊了 → 照新一期財報改假設檔 → "
               "`python -m alpha three-lines check spec.json` → `python -m alpha three-lines add spec.json --reason \"…\"`（排程 drain 不得寫卡）"),
+    # Phase 9C 修訂 A9（2026-12-09 舊尺全拆；使用者「不要只改一個個股喔 要改就改整個架構」）：現行敘事還帶退役記號（舊尺的
+    # placeholder、「自家三年」、「非邊緣」）的份數。**被動格**（`PASSIVE_KEYS`）：不推 /research-drain、不給最老天數——
+    # 不專程清，敘事因別的原因換版時寫入端拒收記號、照新題目寫，這一格跟著降
+    LedgerRow("todo.retired_ruler", "敘事還在用舊尺", "份",
+              "不專程清：敘事因別的原因換版時，已定價照三條線卡的 ② 寫（寫入端拒收舊尺記號）——"
+              "`python -m alpha brief <T> --add spec.json`"),
     # 2026-11-30 起會死嗎第四盞；Phase 9A Step 9A.4（2026-12-06）收窄母體為**已持有＋已做深故事頁**必查，不再對未做深的可開檔空轉催讀
     LedgerRow("todo.going_concern", "會計師意見還沒讀", "檔",
               "research-drain「會計師意見」段（母體：已持有＋已做深故事頁）：讀最新一份年度查核報告、看有沒有繼續經營重大不確定性段 → "
@@ -248,6 +254,8 @@ COVERAGE: Mapping[str, str] = {
     "three_lines_card:fresh": "terminal",
     "three_lines_card:newer_filing": "todo.three_lines_card",   # Engine C 已經有更新一期的財報數字
     "three_lines_card:period_age": "todo.three_lines_card",     # 資產負債表日離今天超過那種期間該有新一期的天數
+    # --- 敘事帶退役記號（alpha.narrative.contracts.RETIRED_RULE_MARKS；Phase 9C 修訂 A9）：被動格，換版時跟著降
+    "brief:retired_marks": "todo.retired_ruler",
     "registry:stale_lead_entities": "todo.registry_rescan",
     "thesis:due_not_minted": "todo.thesis_due",
     "disproof:touched": "todo.disproof_touched",
@@ -805,6 +813,19 @@ def collect(*, today: date, leads_store: Mapping[str, Any], watches: Sequence[Ma
         put("todo.three_lines_card", len(found), work=work or None)
 
     guarded("todo.three_lines_card", three_lines_card)
+
+    def retired_ruler() -> None:
+        # 敘事還在用舊尺（修訂 A9）：現行敘事任何一格或候選理由帶退役記號——寫入端 ⑮ 同一個判法
+        # （`alpha.narrative.contracts.brief_retired_marks`，L16）。被動格：不給最老天數、不算進展
+        if briefs is None:
+            rows["todo.retired_ruler"].reason = "敘事 ledger 未讀到"
+            return
+        from alpha.narrative.contracts import brief_retired_marks
+
+        hit = [b for b in briefs if brief_retired_marks(b)]
+        put("todo.retired_ruler", len(hit), note="被動格：換版時照新題目寫，不專程清" if hit else None)
+
+    guarded("todo.retired_ruler", retired_ruler)
     return [rows[r.key] for r in LEDGER]
 
 
@@ -840,6 +861,9 @@ def render_cells(counts: Sequence[LedgerCount]) -> list[str]:
 PROGRESS_LABELS: Mapping[str, str] = {"todo.disproof_touched": "反證觸及", "todo.confirm_touched": "加碼條件觸及",
                                       "todo.addon_unchecked": "加碼條件還沒查", "todo.leads": "使用者 go 的工單"}
 MAINTENANCE_NUDGE_DAYS = 7
+#: 被動格（修訂 A9）：照印、照數，但**不推** `/research-drain`、也不算進「只剩維護」——它不專程清，換版時跟著降；
+#: 放進推薦條件就是一格恆亮、叫人去重寫上百份敘事（L14-4）。
+PASSIVE_KEYS: frozenset[str] = frozenset({"todo.retired_ruler"})
 #: `snapshot_progress` 的鍵——心跳快照「只存不比」的封閉清單由這裡導出（L16）。
 SNAPSHOT_PROGRESS_KEYS: tuple[str, ...] = ("todo.progress", "todo.oldest_days")
 
@@ -876,7 +900,8 @@ def next_prompt(counts: Sequence[LedgerCount] | Mapping[str, int | None], *, dec
         values = {r.key: r.count for r in counts}
         summary = progress_summary(counts)
     labels = {r.key: r.label for r in LEDGER}
-    nonzero = [(k, v) for k, v in values.items() if k in labels and isinstance(v, int) and v > 0]
+    nonzero = [(k, v) for k, v in values.items()
+               if k in labels and k not in PASSIVE_KEYS and isinstance(v, int) and v > 0]
     unread = [k for k in LEDGER_KEYS if values.get(k) is None]
     parts: list[str] = []
     if decision_batch:
@@ -910,6 +935,6 @@ def next_prompt(counts: Sequence[LedgerCount] | Mapping[str, int | None], *, dec
 
 
 __all__ = ["BEHIND_KINDS", "COVERAGE", "DESTINATIONS", "LEDGER", "LEDGER_BY_KEY", "LEDGER_KEYS", "LedgerCount",
-           "LedgerRow", "MAINTENANCE_NUDGE_DAYS", "PROGRESS_LABELS", "SNAPSHOT_PROGRESS_KEYS",
+           "LedgerRow", "MAINTENANCE_NUDGE_DAYS", "PASSIVE_KEYS", "PROGRESS_LABELS", "SNAPSHOT_PROGRESS_KEYS",
            "active_hypotheses_without_watch", "collect", "destination_label", "next_prompt", "orphan_wake_briefs",
            "progress_summary", "render_cells", "requires_user_without_pq2", "snapshot_progress"]

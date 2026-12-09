@@ -1249,10 +1249,16 @@ def _candidate_lines(state_dir: Path | None) -> list[str]:
         lines.append(f"  讀圖 ledger 有 {readings['parse_errors']} 行解析不了（騎它們的列會印 not_found）："
                      + "；".join(str(e) for e in (readings.get("parse_error_examples") or [])[:2]))
     roll = board.get("rollup") or {}
-    own, nums, wipe = roll.get("priced_in_own") or {}, roll.get("in_numbers") or {}, roll.get("wipeout") or {}
+    nums, wipe = roll.get("in_numbers") or {}, roll.get("wipeout") or {}
     not_read = (roll.get("not_read") or {}).get("n") or 0
-    lines.append(f"三題（{roll.get('universe', '?')} 檔）：已定價① 有值 {own.get('valued', '?')}／缺席 {own.get('absent_total', '?')}"
-                 f"｜出現在數字裡 有值 {nums.get('valued', '?')}／缺席 {nums.get('absent_total', '?')}"
+    # 已定價（修訂 A9）：舊尺的「已定價① 有值／缺席」拿掉，改數板上各列的三條線卡（宇宙裡沒敘事的檔不在板上、不數）
+    board_rows = [r for g in ((board.get("groups") or {}), (board.get("side_groups") or {}))
+                  for rows in g.values() for r in rows or () if isinstance(r, Mapping)]
+    cards = card_counts(board_rows)
+    lines.append(f"三題（{roll.get('universe', '?')} 檔）：已定價看三條線卡——板上 {len(board_rows)} 列有卡 {cards['with_card']}"
+                 f"（② 算得出來 {cards['measurable']}）／還沒有卡 {cards['no_card']}"
+                 + (f"／沒載入 {cards['not_loaded']}" if cards["not_loaded"] else "")
+                 + f"｜出現在數字裡 有值 {nums.get('valued', '?')}／缺席 {nums.get('absent_total', '?')}"
                  f"｜會死嗎 四盞非灰 {wipe.get('all_four_non_grey', '?')}"
                  + (f"｜**讀不到 {not_read} 檔**" if not_read else "")
                  + "　←只數有值與缺席，不是結論")
@@ -1351,21 +1357,30 @@ def open_choice_queue_line(rows: Sequence[Mapping[str, Any]] | None, problem: st
             + (f"｜{wait}：" + "、".join(str(r.get("ticker")) for r, _ in waiting) if wait and waiting else ""))
 
 
+def card_counts(rows: Sequence[Mapping[str, Any]]) -> dict[str, int]:
+    """一批候選列的三條線卡計數（`priced_in_card`，修訂 A9）：有卡（其中 ② 算得出來）／還沒有卡／這一輪沒載入。"""
+    cards = [r.get("priced_in_card") if isinstance(r.get("priced_in_card"), Mapping) else None for r in rows]
+    return {"with_card": sum(1 for c in cards if c and c.get("has_card") is True),
+            "measurable": sum(1 for c in cards if c and c.get("has_card") is True and c.get("measurable")),
+            "no_card": sum(1 for c in cards if c and c.get("has_card") is False),
+            "not_loaded": sum(1 for c in cards if not c)}
+
+
 def _open_priced_lines(state_dir: Path | None) -> list[str]:
-    """段 2「可開 N 的已定價脈絡」＋每檔一句（判斷日的自家三年百分位 → 今天、判斷日以來報酬；句子由候選板組好，這裡照抄）＋
-    來源計數「記下 X｜回算 Y｜量不到 Z」——資料品質計數器，**不印**「幾份降了幾 pp」這種隱性門檻。0 檔也印。
-    2026-11-03 起已定價不擋可開（第 18＋16 條），這一句是可開那幾檔的脈絡（取代原本的等回落那一塊）。"""
-    opened, priced, absence = _priced_rows(state_dir)
+    """段 2「可開 N 的已定價脈絡」＋每檔一句（三條線卡的 ②＋判斷日以來報酬；句子由候選板組好，這裡照抄）＋
+    卡的計數「有卡 X（② 算得出來 Y）｜還沒有卡 Z｜沒載入 W」——資料品質計數器，**不印**隱性門檻。0 檔也印。
+    2026-11-03 起已定價不擋可開（第 18＋16 條），這一句是可開那幾檔的脈絡；Phase 9C 修訂 A9（2026-12-09）起舊尺的
+    「判斷日的自家三年百分位 → 今天」拿掉，已定價只剩三條線卡一個來源。"""
+    opened, _priced, absence = _priced_rows(state_dir)
     if absence is not None:
         return [f"可開的已定價脈絡：{absence.reason}（{absence.kind}）"]
-    lines = [f"可開 {len(opened)} 的已定價脈絡（判斷日的自家三年百分位 → 今天｜只印不判，不設門檻）"]
+    lines = [f"可開 {len(opened)} 的已定價脈絡（三條線卡 ②：現價要的營收是哪一年共識的幾倍｜只印不判，不設門檻）"]
     for row in opened:
         info = row.get("priced_since") or {}
-        lines.append("  " + (info.get("line") or f"{row.get('ticker')}：已定價答量不到、今天也量不到（或判斷日 vs 今天沒有算）"))
-    recorded = sum(1 for r in priced if (r["priced_since"].get("then_source") == "recorded"))
-    absent = sum(1 for r in priced if (r["priced_since"].get("then") or {}).get("value") is None)
-    lines.append(f"  已定價判斷日百分位：記下 {recorded}｜回算 {len(priced) - recorded}｜判斷日量不到 {absent}"
-                 f"（板上答 yes／no、或答量不到而今天有值的共 {len(priced)} 份）")
+        lines.append("  " + (info.get("line") or f"{row.get('ticker')}：敘事沒有 answers，已定價那一句沒有算"))
+    n = card_counts(opened)
+    lines.append(f"  三條線卡：有卡 {n['with_card']}（② 算得出來 {n['measurable']}）｜還沒有卡 {n['no_card']}"
+                 + (f"｜**這一輪沒載入 {n['not_loaded']}**" if n["not_loaded"] else ""))
     return lines
 
 

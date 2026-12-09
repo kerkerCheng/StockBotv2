@@ -769,8 +769,12 @@ alpha／beta 界線用 `risk/hard_caps.py` 匯出的 `beta_instrument_for`／`is
 邊緣無法量只擋宣告可開（附組「可開但邊緣無法量」），其餘照敘事分組、帶 `edge_note`（2026-10-30）。
 **宣告可開每天重驗起始門**（2026-11-03 盲點修法第 18＋16 條；決定紀錄 §10.3；candidates/7；`alpha/providers/candidates.py::open_preconditions`）：
 押的讀圖仍現行且判讀不是 neither（`alpha/providers/briefs.py::OPEN_READING_KINDS`＝護城河／量／未定）、反證已寫下（`disproof[]` 至少一條；
-到期由寫入端擋）、會死嗎四盞燈沒有紅（`alpha.candidates.wipeout_worst`；四盞都灰＝驗不了，fail closed）、answers 的稽核行沒變全缺席、
-歸屬本檔的 watch 沒有待判、連結的反證來源仍在盯——破了進「前提失效」；寫入端 ⑥ 擋寫入當下驗得到的那幾項（讀圖判讀、反證、待處置的反證 watch）。
+到期由寫入端擋）、會死嗎四盞燈沒有紅（`alpha.candidates.wipeout_worst`；四盞都灰＝驗不了，fail closed）、出現在數字裡了嗎的稽核行沒變全缺席、
+**已定價那一題對得上三條線卡的 ②**（2026-12-09 Phase 9C 修訂 A9「舊尺全拆」：`alpha/providers/briefs.py::priced_in_card_problems`，寫入端 ③⑥
+與這裡共用一條——有卡而 ② 算得出來不准答量不到、答是／否要 ② 算得出來；**沒卡、這一輪沒載入都不擋**〔124 檔沒卡不回補〕；卡由
+`alpha.providers.three_lines.priced_in_states` 一次載入、經 `candidate_context()["priced_cards"]` 給每一列，照抄到列上的 `priced_in_card`；
+舊尺〔自家三年百分位、組中位數〕的稽核行不再參與）、
+歸屬本檔的 watch 沒有待判、連結的反證來源仍在盯——破了進「前提失效」；寫入端 ⑥ 擋寫入當下驗得到的那幾項（讀圖判讀、反證、待處置的反證 watch、已定價對卡）。
 **讀到邊與十項深挖清單不在門裡，是加碼條件**：敘事帶選填的 `depth_check`（`alpha/narrative/depth_check.py`：每項四種寫法——引用（開頭限
 `CITATION_PREFIXES`：一手／私人節錄、讀圖 id、圖、Engine C、alpha 推導、thesis、網址；節錄檔與讀圖 id 寫入端 ⑬ 驗得到）｜`不適用：理由`｜
 `加碼條件：c<n>`（指向同一份的 `confirm[]`）｜`缺：…`；四種都不是的字（「待查」）契約拒收、不算查過——2026-11-04 R2，L18；只在非空時進 id
@@ -785,7 +789,10 @@ alpha／beta 界線用 `risk/hard_caps.py` 匯出的 `beta_instrument_for`／`is
 （`CandidateState.effective`／`CANDIDATE_STATES_RETIRED`）、走同一道起始門、不回寫——成績單 paper 線的錨點狀態與判斷鍵照讀當時的字
 （INV-6；中文 `alpha.candidates.RETIRED_STATE_LABELS`，經 `.meta.json` 的 `retired_states` 跟著資料走）。只差已定價（11-01，candidates/4）、
 等回落的重開條件與價格叫醒（10-30／11-01，candidates/5）同日退役；舊紀錄寫過的 `reopen` 照存、不再讀。可開那一句已定價只當脈絡：
-短版 ③「可開 N 檔待你選」（`crons/daily_brief.py::open_choice_block`）逐檔印可開天數、已定價答案、自家三年百分位、判斷日以來漲跌，
+短版 ③「可開 N 檔待你選」（`crons/daily_brief.py::open_choice_block`）逐檔印可開天數、已定價答案、三條線卡 ② 那一句（列上的 `priced_in_card.line`：
+沒卡印「還沒有三條線卡」、沒載入印「三條線卡這一輪沒載入」；2026-12-09 修訂 A9 起不再印自家三年百分位）、判斷日以來漲跌
+（`alpha.candidates.priced_since`：基準＝寫入端記下的那一根收盤 `priced_at_write.as_of`，沒記下退回 `knowable_bar_day`；心跳段 2 同一句加一行卡的計數
+「有卡 X（② 算得出來 Y）｜還沒有卡 Z｜沒載入 W」〔`crons/heartbeat.py::card_counts`〕），
 完整心跳待你決定那一段一行（`crons/heartbeat.py::open_choice_queue_line`）；這一版敘事選過的不再列（`crons/heartbeat.py::open_choice_rows`：
 看了沒買 `library/trades/looked_log.jsonl` 每個（公司, brief_id）最後一次的選擇——不要＝這一版不再列；等到條件＝到 `until` 那天列回來、附上次
 等的是什麼；敘事換版一律再問；還在等的由 `open_choice_waiting` 每天印「等到條件 M 檔在等」；帳整本讀不到＝讀不到、不炸段 3，2026-11-04 R2）。每一列（不論宣告哪一態）另帶 `rewrite[]`：連結斷了（附為什麼斷——來源收掉／被判觸及／
@@ -889,7 +896,8 @@ AnalystView.brief（optional）→ APP 首屏 briefCard；六張卡收進「為�
 ```
 
 **v2（2026-09-29 Phase 3 Step 3.4，ROADMAP A1）：七格改題＋結構化欄位，v1 照讀不改寫。**
-- 七格：`demand`／**`position`**（原 `supply`）／`bottleneck`／**`priced_in`**（原 `market_view`，必含 `{own_history_pctile}`）／`our_bet`／
+- 七格：`demand`／**`position`**（原 `supply`）／`bottleneck`／**`priced_in`**（原 `market_view`，當時必含 `{own_history_pctile}`——2026-12-09
+  修訂 A9 起反過來拒收，照三條線卡 ② 寫）／`our_bet`／
   **`what_must_be_true`**（原 `if_right_if_wrong`，不得有價格或報酬）／`when`——**題目變了的格換 key**（L12）。placeholder 字彙拿掉已退役估值鏈的九個
   與帶參數的兩種，加三題稽核區的七個（`alpha/narrative/contracts.py::PLACEHOLDERS_V2`）。
   **2026-10-04（Phase 7 Step 7.0c）**：`what_must_be_true` 的題目加「要翻倍需要什麼」（營收、出貨、產能或毛利要到多少、什麼時候——
@@ -910,7 +918,10 @@ AnalystView.brief（optional）→ APP 首屏 briefCard；六張卡收進「為�
   2026-11-03）、`history_not_comparable`、`acknowledged_touched[]`。
 - **寫入當下才成立的檢查只放寫入端**（`alpha/providers/briefs.py::v2_write_problems`）：讀圖現行（current／stale_low）、本公司在讀圖快照供給側、
   answers 與稽核行一致、缺 X 指向本公司 active 的 `wake_brief` watch、可開的起始門裡寫入當下驗得到的那幾項（⑥：押的讀圖判讀不是 neither、
-  反證已寫、沒有待處置的反證 watch——**會死嗎不在寫入端驗**，寫入端不載燈，紅燈的可開照收、隔天由候選板落前提失效）、
+  反證已寫、沒有待處置的反證 watch、已定價對得上三條線卡——**會死嗎不在寫入端驗**，寫入端不載燈，紅燈的可開照收、隔天由候選板落前提失效）、
+  **退役記號一律拒收**（⑮，2026-12-09 修訂 A9：任何一格與候選理由帶 `{own_history_pctile}`／`{own_history_basis}`／`{cohort_median}`／「自家三年」／
+  「非邊緣」——`alpha/narrative/contracts.py::RETIRED_RULE_MARKS`，與 ⑤ 被動格「敘事還在用舊尺」共用 `brief_retired_marks`；只擋寫入，舊紀錄照讀、
+  不回寫、不專程清，換版時照新題目寫）、
   `depth_check` 的加碼條件指得到 `confirm[]`、節錄檔與讀圖 id 指得回（⑬）、該重寫的 watch 逐條處置、
   **重押讀圖時格層 `evidence_refs` 不得指向同一節點同一單位已被取代的讀圖**（Phase 7 Step 7.0c；只拒收並列出該換成哪個 id，不自動改寫）。
   放在 parse 路徑，舊紀錄日後會解析失敗、從候選板安靜消失。
@@ -1130,7 +1141,8 @@ AGENTS「個股頁每一檔同一個骨架」）——做深與沒做深只差�
   **9C.3 起不再畫**（函式與資料留到 9C.6 才拆，名單在 `tests/test_webapp_static_js.py::KEEP_UNTIL_9C6`、個股頁走不到它們由同一檔的走查守）：
   示意圖、錢怎麼走到它、需求錨與吃到多少、出現在數字裡了嗎＋營收從哪來、已定價嗎＋參考尺與倍數、舊的股價圖、事件與影響多大、時間表、
   坐的層的展開與名詞、四盞燈的全句與數字、和系統對不上的、三條線卡一行（`cardHeadLine`，已刪——頂端的三條線一列取代）。
-  「已定價嗎」「出現在數字裡了嗎」改由三條線一列與快篩回答；敘事那一格還是 9A 退役的自家三年百分位尺（12-09 實查每一份都是），所以不上頂端。
+  「已定價嗎」「出現在數字裡了嗎」改由三條線一列與快篩回答；敘事那一格 12-09 實查每一份都還是 9A 退役的自家三年百分位尺，所以不上頂端——
+  同日修訂 A9 從寫入端拆掉（⑮ 拒收舊尺記號、起始門只看卡、`own_history_at` 回算刪除），舊敘事照讀、由 ⑤ 被動格計數，換版時照卡寫。
   演變：11-26 一整塊接在故事最後（`systemBlock`）→ 11-28 上午瘦身成故事的一節（`storySystemBlock`）→ 同日下午使用者說還是「一坨」，
   拆進各節 → 12-09 Phase 9C Step 9C.3 收成七樣＋頂端 → 同日讀①後改成每一檔同一個骨架、長版只留上表六列（這一版）。
 - **舊版個股頁**（§6.11 的「頁首＋十三塊」，`briefCard`；過渡期住 `#/old/<代號>`）**2026-11-28 使用者「刪」**：頁尾連結與只有它用的
@@ -1151,7 +1163,9 @@ AGENTS「個股頁每一檔同一個骨架」）——做深與沒做深只差�
 
 **三道清洗，同一份白名單**：寫入時 `check`（E1–E6 拒收：白名單外的標籤屬性網址、節序、`#system` 有內容、私有網址與本機路徑、宣告與跨帳核對、
 冷讀紀錄；W 類照印、記在那一列——v4 的頁另量長度：全頁 4,000–8,000 字、W11 節太長、W12 段太長、W13 一段數字太多，門檻住 `story_page.py`
-的常數、規則住 `skills/stock-story`「頁面 v4」）→ 物化再檢查一次（E1–E4；不過＝`story_page.absence`）→ 前端 `DOMParser` 照 `.meta.json` 重建節點
+的常數、規則住 `skills/stock-story`「頁面 v4」；2026-12-09 修訂 A9 加兩條**每一頁都適用**的寫法規則：E7「已反映／已定價」沒寫到哪一年、
+E8 每頁都一樣的話〔單頁：解釋四格是什麼的句子；跨頁：正文句和另外兩份以上別家現行頁逐字一樣——`alpha/providers/story_pages.py::other_page_sentences`
+讀同一個根底下的帳；帳有壞行或讀不到＝W14「沒核」，不當通過〕；出處、系統、和系統對不上的三節與圖上的字不比）→ 物化再檢查一次（E1–E4；不過＝`story_page.absence`）→ 前端 `DOMParser` 照 `.meta.json` 重建節點
 （HTML 用 `createElement`、SVG 用 `createElementNS`，白名單外的丟掉並在主控台記一筆；不用 `innerHTML`）。安全標頭（CSP）不放寬。
 物化讀現行頁 → 個股物化檔多一格 `story_page`（`page_id`、`brief_id`、`current_brief_id`、`stale`、`html`、`waits[]` 帶 registry 狀態、`gaps[]`、
 `rides`、`since`…）；沒有故事頁＝`null`。

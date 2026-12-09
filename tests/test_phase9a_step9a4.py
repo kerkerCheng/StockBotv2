@@ -117,7 +117,8 @@ def test_todo_ledger_has_24_focused_cells_and_fails_closed_on_broken_story_pages
     from engine_b import todo_ledger as tl
 
     # 9A.4 收成 24 格；Phase 9C Step 9C.2（使用者 2026-12-09 第 4 題）加「三條線卡該改版」一格＝25
-    assert len(tl.LEDGER) == 25 and "todo.three_lines_card" in tl.LEDGER_KEYS
+    # 修訂 A9（2026-12-09 舊尺全拆）加被動格「敘事還在用舊尺」＝26（被動：計數、不進「下一步」）
+    assert len(tl.LEDGER) == 26 and "todo.three_lines_card" in tl.LEDGER_KEYS and "todo.retired_ruler" in tl.PASSIVE_KEYS
     monkeypatch.setattr(story_pages, "current_pages", lambda: ({}, ["story_pages.jsonl:1: bad"]))
     board = {
         "counts": {},

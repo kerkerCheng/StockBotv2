@@ -27,7 +27,11 @@ OTHER = "co:coherent"
 READ = "sr_" + "a" * 16
 
 
-def _slots(priced="已定價：自家三年 {own_history_basis} 的第 {own_history_pctile} 百分位。",
+#: 已定價那一格的新寫法（Phase 9C 修訂 A9：只照三條線卡 ②，舊尺的記號新寫拒收）
+PRICED_NEW = "已定價：現價大致只結帳到 FY2027 共識（三條線卡 ②），長約做滿那一段沒算進去。"
+
+
+def _slots(priced=PRICED_NEW,
            position="坐在 InP 基板這一層，最新一季營收年增 {in_numbers_latest}（{in_numbers_as_of}）。",
            wmbt="必須為真：六吋良率拉上來；錯的訊號是客戶改用住友。") -> dict:
     ev = ["graph://x"]
@@ -73,14 +77,23 @@ def _tq(**absent) -> dict:
             "in_numbers": [row("in_numbers_series", [{"yoy": 1.0}])]}
 
 
-def _ctx(*, status="current", kind="volume", watches=None, tq=None, reading=None, lifecycle=None) -> WriteContext:
+#: 三條線卡的 ②（`alpha.three_lines_page.priced_in_line` 的回答）——修訂 A9 起已定價的唯一依據
+CARD_OK = {"has_card": True, "measurable": True,
+           "line": "現價要的營收＝明年（FY2027，到 2027-12）共識營收的 1.20–1.50 倍——超過 1：要比明年共識做得多，現價才站得住"}
+CARD_GONE = {"has_card": True, "measurable": False, "line": "現價要的營收算不出來：卡上沒有正常淨利率"}
+NO_CARD = {"has_card": False, "measurable": None, "line": "還沒有三條線卡"}
+CARD_UNREADABLE = {"unreadable": True, "has_card": None, "measurable": None, "line": "三條線卡帳讀不到（OSError: x）"}
+
+
+def _ctx(*, status="current", kind="volume", watches=None, tq=None, reading=None, lifecycle=None,
+         card=None) -> WriteContext:
     return WriteContext(
         today=TODAY,
         reading_rows=[{"node": "tech:x", "unit": "layer", "reading_id": READ, "status": status, "kind": kind}],
         readings_by_id={READ: reading or _reading()},
         three_questions=tq if tq is not None else _tq(cohort_median="not_yet_recorded", rel_return_30d="not_yet_recorded",
                                                       rel_return_90d="not_yet_recorded"),
-        watches={"schema_version": 1, "watches": list(watches or [])}, lifecycle=lifecycle or {})
+        watches={"schema_version": 1, "watches": list(watches or [])}, lifecycle=lifecycle or {}, priced_card=card)
 
 
 def _write(tmp_path: Path, record: dict, ctx: WriteContext) -> dict:
@@ -154,7 +167,7 @@ def test_a_valid_open_brief_writes_and_registers_its_disproof(tmp_path: Path) ->
     ({"status": "stale"}, "只有 current／stale_low"),
     ({"kind": "neither"}, "判讀是 neither"),            # 2026-11-03 起 undecided 可開；neither（換得掉）照擋
     ({"reading": _reading(supply=(OTHER,), demand=(CO,))}, "需求側"),
-    ({"tq": _tq()}, "cohort_median"),
+    ({"card": CARD_GONE}, "三條線卡的 ② 算不出來"),        # 修訂 A9：取代「組中位數有值就要引用 {cohort_median}」
 ])
 def test_write_time_preconditions_refuse_with_the_reason(tmp_path: Path, ctx_kw, message) -> None:
     with pytest.raises(ContractViolation, match=message):
@@ -226,28 +239,47 @@ def test_stale_low_counts_as_current(tmp_path: Path) -> None:
     _write(tmp_path, _record(), _ctx(status="stale_low"))
 
 
-def test_unmeasurable_only_when_the_audit_lines_are_all_absent(tmp_path: Path) -> None:
+def test_priced_unmeasurable_only_when_the_card_cannot_answer(tmp_path: Path) -> None:
+    """修訂 A9（2026-12-09 舊尺全拆）：已定價答量不到只看三條線卡——有卡而 ② 算得出來就拒收；② 算不出來、沒卡、
+    沒載入照收；舊尺的稽核行有值不再讓量不到非法；卡的帳讀不到 fail closed。"""
     rec = _record(answers={"priced_in": "unmeasurable", "in_numbers": "yes"})
-    with pytest.raises(ContractViolation, match="量得到就要答"):
+    with pytest.raises(ContractViolation, match="照卡寫已定價那一格"):
+        _write(tmp_path, rec, _ctx(card=CARD_OK))
+    _write(tmp_path / "gone", rec, _ctx(card=CARD_GONE))
+    _write(tmp_path / "none", rec, _ctx(card=NO_CARD))
+    _write(tmp_path / "unloaded", rec, _ctx())
+    _write(tmp_path / "old_ruler", rec, _ctx(tq=_tq()))               # 自家三年與組中位數都有值——不再算數
+    with pytest.raises(ContractViolation, match="fail closed"):
+        _write(tmp_path / "unreadable", rec, _ctx(card=CARD_UNREADABLE))
+
+
+def test_open_answering_priced_needs_the_card_to_answer(tmp_path: Path) -> None:
+    """failure log #131 的對稱面（修訂 A9 改看三條線卡）：可開答 yes／no 而卡的 ② 算不出來就拒收（候選板每天用同一個
+    函式重驗）；卡算得出來、沒卡都照收；不是可開不擋；舊尺的稽核行全部缺席不再擋。"""
+    with pytest.raises(ContractViolation, match="open：已定價答 yes，但三條線卡的 ② 算不出來"):
+        _write(tmp_path, _record(), _ctx(card=CARD_GONE))
+    with pytest.raises(ContractViolation, match="open：已定價答 no，但三條線卡的 ② 算不出來"):
+        _write(tmp_path, _record(answers={"priced_in": "no", "in_numbers": "yes"}), _ctx(card=CARD_GONE))
+    _write(tmp_path / "ok", _record(), _ctx(card=CARD_OK))
+    _write(tmp_path / "none", _record(), _ctx(card=NO_CARD))
+    _write(tmp_path / "pass", _record(state="pass", reason="換得掉"), _ctx(card=CARD_GONE))
+    all_absent = _tq(own_history_pctile="upstream_unavailable", cohort_median="not_yet_recorded",
+                     rel_return_30d="not_yet_recorded", rel_return_90d="not_yet_recorded")
+    _write(tmp_path / "old_ruler", _record(), _ctx(tq=all_absent))
+
+
+@pytest.mark.parametrize("slot, text", [
+    ("priced", "已定價：自家三年 {own_history_basis} 的第 {own_history_pctile} 百分位。"),
+    ("priced", "已定價：組中位數 {cohort_median}。"),
+    ("wmbt", "必須為真：倍數回到自家三年的中段。"),
+    ("reason", "不要：不是因為非邊緣，是層換得掉"),
+])
+def test_retired_rule_marks_are_refused_in_every_slot_and_the_reason(tmp_path: Path, slot, text) -> None:
+    """修訂 A9 ⑮：舊尺的 placeholder、「自家三年」、「非邊緣」新寫一律拒收（任何一格與候選理由）；舊紀錄照讀。"""
+    rec = (_record(state="pass", reason=text) if slot == "reason" else _record(slots=_slots(**{slot: text})))
+    assert parse_brief_record(rec).brief_id == rec["brief_id"]                 # 型別層照收（舊紀錄照讀）
+    with pytest.raises(ContractViolation, match="退役|舊尺|已拆的邊緣門檻"):
         _write(tmp_path, rec, _ctx())
-    all_absent = _tq(own_history_pctile="upstream_unavailable", cohort_median="not_yet_recorded",
-                     rel_return_30d="not_yet_recorded", rel_return_90d="not_yet_recorded")
-    _write(tmp_path, rec, _ctx(tq=all_absent))
-
-
-def test_open_answering_priced_needs_an_audit_line_with_a_value(tmp_path: Path) -> None:
-    """failure log #131：候選板起始門 ③ 的對稱面——可開答已定價 yes、稽核行全部缺席就拒收（300757.SZ 11-05 寫得進去、
-    當天物化判前提失效）。只有相對組漲幅有值照收（候選板同一份清單）；不是可開不擋（候選板只對可開重驗）。"""
-    all_absent = _tq(own_history_pctile="upstream_unavailable", cohort_median="not_yet_recorded",
-                     rel_return_30d="not_yet_recorded", rel_return_90d="not_yet_recorded")
-    with pytest.raises(ContractViolation, match="answers.priced_in=yes.*全部缺席"):
-        _write(tmp_path, _record(), _ctx(tq=all_absent))
-    with pytest.raises(ContractViolation, match="answers.priced_in=no.*全部缺席"):
-        _write(tmp_path, _record(answers={"priced_in": "no", "in_numbers": "yes"}), _ctx(tq=all_absent))
-    _write(tmp_path / "b", _record(answers={"priced_in": "unmeasurable", "in_numbers": "yes"}), _ctx(tq=all_absent))
-    only_rel = _tq(own_history_pctile="upstream_unavailable", cohort_median="not_yet_recorded")
-    _write(tmp_path / "c", _record(), _ctx(tq=only_rel))
-    _write(tmp_path / "d", _record(state="pass", reason="換得掉"), _ctx(tq=all_absent))
 
 
 def test_in_numbers_yes_must_cite_a_placeholder_that_has_a_value(tmp_path: Path) -> None:
@@ -286,16 +318,17 @@ def test_relative_group_return_stays_off_the_first_screen(tmp_path: Path) -> Non
 
 
 def test_declared_history_not_comparable_is_what_the_writer_checks_unmeasurable_against(tmp_path: Path) -> None:
-    """R2-a N3（Step 3.6 接上）：宣告「歷史不可比」→ 寫入端用宣告後重算的三題驗 unmeasurable。"""
-    rec = _record(answers={"priced_in": "unmeasurable", "in_numbers": "yes"},
+    """R2-a N3（Step 3.6 接上）：宣告「歷史不可比」→ 寫入端用宣告後重算的三題驗 unmeasurable。修訂 A9 起已定價不看三題
+    （只看三條線卡），重算照接、驗的是出現在數字裡那一題。"""
+    rec = _record(answers={"priced_in": "yes", "in_numbers": "unmeasurable"},
                   history_not_comparable={"since": "2026-01-01", "reason": "剛轉型：營收結構換了", "source": "self"})
-    plain = _ctx()                                                    # 自家歷史那一行有值、沒有重算 → 拒收
+    plain = _ctx()                                                    # 營收序列那一行有值、沒有重算 → 拒收
     with pytest.raises(ContractViolation, match="量得到就要答"):
         _write(tmp_path, rec, plain)
     seen = []
     declared = _ctx()
     declared.three_questions_reload = lambda hnc: (seen.append(hnc), _tq(
-        own_history_pctile="insufficient_evidence", cohort_median="not_yet_recorded",
+        in_numbers_series="insufficient_evidence", cohort_median="not_yet_recorded",
         rel_return_30d="not_yet_recorded", rel_return_90d="not_yet_recorded"))[1]
     _write(tmp_path, rec, declared)
     assert seen and seen[0]["since"] == "2026-01-01"
@@ -523,7 +556,7 @@ def test_open_fails_closed_when_the_thesis_lifecycle_cannot_be_read(tmp_path: Pa
     ctx.lifecycle = None
     with pytest.raises(ContractViolation, match="lifecycle 讀不到"):
         _write(tmp_path, _record(), ctx)
-    _write(tmp_path, _record(state="pass", reason="非邊緣"), ctx)   # 只擋可開
+    _write(tmp_path, _record(state="pass", reason="換得掉"), ctx)   # 只擋可開
 
 
 def test_rerunning_the_same_record_does_not_register_twice(tmp_path: Path) -> None:
@@ -620,7 +653,7 @@ def test_a_raw_excerpt_ref_must_point_to_a_file(tmp_path: Path) -> None:
 
 _MAGNITUDE = ("①成長拆解：量、價、組合各占多少——無法量：沒揭露片數。②量的天花板：基期 × 產能倍數 × 單價 × 稼動率，"
               "約是近四季營收 {revenue_ttm} 的 4 倍。③供給時鐘：別家新產能 2027 下半年開出。"
-              "④兩因子並排：天花板 4 倍｜自家三年 {own_history_basis} 的第 {own_history_pctile} 百分位，不相乘。")
+              "④兩因子並排：天花板 4 倍｜現價買到 FY2027 的共識（三條線卡 ②），不相乘。")
 
 
 def _with_magnitude(text: str = _MAGNITUDE) -> dict:
@@ -652,7 +685,7 @@ def test_magnitude_refuses_the_current_price() -> None:
 def test_magnitude_writes_and_refuses_an_undated_position_word(tmp_path: Path) -> None:
     out = _write(tmp_path, _record(slots=_with_magnitude()), _ctx())
     assert out["brief_id"]
-    bad = _with_magnitude("④兩因子並排：天花板 4 倍｜倍數已在自家三年高檔，第 {own_history_pctile} 百分位。")
+    bad = _with_magnitude("④兩因子並排：天花板 4 倍｜倍數已在歷史高檔。")
     with pytest.raises(ContractViolation, match="位置結論"):
         _write(tmp_path / "again", _record(slots=bad), _ctx())
     # 沒講價格或倍數的句子不查（「產能利用率在高檔」講的是工廠，不是估值）

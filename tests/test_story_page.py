@@ -520,3 +520,57 @@ def test_v4_counts_the_whole_page_and_repeats_from_three() -> None:
     line = _src("營收 3,300 萬美元")
     assert "3300萬美元 ×3" in _samples(_check(_v4_inject(line * 3), V4_DECL), "W3")
     assert "W3" not in _codes(_check(_inject(line * 3)))                     # v3 照舊從四次才亮
+
+
+# ---------------------------------------------------------------- 每頁都一樣的話（Phase 9C 修訂 A9，2026-12-09）
+# 使用者 12-09：「已反映…到底是反映到哪一年」「四格的說明每一頁都一樣」——回饋收成每一頁都適用的規則（E7／E8），
+# 九頁照規則換版當驗證。
+
+@pytest.mark.parametrize("sentence, flagged", [
+    ("市場已反映 AI 光通訊的成長。", True),                                    # 9 頁 12-09 前都有這種句子
+    ("股價已定價了大部分的好消息。", True),
+    ("現價已反映到 2027 年的共識，長約做滿那一段沒算進去。", False),
+    ("現價大致只結帳到 FY27 的共識。", False),                                # FY 兩位數也算寫了年份
+    ("已定價嗎？這一題看三條線卡。", False),                                  # 問句「已定價嗎」不是主張
+])
+def test_e7_a_priced_claim_must_say_up_to_which_year(sentence: str, flagged: bool) -> None:
+    found = _check(_inject(_src(sentence)))
+    assert ("E7" in _codes(found)) is flagged
+    if flagged:
+        assert sentence[:10] in _samples(found, "E7") and found.errors
+
+
+@pytest.mark.parametrize("sentence, flagged", [
+    ("四格是：沒人數、已反映、深挖有機會、共識的岔路。", True),
+    ("這一檔落在沒人數與深挖有機會之間，不是已反映。", True),                  # 三個格名同句＝在解釋框架
+    ("四格的兩條軸是：數得出來嗎、市場知道嗎。", True),
+    ("這一檔落在深挖有機會那一格：營收的岔路在 2027 年的長約。", False),       # 只說在哪一格、為什麼——照寫
+])
+def test_e8_a_sentence_explaining_the_four_cells_is_refused(sentence: str, flagged: bool) -> None:
+    found = _check(_inject(_src(sentence)))
+    assert ("E8" in _codes(found)) is flagged
+
+
+def test_e7_e8_skip_the_svg_and_the_off_page_system_gap_section() -> None:
+    claim = "市場已反映 AI 光通訊的成長。"
+    chart = f"<figure><svg viewBox=\"0 0 360 20\"><text x=\"1\" y=\"10\">{claim}</text></svg><figcaption>短</figcaption></figure>"
+    assert not {"E7", "E8"} & set(_codes(_check(_inject(chart))))            # 圖上的字不看（同 W11）
+    gap = _inject(_src(claim), where="<section id=\"system-gap\">")
+    assert "E7" not in _codes(_check(gap))                                    # 「和系統對不上的」不上頁
+
+
+def test_mutation_e7_is_what_flags_the_yearless_claim(monkeypatch) -> None:
+    html = _inject(_src("市場已反映 AI 光通訊的成長。"))
+    monkeypatch.setattr(sp, "priced_claims_without_year", lambda text: [])
+    assert "E7" not in _codes(_check(html))
+
+
+def test_e8_cross_page_flags_only_sentences_in_two_or_more_other_pages() -> None:
+    root = sp.parse_fragment(HTML)[0]
+    mine = sp.prose_sentences(root)
+    assert mine and all(sp.visible_chars(s) >= sp.SHARED_SENTENCE_MIN_CHARS for s in mine)
+    shared = mine[0]
+    assert sp.shared_sentence_problems(root, {"AAA": [shared]}) == []          # 只和一頁一樣：不算
+    (finding,) = sp.shared_sentence_problems(root, {"AAA": [shared], "BBB": [shared], "CCC": ["別的話"]})
+    assert finding.code == "E8" and "AAA、BBB" in finding.samples[0]
+    assert sp.shared_sentence_problems(root, {}) == []

@@ -14,8 +14,9 @@ from typing import Any, Mapping, Sequence
 from shared.redaction import sensitive_payload_path
 
 from ..narrative.contracts import (CANDIDATE_STATES_RETIRED, LINKABLE_SOURCE_PREFIXES, RAW_EXCERPT_PREFIX,
-                                   InvestorBrief, explains_no_disproof, lamp_colour_claims, latest_period_claims,
-                                   parse_brief_record, price_quote_claims, undated_position_claims, wrong_signal_items)
+                                   RETIRED_RULE_MARKS, InvestorBrief, brief_retired_marks, explains_no_disproof,
+                                   lamp_colour_claims, latest_period_claims, parse_brief_record, price_quote_claims,
+                                   undated_position_claims, wrong_signal_items)
 from ..errors import ContractViolation
 
 _ROOT = Path(__file__).resolve().parents[2]
@@ -108,15 +109,26 @@ BETTABLE_READING_KINDS: frozenset[str] = frozenset({"moat", "volume"})
 OPEN_READING_KINDS: frozenset[str] = BETTABLE_READING_KINDS | {"undecided"}
 #: 讀圖「現行」＝這兩態：`stale_low` 只有低等級變動、不進重讀佇列——不算現行的話，可開會被一個修不回來的狀態打掉。
 CURRENT_READING_STATUSES: frozenset[str] = frozenset({"current", "stale_low"})
-#: 已定價那一格引用的稽核行。相對組漲幅（③）2026-09-30 起只在稽核區、不上首屏，所以不在這裡——它有值不強迫答 yes／no。
-_PRICED_IN_LINES = ("own_history_pctile", "cohort_median")
-#: 公開名（L16：候選板每天重驗對稱面時用**同一份**清單——不能用 `alpha.candidates.PRICED_IN_LINES`，那份含相對組漲幅，
-#: 它有值並不強迫答 yes／no，用錯會讓「量不到」的列大批誤判前提失效）。
-PRICED_IN_WRITE_LINES = _PRICED_IN_LINES
+#: 已定價那一格的依據（Phase 9C 修訂 A9，2026-12-09）：只剩三條線卡的 ②（`WriteContext.priced_card`）。舊尺的稽核行
+#: （自家三年百分位、主題等權組中位數）不再是 yes／no／量不到的依據，`{cohort_median}` 也不再強制引用——舊尺的記號新寫一律拒收（⑮）。
 _IN_NUMBERS_LINES = ("in_numbers_series", "in_numbers_mix_series")
 #: 「出現在數字裡了嗎」的兩個 placeholder → 各自填值的稽核行（2026-10-14 拆開：年增率與占比是兩種量，L12）。
 IN_NUMBERS_PLACEHOLDER_LINES: Mapping[str, str] = {"in_numbers_latest": "in_numbers_series",
                                                    "in_numbers_mix_latest": "in_numbers_mix_series"}
+
+
+def priced_in_card_problems(answer: str | None, card: Mapping[str, Any] | None) -> list[str]:
+    """起始門「已定價」那一條（Phase 9C 修訂 A9）——候選板每天重驗（`alpha.providers.candidates.open_preconditions`）與
+    寫入端（`v2_write_problems` ③⑥）共用這一個（L16／L17）。`card`＝`alpha.three_lines_page.priced_in_line` 的回答。
+    沒卡或沒載入不擋；有卡時兩個方向對稱（與舊尺稽核行那兩條同一個形狀）：答 yes／no 而 ② 算不出來 → 失效（依據讀不到；
+    照卡答量不到、或先補卡的假設）；答量不到而 ② 算得出來 → 失效（量得到就照卡寫）。"""
+    if not card or card.get("has_card") is not True:
+        return []
+    if answer in ("yes", "no") and not card.get("measurable"):
+        return [f"已定價答 {answer}，但三條線卡的 ② 算不出來（{card.get('line')}）——依據讀不到；照卡答量不到，或先補卡的假設"]
+    if answer == "unmeasurable" and card.get("measurable"):
+        return [f"已定價答量不到，但三條線卡的 ② 算得出來（{card.get('line')}）——照卡寫已定價那一格"]
+    return []
 
 
 class WriteContext:
@@ -127,7 +139,8 @@ class WriteContext:
                  readings_by_id: Mapping[str, Any], three_questions: Mapping[str, Any] | None,
                  watches: dict[str, Any], lifecycle: Mapping[str, Any] | None, registry: Any = None,
                  three_questions_reload: Any = None, filings: Sequence[Mapping[str, Any]] | None = None,
-                 calendar_checkpoints: Sequence[Mapping[str, Any]] | None = None) -> None:
+                 calendar_checkpoints: Sequence[Mapping[str, Any]] | None = None,
+                 priced_card: Mapping[str, Any] | None = None) -> None:
         self.today = today
         self.reading_rows = list(reading_rows)
         self.readings_by_id = dict(readings_by_id)
@@ -142,6 +155,9 @@ class WriteContext:
         #: （`alpha.providers.checkpoints`）。None＝沒載入，那一半不核（只印的提示，不擋）。
         self.filings = filings
         self.calendar_checkpoints = calendar_checkpoints
+        #: 已定價的依據（修訂 A9）：`alpha.three_lines_page.priced_in_line` 的回答（有沒有卡、② 算不算得出來、那一句）。
+        #: None＝沒載入（測試注入）→ 不核；`{"unreadable": True, …}`＝帳讀不到 → 答量不到時 fail closed。
+        self.priced_card = priced_card
 
     @classmethod
     def load(cls, ticker: str, *, today: Any = None) -> "WriteContext":
@@ -184,10 +200,18 @@ class WriteContext:
         cid = registry.company_id_for_ticker(str(ticker))
         # 名冊以 research ticker 為鍵（與候選板同一個鍵；呼叫端可能給 alias）
         research = str((registry.research_ticker(cid) if cid else None) or ticker).upper()
+        try:
+            from .three_lines import priced_in_states
+
+            priced_card = priced_in_states([research], today=today, registry=registry).get(research)
+        except Exception as exc:  # noqa: BLE001 — 帳讀不到：答量不到時 fail closed（③），其餘不擋
+            priced_card = {"unreadable": True, "has_card": None, "measurable": None,
+                           "line": f"三條線卡帳讀不到（{type(exc).__name__}: {str(exc)[:80]}）"}
         return cls(today=today, reading_rows=rows, readings_by_id=readings, three_questions=tq, watches=watches,
                    lifecycle=load_lifecycle(), three_questions_reload=reload,
                    filings=None if filings_note else list(filings.get(str(cid), ())),
-                   calendar_checkpoints=None if calendar_note else list(calendar.get(research, ())))
+                   calendar_checkpoints=None if calendar_note else list(calendar.get(research, ())),
+                   priced_card=priced_card)
 
 
 def _registry(ctx: WriteContext) -> Any:
@@ -293,23 +317,25 @@ def v2_write_problems(parsed: InvestorBrief, *, ctx: WriteContext, existing: Seq
         if item.source.startswith("sr_") and item.source not in ctx.readings_by_id:
             problems.append(f"confirm[{n}]：source {item.source} 不是任何讀圖 id")
 
-    # ③ answers：unmeasurable 只在對應稽核行全是缺席時允許；yes／no 時組的兩行有值就要一併引用
+    # ③ answers：unmeasurable 只在依據真的量不到時允許——出現在數字裡看稽核行；已定價看三條線卡的 ②（修訂 A9：有卡而
+    #   ② 算得出來就不准答量不到；沒卡不擋；帳讀不到 fail closed）
     tq = ctx.three_questions
     rows = {r["key"]: r for q in ("priced_in", "in_numbers") for r in (tq or {}).get(q) or ()}
     slots = {s.key: s.text for s in parsed.slots}
-    for answer_key, lines in (("priced_in", _PRICED_IN_LINES), ("in_numbers", _IN_NUMBERS_LINES)):
-        value = getattr(parsed.answers, answer_key) if parsed.answers else None
-        valued = [k for k in lines if (rows.get(k) or {}).get("absence_kind") is None and k in rows]
-        if value == "unmeasurable":
-            if tq is None:
-                problems.append(f"answers.{answer_key}=unmeasurable：這次讀不到三題稽核區，無法確認它真的量不到（fail closed）")
-            elif valued:
-                problems.append(f"answers.{answer_key}=unmeasurable，但稽核區 {valued} 有值——量得到就要答 yes／no")
-    if parsed.answers and parsed.answers.priced_in in ("yes", "no"):
-        text = slots.get("priced_in", "")
-        if (rows.get("cohort_median") or {}).get("absence_kind") is None and "cohort_median" in rows \
-                and "{cohort_median}" not in text:
-            problems.append("priced_in：主題等權組中位數有值，這一格必須一併引用 {cohort_median}")
+    in_numbers = parsed.answers.in_numbers if parsed.answers else None
+    if in_numbers == "unmeasurable":
+        valued = [k for k in _IN_NUMBERS_LINES if (rows.get(k) or {}).get("absence_kind") is None and k in rows]
+        if tq is None:
+            problems.append("answers.in_numbers=unmeasurable：這次讀不到三題稽核區，無法確認它真的量不到（fail closed）")
+        elif valued:
+            problems.append(f"answers.in_numbers=unmeasurable，但稽核區 {valued} 有值——量得到就要答 yes／no")
+    priced_in = parsed.answers.priced_in if parsed.answers else None
+    card = ctx.priced_card
+    if priced_in == "unmeasurable":
+        if card is not None and card.get("unreadable"):
+            problems.append(f"answers.priced_in=unmeasurable：{card.get('line')}，無法確認它真的量不到（fail closed）")
+        else:
+            problems.extend(f"answers.priced_in：{p}" for p in priced_in_card_problems(priced_in, card))
     # 出現在數字裡了嗎答 yes／no：引用的 placeholder 至少一個要有值（2026-10-14 兩個 placeholder 拆開後的補償控制——
     # 以前占比序列會填進 {in_numbers_latest}，現在不會；答 yes 卻印「（尚無）」是自相矛盾，L15）
     if tq is not None and parsed.answers and parsed.answers.in_numbers in ("yes", "no"):
@@ -369,15 +395,11 @@ def v2_write_problems(parsed: InvestorBrief, *, ctx: WriteContext, existing: Seq
                                      current_brief=parsed, acknowledged=acked)
         if blocking:
             problems.append("open：還有待處置的反證 watch——" + "；".join(blocking))
-        # 候選板起始門 ③ 的對稱面（failure log #131）：已定價答 yes／no 時稽核行至少一行有值，清單用候選板**同一份**
-        # （L16）——全部缺席還答 yes，寫得進去、當天物化就是「前提失效」（300757.SZ 11-05：A 股自家百分位沒接、不在任何組）。
+        # 候選板起始門「已定價」那一條的對稱面（failure log #131；修訂 A9 改看三條線卡）：有卡而 ② 算不出來還答 yes／no，
+        # 寫得進去、當天物化就是「前提失效」——判法用候選板**同一個**函式（L16）。沒卡不擋。
         # 出現在數字裡那一題不必另擋：v2 的 position 必引用 placeholder，③ 已要求引用的那一行有值。
-        from ..candidates import PRICED_IN_LINES
-        value = parsed.answers.priced_in if parsed.answers else None
-        if value in ("yes", "no") and tq is not None and not any(
-                r.get("key") in PRICED_IN_LINES and r.get("absence_kind") is None for r in tq.get("priced_in") or ()):
-            problems.append(f"open：answers.priced_in={value}，但已定價的稽核行 {list(PRICED_IN_LINES)} 全部缺席——"
-                            "量不到就答 unmeasurable（候選板每天用同一條重驗）")
+        if priced_in in ("yes", "no"):
+            problems.extend(f"open：{p}（候選板每天用同一條重驗）" for p in priced_in_card_problems(priced_in, card))
 
     # ⑦ 重押讀圖時格層引用跟著換（Phase 6 待決 #16，L18；Phase 7 Step 7.0c）：rides[] 押的是某節點、某單位的現行讀圖，
     #   任何一格的 evidence_refs 就不得指向**同一節點同一單位**已被取代的讀圖——讀的人點進去會看到舊讀圖。
@@ -392,16 +414,16 @@ def v2_write_problems(parsed: InvestorBrief, *, ctx: WriteContext, existing: Seq
                 problems.append(f"{slot.key}：evidence_refs 的 {ref} 是 {node}（{unit}）已被取代的讀圖——"
                                 f"這版押的是 {current}，請換成它（不自動改寫）")
 
-    # ⑧ 已定價的位置詞要帶日期（ROADMAP 已定價變動計數器；failure log #94）：「高檔」「偏貴」這種依賴百分位大小的結論，
-    #   數字每天重填、這句不會——換騎照抄舊句就會把舊判斷包裝成新日期。只擋寫入；舊紀錄照讀（不放 parse 路徑）。
-    #   量級（2026-11-18 選填格）的兩因子並排引用同一個百分位——對稱面，只看講到價格或倍數的句子（L17）。
+    # ⑧ 已定價的位置詞要帶日期（ROADMAP 已定價變動計數器；failure log #94）：「高檔」「偏貴」這種依賴現價與倍數的結論，
+    #   數字每天變、這句不會——換騎照抄舊句就會把舊判斷包裝成新日期。只擋寫入；舊紀錄照讀（不放 parse 路徑）。
+    #   量級（2026-11-18 選填格）同一回事——對稱面，只看講到價格或倍數的句子（L17）。修訂 A9（2026-12-09）起已定價的依據
+    #   是三條線卡的 ②（每天跟著現價重算），規則照舊；訊息拿掉舊尺的字。
     for label, text, need_price in (("priced_in", slots.get("priced_in", ""), False),
                                     ("magnitude", slots.get("magnitude", ""), True),
                                     ("candidate_state.reason", (cs.reason or "") if cs is not None else "", True)):
         for words, sentence in undated_position_claims(text, require_price_word=need_price):
-            problems.append(f"{label}：「{'、'.join(words)}」是依賴百分位大小的位置結論，數字每天重填、這句不會——"
-                            f"拿掉，或寫明日期（「寫這句的 YYYY-MM-DD 當天…」）；判斷當時的百分位寫入端已自動記下："
-                            f"{sentence[:40]}")
+            problems.append(f"{label}：「{'、'.join(words)}」是依賴現價與倍數的位置結論，數字每天變、這句不會——"
+                            f"拿掉，或寫明日期（「寫這句的 YYYY-MM-DD 當天…」）：{sentence[:40]}")
 
     # ⑨ 一手節錄要指得回（批次二 E12；failure log #50；L18）：`library/raw/<檔名>` 的檔要真的在、而且不得跳出 library/raw
     #   ——證據清單照這個路徑列，指不回的引用列出來只會是一個死連結。
@@ -437,7 +459,19 @@ def v2_write_problems(parsed: InvestorBrief, *, ctx: WriteContext, existing: Seq
     # ⑭ 錯的訊號標的反證編號要指得到（2026-11-10，failure log #140）：「（第 N 條）」的 N 是 disproof[] 的順序——指到不存在的
     #   那一條，等於宣稱有 watch 在盯、其實沒有。沒標編號的條目不擋、只印（`v2_write_notices`；從文字切條會誤切，L16）。
     problems.extend(wrong_signal_ref_problems(parsed))
+
+    # ⑮ 退役的尺（Phase 9C 修訂 A9，2026-12-09 使用者「不要只改一個個股喔 要改就改整個架構」）：舊尺的 placeholder、
+    #   「自家三年」、「非邊緣」新寫一律拒收——任何一格與候選理由都看。只擋寫入；舊紀錄照讀、照填（不放 parse 路徑），
+    #   ⑤「敘事還在用舊尺」數還帶記號的現行敘事。換騎、只改字面值的重述也一樣：沿用的那一句已經是退役的尺。
+    problems.extend(retired_mark_problems(parsed))
     return problems
+
+
+def retired_mark_problems(parsed: InvestorBrief) -> list[str]:
+    """⑮：每一格與候選理由裡的退役記號（`alpha.narrative.contracts.RETIRED_RULE_MARKS`）。回問題清單。"""
+    return [f"{label}：「{mark}」是{RETIRED_RULE_MARKS[mark]}——拿掉；已定價照三條線卡的 ② 寫"
+            "（`python -m alpha three-lines card <T>`；沒卡就寫現價對應哪一年的共識）"
+            for label, mark in brief_retired_marks(parsed)]
 
 
 def wrong_signal_ref_problems(parsed: InvestorBrief) -> list[str]:
@@ -672,7 +706,7 @@ def write_brief(record: Mapping[str, Any], *, ctx: WriteContext, directory: Path
     return {"path": str(path), "brief_id": parsed.brief_id, **summary, "notices": notices}
 
 
-__all__ = ["BETTABLE_READING_KINDS", "BRIEF_DIR", "CURRENT_READING_STATUSES", "OPEN_READING_KINDS", "PRICED_IN_WRITE_LINES", "WriteContext", "append_brief_record", "priced_snapshot",
+__all__ = ["BETTABLE_READING_KINDS", "BRIEF_DIR", "CURRENT_READING_STATUSES", "OPEN_READING_KINDS", "WriteContext", "append_brief_record", "priced_snapshot",
            "body_behind_problems", "checkpoint_notices", "current_brief_id", "depth_check_ref_problems",
-           "ledger_path", "raw_record", "read_brief_records", "restates_problems", "v2_write_notices", "v2_write_problems",
-           "write_brief", "wrong_signal_ref_problems"]
+           "ledger_path", "priced_in_card_problems", "raw_record", "read_brief_records", "restates_problems",
+           "retired_mark_problems", "v2_write_notices", "v2_write_problems", "write_brief", "wrong_signal_ref_problems"]

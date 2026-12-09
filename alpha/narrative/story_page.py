@@ -10,7 +10,7 @@
 讀帳、核現行敘事、核等待 registry 與圖上節點的在 `alpha.providers.story_pages`。
 
 檢查只決定「這一頁收不收進故事頁的帳」：**不是 authority**——不決定候選狀態、不擋任何別的寫入、不入圖。
-ERROR（E1–E6）拒收；WARN（W1–W13；W10 在 provider）照印、記進帳的那一列，由寫的人逐條看過。
+ERROR（E1–E8；E8 跨頁那一半在 provider）拒收；WARN（W1–W13；W10 在 provider）照印、記進帳的那一列，由寫的人逐條看過。
 
 ⚠ `html.parser` 會把標籤與屬性名轉小寫：SVG 的 `viewBox`、`preserveAspectRatio` 在這裡一律用小寫比對；
 前端重建時保留瀏覽器解析出的大小寫（plan §5 已知陷阱）。
@@ -154,7 +154,7 @@ TEXT = "#text"
 
 @dataclass(frozen=True)
 class Finding:
-    """一條檢查結果。`code`：E1–E6 拒收；W1–W13 照印。`samples`：命中的句子或數（最多十筆）。"""
+    """一條檢查結果。`code`：E1–E8 拒收；W1–W13 照印。`samples`：命中的句子或數（最多十筆）。"""
 
     code: str
     message: str
@@ -882,6 +882,84 @@ def writing_warnings(root: Node, *, decl: Mapping[str, Any] | None,
                            _sample(hand)))
     return out
 
+# ---------------------------------------------------------------- 修訂 A9（2026-12-09）：已反映要寫到哪一年、每頁都一樣的說明
+# 使用者讀 COHR：「為何這邊說長約內容已定價 但三條線那邊說長約做滿能到2x?」；「不要只改一個個股喔 要改就改整個架構」——
+# 12-09 實查 9 份現行頁：6 份寫「已反映」沒寫到哪一年、5 份帶解釋四格是什麼的句子、4 份帶同一句「答到哪是我自己打的分」。
+
+#: 寫「已反映」「已定價」的句子（「已定價嗎」是題目，不算）。
+PRICED_CLAIM = re.compile(r"已反映|已定價(?!嗎)")
+#: 年份：西元四位數或會計年度（FY27／FY2027）。「明年」「現在」不算——字會過期（同敘事已定價那一題的規則）。
+YEAR_MARK = re.compile(r"(?:19|20)\d{2}|FY\s?\d{2,4}", re.IGNORECASE)
+#: 四格（skills/stock-story 〇-8）的格名：一句點名三格以上、或「四格」與分格的兩條軸同句＝在解釋四格是什麼（每頁都一樣）。
+#: 12-09 現行頁的三種寫法：「照兩個問題分四格」「用兩個問題把賭注分成四格」「四格的兩條軸」（COHR）。
+FRAME_CELL_WORDS: tuple[str, ...] = ("沒人數", "已反映", "深挖有機會", "共識的岔路")
+FRAME_AXIS_WORDS: tuple[str, ...] = ("兩個問題", "兩條軸")
+#: 跨頁比逐字一樣的正文句：至少這麼多字才比（短句會撞）；同一句在這麼多份現行頁出現（含這一份）就算每頁都一樣。
+SHARED_SENTENCE_MIN_CHARS = 12
+SHARED_SENTENCE_PAGES = 3
+#: 不比跨頁的節：出處（來源名本來就會重複）、系統的格（APP 填的）、和系統對不上的（不上頁，2026-12-09 讀①）。
+_SHARED_EXEMPT_SECTIONS: frozenset[str] = frozenset({"sources", "system", "system-gap"})
+
+
+def _sentences(text: str) -> list[str]:
+    return [s.strip() for s in _SENTENCE_SPLIT.split(text or "") if s.strip()]
+
+
+def frame_explanations(text: str) -> list[str]:
+    """解釋四格是什麼的句子（E8 單頁的那一半）。"""
+    return [s for s in _sentences(text)
+            if sum(1 for w in FRAME_CELL_WORDS if w in s) >= 3
+            or ("四格" in s and any(w in s for w in FRAME_AXIS_WORDS))]
+
+
+def priced_claims_without_year(text: str) -> list[str]:
+    """寫「已反映／已定價」卻沒寫到哪一年的句子（E7）。解釋四格的句子由 E8 管，不重複點。"""
+    frames = set(frame_explanations(text))
+    return [s for s in _sentences(text) if PRICED_CLAIM.search(s) and not YEAR_MARK.search(s) and s not in frames]
+
+
+def prose_sentences(root: Node) -> list[str]:
+    """正文段（`<p>`、`<li>`；表、圖、摺疊不算；出處與系統的格不算）的句子——跨頁比逐字一樣用（E8 跨頁的那一半）。"""
+    out: list[str] = []
+    for sid, node in _section_nodes(root).items():
+        if sid in _SHARED_EXEMPT_SECTIONS:
+            continue
+        for unit in prose_units(node):
+            out += [s for s in _sentences(visible_text(unit)) if visible_chars(s) >= SHARED_SENTENCE_MIN_CHARS]
+    return out
+
+
+def repeat_problems(root: Node) -> list[Finding]:
+    """E7 已反映沒寫年份、E8 解釋四格的句子（單頁就判得出的那一半；跨頁逐字一樣在 `shared_sentence_problems`）。
+    圖上的字不看（同 W11）；「和系統對不上的」那一節不上頁、不看。"""
+    sections = _section_nodes(root)
+    text = ("\n".join(text_outside_svg(node) for sid, node in sections.items() if sid != "system-gap")
+            if sections else text_outside_svg(root))
+    out: list[Finding] = []
+    no_year = priced_claims_without_year(text)
+    if no_year:
+        out.append(Finding("E7", "寫「已反映／已定價」沒寫到哪一年——寫現價買到哪一年的共識（三條線卡 ②；沒卡寫哪一年的共識），"
+                                 "還沒反映的那一段用卡 ③ 的情境名", _sample(no_year)))
+    frames = frame_explanations(text)
+    if frames:
+        out.append(Finding("E8", "每頁都一樣的說明：解釋四格是什麼的句子——拿掉，只寫這一檔在哪一格、為什麼", _sample(frames)))
+    return out
+
+
+def shared_sentence_problems(root: Node, others: Mapping[str, Sequence[str]]) -> list[Finding]:
+    """E8 跨頁的那一半：這一頁的正文句在另外 `SHARED_SENTENCE_PAGES - 1` 份以上現行頁逐字出現。`others`：代號 → 那一頁的
+    `prose_sentences`（不含這一家自己的現行頁）。"""
+    mine = dict.fromkeys(prose_sentences(root))
+    hits = []
+    for sentence in mine:
+        where = sorted(t for t, sentences in others.items() if sentence in sentences)
+        if len(where) >= SHARED_SENTENCE_PAGES - 1:
+            hits.append(f"{sentence}（也在 {'、'.join(where)}）")
+    if not hits:
+        return []
+    return [Finding("E8", f"每頁都一樣的說明：這幾句和另外 {SHARED_SENTENCE_PAGES - 1} 份以上的現行頁逐字一樣——拿掉，"
+                          "或改寫成這一檔自己的話", _sample(hits))]
+
 # ---------------------------------------------------------------- 入口
 
 def page_wait_keys(root: Node) -> frozenset[str]:
@@ -890,7 +968,7 @@ def page_wait_keys(root: Node) -> frozenset[str]:
 
 def check_page(html: str, decl: Any, *, company_names: Mapping[str, Sequence[str]] | None = None,
                quote_corpus: str | None = None, quote_note: str | None = None) -> PageCheck:
-    """片段＋宣告的全部純檢查（E1–E6 的形狀部分、W1–W9、W11–W13）。跨帳的核對（現行敘事、registry、圖）在 provider。
+    """片段＋宣告的全部純檢查（E1–E6 的形狀部分、E7、E8 單頁那一半、W1–W9、W11–W13）。跨帳的核對（現行敘事、registry、圖）在 provider。
     節序照宣告的版本核（`section_order`）；宣告不是 object 時照題號順序。"""
     if len(html.encode("utf-8")) > MAX_HTML_BYTES:
         return PageCheck([Finding("E2", f"片段超過 {MAX_HTML_BYTES:,} bytes")], 0, "")
@@ -899,6 +977,7 @@ def check_page(html: str, decl: Any, *, company_names: Mapping[str, Sequence[str
     order = section_order(decl.get("checklist_version") if isinstance(decl, Mapping) else None)
     findings = [*problems, *whitelist_problems(root), *structure_problems(root, order=order), *system_slot_problems(root),
                 *private_string_problems(html, root), *declaration_problems(decl, page_wait_keys=keys)]
+    findings += repeat_problems(root)
     findings += writing_warnings(root, decl=decl if isinstance(decl, Mapping) else None, company_names=company_names,
                                  quote_corpus=quote_corpus, quote_note=quote_note)
     text = visible_text(root)
@@ -960,11 +1039,12 @@ __all__ = [
     "SECTION_ORDERS",
     "SELF_EVAL_VALUES", "SOURCE_LEVEL_NOTES", "SOURCE_LEVELS", "SVG_ATTRS", "SVG_TAGS", "SVG_TEXT_ONLY", "TAG_ATTRS",
     "TITLE_CHARS_MAX", "VISIBLE_CHARS_RANGE",
-    "WAIT_KINDS",
+    "WAIT_KINDS", "FRAME_AXIS_WORDS", "FRAME_CELL_WORDS", "PRICED_CLAIM", "SHARED_SENTENCE_MIN_CHARS", "SHARED_SENTENCE_PAGES", "YEAR_MARK",
     "all_text", "check_page", "cold_read_problems", "cold_read_prompt", "declaration_problems", "fragment_problems",
-    "normalize_for_match",
-    "page_wait_keys", "parse_fragment", "private_string_problems", "prose_units", "quote_found", "quotes_in",
-    "section_order", "structure_problems",
+    "frame_explanations", "normalize_for_match",
+    "page_wait_keys", "parse_fragment", "priced_claims_without_year", "private_string_problems", "prose_sentences",
+    "prose_units", "quote_found", "quotes_in", "repeat_problems",
+    "section_order", "shared_sentence_problems", "structure_problems",
     "system_slot_problems", "text_outside_svg", "visible_chars", "visible_text", "whitelist_payload", "whitelist_problems",
     "writing_warnings",
 ]

@@ -1084,6 +1084,46 @@ def card_view(ticker: str, *, today: date | None = None, path: Path | None = Non
             "ledger_errors": list(errors), **card}
 
 
+def priced_in_states(tickers: Sequence[str], *, today: date | None = None, path: Path | None = None,
+                     conn: sqlite3.Connection | None = None, registry: Any = None,
+                     config: Mapping[str, Any] | None = None) -> dict[str, dict[str, Any]]:
+    """一批代號的「已定價嗎」（Phase 9C 修訂 A9：唯一來源是三條線卡的 ②，`alpha.three_lines_page.priced_in_line`）。
+    只有帳上有卡的才現算一次卡（`card_view`）；沒卡的不連 Engine C。一檔算不出來只讓那一檔說「讀不到」（不擋整批）。
+    帳本身讀不到 → 拋出，由呼叫端記成整批缺席（「沒有卡」與「讀不到」不同形，L12）。"""
+    from alpha.three_lines_page import priced_in_line
+
+    today = today or date.today()
+    if registry is None:
+        from identity.registry import get_registry
+
+        registry = get_registry()
+    current, _errors = current_cards(path=path)
+    out: dict[str, dict[str, Any]] = {}
+    with_card = []
+    for ticker in tickers:
+        company_id = registry.company_id_for_ticker(str(ticker))
+        if company_id and str(company_id) in current:
+            with_card.append(str(ticker))
+        else:
+            out[str(ticker)] = priced_in_line({"status": "no_card"})
+    if not with_card:
+        return out
+    config = dict(config) if config is not None else load_config()
+    own = conn is None
+    conn = open_readonly() if own else conn
+    try:
+        for ticker in with_card:
+            try:
+                view = card_view(ticker, today=today, path=path, conn=conn, registry=registry, config=config)
+            except Exception as exc:  # noqa: BLE001 — 一檔算不出來只讓那一檔讀不到
+                view = {"status": "unreadable", "reason": f"這一輪算不出來（{type(exc).__name__}: {str(exc)[:120]}）"}
+            out[ticker] = priced_in_line(view)
+    finally:
+        if own:
+            conn.close()
+    return out
+
+
 def list_cards(*, today: date | None = None, path: Path | None = None,
                conn: sqlite3.Connection | None = None) -> dict[str, Any]:
     """每家公司的現行卡：第幾版、哪一天寫的、資產負債表日、軌別、過期了沒。**沒有價格、沒有三條線**——蒐證中可以看。"""
@@ -1110,5 +1150,6 @@ __all__ = ["BOARD_GROUPS", "CARDS_PATH", "CARD_VIEW_STATUS", "CONFIG_PATH", "CON
            "SCALE_EVIDENCE", "revenue_bounds",
            "STALE_STATES", "SpecReport",
            "ThreeLinesSourceError", "add_card", "board_tickers", "card_history", "card_id", "card_view", "check_spec",
-           "current_cards", "list_cards", "listed_unit", "load_config", "market_inputs", "open_readonly", "read_cards",
+           "current_cards", "list_cards", "listed_unit", "load_config", "market_inputs", "open_readonly", "priced_in_states",
+           "read_cards",
            "screen_inputs", "screen_table", "stale_state"]

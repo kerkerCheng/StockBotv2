@@ -266,10 +266,30 @@ def load_folder(folder: Path) -> tuple[bytes, Any, list[Finding]]:
     return html_bytes, decl, problems
 
 
+def other_page_sentences(company_id: str | None, *, path: Path | None = None,
+                         root: Path | None = None) -> dict[str, list[str]]:
+    """別家的現行頁 → 正文句（E8 跨頁那一半）。這一家自己的現行頁不算（換版時新舊兩版本來就大半一樣）。
+    帳有壞行就 raise（呼叫端印 W14「沒核」）——壞行那一家的頁比不到，不得當成核過（INV-3）。"""
+    from ..narrative.story_page import parse_fragment, prose_sentences
+
+    pages, errors = current_pages(path=path)
+    if errors:
+        raise ContractViolation(f"故事頁帳有 {len(errors)} 行壞行：{errors[0]}")
+    out: dict[str, list[str]] = {}
+    for cid, rec in pages.items():
+        if cid == company_id:
+            continue
+        fragment, _problems = parse_fragment(read_html(rec, root=root))
+        out[str(rec.get("ticker") or cid)] = prose_sentences(fragment)
+    return out
+
+
 def check_folder(folder: Path, *, registry: Any = None, brief_loader: BriefLoader | None = None,
                  watch_loader: WatchLoader | None = None, graph_checker: GraphChecker | None = None,
-                 root: Path | None = None, today: date | None = None) -> FolderReport:
-    """一個故事頁資料夾的全部檢查（純規則＋跨帳核對）。不寫任何東西。"""
+                 root: Path | None = None, today: date | None = None,
+                 other_pages: Callable[[str | None], Mapping[str, Sequence[str]]] | None = None) -> FolderReport:
+    """一個故事頁資料夾的全部檢查（純規則＋跨帳核對）。不寫任何東西。
+    `other_pages`：別家現行頁的正文句（E8 跨頁那一半，修訂 A9）；讀不到 → W14「沒核」（不是通過）。"""
     folder = Path(folder)
     root = root or _ROOT
     html_bytes, decl, load_problems = load_folder(folder)
@@ -326,6 +346,18 @@ def check_folder(folder: Path, *, registry: Any = None, brief_loader: BriefLoade
             report = (folder / cold["report"]).resolve()
             if folder.resolve() not in report.parents or not report.is_file():
                 extra.append(Finding("E6", f"冷讀回報 {cold['report']} 不在這個資料夾裡"))
+    if html:
+        # E8 跨頁那一半（修訂 A9）：和別家現行頁逐字一樣的正文句
+        from ..narrative.story_page import parse_fragment, shared_sentence_problems
+
+        try:
+            ledger = Path(root) / STORY_PAGES_PATH.relative_to(_ROOT)     # 帳跟著 root 走（同一個根讀帳與讀頁）
+            others = (other_pages or (lambda cid: other_page_sentences(cid, path=ledger, root=root)))(company_id)
+        except Exception as exc:  # noqa: BLE001 — 讀不到別家的頁：照說沒核，不是通過
+            extra.append(Finding("W14", f"跨頁逐字一樣的說明沒核（別家的現行頁讀不到：{type(exc).__name__}："
+                                        f"{str(exc)[:80]}）——不是通過"))
+        else:
+            extra.extend(shared_sentence_problems(parse_fragment(html)[0], others))
     return FolderReport(folder=folder, ticker=ticker, company_id=company_id, current_brief_id=current_brief_id,
                         html=html, html_bytes=html_bytes, declaration=decl, check=check, extra=extra,
                         quote_files=quote_files)
@@ -353,12 +385,13 @@ def add_page(folder: Path, *, path: Path | None = None, page_dir: Path | None = 
     from shared.redaction import sensitive_payload_path
 
     root = root or _ROOT
+    ledger = path or STORY_PAGES_PATH
     report = check_folder(folder, registry=registry, brief_loader=brief_loader, watch_loader=watch_loader,
-                          graph_checker=graph_checker, root=root, today=today)
+                          graph_checker=graph_checker, root=root, today=today,
+                          other_pages=lambda cid: other_page_sentences(cid, path=ledger, root=root))
     if report.errors:
         raise ContractViolation("故事頁拒收（沒寫）：\n  - " + "\n  - ".join(f.line() for f in report.errors))
     decl = dict(report.declaration)
-    ledger = path or STORY_PAGES_PATH
     current, _errors = current_pages(path=ledger)
     head = current.get(str(report.company_id))
     sha = report.html_sha256

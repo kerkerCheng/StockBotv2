@@ -220,7 +220,9 @@ def _brief_frame() -> dict[str, Any]:
     return {
         "record_version": "investor-brief/v2",
         "_how_to_use": (
-            "七格照順序各寫一到兩句白話；數字一律用 placeholder（{price}／{own_history_pctile}／{in_numbers_latest}…），"
+            "七格照順序各寫一到兩句白話；數字一律用 placeholder（{price}／{in_numbers_latest}／{in_numbers_as_of}…），"
+            "已定價照三條線卡的 ② 寫（現價要的營收＝哪一年共識的幾倍；`python -m alpha three-lines card <T>`，沒卡就寫現價對應哪一年的共識）"
+            "——舊尺（自家三年百分位、主題等權組中位數的 placeholder）與「非邊緣」一出現就拒收；"
             "不得打字面值；每格 evidence_refs 是 evidence_index 的 key，或一手節錄 library/raw/<檔名>（索引之外的一手——"
             "例如短檢查讀的公司自己的 10-K——先存成檔再引用；寫入時檢查檔案在，個股頁證據清單照列）；"
             "禁字表裡的內部名詞一出現就拒收。"
@@ -242,7 +244,7 @@ def _brief_frame() -> dict[str, Any]:
         "ride_units": list(RIDE_UNITS),
         "ack_dispositions": list(ACK_DISPOSITIONS),
         "spec_shape": {
-            "slots": {"priced_in": {"text": "…自家三年 {own_history_basis} 的第 {own_history_pctile} 百分位…",
+            "slots": {"priced_in": {"text": "…寫這句的 YYYY-MM-DD 當天，現價要的營收是 FY2027 共識的 a–b 倍（三條線卡 ②）…",
                                     "evidence_refs": ["graph://…"]}},
             "rides": [{"node": "tech:…", "unit": "layer", "reading_id": "sr_…"}],
             "disproof": [{"condition": "原文逐字…", "check_frequency": "每季", "action_48h": "…",

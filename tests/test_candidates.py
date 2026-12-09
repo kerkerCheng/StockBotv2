@@ -30,7 +30,7 @@ def _slots() -> dict:
     return {"demand": {"text": "客戶預付產能。", "evidence_refs": ev},
             "position": {"text": "坐在基板層，年增 {in_numbers_latest}（{in_numbers_as_of}）。", "evidence_refs": ev},
             "bottleneck": {"text": "三家供應。", "evidence_refs": ev},
-            "priced_in": {"text": "自家三年 {own_history_basis} 第 {own_history_pctile} 百分位。", "evidence_refs": ev},
+            "priced_in": {"text": "現價大致只結帳到 FY2027 共識（三條線卡 ②）。", "evidence_refs": ev},
             "our_bet": {"text": "賭層的量。", "evidence_refs": ev},
             "what_must_be_true": {"text": "擴產沒提前。", "evidence_refs": ev},
             "when": {"text": "{next_checkpoint_date} 財報。", "evidence_refs": ev}}
@@ -81,11 +81,11 @@ SELF = {"condition": "若 JX 在 2026-12-31 前宣布新產能投產則供給缺
 
 
 def _derive(records, *, rows=None, watches=(), edge=EDGE, tq=_DEFAULT, held=HELD_NONE, lifecycle=None, note=None,
-            assertions=None, raw_text=None):
+            assertions=None, raw_text=None, priced_card=None):
     return derive_row(T, CO, records=records, today=TODAY, reading_rows=rows or _rows(), watches=list(watches),
                       lifecycle={} if lifecycle is None else lifecycle, edge=edge,
                       three_questions=_tq() if tq is _DEFAULT else tq, held=held, three_questions_note=note,
-                      company_assertions=assertions, raw_text=raw_text)
+                      company_assertions=assertions, raw_text=raw_text, priced_card=priced_card)
 
 
 def _active(wid, **kw):
@@ -235,7 +235,7 @@ def test_the_row_carries_the_going_concern_state() -> None:
 @pytest.mark.parametrize("kw, reason", [
     ({"rows": _rows(status="stale")}, "狀態 stale"),
     ({"rows": _rows(reading_id="sr_" + "b" * 16)}, "已不是現行"),
-    ({"tq": _tq(absent_priced=True)}, "已定價的稽核行已全部缺席"),
+    ({"priced_card": {"has_card": True, "measurable": False, "line": "三條線卡讀不到：x"}}, "三條線卡的 ② 算不出來"),
     ({"tq": _tq(absent_numbers=True)}, "出現在數字裡的稽核行已缺席"),
     ({"tq": None, "note": "OperationalError"}, "讀不到三題稽核區"),        # fail closed：讀不到不等於沒變
 ])
@@ -243,6 +243,26 @@ def test_open_preconditions_fail_into_the_side_group(kw, reason) -> None:
     row = _derive([_brief()], **kw)
     assert row["group"] is None and row["side"] == "precondition_failed" and row["declared"] == "open"
     assert any(reason in p for p in row["preconditions"])
+
+
+@pytest.mark.parametrize("card", [
+    None,                                                                         # 這一輪沒載入：不擋（列上照說）
+    {"has_card": False, "measurable": None, "line": "還沒有三條線卡"},            # 沒卡：不擋（124 檔不回補）
+    {"has_card": True, "measurable": True, "line": "現價要的營收是 FY2027 共識的 1.3 倍"},
+])
+def test_the_priced_start_gate_reads_only_the_card_and_no_card_does_not_block(card) -> None:
+    """Phase 9C 修訂 A9（2026-12-09 舊尺全拆）：起始門「已定價寫成一句脈絡」那一條只看三條線卡的 ②——稽核區的舊尺
+    （自家三年百分位、組中位數）整列缺席也不擋。卡照抄到列上（短版 ③ 與心跳照印，不另算）。
+    變異：起始門回頭讀舊尺稽核行 → 第一個 assert 紅；沒卡當擋 → 第二、三個參數紅。"""
+    row = _derive([_brief()], tq=_tq(absent_priced=True), priced_card=card)
+    assert row["group"] == "open" and row["preconditions"] == [], row["preconditions"]
+    assert row["priced_in_card"] == card
+    unmeasurable = _derive([_brief(answers={"priced_in": "unmeasurable", "in_numbers": "yes"})], priced_card=card)
+    if card and card.get("measurable"):                                           # 有卡而 ② 算得出來，不准答量不到
+        assert unmeasurable["side"] == "precondition_failed"
+        assert any("三條線卡的 ② 算得出來" in p for p in unmeasurable["preconditions"])
+    else:
+        assert unmeasurable["preconditions"] == []
 
 
 def test_a_ticker_in_two_cohorts_is_not_failed_by_the_second_cohorts_absence() -> None:

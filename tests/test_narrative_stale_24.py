@@ -39,7 +39,7 @@ def _slots(bottleneck: str = "兩家做得出來、客戶刻意分給兩家。")
     return {"demand": {"text": "NPO 沒有需求側。", "evidence_refs": ev},
             "position": {"text": "坐在 NPO 這一層，年增 {in_numbers_latest}（{in_numbers_as_of}）。", "evidence_refs": ev},
             "bottleneck": {"text": bottleneck, "evidence_refs": ev},
-            "priced_in": {"text": "已定價：自家三年 {own_history_basis} 的第 {own_history_pctile} 百分位。",
+            "priced_in": {"text": "已定價：現價大致只結帳到 FY2027 共識（三條線卡 ②）。",
                           "evidence_refs": ev},
             "our_bet": {"text": "賭層的量。", "evidence_refs": ev},
             "what_must_be_true": {"text": "必須為真：客戶下單；錯的訊號是改用銅。", "evidence_refs": ev},
