@@ -1998,11 +1998,13 @@ def cmd_edge(args: argparse.Namespace) -> int:
 
 def _print_three_lines_report(report: Any) -> None:
     """假設檔的檢查結果（`check` 與 `add` 共用）。沒有價格、沒有三條線。"""
+    from .providers.three_lines import EXPLAIN_PREFIXES
+
     for mark, findings in (("✗", report.errors), ("⚠", report.warnings)):
         for finding in findings:
             print(f"{mark} {finding.code} {finding.message}")
             for sample in finding.samples:
-                if not sample.startswith(("recon:", "scale:", "revenue_multiple:")):
+                if not sample.startswith(EXPLAIN_PREFIXES):
                     print(f"    › {sample}")
     print(f"第一道（引文逐字核對）：核了 {report.quotes_checked} 格")
     for row in report.reconciliation:

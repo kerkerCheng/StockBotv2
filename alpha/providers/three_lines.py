@@ -27,6 +27,9 @@
   另有三條不靠 Engine C 的倍率檢查：引文自帶的單位字要和 `scale` 一致（契約，`E-SCALE`）、同一份出處檔的金額倍率要一致、
   稀釋股數不該比基本股數多（後兩條同樣寫了說明才收）。Phase 9C Step 9C.2 再加一條：低谷與每個做滿情境的營收假設 ÷ 同一份假設檔
   最新完整年度的營收，落在 `revenue_multiple_bounds`（設定檔）以外也要寫了說明才收（`W-REVMULT`）；沒有可比的年度營收＝印「這條核對做不了」。
+  倍率界寬 200 倍，真實倍數在 2 倍以下的情境（低谷多半是）錯一級落不到界外——所以同一步（R2 條件修正）再加：低谷的營收上緣高過任何一個
+  做滿情境的下緣，也要寫了說明才收（`W-REVORDER`）。兩條合起來仍擋不住所有錯一級（2026-12-09 帳上六張卡 17 個情境列逐列試：
+  多一個 0 溜過 2 列＝真實倍數 2 倍以下的做滿、少一個 0 溜過 3 列＝低谷——都還在界內、也沒有顛倒低谷與做滿）。
 - **掛牌單位比率推定為 1 的要有佐證**（`_unit_doubt`）：申報類別判不出來、名冊也沒登記的，只有假設檔的基本股數對得上快照的股數才算；
   對不上＝拒收（`E-UNIT`，explain 救不了），看卡的時候站不住＝三條線宣告算不出來。
 - **寫入只有一個入口**（`add_card`）：有 ERROR 整筆拒收、改版必附理由、無人值守的排程研究不得寫（做深不在它的範圍）。
@@ -328,11 +331,18 @@ RECON_ITEMS: Mapping[str, str] = {"cash": "現金", "short_term_investments": "�
 RECON_STATUS: tuple[str, ...] = ("matched", "mismatch", "not_checked", "scale_only")
 #: 倍率的旁證（`scale_only` 那幾列）：引文自帶單位字；或和一筆**對過帳的**金額出自同一份出處檔、同一個倍率。
 SCALE_EVIDENCE: Mapping[str, str] = {"unit_word": "引文自帶單位字", "same_doc": "和對過帳的金額同一份出處檔、同一個倍率"}
-#: 「寫了說明才收」的三種警告；`explain` 的鍵分別是 "recon:<項>"、"scale:<出處檔或欄位>"、"revenue_multiple:<情境的營收那一格>"。
-EXPLAINABLE: tuple[str, ...] = ("W-RECON", "W-SCALE", "W-REVMULT")
+#: 「寫了說明才收」的四種警告；`explain` 的鍵分別是 "recon:<項>"、"scale:<出處檔或欄位>"、"revenue_multiple:<情境的營收那一格>"、
+#: "revenue_order:<做滿情境的營收那一格>"（鍵的前綴照 `EXPLAIN_PREFIXES`，命令列與卡上的說明都讀這一份）。
+EXPLAINABLE: tuple[str, ...] = ("W-RECON", "W-SCALE", "W-REVMULT", "W-REVORDER")
 #: 營收倍率把關（Phase 9C Step 9C.2；使用者 2026-12-09 第 5 題）：低谷與每個做滿情境的營收假設 ÷ 同一份假設檔最新完整年度的營收，
-#: 落在 `config/three_lines.json` 的 `revenue_multiple_bounds` 以外＝寫了說明才收。擋的是 scale 錯一級，不判情境合不合理。
+#: 落在 `config/three_lines.json` 的 `revenue_multiple_bounds` 以外＝寫了說明才收。不判情境合不合理。
+#: ⚠ 界寬 200 倍：只擋得到真實倍數約 2 倍以上的情境多一個 0、約 1 倍以下的少一個 0（9C.2 R2 F1：六張卡 17 個情境列，單一情境多一個 0
+#: 溜過 7 列、少一個 0 溜過 14 列）——加上下一條後是 2 列與 3 列。
 REVENUE_MULTIPLE_PREFIX = "revenue_multiple:"
+#: 低谷不比做滿多（9C.2 R2 條件修正）：低谷情境營收的上緣高過某個做滿情境的下緣＝寫了說明才收；鍵是那個做滿情境的營收那一格。
+#: 擋的是低谷多一個 0、做滿少一個 0；不需要年度營收、不讀設定檔。
+REVENUE_ORDER_PREFIX = "revenue_order:"
+EXPLAIN_PREFIXES: tuple[str, ...] = ("recon:", "scale:", REVENUE_MULTIPLE_PREFIX, REVENUE_ORDER_PREFIX)
 _YEAR_REVENUE = re.compile(r"^margin_history\.years\[\d+\]\.revenue$")
 _SCENARIO_REVENUE = re.compile(r"^(?:floor|ceiling\[\d+\])\.revenue$")
 #: `card_view` 的三種回答（給 9C 的契約）：有卡、還沒有卡、帳上那一版讀不懂。
@@ -805,6 +815,13 @@ def _reconcile(spec: Mapping[str, Any], inputs: Sequence[Mapping[str, Any]], tic
                      f"{entry['path']} 的營收假設 {_amount(entry['low'])}–{_amount(entry['high'])} 是最新完整年度"
                      f"（{base.get('period_end') or base['path']}）營收 {_amount(base_value)} 的 {low:.3g}–{high:.3g} 倍，"
                      f"在 {floor_x:g}–{ceiling_x:g} 倍以外——最常見的是 scale 錯一級，先回頭看假設的倍率。")
+    # 低谷不比做滿多（R2 條件修正）：倍率界擋不到低谷多一個 0（低谷的真實倍數多在 0.5–2 倍，乘十還在界內）
+    floor_entry = next((entry for entry in scenarios if entry["path"] == "floor.revenue"), None)
+    for entry in scenarios if floor_entry is not None else ():
+        if entry is not floor_entry and float(floor_entry["high"]) > float(entry["low"]):
+            flag("W-REVORDER", f"{REVENUE_ORDER_PREFIX}{entry['path']}",
+                 f"低谷情境的營收上緣 {_amount(floor_entry['high'])} 高過 {entry['path']} 的下緣 {_amount(entry['low'])}——"
+                 "低谷不該比做滿還多，最常見的是其中一格的 scale 錯一級，先回頭看兩格的倍率。")
 
     for key in declared:
         if key not in issues:
@@ -1088,7 +1105,8 @@ def list_cards(*, today: date | None = None, path: Path | None = None,
 
 
 __all__ = ["BOARD_GROUPS", "CARDS_PATH", "CARD_VIEW_STATUS", "CONFIG_PATH", "CONFIG_SCHEMA", "EVIDENCE_DIR", "EXPLAINABLE",
-           "OWNER_ENV", "QUOTE_MIN_CHARS", "RECON_ITEMS", "RECON_STATUS", "REVENUE_MULTIPLE_PREFIX", "REVISION_REASON_MIN",
+           "OWNER_ENV", "QUOTE_MIN_CHARS", "RECON_ITEMS", "RECON_STATUS", "REVENUE_MULTIPLE_PREFIX", "REVENUE_ORDER_PREFIX",
+           "EXPLAIN_PREFIXES", "REVISION_REASON_MIN",
            "SCALE_EVIDENCE", "revenue_bounds",
            "STALE_STATES", "SpecReport",
            "ThreeLinesSourceError", "add_card", "board_tickers", "card_history", "card_id", "card_view", "check_spec",

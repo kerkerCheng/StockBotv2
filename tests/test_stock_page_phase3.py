@@ -798,6 +798,9 @@ def test_materialize_many_loads_each_context_once_and_wires_them_into_every_page
     monkeypatch.setattr(sources, "fetch_alpha_investment_view", fake_fetch)
     monkeypatch.setattr(mat, "_close_series", lambda ticker, **k: {"rows": [], "source": "none", "last_bar": None,
                                                                    "reason": "測試"})
+    # 三條線卡與快篩（9C.2）：不碰真的 Engine C 與卡帳本（9C.2 R2 F4）——這一支只管讀圖、候選與 provider 共用
+    monkeypatch.setattr(mat, "_three_lines_context", lambda tickers, **k: {
+        "absence": {"kind": "upstream_unavailable", "reason": "測試"}})
     seen = []
     real_input = mat.candidate_input_for
     monkeypatch.setattr(mat, "candidate_input_for", lambda ctx, view: (seen.append(ctx), real_input(ctx, view))[1])

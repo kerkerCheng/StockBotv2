@@ -882,6 +882,45 @@ def test_scenario_revenue_off_by_a_scale_needs_a_sentence(tmp_path, conn, path, 
     assert any(note.startswith("寫卡時營收假設對最新一年的倍數在界外") and "新廠三座" in note for note in notes)
 
 
+@pytest.mark.parametrize("path", [
+    "floor",     # 9C.2 R2 F1：低谷 scale 1e8 → 1e9——13.3–15.7 倍還在 0.1–20 的界內，倍率那條擋不到
+    "ceiling",   # 做滿的數字少一位（scale 只收整級的倍率，1e7 不在裡面，所以錯在數字）——0.281–0.309 倍也還在界內
+    "overlap",   # 只重疊一小段：低谷上緣比做滿下緣高 5%、低谷下緣仍在做滿上緣之下——比的是「低谷上緣 vs 做滿下緣」
+])
+def test_a_floor_above_a_ceiling_needs_a_sentence(tmp_path, conn, path) -> None:
+    """低谷的營收上緣高過某個做滿情境的下緣＝寫了說明才收（W-REVORDER）；鍵是那個做滿情境。"""
+    spec = ready(tmp_path, conn)
+    if path == "floor":
+        spec["floor"]["revenue"]["scale"] = 1e9
+    elif path == "overlap":
+        floor, ceiling = spec["floor"]["revenue"], spec["ceiling"][0]["revenue"]
+        floor["high"] = ceiling["low"] * ceiling["scale"] * 1.05 / floor["scale"]
+        assert floor["low"] * floor["scale"] < ceiling["high"] * ceiling["scale"]
+    else:
+        node = spec["ceiling"][0]["revenue"]
+        node["low"], node["high"] = node["low"] / 10, node["high"] / 10
+    report = check(spec, tmp_path, conn)
+    assert not found(report, "W-REVMULT"), "這兩個形狀倍率那條擋不到——擋到的是低谷不比做滿多這一條"
+    assert report.errors == [] and [f.code for f in report.warnings] == ["W-REVORDER"]
+    warning = report.warnings[0]
+    assert warning.samples == ("revenue_order:ceiling[0].revenue",) and report.unexplained == [warning]
+    assert "低谷不該比做滿還多" in warning.message
+    with pytest.raises(ContractViolation, match="沒寫說明"):
+        add(spec, tmp_path, conn)
+    spec["explain"] = {"revenue_order:ceiling[0].revenue": "這一版的做滿只算新廠、低谷算的是全公司，口徑不同"}
+    assert check(spec, tmp_path, conn).unexplained == []
+    record, _report = add(spec, tmp_path, conn)
+    notes = core.check_notes(record["check_summary"])
+    assert any(note.startswith("寫卡時低谷的營收比做滿（ceiling[0].revenue）還多") and "口徑不同" in note for note in notes)
+
+
+def test_an_explain_for_a_floor_below_every_ceiling_is_refused(tmp_path, conn) -> None:
+    spec = ready(tmp_path, conn)
+    spec["explain"] = {"revenue_order:ceiling[0].revenue": "先寫好以防萬一"}
+    report = check(spec, tmp_path, conn)
+    assert [f.code for f in report.errors] == ["E-EXPLAIN"] and "revenue_order:ceiling[0].revenue" in report.errors[0].message
+
+
 def test_an_explain_for_a_revenue_multiple_that_is_inside_the_bounds_is_refused(tmp_path, conn) -> None:
     """explain 只收真的在界外的那一格——預先寫好的豁免拒收（和對帳那幾條同一個規矩）。"""
     spec = ready(tmp_path, conn)

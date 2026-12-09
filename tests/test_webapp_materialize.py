@@ -681,7 +681,7 @@ def test_a_card_fragment_outside_the_whitelist_is_unreadable_not_shown(fake_card
     assert "blocks" not in card
 
 
-def test_as_of_and_an_unopenable_source_say_not_computed_for_both_cells() -> None:
+def test_as_of_and_an_unopenable_source_say_not_computed_for_both_cells(fake_cards) -> None:
     """回看視角不算（INV-6：假設檔帳與現價只有現在）；設定或連線開不了＝整批同一句理由。卡與快篩都不印空框。"""
     from webapp.materialize import _page_three_lines, _three_lines_context
 
@@ -691,7 +691,7 @@ def test_as_of_and_an_unopenable_source_say_not_computed_for_both_cells() -> Non
     assert out["screen"]["absence"]["kind"] == "point_in_time_unavailable"
     broken = _page_three_lines("CASE.A", {"absence": {"kind": "upstream_unavailable", "reason": "Engine C 開不了"}})
     assert broken["card"]["reason"] == broken["screen"]["absence"]["reason"] == "Engine C 開不了"
-    missing_row = _page_three_lines("NOPE", {**_lines_ctx({}), "screen_rows": {}})
+    missing_row = _page_three_lines("NOPE", {**_lines_ctx(fake_cards), "screen_rows": {}})  # 卡由替身回（不讀正式的帳；R2 F4 複查）
     assert missing_row["screen"]["absence"]["kind"] == "upstream_unavailable"
 
 

@@ -1581,6 +1581,8 @@ def check_notes(summary: Any) -> list[str]:
             notes.append(f"寫卡時倍率有疑問（{str(key)[len('scale:'):]}）、寫了說明才收：{text}")
         elif str(key).startswith("revenue_multiple:"):  # Phase 9C Step 9C.2：情境營收對最新完整年度的倍數在界外
             notes.append(f"寫卡時營收假設對最新一年的倍數在界外（{str(key)[len('revenue_multiple:'):]}）、寫了說明才收：{text}")
+        elif str(key).startswith("revenue_order:"):  # 9C.2 R2 條件修正：低谷的營收上緣高過這個做滿情境的下緣
+            notes.append(f"寫卡時低谷的營收比做滿（{str(key)[len('revenue_order:'):]}）還多、寫了說明才收：{text}")
     if unchecked:
         notes.append(f"寫卡時沒有第二個來源可核的項：{'、'.join(unchecked)}——這幾格的倍率（scale）只有引文一個依據")
     return notes
