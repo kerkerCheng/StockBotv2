@@ -1,0 +1,25 @@
+SOURCE: Marvell Technology, Inc. 新聞稿〈Marvell Technology, Inc. Reports Third Quarter of Fiscal Year 2027 Financial Results and Provides Update on Lumentum Transaction〉（公司投資人關係網站）
+URL: https://investor.marvell.com/news-events/press-releases/detail/1045/marvell-technology-inc-reports-third-quarter-of-fiscal-year-2027-financial-results-and-provides-update-on-lumentum-transaction
+PUBLISHED: 2026-12-01
+RETRIEVED: 2026-12-09（官網 HTML 去標籤、空白攤平後逐字照抄）
+STORAGE: repo_excerpt（發行人新聞稿有限節錄）
+NOTE: 發行人自述（L8：供應商的話）。2031 財年合併每股盈餘目標是管理層目標，不是指引；2028 財年營收展望「再上調」的數字不在新聞稿裡（法說才講，本節錄沒收）。合併是全換股（每股 Lumentum 換 4.500 股 Marvell，見 library/raw/lite_10q_20260926_ocs_excerpt.txt），新聞稿說 12-01 提出 S-4，S-4 本身沒讀。
+
+[Highlights]
+"Net revenue for the third quarter of fiscal 2027 was $3.155 billion, $5.2 million above the mid-point of the Company’s guidance provided on August 27, 2026."
+"Non-GAAP net income for the third quarter of fiscal 2027 was $1.025 billion, or $1.11 per diluted share."
+"Cash flow from operations for the third quarter was $775.5 million, a record high."
+
+[CEO — Matt Murphy]
+"Marvell delivered record third-quarter fiscal 2027 revenue of $3.155 billion, up 52% year over year, driven by continued strong demand across our Data Center portfolio, where revenue growth accelerated to 75% year over year,"
+"AI-related bookings remain exceptionally strong, and we expect our revenue growth to accelerate further in the fourth fiscal quarter, with our Data Center business more than doubling year over year."
+"Given this strength, we are again raising our revenue outlook for fiscal 2028 compared with the guidance we provided at our October 6 th Investor Day."
+
+[Lumentum Transaction Update]
+"By our fiscal year 2031, we are targeting combined company non-GAAP EPS of over $35, meaningfully higher than our stand-alone target of over $30."
+"we’re increasingly optimistic about our goal to close by the end of calendar 2027."
+
+[Fourth Quarter of Fiscal 2027 Financial Outlook]
+"Net revenue is expected to be $3.900 billion +/- 5%."
+"Non-GAAP diluted net income per share is expected to be $1.47 +/- $0.09 per share."
+"Diluted weighted-average shares outstanding are expected to be 922 million."

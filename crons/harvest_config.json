@@ -99,8 +99,12 @@
       "S-4/A",
       "6-K",
       "20-F",
-      "40-F"
+      "40-F",
+      "NT 10-Q",
+      "NT 10-K",
+      "NT 20-F"
     ],
+    "_nt_forms_note": "2026-12-09（failure log #204，同一個精確比對坑第三次）：NVIDIA 2026-12-04 交了 NT 10-Q（Form 12b-25，第三季 10-Q 遲交通知），forms 沒有 NT 家族，daily 沒收進來，只從 X 轉述知道。遲交通知本身就是一手事件（寫遲交原因、內控、預期結果變化），補 NT 10-Q／NT 10-K／NT 20-F。",
     "_auto_no_go_note": "auto_no_go_forms：harvest 註冊後立刻 triage 成 triaged_no_go，不進 pending、不吃 pq1 drain 預算。**不是把它從 forms 移除**——移除會連「大額裁量性內部人賣出」的脈絡一起丟（2026-09-11 實測 AAOI officer 賣 32,172 股、未勾 10b5-1，那是候選標的的決策脈絡）。留著 lead 記錄可 grep、可用 `engine_b.cli requeue-campaign` 明確叫回。⚠ 這裡的值必須是 forms 的子集，load_config 會擋——列一個不在 forms 裡的 form，規則看起來生效、實際是死設定。",
     "auto_no_go_forms": [
       "4"

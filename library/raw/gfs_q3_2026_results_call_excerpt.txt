@@ -1,0 +1,43 @@
+SOURCE: GlobalFoundries（GFS）2026 年第三季財報——①新聞稿（Business Wire 原稿的轉載：TechPowerUp）②法說（2026-11-04）管理層發言的第三方轉錄（TradingKey）
+URL: https://www.techpowerup.com/354513/globalfoundries-reports-third-quarter-2026-financial-results
+URL2: https://www.tradingkey.com/news/transcripts/262275105-
+PUBLISHED: 2026-11-04（法說日；TradingKey 頁標「Nov 4」。新聞稿的 Business Wire 原稿日期沒核，轉載頁另有 2026-11-05 字樣）
+RETRIEVED: 2026-12-09（通用 UA；HTML 轉純文字、空白正規化成一個空格後逐字照抄）
+STORAGE: repo_excerpt（有限逐字節錄）
+NOTE: 等級：①是發行人新聞稿的轉載（內容一手、載體不是發行人網站或 EDGAR——www.sec.gov 對不帶信箱的請求回 403，這一輪沒拿到 6-K 原件）；②是第三方轉錄（不是發行人的逐字稿，可能有聽寫錯字——例如「1/3 of our net OpEx in 2027 to be supported by customer prepayments」上下文講的是資本支出，照錄不改）。轉錄頁另有 AI 生成的摘要段，本節錄只取管理層發言。2026-12-09 排程 research-drain 寫 GFS 敘事用（段 5 閉環）。
+
+【① 新聞稿：第三季重點】
+"Revenue of $1.899 billion Gross margin of 30.1% and Non-IFRS gross margin of 31.4% Operating margin of 12.1% and Non-IFRS operating margin of 17.9% Net income (loss) of $(270) million and Non-IFRS net income of $298 million"
+"Ending cash, cash equivalents and marketable securities of $3.2 billion"
+"Net cash provided by operating activities of $341 million and Non-IFRS adjusted free cash flow of $136 million"
+
+【① 新聞稿：TSMC 矽中介層協議】
+"In October 2026, GF entered into a multi-year, $2 billion manufacturing agreement with TSMC to establish a U.S.-based supply of silicon interposers for TSMC's CoWoS advanced packaging ecosystem. Under the agreement, GF will add manufacturing capacity at its Malta, New York facility, with volume production expected to begin ramping in the first half of 2028."
+
+【① 新聞稿：發給美國政府的股份】
+"In September 2026, GF issued 9.9 million ordinary shares to the USG, resulting in a $441 million non-cash charge recorded in non-operating expense, which was the primary driver of the IFRS net loss in the quarter."
+
+【② 法說（CEO）：矽光子】
+"We are actively engaged with more than 50 silicon photonics customers, including 7 of the top 10 optical transceiver suppliers with active designs slotted to ramp in 2027 and 2028 to scale across, scale out and scale up networks. In 2026, we expect to deliver $0.5 billion of revenue from silicon photonics and on the back of the strength of customer demand, order visibility and our capacity growth plans, we now expect to exit 2027 at an annualized silicon photonics revenue run rate of approximately USD 1 billion a full year ahead of prior expectations. To support the ramping demand for optical networking in 2028 and beyond, we plan to approximately triple our silicon photonics capacity over the course of next year,"
+
+【② 法說（CEO）：SiGe】
+"Customer demand for our SiGe technology continues to increase beyond current capacity and supported by customer prepayments, we are accelerating our capacity investments to ensure that we can meet this demand."
+
+【② 法說：終端市場】
+"Communications infrastructure and data center represented approximately 17% of third quarter total revenue. Revenue increased 14% sequentially and 81% year-over-year, driven by robust growth in optical networking which includes silicon photonics and silicon germanium."
+"represented approximately 32% of third quarter total revenue, the lowest proportion in our history"
+
+【② 法說（CFO）：2027 資本支出與預付】
+"As these signals strengthen, we expect approximately 1/3 of our net OpEx in 2027 to be supported by customer prepayments for incremental capacity agreements."
+"Against this backdrop of customer demand, prepayments and government support we now expect net CapEx investments of approximately $4 billion into our manufacturing footprint in 2027, while continuing to deliver our free cash generation targets."
+
+【② 法說（CFO）：股數】
+"we expect that our fully diluted share count will be approximately 600 million shares commencing 2027."
+
+【② 法說問答（CEO）：產能訂滿】
+"We are absolutely booked out through 27, increasingly booked out through '28 and the question for us is how fast we can add more capacity to meet their requirements in '28. And many of them are seeking capacity assurance through '29 and even in some cases, beyond. And I think in every single case, they're willing to put their balance sheet to work to support us in those investments as well."
+"We've sold out effectively of both. We're adding capacity for both."
+
+【② 法說問答（CFO）：2027 價格與組合、2028 毛利率目標】
+"this combination of richer mix and blended ASP mix improvements, points us towards probably about a 10% uplift in blended ASP mix 2027"
+"there's still some way to bridge from, call it, the 31.4% in 3Q up to the 40% that we want to exit the fourth quarter of 2028 with"

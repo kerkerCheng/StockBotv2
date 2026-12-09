@@ -1,0 +1,22 @@
+SOURCE: 勝宏科技（惠州）股份有限公司 Victory Giant Technology (HuiZhou) Co., Ltd.（H 股 2476）全球發售招股章程（英文版，458 頁）——風險因素「設備供應」、業務「Major Suppliers」「Manufacturing」與採購地一句
+URL: https://www1.hkexnews.hk/listedco/listconews/sehk/2026/0413/2026041300005.pdf
+PUBLISHED: 2026-04-13（港交所披露易刊登日；招股期 2026-04-13～04-16，04-21 掛牌）
+RETRIEVED: 2026-12-09（通用 UA 下載 PDF；pypdf 抽字後空白正規化成一個空格，再逐字照抄）
+STORAGE: repo_excerpt（發行人公開招股章程之有限逐字節錄）
+NOTE: 發行人自述。用途是負面結果的依據：全份搜「Ta Liang」「Han's」「Schmoll」都是 0 處，設備供應商一家都沒點名；背鑽機只在「通常向業界領先供應商採購的設備」清單裡出現一次，沒寫廠牌、國產比例或台數。五大供應商全部匿名，2025 年第二大的 Supplier H（人民幣 12.679 億元、占採購 10.1%）是唯一的設備供應商，描述是「廣東、深交所上市、做雷射智能裝備、2009 年起往來」——它是哪一家公司，原文沒寫，名冊不猜（INV-1）。2026-12-09 排程 research-drain 用（lead_ebb46b910ec9e17479d805ed86d05367，大量 3167.TW 做深 12-08 想要的文件第 5 份）。
+
+【風險因素（招股章程 p.33｜PDF 第 43 頁）】
+"We purchase substantially all of our equipment from external suppliers based on our technical specifications, and we cannot guarantee that such suppliers will perform their contractual duties as we expect. In particular, only a few companies can produce the laser drilling machines that are necessary to achieve a desirable level of production yields, and their production capacity is limited. Supply shortage due to any reason can hinder our capability to expand our production capacity."
+
+【業務—Major Suppliers（PDF 第 149–150 頁）】
+"In 2023, 2024 and 2025, purchases from our five largest suppliers in each year during the Track Record Period amounted to RMB1,975.3 million, RMB2,428.2 million and RMB5,658.0 million, accounting for 31.4%, 29.3% and 45.2% of our total purchases."
+"Except for Supplier H from whom we procure production equipment, all these are suppliers of our raw materials."
+"Supplier H (8) 1,267.9 10.1"
+"(8) Supplier H is a company engaged in the research, development and manufacturing of laser intelligent equipment headquartered in Guangdong Province, China, with whom we commenced business relationship in 2009. Supplier H is listed on the Shenzhen Stock Exchange."
+
+【業務—Manufacturing（招股章程 p.142–143｜PDF 第 152–153 頁）】
+"Major equipment and machinery used in our production processes include (i) laser drilling machine, (ii) pressing machine, (iii) etching machine and (iv) other automated equipment. We typically purchase equipment such as mechanical drilling machines, laser drilling machines, LDI systems, Pin Lam presses, plasma surface treatment machines, CCD-guided back drilling machines,"
+"PLB horizontal electroplating lines, industrial CT scanning systems and through-hole filling lines from leading industry suppliers."
+
+【業務—採購地（PDF 第 166 頁）】
+"During the Track Record Period, we mainly sourced raw materials from the PRC. In addition, during each period during the Track Record Period, none of our five largest suppliers was headquartered in the U.S., whereas most of them were headquartered in the PRC."

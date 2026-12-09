@@ -3326,12 +3326,42 @@
       "execution_venue": "TWSE",
       "display_name": "Ta Liang Technology Co., Ltd.",
       "_display_name_source": "yfinance longName（2026-11-11）；年報封面「大量科技股份有限公司」",
-      "_note": "隨 PCB 鑽孔設備層入圖包 staged（2026-11-11，decompose [921] 第 2 題，drop 即回退；入圖包見 pcb_drilling_equipment_layer_2026_11_11_action.json）：PCB 鑽孔、背鑽、成型與量測設備（2025 年設備占營收 96.01%，PCB 與半導體設備未拆）。系統口徑邊緣（約 24.2 億美元、分析師 1 家，2026-11-11）。別名刻意不收「大量」兩字（一般詞，會誤比）",
+      "_note": "隨 PCB 鑽孔設備層入圖包 staged（2026-11-11，decompose [921] 第 2 題，drop 即回退；入圖包見 pcb_drilling_equipment_layer_2026_11_11_action.json）：PCB 鑽孔、背鑽、成型與量測設備（2025 年設備占營收 96.01%，PCB 與半導體設備未拆）。系統口徑邊緣（約 24.2 億美元、分析師 1 家，2026-11-11）。別名刻意不收「大量」兩字（一般詞，會誤比）。2026-12-09 隨定穎買大量入圖包（ta_liang_dynamic_holding_equipment_2026_12_09_action.json，drop 即回退）加收南京子公司全名：大量 2025-12-12 重訊逐字「南京大量數控科技有限公司；均為本公司100%轉投資公司」（library/raw/mops_3167_ann_2025_2026_nanjing_listing_spinoff_governance_excerpt.txt；2026 第二、三季財報寫持股 99.49%）——子公司記成母公司，同 11-11 臻鼎那條的處理",
       "name_aliases": [
         "大量科技",
         "大量科技股份有限公司",
         "TA LIANG",
-        "Ta Liang Technology"
+        "Ta Liang Technology",
+        "南京大量數控科技有限公司",
+        "南京大量数控科技有限公司"
+      ]
+    },
+    {
+      "company_id": "co:dynamic_holding",
+      "research_ticker": "3715.TW",
+      "market_currency": "TWD",
+      "execution_currency": "TWD",
+      "execution_venue": "TWSE",
+      "display_name": "Dynamic Holding Co., Ltd.",
+      "_display_name_source": "yfinance longName（2026-12-09）；年報封面與重訊「定穎投資控股」",
+      "_note": "隨定穎買大量入圖包 staged（2026-12-09，drop 即回退；入圖包見 ta_liang_dynamic_holding_equipment_2026_12_09_action.json）：PCB 板廠（控股公司；重訊寫子公司超穎電子電路的黃石廠）。別名不收子公司超穎（同臻鼎不收慶鼎）",
+      "name_aliases": [
+        "定穎投資控股",
+        "定穎投資控股股份有限公司",
+        "定穎",
+        "Dynamic Holding"
+      ]
+    },
+    {
+      "company_id": "co:schmoll_maschinen",
+      "research_ticker": null,
+      "display_name": "Schmoll Maschinen GmbH",
+      "_display_name_source": "官網頁標題「Home | Schmoll Maschinen GmbH」（https://www.schmoll-maschinen.de/，2026-12-09 讀）；臻鼎重訊逐字「schmoll maschinen GmbH」",
+      "_note": "隨 schmoll 入圖包 staged（2026-12-09，drop 即回退；入圖包見 pcb_drilling_schmoll_zhen_ding_2026_12_09_action.json）：德國 Rödermark 的 PCB 機械鑽孔／背鑽、雷射鑽孔、直接成像設備商；私有（研究 ticker 明確 null，INV-1）。別名不收單字「schmoll」（姓氏，會誤比）",
+      "name_aliases": [
+        "schmoll maschinen",
+        "schmoll maschinen GmbH",
+        "SCHMOLL MASCHINEN"
       ]
     },
     {

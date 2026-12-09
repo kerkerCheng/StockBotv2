@@ -1,0 +1,29 @@
+SOURCE: Tower Semiconductor Ltd. Form 6-K（2026-11-02）Exhibit 99.1 新聞稿〈Tower Semiconductor Reports Third Quarter Record Results, Providing Record Fourth Quarter Guidance Resulting in 2026 $2 Billion Annual Revenue〉
+URL: https://www.sec.gov/Archives/edgar/data/0000928876/000117891326004949/exhibit_99-1.htm（SEC 原檔對不帶信箱的請求回 403；本節錄取自同稿轉載 https://finviz.com/news/413019/tower-semiconductor-reports-third-quarter-record-results-providing-record-fourth-quarter-guidance-resulting-in-2026-2-billion-annual-revenue）
+PUBLISHED: 2026-11-02
+RETRIEVED: 2026-12-09（轉載頁 HTML 去標籤、空白攤平後逐字照抄；表格列照抽字原樣，單位千美元）
+STORAGE: repo_excerpt（發行人新聞稿有限節錄）
+NOTE: 發行人自述（L8：供應商的話）。矽光子單季營收新聞稿沒有寫（二手摘要說約 2.4 億美元，沒收）；只有第四季年化 11 億美元的目標。客戶預付在資產負債表兩列：流動的「Deferred revenue and customers' advances」與長期的「LONG-TERM CUSTOMERS' ADVANCES」。另有風險因素一句：Intel 決定不履行代工產能走廊協議、雙方進入爭議解決。
+
+[Third Quarter of 2026 Results Overview]
+"Record revenue for the third quarter of 2026 of $526 million, representing revenue growth of 33% year over year, as compared to $396 million in the third quarter of 2025."
+"Record gross profit for the third quarter of 2026 of $179 million, 92% higher than $93 million in the third quarter of 2025."
+"Net profit for the third quarter of 2026 was a record of $120 million (excluding non-recurring items), representing 23% net margin and reflecting $1.06 basic and $1.05 diluted earnings per share."
+"Cash from operating activities in the third quarter of 2026 was $185 million and investments in property and equipment, net, were $191 million."
+
+[Business Outlook]
+"The Company provides revenue guidance of $600 million for the fourth quarter of 2026, with an upward or downward range of 5%."
+
+[CEO — Russell Ellwanger]
+"We are entering the strongest growth phase in our history, according to fourth quarter guidance, closing the year at $2 billion annual revenue and a $2.4 billion annualized revenue run rate."
+"We target to achieve an annualized $1.1 billion run rate in the fourth quarter of 2026 of SiPho revenue alone, namely 5X of the 2025 SiPho annual revenue."
+"Our on-going capacity investments, including the announced Track-1 Japan 300mm buildout, are progressing ahead of schedule, supported by customer contracts which are being extended through 2029, providing great assurance to achieve our 2028 revenue and margins model, and a well-defined path for accretive margins thereafter."
+
+[Condensed consolidated balance sheets — September 30, 2026 ／ December 31, 2025（千美元）]
+"Cash and cash equivalents $ 250,748 $ 235,369 Short-term deposits 1,222,124 916,541"
+"Short-term debt $ 13,452 $ 28,112"
+"Deferred revenue and customers' advances 248,930 25,581"
+"LONG-TERM DEBT 140,275 133,406 LONG-TERM CUSTOMERS' ADVANCES 92,052 1,932"
+
+[Forward-looking statements — risk factor]
+"the dispute resolution process regarding Intel’s determination not to perform its agreement to build a capacity corridor to enable Intel to manufacture wafers for Tower’s customers"
