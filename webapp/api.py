@@ -272,7 +272,9 @@ def _home_list(request: Request, items: Sequence[Mapping[str, Any]]) -> dict[str
             "light": light.get("key"), "label": light.get("label"),
             "has_page": page is not None,
             "gaps": [gap_labels.get(g, g) for g in gaps],
-            "lamps": _row_lamps(page, done=done),
+            # 「還沒選」（9C.4）：候選板可開那一列的 `choice`（物化時與心跳「可開待你選」同一支判的）——沒做深的也照亮，
+            # 名單才與短版 ③ 一一對上（§0 第 5 條）
+            "lamps": _row_lamps(page, done=done) + (["還沒選"] if (row.get("choice") or {}).get("pending") else []),
             "move": card.get("move") if page is not None else None,
         })
     groups = []
@@ -282,7 +284,14 @@ def _home_list(request: Request, items: Sequence[Mapping[str, Any]]) -> dict[str
                        "expanded": g.get("key") != "not_done", "rows": rows})
     counts = payload.get("counts") or {}
     held_warning = (payload.get("holdings") or {}).get("status") not in (None, "ok")
-    return {"groups": groups, "count": len(seen), "done": counts.get("done"),
+    # 「還沒選」的總數與讀不到（9C.4）：帳讀不到或舊板沒算時，可開組印一句警告——不是「都選過了」（INV-3）
+    check = payload.get("choice_check")
+    choice = ({"pending": check.get("pending"), "waiting": check.get("waiting"), "absence": check.get("reason")}
+              if isinstance(check, Mapping) and check.get("status") == "ok" else
+              {"pending": None, "waiting": None,
+               "absence": (check.get("reason") if isinstance(check, Mapping) else None)
+               or "這一版候選板沒算「還沒選」（舊板）——重跑 `python -m webapp materialize --candidates`"})
+    return {"groups": groups, "count": len(seen), "done": counts.get("done"), "choice": choice,
             "pages": sum(1 for g in groups for r in g["rows"] if r["has_page"]),
             "held_unverified": (f"持股 Sheet 這一輪讀不到（{(payload.get('holdings') or {}).get('reason') or '沒有理由'}）——"
                                 "已持有那一組的檔數不是「沒持有」" if held_warning else None),
@@ -368,6 +377,20 @@ def _benchmarks(request: Request) -> dict[str, Any]:
     return dict(block)
 
 
+def _buyer_health(request: Request) -> dict[str, Any]:
+    """首頁最上面那一條：大買家健康度條（Phase 9C Step 9C.4）。**照抄** `buyer_health` state——取數在 materialize 端，
+    請求路徑不抓、不算、不判。讀不到就說讀不到與怎麼補，不回空列冒充「需求沒有成長」（INV-3）。"""
+    try:
+        payload, _freshness = _state(request).read("buyer_health")
+    except ArtifactUnavailable as exc:
+        return {"rows": [], "absence": f"健康度條讀不到：{exc.reason}",
+                "remedy": "python -m webapp materialize --buyer-health"}
+    absence = payload.get("absence")
+    return {"rows": list(payload.get("rows") or ()),
+            "absence": (absence or {}).get("reason") if isinstance(absence, Mapping) else None,
+            "as_of": payload.get("as_of"), "this_is_not": list(payload.get("this_is_not") or ())}
+
+
 async def stocks(request: Request) -> Response:
     """清單／總覽。壞掉的 artifact **不靜默丟棄**——以 `unavailable` 一併回報（INV-3）。"""
     store = _store(request)
@@ -422,6 +445,7 @@ async def stocks(request: Request) -> Response:
                                               for d in [((r.get("card") or {}).get("stall_days"))] if isinstance(d, int)),
                                              default=None),
                     "warning": held_warning if g["key"] == "held" else None} for g in groups],
+        "buyer_health": _buyer_health(request),
         "benchmarks": _benchmarks(request),
         # 首頁名單（Phase 9C 修訂 A11）：候選板每一檔一行一個燈；只有做完的有連結。上面的 stocks 與下面的 story_shelf／
         # calendar／by_layer 都只剩做完的那幾頁——書架與分組卡片的畫面已併進名單（舊鍵 9C.6 才刪）。
@@ -481,7 +505,8 @@ async def stock_detail(request: Request) -> Response:
             return _json({"error": {"kind": "no_page", "ticker": str(ticker).upper(),
                                     "company_id": entry.get("company_id"), "reason": no_page.get("rule"),
                                     "as_of": no_page.get("as_of"),
-                                    "note": "這不是讀不到——是刻意不產頁：大買家只當需求那一頭觀測，不做個股研究。"}},
+                                    "note": "這不是讀不到——是刻意不產頁：大買家只在首頁最上面的健康度條觀測"
+                                            "（需求那一頭），不做個股研究。"}},
                          status=404)
         # 沒做完的檔不產頁（Phase 9C 修訂 A11）：候選板那一列說得出差什麼，就照抄——與「讀不到」不同形（L12）
         not_done = _not_done_entry(request, str(ticker)) if not exists else None

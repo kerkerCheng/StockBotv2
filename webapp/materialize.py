@@ -2588,6 +2588,9 @@ def build_candidates_artifact(board: Mapping[str, Any], *, generated_at: datetim
         "names": dict(board.get("names") or {}),
         "list_lights": [{"key": k, "light": light, "label": label} for k, light, label in LIST_LIGHTS],
         "page_gap_labels": dict(PAGE_GAPS),
+        # 「這一版還沒選」（Phase 9C Step 9C.4）：可開列的 `choice` 一併算好的總數與讀不到的理由。板上沒有這一格（舊板）＝None，
+        # 讀的一方說「沒算（舊板）」——加法欄、不升版。**不進 freshness_identity**——選擇是使用者的（A5），不是認知變了。
+        "choice_check": dict(board["choice_check"]) if board.get("choice_check") is not None else None,
         # 在門檻上（ROADMAP「邊緣門檻的遲滯與在門檻上計數器」，2026-11-01）：整個宇宙逐檔；板上沒有這一格（舊板）＝None，
         # 不是 []（INV-3）。**不進 freshness_identity**——市值每天在動，落不落在帶內不是認知變了。
         "on_threshold": (list(board["on_threshold"]) if board.get("on_threshold") is not None else None),
@@ -2657,6 +2660,7 @@ def materialize_candidates(*, tickers: Sequence[str] | None = None, store: State
     board = load_board(universe, context=shared, structure=None if shared is not None else bet_structure(store))
     _attach_ride_node_names(board)
     _attach_list_names(board)
+    _attach_open_choice(board)
     # Phase 7 Step 7.0g-1：資料檢查（營收量級）——母體＝本輪全部個股頁，不跟閉環母體走；要換匯，所以只在這裡算
     # （closure-gate 每輪都跑，只讀結果）。失敗只記理由、候選板照寫——它不是候選狀態的前提。
     try:
@@ -2804,6 +2808,32 @@ def _attach_list_names(board: dict[str, Any]) -> None:
     board["names"] = names
 
 
+def _attach_open_choice(board: dict[str, Any], *, today: date | None = None, looked_path: Path | None = None) -> None:
+    """首頁「這一版還沒選」（Phase 9C Step 9C.4 第 4 點；9C.5 拿掉短版 ③ 逐檔列的前置）：可開組每一列多一格 `choice`——
+    `{"pending": 這一版敘事還沒選（或等到條件已到期）, "wait_until": 等到條件還沒到期的那天, "wait_expired": 上次等的是什麼}`。
+    判法與心跳「可開待你選」同一支（`portfolio.looked_log.split_open_choice`），不另寫一份。**唯讀**看了沒買的帳；
+    帳讀不到＝每一列 `choice` 為 None、`choice_check.status="unavailable"`——不知道哪幾檔選過，不是「都還沒選」（INV-3）。"""
+    from portfolio import looked_log as ll
+
+    opened = [r for r in (board.get("groups") or {}).get("open") or () if isinstance(r, dict)]
+    try:
+        entries, _problems = ll.load(looked_path)
+    except (OSError, UnicodeDecodeError, ValueError) as exc:
+        for row in opened:
+            row["choice"] = None
+        board["choice_check"] = {"status": "unavailable", "pending": None, "waiting": None,
+                                 "reason": f"看了沒買的帳讀不到（{type(exc).__name__}）——不知道哪幾檔你已經選過"}
+        return
+    pending, waiting = ll.split_open_choice(opened, ll.standing(entries), today=today or ll.today_local())
+    expired = {str(r.get("ticker")): r.get("wait_expired") for r in pending}
+    until = {str(r.get("ticker")): last.until.isoformat() if last.until else None for r, last in waiting}
+    for row in opened:
+        ticker = str(row.get("ticker"))
+        row["choice"] = {"pending": ticker in expired, "wait_until": until.get(ticker),
+                         "wait_expired": expired.get(ticker)}
+    board["choice_check"] = {"status": "ok", "pending": len(pending), "waiting": len(waiting), "reason": None}
+
+
 # ⚠ 2026-12-06（Phase 9A Step 9A.3）：`materialize_account_scorecard` 隨舊股價帳號計分表退役（不再每日抓 200 檔價），
 # 待 Phase 9D 主張對帳本（Claim Track Record）接手。
 
@@ -2908,6 +2938,19 @@ def materialize_layer_notes(*, pages: Sequence[str], store: StateArtifactStore |
         labels={"sections": SECTION_LABELS, "evidence": EVIDENCE_LABELS, "claim_states": CLAIM_STATES,
                 "declaration_absences": DECLARATION_ABSENCES},
         generated_at=generated_at)
+    target = store or StateArtifactStore()
+    return target.write(payload), payload
+
+
+def materialize_buyer_health(*, store: StateArtifactStore | None = None, as_of: date | None = None,
+                             generated_at: datetime | None = None,
+                             anchors: Mapping[str, Any] | None = None) -> tuple[Path, dict[str, Any]]:
+    """大買家健康度條（Phase 9C Step 9C.4）：需求錨序列一份。**唯讀** Engine C（與個股頁的「錨的變化」同一支 `_anchor_context`，
+    as-of T 只用 `filed ≤ T` 的申報）；讀不到就寫進 artifact 的 `absence`，不擋寫檔。`anchors`：同一輪已載的那一份（測試注入）。"""
+    from .buyer_health import build_buyer_health_artifact
+
+    ctx = anchors if anchors is not None else _anchor_context(as_of)
+    payload = build_buyer_health_artifact(ctx, as_of=as_of, generated_at=generated_at)
     target = store or StateArtifactStore()
     return target.write(payload), payload
 

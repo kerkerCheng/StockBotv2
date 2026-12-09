@@ -687,6 +687,22 @@ Cloudflare Tunnel（既有那條）→ Cloudflare Access → iPhone Safari／桌
   照舊 503（要重跑），不冒充沒做深（L12）。個股頁頁首不再印「寫於／照問題清單／看過股價、看到哪天」，出事才一句。
 - 測試：`tests/test_home_list_a11.py`（做完的判法、燈、只產做完的頁與撤頁、名單一檔不漏、路由、宇宙不縮；四條變異都會紅）。
 
+**首頁最上面的健康度條與「這一版還沒選」（2026-12-09 Phase 9C Step 9C.4）：** 首頁順序是健康度條 → 大盤同期 → 名單。
+- **大買家健康度條**：state kind `buyer_health`（`webapp/buyer_health.py` 純函式組 artifact、`webapp.materialize.materialize_buyer_health`、
+  旗標 `--buyer-health`、daily ⑬ 帶它）。照抄 `alpha.providers.demand_anchor.anchor_context` 的每一條需求錨序列：最新一季的值
+  （「億美元」的字物化端組好——前端不對研究數字做算術）、年增、可知日，與它的下一季還缺哪一家；比它舊的缺口不算。下一季一家都
+  還沒報時序列裡沒有缺口可抄（單一公司的序列永遠如此），期末（最新一季＋91 天）過了 40 天（大型申報人 10-Q 期限）還沒有申報值就照實
+  寫還缺誰——只陳述、不判定逾期（2026-12-09 NVIDIA 遞 NT 10-Q 的真實案例，failure log #204）。**只印不判**：
+  不亮燈、不上色、不合成一個數、不給動作；讀不到就說讀不到。`/api/v1/stocks` 多 `buyer_health`（`webapp.api._buyer_health`）。
+  大買家的路由（`no_page`）那一句指到這一條。
+- **「這一版還沒選」**：判法只有一份 `portfolio.looked_log.split_open_choice`（可開那幾列 →（這一版還沒選的、等到條件還沒到期的））；
+  心跳的「可開待你選」與物化都呼叫它。候選板的可開列多 `choice`（`pending`、`wait_until`、`wait_expired`），板多 `choice_check`
+  （加法欄、不升版；舊板＝None）。名單上可開那幾列——**含沒做深的**——亮「還沒選」，名單才與短版 ③ 一一對上；看了沒買的帳讀不到
+  或舊板沒算時，可開組印警告、計數印「未驗」，不是「都選過了」（INV-3）。選擇寫進帳之後，要到下一次物化（每天早上，或任何一次
+  研究寫入後的自動重算）名單才跟著變——`record_trade.py looked` 不觸發重算（A5 寫入口不加副作用）。
+- 測試：`tests/test_buyer_health_choice_9c4.py`（照抄與缺席、單一公司序列下一季沒報、kind 與旗標與 ⑬、首頁順序與不上色、
+  一個判法兩個呼叫端、帳讀不到、沒做深的也亮、首頁沒有依數值排序；八條變異都會紅）。
+
 **四種互相獨立的證明**（`tests/test_webapp_request_path.py`，25 條）：
 ①**import 靜態掃描**（serve 端三個模組的 import 是 allowlist）；
 ②**runtime 模組哨兵**（打完一輪 request，斷言 `sys.modules` 沒多出任何模型／IO 模組——擋函式內延遲 import）；
@@ -783,7 +799,8 @@ filesystem 結構，不該經由 HTTP 出去。遮成 `«private-authority»`，
 **state artifact（2026-09-08，呈現責任重切 B1）：** per-ticker 的 Analyst View 之外，多了**跨標的的 state**
 （`library/private/app/state/<kind>.json`；`webapp/contracts.py::STATE_SCHEMA_VERSIONS` 是封閉的 kind 字彙，
 2026-09-26 起是 `structure_table`／`beta`／`graph_walk`／`watches`／`positions`／`structure_readings`／`account_scorecard`（`coverage` → `graph_walk`，Phase 2 Step 2.6；`structure_readings` 的頁 `#/structure-readings` 於 Step 2.7 上線，每一列帶引用原文與反證登記的 watch id；2026-10-28 併進「圖」頁）；
-`ranking`／`basket`／`multi_year` 已於 Phase 0 退役；2026-09-29 Phase 3 Step 3.6 加 `candidates`；2026-10-07 個股頁 plan S4b 加 `layer_notes`（層說明閱讀頁，§6.15）；同日加 `daily`（Discord 短版照抄，§4.1），共 10 個，查證 `python -m webapp status`）。
+`ranking`／`basket`／`multi_year` 已於 Phase 0 退役；2026-09-29 Phase 3 Step 3.6 加 `candidates`；2026-10-07 個股頁 plan S4b 加 `layer_notes`（層說明閱讀頁，§6.15）；同日加 `daily`（Discord 短版照抄，§4.1）；2026-12-09 Phase 9C Step 9C.4 加 `buyer_health`（首頁健康度條，§6.9），
+查證 `python -m webapp status`）。
 **呈現取捨（2026-10-07 使用者：「App 是要給人看的…不需要給我看的…不是收起來 是拿掉」）：** 畫面只放使用者會看的；
 agent 查核用的欄位（authority、freshness identity、content digest、`this_is_not`、逐條排除理由、凍結的舊店與 history 線、
 走圖的 prod 副產品與 registry note 對、每一天的收盤表）**留在 artifact 與 `/api/v1/*`、不印**。頁尾統一一行「這份畫面產生於…」

@@ -219,6 +219,26 @@ def hides(entry: LookedEntry, *, today: date) -> bool:
     return entry.choice == "不要" or (entry.until is not None and today < entry.until)
 
 
+def split_open_choice(rows: Iterable[Mapping[str, Any]], standing_map: Mapping[tuple[str, str], LookedEntry], *,
+                      today: date) -> tuple[list[Mapping[str, Any]], list[tuple[Mapping[str, Any], LookedEntry]]]:
+    """可開那幾列分兩半（判法只有這一份：心跳的「可開待你選」與 APP 首頁的「這一版還沒選」都呼叫它；Phase 9C Step 9C.4）：
+    (這一版還沒選的列, 等到條件還沒到期的 [(列, 那一次選擇)])。選了不要＝這一版不再列；等到條件＝到期那天起列回來、
+    附上次等的是什麼（`wait_expired`）；敘事換版一律再問——鍵是（公司, 敘事版本）。等待那一半照到期日、代號排。"""
+    pending: list[Mapping[str, Any]] = []
+    waiting: list[tuple[Mapping[str, Any], LookedEntry]] = []
+    for row in rows:
+        last = standing_map.get((row.get("company_id"), row.get("brief_id")))
+        if last is not None and hides(last, today=today):
+            if last.choice == "等到條件":
+                waiting.append((row, last))
+            continue
+        if last is not None and last.choice == "等到條件":
+            row = {**row, "wait_expired": {"until": last.until.isoformat() if last.until else None, "why": last.why}}
+        pending.append(row)
+    waiting.sort(key=lambda pair: (pair[1].until or date.max, str(pair[0].get("ticker") or "")))
+    return pending, waiting
+
+
 def repeat_of(entry: Mapping[str, Any], entries: Iterable[LookedEntry], *, today: date,
               until_given: bool = False) -> LookedEntry | None:
     """重記只擋這一種：同一版敘事、同一個選擇、還在生效 → 回那一列（不寫）。11-04 R2：原本的鍵含日期與理由，隔天重跑或
@@ -346,4 +366,4 @@ def short_line(*, today: date, looked_path: Path | None = None, trade_path: Path
 
 __all__ = ["CHOICES", "DECISION_LABELS", "FIELDS", "KIND", "LOOKED_LOG", "LookedEntry", "MonthCounts",
            "WAIT_DEFAULT_DAYS", "append", "board_problem", "build_entry", "hides", "load", "month_counts", "parse_entry",
-           "receipt_was_open", "repeat_of", "short_line", "standing", "status_line", "today_local"]
+           "receipt_was_open", "repeat_of", "short_line", "split_open_choice", "standing", "status_line", "today_local"]

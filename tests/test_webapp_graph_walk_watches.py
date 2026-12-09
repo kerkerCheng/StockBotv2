@@ -151,8 +151,9 @@ def test_graph_walk_identity_tracks_who_is_hit_not_the_wording() -> None:
 def test_graph_walk_is_registered_and_retired_kinds_fail_closed() -> None:
     # ⚠ 這一串刻意硬編：新增或退役 state kind 就該讓這個測試紅一次。
     # 2026-12-06 Phase 9A Step 9A.3：退役 watches 與 account_scorecard（10 → 8）。
+    # 2026-12-09 Phase 9C Step 9C.4：加 buyer_health（首頁健康度條；8 → 9）。
     assert STATE_KINDS == ("structure_table", "beta", "graph_walk", "positions",
-                           "structure_readings", "candidates", "layer_notes", "daily")
+                           "structure_readings", "candidates", "layer_notes", "daily", "buyer_health")
     payload = fake_graph_walk_payload()
     assert validate_state_artifact("graph_walk", payload) is payload
     with pytest.raises(ArtifactUnavailable, match="content_digest"):

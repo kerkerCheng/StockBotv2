@@ -89,8 +89,9 @@ EXPECTED_STEPS = (
      "command", False, None, None, None),
     ("13_materialize", ("-m", "webapp", "materialize", "--tracked", "--active-pages", "--prune-inactive",
                         "--structure-table", "--beta", "--graph-walk", "--positions", "--structure-readings",
-                        "--candidates", "--layer-notes"),
-     30, True, True, "command", False, None, None, None),  # 2026-12-06 Phase 9A Step 9A.3：退役 watches/scorecard、跳過無敘事 113 檔
+                        "--candidates", "--layer-notes", "--buyer-health"),
+     30, True, True, "command", False, None, None, None),  # 2026-12-06 Phase 9A Step 9A.3：退役 watches/scorecard、跳過無敘事 113 檔；
+    # 2026-12-09 Phase 9C Step 9C.4：多 --buyer-health（首頁健康度條，唯讀）
     ("14_health_audit", ("query/health_audit.py", "--local", "--json"), 5, False, False, "capture", False,
      "health_{date}.json", None, None),
     ("15_invariants", ("-m", "audit", "invariants", "--json"), 5, False, False, "capture", False,

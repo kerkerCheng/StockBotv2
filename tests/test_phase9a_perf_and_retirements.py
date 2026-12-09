@@ -20,7 +20,7 @@ def test_state_kinds_and_flags_stay_in_sync_after_phase9a_retirements() -> None:
     assert set(STATE_KINDS) == set(web_main._STATE_FLAGS)
     assert "watches" not in STATE_KINDS
     assert "account_scorecard" not in STATE_KINDS
-    assert len(STATE_KINDS) == 8
+    assert len(STATE_KINDS) == 9          # 2026-12-09 Phase 9C Step 9C.4：多 buyer_health（首頁健康度條）
 
 
 def test_sqlite_quick_check_cache_hits_unchanged_db_and_fails_closed_on_corruption(tmp_path: Path, monkeypatch) -> None:

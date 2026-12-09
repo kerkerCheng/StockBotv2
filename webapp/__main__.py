@@ -154,14 +154,14 @@ def _stores(args: argparse.Namespace) -> tuple[ArtifactStore, StateArtifactStore
 #: ⚠ 2026-12-06（Phase 9A Step 9A.3）：`watches` 與 `account_scorecard` 退役（10 → 8）。
 _STATE_FLAGS: tuple[str, ...] = (
     "structure_table", "beta", "graph_walk", "positions",
-    "structure_readings", "candidates", "layer_notes", "daily",
+    "structure_readings", "candidates", "layer_notes", "daily", "buyer_health",
 )
 
 
 def cmd_materialize(args: argparse.Namespace) -> int:
     """跑完整條鏈並寫下 artifact。**這是唯一會跑模型、連 DB、讀 private ledger 的入口。**"""
     from .materialize import (
-        candidate_context, materialize_beta, materialize_candidates,
+        candidate_context, materialize_beta, materialize_buyer_health, materialize_candidates,
         materialize_daily, materialize_graph_walk, materialize_layer_notes,
         materialize_many, materialize_positions,
         materialize_structure_readings,
@@ -391,8 +391,27 @@ def cmd_materialize(args: argparse.Namespace) -> int:
                 brief = payload.get("brief") or {}
                 state = "有短版" if brief.get("markdown") else f"沒有短版：{(brief.get('absence') or {}).get('reason')}"
                 print(f"✓ daily → {path.name}（{path.stat().st_size:,} bytes；{state}）")
+    # 大買家健康度條（Phase 9C Step 9C.4）：需求錨序列一份；as-of 視角照算（序列本來就只用 filed ≤ T 的申報）。各自 fail-soft。
+    if getattr(args, "buyer_health", False):
+        total += 1
+        try:
+            path, payload = materialize_buyer_health(store=state_store, as_of=as_of)
+        except Exception as exc:  # noqa: BLE001 — 理由原樣回報，不吞
+            failed += 1
+            print(f"✗ buyer_health：{type(exc).__name__}: {str(exc)[:200]}", file=sys.stderr)
+        else:
+            print(f"✓ buyer_health → {path.name}（{path.stat().st_size:,} bytes；{_buyer_health_summary(payload)}）")
     print(f"完成 {total - failed}/{total}；下一步：python -m webapp serve")
     return 1 if failed else 0
+
+
+def _buyer_health_summary(payload: dict) -> str:
+    """materialize 與 status 共用的一行：幾條序列有最新一季、幾條讀不到（照抄 artifact，不另算）。"""
+    if payload.get("absence"):
+        return f"需求錨讀不到：{(payload['absence'] or {}).get('reason')}"
+    rows = payload.get("rows") or []
+    latest = [f"{r.get('label')} {(r.get('latest') or {}).get('period')}" for r in rows if r.get("latest")]
+    return f"序列 {len(rows)} 條（有最新一季 {len(latest)}）"
 
 
 def _layer_notes_summary(payload: dict) -> str:
@@ -509,6 +528,8 @@ def cmd_status(args: argparse.Namespace) -> int:
                      f"／真實成交 {len(payload['live']['tickers'])} 檔")
         elif kind == "layer_notes":
             extra = f"｜{_layer_notes_summary(payload)}"
+        elif kind == "buyer_health":
+            extra = f"｜{_buyer_health_summary(payload)}"
         print(f"- {kind}｜{freshness.state}（{freshness.age_hours:.1f}h）"
               f"｜{payload['point_in_time']['mode']}{extra}")
     for kind in missing:
@@ -869,6 +890,9 @@ def build_parser() -> argparse.ArgumentParser:
                      help="另外（或只）materialize「每日」頁：daily ⑱ 寫的短版照抄（2026-10-07）")
     mat.add_argument("--layer-notes", dest="layer_notes", action="store_true",
                      help="另外（或只）materialize 層說明閱讀頁：ledger 全文、出處的文件自宣告、主張的 watch 狀態、哪幾頁連過來（唯讀）")
+    # dest 與 state kind 同名（`buyer_health`），`_STATE_FLAGS` 才比對得起來。
+    mat.add_argument("--buyer-health", dest="buyer_health", action="store_true",
+                     help="另外（或只）materialize 首頁的大買家健康度條：需求錨序列各自最新一季的值、年增、可知日與缺哪一家（唯讀 Engine C）")
     mat.add_argument("--as-of", help="YYYY-MM-DD：point-in-time 視角（單檔與結構表都適用）")
     _dirs(mat)
     mat.set_defaults(func=cmd_materialize)

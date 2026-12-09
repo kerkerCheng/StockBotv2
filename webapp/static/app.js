@@ -190,6 +190,33 @@ function numberBlock(label, valueText, subText, klass) {
 /* 大盤同期（2026-11-08 使用者：「這一頁最上面簡單列一下 指標性大盤 qqq Soxx 之類的 同區間的變化」）：照抄 API 的
    `benchmarks`（materialize 端抓、算——各自市場最近 30 個交易日，與卡片上的漲跌同一個算法）。只是脈絡：不上色、不比、不排。
    區間照市場各印一次（假日不同、起點就不同）；讀不到就說讀不到（INV-3）。 */
+/* 大買家健康度條（Phase 9C Step 9C.4；plan §0.2）：首頁最上面一條——需求錨序列各自最新一季的值、年增、可知日，與下一季還缺哪一家。
+   **只印數：不亮燈、不上色、不合成一個數、不給動作**（後端照抄 `buyer_health` state，這裡只排版）。讀不到就說讀不到。 */
+function renderBuyerHealth(b) {
+  if (!b) return null;
+  const box = el('section', 'health-bar');
+  box.appendChild(el('div', 'health-head', '大買家健康度（需求那一頭）'));
+  if (b.absence) box.appendChild(el('p', 'note', `讀不到：${b.absence}` + (b.remedy ? `（補法：${b.remedy}）` : '')));
+  (b.rows || []).forEach((r) => {
+    const row = el('div', 'health-row');
+    row.appendChild(el('span', 'health-label', r.label || r.key));
+    const latest = r.latest;
+    if (latest) {
+      const nums = el('span', 'health-nums');
+      nums.appendChild(el('span', 'health-val', latest.value_text || '—'));   // 億美元的字物化端組好，前端不算
+      nums.appendChild(el('span', 'health-yoy', typeof latest.yoy === 'number' ? '年增 ' + signedPct(latest.yoy) : '年增 —'));
+      row.appendChild(nums);
+      const when = [`${latest.period}${latest.known_on ? `（${String(latest.known_on).slice(5)} 可知）` : ''}`];
+      if (r.pending && (r.pending.missing || []).length) when.push(`${r.pending.period} 還缺 ${r.pending.missing.join('、')}`);
+      row.appendChild(el('span', 'health-when', when.join('｜')));
+    } else {
+      row.appendChild(el('span', 'health-when', `讀不到：${(r.absence || {}).reason || '沒有任何一季'}`));
+    }
+    box.appendChild(row);
+  });
+  return box;
+}
+
 function renderBenchmarks(b) {
   if (!b) return null;
   const box = el('div', 'bench-line');
@@ -354,6 +381,9 @@ async function renderList(mode) {
   const data = await getJSON(`${API}/stocks`);
   app.textContent = '';
   footerWarning.textContent = data.correlation_warning || '';
+  // 首頁順序（9C.4）：健康度條 → 大盤同期 → 名單
+  const health = renderBuyerHealth(data.buyer_health);
+  if (health) app.appendChild(health);
   const bench = renderBenchmarks(data.benchmarks);
   if (bench) app.appendChild(bench);
   const list = data.list || {};
@@ -387,7 +417,10 @@ async function renderList(mode) {
     }
     if (byLayer.note) app.appendChild(el('p', 'note', byLayer.note));
   } else {
-    groups.forEach((g) => app.appendChild(listGroup(g, g.key === 'held' ? list.held_unverified : null)));
+    // 可開組的警告（9C.4）：「還沒選」讀不到（看了沒買的帳讀不到或舊板沒算）——不是「都選過了」（INV-3）
+    const choiceAbsence = (list.choice || {}).absence;
+    groups.forEach((g) => app.appendChild(listGroup(g, g.key === 'held' ? list.held_unverified
+      : (g.key === 'open' && choiceAbsence ? `還沒選讀不到：${choiceAbsence}` : null))));
   }
   const cal = renderCalendar(data.calendar);
   if (cal) app.appendChild(cal);
@@ -395,7 +428,10 @@ async function renderList(mode) {
   if (groups.length) {
     app.appendChild(el('p', 'note group-counts', `名單 ${list.count} 檔：` + groups.map((g) =>
       `${g.light || ''}${g.label} ${g.key === 'held' && list.held_unverified ? '未驗' : g.count}`).join('｜')
-      + `｜有頁 ${list.pages}`));
+      + `｜有頁 ${list.pages}`
+      // 「還沒選」與等到條件的檔數（9C.4；與短版 ③「可開待你選」同一個判法）；讀不到印「未驗」
+      + `｜還沒選 ${typeof (list.choice || {}).pending === 'number' ? list.choice.pending : '未驗'}`
+      + ((list.choice || {}).waiting ? `｜等到條件 ${list.choice.waiting}` : '')));
   }
   if (list.note) app.appendChild(mdParagraph(list.note));
 

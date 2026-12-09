@@ -141,6 +141,16 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json    # 狀態、
 **你自己要開 drain 時不用先停它**——兩邊各有寫入身分，鎖在誰手上誰先做，另一邊的 check 會被擋。
 ⚠ 同 daily 為 `InteractiveToken`：只在你已登入時執行（不存密碼）。沒登入那天不會補跑（沒有時間觸發），心跳照實印。
 
+#### Sandbox impact review 五步（2026-12-09：Phase 9C Step 9C.4「首頁健康度條、可開列『這一版還沒選』」）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | daily ⑬ 的命令字串**多一個旗標** `--buyer-health`（同一支 `python -m webapp materialize`，前綴不變）。它做的事：唯讀 Engine C 的需求錨申報值（`alpha.providers.demand_anchor.anchor_context`，與個股頁「錨的變化」同一支 `_anchor_context`、同一個連線），寫一個 state artifact `library/private/app/state/buyer_health.json`（derived cache，L10）。另外 `--candidates` 那一輪多讀一次看了沒買的帳（`library/trades/looked_log.jsonl`，**唯讀**；`portfolio.looked_log.load`）把「這一版還沒選」寫進候選板 artifact；心跳 ⑱ 的「可開待你選」改呼叫同一支 `split_open_choice`，讀的檔與以前相同。**沒有任何 authority 寫入、沒有新的外部請求**；request path 不變（新 kind 照抄 state，不連 DB） |
+| **2 skill／prompt／本檔** | 本節；ARCHITECTURE §6.9「首頁最上面的健康度條與『這一版還沒選』」與 state kind 清單；CONCEPTS「大買家健康度條」「這一版還沒選」。不動任何 skill、排程 prompt |
+| **3 最窄 rule** | 不新增 `.codex/rules`、不改 `.claude/settings*.json`、不加任何放行：新旗標掛在已放行的 `python -m webapp materialize` 底下；看了沒買的帳只讀，寫入口 `scripts/record_trade.py looked` 不動、不加副作用 |
+| **4 permission contract test** | `tests/test_daily_task.py`（⑬ 的 argv 逐字）、`tests/test_buyer_health_choice_9c4.py`（13 條：照抄與缺席、單一公司序列下一季沒報、kind／旗標／⑬、首頁順序與不上色、一個判法兩個呼叫端、帳讀不到不當成都選過、沒做深的也亮、首頁沒有依數值排序；八條變異都會紅）、`tests/test_webapp_request_path.py` 照舊 |
+| **5 端到端 smoke** | 2026-12-09 晚真資料跑 `materialize --candidates --buyer-health`：候選板照舊（可開 7／不可開 77／缺 X 12／不要 32／已持有 2／無敘事 41／做完 6），`choice_check` 還沒選 7／等到條件 0——逐檔與心跳 `open_choice_rows` 同一份 7 檔（1802.TW、1815.TWO、3167.TW、420770.KQ、6727.TWO、AEHR、AXTI）；健康度條 4 條都有最新一季（四大 2026Q3 2,019 億美元、NVIDIA 2026-07-26 962 億美元、Oracle 2026-08-31 285 億美元、CoreWeave 2026-09-30 94 億美元），只有 NVIDIA 寫「約 2026-10-25 還缺 NVDA」（NT 10-Q，failure log #204）。`webapp status` 列出 `buyer_health`；重啟 8790、health `code.stale=false`；headless Edge 390 寬：首頁健康度條在最上、可開四列亮「還沒選」、計數行「還沒選 7」；自檢依狀態、依層、全展開三種的溢出／疊字／橫捲都是 0 |
+
 #### Sandbox impact review 五步（2026-12-09：Phase 9C 修訂 A11 Step 9C.3g「照顧得來的才上頁：只產做完的頁、首頁名單一檔一燈」）
 
 | 步 | 結論 |

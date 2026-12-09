@@ -1321,16 +1321,9 @@ def open_choice_rows(state_dir: Path | None, *, looked_path: Path | None = None,
     opened, standing, problem = _open_choice(state_dir, looked_path=looked_path)
     if opened is None or standing is None:
         return None, problem
-    day = today or ll.today_local()
-    out: list[Mapping[str, Any]] = []
-    for row in opened:
-        last = standing.get((row.get("company_id"), row.get("brief_id")))
-        if last is not None and ll.hides(last, today=day):
-            continue
-        if last is not None and last.choice == "等到條件":
-            row = {**row, "wait_expired": {"until": last.until.isoformat() if last.until else None, "why": last.why}}
-        out.append(row)
-    return out, None
+    # 判法只有一份（`portfolio.looked_log.split_open_choice`）：APP 首頁的「這一版還沒選」呼叫同一支（Phase 9C Step 9C.4）
+    pending, _waiting = ll.split_open_choice(opened, standing, today=today or ll.today_local())
+    return pending, None
 
 
 def open_choice_waiting(state_dir: Path | None, *, looked_path: Path | None = None, today: date | None = None
@@ -1343,13 +1336,8 @@ def open_choice_waiting(state_dir: Path | None, *, looked_path: Path | None = No
     opened, standing, problem = _open_choice(state_dir, looked_path=looked_path)
     if opened is None or standing is None:
         return None, problem
-    day = today or ll.today_local()
-    out = []
-    for row in opened:
-        last = standing.get((row.get("company_id"), row.get("brief_id")))
-        if last is not None and last.choice == "等到條件" and ll.hides(last, today=day):
-            out.append((row, last))
-    return sorted(out, key=lambda pair: (pair[1].until, str(pair[0].get("ticker") or ""))), None
+    _pending, waiting = ll.split_open_choice(opened, standing, today=today or ll.today_local())
+    return waiting, None
 
 
 def open_waiting_text(waiting: Sequence[tuple[Mapping[str, Any], Any]] | None) -> str | None:
