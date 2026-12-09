@@ -35,7 +35,11 @@ derived_from: docs/ROADMAP.md（Phase 9C，A6 修訂）、docs/reports/2026-12-0
 | 7 | 使用者讀真實頁面的時間點 | **A**：兩次——個股頁（做深＋沒做深）做完讀一次，首頁＋每日頁做完讀一次；**兩次都讀過才拆舊程式** |
 | 8 | 執行期間命中的 R2 | **開**（常規 opt-in，同 9A、9B） |
 
-**同日補記兩條（使用者讀完 plan 摘要後）：**
+**同日補記三條（使用者讀完 plan 摘要後）：**
+- **讀圖判讀在畫面上不印字母。** 使用者看到那一行的「B：量的賭注」問：「這個B是我們說的B軌嗎？ 但好像定義不太一樣」——不是同一件事：
+  讀圖的 A／B 講的是**那一層**（A 護城河賭注、B 量的賭注，2026-09 定），A 軌／B 軌講的是**這檔股票**（12-06 定）；兩條軸會交叉
+  （SIVE 是 A 軌、押的層讀成 B）。9C 之後三條線卡的軌別和讀圖那一行在同一頁相鄰兩節，撞字會更明顯。建議「讀圖那邊拿掉字母，只印量的賭注／護城河賭注；
+  A 軌／B 軌保留」，使用者：「可以」。做法在 Step 9C.3 第 6 點。
 - **第 7 題的「讀圖」那一行先留著。** 它現在長這樣：「讀圖：押的 High-power CW DFB laser（層）讀成「B：量的賭注」」——一行，層名連到圖頁那一層
   （`rideReadingLine`）。第 1 題列「留七樣／拿掉五樣」時漏列了它，使用者沒有被問到；他 12-09 問「原本長怎樣 為何會不見」。
   **沒問過的不拿掉**：照舊留在第 7 題，使用者讀①時看著真實頁面再定。
@@ -214,6 +218,12 @@ derived_from: docs/ROADMAP.md（Phase 9C，A6 修訂）、docs/reports/2026-12-0
 4. 「做深這一檔」「問 Claude」兩顆按鈕照舊（提示只用頁上印出來的字）。
 5. 測試：`tests/test_webapp_static_js.py` 與個股頁相關測試（`tests/test_stock_page_*.py`、`tests/test_webapp_ask_claude.py`）照新版面改；
    加一條靜態檢查——個股頁不再呼叫第 2 點列的那幾個元件。
+6. **讀圖判讀的顯示字拿掉字母（§0.1 補記）：** 字只有一份——`alpha/structure_reading/contracts.py::READING_KINDS` 的兩個標籤開頭的「A：」「B：」拿掉
+   （變成「護城河賭注——…」「量的賭注——…」）；鍵（`moat`／`volume`／`neither`／`undecided`）、判讀的定義、帳上存的東西都不動。下游照抄這一份的地方
+   （`alpha/providers/structure_readings.py` 與 `alpha/providers/candidates.py` 的 `kind_label`、個股頁讀圖那一行、`.meta.json` 的 `reading_kinds`、
+   `python -m alpha structure-reading` 的輸出）會自己跟著變；程式註解與說明句裡的「B 型賭注」「B（量的賭注）」（`alpha/structure_reading/staleness.py` 等）改成不帶字母的說法。
+   12-09 實查 18 個檔引用 `READING_KINDS` 或帶字母的標籤（其中測試 10 個檔），釘字串的斷言照改。**不改的：** 已寫進帳的敘事與故事頁文字、`docs/brainstorms/` 的決定紀錄（歷史）、
+   A 軌／B 軌的任何字。改完 `grep -rn "A：護城河\|B：量" alpha briefing webapp crons engine_b skills` 應為 0。
 
 **怎麼驗**
 - 測試全綠；改 `app.js` 之後用 headless Edge 對一頁 dump-dom，確認不是整頁空白（2026-10-08 函式撞名、測試全綠、整頁壞）。
@@ -227,6 +237,8 @@ derived_from: docs/ROADMAP.md（Phase 9C，A6 修訂）、docs/reports/2026-12-0
 
 **L11-6 第④問：** 舊片段（還沒照頁面 v4 重寫的故事頁）可能沒有某一節的錨點——卡的某一塊找不到它要接的那一節時，照既有規則放進「回頭看」那一節或片段最後，
 **不丟**（`placeInStory` 的 fallback）。落地前拿一頁最舊的故事頁（書架最後一列）實際看一次。
+第 6 點改字若錯，最先壞的是敘事的逐句核對——現行敘事裡若有句子把系統的字連字母一起引（「B：量的賭注」），改字後可能多出對不上的旗標。
+落地前後各跑一次現行敘事的逐句核對，旗標數只准不變；多出來的逐句列出、照「故事和系統對不上」的既有路徑進待做，不回頭改敘事去遷就。
 
 ### Step 9C.4｜首頁改版：健康度條、候選一檔一行、書架短標、「還沒選」
 
