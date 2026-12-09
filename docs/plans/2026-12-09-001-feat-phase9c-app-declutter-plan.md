@@ -35,6 +35,13 @@ derived_from: docs/ROADMAP.md（Phase 9C，A6 修訂）、docs/reports/2026-12-0
 | 7 | 使用者讀真實頁面的時間點 | **A**：兩次——個股頁（做深＋沒做深）做完讀一次，首頁＋每日頁做完讀一次；**兩次都讀過才拆舊程式** |
 | 8 | 執行期間命中的 R2 | **開**（常規 opt-in，同 9A、9B） |
 
+**同日補記兩條（使用者讀完 plan 摘要後）：**
+- **第 7 題的「讀圖」那一行先留著。** 它現在長這樣：「讀圖：押的 High-power CW DFB laser（層）讀成「B：量的賭注」」——一行，層名連到圖頁那一層
+  （`rideReadingLine`）。第 1 題列「留七樣／拿掉五樣」時漏列了它，使用者沒有被問到；他 12-09 問「原本長怎樣 為何會不見」。
+  **沒問過的不拿掉**：照舊留在第 7 題，使用者讀①時看著真實頁面再定。
+- **Discord 那一則最後再整體修一次**（使用者 12-09：「DC訊息可能最後再來refine一次」）：不另開停點——併進使用者讀②，那一次連當天 Discord 那一則一起看，
+  要修的在 Step 9C.5 一次收齊修完。
+
 **沒有拿去問、照既有規則直接定的（同一則訊息列給使用者看過）：**
 ① 走勢圖讀本機日線，每日物化不再逐檔連外抓價；② 健康度條用現有四條需求錨序列，只印數、不亮燈；③ 每日頁的可開只印檔數與今天的變動，
 新增「今天的事碰到圖上哪一層」；④「未開層線索」靠停放時多寫一個登記過的欄位，不靠比對文字；⑤ 前端沒在用的 API 路由退役（實查是 5 條，見 §0.4）。
@@ -197,8 +204,9 @@ derived_from: docs/ROADMAP.md（Phase 9C，A6 修訂）、docs/reports/2026-12-0
 2. **做深頁（有故事片段）：`SYSTEM_PLACES`／`systemPieces` 只留這幾項**——
    同一個賭注還有誰（`shared`→第 3 題）；三條線卡四塊（接夢多大、對手、買方、夢醒四節，即 `q6`／`q7`／`q8`／`q12`）；在等什麼的確認條件（`confirm`→第 11 題）
    與反證（`disproof`→第 12 題）；四盞燈（`dies`→第 12 題）；和系統對不上的（`gaps`→`#system-gap`）。頁首加一行連結跳到卡的第一塊，不放數字。
+   **另外先留著的一行：** 押的那一層讀成什麼（`reading`→第 7 題；一行、層名連到圖頁）——題目漏列、沒問過（§0.1 補記），放在第 7 題那個灰框裡、卡的那一塊前面。
    **不再畫的：** `demand`（需求錨與吃到多少）、`revenue`（營收條、分部與押的那一塊）、`diagram`（示意圖）、`events`（財報隔天反應）、
-   `priced`（「已定價嗎」的參考尺與倍數）、`reading`（押的那一層讀成什麼）、原本放在「回頭看」那一節的 `verdict`（搬到頂端那一行）。
+   `priced`（「已定價嗎」的參考尺與倍數）、原本放在「回頭看」那一節的 `verdict`（搬到頂端那一行）。
    這一步只是不畫，函式與資料先留著（§0 第 6 條）。
 3. **沒做深的頁：** 頂端那一塊 → 淺寫頁首（有寫才印，`heroBlock` 照舊）→ 短故事三句（押什麼／翻倍要什麼／認錯看什麼，`betLines`）→ 快篩九格
    （每格值＋口徑一句，缺席印缺席的中文）→ 四盞燈一行 → 在等什麼（確認與反證各自的到期）。原本逐格的灰框與十個收合區塊不再畫。
@@ -213,7 +221,8 @@ derived_from: docs/ROADMAP.md（Phase 9C，A6 修訂）、docs/reports/2026-12-0
   再加 `&open=1` 量一次；`#selfcheck` 的 `page_overflow_px`、`text_overlaps`、`side_scroll` 三個都是 0。
 - 重量 COHR 與 AXTI 兩頁的長度，與基準並列（只印，不設門檻）。
 - **使用者讀①**：重啟 APP 後請他讀一頁做深的（COHR）與一頁沒做深的（AXTI）。HUMAN SUMMARY 明列三件請他特別看的事：
-  ①頂端走勢圖與現價夠不夠；②三條線卡拆在四節的位置（9B 修訂 A5 說好「用 APP 真實頁面驗過才定版」）；③`reading` 那一句拿掉後第 7 題讀起來缺不缺。
+  ①頂端走勢圖與現價夠不夠；②三條線卡拆在四節的位置（9B 修訂 A5 說好「用 APP 真實頁面驗過才定版」）；③第 7 題的「讀圖」那一行要留還是拿掉
+  （§0.1 補記：題目漏列、先留著；他說拿掉才拿，拿掉的話 `rideReadingLine` 併進 9C.6 的死函式清單）。
   他的回饋照 `skills/stock-story` 的規矩分清「每一檔都適用的規則」與「這一檔的經驗」；位置定版後回寫 `skills/stock-story` 頁面 v4 第 10 條（並同步 `.agents/skills/`）。
 
 **L11-6 第④問：** 舊片段（還沒照頁面 v4 重寫的故事頁）可能沒有某一節的錨點——卡的某一塊找不到它要接的那一節時，照既有規則放進「回頭看」那一節或片段最後，
@@ -269,7 +278,9 @@ derived_from: docs/ROADMAP.md（Phase 9C，A6 修訂）、docs/reports/2026-12-0
 - **自己先試跑**：用當天真資料把心跳的短版寫到暫存檔（不發 Discord），與前一天那一則並排看 ③ 的差別；物化每日頁後看兩個新區塊。
 - 兩個新區塊各答三個免結果測試：沒有事碰到任何層的那天，區塊印「今天沒有」而不是消失；回填後「圖上還沒有的層」不是 0，而且之後某一層入圖、
   線索離開停放時會從清單消失。
-- **使用者讀②**：請他讀首頁與每日頁（隔天真排程跑過的那一版更好；等得到就等）。
+- **使用者讀②**：請他讀首頁與每日頁（隔天真排程跑過的那一版更好；等得到就等），**連同當天 Discord 那一則一起看**——HUMAN SUMMARY 附那一則改版前後的並排。
+  他對 Discord 的修改意見在這一次收齊、在本 Step 修完再結（§0.1 補記：「DC訊息可能最後再來refine一次」）；改的若超出 ③（動到其他段的呈現契約），
+  照 `skills/daily-brief/SKILL.md` 的呈現契約改、並重做本 Step 的 sandbox impact review。
 
 **L11-6 第④問：** 最先壞的是「可開待你選」的漏球——③ 變短之後，若首頁的「還沒選」短標判錯（例如敘事換版後沒重新亮），使用者就不知道有檔在等他。
 落地前拿當天的名單逐檔對：短版舊格式列的 N 檔＝首頁有短標的 N 檔，名字一一對上。
@@ -283,7 +294,8 @@ derived_from: docs/ROADMAP.md（Phase 9C，A6 修訂）、docs/reports/2026-12-0
    （`view` 是 Analyst View 的照抄，瘦它是另一件事——寫進 closeout 交給 9D 決定）。
 2. **前端死函式：** 9C.3–9C.5 之後不再被呼叫的（`rulerChart`、`marketMultiples`、`pricedInPlain`、`betShareLines`、`eventReactionLines`、`eventBlock`、
    `anchorFigures`、`captureFigure`、`revenueBars`、`mixFigures`、`mixDetail`、`pathSentences`、`chainDetail`、`seatsSentence`、`seatsDetail`、`timelineDetail`、
-   `downsideDetail`、`rideReadingLine`、`pageDiagrams`、`priceFigure`、`renderCard`／`cardGrid` 等——以實際 grep 為準，圖頁、成績單、資產配置頁還在用的留）。
+   `downsideDetail`、`pageDiagrams`、`priceFigure`、`renderCard`／`cardGrid` 等——以實際 grep 為準，圖頁、成績單、資產配置頁還在用的留；
+   `rideReadingLine` 只有使用者讀①時說拿掉才列進來）。
 3. **5 條路由：** `structure-table`、`graph-walk`、`positions`、`structure-readings`、`candidates`——只拿掉 HTTP 路由與它們的測試引用、meta 的路由清單、
    文件裡的網址；**state kind 與它們的物化一個都不動**（圖頁、成績單、首頁大盤同期與心跳在伺服端或物化端讀這些 kind）。
 4. **過期文案：** 9A 交接的 NB-1（`alpha/providers/closure.py` 對 `mega_anchor` 的說明、`engine_b/todo_ledger.py` 對 `not_multiple` 的兩句；行號已位移，用 grep）；
