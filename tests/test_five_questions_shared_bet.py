@@ -101,8 +101,10 @@ def test_the_meta_carries_the_one_copy_and_app_js_keeps_none(tmp_path: Path) -> 
     def body(name: str) -> str:
         return source.split(f"function {name}(", 1)[1].split("\n}\n", 1)[0]
 
-    page = body("statusLine") + body("systemPieces") + body("shallowPage")
-    shown = {"will_it_die": "lampLine(view)", "wipeout": "lampsBlock(view, true)", "disproof": "disproofBrief(view)",
+    # 同日讀① 修訂：每一檔共用的短版（`shortPage`＋三條線一列 `priceRow`）；四盞燈逐盞只在頂端那一排（`lampLine`，
+    # 色點＋兩三個字＋不是綠的那一句）——全句的展開不再畫，燈本身沒有消失
+    page = body("statusLine") + body("systemPieces") + body("shortPage") + body("priceRow")
+    shown = {"will_it_die": "lampLine(view)", "wipeout": "lampLine(view)", "disproof": "disproofBrief(view)",
              "confirm": "confirmBrief(row)", "shared_bet": "sharedBetLines(row)", "bet_line": "betLines(row)"}
     dropped = {"priced_in": "'priced_in'", "in_numbers": "'in_numbers'"}
     assert set(FIRST_SCREEN_PARTS) <= set(shown) | set(dropped), set(FIRST_SCREEN_PARTS) - set(shown) - set(dropped)

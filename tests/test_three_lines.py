@@ -9,6 +9,7 @@ from __future__ import annotations
 import ast
 import json
 import random
+import re
 import sqlite3
 import subprocess
 import sys
@@ -95,7 +96,10 @@ FROZEN_CELLS = ("price", "drawdown_52w", "market_cap", "net_cash_share", "ev_to_
 def test_screen_cells_are_a_closed_list() -> None:
     """鐵則 a：欄位是封閉清單。加一欄必須同時改這個測試——那是刻意的一步。"""
     assert core.SCREEN_CELLS == FROZEN_CELLS
-    assert set(core.SCREEN_LABELS) == set(core.SCREEN_SHORT) == set(FROZEN_CELLS)
+    assert set(core.SCREEN_LABELS) == set(core.SCREEN_SHORT) == set(core.SCREEN_PLAIN) == set(FROZEN_CELLS)
+    # 白話那一句（2026-12-09 讀①「EV/共識營收能代表啥」）講意思、不寫數字與門檻（換算尺的倍數住設定檔，不抄進字彙）
+    for key, text in core.SCREEN_PLAIN.items():
+        assert text and not re.search(r"\d", text.replace("小於 1", "")), key
     for inputs in (iqe_inputs(), sive_inputs(), adr_inputs(), {"ticker": "EMPTY"}):
         assert tuple(cells_of(inputs)) == FROZEN_CELLS
 

@@ -201,16 +201,17 @@ def test_the_stock_page_prints_the_hero_before_the_short_story_and_the_die_line_
         return app[start:app.index("\n}\n", start)]
 
     page = body("stockPage")
-    assert page.index("heroBlock(view)") < page.index("shallowPage(payload, view)")
+    # 2026-12-09 讀① 修訂（每一檔同一個骨架）：短版（`shortPage`）在上、下面才是長版故事或淺寫頁首（沒做深的檔）
+    assert page.index("shortPage(payload, view") < page.index("heroBlock(view)")
+    assert page.index("shortPage(payload, view") < page.index("long.appendChild(article)")
     hero = app[app.index("function heroBlock("):app.index("function storyRules(")]
     assert "story:hero" in hero and "storyLegend()" in hero and "淺寫" in hero
-    # 會不會死一行在上（2026-12-09 Phase 9C Step 9C.3 起在頂端的狀態列，兩種頁都印）、四盞燈的全句收在它點下去打開的那個展開裡
-    # （`questionNumbers` 的 will_it_die：做深頁在第 12 題、沒做深的頁在快篩之後）
+    # 會不會死在上（2026-12-09 Phase 9C Step 9C.3 起在頂端的狀態列，兩種頁都印）；讀① 修訂起燈只在那一排出現一次——
+    # 四盞燈的全句與數字的展開不再畫（`questionNumbers` 的 will_it_die 到 9C.6 才拆）
     detail = body("renderDetail")
     assert "lampLine(view)" in body("statusLine") and detail.index("statusLine(view)") < detail.index("stockPage(payload, view)")
-    for name in ("systemPieces", "shallowPage"):
-        dies = body(name)
-        assert dies.index("questionNumbers(view, 'will_it_die'") < dies.index("lampsBlock(view, true)"), name
+    for name in ("systemPieces", "shortPage"):
+        assert "questionNumbers(" not in body(name) and "lampsBlock(" not in body(name), name
     css = (ROOT / "webapp" / "static" / "story.css").read_text(encoding="utf-8")
     assert ".story-hero span.src" in css
 
@@ -239,13 +240,19 @@ def test_the_system_values_are_spread_into_the_sections_that_talk_about_the_same
 
     # 2026-12-09（Phase 9C Step 9C.3）：做深頁只留七樣——同一個賭注還有誰、三條線卡四塊、押的那一層讀成什麼、確認條件、
     # 反證、四盞燈、和系統對不上的；沒做深的頁不再走這張表（`shallowPage` 自己排）。
+    # 同日讀① 修訂（每一檔同一個骨架、同一件事全頁一次）：確認條件與反證搬到每一檔共用的短版（`shortPage` 的「在等什麼」）、
+    # 燈只在頂端那一排、和系統對不上的不上頁——長版故事裡只剩同一個賭注還有誰、卡四塊、讀圖一行。
     table = app[app.index("const SYSTEM_PLACES = ["):]
     table = table[:table.index("];")]
     rows = re.findall(r"\['([\w:]+)', '([\w-]+)'\]", table)
     places = dict(rows)
     assert len(rows) == len(places) and set(places.values()) <= set(SECTION_IDS)
     assert places == {"shared": "q3", "card:q6": "q6", "reading": "q7", "card:q7": "q7", "card:q8": "q8",
-                      "confirm": "q11", "disproof": "q12", "dies": "q12", "card:q12": "q12", "gaps": "system-gap"}
+                      "card:q12": "q12"}
+    short = body("shortPage")
+    assert "confirmBrief(row)" in short and "disproofBrief(view)" in short and "priceRow(payload" in short
+    # 「和系統對不上的」那一節（故事片段自己寫的）不上頁：組頁時拿掉
+    assert "article.querySelector('#sp-system-gap')" in body("stockPage") and "gap.remove()" in body("stockPage")
     # 卡的四塊接哪一節只有一份（`CARD_BLOCK_PLACES`，L16）：表上的 card 列照它、一列不多不少
     assert {key: section for key, section in places.items() if key.startswith("card:")} == {
         f"card:{section}": section for section, _title in CARD_BLOCK_PLACES}
@@ -267,8 +274,8 @@ def test_the_system_values_are_spread_into_the_sections_that_talk_about_the_same
     assert "!known.has(key)" in order                                     # 表外的項目接在最後，不丟
     assert "'系統現值・每天更新'" in body("liveBox")
     page = body("stockPage")
-    assert "systemPieces(payload, view, sp)" in page and "placeInStory(article, pieces)" in page
-    assert "shallowPage(payload, view)" in page and "shortStory(" not in page
+    assert "systemPieces(payload, view)" in page and "placeInStory(article, pieces)" in page
+    assert "shortPage(payload, view" in page and "shortStory(" not in page
     css = (ROOT / "webapp" / "static" / "story.css").read_text(encoding="utf-8")
     assert ".sys-live {" in css and ".sys-live-tag {" in css and ".story-page .sys-live figure" in css
     assert ".system-block" not in css and ".system-in-story" not in css

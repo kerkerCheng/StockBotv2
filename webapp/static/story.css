@@ -298,6 +298,18 @@
 .tl-screen-row .row-reason { flex-basis: 100%; font-size: 12px; }
 .tl-block { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .tl-block .group-title { margin: 6px 0 0; }
+/* 2026-12-09 讀① 修訂：燈只在頂端那一排（lampLine）、短版的三條線一列（priceRow）、短版下面的長版故事 */
+.lamp-line { display: flex; flex-direction: column; gap: 4px; }
+.lamp-strip { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.lamp-strip-title { font-weight: 650; }
+.lamp-dot { white-space: nowrap; }
+.tl-sum-row { font-size: 15px; line-height: 1.7; }
+.tl-summary .tl-sum-need { margin: 0 0 0 1.2em; font-size: 13.5px; line-height: 1.6; }
+.tl-summary .candidate-words { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.tl-summary .word-link { font: inherit; font-size: 13.5px; line-height: 1.5; color: var(--accent); background: transparent;
+  cursor: pointer; border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; text-align: left; white-space: normal; }
+.long-story { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--border); }
+.long-story-title { font-size: 19px; margin: 0 0 6px; }
 
 @media (max-width: 480px) {
   .story-page { font-size: 15.5px; gap: 40px; }

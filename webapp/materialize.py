@@ -1348,7 +1348,7 @@ def _card_fragment_problems(html: str) -> list[str]:
 def _page_card(ticker: str, ctx: Mapping[str, Any]) -> dict[str, Any]:
     """一檔的三條線卡格：`card_view`（帳上的假設檔＋當下現價現算）→ `card_blocks` 拆四塊 → 白名單檢查。四種狀態見 `THREE_LINES_CARD_STATUS`。"""
     from alpha.providers import three_lines as tl
-    from alpha.three_lines_page import CARD_BLOCK_PLACES, card_blocks
+    from alpha.three_lines_page import CARD_BLOCK_PLACES, card_blocks, card_summary
 
     try:
         view = tl.card_view(ticker, today=ctx["today"], conn=ctx["conn"], registry=ctx["registry"], config=ctx["config"])
@@ -1362,6 +1362,7 @@ def _page_card(ticker: str, ctx: Mapping[str, Any]) -> dict[str, Any]:
             "revision_reason": view.get("revision_reason")}
     try:
         blocks = card_blocks(view)
+        summary = card_summary(view)
     except Exception as exc:  # noqa: BLE001 — 卡算得出、排不出來：那一版的片段讀不到
         return {"status": "unreadable", "absence_kind": "invalidated", **head,
                 "reason": f"卡的片段排不出來（{type(exc).__name__}: {str(exc)[:160]}）"}
@@ -1382,6 +1383,9 @@ def _page_card(ticker: str, ctx: Mapping[str, Any]) -> dict[str, Any]:
         "stale_state": stale.get("state"), "stale_detail": stale.get("detail"),
         "balance_sheet_period_end": stale.get("balance_sheet_period_end"), "newest_period_end": stale.get("newest_period_end"),
         "possibly_stale": stale.get("state") not in (None, "fresh") or bool(price_age.get("stale")),
+        # 個股頁頂端那一列（2026-12-09 讀①：已定價與三條線合成一列）：① 低谷、② 現價買到哪一年的共識、③ 每個做滿情境要的
+        # 和共識並排——字由 `alpha.three_lines_page.card_summary` 排好，前端照印（L16）
+        "summary": summary,
         "blocks": [{"section": key, "title": title, "html": blocks[key]} for key, title in CARD_BLOCK_PLACES],
     }
 
@@ -1431,7 +1435,8 @@ def _three_lines_vocabulary() -> dict[str, Any]:
             "card_block_places": [{"section": key, "title": title} for key, title in CARD_BLOCK_PLACES],
             "tracks": dict(core.TRACKS),
             "screen_cell_order": list(core.SCREEN_CELLS), "screen_labels": dict(core.SCREEN_LABELS),
-            "screen_short": dict(core.SCREEN_SHORT), "screen_home_cells": list(SCREEN_HOME_CELLS),
+            "screen_short": dict(core.SCREEN_SHORT), "screen_plain": dict(core.SCREEN_PLAIN),
+            "screen_home_cells": list(SCREEN_HOME_CELLS),
             "screen_this_is_not": list(core.THIS_IS_NOT)}
 
 
@@ -2976,6 +2981,7 @@ def write_vocabularies(store: ArtifactStore | None = None, *, no_page: Mapping[s
         PRICE_SERIES_NOTE, QUESTIONS,
         WEAK_INPUT_RULES,
     )
+    from alpha.wipeout import LANE_SHORT_NAMES as WIPEOUT_SHORT_NAMES
     from briefing.analyst_view.page_schema import schema_payload as page_schema_payload
 
     target = store or ArtifactStore()
@@ -2994,6 +3000,8 @@ def write_vocabularies(store: ArtifactStore | None = None, *, no_page: Mapping[s
         "plain_priced_in": PLAIN_PRICED_IN,
         # 「會不會死」四盞燈的白話（2026-10-08）：APP 印在四盞燈上面，不留第二份
         "plain_wipeout": PLAIN_WIPEOUT,
+        # 頂端那一排的燈名（兩三個字；2026-12-09 讀①：燈只在頂端出現一次）——鍵是 wipeout 面板的 line key
+        "wipeout_short_names": {f"wipeout_{lane}": name for lane, name in WIPEOUT_SHORT_NAMES.items()},
         # ⚠ 2026-10-08（個股頁 S5）：首屏五題退役——首屏的段與每塊讀法來源住 `page_schema.first_screen`（下面），只有一份
         "plain_readiness": {k: dict(v) for k, v in PLAIN_READINESS.items()},
         # ⚠ 2026-09-23（Phase 0 Step 0b.1b）：plain_stance／plain_driver_labels／plain_multiple_derivation

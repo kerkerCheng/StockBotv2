@@ -148,9 +148,13 @@ KEEP_UNTIL_9C6 = frozenset({
     # 只被上面那些呼叫的小工具
     "anchorBars", "barChart", "barTicks", "labelWidth", "scaleFor", "eventReactionLines", "fmtMultiple",
     "layerNoteLinks", "listOf", "storyRow", "tqLine",
+    # 2026-12-09 讀① 修訂（燈只在頂端那一排、「和系統對不上的」不上頁）：四盞燈的全句與數字的展開、三題數字面板、
+    # 灰燈的判法、程式數到的對不上，與只被它們呼叫的小工具
+    "questionNumbers", "wipeoutUnlitRule", "storyGapLines", "tqNumbers", "tqPoint", "tqValueText",
+    "detailList", "keyValueList",
 })
 
-#: 9C.3 第 2 點「不再畫的」：個股頁（`renderDetail` 往下）不准再走到它們。
+#: 9C.3 第 2 點「不再畫的」＋讀① 修訂拿掉的：個股頁（`renderDetail` 往下）不准再走到它們。
 NOT_ON_STOCK_PAGE = frozenset({
     "anchorFigures", "captureFigure",                        # demand
     "revenueBars", "betShareLines", "mixFigures", "mixDetail",  # revenue
@@ -158,6 +162,8 @@ NOT_ON_STOCK_PAGE = frozenset({
     "eventBlock", "eventReactionLines",                      # events
     "pricedInPlain", "marketMultiples", "rulerChart",        # priced
     "priceFigure",                                           # 一頁只有一個現價（頂端那一塊）
+    "questionNumbers", "wipeoutUnlitRule",                   # 讀①：四盞燈的全句與數字（燈只在頂端那一排）
+    "storyGapLines",                                         # 讀①：和系統對不上的
 })
 
 
@@ -221,10 +227,13 @@ def test_app_js_has_no_dead_function() -> None:
 
 
 def test_the_stock_page_no_longer_reaches_the_dropped_blocks() -> None:
-    """9C.3 第 2 點：需求錨、營收、示意圖、財報隔天反應、「已定價嗎」與舊股價圖不再畫——個股頁往下走不到它們。"""
+    """9C.3 第 2 點：需求錨、營收、示意圖、財報隔天反應、「已定價嗎」與舊股價圖不再畫——個股頁往下走不到它們。
+    讀① 修訂（2026-12-09）：四盞燈的全句與數字、和系統對不上的也不再畫；每一檔共用的短版（`shortPage`）與三條線一列
+    （`priceRow`）、燈的那一排（`lampLine`）走得到。"""
     bodies, _outside = _call_graph(APP_JS.read_text(encoding="utf-8"))
     on_page = _reachable(bodies, {"renderDetail"})
-    assert {"priceTopBlock", "statusLine", "stockPage", "shallowPage", "screenBlock", "cardPieces"} <= on_page
+    assert {"priceTopBlock", "statusLine", "lampLine", "stockPage", "shortPage", "priceRow", "screenBlock",
+            "cardPieces"} <= on_page
     assert not on_page & NOT_ON_STOCK_PAGE, sorted(on_page & NOT_ON_STOCK_PAGE)
 
 

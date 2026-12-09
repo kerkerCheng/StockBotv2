@@ -27,7 +27,7 @@ def test_the_ruler_sits_with_priced_in_and_the_revenue_bars_with_in_numbers() ->
     # 2026-12-09（Phase 9C Step 9C.3）：參考尺與營收柱都不再畫——「已定價嗎」改由三條線卡與快篩回答（plan 9C.3 第 2 點）；
     # 函式到 9C.6 才拆（`KEEP_UNTIL_9C6`），個股頁走不到它們由 `test_webapp_static_js` 的走查守
     assert {"rulerChart", "revenueBars", "marketMultiples", "pricedInPlain"} <= KEEP_UNTIL_9C6 & NOT_ON_STOCK_PAGE
-    for name in ("systemPieces", "shallowPage", "stockPage"):
+    for name in ("systemPieces", "shortPage", "priceRow", "stockPage"):
         assert "rulerChart(" not in _body(name) and "revenueBars(" not in _body(name), name
 
 
@@ -147,7 +147,7 @@ def test_the_path_ladder_lives_in_b2_and_only_copies_the_materialized_lines() ->
     # 2026-11-28 舊版個股頁（B2）刪除：路徑只在沒做深的檔；2026-12-09（Phase 9C Step 9C.3）沒做深的頁也不再畫（逐格的灰框拿掉，
     # plan 9C.3 第 3 點；`pathSentences` 到 9C.6 才拆）
     assert "pathSentences" in KEEP_UNTIL_9C6 and "function pathFigure(" not in SOURCE
-    assert "pathSentences(" not in _body("systemPieces") and "pathSentences(" not in _body("shallowPage")
+    assert "pathSentences(" not in _body("systemPieces") and "pathSentences(" not in _body("shortPage")
     fig = _body("pathSentences")
     for copied in ("payload.path_layers", "h.latest.yoy", "p.focus", "nodeLabel(node, h.name)", "錢怎麼走到它"):
         assert copied in fig, f"路徑上各層少照抄了 {copied}"

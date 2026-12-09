@@ -63,6 +63,19 @@ SCREEN_SHORT: Mapping[str, str] = {
     "ev_to_next_revenue": "EV÷明年營收", "pe_next": "明年本益比", "asked_net_income": "要求淨利",
     "asked_net_margin": "要求淨利率", "asked_vs_consensus": "要求÷共識淨利",
 }
+#: 每一格是什麼意思（白話一句；2026-12-09 使用者讀①：「那些專業數字我可能沒全部了解 EV/共識營收能代表啥」）。
+#: 個股頁快篩每格底下印這一句；算式住每格的 `basis`（給查核，不上人讀的那一面）。不寫任何一檔的數字、不寫門檻。
+SCREEN_PLAIN: Mapping[str, str] = {
+    "price": "最後一個收盤價",
+    "drawdown_52w": "比一年內最高的收盤低多少",
+    "market_cap": "現在把整家公司的股票全買下來要多少錢",
+    "net_cash_share": "帳上現金扣掉借款，占市值幾成；負的＝借的比手上的現金多",
+    "ev_to_next_revenue": "連它的借款一起買下整家公司，要付明年營收的幾年份（分析師估的營收）",
+    "pe_next": "照分析師估的明年獲利，要幾年才賺回現在的股價",
+    "asked_net_income": "照一般公司的本益比換算，現價等於要它一年賺這麼多",
+    "asked_net_margin": "要賺到上一格那麼多，明年營收要有幾成變成淨利",
+    "asked_vs_consensus": "上面那個要求，是分析師估的明年淨利的幾倍；小於 1＝分析師估的已經夠",
+}
 #: 每一格的值是哪一種量——呈現端照它決定怎麼印，不用猜（L16：分類跟著資料走）。
 UNIT_MONEY, UNIT_RATIO, UNIT_FRACTION = "money", "ratio", "fraction"
 
@@ -1501,6 +1514,8 @@ def _paid_for(base: float, multiple: tuple[float, float], margin: tuple[float, f
         if by_consensus is not None:
             entry["consensus_margin"] = _span(by_consensus[0] / high, by_consensus[1] / low, unit=UNIT_RATIO, key="versus",
                                               as_of=when, basis="現價要求的營收（共識淨利率）÷ 這個參考營收")
+        if key == "consensus_revenue":  # 「明年」是哪個會計年度、到哪一天——頁上講「現價買到哪一年」照這個（2026-12-09 讀①）
+            entry.update(_consensus_detail(revenue))
         out["versus"].append(entry)
     return out
 

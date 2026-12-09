@@ -150,6 +150,41 @@ def test_paid_for_ladder_shows_the_asked_revenue_against_the_references() -> Non
         assert f'{span["low"]:.2f}–{span["high"]:.2f} 倍' in fragment
 
 
+def test_the_top_row_says_which_year_the_price_pays_for_and_what_the_ceiling_needs_beyond_consensus() -> None:
+    """2026-12-09 使用者讀①：「為何這邊說長約內容已定價 但三條線那邊說長約做滿能到2x?」「已定價跟三條線需不需要合成一張」——
+    個股頁頂端一列：② 現價要的營收是「明年（哪個會計年度、到哪一天）」共識的幾倍；③ 每個做滿情境要的營收與淨利率，各自和
+    明年共識、卡上逐年財報並排（只比大小、不算差幾成；更遠年度的共識卡上沒有就照說）。夾具 A 是 COHR 的形狀。"""
+    view = card("CASE.A")
+    summary = page.card_summary(view)
+    paid = next(item for item in view["lines"]["paid_for"]["versus"] if item["reference"] == "consensus_revenue")
+    assert paid["fiscal_period_end"] == "2028-06-30"
+    assert summary["paid"].startswith(f"現價要的營收＝明年（FY2028，到 2028-06）共識營收的 {page._ratio_span(paid['normal_margin']['value'])}")
+    assert "跨過 1" in summary["paid"]                       # 0.78–1.03：照印出來的兩位小數判
+    (ceiling,) = summary["ceilings"]
+    assert ceiling["name"] == "長約滿載" and ceiling["ratio"] == page._ratio_span(view["lines"]["ceiling"][0]["ratio"]["value"])
+    revenue, margin = ceiling["needs"]
+    assert revenue == "營收 200–220億，高於明年共識的 155.5億；更遠年度的共識卡上沒有"
+    assert margin.startswith("淨利率 22–25%，高於明年共識的 20%；卡上財報 FY2022–FY2026 最高 7.1%（FY2022）")
+    assert margin.endswith("沒有一年到過")
+    # 同一句也在卡的「怎麼算的、每個情境要什麼條件」裡（卡單獨看也看得到；頂端與卡同一份字）
+    assert f"和共識比｜{revenue}" in page.card_blocks(view)["q6"]
+    # 共識落在區間裡、財報有一年到過：照說，不說「沒有一年到過」
+    d = page.card_summary(card("CASE.D"))["ceilings"][0]["needs"][1]
+    assert "明年共識的 33.5% 在這個區間裡" in d
+    b = page.card_summary(card("CASE.B"))
+    assert "超過 1" in b["paid"] and not b["ceilings"][0]["needs"][1].endswith("沒有一年到過")   # 財報最高 50% > 26%
+    for text in (summary["floor"], summary["paid"], revenue, margin):
+        assert "目標價" not in text and "值多少" not in text
+
+
+def test_the_top_row_says_why_when_a_line_cannot_be_computed() -> None:
+    market = fx.case_market("CASE.A")
+    market["price"] = {"absence_kind": "upstream_unavailable", "reason": "快照沒有現價"}
+    summary = page.card_summary(card("CASE.A", market=market))
+    assert summary["floor"].startswith("算不出來：缺現價") and summary["paid"].startswith("現價要的營收算不出來：缺現價")
+    assert summary["ceilings"][0]["ratio"] is None and summary["ceilings"][0]["reason"].startswith("缺現價")
+
+
 def test_a_wrapped_name_is_not_cut_inside_a_number() -> None:
     """沒有好斷點時不從數字中間切開（2026-12-09 卡進 APP 手機寬自檢，3167.TW：「常態淨利率 9.9–14.」｜「1%」）——退到那串數字的開頭。"""
     from alpha.story_kit import text_width

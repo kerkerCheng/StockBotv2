@@ -47,6 +47,15 @@ LANE_LABELS: Mapping[str, str] = {
     "going_concern": "going concern",
 }
 
+#: 個股頁頂端那一排的燈名（兩三個字，2026-12-09 使用者讀①：「這麼多字在幹嘛 對我來說只需要一兩句話或是圖表紅燈吧」）。
+#: 燈只在頂端出現一次：每盞一個色點＋這個名字，不是綠的接一句 `short`。字只住這裡，經 `.meta.json` 給 APP（L16）。
+LANE_SHORT_NAMES: Mapping[str, str] = {
+    "cash_runway": "現金",
+    "debt": "還債",
+    "dilution": "增資",
+    "going_concern": "會計師",
+}
+
 #: IFRS／UK 要求董事與查核人員評估 going concern 的**最短期間**。外部錨，不是我們挑的數字。
 GOING_CONCERN_HORIZON_MONTHS: int = 12
 
@@ -177,8 +186,9 @@ def debt_flag(runway: Mapping[str, Any] | None) -> dict[str, Any]:
         if operating >= 0:
             return _flag("amber", f"{noun}比手上的現金多，但本業每年賺得出現金——靠自己還得出來{note}", rule=_DEBT_RULE,
                          inputs=inputs, short=f"{word}比現金多，本業賺得還")
+        # short 不再說「本業燒錢」：那是現金那盞的話，兩盞並排時重講一次（2026-12-09 讀① COHR「本業又在燒錢、本業燒錢」）
         return _flag("red", f"{noun}比手上的現金多、本業又在燒錢——{word}到期得靠再借錢或增資{note}", rule=_DEBT_RULE,
-                     inputs=inputs, short=f"{word}比現金多，本業又在燒錢")
+                     inputs=inputs, short=f"{word}比現金多，到期得靠再借或增資")
     if not isinstance(fcf, (int, float)):
         return _flag(None, f"{noun}比手上的現金多，但缺自由現金流——判不出還不還得出來{note}", rule=_DEBT_RULE,
                      inputs=inputs, absence_kind="upstream_unavailable")
@@ -187,7 +197,7 @@ def debt_flag(runway: Mapping[str, Any] | None) -> dict[str, Any]:
                      inputs=inputs, short=f"{word}比現金多，賺得還")
     return _flag("red", f"{noun}比手上的現金多、花的錢又比賺的多——{word}到期可能要再借錢或增資（沒有營業現金流的資料，"
                  f"分不出是本業燒錢還是擴產）{note}", rule=_DEBT_RULE, inputs=inputs,
-                 short=f"{word}比現金多，花得比賺得多")
+                 short=f"{word}比現金多，到期可能要再借或增資")
 
 
 _DILUTION_RULE = (

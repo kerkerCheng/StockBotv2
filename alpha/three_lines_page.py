@@ -350,6 +350,103 @@ def ladder_figure(view: Mapping[str, Any]) -> str:
     return _figure(bottom + 2, f"營收（{basis['currency']}）：" + "；".join(said), body, caption)
 
 
+# ---------------------------------------------------------------- 個股頁頂端那一列（Phase 9C 讀① 修訂）
+
+def _consensus_revenue(view: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    return next((item for item in view["lines"]["paid_for"].get("versus") or () if item.get("reference") == "consensus_revenue"),
+                None)
+
+
+def _year_word(item: Mapping[str, Any] | None) -> str:
+    """「明年（FY2028，到 2028-06）」——明年是相對標籤，會計年度與截止月跟著共識那一列走。"""
+    if not item:
+        return "明年"
+    label, end = item.get("fiscal_label"), str(item.get("fiscal_period_end") or "")[:7]
+    inner = "，".join(bit for bit in (label, f"到 {end}" if end else None) if bit)
+    return f"明年（{inner}）" if inner else "明年"
+
+
+def _versus(span: Mapping[str, float], value: float, reference: str) -> str:
+    """區間對一個數（`reference` 是那個數印出來的樣子）：「高於明年共識的 155.5億」——只比大小，不算差幾成
+    （這一面不做三條線的算術）。"""
+    if span["low"] > value:
+        return f"高於明年共識的 {reference}"
+    if span["high"] < value:
+        return f"低於明年共識的 {reference}"
+    return f"明年共識的 {reference} 在這個區間裡"
+
+
+def ceiling_needs(view: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """③ 每個做滿情境要的營收與淨利率，各自和共識、卡上的逐年財報並排（2026-12-09 使用者讀①：「這邊說長約內容已定價，
+    但三條線那邊說長約做滿能到 2x？」——COHR 的 2 倍除了長約，還要淨利率 22–25%，比共識高、財報五年沒到過，卡上看不出來）。
+
+    回 `[{name, ratio, needs: [一句, …]}]`。只比大小、不判定、不算差幾成；共識只有「明年」那一年，更遠的年度卡上沒有就照說。"""
+    lines = view["lines"]
+    consensus = _consensus_revenue(view)
+    rate = (lines["paid_for"]["asked_revenue_consensus_margin"].get("detail") or {}).get("consensus_net_margin")
+    series = [row for row in view["flags"]["peak_margin"].get("series") or () if row.get("net_margin") is not None]
+    revenues = [float(row["ratio"]["detail"]["revenue"]["high"]) for row in lines["ceiling"]
+                if (row["ratio"].get("detail") or {}).get("revenue")]
+    if consensus:
+        revenues.append(float(consensus["reference_value"]["high"]))
+    scale = _scale(revenues or [0.0])
+    out: list[dict[str, Any]] = []
+    for row in lines["ceiling"]:
+        detail = row["ratio"].get("detail") or {}
+        needs: list[str] = []
+        revenue, margin = detail.get("revenue"), detail.get("net_margin")
+        if revenue:
+            bits = [f"營收 {_money_span(revenue['low'], revenue['high'], scale)}"]
+            if consensus:
+                ref = float(consensus["reference_value"]["high"])
+                bits += [_versus(revenue, ref, _money(ref, scale)), "更遠年度的共識卡上沒有"]
+            else:
+                bits.append("卡上沒有共識營收可以比")
+            needs.append("，".join(bits[:2]) + "".join(f"；{bit}" for bit in bits[2:]))
+        if margin:
+            bits = [f"淨利率 {_pct_span(margin)}",
+                    _versus(margin, rate, _pct(rate)) if rate is not None else "共識淨利率算不出來"]
+            if series:
+                best = max(series, key=lambda r: r["net_margin"])
+                years = (series[0]["fiscal_label"] if len(series) == 1
+                         else f"{series[0]['fiscal_label']}–{series[-1]['fiscal_label']}")
+                bits.append(f"卡上財報 {years} 最高 {_pct(best['net_margin'])}（{best['fiscal_label']}）"
+                            + ("，沒有一年到過" if margin["low"] > best["net_margin"] else ""))
+            needs.append("，".join(bits[:2]) + "".join(f"；{bit}" for bit in bits[2:]))
+        out.append({"name": str(row["name"]), "ratio": None if _gone(row["ratio"]) else _ratio_span(row["ratio"]["value"]),
+                    "reason": row["ratio"].get("reason") if _gone(row["ratio"]) else None, "needs": needs})
+    return out
+
+
+def card_summary(view: Mapping[str, Any]) -> dict[str, Any]:
+    """個股頁頂端那一列（2026-12-09 使用者讀①：已定價與三條線講的是同一件事，合成一列）：
+    ① 低谷約現價幾倍；② 現價要的營收是「明年（哪個會計年度、到哪一天）」共識的幾倍——即現價買到哪一年；③ 每個做滿情境的倍數與它要的
+    （`ceiling_needs`）。全部是卡上已經算好的數，只排版。算不出來的那一條照說為什麼，不留空。"""
+    lines = view["lines"]
+    floor = lines["floor"]
+    paid = lines["paid_for"]
+    consensus = _consensus_revenue(view)
+    if consensus:
+        ratio = consensus["normal_margin"]["value"]
+        # 照印出來的兩位小數比（印 0.83–1.00 卻說「跨過 1」會對不上）
+        if round(ratio["high"], 2) <= 1:
+            meaning = "不超過 1：明年共識做到，現價就站得住"
+        elif round(ratio["low"], 2) >= 1:
+            meaning = "超過 1：要比明年共識做得多，現價才站得住"
+        else:
+            meaning = "跨過 1：明年共識做到可能就夠、也可能不夠"
+        paid_text = f"現價要的營收＝{_year_word(consensus)}共識營收的 {_ratio_span(ratio)}——{meaning}"
+    elif _gone(paid["asked_revenue_normal_margin"]):
+        paid_text = f"現價要的營收算不出來：{paid['asked_revenue_normal_margin'].get('reason')}"
+    else:
+        paid_text = "卡上沒有明年的共識營收可以比"
+    return {
+        "floor": f"算不出來：{floor.get('reason')}" if _gone(floor) else f"低谷情境約現價的 {_ratio_span(floor['value'])}",
+        "paid": paid_text,
+        "ceilings": ceiling_needs(view),
+    }
+
+
 # ---------------------------------------------------------------- 各節
 
 def _head(view: Mapping[str, Any]) -> list[str]:
@@ -405,9 +502,11 @@ def _how_table(view: Mapping[str, Any]) -> list[str]:
     floor_detail = lines["floor"].get("detail") or {}
     scenarios.append(("① 安全墊", floor_detail, [f"情境：{floor_detail['scenario']}"] if floor_detail.get("scenario") else [],
                       "floor"))
+    needs = ceiling_needs(view)
     for i, row in enumerate(lines["ceiling"]):
         scenarios.append((f"③ {row['name']}", row["ratio"].get("detail") or {},
-                          [f"要成立：{row['requires']}", f"什麼時候看得出來：{row['by']}"], f"ceiling[{i}]"))
+                          [f"要成立：{row['requires']}", f"什麼時候看得出來：{row['by']}",
+                           *(f"和共識比｜{line}" for line in needs[i]["needs"])], f"ceiling[{i}]"))
     amounts = [float(detail["revenue"]["high"]) for _n, detail, _c, _p in scenarios if detail.get("revenue")]
     scale = _scale(amounts)
     out = ["<details>", "<summary>怎麼算的、每個情境要什麼條件</summary>", '<div class="tw">', "<table>",

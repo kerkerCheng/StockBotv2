@@ -356,16 +356,18 @@ def test_single_stock_page_is_the_header_and_the_story_page_only(client) -> None
                  "questionPart", "basisRow", "plainPanel"):
         assert f"function {gone}(" not in source, f"{gone} 應已拿掉"
     assert "'#/old/'" not in source and "old-page" not in source, "舊版個股頁的連結應已拿掉"
-    # 2026-12-09（Phase 9C Step 9C.3）：做深頁拆進各節的只留七樣（`systemPieces`）；沒做深的頁極簡（`shallowPage`）；
-    # 頂端一塊走勢圖與現價（`priceTopBlock`，一頁只有這一個現價）＋一行狀態（`statusLine`）
+    # 2026-12-09（Phase 9C Step 9C.3）：頂端一塊走勢圖與現價（`priceTopBlock`，一頁只有這一個現價）＋一行狀態（`statusLine`）。
+    # 同日讀① 修訂：每一檔同一個骨架——短版（`shortPage`：短故事、三條線一列、快篩、在等什麼）在上，長版故事裡只拆進
+    # 同一個賭注還有誰、讀圖一行、卡四塊（`systemPieces`）；燈只在頂端那一排、和系統對不上的不上頁
     system = source.split("function systemPieces(", 1)[1].split("\n}\n", 1)[0]
-    shallow = source.split("function shallowPage(", 1)[1].split("\n}\n", 1)[0]
-    for owner in ("sharedBetLines(row)", "rideReadingLine(payload, view)", "confirmBrief(row)", "disproofBrief(view)",
-                  "questionNumbers(view, 'will_it_die'", "storyGapLines(sp)", "cardPieces(payload)"):
-        assert owner in system, f"做深頁少了 {owner}"
-    for owner in ("betLines(row)", "screenBlock(payload)", "questionNumbers(view, 'will_it_die'", "confirmBrief(row)",
+    shallow = source.split("function shortPage(", 1)[1].split("\n}\n", 1)[0]
+    for owner in ("sharedBetLines(row)", "rideReadingLine(payload, view)", "cardPieces(payload)"):
+        assert owner in system, f"長版故事少了 {owner}"
+    for owner in ("betLines(row)", "priceRow(payload", "screenBlock(payload)", "confirmBrief(row)",
                   "disproofBrief(view)", "downsideDetail(view)"):
-        assert owner in shallow, f"沒做深的頁少了 {owner}"
+        assert owner in shallow, f"短版少了 {owner}"
+    for gone in ("questionNumbers(", "storyGapLines(", "lampsBlock("):
+        assert gone not in system and gone not in shallow, gone
     for gone in ("priceFigure(", "timelineDetail(", "chainDetail(", "'priced_in'", "'in_numbers'"):
         assert gone not in system and gone not in shallow, gone
     # 存著的舊連結轉到新版，不印「讀不到」

@@ -59,13 +59,29 @@ def test_net_borrowings_still_go_by_the_business() -> None:
     """扣掉租賃仍是借款比現金多 → 照本業判（MXL 型：借款 1.64 億 > 現金 0.81 億、營業現金流為負 → 紅）。"""
     red = debt_flag(_runway(cash=81.0, debt=186.0, ocf=-5.0, lease=21.9))
     assert red["colour"] == "red" and "借的錢" in red["reason"] and "借款到期" in red["reason"]
-    assert red["short"] == "借款比現金多，本業又在燒錢" and "分不出" not in red["reason"]
+    # 頂端那一排的短句不重講「本業燒錢」（現金那盞的話；2026-12-09 讀①）——全句照舊講
+    assert red["short"] == "借款比現金多，到期得靠再借或增資" and "分不出" not in red["reason"]
+    assert "本業又在燒錢" in red["reason"]
     amber = debt_flag(_runway(cash=81.0, debt=186.0, ocf=5.0, lease=21.9))
     assert amber["colour"] == "amber" and amber["short"] == "借款比現金多，本業賺得還"
     no_ocf = debt_flag(_runway(cash=81.0, debt=186.0, fcf=3.0, lease=21.9))
     assert no_ocf["colour"] == "amber" and no_ocf["short"] == "借款比現金多，賺得還"
     burn = debt_flag(_runway(cash=81.0, debt=186.0, fcf=-3.0, lease=21.9))
     assert burn["colour"] == "red" and "分不出是本業燒錢還是擴產" in burn["reason"]
+    assert burn["short"] == "借款比現金多，到期可能要再借或增資"
+
+
+def test_no_lamp_short_repeats_another_lamps_words() -> None:
+    """頂端那一排把不是綠的燈的短句接成一句：還債那盞不得重講現金那盞的「燒錢／花得比賺得多」（2026-12-09 讀① COHR）。"""
+    from alpha.wipeout import LANE_SHORT_NAMES, WIPEOUT_LANES, cash_runway_flag
+
+    assert set(LANE_SHORT_NAMES) == set(WIPEOUT_LANES)
+    for ocf, fcf in ((-5.0, -6.0), (None, -6.0)):
+        cash = cash_runway_flag({**_runway(cash=81.0, debt=186.0, ocf=ocf, fcf=fcf, lease=21.9), "runway_months": 20.0})
+        debt = debt_flag(_runway(cash=81.0, debt=186.0, ocf=ocf, fcf=fcf, lease=21.9))
+        assert cash["colour"] in ("red", "amber") and debt["colour"] == "red"
+        for word in ("燒錢", "花得比賺得多"):
+            assert not (word in cash["short"] and word in debt["short"]), (word, cash["short"], debt["short"])
 
 
 def test_equal_cash_and_borrowings_is_green() -> None:

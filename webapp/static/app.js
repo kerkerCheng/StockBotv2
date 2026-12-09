@@ -1213,39 +1213,34 @@ function lampsBlock(view, withGreen) {
   return box;
 }
 
-/** 會不會死（B9）一行（2026-10-29 使用者：「會不會死我不知道灰字這麼多要幹嘛 燈號跟訊息也不直覺」）：最差那盞的顏色寫成
- *  一個詞，後面接不是綠的那幾盞的短句（`short`，`alpha.wipeout` 給的——前端不判色、不組理由），全綠就接四盞的短句；
- *  沒量到的列名字（灰＝沒查到，不是沒事——有灰燈時綠不說「不會死」，只說查到的沒事）。
- *  點了打開「數字與出處」：四盞燈的全句與算出它的數字都在那裡。 */
-const LAMP_WORDS = { red: '危險', amber: '要留意', green: '不會死', green_partial: '查到的都沒事' };
-
+/** 會不會死（B9）：頂端一排（2026-12-09 使用者讀①：「一堆財務紅燈 這邊這麼多字在幹嘛？ 對我來說只需要一兩句話或是圖表紅燈吧」
+ *  「是不是一樣東西 為何我又看到一次？」）——**燈只在這裡出現一次**：四盞照面板的固定順序，各一個色點＋兩三個字
+ *  （`.meta.json` 的 `wipeout_short_names`，字只住 `alpha.wipeout.LANE_SHORT_NAMES`）；不是綠的接成一句（每盞的 `short`，
+ *  `alpha.wipeout` 給的——前端不判色、不組理由），紅的在前；灰＝沒查到、不是沒事，名字列在句尾。全句、數字與判法不上頁
+ *  （給查核的留在 artifact 與 `python -m alpha lights`）。 */
 function lampLine(view) {
   const panel = view.wipeout;
   if (!panel) return null;
-  const names = lampNames();
-  const lit = { red: [], amber: [], green: [] };
+  const names = (VOCAB && VOCAB.wipeout_short_names) || {};
+  const fallback = lampNames();
+  const strip = el('div', 'lamp-strip');
+  const title = blockTitle('B9');      // 塊名照 page_schema（L16）；讀不到合約不印塊名
+  if (title) strip.appendChild(el('span', 'lamp-strip-title', title));
+  const said = { red: [], amber: [] };
   const grey = [];
   (panel.lines || []).filter((line) => line.role === 'wipeout').forEach((line) => {
     const value = (line.datum || {}).value || {};
-    const name = names[line.key] || plainLine(line.key, line.display_label).replace(/^歸零旗標：/, '');
-    if (lit[value.colour]) lit[value.colour].push(value.short || name);
-    else grey.push(name);
+    const name = names[line.key] || fallback[line.key] || plainLine(line.key, line.display_label).replace(/^歸零旗標：/, '');
+    const colour = WIPEOUT_COLOURS[value.colour];
+    strip.appendChild(el('span', 'lamp-dot', `${colour ? colour.mark : '⬜'}${name}`));
+    if (said[value.colour] && value.short) said[value.colour].push(value.short);
+    if (!colour) grey.push(name);
   });
-  const worst = ['red', 'amber', 'green'].find((c) => lit[c].length);
-  let text = '⬜ 沒查到：' + grey.join('、');
-  if (worst) {
-    const said = worst === 'green' ? lit.green : lit.red.concat(lit.amber);
-    const word = worst === 'green' && grey.length ? LAMP_WORDS.green_partial : LAMP_WORDS[worst];
-    text = `${WIPEOUT_COLOURS[worst].mark} ${word}：${said.join('、')}`
-      + (worst !== 'green' && lit.green.length ? '；其他沒事' : '')
-      + (grey.length ? `（沒查到：${grey.join('、')}）` : '');
-  }
-  const box = el('div', 'candidate-words');
-  const button = el('button', 'word word-link lamp-line', text + ' ↓');
-  button.type = 'button';
-  button.title = '打開四盞燈的全句與數字';
-  button.addEventListener('click', () => jumpToNumbers('will_it_die'));
-  box.appendChild(button);
+  const bits = said.red.concat(said.amber);
+  if (grey.length) bits.push(`沒查到：${grey.join('、')}（不是沒事）`);
+  const box = el('div', 'lamp-line');
+  box.appendChild(strip);
+  if (bits.length) box.appendChild(el('div', 'row-reason lamp-say', bits.join('；')));
   return box;
 }
 
@@ -1621,8 +1616,8 @@ function priceTopHead(top, notes) {
   return head;
 }
 
-/** 頂端緊接的一行狀態（9C.3）：敘事的狀態燈＋候選狀態（理由、在等的那一筆）＋會不會死一行（點了打開四盞燈的全句與數字）。
- *  原本放在故事頁「回頭看」那一節的 verdict 搬到這裡；沒有候選面板的舊 artifact 只印會不會死。 */
+/** 頂端緊接的一塊狀態（9C.3）：敘事的狀態燈＋候選狀態（理由、在等的那一筆）＋會不會死那一排（四個色點，不是綠的接一句；
+ *  2026-12-09 讀① 起燈只在這裡出現一次）。原本放在故事頁「回頭看」那一節的 verdict 搬到這裡；沒有候選面板的舊 artifact 只印燈。 */
 function statusLine(view) {
   const box = el('div', 'status-line');
   const light = view.brief && lineMap(view.brief).brief_status_light;
@@ -1651,37 +1646,45 @@ function stockPage(payload, view) {
   const box = el('div', 'stock-page');
   const sp = payload.story_page;
   const article = sp && sp.html ? storyFragment(sp.html) : null;
+  // 每一檔同一個骨架（2026-12-09 使用者讀①：「點進去每一檔都長得太不一樣了…要不要全部都先換成短版？」）：頂端（走勢圖＋狀態＋燈，
+  // `renderDetail`）→ 短版（`shortPage`）→ 下面才是長版故事（做深的檔）或淺寫（沒做深、有淺寫的檔）。
+  const pieces = article ? systemPieces(payload, view) : {};
+  const firstCard = Object.keys(pieces).filter((key) => key.indexOf('card:') === 0).map((key) => pieces[key][0]).find(Boolean);
+  shortPage(payload, view, firstCard || null).forEach((node) => box.appendChild(node));
+  const long = el('section', 'long-story');
+  long.appendChild(el('h2', 'long-story-title', article ? '長版故事' : '長版故事：還沒做深'));
   if (article) {
-    box.appendChild(storyPageHead(sp));
-    const pieces = systemPieces(payload, view, sp);
-    box.appendChild(cardHeadLine(payload, pieces));
+    long.appendChild(storyPageHead(sp));
     placeInStory(article, pieces);
+    // 「和系統對不上的」那一節不上頁（2026-12-09 讀①：「這一段想表達什麼」）——那是研究要補的洞，留在故事頁的帳與待做清單
+    const gap = article.querySelector('#sp-system-gap');
+    if (gap) gap.remove();
     article.querySelectorAll('[data-wait]').forEach((node) => {
       // 表格的一列：徽章放進最後一格（直接掛在 tr 底下，瀏覽器會把它擠到表格外）
       const host = node.localName === 'tr' ? (node.lastElementChild || node) : node;
       host.appendChild(waitBadge(sp, node.getAttribute('data-wait')));
     });
-    box.appendChild(article);
+    long.appendChild(article);
   } else {
     const hero = heroBlock(view);
     if (sp && sp.absence) {
-      box.appendChild(el('div', 'warn', `故事頁讀不到：${sp.absence.reason || absenceLabel(sp.absence.kind) || '沒說為什麼'}`));
+      long.appendChild(el('div', 'warn', `故事頁讀不到：${sp.absence.reason || absenceLabel(sp.absence.kind) || '沒說為什麼'}`));
     } else if (sp && sp.html) {
-      box.appendChild(el('div', 'warn', '故事頁的白名單讀不到（.meta.json 是舊的：重跑 python -m webapp materialize）——不印片段'));
-    } else {
+      long.appendChild(el('div', 'warn', '故事頁的白名單讀不到（.meta.json 是舊的：重跑 python -m webapp materialize）——不印片段'));
+    } else if (!hero) {
       // 有故事頁只是印不出來時不說「還沒做深」（做了、只是這一輪讀不到——上面那一行講原因）
-      box.appendChild(el('p', 'note not-deep', hero ? '這一檔還沒做深：下面是淺寫的頁首與短故事。' : '這一檔還沒做深：下面是短故事。'));
+      long.appendChild(el('p', 'note not-deep', '上面的短版就是這一檔目前寫到的全部。'));
     }
-    if (hero) box.appendChild(hero);
-    shallowPage(payload, view).forEach((node) => box.appendChild(node));
+    if (hero) long.appendChild(hero);
   }
+  box.appendChild(long);
   return box;
 }
 
-/* ---------- 沒做深的頁（Phase 9C Step 9C.3）：頂端（走勢圖＋狀態，`renderDetail`）→ 淺寫頁首 → 短故事三句 → 快篩 →
-   四盞燈的全句與數字 → 在等什麼。原本逐格的灰框與十個收合區塊不再畫（函式 9C.6 才拆）。 ---------- */
+/* ---------- 短版（2026-12-09 使用者讀① 修訂：每一檔同一個骨架）：短故事三句 → 三條線一列（有卡才有）→ 快篩 → 在等什麼。
+   燈只在頂端那一排（`lampLine`），全句與數字不上頁；確認條件與反證只在這裡（長版故事裡的等待只掛徽章）。 ---------- */
 
-function shallowPage(payload, view) {
+function shortPage(payload, view, firstCard) {
   const row = candidateStateRow(view);
   const out = [];
   const story = el('div', 'shallow-block');
@@ -1694,17 +1697,61 @@ function shallowPage(payload, view) {
     story.appendChild(seatsSentence(payload, view));
   }
   out.push(story);
+  out.push(priceRow(payload, firstCard));
   out.push(screenBlock(payload));
-  const dies = blockTitle('B9');       // 塊名照 page_schema（L16）；讀不到合約不印塊名
-  const lamps = questionNumbers(view, 'will_it_die', (dies ? dies + '：' : '') + '四盞燈的全句與數字',
-    [lampsBlock(view, true), wipeoutUnlitRule(view)]);
-  if (lamps) out.push(lamps);
   const waits = el('div', 'shallow-block');
   waits.appendChild(el('div', 'group-title', '在等什麼'));
   [...confirmBrief(row), ...disproofBrief(view), downsideDetail(view)].filter(Boolean).forEach((n) => waits.appendChild(n));
   if (waits.children.length === 1) waits.appendChild(el('p', 'note', '名下沒有確認條件與反證'));
   out.push(waits);
   return out;
+}
+
+/** 三條線一列（2026-12-09 使用者讀①：「已定價跟三條線需不需要合成一張…都是在論目前價格跟未來價格？」——合成這一列）：
+ *  卡算好的摘要（`card.summary`，字由 `alpha.three_lines_page.card_summary` 排好）照印：① 低谷約現價幾倍、② 現價要的營收是
+ *  哪一年的共識的幾倍（＝現價買到哪一年）、③ 每個做滿情境的倍數與它要的營收、淨利率和共識並排。不組字、不算數。
+ *  怎麼算的：做深頁跳到長版故事裡卡的第一塊（`firstCard`）；沒做深的頁把卡的幾塊照順序收在一個展開。
+ *  卡不是「有」：照四種狀態印一句（理由自己講到「三條線卡」就只印理由）。 */
+function priceRow(payload, firstCard) {
+  const card = (payload.three_lines || {}).card;
+  const words = ((VOCAB && VOCAB.three_lines) || {}).card_status || {};
+  if (!card) return el('div', 'note', '三條線卡：這一份判讀還沒有（舊的物化結果——重跑 python -m webapp materialize）');
+  if (card.status !== 'ok' || !card.summary) {
+    const reason = card.status === 'ok' ? '這一份判讀的卡沒有頂端摘要（舊的物化結果——重跑 python -m webapp materialize）'
+      : (card.reason || '');
+    const text = reason.indexOf('三條線卡') >= 0 ? reason
+      : `三條線卡：${words[card.status] || card.status}${reason ? `——${reason}` : ''}`;
+    return el('div', card.status === 'no_card' ? 'note' : 'warn', text);
+  }
+  const s = card.summary;
+  const box = el('div', 'shallow-block tl-summary');
+  box.appendChild(el('div', 'group-title', '現價買了什麼、還沒買的要什麼（三條線）'));
+  box.appendChild(el('div', 'tl-sum-row', `① ${s.floor || '—'}`));
+  box.appendChild(el('div', 'tl-sum-row', `② ${s.paid || '—'}`));
+  (s.ceilings || []).forEach((c) => {
+    box.appendChild(el('div', 'tl-sum-row', `③ ${c.name}：${c.ratio ? `約現價的 ${c.ratio}` : `算不出來——${c.reason || '沒說為什麼'}`}`));
+    (c.needs || []).forEach((text) => box.appendChild(el('div', 'row-reason tl-sum-need', text)));
+  });
+  if (card.possibly_stale) box.appendChild(el('div', 'warn', '這張卡可能過期（財報期或現價舊了）：缺口寫在卡的第一塊'));
+  if (firstCard) {
+    const link = el('button', 'word word-link card-jump', '怎麼算的、每個情境要什麼條件 ↓');
+    link.type = 'button';
+    link.addEventListener('click', () => firstCard.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    const words2 = el('div', 'candidate-words');
+    words2.appendChild(link);
+    box.appendChild(words2);
+  } else {
+    const blocks = cardPieces(payload);
+    const nodes = Object.keys(blocks).map((key) => blocks[key][0]).filter(Boolean);
+    if (nodes.length) {
+      box.appendChild(drill('怎麼算的、陷阱與供給時鐘', () => {
+        const body = el('div', 'block-detail');
+        nodes.forEach((n) => body.appendChild(n));
+        return body;
+      }));
+    }
+  }
+  return box;
 }
 
 /** 沒寫敘事時的那一句：非邊緣（或邊緣但買不到）是規定不寫敘事、不是還沒寫，字取首頁分組字彙那一份；其他情況回 null。 */
@@ -1736,15 +1783,21 @@ function screenBlock(payload) {
   const cells = screen.cells || {};
   const order = (vocab.screen_cell_order || Object.keys(cells)).filter((key) => key !== 'price');
   const labels = vocab.screen_labels || {};
+  const plain = vocab.screen_plain || {};
   order.forEach((key) => {
     const cell = cells[key];
     if (!cell) return;
     const item = el('div', 'tl-screen-row');
     item.appendChild(el('span', 'tl-screen-label', labels[key] || cell.label || key));
     item.appendChild(el('span', 'tl-screen-value', screenCellText(cell)));
-    const basis = [cell.absence_kind ? (cell.reason || '') : (cell.basis || ''), cell.as_of ? `（${cell.as_of}）` : '']
-      .join('').trim();
-    if (basis) item.appendChild(el('div', 'row-reason', basis));
+    // 每格底下一句它是什麼意思（2026-12-09 讀①：「EV/共識營收能代表啥」；字只住 `alpha.three_lines.SCREEN_PLAIN`）；
+    // 缺席印為什麼。算式（`basis`）給查核、不上人讀的那一面——滑鼠停留看得到
+    const said = cell.absence_kind ? (cell.reason || '') : (plain[key] || cell.basis || '');
+    if (said) {
+      const line = el('div', 'row-reason', said);
+      if (!cell.absence_kind && cell.basis) line.title = `怎麼算：${cell.basis}${cell.as_of ? `（${cell.as_of}）` : ''}`;
+      item.appendChild(line);
+    }
     box.appendChild(item);
   });
   const ctx = screen.consensus_context || {};
@@ -1766,28 +1819,6 @@ function screenCellText(cell) {
   const value = cell.value;
   const text = value && typeof value === 'object' ? `${one(value.low)}–${one(value.high)}` : one(value);
   return cell.unit === 'money' && cell.currency ? `${text} ${cell.currency}` : text;
-}
-
-/** 做深頁頁首那一行（9C.3）：三條線卡拆在哪幾節、點了跳到第一塊——不放數字。卡不是「有」就照四種狀態的那一句印（不留空）。 */
-function cardHeadLine(payload, pieces) {
-  const card = (payload.three_lines || {}).card;
-  const words = ((VOCAB && VOCAB.three_lines) || {}).card_status || {};
-  if (!card) return el('div', 'note', '三條線卡：這一份判讀還沒有（舊的物化結果——重跑 python -m webapp materialize）');
-  const first = Object.keys(pieces).filter((key) => key.indexOf('card:') === 0).map((key) => pieces[key][0]).find(Boolean);
-  if (card.status !== 'ok' || !first) {
-    // 理由自己講到「三條線卡」就只印理由（「還沒有三條線卡——這一檔還沒有三條線卡」講了兩次）
-    const reason = card.reason || '';
-    const text = reason.indexOf('三條線卡') >= 0 ? reason
-      : `三條線卡：${words[card.status] || card.status}${reason ? `——${reason}` : ''}`;
-    return el('div', card.status === 'no_card' ? 'note' : 'warn', text);
-  }
-  const sections = (card.blocks || []).map((b) => String(b.section || '').replace(/^q/, '')).filter(Boolean);
-  const link = el('button', 'word word-link card-jump', `三條線賠率卡：拆在第 ${sections.join('、')} 題 ↓`);
-  link.type = 'button';
-  link.addEventListener('click', () => first.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-  const box = el('div', 'candidate-words');
-  box.appendChild(link);       // 「可能過期」卡自己在第一塊的缺口裡印（`alpha.three_lines_page`），這裡不重印
-  return box;
 }
 
 /** 淺寫頁首（2026-11-27 使用者「走2」：沒做深的檔「我看不懂」、不知道要不要做深）：標題一句＋三四段，句尾〔來源〕畫成
@@ -1992,40 +2023,29 @@ function waitBadge(sp, key) {
 }
 
 /** 系統的每一項放在報告的哪裡——只有這一張表（2026-11-28 使用者：「系統裡的它就是報告內容啊」）。
- *  每列＝[項目, 故事頁的哪一節（片段的 id）, 沒做深的檔的短故事哪幾格（照順序找第一個有寫的）]；null＝那一種頁不印這一項
- *  （`systemPieces` 給空的）。故事頁：示意圖在第 1 題（它在哪一格）、營收的數字在第 2 題（量與錢各在哪一種）、和持有的檔押同一個
- *  需求在第 3 題（它在賭哪一種）、需求錨與吃到多少在第 6 題（市場多大）、押的那一層讀成什麼在第 7 題（缺不缺）、已定價嗎與事件
- *  在第 9 題（股價走過的路）、確認條件在第 11 題（再一次要發生什麼）、反證與會不會死在第 12 題（什麼會讓夢醒）、候選狀態在
- *  「回頭看，這是哪一種賭」、程式數到的對不上在 `#system-gap`。表的順序＝同一節裡的先後，也是對不到任何一格時（還沒寫敘事）的先後。 */
+ *  每列＝[項目, 長版故事的哪一節（片段的 id）]。2026-12-09 讀① 修訂後只剩：和持有的檔押同一個需求在第 3 題（它在賭哪一種）、
+ *  三條線卡四塊接夢多大（第 6 題）、對手（第 7 題）、買方（第 8 題）、夢醒（第 12 題），押的那一層讀成什麼在第 7 題、卡那一塊前面。
+ *  候選狀態、燈、確認條件與反證在每一檔共用的短版（頂端那一排與 `shortPage`），不在故事裡重印。
+ *  表的順序＝同一節裡的先後；那一節不存在（舊片段）就照 `placeInStory` 的規則放進「回頭看」那一節或片段最後——不丟。 */
 const SYSTEM_PLACES = [
   ['shared', 'q3'],
   ['card:q6', 'q6'],
   ['reading', 'q7'],
   ['card:q7', 'q7'],
   ['card:q8', 'q8'],
-  ['confirm', 'q11'],
-  ['disproof', 'q12'],
-  ['dies', 'q12'],
   ['card:q12', 'q12'],
-  ['gaps', 'system-gap'],
 ];
 
-/** 系統的每一項（只給做深頁——沒做深的頁走 `shallowPage`）：項目 → 節點清單。全部沿用現有元件、不新算任何數。
- *  Phase 9C Step 9C.3（2026-12-09 使用者「都照你推薦」）只留這幾項：同一個賭注還有誰（第 3 題）、三條線卡四塊（第 6、7、8、12 題，
- *  鍵＝`card:<節>`，照物化給的 `blocks[].section`）、押的那一層讀成什麼（第 7 題，一行、排在卡那一塊前面）、確認條件（第 11 題）、
- *  反證與四盞燈的全句（第 12 題）、和系統對不上的（`#system-gap`）。候選狀態與會不會死一行搬到頂端（`statusLine`）。
- *  不再畫的：需求錨與吃到多少、營收條與分部、示意圖、財報隔天反應、已定價嗎的參考尺——函式與資料 9C.6 才拆。 */
-function systemPieces(payload, view, sp) {
+/** 系統的每一項（只給長版故事——每一檔共用的短版走 `shortPage`）：項目 → 節點清單。全部沿用現有元件、不新算任何數。
+ *  Phase 9C Step 9C.3 只留：同一個賭注還有誰（第 3 題）、三條線卡四塊（第 6、7、8、12 題，鍵＝`card:<節>`，照物化給的
+ *  `blocks[].section`）、押的那一層讀成什麼（第 7 題，一行、排在卡那一塊前面）。
+ *  2026-12-09 讀① 修訂再拿掉三項：確認條件與反證（搬到短版「在等什麼」）、四盞燈的全句與數字（燈只在頂端那一排）、
+ *  和系統對不上的（研究要補的洞，不上頁）——同一件事全頁一次。 */
+function systemPieces(payload, view) {
   const row = candidateStateRow(view);
-  const dies = blockTitle('B9');       // 塊名照 page_schema（L16）；讀不到合約不印塊名
   const pieces = {
     shared: sharedBetLines(row),
     reading: [rideReadingLine(payload, view)],
-    confirm: confirmBrief(row),
-    disproof: disproofBrief(view),
-    dies: [questionNumbers(view, 'will_it_die', (dies ? dies + '：' : '') + '四盞燈的全句與數字',
-      [lampsBlock(view, true), wipeoutUnlitRule(view)])],
-    gaps: [storyGapLines(sp)],
     ...cardPieces(payload),
   };
   Object.keys(pieces).forEach((key) => { pieces[key] = pieces[key].filter(Boolean); });
