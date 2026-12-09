@@ -459,10 +459,11 @@ def test_the_front_end_prints_the_sentences_as_given_and_builds_none() -> None:
     source = (Path(__file__).resolve().parent.parent / "webapp" / "static" / "app.js").read_text(encoding="utf-8")
     code = re.sub(r"(?m)//.*$", "", re.sub(r"/\*.*?\*/", "", source, flags=re.S))
     assert "function betLines(" in code and "function betList(" in code and "function calendarRow(" in code
-    # 2026-11-28 舊版個股頁（十三塊的 `questionPart`）刪除：賭注句印在沒做深的檔短故事「我們賭什麼」那一格的灰框
-    # （`systemPieces` 的 bet、`SYSTEM_PLACES`）；做過故事頁的檔不印（故事的第 11、12 題就是長版）
+    # 2026-12-09（Phase 9C Step 9C.3）：賭注句印在沒做深的頁的「短故事」三句（`shallowPage`）；
+    # 做過故事頁的檔不印（故事的第 11、12 題就是長版，`systemPieces` 沒有它）
+    shallow = source.split("function shallowPage(", 1)[1].split("\n}\n", 1)[0]
     pieces = source.split("function systemPieces(", 1)[1].split("\n}\n", 1)[0]
-    assert "bet: story ? [] : betLines(row)," in pieces and "['bet', null, ['our_bet']]" in source
+    assert "betLines(row)" in shallow and "betLines(" not in pieces
     for built in ("押：", "翻倍要：", "下一個對帳日：", "認錯看：", "還沒寫賭注句"):
         assert built not in code, built                                        # 這幾個字只住 alpha.bet_line（L16）
     assert ".sort(" not in code

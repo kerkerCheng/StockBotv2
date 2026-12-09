@@ -37,7 +37,7 @@
 
 - 這裡用供應商增減做的是 **staleness 偵測**（「我那份判讀還能不能用」），
   **不是瓶頸性證據**（「這個位置卡不卡」）。後者仍然只由 `structure_table()` 的逐邊事實回答。
-- 而且**多一家供應商本來就會改變 B 型賭注的結論**——供給側分布正是「量的賭注」的判準，
+- 而且**多一家供應商本來就會改變「量的賭注」的結論**——供給側分布正是它的判準，
   那一家是世界上新出現的、還是我們今天才讀到的，對「我該不該重看這份判讀」都一樣。
 - `documents` 不同：多一份文件支持**同一條邊**，結構一個位元都沒動。所以它被擋在 digest 之外。
 
@@ -67,7 +67,7 @@ READING_STATUSES: Mapping[str, str] = {
 
 #: 變化的種類。封閉字彙——**每一種都要說得出它為什麼會（或不會）翻轉 A/B**。
 CHANGE_KINDS: Mapping[str, tuple[str, str]] = {
-    "supply_added": ("high", "供給側多了一家——分布是 B（量的賭注）的核心判準"),
+    "supply_added": ("high", "供給側多了一家——分布是「量的賭注」的核心判準"),
     "supply_removed": ("high", "供給側少了一家——分布變了"),
     "supply_substitutability": ("high", "供給側某家的 substitutability 變了"),
     "demand_substitutability": ("high", "需求側 substitutability 變了——這是「繞不繞得過」"),

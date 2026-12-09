@@ -26,8 +26,10 @@ _PAD = 2            # 圖沒有外框，左右只留一點（長條的圓角不�
 _NAME = 13          # 一列的名字
 _VALUE = 14         # 一列的數字（粗體）
 _SMALL = 11         # 刻度字
-_LINE = 16          # 名字折成兩行時，第二行往下的距離（這一列跟著長這麼多）
+_LINE = 18          # 名字折成兩行時，第二行往下的距離（這一列跟著長這麼多）。原 16：2026-12-09 卡進 APP 手機寬自檢，
+#                     13px 中文的字框高約 17.1，兩行差 1.1px 就碰到（3167.TW 三處）——估算的字框量不到，只能多留白（同 story_kit 12-08）
 _PLOT = WIDTH - 2 * _PAD
+_NUMBER_CHARS = frozenset("0123456789.,%–-")   # 折行時不從中間切開的一串數字（區間的「–」也算）
 
 #: 可否取消的封閉字彙（`three_lines.CANCELLABILITY`）印成的字
 CANCELLABILITY_WORDS: Mapping[str, str] = {
@@ -156,6 +158,12 @@ def _wrap(text: str, width: float, size: int = _NAME) -> list[str]:
         if text[i - 1] in "、，,／/：: " or text[i] in "（(":
             cut = i
             break
+    else:  # 沒有好斷點時不從數字中間切開（2026-12-09 3167.TW：「常態淨利率 9.9–14.」｜「1%」）——退到那串數字的開頭
+        start = cut
+        while start > 1 and text[start - 1] in _NUMBER_CHARS and text[start] in _NUMBER_CHARS:
+            start -= 1
+        if start > 1:
+            cut = start
     first, rest = text[:cut].rstrip(), text[cut:].lstrip()
     return [first, _clip(rest, width, size)] if rest else [first]
 

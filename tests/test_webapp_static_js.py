@@ -137,23 +137,104 @@ def test_app_js_brackets_are_balanced() -> None:
     assert not stack, f"沒有關閉的括號：{[(c, ln) for c, ln in stack]}"
 
 
+#: 「這一步只是不畫，函式與資料先留著」（Phase 9C plan §0 第 6 條）：9C.3 個股頁改版後走不到、9C.6 才拆的函式。
+#: 逐項寫名字，不在 app.js 放假引用；清單自己也會被驗（還定義著、還走不到），9C.6 拆完就清空。
+KEEP_UNTIL_9C6 = frozenset({
+    # 9C.3 不再畫的元件：需求錨與吃到多少、營收條與分部、示意圖、財報隔天反應、「已定價嗎」的參考尺與倍數、舊的股價圖
+    "anchorFigures", "captureFigure", "revenueBars", "betShareLines", "mixFigures", "mixDetail", "pageDiagrams",
+    "eventBlock", "pricedInPlain", "marketMultiples", "rulerChart", "priceFigure",
+    # 沒做深的頁原本逐格的灰框與收合區塊（插槽、名詞、路徑、時間軸）與舊的短故事
+    "seatsDetail", "unitGlossary", "pathSentences", "chainDetail", "timelineDetail", "shortStory",
+    # 只被上面那些呼叫的小工具
+    "anchorBars", "barChart", "barTicks", "labelWidth", "scaleFor", "eventReactionLines", "fmtMultiple",
+    "layerNoteLinks", "listOf", "storyRow", "tqLine",
+})
+
+#: 9C.3 第 2 點「不再畫的」：個股頁（`renderDetail` 往下）不准再走到它們。
+NOT_ON_STOCK_PAGE = frozenset({
+    "anchorFigures", "captureFigure",                        # demand
+    "revenueBars", "betShareLines", "mixFigures", "mixDetail",  # revenue
+    "pageDiagrams",                                          # diagram
+    "eventBlock", "eventReactionLines",                      # events
+    "pricedInPlain", "marketMultiples", "rulerChart",        # priced
+    "priceFigure",                                           # 一頁只有一個現價（頂端那一塊）
+})
+
+
+def _call_graph(source: str) -> tuple[dict[str, str], str]:
+    """頂層函式各自的本體（去掉字串、樣板字面文字、正則與註解後）＋所有函式本體之外的頂層程式碼。
+
+    「呼叫」以名字出現為準（含當成回呼傳出去）——寬鬆的那一邊：只會漏報死函式、不會誤報。"""
+    clean = _strip_literals(source)
+    starts = [(m.start(), m.group(1)) for m in re.finditer(r"(?m)^(?:async )?function (\w+)\(", clean)]
+    bodies: dict[str, str] = {}
+    outside: list[str] = []
+    prev_end = 0
+    for start, name in starts:
+        outside.append(clean[prev_end:start])
+        depth, j = 0, clean.index("{", clean.index(")", start))
+        while j < len(clean):
+            depth += {"{": 1, "}": -1}.get(clean[j], 0)
+            if depth == 0:
+                break
+            j += 1
+        bodies[name] = clean[start:j + 1]
+        prev_end = j + 1
+    outside.append(clean[prev_end:])
+    return bodies, "".join(outside)
+
+
+def _reachable(bodies: dict[str, str], roots: set[str]) -> set[str]:
+    words = {name: re.compile(rf"\b{re.escape(name)}\b") for name in bodies}
+    seen, frontier = set(roots), list(roots)
+    while frontier:
+        body = bodies.get(frontier.pop(), "")
+        for name, word in words.items():
+            if name not in seen and word.search(body):
+                seen.add(name)
+                frontier.append(name)
+    return seen
+
+
+def _entrypoints(bodies: dict[str, str], outside: str) -> set[str]:
+    """`boot`／`route` 由 index.html 與 hashchange 呼叫；其餘是頂層程式碼（常數表、事件掛載）直接點名的。"""
+    return {"boot", "route"} | {name for name in bodies if re.search(rf"\b{re.escape(name)}\b", outside)}
+
+
 def test_app_js_has_no_dead_function() -> None:
-    """定義了卻沒人呼叫的函式＝內容安靜消失，而沒有任何東西會紅。
+    """從入口走不到的函式＝內容安靜消失，而沒有任何東西會紅。
 
     事發 2026-09-08：單檔頁改版後 `renderHeadline`／`renderReadiness` 成了孤兒，
     「算術 vs 判斷的分解」與「readiness 判準原文」整段從畫面上不見了。
+    2026-12-09（Phase 9C Step 9C.3）起看「走得到」而不是「名字出現兩次」：只被死函式呼叫的函式也是死的
+    （改版前 0 個、改版後 29 個，舊判法只抓得到其中 14 個）。本體從參數的右括號之後找——`barChart({ items, … })`
+    參數裡的大括號不是本體（第一版走查就是在這裡漏了 3 個）。
     """
-    source = APP_JS.read_text(encoding="utf-8")
-    defined = set(re.findall(r"^(?:async )?function (\w+)\(", source, flags=re.M))
-    assert len(defined) > 40, "抓不到函式定義，這條守衛等於沒作用"
-    entrypoints = {"boot", "route"}          # 由 index.html／hashchange 呼叫
-    orphans = sorted(
-        name for name in defined - entrypoints
-        if len(re.findall(rf"\b{re.escape(name)}\b", source)) < 2
+    bodies, outside = _call_graph(APP_JS.read_text(encoding="utf-8"))
+    assert len(bodies) > 40, "抓不到函式定義，這條守衛等於沒作用"
+    dead = set(bodies) - _reachable(bodies, _entrypoints(bodies, outside))
+    assert not dead - KEEP_UNTIL_9C6, (
+        f"這些函式從入口走不到：{sorted(dead - KEEP_UNTIL_9C6)}——若是刻意保留，請改成有人消費它"
     )
-    assert not orphans, (
-        f"這些函式定義了但沒人呼叫：{orphans}——若是刻意保留，請改成有人消費它"
-    )
+    stale = sorted(KEEP_UNTIL_9C6 - dead)
+    assert not stale, f"保留清單裡這些已經拆掉或又有人呼叫了，從 KEEP_UNTIL_9C6 拿掉：{stale}"
+
+
+def test_the_stock_page_no_longer_reaches_the_dropped_blocks() -> None:
+    """9C.3 第 2 點：需求錨、營收、示意圖、財報隔天反應、「已定價嗎」與舊股價圖不再畫——個股頁往下走不到它們。"""
+    bodies, _outside = _call_graph(APP_JS.read_text(encoding="utf-8"))
+    on_page = _reachable(bodies, {"renderDetail"})
+    assert {"priceTopBlock", "statusLine", "stockPage", "shallowPage", "screenBlock", "cardPieces"} <= on_page
+    assert not on_page & NOT_ON_STOCK_PAGE, sorted(on_page & NOT_ON_STOCK_PAGE)
+
+
+def test_the_reachability_guard_actually_catches_a_chain() -> None:
+    """守衛自己也要被驗：只被死函式呼叫的函式要被抓到，被頂層常數點名的不算死。"""
+    sample = ("function boot() { a(); }\nfunction a() { return 1; }\n"
+              "function deadTop({ x }) { deadInner(x); }\nfunction deadInner(y) { return y; }\n"
+              "const TABLE = [cb];\nfunction cb() { return 3; }\n")
+    bodies, outside = _call_graph(sample)
+    assert set(bodies) - _reachable(bodies, _entrypoints(bodies, outside)) == {"deadTop", "deadInner"}
 
 
 def test_no_top_level_function_is_declared_twice() -> None:

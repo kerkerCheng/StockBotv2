@@ -382,7 +382,7 @@ def test_bet_panel_is_three_pieces_of_text_and_no_price() -> None:
 
 def _reading(status):
     return {"node": "mat:inp_substrate", "unit": "layer", "unit_label": "層", "kind": "volume",
-            "kind_label": "B：量的賭注", "status": status, "status_label": status, "reason": None,
+            "kind_label": "量的賭注", "status": status, "status_label": status, "reason": None,
             "reading_id": READ, "read_on": "2026-09-25", "expires": "2026-12-24", "reading": "r", "needs_reread": False}
 
 
@@ -468,7 +468,7 @@ def test_argument_chain_reads_the_demand_side_and_carries_where_it_came_from() -
     view = _full_view(chain_readings=demand,
                       narrative_context={"node_names": {"co:coherent": "Coherent", "mat:inp_substrate": "InP 基板"}})
     chain = next(p for p in view.argument.paragraphs if p.key == "argument:chain")
-    assert chain.value.startswith("押的層「InP 基板」讀成「B：量的賭注」（現行）；需求端是「Coherent」。")
+    assert chain.value.startswith("押的層「InP 基板」讀成「量的賭注」（現行）；需求端是「Coherent」。")
     assert chain.dependencies["demand"]["readings"][0]["reading_id"] == READ
     assert chain.dependencies["demand"]["basis"] == "rides"
     unread = next(p for p in _full_view().argument.paragraphs if p.key == "argument:chain")
@@ -835,7 +835,7 @@ def test_markdown_renders_every_new_panel_and_no_python_repr(monkeypatch) -> Non
     for heading in ("## 這檔現在在哪一格", "## 讀圖：它坐的那一層結構變了沒（核心）", "## 錯了怎麼知道",
                     "## 財務三題的數字", "## 賭注：我們賭什麼、押在哪一層、什麼必須為真"):
         assert heading in text, heading
-    assert "缺 X" in text and "B：量的賭注" in text and "ew\\_1" in text
+    assert "缺 X" in text and "量的賭注" in text and "ew\\_1" in text
     assert "「InP 基板」（層）" in text and "{'node'" not in text and "\nNone" not in text
     assert "核心四段" not in text
 

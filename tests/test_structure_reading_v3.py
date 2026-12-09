@@ -638,7 +638,7 @@ def test_readings_context_seats_are_supplies_and_develops_to_non_company_nodes(t
     context = readings_context(today=TODAY)
     assert context["seats"] == {SIVERS: [SOCKET], "co:ayar_labs": [SOCKET]}   # 公司對公司的邊不算「坐在」
     row = context["by_node"][SOCKET][0]
-    assert row["unit_label"] == "插槽" and row["kind_label"].startswith("B：") and row["status_label"]
+    assert row["unit_label"] == "插槽" and row["kind_label"].startswith("量的賭注") and row["status_label"]
 
 
 # ---------------------------------------------------------------------------

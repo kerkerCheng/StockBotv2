@@ -163,7 +163,7 @@ def test_the_new_pipeline_hands_each_stage_output_to_the_next(chain, monkeypatch
     row = board["groups"]["missing"][0]
     assert row["ticker"] == TICKER and row["brief_id"] == brief.brief_id and row["watch"]["watch_id"] == chain["wait"]["watch_id"]
     assert row["rides"] == [{"node": SOCKET, "unit": "socket", "reading_id": rid, "kind": "volume", "status": "current",
-                             "unit_label": "插槽", "kind_label": "B：量的賭注"}]
+                             "unit_label": "插槽", "kind_label": "量的賭注"}]
     assert row["three_words"]["will_it_die"].startswith("紅") and row["three_words"]["priced_in"] == "無法量"
 
     # 候選板 artifact → 心跳段 2：計數與三題 rollup 讀得到

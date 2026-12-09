@@ -47,11 +47,11 @@ def test_chain_paragraph_names_nodes_and_isolates_the_thin_links() -> None:
     ]
     # 2026-09-30（Step 3.7）：需求端改讀騎的讀圖的需求側（不再是 `get_bottlenecks` 的 sub≥4 需求錨）。
     demand = {"basis": "rides", "gone": [], "rows": [
-        {"node": "tech:cpo", "unit": "layer", "unit_label": "層", "kind_label": "B：量的賭注", "status": "current",
+        {"node": "tech:cpo", "unit": "layer", "unit_label": "層", "kind_label": "量的賭注", "status": "current",
          "demand_customers": ["co:nvidia"]}]}
     text = chain_paragraph(company="Coherent", edges=edges, names=NAMES, demand=demand)
     _clean(text)
-    assert text.startswith("押的層「Co-Packaged Optics」讀成「B：量的賭注」（現行）；需求端是「NVIDIA」。")
+    assert text.startswith("押的層「Co-Packaged Optics」讀成「量的賭注」（現行）；需求端是「NVIDIA」。")
     assert "Coherent供應「NVIDIA」；目前是唯一來源；已被設計進客戶產品；有客戶或第三方印證。" in text
     assert "另外 1 條連結（「Co-Packaged Optics」）只有公司自己在講" in text and "最薄" in text
     assert "tech:" not in text and "sub=" not in text and "Data-center switch" not in text
@@ -74,9 +74,9 @@ def test_chain_demand_side_says_which_kind_of_absence_it_is() -> None:
     nowhere = demand_sentence({"basis": "seats", "rows": [], "gone": [], "seats": []}, NAMES)
     assert "圖上它沒有供貨或開發到任何層" in nowhere
     anonymous = demand_sentence({"basis": "seats", "gone": [], "rows": [
-        {"node": "tech:cpo", "unit_label": "插槽", "kind_label": "A：護城河賭注", "status": "stale",
+        {"node": "tech:cpo", "unit_label": "插槽", "kind_label": "護城河賭注", "status": "stale",
          "demand_customers": []}]}, NAMES)
-    assert anonymous.startswith("它坐的插槽「Co-Packaged Optics」讀成「A：護城河賭注」（圖變了、該重讀）")
+    assert anonymous.startswith("它坐的插槽「Co-Packaged Optics」讀成「護城河賭注」（圖變了、該重讀）")
     assert "需求側沒有具名的公司" in anonymous
     for text in (unread, gone, none_yet, nowhere, anonymous):
         _clean(text)

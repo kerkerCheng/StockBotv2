@@ -346,7 +346,8 @@ def test_single_stock_page_is_the_header_and_the_story_page_only(client) -> None
     source = (ROOT / "webapp" / "static" / "app.js").read_text(encoding="utf-8")
     block = source.split("async function renderDetail", 1)[1]
     block = re.split(r"\n(?:async )?function ", block, maxsplit=1)[0]
-    assert "stockPage(payload, view)" in block and "headerLine(payload, view)" in block
+    assert "stockPage(payload, view)" in block and "headerLine(payload)" in block
+    assert "priceTopBlock(payload)" in block and "statusLine(view)" in block      # 2026-12-09 Phase 9C Step 9C.3
     assert "drill(" not in block, "頁面層不再有大展開（稽核／完整細節）"
     for gone in ("numbersStrip", "argumentCard", "readingsCard", "downsideCard", "conclusionCard", "blockerCard",
                  "threeQuestionsCard", "versusMarketCard", "pageFillCard", "blockCells", "renderHeadline", "renderBet",
@@ -355,12 +356,18 @@ def test_single_stock_page_is_the_header_and_the_story_page_only(client) -> None
                  "questionPart", "basisRow", "plainPanel"):
         assert f"function {gone}(" not in source, f"{gone} 應已拿掉"
     assert "'#/old/'" not in source and "old-page" not in source, "舊版個股頁的連結應已拿掉"
-    # 人讀的內容在系統的每一項（論證、坐的層、反證、時間表、三題的數字與出處、走勢圖——脈絡不是訊號），拆進各節
+    # 2026-12-09（Phase 9C Step 9C.3）：做深頁拆進各節的只留七樣（`systemPieces`）；沒做深的頁極簡（`shallowPage`）；
+    # 頂端一塊走勢圖與現價（`priceTopBlock`，一頁只有這一個現價）＋一行狀態（`statusLine`）
     system = source.split("function systemPieces(", 1)[1].split("\n}\n", 1)[0]
-    for owner in ("chainDetail(payload, view)", "seatsDetail(payload, view)", "'priced_in'", "'in_numbers'",
-                  "downsideDetail(view)", "lampLine(view)", "timelineDetail(view)", "questionNumbers(view, 'will_it_die'",
-                  "priceFigure(payload)"):
-        assert owner in system, f"系統的每一項少了 {owner}"
+    shallow = source.split("function shallowPage(", 1)[1].split("\n}\n", 1)[0]
+    for owner in ("sharedBetLines(row)", "rideReadingLine(payload, view)", "confirmBrief(row)", "disproofBrief(view)",
+                  "questionNumbers(view, 'will_it_die'", "storyGapLines(sp)", "cardPieces(payload)"):
+        assert owner in system, f"做深頁少了 {owner}"
+    for owner in ("betLines(row)", "screenBlock(payload)", "questionNumbers(view, 'will_it_die'", "confirmBrief(row)",
+                  "disproofBrief(view)", "downsideDetail(view)"):
+        assert owner in shallow, f"沒做深的頁少了 {owner}"
+    for gone in ("priceFigure(", "timelineDetail(", "chainDetail(", "'priced_in'", "'in_numbers'"):
+        assert gone not in system and gone not in shallow, gone
     # 存著的舊連結轉到新版，不印「讀不到」
     route = source.split("async function route(", 1)[1].split("\n}\n", 1)[0]
     assert "target.startsWith('old/')) window.location.replace(" in route
@@ -570,10 +577,11 @@ def test_priced_in_is_explained_from_one_string_in_one_place(client) -> None:
     assert "Phase" not in text and "R1" not in text and "稽核區" not in text, "給人看的白話不帶內部編號與已拿掉的區塊名"
     source = (ROOT / "webapp" / "static" / "app.js").read_text(encoding="utf-8")
     assert "VOCAB.plain_priced_in" in source and "太貴" not in source
-    # 函式定義一次＋個股頁印一次（已定價嗎那一題的展開，故事頁第 9 題；2026-11-28 舊版個股頁刪除前舊版另印一次）
-    assert source.count("pricedInPlain()") == 2
+    # 2026-12-09（Phase 9C Step 9C.3）：「已定價嗎」的參考尺與白話不再上個股頁（三條線卡與快篩回答）；
+    # `pricedInPlain` 只剩定義、到 9C.6 連同這一份字串的出貨一起拆（死函式守衛的保留清單）
+    assert source.count("pricedInPlain()") == 1
     numbers = source.split("function systemPieces", 1)[1].split("\nfunction ", 1)[0]
-    assert numbers.count("pricedInPlain()") == 1
+    assert numbers.count("pricedInPlain()") == 0
 
 
 def test_stock_page_three_words_jump_to_their_numbers_on_the_same_page() -> None:

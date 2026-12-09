@@ -9,6 +9,7 @@ import re
 from pathlib import Path
 
 from engine_b.disproof import confirm_summary
+from test_webapp_static_js import NOT_ON_STOCK_PAGE
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "webapp" / "static" / "app.js").read_text(encoding="utf-8")
@@ -25,8 +26,12 @@ def test_will_it_die_is_one_line_that_copies_the_lamps_and_never_judges_a_colour
     給的 `short`）；沒量到的寫名字（灰不是綠）。前端不從輸入重判顏色。2026-11-28 舊版個股頁刪除、同日系統現值拆進各節：
     一行在兩種頁都印（故事頁第 12 題、短故事「什麼必須為真」那一格）；四盞的全句收在它點下去打開的展開裡（做過故事頁的，
     不是綠的燈另外寫進故事——stock-story skill）。"""
-    dies = _body("systemPieces").split("dies: [", 1)[1].split("timeline:", 1)[0]
-    assert "lampLine(view)" in dies and "lampsBlock(view, true)" in dies and "questionNumbers(view, 'will_it_die'" in dies
+    # 2026-12-09（Phase 9C Step 9C.3）：一行移到頂端的狀態列（`statusLine`，兩種頁都印）；四盞的全句收在展開裡——
+    # 做深頁在第 12 題（`systemPieces` 的 dies），沒做深的頁在快篩之後（`shallowPage`）
+    assert "lampLine(view)" in _body("statusLine")
+    for name in ("systemPieces", "shallowPage"):
+        body = _body(name)
+        assert "lampsBlock(view, true)" in body and "questionNumbers(view, 'will_it_die'" in body, name
     line = _body("lampLine")
     for copied in ("value.colour", "value.short", "沒查到", "jumpToNumbers('will_it_die')", "LAMP_WORDS[worst]"):
         assert copied in line, f"會不會死那一行少了 {copied}"
@@ -63,10 +68,10 @@ def test_absence_sentences_stay_off_the_first_screen() -> None:
     交給 `questionNumbers`，它只開一個 `drill`）。"""
     events = _body("eventBlock")
     assert "ss-pending" in events and "return null" in events
-    demand = _body("systemPieces").split("demand: [", 1)[1].split("revenue:", 1)[0]
-    assert demand.startswith("questionNumbers(view, null, ") and "anchorFigures(payload)" in demand and "captureFigure(payload)" in demand
+    # 2026-12-09（Phase 9C Step 9C.3）：事件與需求錨整塊不再畫（plan 9C.3 第 2 點；函式到 9C.6 才拆）
+    assert {"eventBlock", "anchorFigures", "captureFigure"} <= NOT_ON_STOCK_PAGE
     assert "drill(title" in _body("questionNumbers")
-    for name in ("stockPage", "placeInStory", "shortStory"):
+    for name in ("stockPage", "placeInStory", "systemPieces", "shallowPage"):
         assert "anchorFigures(" not in _body(name) and "captureFigure(" not in _body(name), name
 
 
@@ -74,9 +79,11 @@ def test_a_not_edge_page_says_no_narrative_is_by_rule_and_names_its_seats() -> N
     """非邊緣＝規定不寫敘事（2026-10-28），不是還沒寫：短故事那一格印首頁分組字彙那一句；它坐在哪幾層照印（層名中文、可點）。
     2026-11-28 舊版個股頁（`briefCard` 的非邊緣分支）刪除——這兩件改由新版個股頁的短故事與系統現值負責（沒有敘事的格，
     系統現值收在短故事最後一個灰框）。"""
-    story = _body("shortStory")
-    assert "edge_state === 'not_edge'" in story and "listGroupLabel('not_edge_no_narrative')" in story
-    assert "seats: story ? [] : [seatsSentence(payload, view)," in _body("systemPieces")
+    # 2026-12-09（Phase 9C Step 9C.3）：沒做深的頁（`shallowPage`）沒有敘事時印規則那一句（`noNarrativeRule`）＋坐的層
+    rule = _body("noNarrativeRule")
+    assert "edge_state === 'not_edge'" in rule and "listGroupLabel('not_edge_no_narrative')" in rule
+    shallow = _body("shallowPage")
+    assert "noNarrativeRule(view)" in shallow and "seatsSentence(payload, view)" in shallow
     seats = _body("seatsSentence")
     assert "nodeLabel(node, names[node])" in seats and "'#/graph/'" in seats and "split('｜')[0]" in seats
 

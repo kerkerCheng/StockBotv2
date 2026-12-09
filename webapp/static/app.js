@@ -1532,14 +1532,107 @@ async function renderDetail(ticker) {
   head.appendChild(el('div', 'company', payload.company_label || ''));
   const what = whatLine(payload);
   if (what) head.appendChild(what);
-  const sub = headerLine(payload, view);
+  const sub = headerLine(payload);
   if (sub) head.appendChild(sub);
   head.appendChild(deepDiveButton(payload, view));    // 2026-11-26 Phase 8 Step 8.4a：蒐證到寫故事頁的整段
   head.appendChild(askClaudeButton(payload, view));   // 2026-10-28 定案 8：把這一頁帶進對話
   app.appendChild(head);
+  // Phase 9C Step 9C.3：頁首之後先是走勢圖與現價（每一檔都有；一頁只有這一個現價），再一行狀態（候選狀態＋會不會死）
+  app.appendChild(priceTopBlock(payload));
+  app.appendChild(statusLine(view));
 
   app.appendChild(stockPage(payload, view));
   window.scrollTo(0, 0);
+}
+
+/* ---------- 個股頁頂端：走勢圖＋現價（Phase 9C Step 9C.3；資料是 9C.1 物化好的 `price_top`） ----------
+   2026-12-08 使用者定走勢圖進 9C。前端只切陣列畫線、照印算好的數（現價、當日漲跌、各區間高低點），不另算；
+   價格是脈絡不是訊號——不畫均線與技術指標、不標便宜或貴。三個區間用按鈕切，預設照物化給的那一個（一年）。
+   區間的高低點取自畫的那條線（還原收盤），標籤寫明「還原」，不和現價（原始收盤）當同一種數並排（9C.2 R2 F3）。 */
+
+function priceTopBlock(payload) {
+  const top = payload.price_top;
+  const box = el('section', 'price-top');
+  if (!top) {
+    box.appendChild(el('p', 'note', '股價：這一份判讀還沒有頂端價格（舊的物化結果——重跑 python -m webapp materialize）'));
+    return box;
+  }
+  if (top.absence) {
+    box.appendChild(el('p', 'note', `股價：沒有——${top.absence.reason || absenceLabel(top.absence.kind) || '沒說為什麼'}`));
+    return box;
+  }
+  const notes = ((VOCAB && VOCAB.price_top) || {}).notes || {};
+  box.appendChild(priceTopHead(top, notes));
+  const windows = (top.windows || []).filter((w) => w && w.key);
+  const chartHost = el('div', 'price-top-chart');
+  const rangeLine = el('div', 'price-top-range');
+  const toggle = el('div', 'view-toggle price-top-toggle');
+  const show = (key) => {
+    const w = windows.find((x) => x.key === key);
+    toggle.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.getAttribute('data-window') === key));
+    chartHost.textContent = '';
+    rangeLine.textContent = '';
+    if (!w || w.absence || typeof w.start_index !== 'number') {
+      chartHost.appendChild(el('p', 'note', `${(w && w.label) || key}：畫不出來——${(w && w.absence && w.absence.reason) || '這個區間沒有資料'}`));
+      return;
+    }
+    const series = top.dates.slice(w.start_index).map((d, i) => ({ session_date: d, close: top.closes[w.start_index + i] }));
+    chartHost.appendChild(lineChart(series, { ariaLabel: `${payload.ticker} ${w.label}收盤（還原）`,
+      emptyNote: '這個區間少於兩根日線，畫不出線。' }));
+    const bits = [];
+    if (w.high) bits.push(`區間高 ${fmtNumber(w.high.value, decimalsFor(w.high.value))}（${dayLabel(w.high.date)}）`);
+    if (w.low) bits.push(`低 ${fmtNumber(w.low.value, decimalsFor(w.low.value))}（${dayLabel(w.low.date)}）`);
+    rangeLine.textContent = bits.length ? `${bits.join('・')}——還原收盤` : '';
+    rangeLine.title = notes.line_basis || '';
+  };
+  windows.forEach((w) => {
+    const b = el('button', 'toggle-btn', w.label || w.key);
+    b.type = 'button';
+    b.setAttribute('data-window', w.key);
+    if (w.absence) b.title = w.absence.reason || '';
+    b.addEventListener('click', () => show(w.key));
+    toggle.appendChild(b);
+  });
+  if (windows.length) box.appendChild(toggle);
+  box.appendChild(chartHost);
+  box.appendChild(rangeLine);
+  show((windows.find((w) => w.key === top.default_window) || windows[0] || {}).key);
+  return box;
+}
+
+/** 頂端那一行：現價（最後一根的原始收盤，照報價單位印——GBp 不改成英鎊）、收盤日、當日漲跌（最後兩根還原收盤的比）。 */
+function priceTopHead(top, notes) {
+  const head = el('div', 'price-top-head');
+  const cur = top.current || {};
+  if (typeof cur.value === 'number') {
+    head.appendChild(el('span', 'price-top-now', fmtQuantity(cur.value, cur.quote_unit) || '—'));
+    head.appendChild(el('span', 'dim', `${dayLabel(cur.date)} 收盤`));
+  } else {
+    head.appendChild(el('span', 'dim', `現價：沒有——${(cur.absence && cur.absence.reason) || '沒說為什麼'}`));
+  }
+  const day = top.day_change || {};
+  if (typeof day.ratio === 'number') {
+    head.appendChild(el('span', 'price-top-day ' + signClass(day.ratio), `當日 ${signedPct(day.ratio, 2)}`));
+  } else if (day.absence) {
+    head.appendChild(el('span', 'dim', `當日漲跌：—（${day.absence.reason || '沒說為什麼'}）`));
+  }
+  head.title = [notes.current_basis, notes.context].filter(Boolean).join('\n')
+    + (cur.basis === 'provider_close' ? '\n這一檔本機沒有日線，現價是連外抓到的最後一根' : '');
+  return head;
+}
+
+/** 頂端緊接的一行狀態（9C.3）：敘事的狀態燈＋候選狀態（理由、在等的那一筆）＋會不會死一行（點了打開四盞燈的全句與數字）。
+ *  原本放在故事頁「回頭看」那一節的 verdict 搬到這裡；沒有候選面板的舊 artifact 只印會不會死。 */
+function statusLine(view) {
+  const box = el('div', 'status-line');
+  const light = view.brief && lineMap(view.brief).brief_status_light;
+  const lit = light && light.datum && light.datum.value;
+  if (lit && lit.label) box.appendChild(el('span', 'badge badge-light light-' + (lit.state || 'unknown'), lit.label));
+  const candidate = candidateLine(view, true, true);
+  if (candidate) box.appendChild(candidate);
+  const lamp = lampLine(view);
+  if (lamp) box.appendChild(lamp);
+  return box;
 }
 
 /* ---------- 個股頁新框架（Phase 8 Step 8.2；plan `docs/plans/2026-11-26-001-feat-phase8-story-page-app-plan.md` §2.7） ----------
@@ -1560,7 +1653,9 @@ function stockPage(payload, view) {
   const article = sp && sp.html ? storyFragment(sp.html) : null;
   if (article) {
     box.appendChild(storyPageHead(sp));
-    placeInStory(article, systemPieces(payload, view, sp));
+    const pieces = systemPieces(payload, view, sp);
+    box.appendChild(cardHeadLine(payload, pieces));
+    placeInStory(article, pieces);
     article.querySelectorAll('[data-wait]').forEach((node) => {
       // 表格的一列：徽章放進最後一格（直接掛在 tr 底下，瀏覽器會把它擠到表格外）
       const host = node.localName === 'tr' ? (node.lastElementChild || node) : node;
@@ -1575,12 +1670,123 @@ function stockPage(payload, view) {
       box.appendChild(el('div', 'warn', '故事頁的白名單讀不到（.meta.json 是舊的：重跑 python -m webapp materialize）——不印片段'));
     } else {
       // 有故事頁只是印不出來時不說「還沒做深」（做了、只是這一輪讀不到——上面那一行講原因）
-      box.appendChild(el('p', 'note not-deep', (hero ? '這一檔還沒做深：下面是淺寫的頁首與短故事；'
-        : '這一檔還沒做深：下面是短故事；') + '每一格後面的灰框是系統現值。'));
+      box.appendChild(el('p', 'note not-deep', hero ? '這一檔還沒做深：下面是淺寫的頁首與短故事。' : '這一檔還沒做深：下面是短故事。'));
     }
     if (hero) box.appendChild(hero);
-    box.appendChild(shortStory(view, systemPieces(payload, view, null)));
+    shallowPage(payload, view).forEach((node) => box.appendChild(node));
   }
+  return box;
+}
+
+/* ---------- 沒做深的頁（Phase 9C Step 9C.3）：頂端（走勢圖＋狀態，`renderDetail`）→ 淺寫頁首 → 短故事三句 → 快篩 →
+   四盞燈的全句與數字 → 在等什麼。原本逐格的灰框與十個收合區塊不再畫（函式 9C.6 才拆）。 ---------- */
+
+function shallowPage(payload, view) {
+  const row = candidateStateRow(view);
+  const out = [];
+  const story = el('div', 'shallow-block');
+  story.appendChild(el('div', 'group-title', '短故事'));
+  const bets = betLines(row);
+  if (bets.length) bets.forEach((n) => story.appendChild(n));
+  else {
+    // 沒有敘事時，它坐在哪幾層照印（層名中文、可點；2026-10-28 使用者：非邊緣是規定不寫，不是還沒寫）
+    story.appendChild(el('p', 'note', noNarrativeRule(view) || '還沒寫短故事（押什麼、翻倍要什麼、認錯看什麼）'));
+    story.appendChild(seatsSentence(payload, view));
+  }
+  out.push(story);
+  out.push(screenBlock(payload));
+  const dies = blockTitle('B9');       // 塊名照 page_schema（L16）；讀不到合約不印塊名
+  const lamps = questionNumbers(view, 'will_it_die', (dies ? dies + '：' : '') + '四盞燈的全句與數字',
+    [lampsBlock(view, true), wipeoutUnlitRule(view)]);
+  if (lamps) out.push(lamps);
+  const waits = el('div', 'shallow-block');
+  waits.appendChild(el('div', 'group-title', '在等什麼'));
+  [...confirmBrief(row), ...disproofBrief(view), downsideDetail(view)].filter(Boolean).forEach((n) => waits.appendChild(n));
+  if (waits.children.length === 1) waits.appendChild(el('p', 'note', '名下沒有確認條件與反證'));
+  out.push(waits);
+  return out;
+}
+
+/** 沒寫敘事時的那一句：非邊緣（或邊緣但買不到）是規定不寫敘事、不是還沒寫，字取首頁分組字彙那一份；其他情況回 null。 */
+function noNarrativeRule(view) {
+  const ctx = (view.candidate || {}).context || {};
+  const excludedByEdge = Boolean(ctx.is_mega_anchor)
+    || (ctx.hard_gate_enabled !== false && ctx.edge_state === 'not_edge');
+  return (excludedByEdge && listGroupLabel('not_edge_no_narrative'))
+    || (ctx.buyable === false && listGroupLabel('not_buyable_no_narrative')) || null;
+}
+
+/** 快篩（9C.2 物化好的 `three_lines.screen`）：每格一行＝欄名、值、口徑一句；缺席印缺席的中文。欄序照 `.meta.json` 的
+ *  `screen_cell_order`（9B 的封閉清單，不排序、不加判定欄）。「現價」那一格不印——頂端那一塊就是這一頁的現價，一頁只有一個現價；
+ *  其餘格的價格日期寫在各自的口徑後面。數字只排版（億／倍／％），不換算。 */
+function screenBlock(payload) {
+  const lines = payload.three_lines;
+  const vocab = (VOCAB && VOCAB.three_lines) || {};
+  const box = el('div', 'shallow-block tl-screen');
+  box.appendChild(el('div', 'group-title', '快篩（照當天的價格現算）'));
+  const screen = lines && lines.screen;
+  if (!screen) {
+    box.appendChild(el('p', 'note', '快篩：這一份判讀還沒有（舊的物化結果——重跑 python -m webapp materialize）'));
+    return box;
+  }
+  if (screen.absence) {
+    box.appendChild(el('p', 'note', `快篩：沒有——${screen.absence.reason || absenceLabel(screen.absence.kind) || '沒說為什麼'}`));
+    return box;
+  }
+  const cells = screen.cells || {};
+  const order = (vocab.screen_cell_order || Object.keys(cells)).filter((key) => key !== 'price');
+  const labels = vocab.screen_labels || {};
+  order.forEach((key) => {
+    const cell = cells[key];
+    if (!cell) return;
+    const item = el('div', 'tl-screen-row');
+    item.appendChild(el('span', 'tl-screen-label', labels[key] || cell.label || key));
+    item.appendChild(el('span', 'tl-screen-value', screenCellText(cell)));
+    const basis = [cell.absence_kind ? (cell.reason || '') : (cell.basis || ''), cell.as_of ? `（${cell.as_of}）` : '']
+      .join('').trim();
+    if (basis) item.appendChild(el('div', 'row-reason', basis));
+    box.appendChild(item);
+  });
+  const ctx = screen.consensus_context || {};
+  const said = [['eps', 'EPS'], ['revenue', '營收']].filter(([k]) => ctx[k])
+    .map(([k, label]) => `${label} ${ctx[k].fiscal_label || '年度不明'}・${ctx[k].analyst_count ?? '?'} 家`);
+  if (said.length) box.appendChild(el('div', 'row-reason', '「明年」是共識那一列的會計年度：' + said.join('／')));
+  return box;
+}
+
+/** 快篩一格的字：缺席印缺席的中文；金額 億／萬＋幣別、倍數「x 倍」、比例「％」；區間印「低–高」。只排版。 */
+function screenCellText(cell) {
+  if (cell.absence_kind) return `—（${absenceLabel(cell.absence_kind) || cell.absence_kind}）`;
+  const one = (v) => {
+    if (typeof v !== 'number' || !isFinite(v)) return '—';
+    if (cell.unit === 'fraction') return fmtRatioPct(v, 1);
+    if (cell.unit === 'ratio') return `${fmtNumber(v, 1)} 倍`;
+    return fmtBig(v);
+  };
+  const value = cell.value;
+  const text = value && typeof value === 'object' ? `${one(value.low)}–${one(value.high)}` : one(value);
+  return cell.unit === 'money' && cell.currency ? `${text} ${cell.currency}` : text;
+}
+
+/** 做深頁頁首那一行（9C.3）：三條線卡拆在哪幾節、點了跳到第一塊——不放數字。卡不是「有」就照四種狀態的那一句印（不留空）。 */
+function cardHeadLine(payload, pieces) {
+  const card = (payload.three_lines || {}).card;
+  const words = ((VOCAB && VOCAB.three_lines) || {}).card_status || {};
+  if (!card) return el('div', 'note', '三條線卡：這一份判讀還沒有（舊的物化結果——重跑 python -m webapp materialize）');
+  const first = Object.keys(pieces).filter((key) => key.indexOf('card:') === 0).map((key) => pieces[key][0]).find(Boolean);
+  if (card.status !== 'ok' || !first) {
+    // 理由自己講到「三條線卡」就只印理由（「還沒有三條線卡——這一檔還沒有三條線卡」講了兩次）
+    const reason = card.reason || '';
+    const text = reason.indexOf('三條線卡') >= 0 ? reason
+      : `三條線卡：${words[card.status] || card.status}${reason ? `——${reason}` : ''}`;
+    return el('div', card.status === 'no_card' ? 'note' : 'warn', text);
+  }
+  const sections = (card.blocks || []).map((b) => String(b.section || '').replace(/^q/, '')).filter(Boolean);
+  const link = el('button', 'word word-link card-jump', `三條線賠率卡：拆在第 ${sections.join('、')} 題 ↓`);
+  link.type = 'button';
+  link.addEventListener('click', () => first.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  const box = el('div', 'candidate-words');
+  box.appendChild(link);       // 「可能過期」卡自己在第一塊的缺口裡印（`alpha.three_lines_page`），這裡不重印
   return box;
 }
 
@@ -1639,14 +1845,20 @@ function storyRules() {
 /** 故事片段 → 重建好的 `<article class="story-page">`；白名單讀不到或根元素不對＝null。
  *  DOMParser 的文件不執行程式、不載資源；它會把片段包進 `<html><body>`，所以從 body 的子節點走。 */
 function storyFragment(html) {
+  return fragmentRoot(html, 'story-page');
+}
+
+/** 片段 → 重建好的 `<article class="<rootClass>">`（故事頁 `story-page`、三條線卡 `tl-card`——9C.3 起兩種片段走同一份白名單、
+ *  同一條重建路，白名單只住 `alpha.narrative.story_page`，L16）；白名單讀不到或根元素不對＝null。 */
+function fragmentRoot(html, rootClass) {
   const rules = storyRules();
   if (!rules) return null;
   const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
   const dropped = [];
   const nodes = Array.from(doc.body.childNodes).map((child) => storyNode(child, rules, false, dropped)).filter(Boolean);
-  if (dropped.length) console.warn('故事頁片段：白名單外的丟掉了', dropped);
+  if (dropped.length) console.warn(`片段（${rootClass}）：白名單外的丟掉了`, dropped);
   return nodes.find((n) => n.nodeType === Node.ELEMENT_NODE && n.localName === 'article'
-    && n.classList.contains('story-page')) || null;
+    && n.classList.contains(rootClass)) || null;
 }
 
 /** 重建一個節點（遞迴）：白名單內的標籤照建（SVG 一律 createElementNS，否則畫不出來而且不報錯），白名單內的屬性照規則
@@ -1786,71 +1998,54 @@ function waitBadge(sp, key) {
  *  在第 9 題（股價走過的路）、確認條件在第 11 題（再一次要發生什麼）、反證與會不會死在第 12 題（什麼會讓夢醒）、候選狀態在
  *  「回頭看，這是哪一種賭」、程式數到的對不上在 `#system-gap`。表的順序＝同一節裡的先後，也是對不到任何一格時（還沒寫敘事）的先後。 */
 const SYSTEM_PLACES = [
-  ['verdict', 'bet-kind', ['our_bet']],
-  ['bet', null, ['our_bet']],
-  ['shared', 'q3', ['our_bet']],
-  ['seats', null, ['position']],
-  ['diagram', 'q1', ['position']],
-  ['path', null, ['demand']],
-  ['demand', 'q6', ['demand']],
-  ['revenue', 'q2', ['revenue', 'position']],
-  ['reading', 'q7', null],
-  ['priced', 'q9', ['priced_in']],
-  ['price', null, ['priced_in']],
-  ['events', 'q9', ['events', 'when']],
-  ['confirm', 'q11', ['what_must_be_true']],
-  ['disproof', 'q12', ['what_must_be_true']],
-  ['dies', 'q12', ['what_must_be_true']],
-  ['timeline', null, ['when']],
-  ['gaps', 'system-gap', null],
+  ['shared', 'q3'],
+  ['card:q6', 'q6'],
+  ['reading', 'q7'],
+  ['card:q7', 'q7'],
+  ['card:q8', 'q8'],
+  ['confirm', 'q11'],
+  ['disproof', 'q12'],
+  ['dies', 'q12'],
+  ['card:q12', 'q12'],
+  ['gaps', 'system-gap'],
 ];
 
-/** 系統的每一項（`sp`＝有故事頁）：項目 → 節點清單。全部沿用現有元件、不新算任何數。故事頁不印故事自己講過的
- *  （2026-11-28「瘦身」：押什麼／翻倍要／認錯看那一句、坐的層與錢怎麼走到它、這條鏈怎麼走、每條反證的細節與時間表、股價圖——
- *  stock-story skill 要求故事自己講到）；沒做深的檔全印（它只有短故事，這些就是主內容）。
- *  三題的三個字點了打開同一頁那一題的數字（`questionNumbers` 掛 id `tq-<題>`）；會不會死一行點了打開四盞燈的全句與數字。 */
+/** 系統的每一項（只給做深頁——沒做深的頁走 `shallowPage`）：項目 → 節點清單。全部沿用現有元件、不新算任何數。
+ *  Phase 9C Step 9C.3（2026-12-09 使用者「都照你推薦」）只留這幾項：同一個賭注還有誰（第 3 題）、三條線卡四塊（第 6、7、8、12 題，
+ *  鍵＝`card:<節>`，照物化給的 `blocks[].section`）、押的那一層讀成什麼（第 7 題，一行、排在卡那一塊前面）、確認條件（第 11 題）、
+ *  反證與四盞燈的全句（第 12 題）、和系統對不上的（`#system-gap`）。候選狀態與會不會死一行搬到頂端（`statusLine`）。
+ *  不再畫的：需求錨與吃到多少、營收條與分部、示意圖、財報隔天反應、已定價嗎的參考尺——函式與資料 9C.6 才拆。 */
 function systemPieces(payload, view, sp) {
-  const story = Boolean(sp);
   const row = candidateStateRow(view);
-  const light = view.brief && lineMap(view.brief).brief_status_light;       // 敘事的狀態燈（「有假設改過，判斷還沒重看」）
-  const lit = light && light.datum && light.datum.value;
-  const rides = view.bet && lineMap(view.bet).rides;
-  const glossary = rides && Array.isArray(rides.datum.value) && rides.datum.value.length ? unitGlossary() : null;
-  const diagrams = pageDiagrams(payload, view);
   const dies = blockTitle('B9');       // 塊名照 page_schema（L16）；讀不到合約不印塊名
-  const source = blockTitle('B3');
   const pieces = {
-    verdict: [lit && lit.label ? el('span', 'badge badge-light light-' + (lit.state || 'unknown'), lit.label) : null,
-      candidateLine(view, true, story)],
-    bet: story ? [] : betLines(row),
     shared: sharedBetLines(row),
-    seats: story ? [] : [seatsSentence(payload, view),
-      glossary ? drill('名詞：層、插槽、押在哪一格', () => glossary) : null, seatsDetail(payload, view)],
-    // 故事頁收進一個展開（標題的塊名照 page_schema 的 B4——前端不留第二份，L16）；沒做深的檔直接印
-    diagram: !diagrams.length ? [] : story ? [drill(`${blockTitle('B4') || '示意圖'}：它在哪一格`, () => {
-      const wrap = el('div', 'block-detail');
-      diagrams.forEach((n) => wrap.appendChild(n));
-      return wrap;
-    })] : diagrams,
-    path: story ? [] : [...pathSentences(payload), chainDetail(payload, view)],
-    demand: [questionNumbers(view, null, '需求那一頭：錨的走勢、它吃到多少', [...anchorFigures(payload), captureFigure(payload)])],
-    revenue: [...wordsBlock(view, ['in_numbers']), questionNumbers(view, 'in_numbers',
-      '出現在數字裡了嗎：' + (source || '營收的數字'),
-      [revenueBars(view), ...betShareLines(payload), ...mixFigures(payload), ...mixDetail(payload)])],
-    reading: story ? [rideReadingLine(payload, view)] : [],
-    priced: [...wordsBlock(view, ['priced_in']), questionNumbers(view, 'priced_in', '已定價嗎：參考尺與數字',
-      [pricedInPlain(), marketMultiples(view), rulerChart(view)])],
-    price: story ? [] : [priceFigure(payload)],
-    events: [eventBlock(payload)],
+    reading: [rideReadingLine(payload, view)],
     confirm: confirmBrief(row),
-    disproof: [...disproofBrief(view), story ? null : downsideDetail(view)],
-    dies: [lampLine(view), questionNumbers(view, 'will_it_die', (dies ? dies + '：' : '') + '四盞燈的全句與數字',
+    disproof: disproofBrief(view),
+    dies: [questionNumbers(view, 'will_it_die', (dies ? dies + '：' : '') + '四盞燈的全句與數字',
       [lampsBlock(view, true), wipeoutUnlitRule(view)])],
-    timeline: story ? [] : [timelineDetail(view)],
-    gaps: story ? [storyGapLines(sp)] : [],
+    gaps: [storyGapLines(sp)],
+    ...cardPieces(payload),
   };
   Object.keys(pieces).forEach((key) => { pieces[key] = pieces[key].filter(Boolean); });
   return pieces;
+}
+
+/** 三條線卡的四塊 → `{'card:<節>': [灰框裡的那一塊]}`。片段是物化時 Python 產的 HTML、物化時已過一次白名單；這裡照同一份白名單
+ *  **重建節點**（`fragmentRoot`，根元素必須是 `article.tl-card`），不用 innerHTML。重建不出來的那一塊印一句、不留空。 */
+function cardPieces(payload) {
+  const card = (payload.three_lines || {}).card;
+  if (!card || card.status !== 'ok') return {};
+  const out = {};
+  (card.blocks || []).forEach((block) => {
+    const node = fragmentRoot(block.html, 'tl-card');
+    const wrap = el('div', 'tl-block');
+    wrap.appendChild(el('div', 'group-title', block.title || '三條線賠率卡'));
+    wrap.appendChild(node || el('div', 'warn', '這一塊卡的片段重建不出來（.meta.json 的白名單是舊的？重跑 python -m webapp materialize）'));
+    out['card:' + block.section] = [wrap];
+  });
+  return out;
 }
 
 /** 照表的順序走一遍：[項目, 節點, 那一列]；表外的項目（不該有）接在最後——不丟（INV-3）。 */
@@ -2035,20 +2230,10 @@ function whatLine(payload) {
   return box;
 }
 
-/** 頁首一行：現價與收盤日、這份判讀哪天產生（原「基本數字」那一格搬上來；判讀不在點擊時重算）。 */
-function headerLine(payload, view) {
-  const head = view.headline ? lineMap(view.headline) : {};
-  const price = head.current_price && head.current_price.datum;
-  const quoteUnit = price && price.dependencies ? price.dependencies.quote_unit : null;
-  const bits = [];
-  if (price && typeof price.value === 'number') {
-    bits.push(`現在股價 ${fmtQuantity(price.value, quoteUnit) || '—'}${price.as_of ? `（${price.as_of} 收盤）` : ''}`);
-  } else if (price) {
-    bits.push(`現在股價：沒有（${absenceLabel(price.absence_kind) || price.reason || '沒說為什麼'}）`);
-  }
+/** 頁首一行：這份判讀哪天產生（判讀不在點擊時重算）。現價 9C.3 起只在頂端那一塊（`priceTopBlock`）——一頁只有一個現價。 */
+function headerLine(payload) {
   const generated = payload.freshness && payload.freshness.generated_at;
-  if (generated) bits.push(`這份判讀產生於 ${String(generated).slice(0, 10)}`);
-  return bits.length ? el('div', 'detail-sub', bits.join('｜')) : null;
+  return generated ? el('div', 'detail-sub', `這份判讀產生於 ${String(generated).slice(0, 10)}`) : null;
 }
 
 /* ---------- 個股頁「做深這一檔」「問 Claude」（問 Claude：2026-10-28 定案 8；做深：2026-11-26 Phase 8 Step 8.4a） ----------

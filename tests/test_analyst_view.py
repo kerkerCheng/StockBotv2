@@ -481,7 +481,7 @@ INJECTED_PANELS = frozenset({"readings", "candidate", "downside"})
 
 def _reading_row(status: str, **kw) -> dict:
     row = {"node": "mat:inp_substrate", "unit": "layer", "unit_label": "層", "kind": "volume",
-           "kind_label": "B：量的賭注", "status": status, "status_label": f"{status} 的說明",
+           "kind_label": "量的賭注", "status": status, "status_label": f"{status} 的說明",
            "reason": f"{status} 的理由", "reading_id": "sr_1", "read_on": "2026-09-25", "expires": "2026-12-24",
            "reading": "量的賭注：基板一時補不上", "needs_reread": status in ("stale", "expired")}
     row.update(kw)
@@ -513,7 +513,7 @@ def test_readings_panel_copies_each_reading_and_maps_status_by_a_declared_table(
     assert by_key["reading:tech:cw_dfb_laser:layer"].status == "available"       # 只有證據等級變：不必重讀
     assert by_key["reading:tech:hbm:layer"].status == "stale"
     assert by_key["reading:prod:supernova:socket"].label == "prod:supernova（插槽）"
-    assert by_key["reading:mat:inp_substrate:layer"].value == "B：量的賭注｜current 的說明"
+    assert by_key["reading:mat:inp_substrate:layer"].value == "量的賭注｜current 的說明"
     assert by_key["reading:tech:hbm:layer"].reason == "expired 的理由"
     assert panel.status == worst_status([d.status for d in by_key.values()])
     assert all(line.role == "reading" for line in panel.lines)

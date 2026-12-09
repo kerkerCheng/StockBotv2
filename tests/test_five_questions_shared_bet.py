@@ -94,14 +94,24 @@ def test_the_meta_carries_the_one_copy_and_app_js_keeps_none(tmp_path: Path) -> 
         if len(section["title"]) > 4:
             assert section["title"] not in code, section["title"]
     # 2026-11-28 舊版個股頁（照 first_screen 排十三塊的 `questionPart`／`schemaFirstScreen`）刪除：合約的每個元件改在
-    # 系統的每一項（`systemPieces`，同日拆進各節）各有一個呼叫——元件沒有一個悄悄消失（INV-3）
-    system = source.split("function systemPieces(", 1)[1].split("\n}\n", 1)[0]
-    shown = {"priced_in": "'priced_in'", "in_numbers": "'in_numbers'", "will_it_die": "lampLine(view)",
-             "wipeout": "lampsBlock(view, true)", "disproof": "disproofBrief(view)", "confirm": "confirmBrief(row)",
-             "shared_bet": "sharedBetLines(row)", "bet_line": "betLines(row)"}
-    assert set(FIRST_SCREEN_PARTS) <= set(shown), set(FIRST_SCREEN_PARTS) - set(shown)
+    # 系統的每一項（`systemPieces`，同日拆進各節）各有一個呼叫——元件沒有一個悄悄消失（INV-3）。
+    # 2026-12-09（Phase 9C Step 9C.3）：個股頁三段——頂端一行（`statusLine`）、做深頁拆進各節（`systemPieces`）、
+    # 沒做深的頁（`shallowPage`）；「已定價嗎」「出現在數字裡了嗎」兩題的參考尺、倍數與營收條改由三條線卡與快篩回答，
+    # 明列在 `dropped`（plan 9C.3 第 2 點），不是悄悄消失。
+    def body(name: str) -> str:
+        return source.split(f"function {name}(", 1)[1].split("\n}\n", 1)[0]
+
+    page = body("statusLine") + body("systemPieces") + body("shallowPage")
+    shown = {"will_it_die": "lampLine(view)", "wipeout": "lampsBlock(view, true)", "disproof": "disproofBrief(view)",
+             "confirm": "confirmBrief(row)", "shared_bet": "sharedBetLines(row)", "bet_line": "betLines(row)"}
+    dropped = {"priced_in": "'priced_in'", "in_numbers": "'in_numbers'"}
+    assert set(FIRST_SCREEN_PARTS) <= set(shown) | set(dropped), set(FIRST_SCREEN_PARTS) - set(shown) - set(dropped)
     for part in FIRST_SCREEN_PARTS:
-        assert shown[part] in system, part
+        if part in dropped:
+            assert dropped[part] not in page, part
+        else:
+            assert shown[part] in page, part
+    assert "screenBlock(payload)" in page and "cardPieces(payload)" in page
 
 
 # ---------------------------------------------------------------------------

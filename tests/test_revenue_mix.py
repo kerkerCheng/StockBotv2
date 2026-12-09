@@ -15,6 +15,7 @@ from alpha.providers.revenue_mix import revenue_mix
 from alpha.revenue_mix import backlog_text, customers_text, headline, share_parts
 from briefing.analyst_view import page_schema as ps
 from webapp.materialize import page_extra_for
+from test_webapp_static_js import KEEP_UNTIL_9C6, NOT_ON_STOCK_PAGE
 
 APP = (Path(__file__).resolve().parents[1] / "webapp" / "static" / "app.js").read_text(encoding="utf-8")
 
@@ -85,10 +86,8 @@ def test_the_page_contract_reads_revenue_mix_and_backlog_from_the_page_input() -
 
 
 def test_the_b3_figures_only_copy_the_materialized_mix() -> None:
-    # 2026-11-28 舊版個股頁刪除：營收從哪來只住「出現在數字裡了嗎」那一題的展開（`systemPieces` 的 revenue；故事頁第 2 題、
-    # 短故事「營收從哪來」那一格）
-    revenue = _body("systemPieces").split("revenue: [", 1)[1].split("reading:", 1)[0]
-    assert "mixFigures(payload)" in revenue and "mixDetail(payload)" in revenue
+    # 2026-12-09（Phase 9C Step 9C.3）：個股頁不再畫營收從哪來（plan 9C.3 第 2 點）；函式到 9C.6 才拆，留著的這段照抄規則照驗
+    assert {"mixFigures", "mixDetail"} <= KEEP_UNTIL_9C6 & NOT_ON_STOCK_PAGE
     fig = _body("mixFigures")
     for copied in ("payload.revenue_mix", "p.share", "p.prev_share", "item.headline", "mix.absences", "mix.conflicts"):
         assert copied in fig, copied
@@ -172,7 +171,7 @@ def test_the_page_contract_reads_bet_share_and_unread_is_not_absence() -> None:
 
 
 def test_the_b3_bet_share_line_only_copies_the_materialized_items() -> None:
-    assert "betShareLines(payload)" in _body("systemPieces").split("revenue: [", 1)[1].split("reading:", 1)[0]
+    assert "betShareLines" in KEEP_UNTIL_9C6 & NOT_ON_STOCK_PAGE         # 9C.3 不再畫、9C.6 才拆
     lines = _body("betShareLines")
     for copied in ("payload.bet_share", "item.share", "item.segment", "item.period", "item.reason", "bet.absence"):
         assert copied in lines, copied

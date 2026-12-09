@@ -150,6 +150,16 @@ def test_paid_for_ladder_shows_the_asked_revenue_against_the_references() -> Non
         assert f'{span["low"]:.2f}–{span["high"]:.2f} 倍' in fragment
 
 
+def test_a_wrapped_name_is_not_cut_inside_a_number() -> None:
+    """沒有好斷點時不從數字中間切開（2026-12-09 卡進 APP 手機寬自檢，3167.TW：「常態淨利率 9.9–14.」｜「1%」）——退到那串數字的開頭。"""
+    from alpha.story_kit import text_width
+
+    text = "甲乙丙丁戊己庚辛壬癸 12.3–45.6%"
+    width = text_width("甲乙丙丁戊己庚辛壬癸 12.3–45", page._NAME) + 0.1     # 照寬度會切在「45」之後
+    assert page._wrap(text, width) == ["甲乙丙丁戊己庚辛壬癸", "12.3–45.6%"]
+    assert page._wrap("甲乙丙、丁戊己庚辛壬癸子丑寅卯", text_width("甲乙丙、丁戊己庚辛", page._NAME))[0] == "甲乙丙、丁戊己庚辛"
+
+
 def test_long_scenario_names_wrap_instead_of_being_cut() -> None:
     """情境名要和故事第 6 題同一組字（Step 9B.4 定版）：放不下折成兩行、不截斷；折了的那一列往下長，長條不壓到第二行字。"""
     name = "現有產能做滿兩波調價都落地而且第二代布占比過半"

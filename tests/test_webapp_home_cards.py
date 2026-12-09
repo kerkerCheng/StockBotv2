@@ -36,7 +36,7 @@ def _with_card_panels(view, *, rides=(), row=None, rel=None):
 
 
 RIDE = {"node": "tech:cw_dfb_laser", "node_name": "High-power CW DFB laser", "unit_label": "層",
-        "kind_label": "B：量的賭注"}
+        "kind_label": "量的賭注"}
 ROW = {"derived": "missing", "declared": "missing", "derived_label": "缺 X",
        "since": "2026-10-15T14:48:05+00:00", "stall_days": 13,
        "watch": {"until": "2026-11-14", "status": "active", "watch_id": "ew_1", "expires": "2027-01-31"}}

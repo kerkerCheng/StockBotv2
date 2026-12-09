@@ -86,7 +86,7 @@ READING_ROWS = [
     # 節點另有現行的層讀圖、插槽讀圖全部撤回：撤回那一行要帶單位，否則讀起來像整層撤回
     {"node": "mat:aaa", "unit": "socket", "reading_id": None, "status": None},
 ]
-RIDE = {"node": "tech:ai_switch", "node_name": "Data-center switch", "unit_label": "層", "kind_label": "B：量的賭注"}
+RIDE = {"node": "tech:ai_switch", "node_name": "Data-center switch", "unit_label": "層", "kind_label": "量的賭注"}
 GROWTH = {"kind": "layer", "basis_label": "代表公司同一曆季營收加總（換美元）的年增",
           "latest": {"yoy": 0.3139, "period": "2026Q3", "members": ["co:nvidia"]}}
 

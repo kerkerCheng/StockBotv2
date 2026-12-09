@@ -196,14 +196,21 @@ def test_the_fact_check_reads_the_hero_sentences_without_the_source_marks() -> N
 
 def test_the_stock_page_prints_the_hero_before_the_short_story_and_the_die_line_above_the_lamps() -> None:
     app = (ROOT / "webapp" / "static" / "app.js").read_text(encoding="utf-8")
-    page = app[app.index("function stockPage("):app.index("function storyRules(")]
-    assert page.index("heroBlock(view)") < page.index("shortStory(view, ")
+    def body(name: str) -> str:
+        start = app.index(f"function {name}(")
+        return app[start:app.index("\n}\n", start)]
+
+    page = body("stockPage")
+    assert page.index("heroBlock(view)") < page.index("shallowPage(payload, view)")
     hero = app[app.index("function heroBlock("):app.index("function storyRules(")]
     assert "story:hero" in hero and "storyLegend()" in hero and "淺寫" in hero
-    # 會不會死一行在上、四盞燈的全句收在它點下去打開的那個展開裡（`questionNumbers` 的 will_it_die）
-    pieces = app[app.index("function systemPieces("):app.index("function placeOrder(")]
-    dies = pieces[pieces.index("dies: ["):pieces.index("timeline:")]
-    assert dies.index("lampLine(view)") < dies.index("questionNumbers(view, 'will_it_die'") < dies.index("lampsBlock(view, true)")
+    # 會不會死一行在上（2026-12-09 Phase 9C Step 9C.3 起在頂端的狀態列，兩種頁都印）、四盞燈的全句收在它點下去打開的那個展開裡
+    # （`questionNumbers` 的 will_it_die：做深頁在第 12 題、沒做深的頁在快篩之後）
+    detail = body("renderDetail")
+    assert "lampLine(view)" in body("statusLine") and detail.index("statusLine(view)") < detail.index("stockPage(payload, view)")
+    for name in ("systemPieces", "shallowPage"):
+        dies = body(name)
+        assert dies.index("questionNumbers(view, 'will_it_die'") < dies.index("lampsBlock(view, true)"), name
     css = (ROOT / "webapp" / "static" / "story.css").read_text(encoding="utf-8")
     assert ".story-hero span.src" in css
 
@@ -228,36 +235,40 @@ def test_the_system_values_are_spread_into_the_sections_that_talk_about_the_same
     assert "'系統裡的它'" not in code and "系統裡的它" not in code          # 畫面上沒有這個標題（註解裡留著歷史）
     # 一張表：每一項 → 故事頁的哪一節、短故事的哪幾格；節 id 都是合約上的節（alpha.narrative.story_page.SECTION_IDS）
     from alpha.narrative.story_page import SECTION_IDS
+    from alpha.three_lines_page import CARD_BLOCK_PLACES
 
+    # 2026-12-09（Phase 9C Step 9C.3）：做深頁只留七樣——同一個賭注還有誰、三條線卡四塊、押的那一層讀成什麼、確認條件、
+    # 反證、四盞燈、和系統對不上的；沒做深的頁不再走這張表（`shallowPage` 自己排）。
     table = app[app.index("const SYSTEM_PLACES = ["):]
     table = table[:table.index("];")]
-    rows = re.findall(r"\['(\w+)', (null|'[\w-]+'), (null|\[[^\]]*\])\]", table)
-    places = {key: (section.strip("'") if section != "null" else None) for key, section, _ in rows}
-    assert set(places.values()) - {None} <= set(SECTION_IDS)
-    assert places == {"verdict": "bet-kind", "bet": None, "shared": "q3", "seats": None, "diagram": "q1", "path": None,
-                      "demand": "q6", "revenue": "q2", "reading": "q7", "priced": "q9", "price": None, "events": "q9",
-                      "confirm": "q11", "disproof": "q12", "dies": "q12", "timeline": None, "gaps": "system-gap"}
+    rows = re.findall(r"\['([\w:]+)', '([\w-]+)'\]", table)
+    places = dict(rows)
+    assert len(rows) == len(places) and set(places.values()) <= set(SECTION_IDS)
+    assert places == {"shared": "q3", "card:q6": "q6", "reading": "q7", "card:q7": "q7", "card:q8": "q8",
+                      "confirm": "q11", "disproof": "q12", "dies": "q12", "card:q12": "q12", "gaps": "system-gap"}
+    # 卡的四塊接哪一節只有一份（`CARD_BLOCK_PLACES`，L16）：表上的 card 列照它、一列不多不少
+    assert {key: section for key, section in places.items() if key.startswith("card:")} == {
+        f"card:{section}": section for section, _title in CARD_BLOCK_PLACES}
+    # 第 7 題：讀圖那一行在卡的那一塊前面（plan 9C.3 第 2 點）
+    assert list(places).index("reading") < list(places).index("card:q7")
     pieces = body("systemPieces")
-    assert set(re.findall(r"^    (\w+): ", pieces, flags=re.M)) == set(places), "每一項都在表上、表上每一項都有元件"
-    # 故事頁不印故事自己講過的；沒做深的檔一樣都不少
-    for key, call in (("bet", "betLines(row)"), ("seats", "seatsSentence(payload, view)"), ("path", "pathSentences(payload)"),
-                      ("price", "priceFigure(payload)"), ("timeline", "timelineDetail(view)")):
-        assert f"{key}: story ? [] : " in pieces and call in pieces, key
-    assert "story ? null : downsideDetail(view)" in pieces and "reading: story ? [rideReadingLine(payload, view)] : []" in pieces
-    assert "gaps: story ? [storyGapLines(sp)] : []" in pieces and "candidateLine(view, true, story)" in pieces
+    keys = set(re.findall(r"^    (\w+): ", pieces, flags=re.M))
+    assert keys == {key for key in places if not key.startswith("card:")}, "每一項都在表上、表上每一項都有元件"
+    assert "...cardPieces(payload)" in pieces and "out['card:' + block.section]" in body("cardPieces")
+    for gone in ("betLines(", "seatsSentence(", "pathSentences(", "priceFigure(", "timelineDetail(", "pageDiagrams(",
+                 "anchorFigures(", "revenueBars(", "rulerChart(", "eventBlock(", "candidateLine("):
+        assert gone not in pieces, gone
     assert "'和其他檔一起看（公司）→'" in body("candidateLine")
-    # 放的方式：故事頁照節 id、找不到放「回頭看」→ 空位 → 片段最後；短故事照格、找不到放最後一個灰框；表外的項目不丟
+    # 放的方式：故事頁照節 id、找不到放「回頭看」→ 空位 → 片段最後；表外的項目不丟
     place = body("placeInStory")
     assert "'#sp-' + place[1]" in place and "'#sp-bet-kind'" in place and "liveBox(nodes)" in place
     assert "slot.remove()" in place                                       # 合約規定留空的空位用不到就拿掉
-    short = body("shortStory")
-    assert "(place[2] || []).find((s) => at[s])" in short and "slot ? at[slot] : box" in short and "liveBox(nodes)" in short
     order = body("placeOrder")
     assert "!known.has(key)" in order                                     # 表外的項目接在最後，不丟
     assert "'系統現值・每天更新'" in body("liveBox")
     page = body("stockPage")
-    assert "placeInStory(article, systemPieces(payload, view, sp))" in page
-    assert "shortStory(view, systemPieces(payload, view, null))" in page
+    assert "systemPieces(payload, view, sp)" in page and "placeInStory(article, pieces)" in page
+    assert "shallowPage(payload, view)" in page and "shortStory(" not in page
     css = (ROOT / "webapp" / "static" / "story.css").read_text(encoding="utf-8")
     assert ".sys-live {" in css and ".sys-live-tag {" in css and ".story-page .sys-live figure" in css
     assert ".system-block" not in css and ".system-in-story" not in css
