@@ -779,10 +779,14 @@ daily 收工後由它的最後一步啟動 Windows 工作 `StockBotv2-Drain`，�
 它是**另一個 writer**，所以有自己的寫入身分：入口先以 `scheduled_drain` 身分跑 `writer_guard check`（不過就記 skipped、不叫模型）、
 再取鎖，並以環境變數把身分交給本 session——本 session 裡的 `writer_guard check／acquire／release` 都自動用這個身分
 （自己的鎖不擋自己；使用者在別的視窗跑 check 會被它擋，反之亦然）。權限模式寫死 auto：和互動視窗同一個分類器，
-不另加放行、不跳過檢查；init 不是 auto 就被入口殺掉。和單次跑只差四件事：
+不另加放行、不跳過檢查；init 不是 auto 就被入口殺掉。和單次跑只差五件事：
 
 - **Step 0 不過就跳過，不重試**：`writer_guard check` exit 2（鎖在別人手上、working tree 不乾淨、還在避讓窗）
   → 回覆只印一行「排程喚醒跳過：<原因>」就結束：不寫任何檔、不排下一輪（明天 daily 會再觸發）。入口照這一行記 skipped。
+- **停放的新檔不碰**（2026-12-09；12-08 四個還沒 commit 的新節錄擋掉一整輪）：check 過了但輸出的 `parked` 欄不是空的
+  ＝工作目錄裡有上一個 session 留下、還沒 commit 的新檔（prompt 也會列）。它們不是這一輪的：**不改、不刪、不 `git add`、
+  不 commit**；commit 一律指名自己這一輪的檔，不用 `git add -A`、`git add .`；收尾 `git status` 只剩它們就算收乾淨。
+  入口跑完會核對它們的內容與有沒有被收進 git，隔天心跳照實印。範圍與規則見 OPERATIONS「排程 drain」。
 - **不做深**：段「做深挑選」整段跳過——做深要開偵探子代理（`skills/detective`「無人值守永遠不跑」），使用者不在場時不花那份 token；
   ⑤「做深本週還沒開」留給互動 session。其餘各段（含入圖包抽查）照單次跑。
 - **gate 一個都不鬆**：排程叫醒的那一輪沒有任何 `go`；撞到 gate 照 Step 2–3 掛號、接著做下一件。

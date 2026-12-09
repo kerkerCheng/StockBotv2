@@ -99,6 +99,35 @@ def test_real_config_is_a_bounded_trial() -> None:
     assert cfg["execution_time_limit_minutes"] >= cfg["timeout_minutes"] + 10
 
 
+PARK = {"enabled": True, "globs": ["library/raw/*.txt"], "idle_minutes": 60}
+
+
+def test_real_config_parks_only_new_excerpts() -> None:
+    """停放放寬的是一道 guard，範圍只到資料支持的那一格：12-08 擋掉整輪的是 `library/raw/` 底下四個新節錄。
+    要加範圍就要同時改這一條——那是一次 sandbox impact review，不是順手多寫一列。"""
+    assert routine_config.load_drain()["park_untracked"] == PARK
+
+
+def test_park_section_is_optional_and_off_when_missing(tmp_path: Path) -> None:
+    assert routine_config.load_drain(_write_config(tmp_path, GOOD)).get("park_untracked") is None
+    cfg = routine_config.load_drain(_write_config(tmp_path, {**GOOD, "park_untracked": PARK}))
+    assert cfg["park_untracked"] == PARK
+
+
+@pytest.mark.parametrize("bad", [
+    [], {"enabled": "yes"}, {"globs": []}, {"globs": "library/raw/*.txt"}, {"idle_minutes": 5},
+    {"idle_minutes": 60.0}, {"idle_minutes": True},
+    {"globs": ["scripts/*.py"]}, {"globs": ["config/*.json"]},      # 程式與設定不停放
+    {"globs": ["*.txt"]}, {"globs": ["library/*/x.txt"]},           # 要有字面目錄；目錄不收萬用字元
+    {"globs": ["library/raw/**/*.txt"]}, {"globs": ["../x/*.txt"]}, {"globs": ["/abs/*.txt"]},
+    {"globs": ["library\\raw\\*.txt"]}, {"globs": ["library/raw/a.txt"]},
+])
+def test_bad_park_values_fail_closed(tmp_path: Path, bad) -> None:
+    park = bad if isinstance(bad, list) else {**PARK, **bad}
+    with pytest.raises(ValueError):
+        routine_config.load_drain(_write_config(tmp_path, {**GOOD, "park_untracked": park}))
+
+
 # ---------------------------------------------------------------------------
 # trigger（daily ⑳）
 # ---------------------------------------------------------------------------
@@ -240,6 +269,127 @@ def test_run_records_an_exception_and_still_releases_the_lock(tmp_path: Path) ->
     assert not lock.exists()
 
 
+# --- 停放的新檔（2026-12-09）：guard 放行的是「不碰它們照跑」，入口負責說清楚與事後核對 ---
+
+PARKED = "library/raw/a_excerpt.txt"
+DIRTY_GUARD = {"safe": False, "owner": DRAIN_OWNER, "reason_codes": ["dirty_tree"],
+               "reasons": ["working tree 不乾淨——另一個 writer 可能正在進行中，或上一輪沒收乾淨"], "parked": [],
+               "dirty": {"count": 55, "tracked": 48, "untracked": 7, "newest_change": "2026-12-06T23:40:11+08:00",
+                         "sample": [" M AGENTS.md", " M webapp/app.js"]},
+               "park_refused": "有 48 個已追蹤的檔被改動（例 AGENTS.md），寫到一半的程式或文件不能繞過"}
+
+
+def _parked_git(*, status: str = "", tracked: str = "", log: str = ""):
+    heads = iter(["a", "b"])
+
+    def git(*args):
+        if args[0] == "rev-parse":
+            return next(heads)
+        if args[0] == "rev-list":
+            return "1"
+        if args[0] == "status":
+            assert "-uall" in args, "停放的檔要一個一個比，沒被追蹤的目錄不能收成一列"
+            return status
+        if args[0] == "ls-files":
+            return tracked
+        if args[0] == "log":
+            assert args[2] == "a..b" and args[-1] == PARKED
+            return log
+        return ""
+    return git
+
+
+def _run_parked(tmp_path: Path, *, runner, git):
+    (tmp_path / "library" / "raw").mkdir(parents=True)
+    (tmp_path / PARKED).write_text("原文節錄\n", encoding="utf-8")
+    return sd.run(out_dir=tmp_path / "out", now=_clock(datetime(2026, 12, 8, 6, 12, tzinfo=TPE)), load=_cfg,
+                  guard=lambda minutes, env: {"safe": True, "reasons": [], "reason_codes": [], "owner": DRAIN_OWNER,
+                                              "parked": [PARKED], "dirty": {"count": 1}, "park_refused": None},
+                  runner=runner, git=git, lock_path=tmp_path / "lock.json", root=tmp_path)
+
+
+def test_skip_record_keeps_which_files_were_uncommitted(tmp_path: Path) -> None:
+    """事發（12-07、12-08）：兩次跳過的紀錄只有「working tree 不乾淨」一句，回頭只能從逐字稿拼出是哪些檔。"""
+    record = sd.run(out_dir=tmp_path, now=_clock(datetime(2026, 12, 7, 6, 17, tzinfo=TPE)), load=_cfg,
+                    guard=lambda minutes, env: dict(DIRTY_GUARD),
+                    runner=lambda *a, **k: pytest.fail("不得叫模型"), git=_fake_git(["a"]),
+                    lock_path=tmp_path / "lock.json")
+    assert record["status"] == "skipped"
+    assert record["guard"]["dirty"]["tracked"] == 48 and record["guard"]["reason_codes"] == ["dirty_tree"]
+    line = sd.describe_day(date(2026, 12, 7), out_dir=tmp_path)
+    assert line == ("跳過（06:17）：55 個檔沒 commit（最後改動 12-06 23:40）——"
+                    "有 48 個已追蹤的檔被改動（例 AGENTS.md），寫到一半的程式或文件不能繞過")
+
+
+def test_run_without_parked_files_sends_the_plain_prompt(tmp_path: Path) -> None:
+    seen = {}
+
+    def runner(argv, *, prompt, env, stderr_path, timeout_minutes):
+        seen["prompt"] = prompt
+        return _outcome()
+
+    record = sd.run(out_dir=tmp_path, now=_clock(datetime(2026, 12, 8, 6, 52, tzinfo=TPE)), load=_cfg,
+                    guard=lambda minutes, env: {"safe": True, "reasons": []}, runner=runner,
+                    git=_fake_git(["a", "b"]), lock_path=tmp_path / "lock.json")
+    assert seen["prompt"] == sd.PROMPT and record["parked"] is None
+
+
+def test_parked_files_are_named_in_the_prompt_and_left_alone(tmp_path: Path) -> None:
+    """12-08 那一種：只有上一個 session 留下的新節錄——照跑、不碰；它們還在 status 裡，但不算這一輪沒收乾淨。"""
+    seen = {}
+
+    def runner(argv, *, prompt, env, stderr_path, timeout_minutes):
+        seen["prompt"] = prompt
+        return _outcome()
+
+    record = _run_parked(tmp_path, runner=runner,
+                         git=_parked_git(status=f"?? {PARKED}\n M docs/research-log.md"))
+    assert seen["prompt"].startswith(sd.PROMPT) and PARKED in seen["prompt"]
+    for words in ("不改", "不刪", "不 `git add`", "不 commit", "git add -A"):
+        assert words in seen["prompt"], words
+    assert record["status"] == "ok"
+    assert record["parked"] == {"paths": [PARKED], "changed": [], "tracked": [], "commits": []}
+    assert record["dirty_after"] == [" M docs/research-log.md"], "停放的檔不算沒收乾淨；這一輪自己留下的照算"
+    line = sd.describe_day(date(2026, 12, 8), out_dir=tmp_path / "out")
+    assert "上一個 session 停放的 1 個新檔沒碰" in line and "工作目錄沒收乾淨" in line
+
+
+@pytest.mark.parametrize("touch", ["rewrite", "delete"])
+def test_a_changed_parked_file_is_said_out_loud(tmp_path: Path, touch) -> None:
+    """放行與收緊同時發生：prompt 那一句靠模型遵守，所以跑完由程式核對內容雜湊。"""
+    def runner(argv, *, prompt, env, stderr_path, timeout_minutes):
+        if touch == "rewrite":
+            (tmp_path / PARKED).write_text("被改過\n", encoding="utf-8")
+        else:
+            (tmp_path / PARKED).unlink()
+        return _outcome()
+
+    record = _run_parked(tmp_path, runner=runner, git=_parked_git())
+    assert record["parked"]["changed"] == [PARKED] and record["parked"]["tracked"] == []
+    assert "**上一個 session 停放的檔被改或被刪**（1 個" in sd.describe_day(date(2026, 12, 8), out_dir=tmp_path / "out")
+
+
+@pytest.mark.parametrize("log, words", [
+    # 12-08 真的發生過的順序：你 07:09 回來續工，那個 session 07:11 自己把節錄 commit 了——drain 若那時正在跑，
+    # 程式分不出是誰收的（同一個 git 使用者），所以印收它們的那個 commit，不替任何一邊下結論。
+    ("8666a312 做深 1815.TWO（外勤）：富喬財報四份節錄\n", "被收進 git（8666a312 做深 1815.TWO（外勤）：富喬財報四份節錄）"),
+    ("", "被收進 git（只 git add、還沒 commit）"),
+])
+def test_a_parked_file_that_got_committed_names_the_commit(tmp_path: Path, log, words) -> None:
+    record = _run_parked(tmp_path, runner=lambda *a, **k: _outcome(),
+                         git=_parked_git(tracked=PARKED + "\0", log=log))
+    assert record["parked"]["tracked"] == [PARKED] and record["parked"]["changed"] == []
+    line = sd.describe_day(date(2026, 12, 8), out_dir=tmp_path / "out")
+    assert words in line and "是你那邊的 session 收的就沒事" in line and "沒碰" not in line
+
+
+def test_park_note_caps_the_list() -> None:
+    paths = [f"library/raw/f{n:02d}.txt" for n in range(sd.PARK_NOTE_MAX + 3)]
+    note = sd.park_note(paths)
+    assert paths[sd.PARK_NOTE_MAX - 1] in note and paths[sd.PARK_NOTE_MAX] not in note
+    assert f"等共 {len(paths)} 個" in note
+
+
 @pytest.mark.parametrize("outcome, status, words", [
     (_outcome("……\n排程喚醒跳過：working tree 不乾淨"), "skipped", "working tree 不乾淨"),
     (_outcome("做完了但忘了收尾那一行"), "ok", "沒有「drain 完成」"),
@@ -319,6 +469,18 @@ YESTERDAY = date(2026, 12, 8)
              "done_line": None, "dirty_after": [" M a.py"]}, "工作目錄沒收乾淨"),
     ("run", {"status": "skipped", "started_at": "2026-12-08T06:52:00+08:00", "reason": "working tree 不乾淨"},
      "昨天 跳過（06:52）：working tree 不乾淨"),
+    # 12-08 那一種在停放關著時：四個新檔、沒有已追蹤的改動——印理由；沒有理由（舊版 guard）就舉一個檔
+    ("run", {"status": "skipped", "started_at": "2026-12-08T06:12:00+08:00", "reason": "working tree 不乾淨",
+             "guard": {"reason_codes": ["dirty_tree"], "reasons": ["working tree 不乾淨"],
+                       "dirty": {"count": 4, "tracked": 0, "untracked": 4,
+                                 "newest_change": "2026-12-07T21:12:05+08:00",
+                                 "sample": ["?? library/raw/mops_1815_excerpt.txt"]},
+                       "park_refused": "停放沒開（config 的 drain.park_untracked）"}},
+     "昨天 跳過（06:12）：4 個檔沒 commit（最後改動 12-07 21:12）——停放沒開"),
+    ("run", {"status": "skipped", "started_at": "2026-12-08T06:12:00+08:00", "reason": "x",
+             "guard": {"reason_codes": ["dirty_tree", "lock_held"], "reasons": ["working tree 不乾淨", "鎖在別人手上"],
+                       "dirty": {"count": 2, "sample": [" M a.py", "?? b.txt"]}, "park_refused": None}},
+     "昨天 跳過（06:12）：2 個檔沒 commit，例 a.py；鎖在別人手上"),
     ("run", {"status": "running", "started_at": "2026-12-08T06:52:00+08:00"}, "沒收尾"),
     ("run", {"status": "timeout", "started_at": "2026-12-08T06:52:00+08:00", "reason": "超過 300 分鐘"}, "**逾時**"),
     ("run", "{壞掉", "執行紀錄讀不到"),

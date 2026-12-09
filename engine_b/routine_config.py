@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Mapping
@@ -253,6 +254,13 @@ def _hhmm(raw: Any, where: str) -> tuple[int, int]:
     return int(parts[0]), int(parts[1])
 
 
+#: 排程 drain「停放」能收的副檔名（封閉字彙）：只有文件。程式、設定、資料檔沒 commit 時 drain 照舊整輪不跑。
+PARK_SUFFIXES = ("txt", "md")
+#: 停放範圍的寫法：字面目錄＋`/*.<副檔名>`（目錄不收萬用字元、不收 `..`；`*` 只在檔名、不跨目錄）。
+_PARK_GLOB = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*)*/\*\.(?:"
+                        + "|".join(PARK_SUFFIXES) + ")")
+
+
 def load_drain(path: Path = DEFAULT_CONFIG) -> dict[str, Any]:
     """`drain` 區塊（排程 drain，B 試跑；2026-12-06 使用者同意）：daily 收工後觸發 Windows 工作，由它在另一個行程
     無人值守跑一輪 research-drain（`crons/scheduled_drain.py`）。
@@ -303,6 +311,19 @@ def load_drain(path: Path = DEFAULT_CONFIG) -> dict[str, Any]:
         claude = Path(os.path.expandvars(raw_claude))
     else:
         raise ValueError("drain.claude_path 必須是 null 或非空字串")
+    park = block.get("park_untracked")
+    if park is not None:
+        # 選填（沒寫＝不停放，working tree 有任何沒 commit 的東西就照舊擋）。寫了就要合法——它放寬的是一道 guard。
+        if not isinstance(park, dict) or not isinstance(park.get("enabled"), bool):
+            raise ValueError("drain.park_untracked 必須是 object，且 enabled 是 true 或 false")
+        globs = park.get("globs")
+        if (not isinstance(globs, list) or not globs
+                or not all(isinstance(glob, str) and _PARK_GLOB.fullmatch(glob) for glob in globs)):
+            raise ValueError("drain.park_untracked.globs 必須是非空 list，每條是「字面目錄/*.副檔名」"
+                             f"（副檔名限 {PARK_SUFFIXES}——只停放文件，不停放程式或設定）：{globs!r}")
+        idle = park.get("idle_minutes")
+        if isinstance(idle, bool) or not isinstance(idle, int) or not 30 <= idle <= 1440:
+            raise ValueError(f"drain.park_untracked.idle_minutes 必須是 30..1440 的整數：{idle!r}")
     resolved = dict(block)
     resolved.update(configured=True, claude_path_resolved=claude, trial_from_date=start, trial_until_date=until,
                     cutoff=cutoff)

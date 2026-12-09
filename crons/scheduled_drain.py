@@ -15,7 +15,10 @@ push，塞進 daily 等於把 daily 的無人值守權限一次加寬到研究�
 - `trigger`（daily ⑳）：`drain` 開著、在試跑期間、daily 在截止時刻前走到這一步 → `schtasks /Run /TN <task_name>`；
   不觸發也寫理由。紀錄 `library/private/heartbeat/drain_trigger_<日期>.json`。
 - `run`（Windows 工作的入口，pythonw、沒有主控台視窗）：
-  ① `writer_guard check` 不過就記 skipped、**不叫模型**（跳過的理由由程式記，不靠模型說）；
+  ① `writer_guard check` 不過就記 skipped、**不叫模型**（跳過的理由由程式記，不靠模型說）；working tree 不乾淨時
+     連「哪些檔」一起記（2026-12-09：試跑三天跳過兩天，紀錄裡沒有一個字說是哪些檔）。check 回 `parked`＝上一個
+     session 留下、還沒 commit 的新研究檔（規則住 `scripts/writer_guard.py`）：這一輪照跑、prompt 寫明不碰它們，
+     跑完由程式核對它們的內容沒變、也沒被 `git add`；
   ② 以 `scheduled_drain` 身分取寫入鎖（TTL＝時限＋15 分）——你在別的視窗跑 check／acquire 會被它擋，不再是兩個 interactive；
   ③ 跑 `claude -p`，權限模式 `auto`：和你自己開的視窗同一個分類器，**不加 allowedTools、不跳過權限**；init 事件的
      permissionMode 不是 auto 就殺整個行程樹（同 daily 的能力檢查：旗標被 CLI 改寫或忽略時，紀錄說了算）；
@@ -31,6 +34,7 @@ push，塞進 daily 等於把 daily 的無人值守權限一次加寬到研究�
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import subprocess
@@ -69,6 +73,18 @@ PROMPT = (
     "撞到 gate 照常掛號後接著做下一件；跑完照常收尾（commit、push、重算、放鎖）；研究日誌那一節標題寫「（排程喚醒）」。"
     "回覆的最後一行單獨寫：drain 完成：待你決定 N（本輪新 K）｜<批次行，或「沒有要你批的」>"
 )
+
+#: prompt 裡最多列幾個停放的檔名（其餘寫「等共 N 個」；完整清單在 session 自己跑的 writer_guard check 輸出裡）。
+PARK_NOTE_MAX = 12
+
+
+def park_note(paths: list[str]) -> str:
+    """有停放的檔時接在 PROMPT 後面的一段：它們是誰的、這一輪不准對它們做什麼、收尾怎麼算乾淨。"""
+    shown = "、".join(paths[:PARK_NOTE_MAX]) + (f" 等共 {len(paths)} 個" if len(paths) > PARK_NOTE_MAX else "")
+    return ("\n\n工作目錄裡有上一個 session 停放、還沒 commit 的新檔（Step 0 的 writer_guard check 已把它們算成不擋，"
+            f"輸出的 parked 欄列得出全部）：{shown}。它們不是這一輪的：不改、不刪、不 `git add`、不 commit——"
+            "commit 一律指名自己這一輪的檔，不用 `git add -A`、`git add .`；收尾時 `git status` 只剩這幾個檔就算收乾淨。")
+
 
 #: 不得出現在 argv 的旗標與值（`tests/test_scheduled_drain.py` 斷言）：權限只用 auto 模式——不另開放行、不跳過檢查、
 #: 不把權限詢問轉給別的工具、不加目錄或外部工具伺服器、不換成其他權限模式；session 要留在 ~/.claude/projects/ 供稽核。
@@ -310,11 +326,23 @@ def _guard(minutes: float, env: Mapping[str, str]) -> dict[str, Any]:
     return payload
 
 
+def _sha256(path: Path) -> str | None:
+    """檔案內容的雜湊；讀不到（被刪、被搬走）回 None。"""
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
+#: 執行紀錄裡 `guard` 那一格留哪些欄（check 的整份輸出還有時鐘與鎖，那些在別的欄或不需要）。
+GUARD_KEEP = ("safe", "reasons", "reason_codes", "owner", "dirty", "parked", "park_refused")
+
+
 def run(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = None,
         load: Callable[[], Mapping[str, Any]] | None = None,
         guard: Callable[[float, Mapping[str, str]], Mapping[str, Any]] = _guard,
         runner: Callable[..., Mapping[str, Any]] = stream_claude,
-        git: Callable[..., str] = _git, lock_path: Path | None = None) -> dict[str, Any]:
+        git: Callable[..., str] = _git, lock_path: Path | None = None, root: Path = ROOT) -> dict[str, Any]:
     """Windows 工作的入口：guard → 取鎖 → claude -p（auto）→ 放鎖、寫紀錄。任何例外都寫進紀錄（pythonw 沒有主控台）。"""
     from engine_b.routine_config import load_drain
     from engine_b.writer_lock import WriterLockHeld, acquire, release
@@ -326,7 +354,8 @@ def run(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = None,
     record: dict[str, Any] = {
         "schema": RUN_SCHEMA, "date": day.isoformat(), "started_at": started.isoformat(), "finished_at": None,
         "status": "running", "reason": None, "guard": None, "head_before": None, "head_after": None,
-        "commits": None, "dirty_after": None, "exit": None, "init": None, "events": None, "done_line": None,
+        "commits": None, "dirty_after": None, "parked": None, "exit": None, "init": None, "events": None,
+        "done_line": None,
         "result_tail": None, "num_turns": None, "cost_usd": None,
         "stderr_log": str(out_dir / f"drain_run_{day.isoformat()}.stderr.txt"),
     }
@@ -348,9 +377,15 @@ def run(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = None,
         env = child_env()
         lock_minutes = float(cfg["timeout_minutes"]) + LOCK_SLACK_MINUTES
         verdict = dict(guard(lock_minutes, env))
-        record["guard"] = {"safe": verdict.get("safe"), "reasons": verdict.get("reasons"), "owner": verdict.get("owner")}
+        record["guard"] = {key: verdict.get(key) for key in GUARD_KEEP}
         if not verdict.get("safe"):
             return finish("skipped", "；".join(map(str, verdict.get("reasons") or ["writer_guard check 不過"])))
+        # 停放的檔：開跑前記下內容雜湊，跑完核對（guard 放行的是「不碰它們」，不是「可以順手收進來」）。
+        parked = [str(item) for item in verdict.get("parked") or []]
+        parked_before = {item: _sha256(root / item) for item in parked}
+        if parked:
+            record["parked"] = {"paths": parked, "changed": None, "tracked": None}
+        prompt = PROMPT + (park_note(parked) if parked else "")
         try:
             acquire(DRAIN_OWNER, ttl_minutes=lock_minutes, purpose="排程 drain（crons/scheduled_drain.py run）",
                     path=lock_path)
@@ -359,7 +394,7 @@ def run(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = None,
         locked = True
         record["head_before"] = git("rev-parse", "HEAD") or None
         _save(path, record)
-        outcome = runner(claude_argv(cfg), prompt=PROMPT, env=env, stderr_path=Path(record["stderr_log"]),
+        outcome = runner(claude_argv(cfg), prompt=prompt, env=env, stderr_path=Path(record["stderr_log"]),
                          timeout_minutes=float(cfg["timeout_minutes"]))
         release(DRAIN_OWNER, path=lock_path)
         locked = False
@@ -370,12 +405,26 @@ def run(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = None,
         if record["head_before"] and head_after:
             count = git("rev-list", "--count", f"{record['head_before']}..{head_after}")
             commits = int(count) if count.isdigit() else None
-        dirty = [line for line in git("status", "--porcelain").splitlines() if line.strip()]
+        # 停放的檔照樣沒被追蹤、照樣在 status 裡——它們不算「這一輪沒收乾淨」；被改了或被 add 了才是問題，另外記。
+        still_parked = {f"?? {item}" for item in parked}
+        dirty = [line for line in git("status", "--porcelain", "-uall").splitlines()
+                 if line.strip() and line.strip() not in still_parked]
+        park_report = None
+        if parked:
+            tracked_now = {name for name in git("ls-files", "-z", "--", *parked).split("\0") if name}
+            park_report = {"paths": parked,
+                           "changed": [item for item in parked if _sha256(root / item) != parked_before[item]],
+                           "tracked": [item for item in parked if item in tracked_now], "commits": []}
+            # 被收進 git 的：程式分不出是 drain 收的還是原 session 這段期間回來自己收的（同一個 git 使用者），
+            # 所以把收它們的 commit 記下來——標題一看就知道是誰的（L18：標籤要指得回原始證據）。
+            if park_report["tracked"] and record["head_before"] and head_after:
+                log = git("log", "--format=%h %s", f"{record['head_before']}..{head_after}", "--", *parked)
+                park_report["commits"] = [line.strip() for line in log.splitlines() if line.strip()][:3]
         return finish(verdict["status"], verdict.get("reason"), exit=outcome.get("exit"), init=outcome.get("init"),
                       events=outcome.get("events"), done_line=verdict.get("done_line"),
                       result_tail=str(result.get("result") or "")[-1500:] or None,
                       num_turns=result.get("num_turns"), cost_usd=result.get("total_cost_usd"),
-                      head_after=head_after, commits=commits, dirty_after=dirty[:10] or None)
+                      head_after=head_after, commits=commits, dirty_after=dirty[:10] or None, parked=park_report)
     except Exception as exc:  # noqa: BLE001 — pythonw 沒有主控台，例外不寫進紀錄就等於沒發生
         return finish("failed", f"{type(exc).__name__}: {exc}")
     finally:
@@ -394,7 +443,35 @@ def _hm(raw: Any) -> str:
         return "?"
 
 
+def _mdhm(raw: Any) -> str:
+    try:
+        return datetime.fromisoformat(str(raw)).strftime("%m-%d %H:%M")
+    except ValueError:
+        return "?"
+
+
 _FAILED_WORDS = {"failed": "失敗", "timeout": "逾時", "capability_violation": "權限模式不對、已終止"}
+
+
+def _skip_words(run_rec: Mapping[str, Any]) -> str:
+    """跳過那天的一句。working tree 不乾淨時印「幾個檔、最後什麼時候改、為什麼不能當成停放（或舉一個檔）」——
+    擋下的理由要指得出是哪些檔；其他理由（鎖、避讓窗）照 check 的原句。"""
+    guard_rec = run_rec.get("guard") if isinstance(run_rec.get("guard"), Mapping) else {}
+    codes = list(guard_rec.get("reason_codes") or [])
+    reasons = list(guard_rec.get("reasons") or [])
+    evidence = guard_rec.get("dirty")
+    if "dirty_tree" not in codes or not isinstance(evidence, Mapping) or len(codes) != len(reasons):
+        return str(run_rec.get("reason"))
+    text = f"{evidence.get('count')} 個檔沒 commit"
+    if evidence.get("newest_change"):
+        text += f"（最後改動 {_mdhm(evidence['newest_change'])}）"
+    sample = [str(item)[3:] for item in evidence.get("sample") or []]
+    if guard_rec.get("park_refused"):
+        text += f"——{guard_rec['park_refused']}"
+    elif sample:
+        text += f"，例 {sample[0]}"
+    others = [reason for code, reason in zip(codes, reasons) if code != "dirty_tree"]
+    return "；".join([text, *map(str, others)])
 
 
 def describe_day(day: date, *, out_dir: Path = OUT_DIR) -> str | None:
@@ -413,9 +490,20 @@ def describe_day(day: date, *, out_dir: Path = OUT_DIR) -> str | None:
             text += f"：{str(done).split('：', 1)[-1].strip()}" if done else "，**最後沒有「drain 完成」那一行**"
             if run_rec.get("dirty_after"):
                 text += f"；**工作目錄沒收乾淨**（{len(run_rec['dirty_after'])} 個檔）"
+            parked = run_rec.get("parked")
+            if isinstance(parked, Mapping) and parked.get("paths"):
+                changed, tracked = list(parked.get("changed") or []), list(parked.get("tracked") or [])
+                if changed:
+                    text += f"；**上一個 session 停放的檔被改或被刪**（{len(changed)} 個，例 {changed[0]}）"
+                if tracked:
+                    by = str((parked.get("commits") or ["只 git add、還沒 commit"])[0])
+                    text += (f"；停放的 {len(tracked)} 個新檔這段期間被收進 git（{by[:60]}）"
+                             "——是你那邊的 session 收的就沒事")
+                if not changed and not tracked:
+                    text += f"；上一個 session 停放的 {len(parked['paths'])} 個新檔沒碰"
             return text
         if status == "skipped":
-            return f"跳過（{start}）：{run_rec.get('reason')}"
+            return f"跳過（{start}）：{_skip_words(run_rec)}"
         if status == "running":
             return f"**沒收尾**（{start} 開跑後沒有結束紀錄——行程被終止或關機？）"
         return f"**{_FAILED_WORDS.get(str(status), status)}**（{start} 開跑）：{run_rec.get('reason')}"

@@ -273,3 +273,147 @@ def test_unknown_owner_fails_closed(monkeypatch) -> None:
     _owner_at(monkeypatch, env_owner="scheduled", lock_owner=None)
     with pytest.raises(SystemExit):
         writer_guard.main(["check", "--minutes", "10"])
+
+
+# ---------------------------------------------------------------------------
+# working tree 不乾淨：是哪些檔、以及排程 drain 可以不擋的那一種（2026-12-09）
+#
+# 事發：排程 drain 試跑三天跳過兩天，理由都是「working tree 不乾淨」，紀錄裡沒有一個字說是哪些檔。回頭從逐字稿拼：
+# 兩次都是前一晚的 session 中斷、沒人在場、鎖沒人拿。12-07 是寫到一半的程式（48 個已追蹤檔），擋是對的；
+# 12-08 是四個還沒 commit 的新節錄（閒置九小時），白擋一整輪。
+#
+# 這是放寬一道 guard，所以驗收寫成兩面：「12-08 那一種真的從擋下翻成放行」，以及「其他每一種都沒有翻」
+# （已追蹤檔的改動、範圍外的新檔、剛寫的檔、互動 session、鎖在別人手上、設定關著）。
+
+PARK_RULE = {"enabled": True, "globs": ["library/raw/*.txt"], "idle_minutes": 60}
+NOW_1208 = datetime(2026, 12, 8, 7, 0, tzinfo=TPE)  # `_owner_at` 固定的時點：daily 06:46 收工之後
+EXCERPTS = ["library/raw/mops_1815_fs_2023_income_statement_excerpt.txt",
+            "library/raw/mops_1815_fs_2025_income_statement_excerpt.txt"]
+
+
+def _status(*entries: str) -> str:
+    """`git status --porcelain=v1 -z` 的長相：每筆以 NUL 結尾。"""
+    return "".join(entry + "\0" for entry in entries)
+
+
+def _tree(tmp_path, monkeypatch, *, owner: str | None, status: str, rule=PARK_RULE, age_minutes: float = 540,
+          lock_owner: str | None = None) -> None:
+    """把 12-08 早上的現場搭起來：`tmp_path` 當 repo 根，狀態列出來的新檔真的寫在裡面、修改時間往前推。"""
+    import os
+
+    _owner_at(monkeypatch, env_owner=owner, lock_owner=lock_owner)
+    monkeypatch.setattr(writer_guard, "ROOT", tmp_path)
+    monkeypatch.setattr(writer_guard, "_git", lambda *a: status if a[0] == "status" else "abc123")
+    monkeypatch.setattr(writer_guard, "_park_rule", lambda: rule)
+    stamp = NOW_1208.timestamp() - age_minutes * 60
+    for field in status.split("\0"):
+        if field.startswith("?? "):
+            path = tmp_path / field[3:]
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("節錄\n", encoding="utf-8")
+            os.utime(path, (stamp, stamp))
+
+
+def _check(capsys) -> tuple[int, dict]:
+    code = writer_guard.main(["check", "--minutes", "315"])
+    return code, json.loads(capsys.readouterr().out)
+
+
+def test_dirty_check_says_which_files(capsys, monkeypatch, tmp_path) -> None:
+    """L12：會改變輸出的輸入必須出現在輸出的證據欄位裡——「不乾淨」要指得出是哪些檔、最後什麼時候改的。"""
+    _tree(tmp_path, monkeypatch, owner=None, status=_status(" M webapp/app.js", "?? library/raw/a_excerpt.txt"))
+    code, payload = _check(capsys)
+
+    assert code == 2 and payload["reason_codes"] == ["dirty_tree"]
+    assert payload["dirty"]["count"] == 2 and payload["dirty"]["tracked"] == 1 and payload["dirty"]["untracked"] == 1
+    assert payload["dirty"]["sample"] == [" M webapp/app.js", "?? library/raw/a_excerpt.txt"]
+    assert payload["dirty"]["newest_change"] == "2026-12-07T22:00:00+08:00"
+    assert payload["parked"] == [] and payload["park_refused"] is None, "互動 session 沒有停放這回事"
+
+
+def test_clean_tree_reports_no_dirty_evidence(capsys, monkeypatch, tmp_path) -> None:
+    _tree(tmp_path, monkeypatch, owner="scheduled_drain", status="")
+    code, payload = _check(capsys)
+    assert code == 0 and payload["dirty"] is None and payload["parked"] == [] and payload["reason_codes"] == []
+
+
+def test_drain_is_not_blocked_by_parked_new_excerpts(capsys, monkeypatch, tmp_path) -> None:
+    """這一條就是修好的證據：12-08 早上的現場（只有前一晚留下的新節錄），判定從擋下翻成放行。"""
+    _tree(tmp_path, monkeypatch, owner="scheduled_drain", status=_status(*(f"?? {path}" for path in EXCERPTS)))
+    code, payload = _check(capsys)
+
+    assert code == 0, payload["reasons"]
+    assert payload["safe"] is True and payload["reasons"] == [] and payload["reason_codes"] == []
+    assert payload["parked"] == EXCERPTS, "放行的同時列出是哪些檔——入口要寫進 prompt、跑完要核對"
+    assert payload["dirty"]["count"] == 2, "證據照留：它們還在那裡，只是不擋"
+
+
+def test_the_same_files_still_block_your_interactive_check(capsys, monkeypatch, tmp_path) -> None:
+    """停放只對排程 drain 成立：你自己在場，看得到那些檔，該收的自己收。"""
+    _tree(tmp_path, monkeypatch, owner=None, status=_status(*(f"?? {path}" for path in EXCERPTS)))
+    code, payload = _check(capsys)
+    assert code == 2 and payload["reason_codes"] == ["dirty_tree"] and payload["parked"] == []
+
+
+@pytest.mark.parametrize("status, kwargs, words", [
+    # 12-07 那一種：寫到一半的程式——照舊擋，而且說得出是哪一個
+    (_status(" M webapp/app.js", f"?? {EXCERPTS[0]}"), {}, "已追蹤的檔被改動（例 webapp/app.js）"),
+    (_status(f"A  {EXCERPTS[0]}"), {}, "已追蹤的檔被改動"),                      # 已經 git add 的不算停放
+    (_status(f"R  {EXCERPTS[0]}", "library/raw/old_excerpt.txt"), {}, "已追蹤的檔被改動"),
+    (_status("?? docs/plans/draft.md"), {}, "不在停放範圍"),
+    (_status("?? library/raw/sub/deep_excerpt.txt"), {}, "不在停放範圍"),        # `*` 不跨目錄
+    (_status("?? library/raw/dir.txt/inner.py"), {}, "不在停放範圍"),            # 層數要一樣，不是只比前三層
+    (_status("?? library/raw/note.meta.json"), {}, "不在停放範圍"),
+    (_status("?? xlibrary/raw/a_excerpt.txt"), {}, "不在停放範圍"),              # 從 repo 根對齊
+    (_status("?? library/raw/has space.txt"), {}, "不在停放範圍"),               # 檔名只收一般字元
+    (_status("?? library/raw/tests.py"), {}, "不在停放範圍"),
+    (_status(f"?? {EXCERPTS[0]}"), {"age_minutes": 20}, "20 分鐘前才寫"),        # 可能有人正在寫
+    (_status(f"?? {EXCERPTS[0]}"), {"rule": None}, "停放沒開"),
+    (_status(*(f"?? library/raw/f{n:02d}.txt" for n in range(41))), {}, "超過停放上限"),
+])
+def test_everything_else_still_blocks_the_drain(capsys, monkeypatch, tmp_path, status, kwargs, words) -> None:
+    _tree(tmp_path, monkeypatch, owner="scheduled_drain", status=status, **kwargs)
+    code, payload = _check(capsys)
+
+    assert code == 2 and payload["safe"] is False
+    assert payload["reason_codes"] == ["dirty_tree"] and payload["parked"] == []
+    assert words in payload["park_refused"], payload["park_refused"]
+
+
+def test_parked_files_do_not_open_any_other_door(capsys, monkeypatch, tmp_path) -> None:
+    """補償控制：停放只放行「working tree 不乾淨」這一條理由；鎖在你手上時照樣擋。"""
+    _tree(tmp_path, monkeypatch, owner="scheduled_drain", status=_status(f"?? {EXCERPTS[0]}"),
+          lock_owner="interactive")
+    code, payload = _check(capsys)
+    assert code == 2 and payload["reason_codes"] == ["lock_held"] and payload["parked"] == [EXCERPTS[0]]
+
+
+def test_real_park_rule_comes_from_the_drain_config(monkeypatch, tmp_path) -> None:
+    assert writer_guard._park_rule() == PARK_RULE
+    monkeypatch.setattr(writer_guard, "CONFIG", tmp_path / "missing.json")
+    assert writer_guard._park_rule() is None, "設定讀不到＝不停放（照舊擋），不是放行"
+    (tmp_path / "missing.json").write_text('{"drain": {"enabled": "yes"}}', encoding="utf-8")
+    assert writer_guard._park_rule() is None, "設定不合法也一樣"
+
+
+def test_dirty_entries_parse_what_git_really_prints(tmp_path, monkeypatch) -> None:
+    """用真的 git 開一個小 repo：第一筆狀態碼以空白開頭、沒被追蹤的目錄要展開到檔、檔名有空白、改名佔兩格。"""
+    import subprocess
+
+    def git(*args: str) -> None:
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "core.autocrlf=false",
+                        *args], cwd=tmp_path, check=True, capture_output=True)
+
+    git("init", "-q")
+    for name in ("a.py", "old name.txt"):
+        (tmp_path / name).write_text("x\n", encoding="utf-8")
+    git("add", ".")
+    git("commit", "-q", "-m", "init")
+    (tmp_path / "a.py").write_text("y\n", encoding="utf-8")
+    git("mv", "old name.txt", "new name.txt")
+    (tmp_path / "library" / "raw").mkdir(parents=True)
+    (tmp_path / "library" / "raw" / "b_excerpt.txt").write_text("z\n", encoding="utf-8")
+
+    monkeypatch.setattr(writer_guard, "ROOT", tmp_path)
+    assert sorted(writer_guard._dirty_entries()) == [
+        (" M", "a.py"), ("??", "library/raw/b_excerpt.txt"), ("R ", "new name.txt")]

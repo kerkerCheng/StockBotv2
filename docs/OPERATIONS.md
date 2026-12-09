@@ -97,6 +97,9 @@ daily ⑳        python -m crons.scheduled_drain trigger
                  → 否則 schtasks /Run /TN StockBotv2-Drain
 StockBotv2-Drain  pythonw crons\scheduled_drain.py run
                  ① writer_guard check（身分 scheduled_drain）不過 → 記 skipped，不叫模型
+                    working tree 不乾淨時連「幾個檔、哪些、最後什麼時候改」一起記（check 輸出的 dirty 欄）
+                    例外（停放）：沒 commit 的東西全部是 drain.park_untracked 範圍內、閒置夠久的新檔 → check 照過、
+                    列在 parked 欄；這一輪 prompt 寫明不碰它們，跑完入口核對內容沒變、也沒被 git add
                  ② 取寫入鎖（身分 scheduled_drain，TTL＝timeout＋15 分；同身分續期不縮短）
                  ③ claude -p --permission-mode auto --model … --effort … --output-format stream-json（prompt 走 stdin）
                     init 的 permissionMode 不是 auto → 殺整個行程樹；逾時 → 殺整個行程樹
@@ -116,7 +119,9 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json    # 狀態、
 
 | 情況 | 那一行印什麼 |
 |---|---|
-| 鎖在你手上、工作目錄不乾淨、還在避讓窗 | 「跳過（HH:MM）：<writer_guard 的理由>」——模型沒被叫 |
+| 鎖在你手上、還在避讓窗 | 「跳過（HH:MM）：<writer_guard 的理由>」——模型沒被叫 |
+| 工作目錄有沒 commit 的檔（2026-12-09 起帶證據） | 「跳過（HH:MM）：N 個檔沒 commit（最後改動 MM-DD HH:MM）——<為什麼不能當成停放>」，例如「有 48 個已追蹤的檔被改動（例 AGENTS.md），寫到一半的程式或文件不能繞過」。完整清單在 `drain_run_<日期>.json` 的 `guard.dirty` |
+| 只有上一個 session 留下的新節錄（停放） | 不跳過：「跑完 …；上一個 session 停放的 N 個新檔沒碰」。內容變了或不見了 → 「**上一個 session 停放的檔被改或被刪**（N 個，例 …）」；這段期間被 `git add`／commit → 「停放的 N 個新檔這段期間被收進 git（<收它們的 commit>）——是你那邊的 session 收的就沒事」（同一個 git 使用者，程式分不出是 drain 還是你回來續工的 session 收的，所以印 commit 讓你一眼看出來）。清單在 `drain_run_<日期>.json` 的 `parked` |
 | session 自己在 Step 0 判跳過 | 「跳過（HH:MM）：<那一行的原因>」 |
 | daily 09:00 以後才走到 ⑳、試跑到期、關閉 | 「沒觸發：<理由>」 |
 | 觸發了但工作沒起來（登出、工作被停用） | 「**觸發了但沒有執行紀錄**」＋查證命令 |
@@ -125,6 +130,12 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json    # 狀態、
 | 權限模式不是 auto | 「**權限模式不對、已終止**」 |
 | 跑完但沒收尾那一行／工作目錄沒收乾淨 | 「跑完 …，**最後沒有「drain 完成」那一行**」／「**工作目錄沒收乾淨**（N 個檔）」 |
 | 行程被殺、關機 | 「**沒收尾**（HH:MM 開跑後沒有結束紀錄）」 |
+
+**停放的範圍**（`config/daily_routine.json` 的 `drain.park_untracked`；規則住 `scripts/writer_guard.py::_parkable`，只對
+`scheduled_drain` 身分成立，你自己的視窗照舊擋）：沒 commit 的東西**全部**符合才算——都是沒被追蹤的新檔（已追蹤檔的改動、
+已經 `git add` 的都不算）、路徑落在 `globs`（現在只有 `library/raw/*.txt`）、檔名只有一般字元、每個檔閒置滿 `idle_minutes`
+（60）、不超過 40 個。有一個不符合就整輪照舊跳過，並印出是哪一條。關掉：`park_untracked.enabled` 改 `false`。
+它們留在原地、照樣沒被追蹤，原 session 回來自己收——入口**不替它 commit**（`library/raw/*.txt` 也可能是還沒補排除行的逐字稿全文）。
 
 **回滾**：`drain.enabled` 改 `false`（⑳ 照跑、只寫「沒觸發」）；連工作一起停：`python scripts\register_drain_task.py --disable`。
 **你自己要開 drain 時不用先停它**——兩邊各有寫入身分，鎖在誰手上誰先做，另一邊的 check 會被擋。

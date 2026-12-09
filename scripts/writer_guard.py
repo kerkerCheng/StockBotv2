@@ -20,8 +20,10 @@ lost update**——daily 剛 harvest 進來的 lead 被互動 session 用舊記�
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import json
 import os
+import re
 import subprocess
 import sys
 from datetime import datetime, timedelta
@@ -76,7 +78,113 @@ def _git(*args: str) -> str:
     result = subprocess.run(
         ["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8"
     )
-    return (result.stdout or "").strip()
+    # 只去尾端換行：`status` 第一筆的狀態碼可能以空白開頭（` M path`），整段 strip 會把它吃掉。
+    return (result.stdout or "").rstrip("\r\n")
+
+
+# ---------------------------------------------------------------------------
+# working tree 不乾淨：是哪些檔（證據），以及排程 drain 可以不擋的那一種（停放）
+#
+# 事發（2026-12-07、12-08）：排程 drain 試跑三天跳過兩天，理由都是「working tree 不乾淨」，紀錄裡卻沒有一個字說
+# 是哪些檔——回頭只能從逐字稿拼。拼出來兩次都不是「另一個 writer 正在跑」：前一晚的 session 中斷、沒人在場、
+# 鎖沒人拿。12-07 是寫到一半的程式（48 個已追蹤檔被改），擋是對的；12-08 是四個還沒 commit 的新節錄
+# （`library/raw/*.txt`，閒置九小時），擋掉一整輪研究是白擋。
+#
+# 所以兩件事：①不乾淨時把「哪些檔」放進輸出（L12：會改變輸出的輸入必須出現在輸出的證據欄位裡）；
+# ②**只對排程 drain 的身分**，工作目錄裡沒 commit 的東西全部是「閒置夠久、落在 config 宣告範圍內的新檔」時不算不乾淨，
+# 輸出列在 `parked`。它們照樣留在原地、照樣沒被追蹤——drain 不碰它們（入口事後核對），原 session 回來自己收。
+#
+# ⚠ 不是「入口替它 commit」：`library/raw/*.txt` 也可能是還沒補排除行的逐字稿全文（`.gitignore` 81–87 行就是這樣
+# 排除的），程式替人 commit＋push 等於替人公開。也不是「對 drain 行程藏起來」：`core.excludesFile` 與
+# `.git/info/exclude` 的優先序都低於 `.gitignore` 的 `!library/raw/*.txt`，藏不住（2026-12-09 實測）。
+
+#: 一次最多停放幾個檔；超過就不像「上一個 session 留下的幾份節錄」，照舊擋。
+PARK_MAX_FILES = 40
+#: 停放的檔名只收這些字元：路徑要原樣寫進 prompt 與比對，不處理引號、空白與跳脫。
+_PLAIN_PATH = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]*")
+
+
+def _dirty_entries() -> list[tuple[str, str]]:
+    """工作目錄裡每一個沒 commit 的東西：(兩碼狀態, 路徑)。`-z`：路徑不加引號；`-uall`：沒被追蹤的目錄展開到檔。"""
+    fields = _git("status", "--porcelain=v1", "-z", "-uall").split("\0")
+    entries: list[tuple[str, str]] = []
+    index = 0
+    while index < len(fields):
+        field = fields[index]
+        index += 1
+        if len(field) < 4:
+            continue
+        code, path = field[:2], field[3:]
+        if "R" in code or "C" in code:
+            index += 1  # 改名／複製：下一格是原路徑
+        entries.append((code, path))
+    return entries
+
+
+def _dirty_evidence(entries: list[tuple[str, str]], tz: ZoneInfo) -> dict:
+    newest: float | None = None
+    for _code, path in entries:
+        try:
+            stamp = (ROOT / path).stat().st_mtime
+        except OSError:
+            continue  # 被刪掉的檔沒有修改時間
+        newest = stamp if newest is None else max(newest, stamp)
+    untracked = sum(1 for code, _path in entries if code == "??")
+    return {
+        "count": len(entries),
+        "tracked": len(entries) - untracked,
+        "untracked": untracked,
+        "newest_change": (
+            None if newest is None
+            else datetime.fromtimestamp(newest, tz).isoformat(timespec="seconds")
+        ),
+        "sample": [f"{code} {path}" for code, path in entries[:8]],
+    }
+
+
+def _park_rule() -> dict | None:
+    """`drain.park_untracked`；沒寫、關著、或設定讀不到都回 None（＝不停放，照舊擋）。"""
+    from engine_b.routine_config import load_drain
+
+    try:
+        rule = load_drain(CONFIG).get("park_untracked")
+    except (OSError, ValueError):
+        return None
+    return rule if isinstance(rule, dict) and rule.get("enabled") else None
+
+
+def _glob_hit(path: str, glob: str) -> bool:
+    """逐層比對（`*` 不跨 `/`、從 repo 根對齊）：`library/raw/*.txt` 不收 `library/raw/x/y.txt`。"""
+    have, want = path.split("/"), glob.split("/")
+    return len(have) == len(want) and all(fnmatch.fnmatchcase(a, b) for a, b in zip(have, want))
+
+
+def _parkable(entries: list[tuple[str, str]], rule: dict | None, now: datetime) -> tuple[list[str], str | None]:
+    """(停放的路徑, None)＝沒 commit 的東西全部是上一個 session 留下的新研究檔，排程 drain 可以不碰它們照跑；
+    ([], 理由)＝不能這樣看。**全部符合才算**：有一個已追蹤檔被改、一個範圍外的新檔、一個剛寫的檔，就整輪照舊擋。"""
+    if rule is None:
+        return [], "停放沒開（config 的 drain.park_untracked）"
+    tracked = [path for code, path in entries if code != "??"]
+    if tracked:
+        return [], (f"有 {len(tracked)} 個已追蹤的檔被改動（例 {tracked[0]}），"
+                    "寫到一半的程式或文件不能繞過")
+    paths = [path for _code, path in entries]
+    globs = [str(glob) for glob in rule.get("globs") or []]
+    outside = [path for path in paths
+               if not (_PLAIN_PATH.fullmatch(path) and any(_glob_hit(path, glob) for glob in globs))]
+    if outside:
+        return [], f"有 {len(outside)} 個新檔不在停放範圍 {globs}（例 {outside[0]}）"
+    if len(paths) > PARK_MAX_FILES:
+        return [], f"{len(paths)} 個新檔超過停放上限 {PARK_MAX_FILES}，不像是上一個 session 留下的"
+    limit = float(rule["idle_minutes"])
+    for path in paths:
+        try:
+            age = (now.timestamp() - (ROOT / path).stat().st_mtime) / 60
+        except OSError:
+            return [], f"{path} 讀不到修改時間"
+        if age < limit:
+            return [], f"{path} {max(age, 0):.0f} 分鐘前才寫（不到 {limit:g} 分），可能有人正在寫"
+    return paths, None
 
 
 def _window(schedule: dict, now: datetime) -> tuple[datetime, datetime]:
@@ -96,6 +204,14 @@ def cmd_check(args: argparse.Namespace) -> int:
     start, end = _window(schedule, now)
 
     reasons: list[str] = []
+    # 每條理由各帶一個封閉字彙的代碼（daily_window／crosses_window／dirty_tree／lock_held）：消費端要分辨
+    # 「只有 working tree 不乾淨」時讀代碼，不比對中文句子（L16：分類跟著資料走）。
+    codes: list[str] = []
+
+    def refuse(code: str, text: str) -> None:
+        codes.append(code)
+        reasons.append(text)
+
     # 「今天那輪 daily 已經收工」——窗與鎖都回答不了這件事（2026-09-12）。
     # 窗是純時鐘算術，鎖只說「現在有沒有人在寫」；於是 daily 早就跑完之後窗仍然
     # 擋著互動 session（實測擋掉約 1.5 小時，那段時間沒有任何 writer）。
@@ -114,7 +230,8 @@ def cmd_check(args: argparse.Namespace) -> int:
         and finished_local >= start
     )
     if start <= now < end and not daily_done_today:
-        reasons.append(
+        refuse(
+            "daily_window",
             f"現在（{now:%H:%M} {schedule['timezone']}）落在 daily 避讓窗 "
             f"{start:%H:%M}–{end:%H:%M} 內"
             + ("" if finished_local is None
@@ -127,15 +244,24 @@ def cmd_check(args: argparse.Namespace) -> int:
     finish = now + horizon
     next_start = start if now < start else start + timedelta(days=1)
     if finish >= next_start:
-        reasons.append(
-            f"預計 {args.minutes} 分鐘的 run 會跨進 {next_start:%m-%d %H:%M} 開始的避讓窗"
+        refuse(
+            "crosses_window",
+            f"預計 {args.minutes} 分鐘的 run 會跨進 {next_start:%m-%d %H:%M} 開始的避讓窗",
         )
 
-    dirty = _git("status", "--porcelain")
-    if dirty:
-        reasons.append(
-            "working tree 不乾淨——另一個 writer 可能正在進行中，或上一輪沒收乾淨"
-        )
+    entries = _dirty_entries()
+    dirty: dict | None = None
+    parked: list[str] = []
+    park_refused: str | None = None
+    if entries:
+        dirty = _dirty_evidence(entries, tz)
+        if owner == DRAIN_OWNER:  # 停放只對排程 drain 成立；互動 session 照舊擋（你自己在場，看得到那些檔）
+            parked, park_refused = _parkable(entries, _park_rule(), now)
+        if not parked:
+            refuse(
+                "dirty_tree",
+                "working tree 不乾淨——另一個 writer 可能正在進行中，或上一輪沒收乾淨",
+            )
 
     # Writer lock（ROADMAP #2）：時間窗防不了延遲開跑（2026-08-29 實測排程 08:21
     # 才收尾），鎖補上這一塊——排程 harvest 一開跑就 acquire(scheduled)，
@@ -144,9 +270,10 @@ def cmd_check(args: argparse.Namespace) -> int:
     if lock is not None and not _lock_is_stale(lock):
         # 只有「自己這個身分」的鎖不擋（同 owner＝續期）；排程 drain 拿著鎖時互動 session 會被擋，反之亦然。
         if lock.get("owner") != owner:
-            reasons.append(
+            refuse(
+                "lock_held",
                 f"writer lock 由 {lock.get('owner')!r} 持有中"
-                f"（purpose={lock.get('purpose')!r}，expires_at={lock.get('expires_at')}）"
+                f"（purpose={lock.get('purpose')!r}，expires_at={lock.get('expires_at')}）",
             )
 
     payload = {
@@ -161,6 +288,12 @@ def cmd_check(args: argparse.Namespace) -> int:
         "head": _git("rev-parse", "HEAD"),
         "writer_lock": lock,
         "reasons": reasons,
+        "reason_codes": codes,
+        # 沒 commit 的是哪些檔（乾淨＝None）；`parked`＝排程 drain 這一輪不碰、也不被它們擋的新檔；
+        # `park_refused`＝排程 drain 為什麼不能把它們當成停放（互動 session 恆為 None）。
+        "dirty": dirty,
+        "parked": parked,
+        "park_refused": park_refused,
     }
     print(json.dumps(payload, ensure_ascii=False, indent=2))
     return 0 if payload["safe"] else 2
