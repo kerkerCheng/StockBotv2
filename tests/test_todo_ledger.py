@@ -36,6 +36,7 @@ def _vocabularies() -> dict[str, set[str]]:
     from alpha.providers.stories import STORY_GAP_KINDS
     from alpha.providers.story_pages import STORY_PAGE_GAP_KINDS
     from alpha.structure_reading.staleness import READING_STATUSES
+    from alpha.providers.three_lines import STALE_STATES
     from crons.heartbeat import THESIS_STATUSES
     from engine_b import admission_audit
     from engine_b import event_watch as ew
@@ -61,12 +62,14 @@ def _vocabularies() -> dict[str, set[str]]:
         "doubling": set(DOUBLING_KINDS),
         "going_concern": set(GOING_CONCERN_STATES),
         "cohort": set(COHORT_STATES),
+        "three_lines_card": set(STALE_STATES),
     }
 
 
 @pytest.mark.parametrize("prefix", ["lead", "segment", "watch", "expiry", "dispatch", "hypothesis", "thesis",
                                     "candidate", "reading", "story", "story_page", "fact_check", "fact_anchor",
-                                    "admission_audit", "bet_line", "doubling", "going_concern", "cohort"])
+                                    "admission_audit", "bet_line", "doubling", "going_concern", "cohort",
+                                    "three_lines_card"])
 def test_every_state_in_every_vocabulary_has_a_registered_destination(prefix: str) -> None:
     missing = sorted(v for v in _vocabularies()[prefix] if f"{prefix}:{v}" not in tl.COVERAGE)
     assert not missing, (f"{prefix} 有狀態沒登記去處：{missing}——新增狀態時先在 engine_b/todo_ledger.py 的 COVERAGE "
@@ -121,7 +124,8 @@ def _collect(**over):
     loaders = {"classification_gaps": lambda: [], "undisposed": lambda: [], "parked_without_expiry": lambda: [],
                "stale_lead_entities": lambda: 0, "story_page_gaps": lambda: [],
                "story_page_companies": lambda: set(), "current_stories": lambda: {},
-               "admission_audit_ledger": lambda: ([], []), "pending_going_concern": lambda: {}}
+               "admission_audit_ledger": lambda: ([], []), "pending_going_concern": lambda: {},
+               "three_line_cards": lambda: {"cards": [], "ledger_errors": []}}
     loaders.update(over.pop("loaders", {}))       # 只換掉測試點名的那幾個；其餘不讀真的 ledger
     params.update(over, loaders=loaders)
     return {row.key: row for row in tl.collect(**params)}
@@ -522,3 +526,51 @@ def test_deep_dive_counts_what_is_left_of_this_weeks_two() -> None:
     both = cell(lead(monday, "AAOI"), lead(TODAY, "COHR", who="user"))
     assert both.count == 0 and both.note == "本週已開 2：AAOI、COHR"
     assert cell(lead(monday, "A"), lead(monday, "B"), lead(TODAY, "C")).count == 0
+
+
+# ---------------------------------------------------------------------------
+# 三條線卡該改版（Phase 9C Step 9C.2；使用者 2026-12-09 第 4 題：進，只加一格，只算已持有與可開的）
+# ---------------------------------------------------------------------------
+
+def _lines_board(*, holdings: str = "ok") -> dict:
+    return {"groups": {"open": [{"ticker": "AAA", "company_id": "co:aaa"}, {"ticker": "BBB", "company_id": "co:bbb"}],
+                       "held": [{"ticker": "CCC", "company_id": "co:ccc"}],
+                       "pass": [{"ticker": "DDD", "company_id": "co:ddd"}]},
+            "holdings": {"status": holdings}, "counts": {}, "new_edges_check": {"status": "ok"},
+            "reading_change_check": {"status": "ok", "unchecked": 0}, "checkpoint_check": CHECKPOINT_OK}
+
+
+def _card(ticker: str, state: str) -> dict:
+    return {"ticker": ticker, "company_id": f"co:{ticker.lower()}", "revision": 1,
+            "stale": {"state": state, "detail": None}}
+
+
+def _lines_cell(board, cards=(), errors=()):
+    return _collect(candidates=board, loaders={"three_line_cards": lambda: {"cards": list(cards),
+                                                                            "ledger_errors": list(errors)}})["todo.three_lines_card"]
+
+
+def test_three_lines_card_counts_stale_cards_of_open_and_held_only() -> None:
+    """母體＝可開與已持有、有卡的；判定照 9B 的 `stale_state`（財報期），新一期財報與資產負債表日太舊都算、各自點名。
+    不要那一組（DDD）舊了也不算；沒有卡的可開（BBB 沒卡）不算——沒有卡是「做深還沒做」，不是卡該改版。"""
+    cards = [_card("AAA", "newer_filing"), _card("CCC", "period_age"), _card("DDD", "newer_filing"), _card("EEE", "period_age")]
+    row = _lines_cell(_lines_board(), cards)
+    assert row.count == 2 and row.work == "AAA（已有新一期財報）、CCC（資產負債表日太舊）" and row.progress == 0
+    fresh = _lines_cell(_lines_board(), [_card("AAA", "fresh"), _card("CCC", "fresh")])
+    assert fresh.count == 0 and fresh.work is None
+
+
+def test_three_lines_card_unread_sources_are_not_zero() -> None:
+    """板沒讀到、持股沒讀到（已持有那一半數不到）、卡帳有壞行：都是未讀到（None＋理由），不是 0（INV-3）。"""
+    assert _lines_cell(None).count is None
+    no_sheet = _lines_cell(_lines_board(holdings="unavailable"), [_card("AAA", "newer_filing")])
+    assert no_sheet.count is None and "持股" in no_sheet.reason
+    broken = _lines_cell(_lines_board(), [_card("AAA", "newer_filing")], errors=["three_line_cards.jsonl:3: 缺 spec"])
+    assert broken.count is None and "讀不懂" in broken.reason
+
+
+def test_three_lines_card_cell_says_only_an_interactive_session_can_clear_it() -> None:
+    """改版只在互動 session（`add_card` 拒收無人值守的寫入身分）——歸零的做法要寫明，排程 drain 才不會空轉。"""
+    row = tl.LEDGER_BY_KEY["todo.three_lines_card"]
+    assert row.unit == "張" and "互動 session" in row.command and "排程 drain 不得寫卡" in row.command
+    assert "todo.three_lines_card" not in tl.PROGRESS_LABELS

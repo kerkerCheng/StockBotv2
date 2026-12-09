@@ -141,6 +141,16 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json    # 狀態、
 **你自己要開 drain 時不用先停它**——兩邊各有寫入身分，鎖在誰手上誰先做，另一邊的 check 會被擋。
 ⚠ 同 daily 為 `InteractiveToken`：只在你已登入時執行（不存密碼）。沒登入那天不會補跑（沒有時間觸發），心跳照實印。
 
+#### Sandbox impact review 五步（2026-12-09：Phase 9C Step 9C.2 三條線卡與快篩進每日物化、假設檔營收倍率把關、⑤ 多一格「三條線卡該改版」）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | **`13_materialize` 與心跳的命令字串一個字沒改**；變的是它們多讀什麼：①每日物化每輪多開一條 Engine C **唯讀**連線（`alpha.providers.three_lines.open_readonly`，`mode=ro`、不跑建表），整批算一次快篩（9 格／檔），有卡的檔再讀一次卡帳本（`library/private/alpha/three_line_cards.jsonl`，只讀）照當天的價現算、拆成四塊 HTML 片段，片段先過故事頁同一份白名單才放進 artifact（`three_lines` 鍵；首頁三格抄進 `overview.screen`）；`.meta.json` 多 `three_lines` 字彙；物化結果多印一行「三條線卡：有卡 N 張（可能過期…）／還沒有卡…／讀不到…／這一輪沒算…」。②心跳算 ⑤ 時多讀一次卡帳本＋Engine C 唯讀（`list_cards`，不讀價格），多一格「三條線卡該改版」（快照鍵 `todo.three_lines_card`，由 `LEDGER` 導出）。③`python -m alpha three-lines check／add` 多一條規則（`W-REVMULT`，門檻在 `config/three_lines.json` 的 `revenue_multiple_bounds`）——那是互動 session 的命令，不在排程裡。**不新增任何寫入、任何主機、任何子行程**；卡帳本的寫入入口（`add_card`）照舊拒收無人值守的寫入身分。 |
+| **2 skill／prompt／本檔** | 本節；`skills/research-drain` 多「三條線卡改版」一段（排程喚醒輪跳過、⑤ 那一格留給互動 session）；`config/three_lines.json` 的 `_doc` 寫了倍率界的來由。AGENTS 沒有句子因此變假（request path 規則不變：卡與快篩的三個模組仍在禁用清單，片段在物化時產生）。 |
+| **3 最窄 rule** | 不新增 `.codex/rules`（仍 0 條）、不改 `.claude/settings*.json`、不加任何放行。四個人工 gate 不變；排程 drain 仍不得寫卡。 |
+| **4 permission contract test** | `tests/test_webapp_materialize.py`（卡的四種狀態各一句話不留空框、四塊照故事節序且過白名單、片段沒過白名單＝讀不到、回看視角與來源開不了＝兩格同一句「沒算」、首頁三格、卡與快篩不進新鮮度身分、整批只開一次並關掉、物化結果那一行）；`tests/test_three_lines_ledger.py`（倍率界內不多印、界外沒說明拒收、寫了說明才收且說明印在卡上、預先豁免拒收、沒有可比年度＝做不了、設定檔缺界 fail closed）；`tests/test_todo_ledger.py`（新格只算可開與已持有、讀不到不是 0、歸零只在互動 session、涵蓋登記多一個字彙）；`tests/test_three_lines_page.py`（APP 的卡樣式與 `CARD_CSS` 一字不差）；`tests/test_webapp_request_path.py` 四種證明照綠。 |
+| **5 端到端 smoke** | 2026-12-09 在真實工作樹：①有卡的六檔逐檔物化（COHR、AXTI、AEHR、POWL、3167.TW、1815.TWO）：exit 0、「三條線卡：有卡 6 張／還沒有卡 0 檔／讀不到 0 檔／這一輪沒算 0 檔」，六張各四塊、全過白名單；卡的現價日期六檔都是 12-08，頂端價格格美股同一天、台股 12-07（failure log #206，各印各的日期）。②**每日那條命令原字串**再跑一次：exit 0、143/143、**374 秒**（9C.1 同一條 381 秒——整批一條唯讀連線算快篩加六張卡，量不出成本）；「價格來源：本機 136 檔／連外 0 檔」、「三條線卡：有卡 6 張／還沒有卡 130 檔／讀不到 0 檔／這一輪沒算 0 檔」。stderr 有一行 `$CCXI: possibly delisted`——今早 05:30 排程的同一步就有（9C.2 之前），不是逐檔收盤的連外，是別的段落還在連 yfinance，9C.6 逐段量時一併找出。③心跳 ⑤ 的新格用 `crons.heartbeat.collect_ledger` 現算＝0 張（六張都在母體：可開 5＋已持有 1）；快轉到 2027-04-20 亮 5 張（`period_age`）。④六份假設檔重跑 `three-lines check` 全 exit 0；COHR 做滿情境 `scale` 錯一級的探針被 `W-REVMULT` 擋下。⚠ 真的端到端要等**隔天 05:30 的真排程**：`daily_run_<日期>.json` 的 `13_materialize` stdout 出現「三條線卡」那一行、心跳快照多 `todo.three_lines_card` 一鍵（L13）。 |
+
 #### Sandbox impact review 五步（2026-12-09：Phase 9C Step 9C.1 每日物化改讀本機日線、大買家沒有敘事不產頁）
 
 | 步 | 結論 |

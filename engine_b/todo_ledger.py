@@ -79,6 +79,11 @@ LEDGER: tuple[LedgerRow, ...] = (
     LedgerRow("todo.deep_dive", "做深本週還沒開", "檔",
               "research-drain「做深挑選」段：可開與已持有、還沒有故事頁的檔裡照「做深能回答什麼」挑（不照會不會漲）→ "
               "`python -m engine_b.cli register --source directed:deep_dive …` 登一則、triage 理由寫那一句 → 照 skills/detective 做深"),
+    # Phase 9C Step 9C.2（使用者 2026-12-09 第 4 題）：三條線卡的財報期舊了（`alpha.providers.three_lines.stale_state`，9B 的判法）——
+    # 只算可開與已持有。改版只在互動 session（`add_card` 拒收無人值守的寫入身分），排程 drain 清不掉這一格，照「做深本週還沒開」的前例
+    LedgerRow("todo.three_lines_card", "三條線卡該改版", "張",
+              "互動 session 改版：`python -m alpha three-lines list` 看哪幾張舊了 → 照新一期財報改假設檔 → "
+              "`python -m alpha three-lines check spec.json` → `python -m alpha three-lines add spec.json --reason \"…\"`（排程 drain 不得寫卡）"),
     # 2026-11-30 起會死嗎第四盞；Phase 9A Step 9A.4（2026-12-06）收窄母體為**已持有＋已做深故事頁**必查，不再對未做深的可開檔空轉催讀
     LedgerRow("todo.going_concern", "會計師意見還沒讀", "檔",
               "research-drain「會計師意見」段（母體：已持有＋已做深故事頁）：讀最新一份年度查核報告、看有沒有繼續經營重大不確定性段 → "
@@ -239,6 +244,10 @@ COVERAGE: Mapping[str, str] = {
     # --- 做深每週幾檔（2026-12-04 使用者「改，每週 2 檔好了 但有token的情況我也會主動」）
     "deep_dive:week_short": "todo.deep_dive",     # 本週（週一起）開的做深不到 DEEP_DIVES_PER_WEEK
     "deep_dive:opened": "todo.leads",             # 開了的做深是一則 triaged_go lead：做到故事頁，照蒐證等級停放（trace_status）
+    # --- 三條線卡的過期判定（alpha.providers.three_lines.STALE_STATES；Phase 9C Step 9C.2）：只算可開與已持有
+    "three_lines_card:fresh": "terminal",
+    "three_lines_card:newer_filing": "todo.three_lines_card",   # Engine C 已經有更新一期的財報數字
+    "three_lines_card:period_age": "todo.three_lines_card",     # 資產負債表日離今天超過那種期間該有新一期的天數
     "registry:stale_lead_entities": "todo.registry_rescan",
     "thesis:due_not_minted": "todo.thesis_due",
     "disproof:touched": "todo.disproof_touched",
@@ -385,7 +394,7 @@ def collect(*, today: date, leads_store: Mapping[str, Any], watches: Sequence[Ma
             loaders: Mapping[str, Callable[[], Any]] | None = None) -> list[LedgerCount]:
     """⑤ 每一格的計數。注入的值是呼叫端讀過的 authority（心跳讀 artifact 與 ledger）；None＝那個 authority 沒讀到。
     `loaders`：要另外讀檔才算得出的格（停放未處置對照、名冊重算、缺分類、故事頁該對版、頁首還沒寫與會計師意見母體
-    〔`current_stories`、`story_page_companies`〕、入圖包抽查帳、待核會計師意見）——測試可換掉。"""
+    〔`current_stories`、`story_page_companies`〕、入圖包抽查帳、待核會計師意見、三條線卡的清單〔`three_line_cards`〕）——測試可換掉。"""
     from engine_b import event_watch as ew
     from engine_b import queue_segments as qs
 
@@ -770,6 +779,32 @@ def collect(*, today: date, leads_store: Mapping[str, Any], watches: Sequence[Ma
             note=(f"本週已開 {len(opened)}：" + "、".join(names)) if opened else None)
 
     guarded("todo.deep_dive", deep_dive)
+
+    def three_lines_card() -> None:
+        # 三條線卡的財報期舊了（`alpha.providers.three_lines.list_cards` 的 `stale`——`python -m alpha three-lines list` 同一份判定，
+        # 9B 的 `stale_state`，L16）；母體＝可開與已持有、有卡的（使用者 2026-12-09 第 4 題）。板或持股沒讀到、卡帳有壞行都是未讀到，
+        # 不是 0（INV-3）。現價舊不算——那是抓價排程的事，卡頭自己會說
+        from alpha.providers.three_lines import list_cards
+
+        scope = board_scope("todo.three_lines_card", None)
+        if scope is None:
+            return
+        listing = (loaders.get("three_line_cards") or (lambda: list_cards(today=today)))()
+        broken = list(listing.get("ledger_errors") or ())
+        if broken:
+            rows["todo.three_lines_card"].reason = f"三條線卡的帳有 {len(broken)} 行讀不懂（{str(broken[0])[:40]}）"
+            return
+        ids = {str(r.get("company_id")) for r in scope if r.get("company_id")}
+        names = {str(r.get("ticker")) for r in scope if r.get("ticker")}
+        found = [card for card in listing.get("cards") or ()
+                 if (str(card.get("company_id")) in ids or str(card.get("ticker")) in names)
+                 and (card.get("stale") or {}).get("state") != "fresh"]
+        words = {"newer_filing": "已有新一期財報", "period_age": "資產負債表日太舊"}
+        work = "、".join(f"{card.get('ticker')}（{words.get(str((card.get('stale') or {}).get('state')), '過期判定讀不懂')}）"
+                        for card in found)
+        put("todo.three_lines_card", len(found), work=work or None)
+
+    guarded("todo.three_lines_card", three_lines_card)
     return [rows[r.key] for r in LEDGER]
 
 

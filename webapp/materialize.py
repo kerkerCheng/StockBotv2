@@ -427,11 +427,16 @@ def materialize_view(analyst_view_dict: Mapping[str, Any], *,
                      tagline: Mapping[str, Any] | None = None,
                      labels_zh: Mapping[str, str] | None = None,
                      story_page: Mapping[str, Any] | None = None,
-                     price_top: Mapping[str, Any] | None = None) -> dict[str, Any]:
+                     price_top: Mapping[str, Any] | None = None,
+                     three_lines: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """`AnalystView.to_dict()` → artifact payload（含遮蔽、overview、兩個 digest）。純函式。
 
     `price_top`：個股頁頂端走勢圖與現價（`build_price_top`；Phase 9C Step 9C.1）——脈絡不是判讀，不進新鮮度身分。
     None＝這一輪沒給（舊呼叫端；前端當「還沒物化這一格」）。
+
+    `three_lines`：三條線卡（拆好的四塊片段＋卡頭幾個欄位）與快篩九格（`_page_three_lines`；Phase 9C Step 9C.2）——
+    都由當天的價現算，是脈絡不是判讀：不進新鮮度身分、不進候選狀態。首頁那一行的三格另抄進 `overview.screen`。
+    None＝這一輪沒給（舊呼叫端）。
 
     `story_page`：這一檔的故事頁格（`_page_story`；Phase 8 Step 8.2）——None＝沒有故事頁，`{absence}`＝有但讀不到。
     呈現用，不進新鮮度身分（`content_digest` 照常涵蓋）。
@@ -473,6 +478,9 @@ def materialize_view(analyst_view_dict: Mapping[str, Any], *,
         # 頂端價格格（Phase 9C Step 9C.1）：最多三年日收盤（日期、收盤兩條等長陣列）、三個區間的起點與高低、現價（原始收盤）與當日漲跌，
         # 都在這裡算好；前端只切陣列與照印。價格是脈絡：不進新鮮度身分、不參與任何比較。
         "price_top": dict(price_top) if price_top is not None else None,
+        # 三條線（Phase 9C Step 9C.2）：卡＝帳上的假設檔＋當天現價現算、拆成四塊（接在故事頁 q6／q7／q8／q12 後面）；快篩＝九格。
+        # 帳不存價格與算好的線（9B 的規矩）——這裡是可重建的 projection，刪掉重跑就會回來。
+        "three_lines": dict(three_lines) if three_lines is not None else None,
         # 個股頁 schema 的填得滿表（2026-10-08，個股頁 S2）：每個元素有值或具名缺席，每次 materialize 重算、印在稽核區。
         # 合約（塊、元素、缺席宣告、證據等級對照）在 `.meta.json` 的 `page_schema`，這裡只放這一檔的逐格結果。
         "page_fill": _page_fill(view, page_extra, fill_table, fill_summary, PAGE_SCHEMA_VERSION),
@@ -511,6 +519,9 @@ def materialize_view(analyst_view_dict: Mapping[str, Any], *,
         from webapp.story_shelf import shelf_entry
 
         payload["overview"]["story"] = shelf_entry(story_page, view, payload["overview"].get("card"))
+    # 首頁候選那一行的三格快篩（Phase 9C 第 3 題）：純選取；沒給三條線就沒有這個鍵（舊 artifact 前端當還沒物化）
+    if three_lines is not None:
+        payload["overview"]["screen"] = _screen_home(three_lines)
     payload["freshness_identity"] = freshness_identity(
         ticker=payload["ticker"], as_of=payload["as_of"],
         point_in_time_mode=str(payload["point_in_time_mode"]),
@@ -762,10 +773,14 @@ def materialize(ticker: str, *, as_of: date | None = None, scenario: str | None 
                 graph_provider: Any = None,
                 fundamentals_provider: Any = None,
                 engine_c_conn: Any = None,
-                price_sources: dict[str, str] | None = None) -> tuple[Path, dict[str, Any]]:
+                price_sources: dict[str, str] | None = None,
+                three_lines: Mapping[str, Any] | None = None,
+                card_states: dict[str, dict[str, Any]] | None = None) -> tuple[Path, dict[str, Any]]:
     """跑一次完整鏈並寫下 artifact。**只有這裡會連 Neo4j／Engine C／private ledger。**
 
     `price_sources`：給了就記下這一檔的價格從哪來（`PRICE_SOURCES` 三選一；物化結果那一行「價格來源」的計數）。
+    `three_lines`：三條線的一輪輸入（`_three_lines_context`；多檔時載一次、快篩整批算一次）；沒給就為這一檔開一份、用完關。
+    `card_states`：給了就記下這一檔的卡是哪一種狀態（物化結果那一行「三條線卡」的計數，`three_lines_line`）。
 
     `readings`：`readings_context()` 的結果（多檔時由 `materialize_many` 載入一次傳進來）；沒給就自己載一次。
     3.7 起它同時餵讀圖面板與 argument 鏈段的需求端（同一份，不各載一次）。
@@ -818,6 +833,16 @@ def materialize(ticker: str, *, as_of: date | None = None, scenario: str | None 
     prices = _close_series(ticker, conn=shared_conn, as_of=as_of)
     if price_sources is not None:
         price_sources[str(ticker)] = str(prices.get("source") or "none")
+    own_lines = three_lines is None
+    lines_ctx = _three_lines_context([ticker], as_of=as_of) if own_lines else three_lines
+    try:
+        lines = _page_three_lines(str(ticker), lines_ctx)
+    finally:
+        if own_lines:
+            _close_three_lines(lines_ctx)
+    if card_states is not None:
+        card_states[str(ticker)] = {"status": lines["card"]["status"], "possibly_stale": bool(lines["card"].get("possibly_stale")),
+                                    "screen": "absent" if (lines.get("screen") or {}).get("absence") else "ok"}
     payload = materialize_view(analyst_dict, generated_at=generated_at,
                                price_series=[{"session_date": r["session_date"], "close": r["close"]}
                                              for r in (prices.get("rows") or ())[-PRICE_SERIES_SESSIONS:]],
@@ -829,7 +854,7 @@ def materialize(ticker: str, *, as_of: date | None = None, scenario: str | None 
                                demand_anchor=demand, capture=capture, what_it_does=what, path_layers=path_layers,
                                revenue_mix=mix, bet_share=bet, event_reaction=reaction,
                                tagline=tags.get(str(view.identity.company_id)) if view.identity.company_id else None,
-                               labels_zh=zh, story_page=story)
+                               labels_zh=zh, story_page=story, three_lines=lines)
     target = store or ArtifactStore()
     return target.write(payload), payload
 
@@ -1257,14 +1282,180 @@ def _registry_price_units(ticker: str) -> tuple[str | None, str | None]:
     return (getattr(company, "market_quote_unit", None), getattr(company, "market_currency", None))
 
 
+# ---------------------------------------------------------------------------
+# 三條線卡與快篩（Phase 9C Step 9C.2）：每天用當天的價現算、放進 artifact——帳上只有假設檔，沒有算好的線（9B 的規矩）
+# ---------------------------------------------------------------------------
+
+#: 個股頁那一格卡的四種狀態（`alpha.providers.three_lines.CARD_VIEW_STATUS` 三種＋這一輪沒算）。「沒算」和「讀不到」不同形（L12）：
+#: 前者是這一輪的事（回看視角、取數那一側開不了），後者是帳上那一版或它的片段不符合契約。
+THREE_LINES_CARD_STATUS: dict[str, str] = {
+    "ok": "有卡（照當天的價格現算）",
+    "no_card": "還沒有三條線卡",
+    "unreadable": "三條線卡讀不到",
+    "not_computed": "這一輪沒算三條線卡",
+}
+#: 首頁那一行印的三格（使用者 2026-12-09 第 3 題）；其餘六格點開才印。順序照 `SCREEN_CELLS`，不另排。
+SCREEN_HOME_CELLS: tuple[str, ...] = ("drawdown_52w", "pe_next", "asked_net_margin")
+
+
+def _three_lines_context(tickers: Sequence[str], *, as_of: date | None) -> dict[str, Any]:
+    """一輪物化共用一份：設定、名冊、Engine C 唯讀連線（`open_readonly`，不跑建表）與整批快篩表（只算一次）。
+
+    回看視角不算（`point_in_time_unavailable`）——假設檔帳與現價只有現在（INV-6）；設定、名冊或連線開不了＝整批說沒算，
+    每一頁那一格都印同一句理由（不是「沒有卡」）。連線由呼叫端用 `_close_three_lines` 關。"""
+    if as_of is not None:
+        return {"absence": {"kind": "point_in_time_unavailable",
+                            "reason": "回看視角不算三條線卡與快篩——假設檔的帳與現價只有現在（INV-6）"}}
+    try:
+        from alpha.providers import three_lines as tl
+        from identity.registry import get_registry
+
+        config = tl.load_config()
+        registry = get_registry()
+        conn = tl.open_readonly()
+    except Exception as exc:  # noqa: BLE001 — 開不了就整批具名缺席，不擋整份物化
+        return {"absence": {"kind": "upstream_unavailable",
+                            "reason": f"三條線的設定、名冊或 Engine C 開不了（{type(exc).__name__}: {str(exc)[:160]}）"}}
+    today = date.today()
+    ctx: dict[str, Any] = {"conn": conn, "registry": registry, "config": config, "today": today}
+    try:
+        table = tl.screen_table(list(tickers), today=today, conn=conn, registry=registry, config=config)
+    except Exception as exc:  # noqa: BLE001 — 快篩整張算不出來：卡照算，快篩那一格具名缺席
+        ctx["screen_absence"] = {"kind": "upstream_unavailable",
+                                 "reason": f"快篩這一輪算不出來（{type(exc).__name__}: {str(exc)[:160]}）"}
+    else:
+        ctx["screen_as_of"] = table["as_of"]
+        ctx["screen_rows"] = {str(row.get("ticker")): row for row in table["rows"]}
+    return ctx
+
+
+def _close_three_lines(ctx: Mapping[str, Any] | None) -> None:
+    close = getattr((ctx or {}).get("conn"), "close", None)
+    if callable(close):
+        close()
+
+
+def _card_fragment_problems(html: str) -> list[str]:
+    """卡的片段在物化時先過一次故事頁同一份白名單（`alpha.narrative.story_page`；故事片段三道檢查的第二道）。"""
+    from alpha.narrative.story_page import MAX_HTML_BYTES, parse_fragment, whitelist_problems
+
+    if len(html.encode("utf-8")) > MAX_HTML_BYTES:
+        return [f"片段超過 {MAX_HTML_BYTES:,} bytes"]
+    root, problems = parse_fragment(html)
+    return [finding.line() for finding in (*problems, *whitelist_problems(root))]
+
+
+def _page_card(ticker: str, ctx: Mapping[str, Any]) -> dict[str, Any]:
+    """一檔的三條線卡格：`card_view`（帳上的假設檔＋當下現價現算）→ `card_blocks` 拆四塊 → 白名單檢查。四種狀態見 `THREE_LINES_CARD_STATUS`。"""
+    from alpha.providers import three_lines as tl
+    from alpha.three_lines_page import CARD_BLOCK_PLACES, card_blocks
+
+    try:
+        view = tl.card_view(ticker, today=ctx["today"], conn=ctx["conn"], registry=ctx["registry"], config=ctx["config"])
+    except Exception as exc:  # noqa: BLE001 — 一檔算不出來不擋整份物化
+        return {"status": "not_computed", "absence_kind": "upstream_unavailable",
+                "reason": f"三條線卡這一輪算不出來（{type(exc).__name__}: {str(exc)[:160]}）"}
+    if view.get("status") != "ok":
+        return {"status": str(view.get("status")), "absence_kind": view.get("absence_kind"), "reason": view.get("reason"),
+                "card_id": view.get("card_id"), "revision": view.get("revision")}
+    head = {"card_id": view["card_id"], "revision": view["revision"], "created_at": view.get("created_at"),
+            "revision_reason": view.get("revision_reason")}
+    try:
+        blocks = card_blocks(view)
+    except Exception as exc:  # noqa: BLE001 — 卡算得出、排不出來：那一版的片段讀不到
+        return {"status": "unreadable", "absence_kind": "invalidated", **head,
+                "reason": f"卡的片段排不出來（{type(exc).__name__}: {str(exc)[:160]}）"}
+    for key, _title in CARD_BLOCK_PLACES:
+        problems = _card_fragment_problems(blocks[key])
+        if problems:
+            return {"status": "unreadable", "absence_kind": "invalidated", **head,
+                    "reason": f"卡的片段（{key}）沒過物化時的白名單檢查：" + "；".join(problems[:3])}
+    stale = view.get("stale") or {}
+    price, price_age = view.get("price") or {}, stale.get("price") or {}
+    return {
+        "status": "ok", **head,
+        "track": {"value": (view.get("track") or {}).get("value"), "label": (view.get("track") or {}).get("label")},
+        # 卡的現價（快照那一根，`financial_snapshots`）——和頂端價格格（本機日線的原始收盤）可能不是同一天：各印各的日期，不對齊（9B 的口徑）
+        "price_as_of": price.get("as_of"), "price_absence_kind": price.get("absence_kind"),
+        "price_age_days": price_age.get("age_days"), "price_stale": bool(price_age.get("stale")),
+        # 財報期舊了沒（`stale_state`，9B 的判法）——待做清單「三條線卡該改版」數的是這一個，不含現價舊
+        "stale_state": stale.get("state"), "stale_detail": stale.get("detail"),
+        "balance_sheet_period_end": stale.get("balance_sheet_period_end"), "newest_period_end": stale.get("newest_period_end"),
+        "possibly_stale": stale.get("state") not in (None, "fresh") or bool(price_age.get("stale")),
+        "blocks": [{"section": key, "title": title, "html": blocks[key]} for key, title in CARD_BLOCK_PLACES],
+    }
+
+
+def _page_three_lines(ticker: str, ctx: Mapping[str, Any] | None) -> dict[str, Any]:
+    """一檔的三條線格：`{card, screen}`。快篩那一列照 `SCREEN_CELLS` 九格（每格有值或 `absence_kind`）；整批沒算＝兩格同一句理由。"""
+    if ctx is None or ctx.get("absence"):
+        absence = (ctx or {}).get("absence") or {"kind": "upstream_unavailable", "reason": "三條線這一輪沒有載入"}
+        return {"card": {"status": "not_computed", "absence_kind": absence["kind"], "reason": absence["reason"]},
+                "screen": {"absence": dict(absence)}}
+    row = (ctx.get("screen_rows") or {}).get(str(ticker))
+    if ctx.get("screen_absence"):
+        screen: dict[str, Any] = {"absence": dict(ctx["screen_absence"])}
+    elif row is None:
+        screen = {"absence": {"kind": "upstream_unavailable", "reason": "快篩表這一輪沒有這一檔的列"}}
+    else:
+        screen = {"as_of": ctx.get("screen_as_of"), "cells": dict(row["cells"]),
+                  "consensus_context": dict(row.get("consensus_context") or {})}
+    return {"card": _page_card(ticker, ctx), "screen": screen}
+
+
+def three_lines_line(states: Mapping[str, Mapping[str, Any]]) -> str:
+    """物化結果那一行（INV-3）：有卡幾張（可能過期的列名）、讀不到與沒算的列名、快篩缺席幾檔。還沒有卡的只計數——那是大多數。"""
+    by: dict[str, list[str]] = {key: [] for key in THREE_LINES_CARD_STATUS}
+    for ticker, state in sorted(states.items()):
+        by.setdefault(str(state.get("status")), []).append(ticker)
+    def named(names: Sequence[str]) -> str:  # 回看視角整批沒算時不印一百多個代號
+        return "、".join(names[:10]) + (f" 等 {len(names)} 檔" if len(names) > 10 else "")
+
+    stale = [t for t in by["ok"] if states[t].get("possibly_stale")]
+    parts = [f"有卡 {len(by['ok'])} 張" + (f"（可能過期 {len(stale)}：{named(stale)}）" if stale else "")]
+    parts.append(f"還沒有卡 {len(by['no_card'])} 檔")
+    for key, word in (("unreadable", "讀不到"), ("not_computed", "這一輪沒算")):
+        names = by.get(key) or []
+        parts.append(f"{word} {len(names)} 檔" + (f"（{named(names)}）" if names else ""))
+    absent = sorted(t for t, state in states.items() if state.get("screen") != "ok")
+    tail = f"；快篩缺席 {len(absent)} 檔（{named(absent)}）" if absent else ""
+    return "三條線卡：" + "／".join(parts) + tail
+
+
+def _three_lines_vocabulary() -> dict[str, Any]:
+    """`.meta.json` 的 `three_lines`：卡的狀態、四塊的位置、快篩的封閉欄位與欄名、這張表不是什麼（每檔都一樣的字只放這一份）。"""
+    from alpha import three_lines as core
+    from alpha.three_lines_page import CARD_BLOCK_PLACES
+
+    return {"card_status": dict(THREE_LINES_CARD_STATUS),
+            "card_block_places": [{"section": key, "title": title} for key, title in CARD_BLOCK_PLACES],
+            "tracks": dict(core.TRACKS),
+            "screen_cell_order": list(core.SCREEN_CELLS), "screen_labels": dict(core.SCREEN_LABELS),
+            "screen_short": dict(core.SCREEN_SHORT), "screen_home_cells": list(SCREEN_HOME_CELLS),
+            "screen_this_is_not": list(core.THIS_IS_NOT)}
+
+
+def _screen_home(three_lines: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """首頁那一行的三格（`SCREEN_HOME_CELLS`）——純選取。快篩那一格缺席就照抄缺席。"""
+    screen = (three_lines or {}).get("screen")
+    if not isinstance(screen, Mapping):
+        return None
+    if screen.get("absence"):
+        return {"absence": dict(screen["absence"])}
+    cells = screen.get("cells") or {}
+    return {"as_of": screen.get("as_of"), "cells": {key: cells[key] for key in SCREEN_HOME_CELLS if key in cells}}
+
+
 def materialize_many(tickers: Sequence[str], *, as_of: date | None = None,
                      store: ArtifactStore | None = None,
                      candidates: Mapping[str, Any] | None = None,
                      state_store: StateArtifactStore | None = None,
-                     price_sources: dict[str, str] | None = None) -> list[tuple[str, Path | None, str | None]]:
+                     price_sources: dict[str, str] | None = None,
+                     card_states: dict[str, dict[str, Any]] | None = None) -> list[tuple[str, Path | None, str | None]]:
     """一次 materialize 多檔。**一檔失敗不影響其他檔**——失敗以理由現形，不靜默跳過（INV-3）。
     `state_store`：沒給 `candidates` 時，候選輸入讀哪一份結構表（「是不是新賭注」；Phase 7 Step 7.0e）。
-    `price_sources`：給了就逐檔記下價格從哪來（`price_sources_line` 印成一行）。"""
+    `price_sources`：給了就逐檔記下價格從哪來（`price_sources_line` 印成一行）。
+    `card_states`：給了就逐檔記下三條線卡的狀態（`three_lines_line` 印成一行）。"""
     target = store or ArtifactStore()
     results: list[tuple[str, Path | None, str | None]] = []
     # 讀圖面板的輸入只載一次（節點數會長，查詢次數不該跟著檔數長）；候選狀態的輸入同理（Sheet、watch、讀圖對圖）。
@@ -1291,6 +1482,8 @@ def materialize_many(tickers: Sequence[str], *, as_of: date | None = None,
             engine_c_conn = fundamentals_provider._conn()
         except Exception:  # noqa: BLE001 — 開不了則各檔自行降級回報
             engine_c_conn = None
+    # 三條線（Phase 9C Step 9C.2）：設定、名冊、唯讀連線開一份，快篩整批算一次（不逐檔各開連線）
+    lines_ctx = _three_lines_context(tickers, as_of=as_of) if tickers else None
     try:
         for ticker in tickers:
             try:
@@ -1299,7 +1492,8 @@ def materialize_many(tickers: Sequence[str], *, as_of: date | None = None,
                                       paths=paths, layer_reps=reps, events=events, taglines=tags, labels_zh=labels,
                                       story_pages=stories,
                                       graph_provider=graph_provider, fundamentals_provider=fundamentals_provider,
-                                      engine_c_conn=engine_c_conn, price_sources=price_sources)
+                                      engine_c_conn=engine_c_conn, price_sources=price_sources, three_lines=lines_ctx,
+                                      card_states=card_states)
             except Exception as exc:  # noqa: BLE001 — 逐檔隔離；理由原樣回報
                 results.append((ticker, None, f"{type(exc).__name__}: {str(exc)[:200]}"))
             else:
@@ -1311,6 +1505,7 @@ def materialize_many(tickers: Sequence[str], *, as_of: date | None = None,
         close_ec = getattr(engine_c_conn, "close", None)
         if callable(close_ec):
             close_ec()
+        _close_three_lines(lines_ctx)
     return results
 
 
@@ -2841,6 +3036,8 @@ def write_vocabularies(store: ArtifactStore | None = None, *, no_page: Mapping[s
         "price_top": {"windows": [{"key": k, "label": label} for k, label, _days in PRICE_TOP_WINDOWS],
                       "default_window": PRICE_TOP_DEFAULT_WINDOW, "sources": dict(PRICE_SOURCES),
                       "notes": dict(PRICE_TOP_NOTES)},
+        # 三條線（Phase 9C Step 9C.2）：卡的四種狀態、四塊各接哪一節、快篩的欄序與欄名——前端照抄，不另寫一份（L16）
+        "three_lines": _three_lines_vocabulary(),
         # 沒有產頁的大買家（Phase 9C 第 6 題）：API 與前端分得出「沒有產頁」與「讀不到」（L12）
         # 沒算過宇宙、也沒有上一份＝說不出誰被跳過（as_of=None），不是「沒有人被跳過」
         "no_page": dict(no_page) if no_page is not None else (_previous_no_page(target)
@@ -2859,7 +3056,7 @@ __all__ = ["BETA_MATERIALIZER_VERSION", "BETA_THIS_IS_NOT", "GRAPH_WALK_MATERIAL
            "build_beta_artifact", "build_graph_walk_artifact", "build_overview",
            "build_structure_table_artifact", "materialize", "materialize_beta",
            "PRICE_SOURCES", "PRICE_TOP_WINDOWS", "build_price_top", "price_sources_line",
-           "NO_PAGE_RULE", "no_page_entry",
+           "NO_PAGE_RULE", "no_page_entry", "SCREEN_HOME_CELLS", "THREE_LINES_CARD_STATUS",
            "materialize_graph_walk", "materialize_many", "materialize_structure_table", "materialize_view",
            "POSITIONS_MATERIALIZER_VERSION", "POSITIONS_THIS_IS_NOT",
            "build_positions_artifact", "materialize_positions",

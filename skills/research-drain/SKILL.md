@@ -204,6 +204,17 @@ entity 型等待只比「發文的是不是這家公司」——醒來先擋著�
 & '.venv\Scripts\python.exe' -m webapp materialize <T…> --candidates
 ```
 
+**段「三條線卡改版」（⑤「三條線卡該改版」；Phase 9C Step 9C.2；排程喚醒輪跳過）**：可開與已持有、有三條線卡、而且卡的財報期舊了
+（Engine C 已有更新一期的財報數字，或資產負債表日太舊——9B 的 `stale_state`，現價舊不算）。**改版只在互動 session**：`add_card` 拒收
+無人值守的寫入身分，排程 drain 清不掉這一格。照新一期財報改假設檔（現金三項、股數、最新一年營收），兩道核對與營收倍率把關照舊：
+
+```powershell
+& '.venv\Scripts\python.exe' -m alpha three-lines list                           # 哪幾張舊了（沒有價格）
+& '.venv\Scripts\python.exe' -m alpha three-lines check spec.json                # 0＝可寫；1＝有差異沒寫說明；2＝拒收
+& '.venv\Scripts\python.exe' -m alpha three-lines add spec.json --reason "改了哪個假設、為什麼"
+& '.venv\Scripts\python.exe' -m webapp materialize <T>                           # 個股頁那幾塊跟著換
+```
+
 以下是**三段固定**：
 
 1. **所有「使用者已授權、還沒做完」的項目** — 放著不動是本 skill 要修的那個 bug。
@@ -788,7 +799,8 @@ daily 收工後由它的最後一步啟動 Windows 工作 `StockBotv2-Drain`，�
   不 commit**；commit 一律指名自己這一輪的檔，不用 `git add -A`、`git add .`；收尾 `git status` 只剩它們就算收乾淨。
   入口跑完會核對它們的內容與有沒有被收進 git，隔天心跳照實印。範圍與規則見 OPERATIONS「排程 drain」。
 - **不做深**：段「做深挑選」整段跳過——做深要開偵探子代理（`skills/detective`「無人值守永遠不跑」），使用者不在場時不花那份 token；
-  ⑤「做深本週還沒開」留給互動 session。其餘各段（含入圖包抽查）照單次跑。
+  ⑤「做深本週還沒開」留給互動 session。段「三條線卡改版」同樣跳過（寫卡只在互動 session），⑤「三條線卡該改版」留著。
+  其餘各段（含入圖包抽查）照單次跑。
 - **gate 一個都不鬆**：排程叫醒的那一輪沒有任何 `go`；撞到 gate 照 Step 2–3 掛號、接著做下一件。
   沒有人在場可以按允許：被分類器擋下的動作就是不做，寫進收尾摘要（例如 push 被擋→commit 留在本機，收尾寫明）。
 - **收尾最後一行**：Step 6 摘要照出、照常 commit／push／重算／放鎖；**回覆的最後一行**單獨寫

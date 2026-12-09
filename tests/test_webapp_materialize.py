@@ -580,3 +580,180 @@ def test_vocabularies_carry_price_top_words_and_keep_the_last_no_page_list(tmp_p
     assert written["no_page"]["tickers"] == {"NVDA": {"company_id": "co:nvidia"}}
     kept = json.loads(write_vocabularies(store).read_text(encoding="utf-8"))
     assert kept["no_page"] == written["no_page"]
+
+
+# ---------------------------------------------------------------------------
+# 三條線卡與快篩進每日物化（Phase 9C Step 9C.2）
+# ---------------------------------------------------------------------------
+
+def _ok_card_view(name: str = "CASE.A", **over) -> dict:
+    """`card_view` 回的 ok 那一份：9B 的計算核現算（夾具的匿名假設檔）＋帳上那一版的卡頭與過期判定。"""
+    from alpha import three_lines as core
+    from tests import fixtures_three_lines as fx
+
+    view = {**core.compute_card(fx.case_spec(name), fx.case_market(name)), "status": "ok", "card_id": "tl_0123456789abcdef",
+            "revision": 2, "created_at": "2026-12-07T03:00:00+00:00", "revision_reason": "新一季財報進來、改現金三項",
+            "check_summary": {"explained": {}, "reconciliation": []},
+            "stale": {"state": "newer_filing", "detail": "Engine C 已經有 2026-12-31 這一期的財報數字",
+                      "balance_sheet_period_end": "2026-09-30", "newest_period_end": "2026-12-31",
+                      "price": {"as_of": "2026-12-04", "age_days": 3, "stale_after_days": 14, "stale": False}}}
+    view.update(over)
+    return view
+
+
+def _screen_row(ticker: str) -> dict:
+    from alpha import three_lines as core
+
+    cells = {key: core.cell(key, absence_kind="provider_missing", reason="測試：沒有這一格") for key in core.SCREEN_CELLS}
+    cells["drawdown_52w"] = core.cell("drawdown_52w", value=-0.31, unit=core.UNIT_FRACTION, as_of="2026-12-08")
+    return {"ticker": ticker, "company_id": f"co:{ticker.lower()}", "cells": cells, "consensus_context": {}}
+
+
+def _lines_ctx(views: dict, *, screen: dict | None = None) -> dict:
+    """`_three_lines_context` 的形狀；`card_view` 由 monkeypatch 換成照 `views` 回（測試不碰正式的帳與 Engine C）。"""
+    return {"conn": None, "registry": None, "config": {}, "today": datetime(2026, 12, 9).date(),
+            "screen_as_of": "2026-12-09", "screen_rows": screen if screen is not None else {t: _screen_row(t) for t in views}}
+
+
+@pytest.fixture()
+def fake_cards(monkeypatch):
+    from alpha.providers import three_lines as tl
+
+    views: dict = {}
+
+    def card_view(ticker, **kwargs):
+        found = views.get(ticker)
+        if isinstance(found, Exception):
+            raise found
+        return found or {"status": "no_card", "absence_kind": "not_yet_recorded", "reason": "這一檔還沒有三條線卡"}
+
+    monkeypatch.setattr(tl, "card_view", card_view)
+    return views
+
+
+def test_an_ok_card_is_four_blocks_in_story_order_that_pass_the_story_whitelist(fake_cards) -> None:
+    from alpha.narrative import story_page
+    from alpha.three_lines_page import CARD_BLOCK_PLACES
+    from webapp.materialize import _page_three_lines
+
+    fake_cards["CASE.A"] = _ok_card_view()
+    out = _page_three_lines("CASE.A", _lines_ctx(fake_cards))
+    card = out["card"]
+    assert card["status"] == "ok" and card["revision"] == 2 and card["card_id"] == "tl_0123456789abcdef"
+    assert [(b["section"], b["title"]) for b in card["blocks"]] == list(CARD_BLOCK_PLACES)
+    for block in card["blocks"]:
+        root, findings = story_page.parse_fragment(block["html"])
+        assert not findings and not story_page.whitelist_problems(root)
+    # 卡頭幾個欄位：現價日期照卡自己的（快照那一根），財報期舊了＝可能過期；現價不舊
+    assert card["price_as_of"] == "2026-12-04" and card["price_stale"] is False
+    assert card["stale_state"] == "newer_filing" and card["possibly_stale"] is True
+    assert card["track"] == {"value": "b_track", "label": "B 軌"}
+    assert out["screen"]["as_of"] == "2026-12-09" and list(out["screen"]["cells"]) == list(_screen_row("X")["cells"])
+
+
+@pytest.mark.parametrize("view, status, kind", [
+    (None, "no_card", "not_yet_recorded"),
+    ({"status": "unreadable", "absence_kind": "invalidated", "reason": "帳上那一版不符合契約", "card_id": "tl_x", "revision": 1},
+     "unreadable", "invalidated"),
+    (RuntimeError("disk I/O error"), "not_computed", "upstream_unavailable"),
+])
+def test_card_states_are_named_never_an_empty_box(fake_cards, view, status, kind) -> None:
+    """還沒有卡、帳上那一版讀不懂、這一輪算不出來——三句不同的話（L12），而且整份物化照寫（一檔不擋整批）。"""
+    from webapp.materialize import THREE_LINES_CARD_STATUS, _page_three_lines
+
+    if view is not None:
+        fake_cards["CASE.A"] = view
+    card = _page_three_lines("CASE.A", _lines_ctx({"CASE.A": None}))["card"]
+    assert card["status"] == status and card["absence_kind"] == kind and card["reason"] and "blocks" not in card
+    assert status in THREE_LINES_CARD_STATUS
+
+
+def test_a_card_fragment_outside_the_whitelist_is_unreadable_not_shown(fake_cards, monkeypatch) -> None:
+    """片段在物化時先過一次故事頁同一份白名單；沒過＝這一版讀不到（invalidated），不把片段放上畫面。"""
+    import alpha.three_lines_page as page
+    from webapp.materialize import _page_three_lines
+
+    fake_cards["CASE.A"] = _ok_card_view()
+    real = page.card_blocks
+    monkeypatch.setattr(page, "card_blocks", lambda view: {**real(view), "q8": '<article class="tl-card"><script>x</script></article>'})
+    card = _page_three_lines("CASE.A", _lines_ctx(fake_cards))["card"]
+    assert card["status"] == "unreadable" and card["absence_kind"] == "invalidated" and "q8" in card["reason"]
+    assert "blocks" not in card
+
+
+def test_as_of_and_an_unopenable_source_say_not_computed_for_both_cells() -> None:
+    """回看視角不算（INV-6：假設檔帳與現價只有現在）；設定或連線開不了＝整批同一句理由。卡與快篩都不印空框。"""
+    from webapp.materialize import _page_three_lines, _three_lines_context
+
+    ctx = _three_lines_context(["CASE.A"], as_of=datetime(2026, 6, 30).date())
+    out = _page_three_lines("CASE.A", ctx)
+    assert out["card"]["status"] == "not_computed" and out["card"]["absence_kind"] == "point_in_time_unavailable"
+    assert out["screen"]["absence"]["kind"] == "point_in_time_unavailable"
+    broken = _page_three_lines("CASE.A", {"absence": {"kind": "upstream_unavailable", "reason": "Engine C 開不了"}})
+    assert broken["card"]["reason"] == broken["screen"]["absence"]["reason"] == "Engine C 開不了"
+    missing_row = _page_three_lines("NOPE", {**_lines_ctx({}), "screen_rows": {}})
+    assert missing_row["screen"]["absence"]["kind"] == "upstream_unavailable"
+
+
+def test_three_lines_ride_in_the_artifact_home_gets_three_cells_and_freshness_ignores_them(fake_cards) -> None:
+    from webapp.materialize import SCREEN_HOME_CELLS, _page_three_lines
+
+    fake_cards["TEST"] = _ok_card_view()
+    lines = _page_three_lines("TEST", _lines_ctx(fake_cards))
+    with_lines, without = materialize_view(fake_view(), three_lines=lines), materialize_view(fake_view())
+    assert with_lines["three_lines"]["card"]["status"] == "ok" and without["three_lines"] is None
+    assert list(with_lines["overview"]["screen"]["cells"]) == list(SCREEN_HOME_CELLS)
+    assert with_lines["overview"]["screen"]["cells"]["drawdown_52w"]["value"] == -0.31
+    assert "screen" not in without["overview"]
+    assert with_lines["freshness_identity"] == without["freshness_identity"], "卡與快篩由當天價現算——價格動了不算認知變了"
+    validate_artifact("TEST", with_lines)
+
+
+def test_materialize_many_opens_three_lines_once_and_closes_it(monkeypatch, tmp_path) -> None:
+    """快篩整批算一次、連線開一份（不逐檔各開）；跑完關掉——一檔失敗也照關。"""
+    import webapp.materialize as mat
+
+    opened, closed, seen = [], [], []
+    monkeypatch.setattr(mat, "_three_lines_context", lambda tickers, as_of: opened.append(list(tickers)) or {"tag": "ctx"})
+    monkeypatch.setattr(mat, "_close_three_lines", lambda ctx: closed.append(ctx))
+    for name in ("readings_context", "candidate_context", "_layer_notes_state", "_diagrams_loaded", "_seat_node_names",
+                 "_anchor_context", "_path_context", "_layer_reps_loaded", "_event_context", "_taglines_loaded",
+                 "node_labels_zh", "_story_pages_loaded"):
+        monkeypatch.setattr(mat, name, lambda *a, **k: None)
+    monkeypatch.setattr(mat, "_shared_providers", lambda: (None, None))
+
+    def fake_materialize(ticker, **kwargs):
+        seen.append(kwargs["three_lines"])
+        if ticker == "BAD":
+            raise RuntimeError("壞掉")
+        return tmp_path / f"{ticker}.json", {}
+
+    monkeypatch.setattr(mat, "materialize", fake_materialize)
+    results = mat.materialize_many(["AAA", "BAD", "CCC"], store=ArtifactStore(tmp_path))
+    assert opened == [["AAA", "BAD", "CCC"]] and closed == [{"tag": "ctx"}] and seen == [{"tag": "ctx"}] * 3
+    assert [r[2] is None for r in results] == [True, False, True]
+
+
+def test_three_lines_line_names_stale_unreadable_and_not_computed() -> None:
+    """物化結果那一行（INV-3）：可能過期、讀不到、沒算都列名；還沒有卡只計數（那是大多數）；整批沒算不印一百多個代號。"""
+    from webapp.materialize import three_lines_line
+
+    states = {"AAA": {"status": "ok", "possibly_stale": True, "screen": "ok"},
+              "BBB": {"status": "ok", "possibly_stale": False, "screen": "ok"},
+              "CCC": {"status": "no_card", "screen": "ok"}, "DDD": {"status": "unreadable", "screen": "absent"}}
+    assert three_lines_line(states) == ("三條線卡：有卡 2 張（可能過期 1：AAA）／還沒有卡 1 檔／讀不到 1 檔（DDD）／這一輪沒算 0 檔"
+                                        "；快篩缺席 1 檔（DDD）")
+    many = {f"T{i:03d}": {"status": "not_computed", "screen": "absent"} for i in range(12)}
+    line = three_lines_line(many)
+    assert "這一輪沒算 12 檔（T000、" in line and "T009 等 12 檔）" in line and "T011" not in line
+
+
+def test_vocabularies_carry_the_three_lines_words(tmp_path) -> None:
+    from alpha import three_lines as core
+    from webapp.materialize import SCREEN_HOME_CELLS, THREE_LINES_CARD_STATUS, write_vocabularies
+
+    vocab = json.loads(write_vocabularies(ArtifactStore(tmp_path)).read_text(encoding="utf-8"))["three_lines"]
+    assert vocab["card_status"] == THREE_LINES_CARD_STATUS and vocab["screen_cell_order"] == list(core.SCREEN_CELLS)
+    assert vocab["screen_home_cells"] == list(SCREEN_HOME_CELLS) and [p["section"] for p in vocab["card_block_places"]] == [
+        "q6", "q7", "q8", "q12"]
+    assert set(SCREEN_HOME_CELLS) <= set(core.SCREEN_CELLS)

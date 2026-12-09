@@ -89,7 +89,7 @@ def _rows(candidates, *, todo_items=(), story_pages=("co:aaa", "co:ddd"), **over
                "stale_lead_entities": lambda: 0, "story_page_gaps": lambda: [],
                "story_page_companies": lambda: set(story_pages), "current_stories": lambda: {},
                "admission_audit_ledger": lambda: ([], []),
-               "pending_going_concern": lambda: {}, **over}
+               "pending_going_concern": lambda: {}, "three_line_cards": lambda: {"cards": [], "ledger_errors": []}, **over}
     params = dict(today=TODAY, leads_store={"leads": {}}, watches=[], todo_items=list(todo_items), hypotheses=[],
                   briefs=[], reading_needs_reread=0, layer_note_reread=0, candidates=candidates, thesis_due=[],
                   loaders=loaders)

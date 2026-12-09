@@ -317,6 +317,16 @@ def test_card_css_only_uses_tokens_the_page_defines() -> None:
     assert not re.search(r"#[0-9a-fA-F]{3,8}\b|rgb\(", page.CARD_CSS)  # 顏色只用變數
 
 
+def test_the_app_carries_the_card_css_word_for_word() -> None:
+    """Phase 9C Step 9C.2：卡的四塊嵌進 APP 個股頁的故事裡——樣式跟著放進 `webapp/static/story.css`，夾在頭尾標記中間、
+    和 `CARD_CSS` 一字不差（唯一的家仍是 `CARD_CSS`；APP 那一份是貼上的，這條測試讓兩份不會分岔）。"""
+    css = (ROOT / "webapp" / "static" / "story.css").read_text(encoding="utf-8").replace("\r\n", "\n")
+    begin = css.index("三條線賠率卡（Phase 9C Step 9C.2）")
+    start = css.index("*/", begin) + len("*/")
+    end = css.index("/* ---------- 三條線賠率卡 結束 ---------- */")
+    assert css[start:end].strip() == page.CARD_CSS.strip()
+
+
 def test_every_class_in_the_fragment_has_a_rule() -> None:
     classes = set()
     for name in fx.case_names():

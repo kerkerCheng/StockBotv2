@@ -25,7 +25,8 @@
   ②現金、短期投資、有息負債、股數和 Engine C 對帳（同期的 `fundamental_history`，沒有就取最新快照並標明），差超過容忍就要在假設檔寫一句
   `explain` 才收——`scale` 填錯差一千倍但算式照跑，這一道就是為它存在的。Engine C 沒有的金額（客戶預收款）看倍率有沒有旁證；
   另有三條不靠 Engine C 的倍率檢查：引文自帶的單位字要和 `scale` 一致（契約，`E-SCALE`）、同一份出處檔的金額倍率要一致、
-  稀釋股數不該比基本股數多（後兩條同樣寫了說明才收）。
+  稀釋股數不該比基本股數多（後兩條同樣寫了說明才收）。Phase 9C Step 9C.2 再加一條：低谷與每個做滿情境的營收假設 ÷ 同一份假設檔
+  最新完整年度的營收，落在 `revenue_multiple_bounds`（設定檔）以外也要寫了說明才收（`W-REVMULT`）；沒有可比的年度營收＝印「這條核對做不了」。
 - **掛牌單位比率推定為 1 的要有佐證**（`_unit_doubt`）：申報類別判不出來、名冊也沒登記的，只有假設檔的基本股數對得上快照的股數才算；
   對不上＝拒收（`E-UNIT`，explain 救不了），看卡的時候站不住＝三條線宣告算不出來。
 - **寫入只有一個入口**（`add_card`）：有 ERROR 整筆拒收、改版必附理由、無人值守的排程研究不得寫（做深不在它的範圍）。
@@ -35,6 +36,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import sqlite3
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
@@ -81,7 +83,21 @@ def load_config(path: Path | None = None) -> dict[str, Any]:
         core.check_yardstick(config.get("yardstick"))
     except core.ThreeLinesInputError as exc:
         raise ThreeLinesSourceError(f"{target.name}：{exc}") from None
+    if revenue_bounds(config) is None:
+        raise ThreeLinesSourceError(f"{target.name} 的 revenue_multiple_bounds 要是 {{low, high}} 且 0 < low < high，"
+                                    f"收到 {config.get('revenue_multiple_bounds')!r}")
     return config
+
+
+def revenue_bounds(config: Mapping[str, Any]) -> tuple[float, float] | None:
+    """設定檔的營收倍率界（low, high）；沒有或不成區間回 None——呼叫端說「這條核對做不了」，不退回一個猜的預設。"""
+    node = config.get("revenue_multiple_bounds")
+    if not isinstance(node, Mapping):
+        return None
+    low, high = core._num(node.get("low")), core._num(node.get("high"))
+    if low is None or high is None or not 0 < low < high:
+        return None
+    return low, high
 
 
 def open_readonly() -> sqlite3.Connection:
@@ -312,8 +328,13 @@ RECON_ITEMS: Mapping[str, str] = {"cash": "現金", "short_term_investments": "�
 RECON_STATUS: tuple[str, ...] = ("matched", "mismatch", "not_checked", "scale_only")
 #: 倍率的旁證（`scale_only` 那幾列）：引文自帶單位字；或和一筆**對過帳的**金額出自同一份出處檔、同一個倍率。
 SCALE_EVIDENCE: Mapping[str, str] = {"unit_word": "引文自帶單位字", "same_doc": "和對過帳的金額同一份出處檔、同一個倍率"}
-#: 「寫了說明才收」的兩種警告；`explain` 的鍵分別是 "recon:<項>" 與 "scale:<出處檔或欄位>"。
-EXPLAINABLE: tuple[str, ...] = ("W-RECON", "W-SCALE")
+#: 「寫了說明才收」的三種警告；`explain` 的鍵分別是 "recon:<項>"、"scale:<出處檔或欄位>"、"revenue_multiple:<情境的營收那一格>"。
+EXPLAINABLE: tuple[str, ...] = ("W-RECON", "W-SCALE", "W-REVMULT")
+#: 營收倍率把關（Phase 9C Step 9C.2；使用者 2026-12-09 第 5 題）：低谷與每個做滿情境的營收假設 ÷ 同一份假設檔最新完整年度的營收，
+#: 落在 `config/three_lines.json` 的 `revenue_multiple_bounds` 以外＝寫了說明才收。擋的是 scale 錯一級，不判情境合不合理。
+REVENUE_MULTIPLE_PREFIX = "revenue_multiple:"
+_YEAR_REVENUE = re.compile(r"^margin_history\.years\[\d+\]\.revenue$")
+_SCENARIO_REVENUE = re.compile(r"^(?:floor|ceiling\[\d+\])\.revenue$")
 #: `card_view` 的三種回答（給 9C 的契約）：有卡、還沒有卡、帳上那一版讀不懂。
 CARD_VIEW_STATUS: tuple[str, ...] = ("ok", "no_card", "unreadable")
 #: 過期判定的三種回答：沒過期、Engine C 已有更新一期的財報數字、資產負債表日太舊。
@@ -526,7 +547,8 @@ def _bare_money(entry: Mapping[str, Any]) -> tuple[str, float] | None:
 
 
 def _reconcile(spec: Mapping[str, Any], inputs: Sequence[Mapping[str, Any]], ticker: str, conn: sqlite3.Connection,
-               tolerance: float, unit: Mapping[str, Any]) -> tuple[list[dict[str, Any]], list[Finding]]:
+               tolerance: float, unit: Mapping[str, Any],
+               bounds: tuple[float, float] | None = None) -> tuple[list[dict[str, Any]], list[Finding]]:
     """第二道：假設檔的現金、短期投資、客戶預收款、有息負債、股數，對 Engine C 的同一個東西；順帶核倍率（`scale`）自己一不一致。
 
     兩邊的口徑本來就不完全一樣（Engine C 的快照現金含短期投資、總債含租賃），所以每一項都列出**幾種合理的加總**互比，
@@ -761,6 +783,29 @@ def _reconcile(spec: Mapping[str, Any], inputs: Sequence[Mapping[str, Any]], tic
              f"稀釋股數（基本股數以外的增量）{_amount(dilutive)} 比基本股數 {_amount(shares)} 還多——真有這麼多可轉債、認股權的公司不多，"
              "更常見的是 scale 多寫了三個 0，或把「稀釋後的總股數」填成了增量；先回頭看原文。")
 
+    # 營收倍率（Phase 9C Step 9C.2）：情境的營收假設 ÷ 最新完整年度營收（margin_history 最後一年、附出處的事實）。
+    # 基準取同一份假設檔，不取 Engine C——Engine C 的營收口徑與幣別未必和假設檔一樣，拿來除會冒出假的「錯一級」
+    years = [entry for entry in inputs
+             if _YEAR_REVENUE.match(str(entry.get("path"))) and entry.get("form") == "fact" and entry.get("value")]
+    scenarios = [entry for entry in inputs
+                 if _SCENARIO_REVENUE.match(str(entry.get("path"))) and entry.get("form") == "assumption"]
+    if scenarios and bounds is None:
+        findings.append(Finding("W-NOCHECK", "營收倍率沒核（這條核對做不了）：設定檔沒有可用的 revenue_multiple_bounds——不當通過、也不擋",
+                                (f"{REVENUE_MULTIPLE_PREFIX}config",)))
+    elif scenarios and not years:
+        findings.append(Finding("W-NOCHECK", "營收倍率沒核（這條核對做不了）：假設檔沒有可比的完整年度營收（margin_history 沒有一年是附出處的事實）"
+                                             "——不當通過、也不擋", (f"{REVENUE_MULTIPLE_PREFIX}base",)))
+    elif scenarios and bounds is not None:
+        base, (floor_x, ceiling_x) = years[-1], bounds
+        base_value = float(base["value"])
+        for entry in scenarios:
+            low, high = float(entry["low"]) / base_value, float(entry["high"]) / base_value
+            if low < floor_x or high > ceiling_x:
+                flag("W-REVMULT", f"{REVENUE_MULTIPLE_PREFIX}{entry['path']}",
+                     f"{entry['path']} 的營收假設 {_amount(entry['low'])}–{_amount(entry['high'])} 是最新完整年度"
+                     f"（{base.get('period_end') or base['path']}）營收 {_amount(base_value)} 的 {low:.3g}–{high:.3g} 倍，"
+                     f"在 {floor_x:g}–{ceiling_x:g} 倍以外——最常見的是 scale 錯一級，先回頭看假設的倍率。")
+
     for key in declared:
         if key not in issues:
             findings.append(Finding("E-EXPLAIN", f"explain 的 {key!r} 沒有對應的差異——explain 只收真的對不上的那幾項"
@@ -803,7 +848,8 @@ def check_spec(spec: Any, *, root: Path | None = None, conn: sqlite3.Connection 
         conn = open_readonly() if own else conn
         try:
             unit = listed_unit(ticker, company_id, conn, registry, today or date.today())
-            report.reconciliation, recon_findings = _reconcile(body, inputs, ticker, conn, tolerance, unit)
+            report.reconciliation, recon_findings = _reconcile(body, inputs, ticker, conn, tolerance, unit,
+                                                               revenue_bounds(config))
             if unit.get("absence_kind") is not None:
                 recon_findings.append(Finding("W-UNIT", f"股數換不成掛牌單位：{unit['reason']}——三條線會宣告算不出來，先補名冊"))
             company = registry.company(company_id)
@@ -1042,7 +1088,8 @@ def list_cards(*, today: date | None = None, path: Path | None = None,
 
 
 __all__ = ["BOARD_GROUPS", "CARDS_PATH", "CARD_VIEW_STATUS", "CONFIG_PATH", "CONFIG_SCHEMA", "EVIDENCE_DIR", "EXPLAINABLE",
-           "OWNER_ENV", "QUOTE_MIN_CHARS", "RECON_ITEMS", "RECON_STATUS", "REVISION_REASON_MIN", "SCALE_EVIDENCE",
+           "OWNER_ENV", "QUOTE_MIN_CHARS", "RECON_ITEMS", "RECON_STATUS", "REVENUE_MULTIPLE_PREFIX", "REVISION_REASON_MIN",
+           "SCALE_EVIDENCE", "revenue_bounds",
            "STALE_STATES", "SpecReport",
            "ThreeLinesSourceError", "add_card", "board_tickers", "card_history", "card_id", "card_view", "check_spec",
            "current_cards", "list_cards", "listed_unit", "load_config", "market_inputs", "open_readonly", "read_cards",

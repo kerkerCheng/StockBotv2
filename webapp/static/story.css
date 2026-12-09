@@ -278,3 +278,78 @@
   .story-page .sys-live figure { margin-left: 0; margin-right: 0; }
   .sys-live { padding: 9px 10px; }
 }
+
+/* ---------- 三條線賠率卡（Phase 9C Step 9C.2）：下面這一段照抄 alpha/three_lines_page.py 的 CARD_CSS，一字不差——tests/test_three_lines_page.py 釘著；要改卡的樣式改那一份，再貼回來 ---------- */
+.tl-card { --tl-plane: var(--bg); display: flex; flex-direction: column; gap: 26px; margin: 0; font-size: 15px;
+  line-height: 1.6; color: var(--text); }
+.tl-card * { box-sizing: border-box; }
+.tl-card h2, .tl-card h3, .tl-card h4, .tl-card p, .tl-card ul, .tl-card figure, .tl-card table { margin: 0; }
+.tl-card h2 { font-size: 21px; line-height: 1.35; font-weight: 700; }
+.tl-card h3 { font-size: 16px; line-height: 1.45; font-weight: 700; }
+.tl-card h4 { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.tl-card header, .tl-card section { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.tl-card header { gap: 6px; }
+.tl-card ul { padding-left: 1.2em; }
+.tl-card b { font-weight: 700; }
+.tl-card .tl-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 13px; color: var(--muted); }
+.tl-card .tl-pill { padding: 0 9px; border: 1px solid var(--border); border-radius: 999px; font-size: 12.5px; line-height: 1.7;
+  color: var(--text); white-space: nowrap; }
+.tl-card .tl-sub { font-size: 12.5px; line-height: 1.6; color: var(--muted); font-weight: 400; }
+.tl-card .tl-gaps { list-style: none; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px;
+  border-left: 3px solid var(--viz-warning); border-radius: 0 8px 8px 0; background: var(--surface);
+  font-size: 13.5px; line-height: 1.5; }
+.tl-card .tl-gaps li { display: flex; flex-direction: column; }
+.tl-card .tl-gaps b { font-weight: 600; }
+.tl-card .tl-lead { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.tl-card .tl-lead li { display: flex; flex-direction: column; }
+.tl-card .tl-lead b { font-size: 18px; white-space: nowrap; }
+.tl-card figure { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.tl-card figcaption { font-size: 12.5px; line-height: 1.6; color: var(--muted); }
+.tl-card svg { display: block; width: 100%; max-width: 560px; height: auto; color: var(--text); font-size: 12px; }
+.tl-card svg text { fill: currentColor; }
+.tl-card svg text.muted, .tl-card svg .tl-q { fill: var(--muted); }
+.tl-card svg .tl-n { font-size: 13px; }
+.tl-card svg .tl-v { font-size: 14px; font-weight: 700; }
+.tl-card svg .tl-b { font-weight: 700; }
+.tl-card svg .tl-ax { font-size: 11px; }
+.tl-card svg .tl-track { fill: var(--border); }
+.tl-card svg .tl-range { fill: var(--viz-s1); }
+.tl-card svg .tl-dot { stroke: var(--tl-plane); stroke-width: 2; }
+.tl-card svg .tl-now { stroke: var(--text); stroke-width: 1.5; }
+.tl-card svg .tl-bar { fill: var(--viz-muted); }
+.tl-card svg .tl-bar-soft { fill: color-mix(in srgb, var(--viz-muted) 40%, var(--tl-plane)); }
+.tl-card svg .tl-hi { fill: var(--viz-s1); }
+.tl-card svg .tl-hi-soft { fill: color-mix(in srgb, var(--viz-s1) 42%, var(--tl-plane)); }
+.tl-card svg .bar { fill: var(--viz-muted); }
+.tl-card svg .bar-alt { fill: var(--viz-s1); }
+.tl-card svg .axis { stroke: var(--viz-axis); }
+.tl-card details { font-size: 13px; line-height: 1.6; color: var(--muted); }
+.tl-card details > summary { cursor: pointer; width: fit-content; }
+.tl-card details > * + * { margin-top: 8px; }
+.tl-card details li { margin-top: 4px; }
+.tl-card details b { color: var(--text); }
+.tl-card .tl-why { list-style: none; padding: 0; }
+.tl-card .tl-why li { display: flex; flex-direction: column; margin-top: 8px; }
+.tl-card .tw { overflow-x: auto; min-width: 0; }
+.tl-card table { border-collapse: collapse; width: 100%; font-size: 13px; line-height: 1.5; }
+.tl-card th, .tl-card td { text-align: left; vertical-align: top; padding: 5px 10px 5px 0; border-bottom: 1px solid var(--border); }
+.tl-card th { font-size: 12px; font-weight: 700; color: var(--muted); }
+.tl-card td.r, .tl-card th.r { text-align: right; padding-right: 0; padding-left: 10px; white-space: nowrap;
+  font-variant-numeric: tabular-nums; }
+.tl-card .tl-flag { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--border); }
+.tl-card .tl-flag-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.tl-card .tl-chip { display: inline-flex; align-items: center; gap: 4px; padding: 0 9px; border: 1px solid var(--border);
+  border-radius: 999px; font-size: 12.5px; line-height: 1.7; white-space: nowrap; color: var(--text); }
+.tl-card .tl-chip-on { border-color: var(--viz-warning); }
+.tl-card .tl-chip-on .tl-ic { color: var(--viz-warning); font-size: 10px; }
+.tl-card .tl-chip-na { border-style: dashed; color: var(--muted); }
+.tl-card .tl-kv { font-size: 13.5px; }
+.tl-card .tl-kv th { width: 4.6em; white-space: nowrap; font-size: 12.5px; }
+.tl-card .tl-kv td.when { width: 6.6em; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--muted); }
+.tl-card .tl-trap { display: grid; grid-template-columns: 2.6em 1fr; gap: 0 10px; padding-top: 10px;
+  border-top: 1px solid var(--border); }
+.tl-card .tl-trap > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.tl-card .tl-k { font-size: 13px; font-weight: 700; color: var(--muted); padding-top: 1px; }
+.tl-card .tl-main { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.tl-card .tl-more { padding-top: 12px; border-top: 1px solid var(--border); }
+/* ---------- 三條線賠率卡 結束 ---------- */

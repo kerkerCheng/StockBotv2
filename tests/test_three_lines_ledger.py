@@ -22,7 +22,7 @@ from tests import fixtures_three_lines as fx
 TODAY = date(2026, 12, 7)
 NOW = datetime(2026, 12, 7, 3, 0, tzinfo=timezone.utc)
 CONFIG = {"yardstick": {"low": 15, "high": 25}, "cross_check_tolerance": 0.10, "margin_history_min_years": 5,
-          "stale_after_days": 14}
+          "stale_after_days": 14, "revenue_multiple_bounds": {"low": 0.1, "high": 20}}
 WATCHES = {"watches": [{"watch_id": "w_fixture_rival", "status": "watching"}, {"watch_id": "w_fixture_own", "status": "watching"}]}
 LEASES = 50e6
 MILLION = 1_000_000
@@ -846,6 +846,77 @@ def test_more_dilutive_shares_than_basic_shares_needs_a_sentence(tmp_path, conn)
     assert "比基本股數" in report.warnings[0].message and "基本股數以外的增量" in report.warnings[0].message
     spec["ownership"]["dilutive_shares"]["scale"] = 1e3  # 表上的單位是千股
     assert check(spec, tmp_path, conn).findings == []
+
+
+# ---------------------------------------------------------------------------
+# 營收倍率把關（Phase 9C Step 9C.2；使用者 2026-12-09 第 5 題）：情境營收 ÷ 最新完整年度營收在 0.1–20 倍以外＝寫了說明才收
+# ---------------------------------------------------------------------------
+
+def test_scenario_revenue_inside_the_bounds_passes_silently(tmp_path, conn) -> None:
+    """CASE.A（照 COHR 的手工卡編）：低谷 1.33–1.57 倍、做滿 2.81–3.09 倍——界內，不多印一個字。"""
+    report = check(ready(tmp_path, conn), tmp_path, conn)
+    assert not found(report, "W-REVMULT") and not found(report, "W-NOCHECK") and report.findings == []
+
+
+@pytest.mark.parametrize("path, scale, side", [
+    ("ceiling", 1e9, "28.1"),   # 9B 結案審查者的探針：做滿情境的 scale 1e8 → 1e9（營收大十倍）
+    ("floor", 1e6, "0.0133"),   # 低谷情境少兩個 0
+])
+def test_scenario_revenue_off_by_a_scale_needs_a_sentence(tmp_path, conn, path, scale, side) -> None:
+    spec = ready(tmp_path, conn)
+    node = spec["ceiling"][0]["revenue"] if path == "ceiling" else spec["floor"]["revenue"]
+    node["scale"] = scale
+    key = "revenue_multiple:" + ("ceiling[0].revenue" if path == "ceiling" else "floor.revenue")
+    report = check(spec, tmp_path, conn)
+    assert report.errors == [] and [f.code for f in report.warnings] == ["W-REVMULT"]
+    warning = report.warnings[0]
+    assert warning.samples == (key,) and report.unexplained == [warning]
+    assert side in warning.message and "0.1–20 倍以外" in warning.message and "2026-06-30" in warning.message
+    with pytest.raises(ContractViolation, match="沒寫說明"):
+        add(spec, tmp_path, conn)
+    spec["explain"] = {key: "這一版真的照十倍產能寫的：新廠三座都蓋好時的營收"}
+    explained = check(spec, tmp_path, conn)
+    assert explained.unexplained == [] and "已寫說明" in explained.warnings[0].message
+    record, _report = add(spec, tmp_path, conn)
+    notes = core.check_notes(record["check_summary"])
+    assert any(note.startswith("寫卡時營收假設對最新一年的倍數在界外") and "新廠三座" in note for note in notes)
+
+
+def test_an_explain_for_a_revenue_multiple_that_is_inside_the_bounds_is_refused(tmp_path, conn) -> None:
+    """explain 只收真的在界外的那一格——預先寫好的豁免拒收（和對帳那幾條同一個規矩）。"""
+    spec = ready(tmp_path, conn)
+    spec["explain"] = {"revenue_multiple:ceiling[0].revenue": "先寫好以防萬一，之後改 scale 不必再補"}
+    report = check(spec, tmp_path, conn)
+    assert [f.code for f in report.errors] == ["E-EXPLAIN"] and "revenue_multiple:ceiling[0].revenue" in report.errors[0].message
+
+
+def test_without_a_comparable_year_the_check_says_it_could_not_run(tmp_path, conn) -> None:
+    """假設檔沒有一年附出處的營收（剛上市、宣告 absent）：印「這條核對做不了」——不當通過、也不擋（不進 unexplained）。"""
+    spec = ready(tmp_path, conn)
+    annual = doc_of(spec, "cash.unrestricted_cash")
+    spec["margin_history"] = {"years": [], "short_reason": fx.absent("insufficient_evidence", "10-K Item 6",
+                                                                     "剛上市，還沒有一個完整會計年度", doc=annual)}
+    fx.write_docs(tmp_path, spec)
+    report = check(spec, tmp_path, conn)
+    assert [f.samples for f in report.warnings if f.code == "W-NOCHECK"] == [("revenue_multiple:base",)]
+    assert "這條核對做不了" in found(report, "W-NOCHECK")[0] and report.unexplained == [] and not found(report, "W-REVMULT")
+
+
+def test_without_bounds_in_the_config_the_check_says_so_and_the_real_config_must_have_them(tmp_path, conn) -> None:
+    """傳進來的設定沒有界＝說做不了（不退回一個猜的預設）；正式設定檔缺界或界不成區間＝整個拒讀（fail closed）。"""
+    spec = ready(tmp_path, conn)
+    bare = {key: value for key, value in CONFIG.items() if key != "revenue_multiple_bounds"}
+    report = check(spec, tmp_path, conn, config=bare)
+    assert [f.samples for f in report.warnings] == [("revenue_multiple:config",)] and report.unexplained == []
+    real = json.loads(provider.CONFIG_PATH.read_text(encoding="utf-8"))
+    assert provider.revenue_bounds(real) == (0.1, 20.0)
+    for broken in (None, {"low": 20, "high": 0.1}, {"low": 0, "high": 20}, {"low": "0.1", "high": 20}):
+        target = tmp_path / "three_lines.json"
+        body = {**real, "revenue_multiple_bounds": broken} if broken is not None else {
+            key: value for key, value in real.items() if key != "revenue_multiple_bounds"}
+        target.write_text(json.dumps(body, ensure_ascii=False), encoding="utf-8")
+        with pytest.raises(provider.ThreeLinesSourceError, match="revenue_multiple_bounds"):
+            provider.load_config(target)
 
 
 # ---------------------------------------------------------------------------

@@ -128,7 +128,7 @@ def cmd_materialize(args: argparse.Namespace) -> int:
         materialize_daily, materialize_graph_walk, materialize_layer_notes,
         materialize_many, materialize_positions,
         materialize_structure_readings,
-        materialize_structure_table, price_sources_line, write_vocabularies,
+        materialize_structure_table, price_sources_line, three_lines_line, write_vocabularies,
     )
 
     store, state_store = _stores(args)
@@ -275,8 +275,9 @@ def cmd_materialize(args: argparse.Namespace) -> int:
         shared = candidate_context(sorted(set(tickers) | set(store.tickers())), board=True, state_store=state_store)
     if tickers:
         price_sources: dict[str, str] = {}
+        card_states: dict[str, dict] = {}
         results = materialize_many(tickers, as_of=as_of, store=store, candidates=shared, state_store=state_store,
-                                   price_sources=price_sources)
+                                   price_sources=price_sources, card_states=card_states)
         vocab_path = write_vocabularies(store, no_page=no_page)
         total += len(results)
         for ticker, path, reason in results:
@@ -287,6 +288,7 @@ def cmd_materialize(args: argparse.Namespace) -> int:
                 size = path.stat().st_size
                 print(f"✓ {ticker} → {path.name}（{size:,} bytes）")
         print(price_sources_line(price_sources))
+        print(three_lines_line(card_states))
         print(f"字彙表 → {vocab_path.name}")
     # 候選狀態板（Phase 3 Step 3.6）：**放在單檔 materialize 之後**——宇宙取自同一個 store 的目錄，
     # 同一輪新 materialize 的檔要算進去（3.6 審查：原本在前面，取樣到的是上一輪的目錄）。各自 fail-soft。

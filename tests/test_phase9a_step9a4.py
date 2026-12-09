@@ -116,7 +116,8 @@ def test_todo_ledger_has_24_focused_cells_and_fails_closed_on_broken_story_pages
     from alpha.providers import story_pages
     from engine_b import todo_ledger as tl
 
-    assert len(tl.LEDGER) == 24
+    # 9A.4 收成 24 格；Phase 9C Step 9C.2（使用者 2026-12-09 第 4 題）加「三條線卡該改版」一格＝25
+    assert len(tl.LEDGER) == 25 and "todo.three_lines_card" in tl.LEDGER_KEYS
     monkeypatch.setattr(story_pages, "current_pages", lambda: ({}, ["story_pages.jsonl:1: bad"]))
     board = {
         "counts": {},
@@ -141,7 +142,8 @@ def test_todo_ledger_has_24_focused_cells_and_fails_closed_on_broken_story_pages
             thesis_due=[],
             loaders={"classification_gaps": lambda: [], "undisposed": lambda: [], "parked_without_expiry": lambda: [],
                      "stale_lead_entities": lambda: 0, "story_page_gaps": lambda: [], "current_stories": lambda: {},
-                     "admission_audit_ledger": lambda: ([], []), "pending_going_concern": lambda: {}},
+                     "admission_audit_ledger": lambda: ([], []), "pending_going_concern": lambda: {},
+                     "three_line_cards": lambda: {"cards": [], "ledger_errors": []}},
         )
     }
     assert rows["todo.going_concern"].count is None and "壞行" in (rows["todo.going_concern"].reason or "")

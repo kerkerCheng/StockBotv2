@@ -2002,7 +2002,7 @@ def _print_three_lines_report(report: Any) -> None:
         for finding in findings:
             print(f"{mark} {finding.code} {finding.message}")
             for sample in finding.samples:
-                if not sample.startswith(("recon:", "scale:")):
+                if not sample.startswith(("recon:", "scale:", "revenue_multiple:")):
                     print(f"    › {sample}")
     print(f"第一道（引文逐字核對）：核了 {report.quotes_checked} 格")
     for row in report.reconciliation:
