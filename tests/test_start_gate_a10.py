@@ -30,15 +30,16 @@ def test_start_gate_has_four_items_in_the_agents_order_and_flattens_into_open_pr
     kw = dict(reading_rows=_rows(kind="neither"), three_questions=_tq(lights=RED), blocking=["ew_1（thesis：醒來待判）"],
               breaks=[], card=None)
     gate = start_gate(brief, **kw)
+    # 修訂 A11：第一項從會死嗎換成分軌、四項改名照實說；「不要」不帶軌別（都不是）——分軌那一項算過、紅燈不擋
     assert [i["key"] for i in gate["items"]] == [k for k, _ in START_GATE_ITEMS] == [
-        "will_it_die", "reading", "disproof", "priced_in"]
+        "track", "reading", "disproof", "priced_in"]
+    assert [label for _, label in START_GATE_ITEMS] == ["分軌", "層讀過", "反證寫了", "已定價寫了"]
     by = {i["key"]: i for i in gate["items"]}
-    assert gate["ok"] is False and by["priced_in"]["ok"] is True
-    assert by["will_it_die"]["failed"] == ["會死嗎是紅（四盞燈至少一盞紅）——起始門要會死嗎不是紅"]
+    assert gate["ok"] is False and by["priced_in"]["ok"] is True and by["track"]["ok"] is True
     assert "判讀是 neither" in by["reading"]["failed"][0]
     assert by["disproof"]["failed"][0].startswith("沒寫反證") and "待處置的反證 watch：ew_1" in by["disproof"]["failed"][1]
     assert open_preconditions(brief, **kw) == [t for i in gate["items"] for t in i["failed"]]
-    assert gate_blocked_at(gate) == "會死嗎、押的層、反證"
+    assert gate_blocked_at(gate) == "層讀過、反證寫了"
 
 
 def test_a_gate_that_passes_says_ok_and_has_no_blocked_label() -> None:
@@ -54,7 +55,7 @@ def test_a_gate_that_passes_says_ok_and_has_no_blocked_label() -> None:
 def test_declared_pass_whose_gate_fails_is_not_pass_but_gate_blocked() -> None:
     row = _derive([_brief(state="pass", reason="貴", disproof=[])])
     assert row["group"] is None and row["side"] == row["derived"] == "gate_blocked"
-    assert row["declared"] == "pass" and row["gate_blocked_at"] == "反證"
+    assert row["declared"] == "pass" and row["gate_blocked_at"] == "反證寫了"
     assert row["reason"] == "貴"                      # 理由照留在列上（敘事帳的字不改），只是畫面不印
 
 
@@ -67,7 +68,9 @@ def test_declared_pass_whose_gate_passes_stays_pass_and_an_old_record_without_ba
 
 def test_missing_and_held_keep_their_group_and_still_carry_the_gate() -> None:
     missing = _derive([_brief(state="missing", watch_id="ew_1", disproof=[])])
-    assert missing["group"] == "missing" and missing["start_gate"]["ok"] is False and missing["gate_blocked_at"] == "反證"
+    # 缺 X 可以先不分軌（修訂 A11）：門照印沒過、組照留
+    assert missing["group"] == "missing" and missing["start_gate"]["ok"] is False
+    assert missing["gate_blocked_at"] == "分軌、反證寫了"
     held = {"status": "ok", "by_company": {CO: {"ticker": T, "shares": 1.0}}, "unresolved": [], "beta_excluded": 0,
             "zero_shares": 0}
     mine = _derive([_brief(state="pass", reason="貴", disproof=[])], held=held)
@@ -76,7 +79,7 @@ def test_missing_and_held_keep_their_group_and_still_carry_the_gate() -> None:
 
 def test_open_whose_gate_fails_is_still_precondition_failed_with_the_same_strings() -> None:
     row = _derive([_brief(disproof=[])])
-    assert row["side"] == "precondition_failed" and row["gate_blocked_at"] == "反證"
+    assert row["side"] == "precondition_failed" and row["gate_blocked_at"] == "反證寫了"
     assert row["preconditions"] == [t for i in row["start_gate"]["items"] for t in i["failed"]]
 
 

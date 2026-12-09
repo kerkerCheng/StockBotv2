@@ -109,7 +109,10 @@ STATE_SCHEMA_VERSIONS: dict[str, str] = {
     # `gate_blocked_at`（沒過的那幾項短標）、`pass_basis`（不要的理由指到哪裡；空＝舊紀錄沒指）；附組多 `gate_blocked`
     # （敘事說不要、門沒過——**`groups.pass` 從此不含它們**）；counts 多 `gate_blocked`、`pass_no_basis`。
     # 「不要」那一組的意思變了，舊 /8 照新讀法會把門沒過的檔數成不要、不可開數成 0（L12），所以升版。
-    "candidates": "stockbot-app/candidates/9",
+    # /10（2026-12-09 Phase 9C 修訂 A11：分軌）：起始門第一項從「會死嗎」換成「分軌」、四項改名（`start_gate.items` 的鍵與短標變了）；
+    # 列多 `track`／`track_label`／`track_basis`（分軌與依據）與 `rule_gaps`（照現行規則寫的嗎；空＝現行）；counts 多 `rule_current`。
+    # 舊 /9 的 `will_it_die` 項照新讀法會被當成不認得的項（L12），所以升版。
+    "candidates": "stockbot-app/candidates/10",
     # 2026-10-07（個股頁 plan S4b）：層說明的純文字閱讀頁——ledger 全文、出處與文件自宣告、每條主張的 watch 狀態、
     # 哪幾頁連過來 → 9。不做版面與示意圖（S5）。
     "layer_notes": "stockbot-app/layer_notes/1",

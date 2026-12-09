@@ -20,6 +20,7 @@ from engine_b import disproof
 from engine_b import event_watch as ew
 from engine_b.narrative_watches import blocking_for_open, pending_rewrite
 from engine_b.queue_segments import narrative_rewrite_state
+from tests.fixtures_track import track_for
 from tests.test_narrative_v2 import CO, FAR, _ctx, _record, _write
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -193,7 +194,8 @@ def test_the_board_lists_each_confirm_and_a_touched_one_is_a_reminder_not_a_stat
     rec = brief_record(company_id=CO, ticker=T, slots=_record()["slots"], record_version=RECORD_VERSION_V2,
                        rides=[{"node": "tech:x", "unit": "layer", "reading_id": READ}], disproof=[SELF],
                        answers={"priced_in": "yes", "in_numbers": "yes"},
-                       candidate_state={"state": "open", "watch_id": None, "reason": None},
+                       candidate_state={"state": "open", "watch_id": None, "reason": None,
+                                        **track_for(_record()["slots"], "open")},     # 修訂 A11：可開先分軌
                        confirm=[_confirm()], created_at=datetime(2026, 9, 29, 3, tzinfo=timezone.utc))
     brief = parse_brief_record(rec)
     ref = f"brief:{brief.brief_id}#c1"

@@ -31,10 +31,11 @@ from ..candidates import (
 from ..edge import not_edge_confirmed
 from ..narrative.checkpoints import (PLACEHOLDER, checkpoint_passed, checkpoint_reason, reckoning_days, slot_text_since,
                                      when_text_since)
-from ..narrative.contracts import CANDIDATE_STATES_RETIRED, RECORD_VERSION_V2, InvestorBrief, select_brief
+from ..narrative.contracts import (CANDIDATE_STATES_RETIRED, RECORD_VERSION_V2, InvestorBrief, brief_rule_gaps,
+                                   select_brief)
 from ..narrative.depth_check import unchecked_items
 from ..structure_reading.contracts import READING_KINDS, READING_UNITS
-from .briefs import CURRENT_READING_STATUSES, OPEN_READING_KINDS, priced_in_card_problems
+from .briefs import CURRENT_READING_STATUSES, OPEN_READING_KINDS, priced_in_card_problems, track_problems
 
 
 def _valued(three_questions: Mapping[str, Any] | None, question: str, keys: Sequence[str]) -> bool:
@@ -86,18 +87,18 @@ def start_gate(brief: InvestorBrief, *, reading_rows: Mapping[tuple[str, str], M
     主題等權組中位數）不再看；`card`＝`alpha.three_lines_page.priced_in_line` 的回答——**有卡**時答 yes／no 卡的 ② 要算得出來，
     答量不到而卡算得出來也算失效；沒卡（`has_card` 不是 True）或這一輪沒載入（None）不擋。
 
-    四項各裝哪幾條：會死嗎＝四盞燈（三題稽核區讀不到也在這一項，fail closed）；押的層＝押的讀圖現行且判讀不是 neither；
-    反證＝反證已寫下、沒有待處置的反證 watch、連結的反證來源仍在盯；已定價＝已定價對得上三條線卡、出現在數字裡的答案對得上稽核行
-    （v2 的兩個答案，AGENTS「已定價嗎寫成一句脈絡」那一項）。"""
+    Phase 9C 修訂 A11（2026-12-09 使用者「我們要的是A軌跟B軌跟都不是吧」「都ok 做完吧」）：**會死嗎不再是門**（燈照印）——
+    第一項換成「分軌」（`alpha.providers.briefs.track_problems`，寫入端同一個）；四項改名照實說：分軌／層讀過／反證寫了／已定價寫了。
+
+    四項各裝哪幾條：分軌＝宣告了軌別與依據、和三條線卡的軌別一致、B 軌有紅燈時依據指到卡的安全墊或現金格；
+    層讀過＝押的讀圖現行且判讀不是 neither；反證寫了＝反證已寫下、沒有待處置的反證 watch、連結的反證來源仍在盯；
+    已定價寫了＝已定價對得上三條線卡、出現在數字裡的答案對得上稽核行（v2 的兩個答案；三題稽核區讀不到也在這一項，fail closed）。"""
     failed: dict[str, list[str]] = {key: [] for key, _ in START_GATE_ITEMS}
-    if three_questions is None:                                                # 會死嗎不是紅
-        failed["will_it_die"].append("這次讀不到三題稽核區，會死嗎與 answers 都驗不了（fail closed）")
-    else:
-        worst, grey = wipeout_worst(three_questions)
-        if worst == "red":
-            failed["will_it_die"].append("會死嗎是紅（四盞燈至少一盞紅）——起始門要會死嗎不是紅")
-        elif worst is None:
-            failed["will_it_die"].append(f"會死嗎四盞燈都讀不到（灰 {grey}）——驗不了不是紅（fail closed）")
+    worst, grey = wipeout_worst(three_questions) if three_questions is not None else (None, 0)
+    failed["track"].extend(track_problems(brief.candidate_state, card, lamps_worst=worst,
+                                          lamps_readable=three_questions is not None and worst is not None))
+    if three_questions is None:
+        failed["priced_in"].append("這次讀不到三題稽核區，已定價與出現在數字裡都驗不了（fail closed）")
     if not brief.rides:                                                        # 押的那一層讀過、判讀不是 neither
         # 寫入端擋新寫的可開；舊紀錄（11-03 前的等回落讀成可開）與不要、缺 X 可能沒押——驗不了押的層，不放行
         failed["reading"].append("沒有押任何讀圖（起始門要押的那一層讀過、判讀不是 neither）")
@@ -422,6 +423,8 @@ def _derive_row(ticker: str, company_id: str | None, *, records: Sequence[Invest
         # `gate_blocked_at`＝沒過的那幾項短標（「押的層、反證」）；`pass_basis`＝「不要」的理由指到哪裡（只有不要有，
         # 空 list＝舊紀錄沒指依據；其餘狀態 None）
         "start_gate": None, "gate_blocked_at": None, "pass_basis": None,
+        # 分軌與「照現行規則寫的嗎」（修訂 A11）：None＝沒有 v2 敘事；`rule_gaps` 空 list＝現行
+        "track": None, "track_label": None, "track_basis": None, "rule_gaps": None,
         # 敘事 stale ②④（2026-11-03）：正文版騎的讀圖 vs 這一格現行的讀圖，判讀或供給側家數變了（`body_behind_readings`）；
         # 沒比成的格數另計（讀圖紀錄找不到——不是 0）
         "rewrite_reading_changes": [], "reading_change_unchecked": 0,
@@ -509,6 +512,11 @@ def _derive_row(ticker: str, company_id: str | None, *, records: Sequence[Invest
     row["gate_blocked_at"] = gate_blocked_at(row["start_gate"])
     if eff == "pass":
         row["pass_basis"] = [b.view() for b in cs.basis]
+    # 分軌（修訂 A11）與「照現行規則寫的嗎」（首頁名單的燈、個股頁做完與否都讀這兩格；判法 `brief_rule_gaps` 一個，L16）
+    row["track"] = cs.track
+    row["track_label"] = cs.track_label
+    row["track_basis"] = [b.view() for b in cs.track_basis]
+    row["rule_gaps"] = brief_rule_gaps(brief)
     pending = pending_rewrite(str(company_id), watches=watches, brief_ids=brief_ids)
     for w in pending:
         state = narrative_rewrite_state(w)

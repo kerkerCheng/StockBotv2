@@ -21,6 +21,7 @@ from alpha.narrative import RECORD_VERSION_V2, brief_record, parse_brief_record
 from alpha.narrative.contracts import new_brief_id
 from alpha.providers.candidates import deadline_reminder, derive_row
 
+from fixtures_track import track_for
 from test_open_two_gates import CO, DISPROOF, EDGE, HELD_NONE, READ, T, TODAY, _rows, _slots, _tq
 
 DEADLINE = {**DISPROOF, "condition": "若 2027-02-28 前客戶仍未具名第二供應來源以外的量產訂單，量的賭注不成立",
@@ -31,7 +32,8 @@ def _record(disproof=(DISPROOF,), *, state="open", watch_id=None, reason=None) -
     return brief_record(company_id=CO, ticker=T, slots=_slots(), record_version=RECORD_VERSION_V2,
                         rides=[{"node": "tech:x", "unit": "layer", "reading_id": READ}], disproof=list(disproof),
                         answers={"priced_in": "yes", "in_numbers": "yes"},
-                        candidate_state={"state": state, "watch_id": watch_id, "reason": reason},
+                        candidate_state={"state": state, "watch_id": watch_id, "reason": reason,
+                                         **track_for(_slots(), state)},
                         created_at=datetime(2026, 11, 2, 3, tzinfo=timezone.utc))
 
 

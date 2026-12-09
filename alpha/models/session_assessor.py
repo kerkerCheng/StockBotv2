@@ -228,8 +228,10 @@ def _brief_frame() -> dict[str, Any]:
             "禁字表裡的內部名詞一出現就拒收。"
             "結構化欄位：rides[]（只能押本公司在供給側的現行讀圖）、disproof[]（寫入即登記成 watch；已在盯的只填 "
             "link_source_ref；持有／可開的敘事至少一條寫成「X 未在 D 前發生」並標 deadline: true——輸家常常什麼都不發，"
-            "事件型反證等不到新文件就不會醒）、answers（已定價嗎／出現在數字裡了嗎）、candidate_state（可開照起始門：會死嗎不是紅、押的那一層"
-            "判讀不是 neither、反證已寫下且有到期、已定價寫成一句脈絡——已定價不擋可開，已定價時翻倍條件寫得更嚴；缺 X 要先用 "
+            "事件型反證等不到新文件就不會醒）、answers（已定價嗎／出現在數字裡了嗎）、candidate_state（可開照起始門四項：分軌——track 寫 b_track｜a_track｜cycle_timing、"
+            "track_basis 指得回某一格的逐字片段或三條線卡某一格，有卡時和卡一致，B 軌有紅燈要指 {card: floor|cash}；押的那一層"
+            "判讀不是 neither、反證已寫下且有到期、已定價寫成一句脈絡——已定價不擋可開，已定價時翻倍條件寫得更嚴；"
+            "會死嗎是燈、不是門（修訂 A11）；不要不帶軌別、要 basis 指得回依據；缺 X 要先用 "
             "`python -m engine_b.event_watch add --wake-brief <co:*> …` 建好 watch）、confirm[]（**加碼條件**：「這件事發生＝"
             "結構被確認了」——客戶自己的文件點名它、合格走到量產、數字出現在營收裡；寫入即登記成 watch、有到期；觸及只提醒，"
             "**不是買進訊號、不改候選狀態**；契約上是選填欄，但持有或可開的敘事要寫——ROADMAP Phase 7 驗收②）、"
@@ -253,7 +255,10 @@ def _brief_frame() -> dict[str, Any]:
                           "deadline": "true｜false（逾期型：條件寫成「X 未在 expires 前發生」——持有／可開至少一條；不寫＝false）"}],
             "answers": {"priced_in": "yes|no|unmeasurable", "in_numbers": "yes|no|unmeasurable"},
             "candidate_state": {"state": "open|missing|pass", "watch_id": "ew_…（缺 X 必填）",
-                                "reason": "（不要必填）"},
+                                "reason": "（不要必填）",
+                                "basis": [{"slot": "（不要必填：某一格的 key）", "quote": "那一格逐字片段"}],
+                                "track": "b_track|a_track|cycle_timing（可開必填；缺 X 選填；不要不帶）",
+                                "track_basis": [{"slot": "…", "quote": "逐字片段"}, {"card": "floor"}]},
             "history_not_comparable": None,
             "acknowledged_touched": [],
             "confirm": [{"condition": "客戶自己的一手文件具名它供貨並走到量產（至少 20 字、可否證）",

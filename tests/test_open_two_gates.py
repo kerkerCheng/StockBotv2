@@ -28,6 +28,7 @@ from alpha.narrative.depth_check import DEPTH_CHECK_KEYS, addon_index, depth_che
 from alpha.providers.briefs import WriteContext, write_brief
 from alpha.providers.candidates import derive_row
 from engine_b import event_watch as ew
+from tests.fixtures_track import track_for
 
 TODAY = date(2026, 11, 3)
 CO, T = "co:axt", "AXTI"
@@ -53,13 +54,14 @@ def _slots() -> dict:
 
 
 def _record(*, state="open", watch_id=None, reason=None, at=None, disproof=(DISPROOF,), confirm=(), depth_check=None,
-            supersedes=None, reopen=None, rides=None) -> dict:
+            supersedes=None, reopen=None, rides=None, track="a_track") -> dict:
     return brief_record(company_id=CO, ticker=T, slots=_slots(), record_version=RECORD_VERSION_V2,
                         rides=([{"node": "tech:x", "unit": "layer", "reading_id": READ}] if rides is None
                                else list(rides)), disproof=list(disproof),
                         answers={"priced_in": "yes", "in_numbers": "yes"},
                         candidate_state={"state": state, "watch_id": watch_id, "reason": reason,
-                                         **({"reopen": reopen} if reopen else {})},
+                                         **({"reopen": reopen} if reopen else {}),
+                                         **track_for(_slots(), state, track)},     # 修訂 A11：可開先分軌
                         confirm=list(confirm), depth_check=depth_check, supersedes_id=supersedes,
                         created_at=at or datetime(2026, 11, 2, 3, tzinfo=timezone.utc))
 
@@ -114,8 +116,10 @@ def test_an_old_priced_wait_record_parses_with_its_id_and_reads_as_open() -> Non
 def test_an_old_priced_wait_rides_the_same_start_gate_as_open(tmp_path: Path) -> None:
     old = _brief(state="priced_wait", watch_id="ew_wait", reason="已定價")
     row = _derive([old])
-    assert (row["group"], row["declared"], row["declared_retired"]) == ("open", "open", "priced_wait")
-    assert row["declared_label"] == "可開" and row["preconditions"] == []
+    # 修訂 A11：舊紀錄沒分軌——讀成可開、走同一道起始門，卡在分軌（落「不可開・敘事說可開」，不是靜默放行）
+    assert (row["derived"], row["declared"], row["declared_retired"]) == ("precondition_failed", "open", "priced_wait")
+    assert row["declared_label"] == "可開" and row["preconditions"] == [
+        "還沒分軌（B 軌／A 軌／週期時間差，附依據指得回敘事某一句或三條線卡某一格）"]
     assert row["declared_retired_label"].startswith("已定價等回落")        # 當時寫的字（11-04 R2：畫面印它）
     assert _derive([_brief()])["declared_retired_label"] is None
     failed = _derive([old], kind="neither")
@@ -153,7 +157,8 @@ def test_an_old_wait_followed_by_open_keeps_counting_the_stall() -> None:
     only_old = [parse_brief_record(a)]
     assert stall_since(only_old, only_old[0]) == RETIRED_READ_SINCE           # 只有等回落：從讀成可開那一刻算
     row = _derive(only_old)
-    assert row["group"] == "open" and row["stall_days"] == 0                  # TODAY＝11-03（上線當天）＝第 0 天
+    # 修訂 A11：舊紀錄沒分軌落「不可開・敘事說可開」；滯留照算（TODAY＝11-03 上線當天＝第 0 天）
+    assert row["derived"] == "precondition_failed" and row["stall_days"] == 0
     late = parse_brief_record(_record(state="priced_wait", watch_id="ew_1", reason="已定價",
                                       at=datetime(2026, 11, 3, 1, tzinfo=timezone.utc)))
     assert stall_since([late], late) == late.created_at                       # 上線後才寫的不受影響
@@ -171,11 +176,16 @@ def test_an_undecided_layer_passes_the_start_gate_and_neither_does_not() -> None
 
 
 def test_a_red_lamp_fails_the_start_gate_grey_does_not_and_all_unreadable_fails_closed() -> None:
-    row = _derive([_brief()], tq=_tq(("red", "green", "green", "green")))
-    assert row["side"] == "precondition_failed" and any("會死嗎是紅" in p for p in row["preconditions"])
-    assert _derive([_brief()], tq=_tq((None, None, "amber", None)))["group"] == "open"   # 灰燈不是紅
-    closed = _derive([_brief()], tq=_tq(unavailable=True))
+    # 修訂 A11：會死嗎是燈、不是門——A 軌紅燈照可開；B 軌紅燈要依據指到卡的安全墊或現金格，否則卡在分軌
+    red = ("red", "green", "green", "green")
+    assert _derive([_brief()], tq=_tq(red))["group"] == "open"                 # A 軌（夾具預設）：紅燈不擋
+    row = _derive([_brief(track="b_track")], tq=_tq(red))
+    assert row["side"] == "precondition_failed" and any("B 軌有紅燈" in p for p in row["preconditions"])
+    assert row["gate_blocked_at"] == "分軌"
+    assert _derive([_brief(track="b_track")], tq=_tq((None, None, "amber", None)))["group"] == "open"   # 灰燈不是紅
+    closed = _derive([_brief(track="b_track")], tq=_tq((None, None, None, None)))
     assert closed["side"] == "precondition_failed" and any("fail closed" in p for p in closed["preconditions"])
+    assert _derive([_brief()], tq=_tq(unavailable=True))["group"] == "open"   # A 軌：燈全讀不到也不擋（燈照印）
 
 
 def test_no_written_disproof_fails_the_start_gate() -> None:

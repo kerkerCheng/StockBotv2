@@ -43,11 +43,12 @@ SIDE_LABELS: Mapping[str, str] = {"not_multiple": "非倍率候選", "edge_unmea
                                   "gate_blocked": "不可開・敘事說不要"}
 #: 起始門四項（AGENTS「候選狀態是封閉字彙」那一句的四項；修訂 A10 起每一檔有 v2 敘事的都驗）：鍵 → 頂端那一行的短標。
 #: 失效理由的字是門自己寫的（`alpha.providers.candidates.start_gate`），這裡只給短標。
+#: 修訂 A11（2026-12-09）：會死嗎移出門（燈照印），第一項換成分軌；短標照實說檢查的是什麼——使用者讀「已定價 ✓」會以為是「它已經定價了」。
 START_GATE_ITEMS: tuple[tuple[str, str], ...] = (
-    ("will_it_die", "會死嗎"),
-    ("reading", "押的層"),
-    ("disproof", "反證"),
-    ("priced_in", "已定價"),
+    ("track", "分軌"),
+    ("reading", "層讀過"),
+    ("disproof", "反證寫了"),
+    ("priced_in", "已定價寫了"),
 )
 
 
@@ -586,13 +587,14 @@ def priced_since(ticker: str, brief: InvestorBrief, judged: InvestorBrief, *, ju
 
 
 # ---------------------------------------------------------------------------
-# 可開的兩道門（2026-11-03 盲點修法第 18＋16 條；AGENTS「讀到邊是加碼的門、不是起始的門」）——起始門的會死嗎那一項、
+# 可開的兩道門（2026-11-03 盲點修法第 18＋16 條；AGENTS「讀到邊是加碼的門、不是起始的門」）——會死嗎四盞燈（修訂 A11 起是燈、
+# 只有 B 軌紅燈要依據指安全墊或現金格）、
 # ⑤「加碼條件還沒查」；缺 X 三分法（failure log #117）的常駐計數
 # ---------------------------------------------------------------------------
 
 def wipeout_worst(three_questions: Mapping[str, Any] | None) -> tuple[str | None, int]:
-    """會死嗎四盞燈的最差色與灰燈數——首屏三個字與可開起始門（`open_preconditions`「會死嗎不是紅」）共用這一份（L16）。
-    最差色 None＝一盞都沒讀到（全灰）：起始門當作驗不了、fail closed，不是「沒有紅」。"""
+    """會死嗎四盞燈的最差色與灰燈數——首屏三個字與起始門分軌那一項（`track_problems` 的 B 軌安全墊）共用這一份（L16）。
+    最差色 None＝一盞都沒讀到（全灰）：B 軌當作驗不了、fail closed，不是「沒有紅」。"""
     values = [r.get("value") for r in (three_questions or {}).get("will_it_die") or ()]
     grey = sum(1 for v in values if v not in LIGHT_ORDER)
     return next((c for c in LIGHT_ORDER if c in values), None), grey
@@ -816,6 +818,8 @@ def assemble_board(rows: Sequence[Mapping[str, Any] | None], *, universe: Sequen
     counts["cohort_changed"] = sum(1 for row in rows if row is not None and row.get("cohort_changed"))
     # 「不要」的理由沒指到依據的舊紀錄（修訂 A10）：新寫的寫入端擋，舊的照讀、這裡常駐計數（換版時補）
     counts["pass_no_basis"] = sum(1 for row in groups["pass"] if row.get("pass_basis") == [])
+    # 照現行規則寫的敘事（修訂 A11）：首頁名單的燈與個股頁「做完」都先過這一格——其餘退回「沒做深」
+    counts["rule_current"] = sum(1 for row in rows if row is not None and row.get("rule_gaps") == [])
     return {"groups": groups, "side_groups": sides, "counts": counts, "oldest_stall_days": oldest,
             "universe": sorted(universe),
             "holdings": {"status": held.get("status"), "reason": held.get("reason"),

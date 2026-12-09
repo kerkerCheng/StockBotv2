@@ -141,6 +141,16 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json    # 狀態、
 **你自己要開 drain 時不用先停它**——兩邊各有寫入身分，鎖在誰手上誰先做，另一邊的 check 會被擋。
 ⚠ 同 daily 為 `InteractiveToken`：只在你已登入時執行（不存密碼）。沒登入那天不會補跑（沒有時間觸發），心跳照實印。
 
+#### Sandbox impact review 五步（2026-12-09：Phase 9C 修訂 A11 Step 9C.3d「先分軌、會死嗎只當燈」）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | **daily 每一步的命令字串一個字沒改**。變的是 ⑬ `materialize --candidates` 與個股頁物化算的東西：起始門第一項從會死嗎換成分軌（`track_problems`，唯讀候選板已載的三題與三條線卡、零網路），四項改名；`candidates` artifact 升 `candidates/10`（列多 `track`／`track_label`／`track_basis`／`rule_gaps`、counts 多 `rule_current`）；個股頁狀態後接軌別（「可開・B 軌」）。寫入端（`alpha brief --add`）多擋一條 ④d：可開沒分軌、軌別和卡不同、B 軌有紅燈而依據沒指安全墊或現金格——寫入當下讀三題的燈（同一份 `three_questions`，已在寫入端載入）。排程 drain 的 assessor 提示多寫軌別的寫法。沒有新的寫入目標、沒有新的外部請求 |
+| **2 skill／prompt／本檔** | 本節；AGENTS 候選狀態那一句（引使用者「我們要的是A軌跟B軌跟都不是吧」「都ok 做完吧」）；決定紀錄 §10.7；ARCHITECTURE（分軌與門改名、契約 `candidate_state.track`／`track_basis`、寫入端 ④d）；CONCEPTS（起始門）；`skills/research-drain`（分軌的寫法、會死嗎是燈）；`alpha/models/session_assessor.py` 的寫法提示與範本 |
+| **3 最窄 rule** | 不新增 `.codex/rules`（仍 0 條）、不改 `.claude/settings*.json`、不加任何放行。四個人工 gate 不變；排程 drain 寫可開時多被擋一條，擋下＝那一份不寫、照 drain 的停放規則 |
+| **4 permission contract test** | `tests/test_track_gate_a11.py`（字彙是卡的子集、契約：不要不帶軌別／有軌別要有依據／依據逐字、沒分軌落分軌、卡的軌別不同含 Pass・等條件、B 軌紅燈要安全墊格與燈讀不到 fail closed、A 軌與週期時間差紅燈不擋、寫入端拒收、`rule_gaps` 與 `rule_current`）；`tests/fixtures_track.py` 讓既有可開敘事的測試帶軌別；8 條變異全紅 |
+| **5 端到端 smoke** | 12-09 真資料：`materialize --candidates` 升 `candidates/10`，可開 55 → 0（全落「不可開・卡在分軌」——舊敘事沒寫軌別）、「不可開・敘事說不要」35 → 29（6 檔只卡會死嗎紅燈，回「不要」）、缺 X 12／已持有 2 不變、照現行規則 0／130（見決定紀錄 §10.7）；headless Edge 讀 AXTI 頂端「不可開：卡在 分軌（敘事宣告：可開）」＋「分軌 ✗ 層讀過 ✓ 反證寫了 ✓ 已定價寫了 ✓」、COHR「已持有」四項全 ✓；8790 重啟、health `code.stale=false` |
+
 #### Sandbox impact review 五步（2026-12-09：Phase 9C 修訂 A10「起始門機械化」）
 
 | 步 | 結論 |

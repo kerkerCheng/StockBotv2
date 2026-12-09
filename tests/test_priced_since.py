@@ -27,6 +27,7 @@ from alpha.providers.briefs import WriteContext, read_brief_records, write_brief
 from alpha.providers.candidates import derive_row, open_preconditions
 from engine_b import event_watch as ew
 from webapp.contracts import STATE_SCHEMA_VERSIONS
+from tests.fixtures_track import track_for
 
 CO, T = "co:axt", "AXTI"
 READ = "sr_" + "a" * 16
@@ -59,7 +60,7 @@ REOPEN = {"text": "回到 70 以下或自家三年百分位 70 以下就重開�
 
 def _rec(*, at: datetime, state="priced_wait", watch_id="ew_wait", reason="寫入時第 88 百分位", priced=PRICED,
          answers=None, supersedes=None, evidence="graph://x", priced_at_write=None, bottleneck=None,
-         reopen=None, disproof=()) -> dict:
+         reopen=None, disproof=(), track="a_track") -> dict:
     # 預設造 11-03 前的等回落舊紀錄（理由是當時的寫法，只走 parse 與讀的路徑）；寫入端的測試走 `_fresh`
     slots = _slots(priced=priced, **({"bottleneck": bottleneck} if bottleneck else {}))
     slots["demand"]["evidence_refs"] = [evidence]
@@ -67,7 +68,8 @@ def _rec(*, at: datetime, state="priced_wait", watch_id="ew_wait", reason="寫�
                        rides=[{"node": "tech:x", "unit": "layer", "reading_id": READ}], disproof=list(disproof),
                        answers=answers or {"priced_in": "yes", "in_numbers": "yes"},
                        candidate_state={"state": state, "watch_id": watch_id, "reason": reason,
-                                        **({"reopen": reopen} if reopen else {})},
+                                        **({"reopen": reopen} if reopen else {}),
+                                        **track_for(slots, state, track)},     # 修訂 A11：可開先分軌
                        supersedes_id=supersedes, created_at=at)
     if priced_at_write is not None:
         rec["priced_at_write"] = priced_at_write
@@ -134,9 +136,9 @@ def test_the_line_is_the_card_and_the_return_since_the_bar_the_writer_had() -> N
     for gone in ("then", "now", "then_source", "wait_since"):                   # 修訂 A9：舊尺的記下／回算整段拿掉
         assert gone not in info
     assert "百分位" not in info["line"] and "回算" not in info["line"]
-    # 讀成可開、走同一道起始門：這條舊鏈沒寫反證、四盞燈這裡沒給——起始門不過，進前提失效（不是靜默放行）
+    # 讀成可開、走同一道起始門：這條舊鏈沒寫反證、沒分軌（修訂 A11）——起始門不過，進「不可開・敘事說可開」（不是靜默放行）
     assert (row["declared"], row["declared_retired"], row["side"]) == ("open", "priced_wait", "precondition_failed")
-    assert any("沒寫反證" in p for p in row["preconditions"]) and any("fail closed" in p for p in row["preconditions"])
+    assert any("沒寫反證" in p for p in row["preconditions"]) and any("還沒分軌" in p for p in row["preconditions"])
 
 
 @pytest.mark.parametrize("card, says", [(None, CARD_NOT_LOADED_LINE), (NO_CARD, "還沒有三條線卡"),

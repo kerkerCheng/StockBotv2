@@ -819,6 +819,8 @@ alpha／beta 界線用 `risk/hard_caps.py` 匯出的 `beta_instrument_for`／`is
 **照抄**成 artifact——不排序、不加權、不設門檻、不給首選（G1）；每列另帶圖裡節點的 `name`（`bottleneck_name`／`demand_anchor_name`／`chain_names`；同一個 session 查，圖裡沒有名字就是 None、不從 ID 猜）。**需求錨逐列**（2026-10-03 Phase 6 Step 6.7a；之前一律從公司走，同一家公司每列同一個錨）：`structure_table` 先從這一列的瓶頸節點走 `demand_chain`、走不到才退回公司，列上 `anchor_basis` ∈ {row, company}（兩邊都走不到＝null），字彙 `query.bottleneck.ANCHOR_BASIS` 隨 artifact 的 `vocab.anchor_basis`、讀法 `notes.anchor_column`；退回公司的那一格在結構表、心跳「前三錨」那一行（「公司層 N 列」）、alpha provider（`ScarcityInputs.demand_anchor_basis`）與個股頁（「需求錨點／距需求端跳數」旁註、邊表的「（公司層）」）都標出來——個股頁 builder 不得 import `query`，白話對照 `ANCHOR_BASIS_NOTE` 由測試守 key 集合相同。`layers[]` 是畫面「只看某一層」的選項（依名字字母，選單排列不是名次；app.js 不排序）；`GET /api/v1/structure-table` 與單檔同一套紀律：讀不到 503 ＋ remedy。
 （2026-09-08 至 09-23 之間這裡是 `ranking` kind：兩份排序＋`top_pick`；隨 G1 退役，見 plan §0.6 #40。）
 
+**分軌與門改名**（2026-12-09 Phase 9C 修訂 A11，使用者「我們要的是A軌跟B軌跟都不是吧」「都ok 做完吧」；決定紀錄 §10.7；candidates/10）：`START_GATE_ITEMS` 第一項從會死嗎換成**分軌**（`track`），四項短標改成分軌／層讀過／反證寫了／已定價寫了；三題稽核區讀不到改落在已定價寫了那一項（fail closed）。分軌的判法只有一個 `alpha.providers.briefs.track_problems`（候選板 `start_gate` 與寫入端 ④d 共用，L16）：不要不帶軌別（算過）；沒分軌→沒過；有卡（`priced_in_line` 多帶 `track`）而卡的軌別不同→沒過（卡的 `pass_wait` 也算不同）；B 軌燈讀不到→fail closed、有紅燈而`track_basis` 沒有 `{card: floor|cash}`→沒過；A 軌與週期時間差紅燈照印、不擋。契約 `CandidateState.track`（`alpha.narrative.contracts.TRACKS`：卡的 `alpha.three_lines.TRACKS` 下注那三種，`tests/test_track_gate_a11.py` 守一致）＋`track_basis`（`PassBasis`，逐字由 `_check_v2_static` 核），沒寫不進 payload。`brief_rule_gaps`（沒有退役記號、可開有分軌）＝「照現行規則寫的嗎」，列帶 `rule_gaps`、`track`／`track_label`／`track_basis`，`counts.rule_current` 常駐；首頁名單的燈與個股頁「做完」讀它。
+
 **`beta` kind（2026-09-08 B2）：** `python -m webapp materialize --beta` 以 `--no-refresh --no-record-risk` 純讀呼叫
 `scripts/daily_beta_snapshot.run()`（同一個 `portfolio.allocation.build_beta_monitor`），**不重抓行情、不 append 風險快照**；
 sleeve／差距狀態／行情狀態／降級原因的中文標籤全部從 `portfolio.allocation` 的對照函式取（L16）。逐檔折線的序列只搬
@@ -927,10 +929,10 @@ AnalystView.brief（optional）→ APP 首屏 briefCard；六張卡收進「為�
   （open／missing／pass；**held 不收**，由 Sheet 推導；2026-11-03 起 priced_wait 退役——舊紀錄照 parse、讀成可開，寫入端 ④⁰ 拒收新的；
   舊紀錄的 `reopen` 重開條件照存、不再讀；畫面上「敘事宣告」印當時的字〔列上 `declared_retired_label`〕、滯留從讀成可開那一刻
   〔`alpha.candidates.RETIRED_READ_SINCE`〕起算，不把之前的等回落天數算成可開——2026-11-04 R2，INV-6）、`depth_check`（深挖清單十項，選填，
-  2026-11-03）、`history_not_comparable`、`acknowledged_touched[]`；`candidate_state.basis`（不要的依據，2026-12-09 修訂 A10：`{slot, quote}` 逐字在這一版那一格、或 `{card}` 三條線卡八格之一；只有不要能帶、空的不進 payload）。
+  2026-11-03）、`history_not_comparable`、`acknowledged_touched[]`；`candidate_state.track`／`track_basis`（軌別與依據，2026-12-09 修訂 A11；可開必填、不要不帶）；`candidate_state.basis`（不要的依據，2026-12-09 修訂 A10：`{slot, quote}` 逐字在這一版那一格、或 `{card}` 三條線卡八格之一；只有不要能帶、空的不進 payload）。
 - **寫入當下才成立的檢查只放寫入端**（`alpha/providers/briefs.py::v2_write_problems`）：讀圖現行（current／stale_low）、本公司在讀圖快照供給側、
-  answers 與稽核行一致、缺 X 指向本公司 active 的 `wake_brief` watch、新寫的「不要」至少一條依據、指卡的格要寫入當下有卡（④c，修訂 A10）、可開的起始門裡寫入當下驗得到的那幾項（⑥：押的讀圖判讀不是 neither、
-  反證已寫、沒有待處置的反證 watch、已定價對得上三條線卡——**會死嗎不在寫入端驗**，寫入端不載燈，紅燈的可開照收、隔天由候選板落前提失效）、
+  answers 與稽核行一致、缺 X 指向本公司 active 的 `wake_brief` watch、新寫的「不要」至少一條依據、指卡的格要寫入當下有卡（④c，修訂 A10）、可開必須分軌且附依據、和卡一致、B 軌有紅燈要指卡的安全墊或現金格（④d，修訂 A11；寫入當下載三題的燈）、可開的起始門裡寫入當下驗得到的那幾項（⑥：押的讀圖判讀不是 neither、
+  反證已寫、沒有待處置的反證 watch、已定價對得上三條線卡；**會死嗎自修訂 A11 起不是門**——A 軌與週期時間差的紅燈照收，只有 B 軌紅燈要依據指到安全墊或現金格，見 ④d）、
   **退役記號一律拒收**（⑮，2026-12-09 修訂 A9：任何一格與候選理由帶 `{own_history_pctile}`／`{own_history_basis}`／`{cohort_median}`／「自家三年」／
   「非邊緣」——`alpha/narrative/contracts.py::RETIRED_RULE_MARKS`，與 ⑤ 被動格「敘事還在用舊尺」共用 `brief_retired_marks`；只擋寫入，舊紀錄照讀、
   不回寫、不專程清，換版時照新題目寫）、

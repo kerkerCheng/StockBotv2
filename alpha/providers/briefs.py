@@ -131,6 +131,35 @@ def priced_in_card_problems(answer: str | None, card: Mapping[str, Any] | None) 
     return []
 
 
+def track_problems(cs: Any, card: Mapping[str, Any] | None, *, lamps_worst: str | None,
+                   lamps_readable: bool = True) -> list[str]:
+    """起始門「分軌」那一項（Phase 9C 修訂 A11，2026-12-09 使用者「我們要的是A軌跟B軌跟都不是吧」「都ok 做完吧」）——
+    候選板每天重驗（`alpha.providers.candidates.start_gate`）與寫入端（`v2_write_problems` ④d）共用這一個（L16／L17）。
+
+    - 「不要」不帶軌別（都不是）→ 這一項不適用、算過。
+    - 沒分軌 → 沒過（可開寫入端直接拒收；缺 X 可以先不分，門照印沒過）。
+    - 有卡而卡的軌別和敘事不同 → 沒過（卡的「Pass・等條件」也算不同：卡說不押、敘事說押）。
+    - B 軌：會死嗎讀不到 → 驗不了安全墊（fail closed）；有紅燈 → 依據要指到卡的安全墊或現金那一格。A 軌與週期時間差：燈照印、不擋。
+    `card`＝`alpha.three_lines_page.priced_in_line` 的回答（帶 `track`）；None＝這一輪沒載入（卡那一半不核）。"""
+    from alpha.narrative.contracts import B_TRACK_CUSHION_CELLS, TRACKS
+
+    if cs is None or cs.state == "pass":
+        return []
+    if not cs.track:
+        return ["還沒分軌（B 軌／A 軌／週期時間差，附依據指得回敘事某一句或三條線卡某一格）"]
+    out = []
+    card_track = (card or {}).get("track") if (card or {}).get("has_card") is True else None
+    if card_track and card_track != cs.track:
+        from alpha.three_lines import TRACKS as CARD_TRACKS
+        out.append(f"分軌和三條線卡對不上：卡寫「{CARD_TRACKS.get(card_track, card_track)}」、敘事寫「{TRACKS[cs.track]}」")
+    if cs.track == "b_track":
+        if not lamps_readable:
+            out.append("會死嗎的燈讀不到——B 軌的安全墊驗不了（fail closed）")
+        elif lamps_worst == "red" and not any(b.card in B_TRACK_CUSHION_CELLS for b in cs.track_basis):
+            out.append("B 軌有紅燈：依據要指到三條線卡的安全墊或現金那一格（安全墊指得出來才是 B 軌）")
+    return out
+
+
 class WriteContext:
     """寫入當下的世界（讀圖狀態、讀圖紀錄、三題、watch registry、thesis lifecycle）。正式入口由 `load()` 讀真實資料；
     測試直接注入。**這裡的每一樣都是 as-of 今天的**——所以這些檢查只放寫入端。"""
@@ -386,6 +415,25 @@ def v2_write_problems(parsed: InvestorBrief, *, ctx: WriteContext, existing: Seq
                 problems.append(f"candidate_state.basis 指了三條線卡的 {cells}，但這一輪讀不到卡——驗不了，改指敘事的那一句或補卡再寫")
             elif card.get("has_card") is not True:
                 problems.append(f"candidate_state.basis 指了三條線卡的 {cells}，但這一檔還沒有三條線卡——改指敘事的那一句")
+    # ④d 分軌（Phase 9C 修訂 A11，2026-12-09 使用者「我們要的是A軌跟B軌跟都不是吧」「都ok 做完吧」）：可開必須分軌並附依據；
+    #    和卡的軌別一致、B 軌有紅燈要指卡的安全墊或現金格——判法與候選板每天重驗同一個（`track_problems`，L16）。
+    #    缺 X 可以先不分（門照印沒過）；依據指卡的格要這一檔寫入當下有卡（同 ④c）。
+    if cs is not None and cs.state != "pass":
+        from alpha.candidates import wipeout_worst
+        from alpha.narrative.contracts import TRACK_REQUIRED_STATES
+
+        if cs.state in TRACK_REQUIRED_STATES or cs.track:
+            worst = wipeout_worst(ctx.three_questions)[0] if ctx.three_questions is not None else None
+            problems.extend(f"candidate_state：{p}（修訂 A11）" for p in track_problems(
+                cs, ctx.priced_card, lamps_worst=worst,
+                lamps_readable=ctx.three_questions is not None and worst is not None))
+        cells = [b.card for b in cs.track_basis if b.card]
+        if cells:
+            card = ctx.priced_card
+            if card is None or card.get("unreadable"):
+                problems.append(f"candidate_state.track_basis 指了三條線卡的 {cells}，但這一輪讀不到卡——驗不了，改指敘事的那一句或補卡再寫")
+            elif card.get("has_card") is not True:
+                problems.append(f"candidate_state.track_basis 指了三條線卡的 {cells}，但這一檔還沒有三條線卡——改指敘事的那一句")
 
     # ⑤ 該重寫的 watch 逐條處置（不論是否帶 supersedes_id、不論前一筆是否撤回）
     pending = {str(w.get("watch_id")) for w in pending_rewrite(company, watches=watches, brief_ids=brief_ids)}

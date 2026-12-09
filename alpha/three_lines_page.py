@@ -466,7 +466,9 @@ def priced_in_line(view: Mapping[str, Any]) -> dict[str, Any]:
                 "line": f"三條線卡讀不到：{view.get('reason') or '沒說為什麼'}", **head}
     asked = view["lines"]["paid_for"]["asked_revenue_normal_margin"]
     measurable = _consensus_revenue(view) is not None or not _gone(asked)
-    return {"has_card": True, "measurable": measurable, "line": card_summary(view)["paid"], **head}
+    # 軌別跟著走（修訂 A11）：起始門「分軌」那一項要比敘事的軌別和卡的軌別
+    track = (view.get("track") or {}).get("value")
+    return {"has_card": True, "measurable": measurable, "line": card_summary(view)["paid"], "track": track, **head}
 
 
 # ---------------------------------------------------------------- 各節

@@ -279,6 +279,24 @@ def brief_retired_marks(brief: Any) -> list[tuple[str, str]]:
     return [(label, mark) for label, text in places for mark in retired_marks_in(text)]
 
 
+def brief_rule_gaps(brief: Any) -> list[str]:
+    """這一份敘事是不是照**現行規則**寫的（Phase 9C 修訂 A11「照顧得來的才上頁」）→ 不是的話列出哪裡不是；空＝現行。
+    個股頁「做完」的判定、首頁名單的「沒做深」與 ⑤ 都讀這一個（L16）。規則再改時在這裡多一條（或在退役記號表多一個），
+    舊的頁就自動退回名單——不必逐頁記得。"""
+    if brief is None:
+        return ["沒有敘事"]
+    if getattr(brief, "record_version", None) != RECORD_VERSION_V2:
+        return ["舊版敘事（v1）"]
+    gaps = []
+    marks = brief_retired_marks(brief)
+    if marks:
+        gaps.append("還在用已退役的舊尺（" + "、".join(sorted({mark for _, mark in marks}))[:80] + "）")
+    cs = getattr(brief, "candidate_state", None)
+    if cs is not None and cs.state in TRACK_REQUIRED_STATES and not cs.track:
+        gaps.append("還沒分軌")
+    return gaps
+
+
 #: `what_must_be_true` 不得出現的 placeholder：價格與已定價的數字（「對了值多少」已退役，那一格只談條件）。
 WHAT_MUST_BE_TRUE_FORBIDDEN: frozenset[str] = frozenset({
     "price", "own_history_pctile", "cohort_median"})
@@ -505,6 +523,14 @@ PASS_BASIS_CARD_CELLS: Mapping[str, str] = {
 }
 #: 指到敘事那一句的逐字最短幾個字（空白壓掉後算）——一兩個字指不出是哪一句。
 PASS_BASIS_MIN_QUOTE = 8
+#: 軌別（Phase 9C 修訂 A11，2026-12-09 使用者：「我們要的是A軌跟B軌跟都不是吧」「都ok 做完吧」）：敘事宣告的是**下注的那三種**；
+#: 字彙與三條線卡的 `alpha.three_lines.TRACKS` 同一份（卡多一個 pass_wait「Pass・等條件」——那是不押，敘事寫成缺 X 或不要；
+#: `tests/test_track_gate_a11.py` 守兩邊的鍵與字一致，L16）。「都不是」＝不要，不帶軌別。
+TRACKS: Mapping[str, str] = {"b_track": "B 軌", "a_track": "A 軌", "cycle_timing": "週期時間差"}
+#: 宣告這幾態時必須分軌（可開）；缺 X 可以先分、不強制（還在等一件事）；不要不帶。
+TRACK_REQUIRED_STATES = frozenset({"open"})
+#: B 軌有紅燈時，依據要指到的卡格——安全墊指得出來（AGENTS 候選狀態那一條）。
+B_TRACK_CUSHION_CELLS = frozenset({"floor", "cash"})
 
 
 def _squash_ws(text: Any) -> str:
@@ -561,6 +587,10 @@ class CandidateState:
     #: 「不要」的依據（`PassBasis`，修訂 A10）：只有 state=pass 能帶。新寫的「不要」寫入端要求至少一條；舊紀錄沒寫照讀
     #: （候選列標「舊紀錄：理由沒指到依據」、⑤ 不專程清）
     basis: "tuple[PassBasis, ...]" = ()
+    #: 軌別（`TRACKS`，修訂 A11）與它的依據（同 `PassBasis` 的寫法：敘事某一格的逐字或三條線卡某一格）。可開寫入端必填；
+    #: 缺 X 可選；不要不帶（「都不是」）。舊紀錄沒寫照讀——候選板的「分軌」那一項沒過、首頁退回沒做深
+    track: str | None = None
+    track_basis: "tuple[PassBasis, ...]" = ()
 
     def __post_init__(self) -> None:
         if self.state == "held":
@@ -581,6 +611,16 @@ class CandidateState:
             raise ContractViolation(f"reopen 只有 candidate_state=priced_wait 能帶（收到 state={self.state!r}）")
         if self.basis and self.state != "pass":
             raise ContractViolation(f"basis 只有 candidate_state=pass（不要）能帶（收到 state={self.state!r}）")
+        if self.track is not None:
+            if self.track not in TRACKS:
+                raise ContractViolation(f"candidate_state.track 必須是 {sorted(TRACKS)} 之一（收到 {self.track!r}；"
+                                        "「都不是」就寫不要、不帶軌別）")
+            if self.state == "pass":
+                raise ContractViolation("candidate_state=pass（不要）不帶 track——「不要」就是都不是")
+            if not self.track_basis:
+                raise ContractViolation("candidate_state.track 要附 track_basis（至少一條：敘事某一格的逐字或三條線卡某一格）")
+        elif self.track_basis:
+            raise ContractViolation("track_basis 要和 track 一起寫")
 
     @property
     def effective(self) -> str:
@@ -596,7 +636,14 @@ class CandidateState:
             out["reopen"] = self.reopen.as_dict()
         if self.basis:                           # 同上（修訂 A10）
             out["basis"] = [b.as_dict() for b in self.basis]
+        if self.track is not None:               # 同上（修訂 A11）
+            out["track"] = self.track
+            out["track_basis"] = [b.as_dict() for b in self.track_basis]
         return out
+
+    @property
+    def track_label(self) -> str | None:
+        return TRACKS.get(self.track) if self.track else None
 
 
 #: 重開條件「兩個值都寫不出來」時 text 的開頭（寫理由）。
@@ -953,13 +1000,14 @@ class InvestorBrief:
             raise ContractViolation("candidate_state=open 至少要押一格讀圖（rides[] 不得為空）")
         # 「不要」的依據指到敘事的那一句要真的在這一版的那一格裡（修訂 A10；L18：標籤要指得回原文）——紀錄本身的內容，
         # 舊紀錄沒有 basis，不會因為這一條讀不回來
-        for b in self.candidate_state.basis:
-            if b.slot is None:
-                continue
-            slot = slots.get(b.slot)
-            if slot is None or _squash_ws(b.quote) not in _squash_ws(slot.text):
-                raise ContractViolation(f"candidate_state.basis：「{_squash_ws(b.quote)[:40]}」不在這一版的 {b.slot} 那一格裡"
-                                        "（要逐字——依據指得回敘事的那一句）")
+        for field, entries in (("basis", self.candidate_state.basis), ("track_basis", self.candidate_state.track_basis)):
+            for b in entries:                    # 軌別的依據同一條（修訂 A11）
+                if b.slot is None:
+                    continue
+                slot = slots.get(b.slot)
+                if slot is None or _squash_ws(b.quote) not in _squash_ws(slot.text):
+                    raise ContractViolation(f"candidate_state.{field}：「{_squash_ws(b.quote)[:40]}」不在這一版的 {b.slot} 那一格裡"
+                                            "（要逐字——依據指得回敘事的那一句）")
         seen: set[str] = set()
         for a in self.acknowledged_touched:
             if a.watch_id in seen:
@@ -1149,7 +1197,9 @@ def _parse_v2_fields(raw: Mapping[str, Any]) -> dict[str, Any]:
     candidate = (CandidateState(state=str(cs.get("state") or ""), watch_id=(str(cs["watch_id"]) if cs.get("watch_id") else None),
                                 reason=(str(cs["reason"]) if cs.get("reason") else None),
                                 missing_kind=(str(cs["missing_kind"]) if cs.get("missing_kind") else None),
-                                reopen=_reopen(cs.get("reopen")), basis=_pass_basis(cs.get("basis")))
+                                reopen=_reopen(cs.get("reopen")), basis=_pass_basis(cs.get("basis")),
+                                track=(str(cs["track"]) if cs.get("track") else None),
+                                track_basis=_pass_basis(cs.get("track_basis"), field="track_basis"))
                  if isinstance(cs, Mapping) else None)
     hnc = raw.get("history_not_comparable")
     history = (HistoryNotComparable(since=_iso_day(hnc.get("since"), "history_not_comparable.since"),
@@ -1198,17 +1248,18 @@ def _reopen(raw: Any) -> Reopen | None:
                   own_pctile_at_or_below=raw.get("own_pctile_at_or_below"))
 
 
-def _pass_basis(raw: Any) -> tuple[PassBasis, ...]:
-    """`candidate_state.basis` 的解析（修訂 A10）：沒寫＝空；寫了就必須是物件的 list，每個物件只認 slot／quote／card 三個鍵。"""
+def _pass_basis(raw: Any, *, field: str = "basis") -> tuple[PassBasis, ...]:
+    """`candidate_state.basis`／`track_basis` 的解析（修訂 A10／A11）：沒寫＝空；寫了就必須是物件的 list，每個物件只認
+    slot／quote／card 三個鍵。"""
     if raw is None:
         return ()
     if not isinstance(raw, (list, tuple)) or any(not isinstance(b, Mapping) for b in raw):
-        raise ContractViolation("candidate_state.basis 必須是物件的 list：[{slot, quote}｜{card}]")
+        raise ContractViolation(f"candidate_state.{field} 必須是物件的 list：[{{slot, quote}}｜{{card}}]")
     out = []
     for b in raw:
         extra = set(b) - {"slot", "quote", "card"}
         if extra:
-            raise ContractViolation(f"candidate_state.basis 不認得的鍵：{sorted(extra)}")
+            raise ContractViolation(f"candidate_state.{field} 不認得的鍵：{sorted(extra)}")
         out.append(PassBasis(slot=(str(b["slot"]) if b.get("slot") else None),
                              quote=(str(b["quote"]) if b.get("quote") is not None else None),
                              card=(str(b["card"]) if b.get("card") else None)))
@@ -1228,7 +1279,8 @@ def select_brief(records: Sequence[InvestorBrief], *, as_of: date | None, today:
 __all__ = [
     "RAW_EXCERPT_PREFIX",
     "ACK_DISPOSITIONS", "ANSWER_KEYS", "ANSWER_VALUES", "Acknowledgement", "Answers", "BRIEF_FRAME_V2",
-    "BRIEF_SLOTS_V2", "PASS_BASIS_CARD_CELLS", "PASS_BASIS_MIN_QUOTE", "PassBasis", "CANDIDATE_STATES", "CANDIDATE_STATES_DECLARABLE", "CANDIDATE_STATES_RETIRED", "CandidateState",
+    "BRIEF_SLOTS_V2", "PASS_BASIS_CARD_CELLS", "PASS_BASIS_MIN_QUOTE", "PassBasis", "TRACKS", "TRACK_REQUIRED_STATES",
+    "B_TRACK_CUSHION_CELLS", "brief_rule_gaps", "CANDIDATE_STATES", "CANDIDATE_STATES_DECLARABLE", "CANDIDATE_STATES_RETIRED", "CandidateState",
     "HistoryNotComparable",
     "REOPEN_NOT_APPLICABLE_PREFIX", "Reopen",
     "NarrativeConfirm", "NarrativeDisproof", "PLACEHOLDERS_V2", "PRICED_DATE_MARK", "PRICED_POSITION_WORDS",

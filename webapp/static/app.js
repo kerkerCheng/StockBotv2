@@ -1361,8 +1361,10 @@ function candidateLine(view, inQuestions, noLink) {
   const gateBlocked = row && row.start_gate && row.start_gate.ok === false
     && (row.derived === 'precondition_failed' || row.derived === 'gate_blocked');
   if (row) {
+    // 軌別接在狀態後（修訂 A11：「可開・B 軌」）；門沒過的不接——軌別沒驗過，印了像是背書
+    const trackSuffix = !gateBlocked && row.track_label ? `・${row.track_label}` : '';
     head.appendChild(el('strong', null, gateBlocked ? `不可開：卡在 ${row.gate_blocked_at || '起始門'}`
-      : (row.derived_label || row.derived || '—')));
+      : (row.derived_label || row.derived || '—') + trackSuffix));
     if (row.declared_retired) {
       // 當時寫的是退役的宣告值（11-03 前的等回落）：印當時的字，不印讀法（2026-11-04 R2；INV-6）
       head.appendChild(el('span', 'dim', `（敘事宣告：${row.declared_retired_label || row.declared_retired}）`));
@@ -1638,7 +1640,7 @@ function priceTopHead(top, notes) {
  *  2026-12-09 讀① 起燈只在這裡出現一次）。原本放在故事頁「回頭看」那一節的 verdict 搬到這裡。
  *  敘事的舊狀態燈（舊 refresh 判法「有假設改過，判斷還沒重看」）2026-12-09 修訂 A9 不上頁——30 頁亮、說不出是哪一條；
  *  artifact 的 `brief_status_light` 那一格 9C.6 才拆。 */
-/** 起始門四項（修訂 A10）：一行「起始門 會死嗎 ✓ 押的層 ✗ …」，沒過的每一項底下一句卡在哪（字是候選板的 `start_gate`
+/** 起始門四項（修訂 A10；A11 改名）：一行「起始門 分軌 ✓ 層讀過 ✗ …」，沒過的每一項底下一句卡在哪（字是候選板的 `start_gate`
  *  每一項的失效理由，畫面不另寫）。每一檔有 v2 敘事的都印——可開、缺 X、不要、已持有一樣。 */
 function gateBlock(gate) {
   const out = [];

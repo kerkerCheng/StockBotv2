@@ -32,7 +32,9 @@ def _open_brief(ticker: str = "COHR", cid: str = "co:coherent") -> object:
         disproof=[{"condition": "大客戶取消長約", "check_frequency": "每季", "action_48h": "重寫敘事",
                    "entities": [cid], "expires": "2027-06-30", "source": "self"}],
         answers={"priced_in": "no", "in_numbers": "yes"},
-        candidate_state={"state": "open", "reason": "B 軌中型鑽石"},
+        # 修訂 A11：可開要先分軌、依據指得回某一格逐字（燈全綠，B 軌不必指卡的安全墊）
+        candidate_state={"state": "open", "reason": "B 軌中型鑽石", "track": "b_track",
+                         "track_basis": [{"slot": "our_bet", "quote": "押外部光源與長約放量"}]},
     ))
 
 

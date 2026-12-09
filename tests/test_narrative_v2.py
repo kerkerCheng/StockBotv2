@@ -19,6 +19,7 @@ from alpha.providers.briefs import WriteContext, read_brief_records, write_brief
 from engine_b import event_watch as ew
 from engine_b.narrative_watches import attributed_watches
 from engine_b.queue_segments import SEGMENT_BY_KEY, classify_watch
+from tests.fixtures_track import track_for
 
 TODAY = date.today()
 FAR = (TODAY + timedelta(days=200)).isoformat()
@@ -56,14 +57,17 @@ PASS_BASIS = [{"slot": "our_bet", "quote": "InP 基板供給補不上"}]
 
 
 def _record(*, state="open", watch_id=None, reason=None, rides=None, disproof=None, answers=None, slots=None,
-            supersedes=None, acks=(), stamp=None, basis=None, **kw) -> dict:
+            supersedes=None, acks=(), stamp=None, basis=None, track="a_track", **kw) -> dict:
     basis = (PASS_BASIS if state == "pass" else None) if basis is None else basis
+    slots = slots or _slots()
     return brief_record(
-        company_id=CO, ticker=T, slots=slots or _slots(), record_version=RECORD_VERSION_V2,
+        company_id=CO, ticker=T, slots=slots, record_version=RECORD_VERSION_V2,
         rides=[{"node": "tech:x", "unit": "layer", "reading_id": READ}] if rides is None else rides,
         disproof=[_disproof()] if disproof is None else disproof,
         answers=answers or {"priced_in": "yes", "in_numbers": "yes"},
-        candidate_state={"state": state, "watch_id": watch_id, "reason": reason, **({"basis": basis} if basis else {})},
+        # 修訂 A11：新寫的可開要先分軌（`fixtures_track`）；測沒分軌就傳 track=None
+        candidate_state={"state": state, "watch_id": watch_id, "reason": reason, **({"basis": basis} if basis else {}),
+                         **track_for(slots, state, track)},
         supersedes_id=supersedes, acknowledged_touched=list(acks),
         created_at=stamp or datetime.now(timezone.utc), **kw)
 

@@ -17,6 +17,7 @@ from alpha.providers.candidates import (
 from portfolio.holdings import resolve_holdings
 from risk import hard_caps
 from risk.hard_caps import beta_instrument_for, is_beta_symbol
+from tests.fixtures_track import track_for
 
 TODAY = date(2026, 9, 29)
 CO, T = "co:axt", "AXTI"
@@ -37,14 +38,15 @@ def _slots() -> dict:
 
 
 def _brief(*, state="open", watch_id=None, reason=None, days_ago=0, supersedes=None, disproof=_DEFAULT,
-           answers=None, ticker=T, company=CO, retracted=False, reopen=None):
+           answers=None, ticker=T, company=CO, retracted=False, reopen=None, track="a_track"):
     # 預設帶一條自己的反證：2026-11-03 起可開的起始門要「反證已寫下且有到期」（第 18＋16 條）
     disproof = [SELF] if disproof is _DEFAULT else list(disproof)
     rec = brief_record(company_id=company, ticker=ticker, slots=_slots(), record_version=RECORD_VERSION_V2,
                        rides=[{"node": "tech:x", "unit": "layer", "reading_id": READ}], disproof=disproof,
                        answers=answers or {"priced_in": "yes", "in_numbers": "yes"},
                        candidate_state={"state": state, "watch_id": watch_id, "reason": reason,
-                                        **({"reopen": reopen} if reopen else {})},
+                                        **({"reopen": reopen} if reopen else {}),
+                                        **track_for(_slots(), state, track)},     # 修訂 A11：可開先分軌
                        supersedes_id=supersedes, retracted=retracted,
                        created_at=datetime(2026, 9, 29, 3, tzinfo=timezone.utc) - timedelta(days=days_ago))
     return parse_brief_record(rec)
@@ -291,7 +293,7 @@ def test_the_narratives_own_touched_disproof_breaks_open_and_is_carried_on_every
         got = _derive([other], watches=w)
         # 修訂 A10：起始門每一檔都驗——醒來待判的反證讓「反證」那一項沒過；宣告不要的落「不可開・敘事說不要」，缺 X 照留原組
         assert got["derived"] == {"missing": "missing", "pass": "gate_blocked"}[state]
-        assert got["start_gate"]["ok"] is False and got["gate_blocked_at"] == "反證"
+        assert got["start_gate"]["ok"] is False and got["gate_blocked_at"] == {"missing": "分軌、反證寫了", "pass": "反證寫了"}[state]   # 修訂 A11：缺 X 沒分軌照印
         assert got["rewrite"] == ["敘事該重寫：ew_9 醒來"]
         assert got["rewrite_words"] == ["條件醒了"]
 
@@ -310,7 +312,7 @@ def test_a_broken_link_says_why_it_broke_for_every_state_and_breaks_open(source,
     assert row["rewrite_words"] == ["連結斷了"]          # 斷的原因含「觸及」「到期」也先認連結（先中先贏）
     passed = _derive([_brief(state="pass", reason="太貴", disproof=[LINK])], watches=watches)
     # 修訂 A10：連結斷了＝「反證」那一項沒過，宣告不要的落「不可開・敘事說不要」（理由照留在列上、不上頁）
-    assert passed["side"] == "gate_blocked" and passed["gate_blocked_at"] == "反證" and label in passed["rewrite"][0]
+    assert passed["side"] == "gate_blocked" and passed["gate_blocked_at"] == "反證寫了" and label in passed["rewrite"][0]
 
 
 def test_link_breaks_feed_the_narrative_rewrite_queue_segment() -> None:
@@ -574,7 +576,7 @@ def test_load_board_keeps_the_reason_when_three_questions_cannot_be_read(board_e
     assert board["rollup"]["not_read"] == {"n": 1, "tickers": [T], "reasons": {T: "OperationalError: locked"}}
     row = board["side_groups"]["gate_blocked"][0]                         # 沒押讀圖、三題讀不到：門沒過（修訂 A10）
     assert row["three_words"]["will_it_die"] == "未讀到（OperationalError: locked）"
-    assert row["gate_blocked_at"] == "會死嗎、押的層、反證"                # 讀不到三題＝會死嗎驗不了（fail closed）；夾具也沒寫反證
+    assert row["gate_blocked_at"] == "層讀過、反證寫了、已定價寫了"   # 修訂 A11：讀不到三題落在已定價寫了（fail closed）；夾具也沒寫反證
 
 
 def test_load_board_says_the_ledger_is_missing_instead_of_no_narratives(board_env, monkeypatch, tmp_path) -> None:
