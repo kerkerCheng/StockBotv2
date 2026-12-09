@@ -355,6 +355,16 @@
         "value_type": "string",
         "description": "誰點的這一檔做深：user（使用者點名）或 session（沒點名的週由研究 session 照「做深能回答什麼」代點）——一季量一次時兩種分開數（INV-5）"
       }
+    },
+    "missing_layer": {
+      "missing_layer_name": {
+        "value_type": "string",
+        "description": "因為「圖上沒有這一層」而停放時，缺的那一層的白話名字（Phase 9C Step 9C.5）；APP 每日頁「浮出來、圖上還沒有的層」照它分組（空白與大小寫不分）。要不要拆由使用者點名，系統不鑄號；標籤可重建，不是 authority"
+      },
+      "missing_layer_parent": {
+        "value_type": "string",
+        "description": "缺的那一層掛在哪個既有節點（節點 id）或需求錨（需求錨鍵）底下；不知道就不填"
+      }
     }
   }
 }

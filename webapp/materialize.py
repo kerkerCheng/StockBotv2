@@ -2956,16 +2956,34 @@ def materialize_buyer_health(*, store: StateArtifactStore | None = None, as_of: 
 
 
 def materialize_daily(*, store: StateArtifactStore | None = None, day: date | None = None,
-                      heartbeat_dir: Path | None = None,
+                      heartbeat_dir: Path | None = None, leads: Mapping[str, Mapping[str, Any]] | None = None,
                       generated_at: datetime | None = None) -> tuple[Path, dict[str, Any]]:
     """「每日」頁（2026-10-07 使用者指示）：照抄 daily ⑱ 寫下的短版、當天的每日摘要與雷達收據的計數。**唯讀**。
-    完整心跳五段不進這一頁（同日使用者：「不需要給我看的…拿掉」；細節照樣在 heartbeat 目錄給互動 session 查）。"""
-    from engine_b.digest import load_digest
+    完整心跳五段不進這一頁（同日使用者：「不需要給我看的…拿掉」；細節照樣在 heartbeat 目錄給互動 session 查）。
+    Phase 9C Step 9C.5：另組「今天的事碰到圖上哪一層」（照抄當天的 `impact_<日期>.json`，不重跑 `impact()`）與
+    「浮出來、圖上還沒有的層」（lead 登記；`leads` 給測試注入）。層名讀同一個 state 目錄的結構表；讀不到只印節點 id（名字只是顯示）。"""
+    from engine_b.digest import load_digest, load_impact
 
-    from .daily import build_daily_artifact
+    from .daily import build_daily_artifact, layer_names_from, missing_layer_block, touched_block
 
     folder = heartbeat_dir or (Path(__file__).resolve().parents[1] / "library" / "private" / "heartbeat")
     day = day or datetime.now().astimezone().date()
+    target = store or StateArtifactStore()
+    try:
+        structure, _fresh = target.read("structure_table")
+        layer_names, layer_order = layer_names_from(structure.get("layers") or ())
+    except Exception:  # noqa: BLE001 — 名字讀不到就印節點 id，兩塊照算
+        layer_names, layer_order = {}, []
+    if leads is None:
+        try:
+            from engine_b import leads as leads_mod
+
+            leads = leads_mod.load().get("leads") or {}
+        except Exception:  # noqa: BLE001 — 讀不到：「碰到哪一層」只少了一句的事實欄，「圖上還沒有的層」整塊缺席
+            leads = None
+    touched = touched_block(load_impact(day, out_dir=folder), day=day, leads=leads or {},
+                            layer_names=layer_names, layer_order=layer_order)
+    missing = missing_layer_block(leads, layer_names=layer_names)
 
     def text(name: str) -> str | None:
         path = folder / name
@@ -2983,8 +3001,7 @@ def materialize_daily(*, store: StateArtifactStore | None = None, day: date | No
     brief_md = text(f"brief_{day.isoformat()}.md")
     payload = build_daily_artifact(day=day, brief_md=redact_private_paths(brief_md) if brief_md else None,
                                    digest=load_digest(day, out_dir=folder), radar_summary=radar_summary,
-                                   generated_at=generated_at)
-    target = store or StateArtifactStore()
+                                   touched=touched, missing_layers=missing, generated_at=generated_at)
     return target.write(payload), payload
 
 

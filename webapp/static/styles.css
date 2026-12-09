@@ -102,6 +102,15 @@ a.list-row:hover .list-name { color: var(--accent); }
 .health-yoy { margin-left: 8px; font-weight: 400; color: var(--muted); }
 .health-when { font-size: 11px; color: var(--dim); }
 
+/* 每日頁短版底下兩塊（Phase 9C Step 9C.5）：一層一行、點開才看各則；手機上長字自動換行。 */
+.daily-touched h2, .daily-missing-layers h2 { font-size: 15px; margin: 0 0 6px; }
+.touch-layer { border-top: 1px solid var(--border); padding: 5px 0; }
+.touch-layer summary { cursor: pointer; overflow-wrap: anywhere; }
+.touch-count { color: var(--muted); font-size: 12px; }
+.touch-lead { font-size: 13px; color: var(--muted); margin: 3px 0 3px 14px; overflow-wrap: anywhere; }
+.missing-layer { border-top: 1px solid var(--border); padding: 6px 0; }
+.missing-layer-head { overflow-wrap: anywhere; }
+
 /* 大盤同期（2026-11-08）：首頁最上面一行；只是脈絡——不上色。手機上換行。 */
 .bench-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; font-size: 13px; color: var(--muted);
               margin: 0 0 8px; }

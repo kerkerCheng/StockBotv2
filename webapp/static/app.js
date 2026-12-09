@@ -4111,6 +4111,58 @@ async function renderLayerNote(node) {
    Discord 那一則（lead／市場大事／待你決定／狀態與健康度／下一次研究）照抄——daily ⑱ 寫的檔。
    完整心跳五段不印在這裡（同日使用者：「不需要給我看的…不是收起來 是拿掉」）：它照樣每天寫進 heartbeat 目錄，
    給互動 session 查細節；你要看的基本狀態已經在這一則的 ④。 */
+// Phase 9C Step 9C.5：短版底下兩塊（不進 Discord）。缺席照 artifact 的理由印；空就說「今天沒有」，不讓區塊消失。
+function renderTouched(t) {
+  const sec = el('section', 'panel daily-touched');
+  sec.appendChild(el('h2', null, '今天的事碰到圖上哪一層'));
+  if (!t || t.absence) {
+    sec.appendChild(el('p', 'warn', `▲ ${(t && t.absence && t.absence.reason) || '這一版每日頁沒算這一塊（舊版）'}`));
+    return sec;
+  }
+  const c = t.counts || {};
+  sec.appendChild(el('p', 'note', `今天 ${c.leads} 則：碰到層 ${c.layer}｜沒點名任何公司或節點 ${c.no_entities}｜只碰到樞紐 ${c.hub_only}`
+    + `｜只碰到敘事或在盯條件 ${c.other_only}｜什麼都沒碰到 ${c.untouched}｜原文是中日韓字、對不到節點名 ${c.language_gap}`));
+  if (!(t.groups || []).length) {
+    sec.appendChild(el('p', null, '今天沒有'));
+    return sec;
+  }
+  for (const g of t.groups) {
+    const box = el('details', 'touch-layer');
+    const sum = el('summary');
+    const link = el('a', null, g.name);
+    link.href = '#/graph/' + encodeURIComponent(g.node);
+    sum.appendChild(link);
+    sum.appendChild(el('span', 'touch-count', ` · ${g.count} 則`));
+    box.appendChild(sum);
+    for (const item of g.leads || []) box.appendChild(el('div', 'touch-lead', `${item.text}（${item.short}）`));
+    sec.appendChild(box);
+  }
+  return sec;
+}
+
+function renderMissingLayers(m) {
+  const sec = el('section', 'panel daily-missing-layers');
+  sec.appendChild(el('h2', null, '浮出來、圖上還沒有的層'));
+  if (!m || m.absence) {
+    sec.appendChild(el('p', 'warn', `▲ ${(m && m.absence && m.absence.reason) || '這一版每日頁沒算這一塊（舊版）'}`));
+    return sec;
+  }
+  if (!(m.groups || []).length) {
+    sec.appendChild(el('p', null, '目前沒有'));
+    return sec;
+  }
+  for (const g of m.groups) {
+    const row = el('div', 'missing-layer');
+    const parents = (g.parents || []).map((p) => p.name).join('、');
+    row.appendChild(el('div', 'missing-layer-head',
+      `${g.name}${parents ? `（掛在 ${parents}）` : ''}｜${g.count} 則｜最新 ${g.latest || '—'}｜${g.sources} 個來源`));
+    for (const t of g.titles || []) row.appendChild(el('div', 'touch-lead', `${t.text}（${t.short}）`));
+    sec.appendChild(row);
+  }
+  sec.appendChild(el('p', 'note', m.note || '要不要拆由你點名；系統不鑄號'));
+  return sec;
+}
+
 async function renderDaily() {
   markNav('daily');
   let payload;
@@ -4136,6 +4188,8 @@ async function renderDaily() {
   if (brief.markdown) sec.appendChild(plainText(brief.markdown));
   else sec.appendChild(el('p', 'warn', `▲ ${(brief.absence || {}).reason || '短版今天沒寫出來'}`));
   app.appendChild(sec);
+  app.appendChild(renderTouched(payload.touched));
+  app.appendChild(renderMissingLayers(payload.missing_layers));
 
   app.appendChild(stateFooter(payload));
   window.scrollTo(0, 0);

@@ -703,6 +703,23 @@ Cloudflare Tunnel（既有那條）→ Cloudflare Access → iPhone Safari／桌
 - 測試：`tests/test_buyer_health_choice_9c4.py`（照抄與缺席、單一公司序列下一季沒報、kind 與旗標與 ⑬、首頁順序與不上色、
   一個判法兩個呼叫端、帳讀不到、沒做深的也亮、首頁沒有依數值排序；八條變異都會紅）。
 
+**每日頁：短版變短、底下兩塊（2026-12-09 Phase 9C Step 9C.5）：** 每日頁順序是短版（Discord 那一則照抄）→ 今天的事碰到圖上哪一層 →
+浮出來、圖上還沒有的層。兩塊都**不進 Discord**；kind `daily` 升 `daily/2`（`webapp/daily.py` 純函式、`materialize_daily` 組）。
+- **短版 ③ 的可開**（`crons/daily_brief.py::open_choice_block`）：一行檔數＋較昨天新進／離開，只有新進的逐檔一行。昨天的名單存在心跳
+  快照頂層的 `open_choice`（`crons.heartbeat.write_snapshot`；值不進 `values`，那裡只收整數計數），讀回走 `load_previous_open_choice`；
+  上一份快照讀不到或沒存名單就退回逐檔列、標題寫原因（不靜默少印）。名單與首頁「還沒選」同一支 `split_open_choice`。
+- **碰到哪一層**：照抄每日摘要準備那一步（`engine_b.digest.prepare`）對同一批 lead 逐則跑 `engine_b.impact.impact()` 寫下的
+  `heartbeat/impact_<日期>.json`——**不重跑 `impact()`**（同一個對照算兩次，中間讀圖換版就會對不上，L16）。照節點分組（讀圖碰到的層＋
+  原文點名的節點；層序照結構表、不照則數排），每則一句（雷達事實欄或標題的第一句＋`lead_id[:13]`）。每一則歸到一格：碰到層／
+  沒點名（`no_entities`）／只碰到樞紐（`hub_only`）／什麼都沒碰到（`untouched`）／只碰到敘事或在盯條件——格數加起來＝當天那一批；
+  `language_gap` 另計。對照檔不在或載入失敗＝缺席（寫理由），與「今天沒有」不同形。
+- **圖上還沒有的層**：仍在停放、登記了 `missing_layer_name`（＋選填 `missing_layer_parent`，`config/lead_ref_keys.json` 類別
+  `missing_layer`）的線索照層名分組（空白與大小寫不分）：幾則、最新一則首見日、幾個不同來源、最新兩則。離開停放就消失；
+  **不鑄號、不排名**，區塊尾寫「要不要拆由你點名；系統不鑄號」。寫的人是停放的那一刻（`skills/research-drain`、`skills/lead-intake`
+  停放段；同一個 `advance … parked`，沒有新入口）。標籤可重建，不是 authority。
+- 測試：`tests/test_daily_open_choice_9c5.py`（③ 有變動、沒變動、昨天讀不到、快照存名單）、`tests/test_daily_page_layers_9c5.py`
+  （分組與分格加總、缺席與今天沒有、離開停放就消失、契約升版、物化端到端、字彙登記、兩個 skill、前端兩種空的形）。
+
 **四種互相獨立的證明**（`tests/test_webapp_request_path.py`，25 條）：
 ①**import 靜態掃描**（serve 端三個模組的 import 是 allowlist）；
 ②**runtime 模組哨兵**（打完一輪 request，斷言 `sys.modules` 沒多出任何模型／IO 模組——擋函式內延遲 import）；

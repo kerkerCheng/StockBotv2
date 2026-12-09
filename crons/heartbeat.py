@@ -3217,6 +3217,27 @@ def load_previous_snapshot(snapshot_dir: Path, *, today: date) -> tuple[dict[str
     return (values if isinstance(values, dict) else None), best[0]
 
 
+def load_previous_open_choice(snapshot_dir: Path, *, today: date
+                              ) -> tuple[list[dict[str, Any]] | None, str | None, str | None]:
+    """今天之前最新那一份快照的「可開待你選」名單 →（名單, 那一份的日期, 拿不到的理由）。拿不到（沒有上一份、那一份
+    沒存名單——9C.5 之前寫的、或那一輪讀不到）就說為什麼，短版 ③ 照舊逐檔列（不靜默少印）。"""
+    best: tuple[str, Path] | None = None
+    for path in (snapshot_dir.glob("*.json") if snapshot_dir.is_dir() else ()):
+        stem = path.stem
+        if len(stem) == 10 and stem < today.isoformat() and (best is None or stem > best[0]):
+            best = (stem, path)
+    if best is None:
+        return None, None, "沒有上一份快照"
+    try:
+        payload = _read_json(best[1])
+    except (OSError, ValueError) as exc:
+        return None, best[0], f"{best[0]} 的快照讀不到（{type(exc).__name__}）"
+    rows = (payload or {}).get("open_choice")
+    if not isinstance(rows, list):
+        return None, best[0], f"{best[0]} 的快照沒存名單"
+    return [dict(r) for r in rows if isinstance(r, Mapping) and r.get("ticker")], best[0], None
+
+
 def snapshot_diff_lines(current: Mapping[str, Any], previous: Mapping[str, Any] | None,
                         *, previous_date: str | None, today: date) -> list[str]:
     if previous is None:
@@ -3241,13 +3262,19 @@ def snapshot_diff_lines(current: Mapping[str, Any], previous: Mapping[str, Any] 
     return [f"**{label}變動 {len(changed)} 項**：{shown}{more}｜其餘 {same} 項相同{tail}"]
 
 
-def write_snapshot(snapshot_dir: Path, *, today: date, now: datetime, values: Mapping[str, Any]) -> Path:
-    """寫今天的快照、刪掉超過保留天數的舊檔。快照是 derived，只給 diff 用。"""
+def write_snapshot(snapshot_dir: Path, *, today: date, now: datetime, values: Mapping[str, Any],
+                   open_choice: Sequence[Mapping[str, Any]] | None = None) -> Path:
+    """寫今天的快照、刪掉超過保留天數的舊檔。快照是 derived，只給 diff 用。`open_choice`：今天「可開待你選」那幾檔
+    （`[{ticker, company_id}]`；None＝這一輪讀不到、不寫這一格）——隔天短版 ③ 只印變動要比它（Phase 9C Step 9C.5）。
+    它不是計數器，所以不進 `values`、不進較昨變動那一行。"""
     snapshot_dir.mkdir(parents=True, exist_ok=True)
     target = snapshot_dir / f"{today.isoformat()}.json"
-    target.write_text(json.dumps({"schema": "heartbeat-snapshot-v1", "date": today.isoformat(),
-                                  "generated_at": now.isoformat(), "values": dict(values)},
-                                 ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    payload: dict[str, Any] = {"schema": "heartbeat-snapshot-v1", "date": today.isoformat(),
+                               "generated_at": now.isoformat(), "values": dict(values)}
+    if open_choice is not None:
+        payload["open_choice"] = [{"ticker": str(r.get("ticker")), "company_id": r.get("company_id")}
+                                  for r in open_choice]
+    target.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     cutoff = today.fromordinal(today.toordinal() - SNAPSHOT_RETENTION_DAYS).isoformat()
     for path in snapshot_dir.glob("*.json"):
         if len(path.stem) == 10 and path.stem < cutoff:
@@ -3561,7 +3588,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.summary_out.write_text(beat.summary + "\n", encoding="utf-8")
     if args.write_snapshot:
         try:
-            write_snapshot(SNAPSHOT_DIR, today=now.astimezone().date(), now=now, values=beat.snapshot)
+            # 今天的「可開待你選」名單一起存（9C.5：明天的短版 ③ 只印變動）；與短版同一支、同一個今天
+            try:
+                choice_rows, _choice_problem = open_choice_rows(None, today=now.astimezone().date())
+            except Exception:  # noqa: BLE001 — 名單讀不到只讓明天照舊逐檔列，不擋快照
+                choice_rows = None
+            write_snapshot(SNAPSHOT_DIR, today=now.astimezone().date(), now=now, values=beat.snapshot,
+                           open_choice=choice_rows)
         except OSError as exc:
             print(f"⚠ 快照寫不進去（明天的較昨變動會說沒有上一份）：{exc}", file=sys.stderr)
 

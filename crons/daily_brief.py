@@ -541,29 +541,68 @@ def open_waiting_line(waiting: Sequence[tuple[Mapping[str, Any], Any]] | None, *
     return f"- {head}：{each}"
 
 
+#: 短版 ③ 只印變動時的那一句（Phase 9C Step 9C.5）：完整名單住 APP 首頁（9C.4 的「還沒選」短標）。
+OPEN_CHOICE_APP_LINE = "完整名單在 APP 首頁：可開那幾列（含沒做深那一組）亮「還沒選」"
+
+
+def open_choice_changes(rows: Sequence[Mapping[str, Any]], previous: Sequence[Mapping[str, Any]]
+                        ) -> tuple[list[Mapping[str, Any]], list[Mapping[str, Any]]]:
+    """（今天新進的列, 昨天在、今天離開的那幾筆）——比的是代號（`heartbeat.load_previous_open_choice` 的名單）。
+    順序照今天的名單／昨天的名單（不排名）。"""
+    before = {str(r.get("ticker")) for r in previous}
+    now = {str(r.get("ticker")) for r in rows}
+    return ([r for r in rows if str(r.get("ticker")) not in before],
+            [r for r in previous if str(r.get("ticker")) not in now])
+
+
 def open_choice_block(lines: Sequence[str] | None, problem: str | None, waiting: str | None = None,
-                      stale: bool = False, no_card: int = 0) -> list[str]:
+                      stale: bool = False, no_card: int = 0, *, total: int | None = None,
+                      departed: Sequence[str] | None = None, since: str | None = None,
+                      full_reason: str | None = None) -> list[str]:
     """③ 的「可開待你選」（2026-11-03 第 18＋16 條；決定紀錄 §10.1 停止條件第一子句量的就是它）：起始門都過、這一版敘事
     你還沒選（或等到條件已到期）的檔。進／不要／等到條件是你的，所以住 ③；沒有 pq2 編號、不進批次指令；0 檔不印（④ 候選
     那一行照印可開 0）——但還有等到條件在等時，那一句照印（`open_waiting_line`）。`stale`＝候選板比它讀的事件舊：
-    名單照印、標題註明可能過期（failure log #108 第 2 次：11-13 短版印 33、當天實際 14；細節與重跑命令在 ④）。"""
+    名單照印、標題註明可能過期（failure log #108 第 2 次：11-13 短版印 33、當天實際 14；細節與重跑命令在 ④）。
+
+    **只印變動**（Phase 9C Step 9C.5；前置是 APP 首頁印得出每一檔「還沒選」，§0 第 5 條）：`departed` 不是 None＝比得到上一份
+    名單——標題一行檔數與較 `since` 的變動，`lines` 只是今天新進的那幾檔（照舊格式）、離開的列名字、再一句完整名單在 APP 首頁。
+    `departed` 是 None＝比不到（`full_reason` 說為什麼）：照舊逐檔列，標題寫明為什麼沒有只印變動（不靜默少印）。"""
     if lines is None:
         return [f"**可開待你選：讀不到（{problem}）**"]
+    count = len(lines) if total is None else total
+    if departed is not None:
+        if not count and not departed:
+            return [waiting] if waiting else []
+        note = "——⚠ 候選板比它讀的事件舊，這份名單可能過期（見 ④）" if stale else ""
+        change = (f"新進 {len(lines)}、離開 {len(departed)}" if lines or departed else "沒有變動")
+        cards = f"｜新進的裡 {no_card} 檔還沒有三條線卡" if no_card else ""
+        than = "較昨天" if since in (None, "昨天") else f"較 {since} "
+        out = [f"**可開 {count} 檔待你選**（{than}{change}{cards}；{OPEN_CHOICE_APP_LINE}）{note}", *lines]
+        if departed:
+            out.append(f"- 離開：{'、'.join(departed)}")
+        return [*out, *([waiting] if waiting else []), OPEN_CHOICE_ANSWER_LINE]
     if not lines:
         return [waiting] if waiting else []
     note = "——⚠ 候選板比它讀的事件舊，這份名單可能過期（見 ④）" if stale else ""
     cards = f"｜其中 {no_card} 檔還沒有三條線卡，那幾行只印敘事的已定價答案" if no_card else ""
-    return [f"**可開 {len(lines)} 檔待你選**（起始門都過、這一版敘事你還沒選；已定價是脈絡、不是門檻{cards}）{note}", *lines,
-            *([waiting] if waiting else []),
-            "- 回法：進＝下單後照成交記；不要／等到條件＝看了沒買 `python scripts/record_trade.py looked --symbol <代號> "
-            "--choice 不要|等到條件 --why … [--until YYYY-MM-DD]`——不要＝這一版不再列；等到條件＝到期那天（不給＝30 天後）"
-            "列回來重問；敘事換版一律再問"]
+    why = f"｜{full_reason}，這一次逐檔列" if full_reason else ""
+    return [f"**可開 {len(lines)} 檔待你選**（起始門都過、這一版敘事你還沒選；已定價是脈絡、不是門檻{cards}{why}）{note}",
+            *lines, *([waiting] if waiting else []), OPEN_CHOICE_ANSWER_LINE]
+
+
+#: 回法那一行（兩種印法共用）。
+OPEN_CHOICE_ANSWER_LINE = (
+    "- 回法：進＝下單後照成交記；不要／等到條件＝看了沒買 `python scripts/record_trade.py looked --symbol <代號> "
+    "--choice 不要|等到條件 --why … [--until YYYY-MM-DD]`——不要＝這一版不再列；等到條件＝到期那天（不給＝30 天後）"
+    "列回來重問；敘事換版一律再問")
 
 
 def decisions_block(*, actionable: Sequence[Mapping[str, Any]] | None, problem: str | None,
                     todo_mod: Any, open_choice: Sequence[str] | None = (),
                     open_problem: str | None = None, open_waiting: str | None = None,
-                    open_stale: bool = False, open_no_card: int = 0) -> tuple[list[str], str | None]:
+                    open_stale: bool = False, open_no_card: int = 0, open_total: int | None = None,
+                    open_departed: Sequence[str] | None = None, open_since: str | None = None,
+                    open_full_reason: str | None = None) -> tuple[list[str], str | None]:
     """③ 待你決定：一條一塊——**[編號] 主詞**、細節一行、go＝、不含、圖會變、建議（2026-10-28 使用者核可的排版）。
     清單與批次指令跟心跳段 3 同一份（`todo.actionable_items`、`heartbeat.recommended_batch`）；go／不含的白話取自
     `todo.GO_PLAIN`（與 `GO_AUTHORIZATION` 同鍵，L16）。回（這一塊的行, 建議的批次指令或 None）——批次指令由
@@ -571,10 +610,13 @@ def decisions_block(*, actionable: Sequence[Mapping[str, Any]] | None, problem: 
     `open_choice_lines` 組好的行；None＝讀不到；`open_waiting`＝等到條件在等的那一句）排在編號前面。"""
     from crons.heartbeat import PQ2_LIST_LIMIT, recommended_batch
 
-    choice = open_choice_block(open_choice, open_problem, open_waiting, stale=open_stale, no_card=open_no_card)
+    choice = open_choice_block(open_choice, open_problem, open_waiting, stale=open_stale, no_card=open_no_card,
+                               total=open_total, departed=open_departed, since=open_since,
+                               full_reason=open_full_reason)
     if actionable is None:
         return [f"### ③ 待你決定（讀不到：{problem}）", *choice], None
-    extra = f"＋可開待你選 {len(open_choice)}" if open_choice else ""
+    count = (len(open_choice) if open_total is None else open_total) if open_choice is not None else 0
+    extra = f"＋可開待你選 {count}" if count else ""
     lines = [f"### ③ 待你決定（{len(actionable)}{extra}）", *choice]
     if not actionable:
         if not choice:
@@ -980,6 +1022,8 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
             problem = type(exc).__name__
         waiting = None
         rows = None
+        shown = None
+        diff: dict[str, Any] = {"open_departed": None, "open_since": None, "open_full_reason": None, "open_total": None}
         try:
             # 「今天」用這一則的 today（由 now 換算），不讓等到條件的到期改看真實時鐘（11-04 R2 覆核）
             rows, open_problem = hb.open_choice_rows(state_dir, today=today)
@@ -987,7 +1031,18 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
             def name(r: Mapping[str, Any]) -> str:
                 return company_label(company_id=r.get("company_id"), ticker=r.get("ticker"))
 
-            choice = None if rows is None else open_choice_lines(rows, label=name)
+            shown = rows
+            if rows is not None:
+                # 只印變動（9C.5）：比上一份快照存的名單；比不到就照舊逐檔列並說為什麼（不靜默少印）
+                previous, since, why = hb.load_previous_open_choice(heartbeat_dir / "snapshots", today=today)
+                if previous is not None:
+                    shown, gone = open_choice_changes(rows, previous)
+                    diff.update(open_departed=[name(r) for r in gone], open_total=len(rows),
+                                open_since="昨天" if since == date.fromordinal(today.toordinal() - 1).isoformat()
+                                else since)
+                else:
+                    diff["open_full_reason"] = f"拿不到上一份名單（{why}）"
+            choice = None if rows is None else open_choice_lines(shown, label=name)
             if rows is not None:
                 waiting = open_waiting_line(hb.open_choice_waiting(state_dir, today=today)[0], label=name)
         except Exception as exc:  # noqa: BLE001 — 候選板讀不到不帶走 pq2 那幾塊
@@ -996,7 +1051,8 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
         lines, batch[0] = decisions_block(actionable=actionable, problem=problem, todo_mod=todo_mod,
                                           open_choice=choice, open_problem=open_problem, open_waiting=waiting,
                                           open_stale=bool(snapshot.get("candidate.board_stale_events")),
-                                          open_no_card=open_choice_no_card(rows) if choice is not None else 0)
+                                          open_no_card=open_choice_no_card(shown) if choice is not None else 0,
+                                          **diff)
         return [*lines, "", *documents_block(asking=asking, problem=problem, todo_mod=todo_mod, today=today)]
 
     def line(build: Any, label: str) -> list[str]:

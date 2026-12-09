@@ -390,7 +390,12 @@ def cmd_materialize(args: argparse.Namespace) -> int:
             else:
                 brief = payload.get("brief") or {}
                 state = "有短版" if brief.get("markdown") else f"沒有短版：{(brief.get('absence') or {}).get('reason')}"
-                print(f"✓ daily → {path.name}（{path.stat().st_size:,} bytes；{state}）")
+                touched, missing = payload.get("touched") or {}, payload.get("missing_layers") or {}
+                touch = ((touched.get("absence") or {}).get("reason") if touched.get("absence") else
+                         f"碰到層 {len(touched.get('groups') or ())} 層／{(touched.get('counts') or {}).get('layer', 0)} 則")
+                gap = ((missing.get("absence") or {}).get("reason") if missing.get("absence") else
+                       f"圖上還沒有的層 {len(missing.get('groups') or ())}（{missing.get('tagged', 0)} 則）")
+                print(f"✓ daily → {path.name}（{path.stat().st_size:,} bytes；{state}；{touch}；{gap}）")
     # 大買家健康度條（Phase 9C Step 9C.4）：需求錨序列一份；as-of 視角照算（序列本來就只用 filed ≤ T 的申報）。各自 fail-soft。
     if getattr(args, "buyer_health", False):
         total += 1

@@ -141,6 +141,16 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json    # 狀態、
 **你自己要開 drain 時不用先停它**——兩邊各有寫入身分，鎖在誰手上誰先做，另一邊的 check 會被擋。
 ⚠ 同 daily 為 `InteractiveToken`：只在你已登入時執行（不存密碼）。沒登入那天不會補跑（沒有時間觸發），心跳照實印。
 
+#### Sandbox impact review 五步（2026-12-09：Phase 9C Step 9C.5「每日頁改版：短版 ③ 變短、碰到哪一層、圖上還沒有的層」）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | **daily 每一步的命令字串一個字沒改**。①⑱ 心跳 `--write-snapshot` 寫的快照多一個頂層鍵 `open_choice`（可開待你選那幾檔的代號與 company_id；同一個檔、同一個目錄），組短版時多讀上一份快照（唯讀）——**Discord 那一則 ③ 變短**：一行檔數＋較昨天新進／離開，只有新進的逐檔列；拿不到上一份名單就照舊逐檔列並寫原因。②⑱b `materialize --daily` 多讀兩個本機檔：當天的 `heartbeat/impact_<日期>.json`（⑪b 每日摘要準備那一步本來就寫的對照，**不重跑 `impact()`**）與 lead 登記 `library/leads/pending_leads.json`（**唯讀**），外加同目錄的結構表 artifact（層名）；artifact `daily` 升 `daily/2`。實測 0.6 秒（時限 2 分鐘不動）。③無人值守的 drain 照 `skills/research-drain` 停放時，若是「圖上沒有這一層」會多寫兩個**已登記**的 ref（`missing_layer_name`、`missing_layer_parent`）——同一個 `engine_b.cli advance … parked --ref`，沒有新的可執行面。沒有任何 authority 寫入、沒有新的外部請求、request path 不變 |
+| **2 skill／prompt／本檔** | 本節；`skills/daily-brief`（③ 呈現契約改成檔數＋變動）、`skills/research-drain` 與 `skills/lead-intake` 停放段各一句（改後 `python scripts/sync_agent_skills.py`：轉接檔只是指標，已同步）；`config/lead_ref_keys.json` 新類別 `missing_layer`；ARCHITECTURE §6.9「每日頁：短版變短、底下兩塊」；CONCEPTS「圖上還沒有的層」。不動排程 prompt |
+| **3 最窄 rule** | 不新增 `.codex/rules`、不改 `.claude/settings*.json`、不加任何放行：兩個新 ref 走既有的 `advance`／`annotate`（registry 擋未登記鍵，新鍵先登記）；每日頁的兩塊在已放行的 `python -m webapp materialize --daily` 裡 |
+| **4 permission contract test** | `tests/test_daily_open_choice_9c5.py`（③ 三種情況＋快照存名單＋整則短版接上一份快照）、`tests/test_daily_page_layers_9c5.py`（12 條；兩檔合計九條變異全紅）、`tests/test_daily_task.py`（⑱b argv 照舊）、`tests/test_lead_ref_registry.py`、`tests/test_skill_decision_contract.py`、`tests/test_routine_prompts.py`、`tests/test_codex_daily_permissions.py`、`tests/test_webapp_request_path.py` |
+| **5 端到端 smoke** | 2026-12-09 晚真資料：①心跳短版寫到暫存檔（不發 Discord、不寫快照）——上一份快照（12-08）沒存名單，③ 照舊逐檔列 7 檔並寫「拿不到上一份名單（2026-12-08 的快照沒存名單），這一次逐檔列」；假設上一份少 AEHR、多 COHR，③ 變成「可開 7 檔待你選（較昨天新進 1、離開 1；完整名單在 APP 首頁…）」＋AEHR 一行＋「離開：Coherent COHR」。②L11-6：舊格式列的 7 檔＝首頁亮「還沒選」的 7 檔，逐檔對上。③回填（一次性）：11-01 之後停放、理由命中缺層或 decompose 字樣的 81 筆逐筆讀，標 40 筆、28 層；沒標 41 筆（層其實在圖上、缺的是讀圖或座位 12；缺公司節點或邊 13；需求側或沒有讀圖要用 12；題材外整條鏈 2；文字誤命中 2）。④`materialize --daily` 0.6 秒：碰到層 30 層／45 則（今天 77 則：沒點名 6、只碰到樞紐 14、只碰到敘事或在盯 11、什麼都沒碰到 1；中日韓字對不到節點名 13）；圖上還沒有的層 28（40 則）。重啟 8790、health `code.stale=false`；headless Edge 390 寬每日頁收合與全展開兩種，溢出／疊字／橫捲都是 0 |
+
 #### Sandbox impact review 五步（2026-12-09：Phase 9C Step 9C.4「首頁健康度條、可開列『這一版還沒選』」）
 
 | 步 | 結論 |

@@ -205,6 +205,8 @@ pq1。使用者對 action ID 明確回覆 `go` 後，另一個執行步驟才可
 1. 要入圖 → Step 5 的 `prepare_research_action`，`ra_admission` 進 pq2 等使用者核准；
 2. 構成方向 → Step 6 的 Lane Memo 草稿（含 `disproof_condition` 三件套）；
 3. 兩者都不到 → park 並帶 `trace_status`／`trace_attempts_ref`／`trace_next_trigger`／`trace_requires_user`。
+   因為「圖上沒有這一層」而 park 時，同一個停放命令再帶 `missing_layer_name`（缺的那一層的白話名字）與 `missing_layer_parent`
+   （掛在哪個既有節點或需求錨底下，不知道就不填）——APP 每日頁照層名分組，要不要拆由使用者點名、系統不鑄號（2026-12-09 Phase 9C Step 9C.5）。
 
 ## 與既有系統的接點(檔案對照)
 - ~~Signal → Shadow → Action Card／今日 action brief~~：整組 Engine D 研究側命令已於

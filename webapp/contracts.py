@@ -122,7 +122,7 @@ STATE_SCHEMA_VERSIONS: dict[str, str] = {
     "layer_notes": "stockbot-app/layer_notes/1",
     # 2026-10-07（使用者指示：心跳太雜）：「每日」頁——Discord 那一則（短版）照抄 daily ⑱ 寫的檔 → 10。
     # 完整心跳五段不進 APP（同日使用者：「不需要給我看的…拿掉」），留在 heartbeat 目錄給互動 session。
-    "daily": "stockbot-app/daily/1",
+    "daily": "stockbot-app/daily/2",
     # 2026-12-09（Phase 9C Step 9C.4；plan §0.2）：首頁最上面的大買家健康度條——需求錨序列各自最新一季的值、年增、可知日與
     # 缺哪一家（`webapp.buyer_health`；照抄 `alpha.providers.demand_anchor.anchor_context`）。只印不判、不亮燈。
     "buyer_health": "stockbot-app/buyer_health/1",
