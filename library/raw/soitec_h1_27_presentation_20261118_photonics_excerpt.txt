@@ -1,0 +1,45 @@
+Soitec — H1'27 results presentation (2026-11-18), excerpt
+Source: https://www.soitec.com/docs/default-source/financial-reports/2026-2027/2026-11-18---soitec-h1'27-presentation.pdf?Status=Master&sfvrsn=7398314b_1
+Retrieved: 2026-12-10 (scheduled drain). Linked from https://www.soitec.com/en/investors. 31 pages; text extracted with pypdf, quoted verbatim (line breaks of the slide text collapsed).
+Tier: issuer (company presentation; customer side not named anywhere in the deck).
+
+--- PAGE 5 (CEO key messages) ---
+"Pivoting Bernin 4 existing fab to increase Photonics-SOI production capacity"
+"Engaging investment in cleanroom of our Singapore Extension"
+"Accelerating Photonics-SOI adoption across pluggables, NPOs and CPOs"
+"Photonics-SOI Capacity Reservation Agreements backed by cash deposits: ~$1.2bn contract value for the coming years"
+"Sustained innovation to reinforce technology moat and product differentiation"
+
+--- PAGE 6 (H1'27 highlights) ---
+Revenue H1'26 €231M -> H1'27 €317M, "+39%" "(1) At constant currency and scope"
+Operating cash flow H1'26 €26M -> H1'27 €275M "(2) Includes €86m related to Photonics-SOI customer cash deposits"
+
+--- PAGE 10 (Edge & Cloud AI) ---
+"Acceleration in Photonics-SOI: revenue at ~$125m in H1'27 (vs around $50m in H1'26)"
+"300mm capacity ramp-up progressing with growing number of qualified customers and agile capacity allocation"
+"Sustained R&D and industrial scalability to reinforce technology moat and supply chain resilience"
+"LNOI for very high-speed modulators: active sampling underway with key players"
+
+--- PAGE 13 (industrial footprint) ---
+"Reallocated capacity / cleanroom space" "Cleanroom ready for tooling (e.g. Photonics-SOI, POI)"
+"Pivoting to SOI manufacturing" "Targeted SOI capacity: ~400 kwpy" (Bernin 4: Photonics-SOI, FD-SOI, RF-SOI, 300mm refresh)
+"Tools progressive deployment, in line with customer demand"
+
+--- PAGE 14 (Photonics-SOI: securing customers) ---
+"Most Photonics-SOI customers committed through 2028 under Capacity Reservation Agreements"
+"Capacity Reservation Agreements spanning over at least 2 years, providing visibility and smoother manufacturing ramp-up"
+"Securing customer commitments cash deposits and building visibility with contractual visibility into customer inventories"
+"~$1.2bn Customer commitments for the coming years."
+"Ongoing discussions for more volumes in 2028 and beyond"
+
+--- PAGE 15 (outlook) ---
+"Q3'27 revenue expected to grow around 40% y/y, organic (Photonics-SOI expected at ~$90m vs ~$25m in Q3'26)"
+"FY27 revenue expected to grow around 40% y/y, organic (Photonics-SOI expected above $300m, >3x vs FY26)"
+"FY27 GROSS MARGIN EXPECTED SLIGHTLY ABOVE 30%"
+
+--- 沒有寫的（2026-12-10 全文搜尋 customer／foundry／GlobalFoundries／Tower／TSMC） ---
+- 沒有任何光子 SOI 客戶的名字；產能保留協議的對手方沒具名（只有「Most Photonics-SOI customers」）。
+- 沒有份額、沒有第二家光子 SOI 供應商、沒有客戶為什麼選 Soitec 的原話（只有自述的 "technology moat"）。
+- GlobalFoundries 只出現在 FD-SOI 那一段（"GlobalFoundries FDX Fusion announcement"），不在光子段。
+- 2026-11-18 法說的問答逐字不公開：webcast 重播在 https://soitec.engagestream.euronext.com/2026-27-half-year-results/register（要登記姓名與 email）；
+  第三方轉錄（Quartr 等）要登入，搜尋到的公開轉錄是上一年度（2025-11-20）那一場。

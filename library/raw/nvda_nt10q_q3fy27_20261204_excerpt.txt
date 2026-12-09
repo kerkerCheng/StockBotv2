@@ -1,0 +1,29 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/1045810/000104581026000095/q3fy27nt10-q.htm
+
+Excerpt:
+[EXCERPT — 有限逐字引文] NVIDIA Corporation Form 12b-25（NT 10-Q），For Period Ended: October 25, 2026
+PUBLISHED: 2026-12-04（簽署日 "Date: December 4, 2026"，EDGAR 申報日同）
+RETRIEVED: 2026-12-10（daily harvest 存的全文 library/private/semantic_text/lead_0b84ae5d0a98a842742ff16b5eef2a43.txt；本機照抄）
+NOTE: 一手（tier 1，公司自己的申報）。這是遲交通知，不是 10-Q 本體；10-Q 說會在展延期內交。
+  2026-12-10 research-drain（排程喚醒）：lead_0b84ae5d0a98a842742ff16b5eef2a43。
+
+【遲交原因：董事會獨立調查】
+"On November 8, 2026, following media reports, the Board of Directors of NVIDIA, or the Board, commenced an independent investigation of Jen-Hsun Huang, its President and Chief Executive Officer's relationship with a former executive of Megaspeed International Pte. Ltd. and whether such relationship resulted in any violation of U.S. law or its policies, including its Code of Conduct and Conflict of Interest Policy."
+"In addition, the investigation is reviewing whether there have been violations of export control rules."
+
+【內控重大缺失】
+"In connection with the above matters, NVIDIA identified material weaknesses in its internal control over financial reporting, or ICFR, relating to the following:"
+"•NVIDIA did not design and maintain an effective control environment as senior management failed to set an appropriate tone at the top."
+"These material weaknesses did not result in a misstatement of NVIDIA's previously issued historical consolidated financial statements."
+"•Management's conclusion with respect to the effectiveness of ICFR as of January 25, 2026, included in Item 9A of NVIDIA's Annual Report on Form 10-K for the fiscal year ended January 25, 2026, or the 2026 10-K, should no longer be relied upon."
+
+【其他重審】
+"NVIDIA is re-evaluating certain shipments of controlled products in Taiwan for compliance with U.S. rules and regulations, and any associated accounting, financial reporting and control implications."
+"NVIDIA is also re-evaluating and reviewing its disclosures following recent hearings before U.S. Congressional committees."
+"As a result of the above, NVIDIA will need additional time to complete the preparation of its Form 10-Q for the fiscal quarter ended October 25, 2026 and intends to file its Form 10-Q within the extension period."
+
+【經營結果】
+"Please see Exhibits 99.1, 99.2 and 99.3 to NVIDIA's Current Report on Form 8-K, furnished to the SEC on November 17, 2026, for a comparison of the results of operations for the fiscal quarter ended October 25, 2026 to the fiscal quarter ended October 26, 2025."
+
+【沒有寫的】
+全文沒有供應承諾、預付、HBM、CPO、液冷或任何供應商名，也沒有 Rubin 時程或指引。

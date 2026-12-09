@@ -1,0 +1,25 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/67347/000110465926135799/tm2631533d1_8k.htm
+
+Excerpt:
+[EXCERPT — 有限逐字引文] Modexus Solutions, Inc.（NYSE: MOD，原 Modine Manufacturing）Form 8-K（Item 1.01）＋ EX-99.1 新聞稿
+PUBLISHED: 2026-12-09（EDGAR 申報日；新聞稿日期 "RACINE, Wis., December 8, 2026"；協議簽署 "On December 8, 2026"）
+RETRIEVED: 2026-12-10（daily harvest 存的全文 library/private/semantic_text/lead_fa4f35bbef716d9b9ad3f86312c55b0d.txt；本機照抄）
+NOTE: 一手（tier 1，被收購方申報＋雙方共同新聞稿）。2026-12-10 research-drain（排程喚醒）：lead_fa4f35bbef716d9b9ad3f86312c55b0d。
+
+【交易】
+"Modexus Solutions (NYSE: MOD) ("Modexus" or the "Company"), a global leader in thermal management technology and solutions, today announced a definitive agreement under which Samsung Electronics Co., Ltd. (KRX: 005930) ("Samsung"), a global technology company with businesses spanning consumer electronics, semiconductors and heating and cooling solutions, will acquire Modexus for $267.35 per share in cash, representing an equity value of approximately $14.5 billion."
+"Samsung expects to use cash on hand to fund the transaction, and the transaction is not subject to a financing condition."
+"The transaction is expected to close in mid-calendar year 2027."
+"Upon closing, Modexus will operate as a standalone subsidiary of Samsung and continue to be led by Modexus's current management team."
+
+【解約金與終止日（8-K Item 1.01）】
+"the Company will be required to pay Parent a termination fee of $525,000,000."
+"Upon termination of the Merger Agreement under specified circumstances relating to the failure to obtain required regulatory approvals, including as a result of a breach by Parent of its regulatory efforts covenants, Parent will be required to pay the Company a termination fee of $525,000,000."
+"either the Company or Parent may terminate the Merger Agreement if the Merger is not consummated by December 8, 2027 (the "End Date"), which will be automatically extended to June 8, 2028 if the only closing conditions that remain unsatisfied on that date (other than those to be satisfied at the closing) relate to regulatory approvals."
+
+【交割條件（摘）】
+"(i) the approval of the Merger Agreement by the holders of at least two-thirds of the outstanding Shares entitled to vote thereon"
+"(iii) the expiration or termination of the waiting period under the Hart-Scott-Rodino Antitrust Improvements Act of 1976, as amended; (iv) clearance by the Committee on Foreign Investment in the United States"
+
+【沒有寫的】
+新聞稿與 8-K 都沒有 CDU 交期、配額、預付、熱交換器來源或 CDU 營收拆分。

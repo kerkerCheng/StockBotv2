@@ -169,7 +169,8 @@ class WriteContext:
                  watches: dict[str, Any], lifecycle: Mapping[str, Any] | None, registry: Any = None,
                  three_questions_reload: Any = None, filings: Sequence[Mapping[str, Any]] | None = None,
                  calendar_checkpoints: Sequence[Mapping[str, Any]] | None = None,
-                 priced_card: Mapping[str, Any] | None = None) -> None:
+                 priced_card: Mapping[str, Any] | None = None,
+                 lamps_loader: Any = None) -> None:
         self.today = today
         self.reading_rows = list(reading_rows)
         self.readings_by_id = dict(readings_by_id)
@@ -187,6 +188,10 @@ class WriteContext:
         #: 已定價的依據（修訂 A9）：`alpha.three_lines_page.priced_in_line` 的回答（有沒有卡、② 算不算得出來、那一句）。
         #: None＝沒載入（測試注入）→ 不核；`{"unreadable": True, …}`＝帳讀不到 → 答量不到時 fail closed。
         self.priced_card = priced_card
+        #: B 軌安全墊那一項要的會死嗎四盞燈（修訂 A11 ④d）：上面的三題為了快不載燈（`wipeout=None`），宣告 B 軌時才由這裡
+        #: 讀——和候選板同一條串接（`candidates._wipeout_and_three_questions`，L16）。回帶燈的三題或 None（讀不到＝fail closed）。
+        #: 測試注入時為 None＝燈照 `three_questions` 讀（2026-12-10 修：之前正式寫入端的燈恆灰，B 軌一律被當成燈讀不到拒收）。
+        self.lamps_loader = lamps_loader
 
     @classmethod
     def load(cls, ticker: str, *, today: Any = None) -> "WriteContext":
@@ -236,11 +241,16 @@ class WriteContext:
         except Exception as exc:  # noqa: BLE001 — 帳讀不到：答量不到時 fail closed（③），其餘不擋
             priced_card = {"unreadable": True, "has_card": None, "measurable": None,
                            "line": f"三條線卡帳讀不到（{type(exc).__name__}: {str(exc)[:80]}）"}
+        def lamps() -> Mapping[str, Any] | None:
+            from .candidates import _wipeout_and_three_questions
+
+            return _wipeout_and_three_questions(research, today=today, history_not_comparable=None)[0]
+
         return cls(today=today, reading_rows=rows, readings_by_id=readings, three_questions=tq, watches=watches,
                    lifecycle=load_lifecycle(), three_questions_reload=reload,
                    filings=None if filings_note else list(filings.get(str(cid), ())),
                    calendar_checkpoints=None if calendar_note else list(calendar.get(research, ())),
-                   priced_card=priced_card)
+                   priced_card=priced_card, lamps_loader=lamps)
 
 
 def _registry(ctx: WriteContext) -> Any:
@@ -423,10 +433,16 @@ def v2_write_problems(parsed: InvestorBrief, *, ctx: WriteContext, existing: Seq
         from alpha.narrative.contracts import TRACK_REQUIRED_STATES
 
         if cs.state in TRACK_REQUIRED_STATES or cs.track:
-            worst = wipeout_worst(ctx.three_questions)[0] if ctx.three_questions is not None else None
+            lit = ctx.three_questions
+            if cs.track == "b_track" and ctx.lamps_loader is not None:
+                try:
+                    lit = ctx.lamps_loader()
+                except Exception:  # noqa: BLE001 — 讀不到燈＝B 軌的安全墊驗不了（track_problems fail closed）
+                    lit = None
+            worst = wipeout_worst(lit)[0] if lit is not None else None
             problems.extend(f"candidate_state：{p}（修訂 A11）" for p in track_problems(
                 cs, ctx.priced_card, lamps_worst=worst,
-                lamps_readable=ctx.three_questions is not None and worst is not None))
+                lamps_readable=lit is not None and worst is not None))
         cells = [b.card for b in cs.track_basis if b.card]
         if cells:
             card = ctx.priced_card

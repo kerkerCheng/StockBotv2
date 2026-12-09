@@ -138,6 +138,32 @@ def test_the_writer_refuses_an_open_without_a_track_and_checks_the_card(tmp_path
     assert _write(tmp_path / "d", _record(), _ctx(card={**CARD_OK, "track": "a_track"}))["brief_id"]
 
 
+def test_the_real_writer_reads_the_lamps_when_a_b_track_is_declared(tmp_path) -> None:
+    """2026-12-10 排程 drain 撞到：正式寫入端的三題為了快不載燈（`wipeout=None`），B 軌一律被當成「燈讀不到」拒收、
+    48 檔補分軌只寫得出 A 軌與週期時間差。宣告 B 軌時改由 `lamps_loader` 讀燈（與候選板同一條）；收緊面不鬆：
+    紅燈照樣要指卡的安全墊、讀不到照樣 fail closed，A 軌與週期時間差不讀燈。"""
+    from test_narrative_v2 import CARD_OK, _ctx, _record, _write
+
+    def ctx(loader, track="b_track"):
+        c = _ctx(card={**CARD_OK, "track": track})               # 三題不帶燈＝正式寫入端的樣子
+        c.lamps_loader = loader
+        return c
+
+    def boom():
+        raise OSError("x")
+
+    with pytest.raises(ContractViolation, match="燈讀不到"):
+        _write(tmp_path / "a", _record(track="b_track"), ctx(None))
+    assert _write(tmp_path / "b", _record(track="b_track"), ctx(lambda: _lamps(("green",) * 4)))["brief_id"]
+    with pytest.raises(ContractViolation, match="B 軌有紅燈"):
+        _write(tmp_path / "c", _record(track="b_track"), ctx(lambda: _lamps(RED)))
+    with pytest.raises(ContractViolation, match="燈讀不到"):
+        _write(tmp_path / "d", _record(track="b_track"), ctx(boom))
+    called = []
+    assert _write(tmp_path / "e", _record(track="a_track"), ctx(lambda: called.append(1), track="a_track"))["brief_id"]
+    assert called == []
+
+
 # ---------------------------------------------------------------------------
 # ⑤ 照現行規則寫的嗎
 # ---------------------------------------------------------------------------
