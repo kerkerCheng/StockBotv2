@@ -106,6 +106,43 @@ def _mega_skips(universe: set[str], *, explicit: set[str], active: set[str]) -> 
     return {t: megas[t] for t in sorted(universe) if t in megas and t not in explicit and t not in active}
 
 
+def _board_universe(tickers: list[str], store: ArtifactStore, state_store: StateArtifactStore, *,
+                    reset: bool) -> tuple[list[str], str | None]:
+    """候選板（＝首頁名單，修訂 A11）的宇宙：這一輪要跑的 ∪ 已有個股頁的 ∪（只重算幾檔時）上一版板子的宇宙。
+
+    為什麼不再只用個股頁目錄：只有做完的檔才有頁，寫完自動重算（`materialize <T> --candidates`）若拿頁目錄當宇宙，
+    名單會縮成那幾檔。宇宙旗標（`--tracked`／`--active-pages`／`--registry-listed`，daily ⑬）那一輪重設——追蹤清單變了，
+    名單跟著變；只給代號時沿用上一版的宇宙（只讀那一份的 `universe`，不看版號：它只是一串代號）。
+    敘事 ledger 與只在 Sheet 的持有照舊由 `load_board` 併進來。回傳 `(宇宙, 警告)`；上一版讀不到就說出來（INV-3）。"""
+    base = {str(t) for t in tickers} | set(store.tickers())
+    if reset:
+        return sorted(base), None
+    try:
+        prior = json.loads(state_store.path_for("candidates").read_text(encoding="utf-8")).get("universe") or []
+    except FileNotFoundError:
+        return sorted(base), "還沒有上一版候選板——這一輪名單只有要跑的與已有頁的（加 `--tracked --active-pages` 補齊）"
+    except Exception as exc:  # noqa: BLE001 — 讀不到就說出來，宇宙照用手上的
+        return sorted(base), (f"上一版候選板的宇宙讀不到（{type(exc).__name__}）——這一輪名單只有要跑的與已有頁的"
+                              "（加 `--tracked --active-pages` 補齊）")
+    return sorted(base | {str(t) for t in prior if t}), None
+
+
+def _not_done_line(not_done: dict[str, list[str]]) -> str:
+    """物化結果那一行：這一輪有幾檔沒做完、不產頁，差的各是什麼（逐項計數；字取 `alpha.candidates.PAGE_GAPS`）。"""
+    from alpha.candidates import PAGE_GAPS
+
+    if "*" in not_done:
+        return "做完與否：" + "；".join(not_done["*"])
+    if not not_done:
+        return "沒做完、不產頁 0 檔"
+    counts: dict[str, int] = {}
+    for gaps in not_done.values():
+        for gap in gaps:
+            counts[gap] = counts.get(gap, 0) + 1
+    parts = "、".join(f"差{PAGE_GAPS.get(k, k)} {n}" for k, n in sorted(counts.items(), key=lambda kv: -kv[1]))
+    return f"沒做完、不產頁 {len(not_done)} 檔（{parts}；名單上一律「沒做深」）"
+
+
 def _stores(args: argparse.Namespace) -> tuple[ArtifactStore, StateArtifactStore]:
     analyst_dir = Path(args.dir) if getattr(args, "dir", None) else None
     explicit_state = Path(args.state_dir) if getattr(args, "state_dir", None) else None
@@ -128,7 +165,7 @@ def cmd_materialize(args: argparse.Namespace) -> int:
         materialize_daily, materialize_graph_walk, materialize_layer_notes,
         materialize_many, materialize_positions,
         materialize_structure_readings,
-        materialize_structure_table, price_sources_line, three_lines_line, write_vocabularies,
+        materialize_structure_table, price_sources_line, prune_not_done, three_lines_line, write_vocabularies,
     )
 
     store, state_store = _stores(args)
@@ -270,14 +307,22 @@ def cmd_materialize(args: argparse.Namespace) -> int:
     # 同一輪也要組候選板時，候選推導的輸入（Sheet、watch、讀圖對圖、邊緣判定）只載一次、個股頁與候選板共用
     # （Phase 3 Step 3.7 R1：各載一次＝同一輪兩份快照，實測 SIVE.ST 的市值兩邊差一次 FX）。載候選板的超集
     # （宇宙＝這一輪要 materialize 的 ∪ store 已有的，等於組板時的 `store.tickers()`；另併敘事 ledger 與只在 Sheet 的持有）。
+    # 候選板＝首頁名單（修訂 A11）的宇宙**不再跟著個股頁目錄走**：只有做完的檔才有頁，拿頁目錄當宇宙名單就會掉檔。
+    board_tickers: list[str] | None = None
+    if getattr(args, "candidates", False):
+        board_tickers, universe_note = _board_universe(tickers, store, state_store, reset=universe_flag)
+        if universe_note:
+            print(f"⚠ {universe_note}", file=sys.stderr)
     shared = None
     if tickers and getattr(args, "candidates", False) and as_of is None:
-        shared = candidate_context(sorted(set(tickers) | set(store.tickers())), board=True, state_store=state_store)
+        shared = candidate_context(sorted(set(tickers) | set(board_tickers or ())), board=True, state_store=state_store)
     if tickers:
         price_sources: dict[str, str] = {}
         card_states: dict[str, dict] = {}
+        not_done: dict[str, list[str]] = {}
         results = materialize_many(tickers, as_of=as_of, store=store, candidates=shared, state_store=state_store,
-                                   price_sources=price_sources, card_states=card_states)
+                                   price_sources=price_sources, card_states=card_states,
+                                   not_done=not_done if as_of is None else None)
         vocab_path = write_vocabularies(store, no_page=no_page)
         total += len(results)
         for ticker, path, reason in results:
@@ -287,6 +332,7 @@ def cmd_materialize(args: argparse.Namespace) -> int:
             else:
                 size = path.stat().st_size
                 print(f"✓ {ticker} → {path.name}（{size:,} bytes）")
+        print(_not_done_line(not_done))
         print(price_sources_line(price_sources))
         print(three_lines_line(card_states))
         print(f"字彙表 → {vocab_path.name}")
@@ -297,7 +343,7 @@ def cmd_materialize(args: argparse.Namespace) -> int:
         try:
             # 宇宙＝這個 store 已 materialize 的那幾檔（`--dir` 指到哪就是哪，不換成預設目錄）；
             # 敘事 ledger 裡有的另外併進來（load_board 負責）。
-            path, payload = materialize_candidates(tickers=store.tickers(), store=state_store, context=shared)
+            path, payload = materialize_candidates(tickers=board_tickers, store=state_store, context=shared)
         except Exception as exc:  # noqa: BLE001 — 理由原樣回報，不吞
             failed += 1
             print(f"✗ candidates：{type(exc).__name__}: {str(exc)[:200]}", file=sys.stderr)
@@ -306,7 +352,13 @@ def cmd_materialize(args: argparse.Namespace) -> int:
             print(f"✓ candidates → {path.name}（{path.stat().st_size:,} bytes；"
                   f"可開 {c.get('open')}／不可開 {(c.get('precondition_failed') or 0) + (c.get('gate_blocked') or 0)}"
                   f"／缺 X {c.get('missing')}／不要 {c.get('pass')}"
-                  f"／已持有 {'未驗' if c.get('held') is None else c.get('held')}／無敘事 {c.get('no_narrative')}）")
+                  f"／已持有 {'未驗' if c.get('held') is None else c.get('held')}／無敘事 {c.get('no_narrative')}"
+                  f"／做完 {c.get('done')}）")
+            # 規則改了（退役記號表多一個）或卡、故事撤了：那幾檔的頁自動退回名單（修訂 A11）——宇宙裡每一檔都比一次
+            if as_of is None:
+                removed = prune_not_done(store, payload)
+                if removed:
+                    print(f"沒做完、撤下個股頁 {len(removed)} 檔（derived cache，L10；名單照留）：{'、'.join(removed)}")
     # 層說明閱讀頁（個股頁 plan S4b）：同樣放在單檔之後——「哪幾頁連過來」只列這個 store 真的有的個股頁。各自 fail-soft。
     if getattr(args, "layer_notes", False) and as_of is not None:
         # INV-6：答不出「T 時刻我知道什麼」就明確拒絕——ledger 的現行那一份、watch 狀態、圖都只有現在

@@ -239,12 +239,13 @@ def test_api_without_any_story_page_has_an_empty_shelf(tmp_path) -> None:
     assert shelf["entries"] == [] and shelf["count"] == 0
 
 
-def test_the_front_end_draws_the_shelf_from_the_api_and_does_not_sort() -> None:
+def test_the_front_end_no_longer_draws_the_shelf() -> None:
+    """2026-12-09（Phase 9C 修訂 A11，使用者「這一堆日期 你覺得可以嗎？ 要不要用燈號」）：書架併進名單——「寫於／現行版／
+    寫之後沒有新東西」不再印給人看；寫之後有新東西只剩名單列上一個「有新事」的燈（API 的 story_shelf 鍵 9C.6 才刪）。"""
     source = (__import__("pathlib").Path(__file__).resolve().parents[1] / "webapp" / "static" / "app.js").read_text(
         encoding="utf-8")
-    start = source.index("function renderStoryShelf(")
-    body = source[start:source.index("\nfunction ", start + 1)]
-    assert "data.story_shelf" in source and ".sort(" not in body
+    assert "function renderStoryShelf(" not in source and "data.story_shelf" not in source
+    assert "寫之後沒有新東西" not in source
 
 
 # ---------------------------------------------------------------------------

@@ -340,9 +340,14 @@ def test_the_front_end_prints_the_story_first() -> None:
     story = js.split("function shortStory(", 1)[1].split("\n}\n", 1)[0]
     for token in ("row.key.indexOf('story:') === 0", "told[slot] || row", "Object.keys(told)"):
         assert token in story, token
-    for token in ("cand.missing_label", "row.reason_story", "drill('依據'"):
+    for token in ("row.reason_story", "drill('依據'"):
         assert token in js, token
     assert "function basisRow" not in js
+    # 2026-12-09（Phase 9C 修訂 A11）：首頁卡片換成名單——缺 X 的短標由物化時的 `list_light` 寫進燈的字，名單列照印 `r.label`
+    from alpha.candidates import list_light
+
+    assert list_light({"side": "missing", "missing_label": "客戶名"}, [])["label"] == "缺：客戶名"
+    assert "r.label" in js.split("function listRow(", 1)[1].split("\n}\n", 1)[0]
 
 
 def test_the_cli_writes_a_batch_only_when_every_story_passes(tmp_path, monkeypatch) -> None:

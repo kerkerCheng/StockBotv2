@@ -141,6 +141,16 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json    # 狀態、
 **你自己要開 drain 時不用先停它**——兩邊各有寫入身分，鎖在誰手上誰先做，另一邊的 check 會被擋。
 ⚠ 同 daily 為 `InteractiveToken`：只在你已登入時執行（不存密碼）。沒登入那天不會補跑（沒有時間觸發），心跳照實印。
 
+#### Sandbox impact review 五步（2026-12-09：Phase 9C 修訂 A11 Step 9C.3g「照顧得來的才上頁：只產做完的頁、首頁名單一檔一燈」）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | **daily 每一步的命令字串一個字沒改**。變的是 ⑬ `materialize --tracked --active-pages --prune-inactive … --candidates` 與寫完自動重算（`materialize <T> --candidates`）做的事：①個股頁只產做完的（`page_gaps_for`，唯讀已載的候選 context——敘事 ledger、故事帳、三條線卡），沒做完的**刪掉自己的頁檔**（`library/private/app/analyst_view/<T>.json`，derived cache，L10）；差的是讀不到的不刪；②候選板那一輪 `prune_not_done` 再比一次、刪板上說沒做完的頁檔；③候選板宇宙改由 `_board_universe` 算（只給代號時多讀一次上一版 `state/candidates.json` 的 `universe`，唯讀）；④`candidates` 升 `candidates/11`（列多 `page_gaps`／`light`，板多 `names`／`list_lights`／`page_gap_labels`，counts 多 `done`）。刪檔範圍只有 artifact 目錄裡的個股頁檔；**沒有任何 authority 寫入、沒有新的外部請求**；request path 不變（四種證明照舊） |
+| **2 skill／prompt／本檔** | 本節；ARCHITECTURE §6.9「照顧得來的才上頁」、§6.12 書架那一段加註；CONCEPTS「做完、沒做深、名單一檔一燈」；AGENTS APP 那一條（「只有照現行規則做完的檔才有個股頁」，A11 核准時已寫）。不動任何 skill、排程 prompt |
+| **3 最窄 rule** | 不新增 `.codex/rules`（仍 0 條）、不改 `.claude/settings*.json`、不加任何放行：刪檔是已放行的 `python -m webapp materialize` 自己做的（與既有 `--prune-inactive` 同一個目錄、同一種檔） |
+| **4 permission contract test** | `tests/test_home_list_a11.py`（11 條：做完的判法與讀不到不同形、燈與兩種不可開合併、只產做完的頁並刪舊頁、讀不到不刪、判不出來照舊全產、名單一檔不漏與只有做完的有連結、舊板 /10 拒讀、撤頁只刪板上說沒做完的、宇宙不縮；四條變異——不刪舊頁、讀不到也刪、兩種不可開不併、沒做完的舊頁也給連結——都會紅）；`tests/test_webapp_request_path.py` 照舊 |
+| **5 端到端 smoke** | 2026-12-09 晚真資料跑 `materialize --tracked --active-pages --prune-inactive --candidates --layer-notes`（約 3 分鐘）：印「沒做完、不產頁 130 檔（差三條線卡 124、差照新規則重寫 120、差短故事 10、差敘事 6）」；個股頁從 136 檔剩 6 檔＝做完的 6 檔（1815.TWO、3167.TW、AEHR、AXTI、COHR、POWL），逐檔對；候選板 171 檔＝名單 171 列，沒有重複、宇宙沒有一檔掉出名單，改前有頁的 136 檔全在名單上；名單分組：已持有 2（COHR 有頁、SIVE.ST 差三條線卡沒頁）、可開 4、缺 X 0、不可開・不要 1（POWL）、沒做深 164；沒做深的列沒有一列有連結；`webapp status` 列出 `candidates｜fresh｜current`、首頁真的印它。重啟 8790、health `code.stale=false`；headless Edge 390 寬看過首頁、做完的一頁（AEHR：價格→候選狀態與起始門→短故事→三條線卡，頁首不再印日期）、沒做深的路由（1802.TW 印「這一檔沒做深，名單上只有程式算的數字｜差：三條線卡」），三頁都沒有橫向溢出 |
+
 #### Sandbox impact review 五步（2026-12-09：Phase 9C 修訂 A11 Step 9C.3e「寫完自動重算」）
 
 | 步 | 結論 |

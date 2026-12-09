@@ -187,92 +187,6 @@ function numberBlock(label, valueText, subText, klass) {
   return box;
 }
 
-/* 首頁卡片（2026-10-28 使用者：「首頁根本不用講這麼多…compact 一點…有 30d 折線圖…10 字左右的介紹吧。不然我也不會點進去」）。
-   只留四樣：名字＋代號｜一句做什麼｜狀態多久與哪天重看｜30 個交易日折線（有主題組的加印本檔與比組）。短評全文、readiness、
-   缺席理由都在個股頁。每一格都是 materialize 端 `overview.card` 的原值；沒寫介紹就說「還沒寫介紹」，不留白（INV-3）。 */
-function renderCard(row) {
-  const card = el('a', 'card card-compact');
-  card.href = '#/' + encodeURIComponent(row.ticker);
-  const c = row.card || {};
-  const body = el('div', 'card-body');
-  const title = el('div', 'card-title');
-  title.appendChild(el('span', 'card-name', c.short_name || row.company_label || row.ticker));
-  title.appendChild(el('span', 'card-ticker', row.ticker));
-  if (row.freshness && row.freshness.state === 'stale') {
-    const b = el('span', 'badge badge-stale', 'stale');
-    b.title = row.freshness.rule;
-    title.appendChild(b);
-  }
-  body.appendChild(title);
-  const tag = c.tagline || {};
-  // 一句做什麼的來源分開標（L12）：研究寫的介紹照印；沒寫時退到押的層的中文名（前面加「押在」）；再沒有就說還沒寫
-  const tagText = tag.source === 'ledger' ? tag.text : (tag.source === 'layer' ? `押在 ${tag.text}` : '還沒寫介紹');
-  body.appendChild(el('div', 'card-tagline' + (tag.source === 'ledger' ? '' : ' absent'), tagText));
-  body.appendChild(cardStateLine(row));
-  // 不要的理由一句（故事層，materialize 端只在落「不要」組時給；2026-10-29 使用者：「不要也要理由，我現在看不到」）
-  const reason = (row.candidate || {}).reason_story;
-  if (reason) body.appendChild(el('div', 'card-reason', reason));
-  card.appendChild(body);
-  card.appendChild(cardSpark(c));
-  return card;
-}
-
-/* 狀態那一行：候選狀態（照抄）· 這個狀態幾天（敘事連續宣告同一個狀態的天數；狀態不是敘事宣告的就不印）· 哪天重看。 */
-function cardStateLine(row) {
-  const c = row.card || {};
-  const cand = row.candidate || {};
-  const line = el('div', 'card-state');
-  // 缺 X 寫出缺什麼（故事層的短標，2026-10-29 使用者：「缺x是缺啥 可以五字一目瞭然嗎」）；沒寫短標照印狀態名。
-  // 起始門沒過（修訂 A10）：「不可開：卡在 押的層」——卡在哪由產生端給（`blocked_at`），舊 artifact 沒有就照印標籤
-  const chip = cand.blocked_at ? `不可開：卡在 ${cand.blocked_at}`
-    : (cand.missing_label ? `缺：${cand.missing_label}` : cand.label);
-  if (chip) line.appendChild(el('span', 'card-chip chip-' + (cand.list_group || 'none'), chip));
-  // 邊緣判定少一個輸入（2026-10-30）：是標記不是狀態——卡片照敘事分組，這一句照印產生端給的字（「邊緣無法量：缺分析師家數」）
-  if (cand.edge_note) line.appendChild(el('span', 'card-chip chip-edge', cand.edge_note));
-  // ⚠ 2026-11-03（盲點修法第 18＋16 條）：「只差已定價」晶片隨等回落併回可開退役——已定價不擋可開，可開的卡片照可開印
-  // 敘事該重寫（候選列 rewrite[]，materialize 端照數）：這張卡的狀態可能已經舊了（2026-10-28 候選板那一區搬來）。
-  // 2026-10-29 起寫原因（兩到四個字，`alpha.candidates.rewrite_words`），不只寫筆數；舊 artifact 照印筆數。
-  if (typeof c.rewrite === 'number' && c.rewrite > 0) {
-    line.appendChild(el('span', 'card-chip chip-rewrite', (c.rewrite_words || []).length
-      ? `該重寫：${c.rewrite_words.join('、')}` : `敘事該重寫 ${c.rewrite}`));
-  }
-  if (typeof c.stall_days === 'number') {
-    const days = el('span', 'card-days', c.stall_days === 0 ? '今天起' : `${c.stall_days} 天`);
-    days.title = `這個狀態從 ${c.since || '—'} 起（敘事連續宣告同一個狀態的天數）`;
-    line.appendChild(days);
-  }
-  if (c.watch && c.watch.until) {
-    const label = c.watch.label || c.watch.until;            // 印法由 API 定（別年的印全日期）
-    const when = el('span', 'card-when' + (c.watch.past ? ' past' : ''),
-      c.watch.past ? `${label} 該重看了` : `${label} 重看`);
-    when.title = `研究寫下的重看日 ${c.watch.until}`;
-    line.appendChild(when);
-  }
-  return line;
-}
-
-/* 折線與漲跌。漲跌只印三題「已定價③：相對組 30 個交易日」已算好的數（沒有主題組的檔只畫線）——前端不另算報酬。 */
-function cardSpark(c) {
-  const box = el('div', 'card-spark');
-  const pts = c.spark || [];
-  if (pts.length >= 2) box.appendChild(sparkline(pts));
-  else box.appendChild(el('span', 'card-nospark', '沒有收盤'));
-  const m = c.move;
-  if (m && typeof m.own === 'number') {
-    const own = el('div', 'spark-own', signedPct(m.own));
-    own.title = `${m.label || '30 個交易日'}：本檔 ${signedPct(m.own)}、主題等權組 ${signedPct(m.cohort)}（${m.as_of || ''}）`;
-    box.appendChild(own);
-    box.appendChild(el('div', 'spark-rel', `比組 ${signedPct(m.relative)}`));
-  }
-  return box;
-}
-
-function cardGrid(rows) {
-  const cards = el('div', 'cards cards-compact');
-  rows.forEach((row) => { if (row) cards.appendChild(renderCard(row)); });
-  return cards;
-}
-
 /* 大盤同期（2026-11-08 使用者：「這一頁最上面簡單列一下 指標性大盤 qqq Soxx 之類的 同區間的變化」）：照抄 API 的
    `benchmarks`（materialize 端抓、算——各自市場最近 30 個交易日，與卡片上的漲跌同一個算法）。只是脈絡：不上色、不比、不排。
    區間照市場各印一次（假日不同、起點就不同）；讀不到就說讀不到（INV-3）。 */
@@ -374,36 +288,6 @@ function calendarRow(d, stock, item) {
   return row;
 }
 
-/* 故事頁書架（2026-12-04 使用者：「有做深的需要再app上列到前面？ 然後是不是也要標有沒有過時？」→「APP 照做」）：
-   只列有故事頁的檔，照寫的日期新到舊——**閱讀順序，不是推薦**（下面的候選清單照字母、組序不動）。順序與每一列的字都由
-   後端給（`webapp.story_shelf`），前端照印：「寫之後」只列指得回帳上編號的事，不用天數判過時；沒比到的照實寫。 */
-function renderStoryShelf(shelf) {
-  if (!shelf || !(shelf.entries || []).length) return null;
-  const box = el('section', 'story-shelf');
-  box.appendChild(el('h2', 'group-head', `故事頁（${shelf.count}）`));
-  shelf.entries.forEach((e) => {
-    const row = el('div', 'shelf-row' + (e.quiet ? ' quiet' : ''));
-    const head = el('div', 'shelf-head');
-    const a = el('a', null, e.name || e.ticker);
-    a.href = '#/' + encodeURIComponent(e.ticker);
-    head.appendChild(a);
-    const meta = [e.ticker];
-    if (e.state) meta.push(e.state);
-    if (e.written_on) {
-      meta.push(`寫於 ${e.written_on}`
-        + (e.version_on && e.version_on !== e.written_on ? `（現行版 ${e.version_on}）` : ''));
-    }
-    head.appendChild(el('span', 'shelf-meta', '｜' + meta.join('｜')));
-    row.appendChild(head);
-    const list = el('ul', 'shelf-lines');
-    (e.lines || []).forEach((line) => list.appendChild(el('li', null, line)));
-    row.appendChild(list);
-    box.appendChild(row);
-  });
-  if (shelf.note) box.appendChild(mdParagraph(shelf.note));
-  return box;
-}
-
 function viewToggle(mode) {
   const bar = el('div', 'view-toggle');
   [['state', '依狀態', '#/'], ['layer', '依層', '#/by-layer']].forEach((item) => {
@@ -414,14 +298,54 @@ function viewToggle(mode) {
   return bar;
 }
 
-/* 收合的組（不要、無法量、還沒寫、非邊緣…）：照數、點開才畫卡片——攤開哪幾組由後端 `groups[].expanded` 說。 */
-function collapsedGroup(group, rows) {
-  const box = el('details', 'group-collapsed');
-  box.appendChild(el('summary', null, `${group.label}（${rows.length}）`));
-  let drawn = false;
-  box.addEventListener('toggle', () => {
-    if (box.open && !drawn) { box.appendChild(cardGrid(rows)); drawn = true; }
-  });
+/* 首頁名單（Phase 9C 修訂 A11，2026-12-09 使用者：「我打開然後只看到一堆沒做過 然後我根本不知道我看到的是不是garbage
+   我想完全改善這件事」「這一堆日期 你覺得可以嗎？ 要不要用燈號」）：一檔一行一個燈。組序、組內順序、燈與字、差什麼都由
+   後端給（`/api/v1/stocks` 的 `list`；物化寫在候選板），前端不排、不命名、不比數值。有顏色的燈只給做完的檔，只有它們
+   點得進去；不印寫於哪天——出事才一個兩三個字的燈（`lamps`）。數字只有程式每天算的（那一頁卡片上的 30 個交易日漲跌）。 */
+function listRow(r) {
+  const row = el(r.has_page ? 'a' : 'div', 'list-row' + (r.has_page ? '' : ' no-page'));
+  if (r.has_page) row.href = '#/' + encodeURIComponent(r.ticker);
+  const head = el('span', 'list-head');
+  head.appendChild(el('span', 'list-name', r.name || r.ticker));
+  head.appendChild(el('span', 'list-ticker', r.ticker));
+  row.appendChild(head);
+  const tail = el('span', 'list-tail');
+  // 沒做深的那一組，組名就是燈的字——列上只印差什麼；其餘照印燈的字（可開・軌別、缺什麼、卡在哪、已持有）
+  if (r.light !== 'not_done') tail.appendChild(el('span', 'list-label', r.label || ''));
+  (r.lamps || []).forEach((t) => tail.appendChild(el('span', 'list-lamp', t)));
+  if ((r.gaps || []).length) tail.appendChild(el('span', 'list-gaps', '差：' + r.gaps.join('、')));
+  const m = r.move;
+  if (m && typeof m.own === 'number') {
+    const mv = el('span', 'list-move', signedPct(m.own));
+    mv.title = `${m.label || '30 個交易日'}：本檔 ${signedPct(m.own)}、主題等權組 ${signedPct(m.cohort)}`;
+    tail.appendChild(mv);
+  }
+  row.appendChild(tail);
+  return row;
+}
+
+function listRows(rows) {
+  const box = el('div', 'list-rows');
+  rows.forEach((r) => { if (r) box.appendChild(listRow(r)); });
+  return box;
+}
+
+/* 一組：標題是燈＋組名＋檔數（0 也印——AGENTS：可開為零就零，不得為了非空放寬條件）；「沒做深」那一組收著，點開才畫。 */
+function listGroup(g, warning) {
+  const title = `${g.light || ''} ${g.label}（${g.count}）`;
+  if (!g.expanded) {
+    const box = el('details', 'group-collapsed');
+    box.appendChild(el('summary', null, title));
+    let drawn = false;
+    box.addEventListener('toggle', () => {
+      if (box.open && !drawn) { box.appendChild(listRows(g.rows || [])); drawn = true; }
+    });
+    return box;
+  }
+  const box = el('section', 'list-group');
+  box.appendChild(el('h2', 'group-head', title));
+  if (warning) box.appendChild(el('p', 'warn', '▲ ' + warning));
+  box.appendChild((g.rows || []).length ? listRows(g.rows) : el('p', 'note', '現在 0 檔。'));
   return box;
 }
 
@@ -430,83 +354,59 @@ async function renderList(mode) {
   const data = await getJSON(`${API}/stocks`);
   app.textContent = '';
   footerWarning.textContent = data.correlation_warning || '';
-  if (!data.stocks.length && !data.unavailable.length) {
-    app.appendChild(el('p', 'empty',
-      '還沒有任何 materialized 判讀。請在本機跑 `python -m webapp materialize <TICKER>`。'));
-    return;
-  }
   const bench = renderBenchmarks(data.benchmarks);
   if (bench) app.appendChild(bench);
-  const storyShelf = renderStoryShelf(data.story_shelf);
-  if (storyShelf) app.appendChild(storyShelf);
-  const cal = renderCalendar(data.calendar);
-  if (cal) app.appendChild(cal);
+  const list = data.list || {};
+  if (list.absence) {
+    // 候選板讀不到就說讀不到——不拿個股頁目錄冒充名單（那只剩做完的幾檔，INV-3）
+    const box = el('div', 'error');
+    box.appendChild(el('h2', null, '名單讀不到'));
+    box.appendChild(el('p', null, list.absence));
+    if (list.remedy) box.appendChild(el('p', 'note', '補法：' + list.remedy));
+    app.appendChild(box);
+  }
+  const groups = list.groups || [];
   const byLayer = mode === 'layer' && data.by_layer;
   app.appendChild(viewToggle(byLayer ? 'layer' : 'state'));
-
-  /* 分段呈現。組序、層序、組內順序都來自 /api/v1/stocks（後端已排好），前端不自己排、不自己命名。 */
-  const groups = data.groups || [];
-  const byTicker = {};
-  data.stocks.forEach((row) => { byTicker[row.ticker] = row; });
   if (byLayer) {
+    /* 依層：只有做完的那幾頁宣告了押哪一層（後端 by_layer 只讀頁）——每一列照名單同一種；層序由後端給（索引不是名次）。 */
+    const rowOf = {};
+    groups.forEach((g) => (g.rows || []).forEach((r) => { rowOf[r.ticker] = r; }));
     (byLayer.layers || []).forEach((layer) => {
       const head = el('h2', 'group-head', `${layer.label}（${layer.tickers.length}）`);
       if (layer.unit_label) head.appendChild(el('span', 'group-sub', layer.unit_label));
       app.appendChild(head);
-      app.appendChild(cardGrid(layer.tickers.map((t) => byTicker[t])));
-      const bets = betList(layer.tickers.map((t) => byTicker[t]));
-      if (bets) app.appendChild(bets);
-      if ((layer.others || []).length) {
-        app.appendChild(el('p', 'note', '同一層另有：' + layer.others.map((o) => `${o.label} ${o.count}`).join('、')));
-      }
+      app.appendChild(listRows(layer.tickers.map((t) => rowOf[t])));
     });
     if ((byLayer.unridden || []).length) {
       app.appendChild(el('h2', 'group-head', `還沒宣告押哪一層（${byLayer.unridden.length}）`));
-      app.appendChild(cardGrid(byLayer.unridden.map((t) => byTicker[t])));
-      const bets = betList(byLayer.unridden.map((t) => byTicker[t]));
-      if (bets) app.appendChild(bets);
+      app.appendChild(listRows(byLayer.unridden.map((t) => rowOf[t])));
+    }
+    if (!(byLayer.layers || []).length && !(byLayer.unridden || []).length) {
+      app.appendChild(el('p', 'note', '做完的檔還沒有一檔宣告押哪一層。'));
     }
     if (byLayer.note) app.appendChild(el('p', 'note', byLayer.note));
-  }
-  if (groups.length) {
-    groups.forEach((group) => {
-      const rows = data.stocks.filter((row) => row.group === group.key);
-      if (!group.expanded) { if (rows.length) app.appendChild(collapsedGroup(group, rows)); return; }
-      if (byLayer) return;                                  // 依層時攤開的組已按層畫過
-      app.appendChild(el('h2', 'group-head', `${group.label}（${rows.length}）`));
-      if (group.warning) app.appendChild(el('p', 'warn', '▲ ' + group.warning));
-      // 攤開的組 0 也印（AGENTS：可開為零就零，不得為了非空放寬條件——讓它非空的路是研究）
-      app.appendChild(rows.length ? cardGrid(rows) : el('p', 'note', '現在 0 檔。'));
-    });
-    if (byLayer) groups.filter((g) => g.warning).forEach((g) => app.appendChild(el('p', 'warn', '▲ ' + g.warning)));
-    if (data.group_note) app.appendChild(mdParagraph(data.group_note));   // 句子帶 **強調**（2026-10-28：原樣印出星號）
-    /* 各組檔數（0 也印）＋最老滯留——2026-10-28 候選板併進首頁，那一頁最上面那一行搬到這裡（常駐計數器，L14）。
-       判定暫停的組印「未驗」不印數（候選板原本的寫法：0 與「沒驗」是兩件事，L12）。 */
-    app.appendChild(el('p', 'note group-counts', '各組檔數：' + groups.map((g) =>
-      `${g.label} ${g.warning ? '未驗' : g.count}`
-      + (typeof g.oldest_stall_days === 'number' ? `（最老 ${g.oldest_stall_days} 天）` : '')).join('｜')));
   } else {
-    app.appendChild(cardGrid(data.stocks));
+    groups.forEach((g) => app.appendChild(listGroup(g, g.key === 'held' ? list.held_unverified : null)));
   }
-
-  /* 常駐計數器。**它必須自己出現**——寫在文件裡的檢查點六天內就被同一個形狀繞過兩次（L14）。
-     2026-10-28：首頁 compact 後搬到頁尾一行（照樣每次都印）。 */
-  const counters = data.view_counters;
-  if (counters) {
-    const bar = el('div', 'counter-bar');
-    bar.appendChild(el('strong', null, counters.headline || ''));
-    if (counters.note) bar.appendChild(el('span', 'note', counters.note));
-    app.appendChild(bar);
+  const cal = renderCalendar(data.calendar);
+  if (cal) app.appendChild(cal);
+  /* 常駐計數器（L14：真正的防呆是會自己出現的計數器，不是要人讀的段落）：各組檔數（0 也印；持股讀不到印「未驗」）＋有頁幾檔。 */
+  if (groups.length) {
+    app.appendChild(el('p', 'note group-counts', `名單 ${list.count} 檔：` + groups.map((g) =>
+      `${g.light || ''}${g.label} ${g.key === 'held' && list.held_unverified ? '未驗' : g.count}`).join('｜')
+      + `｜有頁 ${list.pages}`));
   }
+  if (list.note) app.appendChild(mdParagraph(list.note));
 
-  if (data.unavailable.length) {
+  if ((data.unavailable || []).length) {
     const box = el('div', 'error');
     box.appendChild(el('h2', null, '讀不到的 artifact'));
     box.appendChild(el('p', 'note',
       '「讀不到」與「這檔沒有研究結論」是兩件事——後者會正常顯示成 blocked。'));
-    const list = el('ul', 'notes');
-    data.unavailable.forEach((row) => list.appendChild(el('li', null, `${row.ticker}：${row.reason}`)));
-    box.appendChild(list);
+    const ul = el('ul', 'notes');
+    data.unavailable.forEach((row) => ul.appendChild(el('li', null, `${row.ticker}：${row.reason}`)));
+    box.appendChild(ul);
     app.appendChild(box);
   }
 }
@@ -1325,22 +1225,6 @@ function betLines(holder) {
   return ((bet && bet.lines) || []).map((text) => el('div', 'row-reason bet-row', text));
 }
 
-/** 「依層」頁每一層底下各檔的那幾句（A0）：照抄卡片；順序照這一層既有的列序（後端排好，不是名次）。沒有句子的檔不列。 */
-function betList(rows) {
-  const box = el('div', 'bet-list');
-  rows.forEach((row) => {
-    const lines = betLines(row && row.card);
-    if (!lines.length) return;
-    const item = el('div', 'bet-item');
-    const name = el('a', 'bet-name', row.card.short_name || row.company_label || row.ticker);
-    name.href = '#/' + encodeURIComponent(row.ticker);
-    item.appendChild(name);
-    lines.forEach((line) => item.appendChild(line));
-    box.appendChild(item);
-  });
-  return box.childNodes.length ? box : null;
-}
-
 /** 首頁分組的中文（`alpha.candidates.LIST_GROUP_LABELS` 經 `.meta.json` 的那一份；讀不到回 null，不另寫一份）。 */
 function listGroupLabel(key) {
   const hit = ((VOCAB && VOCAB.list_groups) || []).find((g) => g.key === key);
@@ -1518,6 +1402,16 @@ async function renderDetail(ticker) {
       box.appendChild(el('h2', null, `${ticker} 沒有個股頁`));
       box.appendChild(el('p', null, detail.reason || ''));
       if (detail.note) box.appendChild(el('p', 'note', detail.note));
+      app.appendChild(box);
+      return;
+    }
+    // 沒做完的檔不產頁（Phase 9C 修訂 A11）：一句話＋名單上那一個燈＋差什麼——不是讀不到，不印修法
+    if (detail.kind === 'not_done') {
+      box.className = 'note-box';
+      box.appendChild(el('h2', null, `${detail.name || ticker}（${detail.ticker || ticker}）`));
+      box.appendChild(el('p', null, detail.note || ''));
+      const facts = [detail.label, (detail.gaps || []).length ? '差：' + detail.gaps.join('、') : null].filter(Boolean);
+      if (facts.length) box.appendChild(el('p', 'note', facts.join('｜')));
       app.appendChild(box);
       return;
     }
@@ -2004,17 +1898,14 @@ function storyLink(a) {
   }
 }
 
-/** 故事頁的版本一行（寫於哪天、照哪一版問題清單、看過誰的股價、看到哪天）；敘事換版了還沒對版＝一條橫幅。 */
+/** 故事頁頁首：來源圖例；出事才一句（敘事換版了、長版還沒對版）。
+ *  ⚠ 2026-12-09（Phase 9C 修訂 A11，使用者「這一堆日期 你覺得可以嗎？ 要不要用燈號」）：「寫於／照問題清單／看過股價、看到哪天」
+ *  那一行是記帳用語，不再印給人看（欄位照留在 artifact 與「問 Claude」的提示裡）。 */
 function storyPageHead(sp) {
   const box = el('div', 'story-head');
-  const seen = sp.prices_seen || [];
-  const bits = [sp.written_on ? `寫於 ${sp.written_on}` : null,
-    sp.checklist_version ? `照問題清單 ${sp.checklist_version}` : null,
-    seen.length ? `看過股價：${seen.join('、')}${sp.price_as_of ? `（看到 ${sp.price_as_of}）` : ''}` : '寫的時候沒看股價'];
-  box.appendChild(el('div', 'story-version', bits.filter(Boolean).join('｜')));
   const legend = storyLegend();
   if (legend) box.appendChild(legend);
-  if (sp.stale) box.appendChild(el('div', 'warn story-stale', storyStaleText(sp)));
+  if (sp.stale) box.appendChild(el('div', 'warn story-stale', '▲ 長版還沒對到現行敘事'));
   if (sp.brief_note) box.appendChild(el('div', 'note', `對版沒核：${sp.brief_note}`));
   return box;
 }
@@ -2287,10 +2178,13 @@ function whatLine(payload) {
   return box;
 }
 
-/** 頁首一行：這份判讀哪天產生（判讀不在點擊時重算）。現價 9C.3 起只在頂端那一塊（`priceTopBlock`）——一頁只有一個現價。 */
+/** 頁首一行：只有出事才印（2026-12-09 修訂 A11：日期是記帳用語，不印給人看）——判讀超過兩天沒重算時一個短燈；
+ *  平常（每天早上物化＋寫完自動重算）不印。現價 9C.3 起只在頂端那一塊（`priceTopBlock`）——一頁只有一個現價。 */
 function headerLine(payload) {
-  const generated = payload.freshness && payload.freshness.generated_at;
-  return generated ? el('div', 'detail-sub', `這份判讀產生於 ${String(generated).slice(0, 10)}`) : null;
+  const generated = Date.parse((payload.freshness && payload.freshness.generated_at) || '');
+  if (!Number.isFinite(generated)) return null;
+  const days = Math.floor((Date.now() - generated) / 86400000);
+  return days > 2 ? el('div', 'detail-sub', `▲ 判讀 ${days} 天沒重算`) : null;
 }
 
 /* ---------- 個股頁「做深這一檔」「問 Claude」（問 Claude：2026-10-28 定案 8；做深：2026-11-26 Phase 8 Step 8.4a） ----------
@@ -3036,28 +2930,6 @@ function lineChart(series, opts) {
   hit.addEventListener('focus', () => show(series.length - 1, null));
   hit.addEventListener('blur', hide);
   return wrap;
-}
-
-/* 首頁卡片的折線（2026-10-28）：單一系列（不需圖例）、無軸、線用次要色、最後一點用強調色；hover 讀 <title> 的頭尾兩點。
-   只做座標換算——漲跌數字不在這裡算（卡片照印三題已算好的那幾個）。 */
-function sparkline(points) {
-  const W = 104; const H = 30; const pad = 3;
-  const closes = points.map((p) => p.close);
-  const lo = Math.min.apply(null, closes);
-  const hi = Math.max.apply(null, closes);
-  const span = (hi - lo) || 1;                                   // 座標留白，不是任何財務算術
-  const n = points.length;
-  const x = (i) => pad + (i / (n - 1)) * (W - 2 * pad);
-  const y = (c) => pad + (1 - (c - lo) / span) * (H - 2 * pad);
-  const first = points[0]; const last = points[n - 1];
-  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: 'spark', role: 'img',
-                             'aria-label': `最近 ${n} 個收盤：${first.session_date} 到 ${last.session_date}` });
-  const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.close).toFixed(1)}`).join(' ');
-  svg.appendChild(svgEl('path', { d: d, class: 'spark-line' }));
-  svg.appendChild(svgEl('circle', { cx: x(n - 1).toFixed(1), cy: y(last.close).toFixed(1), r: 2.6, class: 'spark-dot' }));
-  svg.appendChild(svgEl('title', {}, `${first.session_date} 收 ${fmtNumber(first.close, decimalsFor(first.close))}`
-    + ` → ${last.session_date} 收 ${fmtNumber(last.close, decimalsFor(last.close))}`));
-  return svg;
 }
 
 /** 帶正負號的百分比（預設一位小數）。只有這一份——2026-10-08 前追蹤表那邊另有一個同名函式，JS 後宣告的會蓋掉前面的，

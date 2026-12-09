@@ -22,7 +22,7 @@ from ..bet_line import BET_GROUPS, bet_line, check_calendar
 from ..candidates import (
     ANSWER_WORDS, CANDIDATES_THIS_IS_NOT, GROUP_LABELS, GROUPS, IN_NUMBERS_LINES, RETIRED_STATE_LABELS,
     REWRITE_STATE_WORDS, SIDE_GROUPS, SIDE_LABELS, START_GATE_ITEMS, UNANSWERED, assemble_board, body_version, cap_label,
-    gate_blocked_at,
+    gate_blocked_at, list_light, page_gaps,
     cited_identities, edge_note, held_index, judgment_version, new_edge_reason, not_edge_pending_note,
     on_threshold_entries, priced_since, rewrite_words, rides_reason, rollup,
     squash, stall_since, three_words, unread_new_edges, wipeout_worst,
@@ -293,7 +293,42 @@ def derive_row(ticker: str, company_id: str | None, *, records: Sequence[Investo
         row.update(_bet_fields(row, records=records, today=today, watches=watches, stories=stories,
                                calendar_checkpoints=calendar_checkpoints, node_labels=node_labels,
                                graph_names=(inputs.get("bets") or {}).get("names")))
+        row["page_gaps"] = row_page_gaps(row, stories_loaded=stories is not None,
+                                         card=inputs.get("priced_card"))
+        row["light"] = list_light(row, row["page_gaps"])
     return row
+
+
+def row_page_gaps(row: Mapping[str, Any], *, stories_loaded: bool, card: Mapping[str, Any] | None) -> list[str]:
+    """一列「做完」還差哪幾樣——判法只有 `alpha.candidates.page_gaps` 一個（修訂 A11；個股頁的產生端走 `page_gaps_for`，同一個）。
+    v1 敘事（`rule_gaps` 是 None 但有 `brief_id`）算「要照新規則重寫」，不是「沒有敘事」。"""
+    if not row.get("brief_id"):
+        rule = None
+    else:
+        rule = row.get("rule_gaps") if row.get("rule_gaps") is not None else ["舊版敘事（v1）"]
+    return page_gaps(rule, has_story=bool(row.get("story_id")) if stories_loaded else None,
+                     has_card=bool(card.get("has_card")) if isinstance(card, Mapping) else None)
+
+
+def page_gaps_for(context: Mapping[str, Any], tickers: Sequence[str]) -> dict[str, list[str]] | None:
+    """個股頁的產生端問「這幾檔做完了沒」（修訂 A11）：與候選板同一份 context（敘事 ledger、故事帳、三條線卡）、同一個判法。
+    context 缺席（as-of 視角、輸入讀不到）＝None——分不出來，呼叫端照舊產頁、不刪頁（INV-3）。"""
+    from . import briefs as briefs_provider
+
+    if not isinstance(context, Mapping) or context.get("absence") or "today" not in context:
+        return None
+    stories = context.get("stories")
+    out: dict[str, list[str]] = {}
+    for ticker in tickers:
+        records, _errors = briefs_provider.read_brief_records(ticker)
+        brief = select_brief(records, as_of=None, today=context["today"])
+        rule = None if brief is None else brief_rule_gaps(brief)
+        story = ((stories or {}).get(brief.brief_id)
+                 if brief is not None and brief.record_version == RECORD_VERSION_V2 else None)
+        card = priced_card_for(context, ticker)
+        out[str(ticker)] = page_gaps(rule, has_story=bool(story) if stories is not None else None,
+                                     has_card=bool(card.get("has_card")) if isinstance(card, Mapping) else None)
+    return out
 
 
 def _bet_fields(row: Mapping[str, Any], *, records: Sequence[InvestorBrief], today: date,
@@ -876,7 +911,7 @@ def candidate_context(tickers: Sequence[str], *, today: date | None = None,
     try:
         stories, _story_errors = current_stories()
     except Exception:  # noqa: BLE001 — 故事 ledger 讀不到只讓理由照印原文
-        stories = {}
+        stories = None          # None＝讀不到（做完與否分不出來，修訂 A11）；空 dict＝帳上沒有
     # 敘事 stale ③（2026-10-29）：每家公司在圖上的 assertion 寫入紀錄。讀不到＝整板宣告「新邊沒讀沒算」（不是 0，INV-3）
     try:
         from query.company_assertions import load_company_assertions
@@ -1183,7 +1218,10 @@ def load_board(tickers: Sequence[str], *, today: date | None = None,
                                  # 這裡只是寫出來（不進 freshness_identity：市值每天在動，那不是認知變了）。
                                  "edge": edges.get(ticker),
                                  # 買得到嗎（2026-11-19）：買不到的不寫個股敘事（11-03）——None＝config 讀不到
-                                 "access": access_payload(ctx, ticker, today)})
+                                 "access": access_payload(ctx, ticker, today),
+                                 # 名單上的燈（修訂 A11）：沒有敘事一律沒做深，與上板列同一個判法
+                                 "page_gaps": page_gaps(None, has_story=None, has_card=None),
+                                 "light": list_light(None, page_gaps(None, has_story=None, has_card=None))})
     for cid, info in (held.get("by_company") or {}).items():                   # registry 沒有 research ticker 的持有
         if cid not in {r["company_id"] for r in rows if r} and cid not in extra.values():
             rows.append(derive_row(str(info.get("sheet_ticker")), cid, records=[], today=today,

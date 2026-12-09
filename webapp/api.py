@@ -32,7 +32,7 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Route
 
-from .contracts import ARTIFACT_SCHEMA_VERSION, ArtifactUnavailable, code_snapshot, code_status, max_age_hours
+from .contracts import ARTIFACT_SCHEMA_VERSION, ArtifactUnavailable, board_rows, code_snapshot, code_status, max_age_hours
 from .store import ArtifactStore, StateArtifactStore, resolve_state_dir
 
 API_VERSION = "v1"
@@ -221,6 +221,74 @@ def _story_shelf(items: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     return {"entries": entries, "count": len(entries), "note": SHELF_NOTE}
 
 
+LIST_NOTE = ("一檔一行一個燈；組序是閱讀順序、組內照代號——**不是名次**。有顏色的燈只給做完的檔（照現行規則的敘事＋短故事＋"
+             "三條線卡），只有它們點得進去；其餘一律「沒做深」，名單上只有程式算的字。")
+
+
+def _row_lamps(page: Mapping[str, Any] | None, *, done: bool) -> list[str]:
+    """做完的那幾檔出事才亮的燈（兩三個字；修訂 A11）。只讀那一頁物化時寫好的格：敘事該重寫（候選列 `rewrite[]` 的筆數）、
+    寫之後有新東西（故事頁「寫之後」那幾行，`webapp.story_shelf`）；做完了而頁檔不在（物化失敗）照實說。純選取，不重算。"""
+    if not done:
+        return []
+    if page is None:
+        return ["頁還沒產"]
+    card = page.get("card") or {}
+    lamps = []
+    if isinstance(card.get("rewrite"), int) and card["rewrite"] > 0:
+        lamps.append("該重寫")
+    if (page.get("story") or {}).get("lines"):
+        lamps.append("有新事")
+    return lamps
+
+
+def _home_list(request: Request, items: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """首頁名單（Phase 9C 修訂 A11「照顧得來的才上頁」）：候選板的每一檔一行一個燈。燈與字、名字、差什麼都由物化寫好
+    （`light`、`names`、`page_gap_labels`），這裡只照組序分組、組內照代號；**沒有排序控制、不比數值**。
+    連結只給做完的、而且頁檔真的在的；順手帶那一頁卡片已算好的漲跌（`card.move`，與個股頁同一個數）。
+    候選板讀不到就說讀不到——不退回拿個股頁目錄冒充名單（那只剩做完的幾檔，INV-3）。"""
+    try:
+        payload, _freshness = _state(request).read("candidates")
+    except ArtifactUnavailable as exc:
+        return {"groups": [], "count": 0, "absence": f"候選板讀不到：{exc.reason}",
+                "remedy": "python -m webapp materialize --candidates", "note": LIST_NOTE}
+    pages = {str(row.get("ticker") or "").upper(): row for row in items}
+    names = payload.get("names") or {}
+    gap_labels = payload.get("page_gap_labels") or {}
+    buckets: dict[str, list[dict[str, Any]]] = {str(g.get("key")): [] for g in payload.get("list_lights") or ()}
+    seen: set[str] = set()
+    for row in board_rows(payload):
+        ticker = str(row.get("ticker") or "")
+        if not ticker or ticker.upper() in seen:
+            continue
+        seen.add(ticker.upper())
+        light = row.get("light") if isinstance(row.get("light"), Mapping) else {"key": "not_done", "label": "沒做深"}
+        gaps = [str(g) for g in row.get("page_gaps") or ()]
+        done = isinstance(row.get("page_gaps"), list) and not gaps
+        page = pages.get(ticker.upper()) if done else None
+        card = (page or {}).get("card") or {}
+        buckets.setdefault(str(light.get("key")), []).append({
+            "ticker": ticker,
+            "name": names.get(ticker) or card.get("short_name") or (page or {}).get("company_label"),
+            "light": light.get("key"), "label": light.get("label"),
+            "has_page": page is not None,
+            "gaps": [gap_labels.get(g, g) for g in gaps],
+            "lamps": _row_lamps(page, done=done),
+            "move": card.get("move") if page is not None else None,
+        })
+    groups = []
+    for g in payload.get("list_lights") or ():
+        rows = sorted(buckets.get(str(g.get("key"))) or [], key=lambda e: e["ticker"])
+        groups.append({"key": g.get("key"), "light": g.get("light"), "label": g.get("label"), "count": len(rows),
+                       "expanded": g.get("key") != "not_done", "rows": rows})
+    counts = payload.get("counts") or {}
+    held_warning = (payload.get("holdings") or {}).get("status") not in (None, "ok")
+    return {"groups": groups, "count": len(seen), "done": counts.get("done"),
+            "pages": sum(1 for g in groups for r in g["rows"] if r["has_page"]),
+            "held_unverified": (f"持股 Sheet 這一輪讀不到（{(payload.get('holdings') or {}).get('reason') or '沒有理由'}）——"
+                                "已持有那一組的檔數不是「沒持有」" if held_warning else None),
+            "generated_at": payload.get("generated_at"), "note": LIST_NOTE}
+
+
 def _by_layer(items: Sequence[Mapping[str, Any]], *, order: Mapping[str, int],
               labels: Mapping[str, str]) -> dict[str, Any]:
     """「依層」：攤開的那幾組照押的層分（一檔押兩層就兩層都出現）；層照節點 id 的字母序（索引不是名次）。
@@ -355,6 +423,9 @@ async def stocks(request: Request) -> Response:
                                              default=None),
                     "warning": held_warning if g["key"] == "held" else None} for g in groups],
         "benchmarks": _benchmarks(request),
+        # 首頁名單（Phase 9C 修訂 A11）：候選板每一檔一行一個燈；只有做完的有連結。上面的 stocks 與下面的 story_shelf／
+        # calendar／by_layer 都只剩做完的那幾頁——書架與分組卡片的畫面已併進名單（舊鍵 9C.6 才刪）。
+        "list": _home_list(request, items),
         # 故事頁書架（2026-12-04 使用者「APP 照做」）：只列有故事頁的檔、照寫的日期新到舊——閱讀順序不是推薦；
         # 每一列的字 materialize 端組好（`webapp.story_shelf`），這裡只照抄與排序。
         "story_shelf": _story_shelf(items),
@@ -368,6 +439,27 @@ async def stocks(request: Request) -> Response:
                        "**不是投資排序**，組內一律字母序；跨檔排序已退役。" if groups else
                        "字彙表讀不到（重跑 materialize）——這次不分組，整份照字母序；**不是投資排序**。"),
     })
+
+
+NOT_DONE_SENTENCE = "這一檔沒做深，名單上只有程式算的數字"
+
+
+def _not_done_entry(request: Request, ticker: str) -> dict[str, Any] | None:
+    """候選板上這一檔沒做完 → 404 的那一份（照抄板上的燈、字與差什麼）；板讀不到、板上沒有、或做完了＝None。"""
+    try:
+        payload, _freshness = _state(request).read("candidates")
+    except ArtifactUnavailable:
+        return None
+    want = ticker.upper()
+    row = next((r for r in board_rows(payload) if str(r.get("ticker") or "").upper() == want), None)
+    gaps = (row or {}).get("page_gaps")
+    if not isinstance(gaps, list) or not gaps:
+        return None
+    labels = payload.get("page_gap_labels") or {}
+    light = row.get("light") if isinstance(row.get("light"), Mapping) else {}
+    return {"kind": "not_done", "ticker": want, "name": (payload.get("names") or {}).get(str(row.get("ticker"))),
+            "light": light.get("key"), "label": light.get("label"),
+            "gaps": [labels.get(str(g), str(g)) for g in gaps], "note": NOT_DONE_SENTENCE}
 
 
 async def stock_detail(request: Request) -> Response:
@@ -391,6 +483,10 @@ async def stock_detail(request: Request) -> Response:
                                     "as_of": no_page.get("as_of"),
                                     "note": "這不是讀不到——是刻意不產頁：大買家只當需求那一頭觀測，不做個股研究。"}},
                          status=404)
+        # 沒做完的檔不產頁（Phase 9C 修訂 A11）：候選板那一列說得出差什麼，就照抄——與「讀不到」不同形（L12）
+        not_done = _not_done_entry(request, str(ticker)) if not exists else None
+        if not_done is not None:
+            return _json({"error": not_done}, status=404)
         return _json({"error": {"kind": "artifact_unavailable", "ticker": exc.ticker,
                                 "reason": exc.reason,
                                 "remedy": "跑 `python -m webapp materialize " + str(exc.ticker) + "`",

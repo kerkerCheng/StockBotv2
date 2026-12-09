@@ -330,7 +330,9 @@ def test_the_pass_reason_rides_only_on_cards_in_the_pass_group() -> None:
     assert card(derived="missing", declared="missing", derived_label="缺 X", reason_story="缺：占比量不到。")["reason_story"] is None
     assert card(derived="pass", declared="pass", derived_label="不要")["reason_story"] is None
     js = (Path(__file__).resolve().parents[1] / "webapp" / "static" / "app.js").read_text(encoding="utf-8")
-    assert "(row.candidate || {}).reason_story" in js and "'card-reason'" in js
+    # 2026-12-09（Phase 9C 修訂 A11）：首頁換成名單，列上只有程式算的字——理由那一句只在個股頁（做完的檔才有頁）
+    home = js.split("function listRow(", 1)[1].split("\n}\n", 1)[0]
+    assert "reason_story" not in home and "'card-reason'" not in js
 
 
 def test_held_group_says_unverified_when_the_sheet_was_not_read(tmp_path) -> None:

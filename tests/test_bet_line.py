@@ -458,7 +458,10 @@ def test_the_front_end_prints_the_sentences_as_given_and_builds_none() -> None:
 
     source = (Path(__file__).resolve().parent.parent / "webapp" / "static" / "app.js").read_text(encoding="utf-8")
     code = re.sub(r"(?m)//.*$", "", re.sub(r"/\*.*?\*/", "", source, flags=re.S))
-    assert "function betLines(" in code and "function betList(" in code and "function calendarRow(" in code
+    assert "function betLines(" in code and "function calendarRow(" in code
+    # 2026-12-09（Phase 9C 修訂 A11）：依層頁改用名單同一種列（只有程式算的字），每層底下各檔的賭注句清單（betList）拿掉——
+    # 賭注句只在個股頁（做完的檔才有頁）
+    assert "function betList(" not in code
     # 2026-12-09（Phase 9C Step 9C.3；讀① 修訂）：賭注句印在每一檔共用的短版「短故事」三句（`shortPage`，做深的檔也印）；
     # 長版故事裡不重印（`systemPieces` 沒有它）
     shallow = source.split("function shortPage(", 1)[1].split("\n}\n", 1)[0]

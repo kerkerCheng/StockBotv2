@@ -112,7 +112,11 @@ STATE_SCHEMA_VERSIONS: dict[str, str] = {
     # /10（2026-12-09 Phase 9C 修訂 A11：分軌）：起始門第一項從「會死嗎」換成「分軌」、四項改名（`start_gate.items` 的鍵與短標變了）；
     # 列多 `track`／`track_label`／`track_basis`（分軌與依據）與 `rule_gaps`（照現行規則寫的嗎；空＝現行）；counts 多 `rule_current`。
     # 舊 /9 的 `will_it_die` 項照新讀法會被當成不認得的項（L12），所以升版。
-    "candidates": "stockbot-app/candidates/10",
+    # /11（2026-12-09 Phase 9C 修訂 A11：照顧得來的才上頁）：列（含 `no_narrative`）多 `page_gaps`（做完還差哪幾樣，
+    # `alpha.candidates.page_gaps`；空＝做完、才有個股頁）與 `light`（名單上的燈與字，`list_light`）；板多 `names`
+    # （代號 → 名單上印的名字）、`list_lights`、`page_gap_labels`；counts 多 `done`。首頁名單只讀這一份——舊 /10 沒有燈，
+    # 照新讀法會整份落成「沒做深」（L12），所以升版、讀到舊板就說讀不到。
+    "candidates": "stockbot-app/candidates/11",
     # 2026-10-07（個股頁 plan S4b）：層說明的純文字閱讀頁——ledger 全文、出處與文件自宣告、每條主張的 watch 狀態、
     # 哪幾頁連過來 → 9。不做版面與示意圖（S5）。
     "layer_notes": "stockbot-app/layer_notes/1",
@@ -321,9 +325,16 @@ def validate_state_artifact(kind: str, payload: Any) -> Mapping[str, Any]:
     return payload
 
 
+def board_rows(payload: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """候選板（candidates）artifact 的每一列：四組＋附組＋沒有敘事的（修訂 A11）。首頁名單（請求路徑）與撤頁（物化）共用這一個走法。"""
+    rows = [row for group in (*(payload.get("groups") or {}).values(), *(payload.get("side_groups") or {}).values())
+            for row in group if isinstance(row, Mapping)]
+    return rows + [row for row in payload.get("no_narrative") or () if isinstance(row, Mapping)]
+
+
 __all__ = [
     "ARTIFACT_SCHEMA_VERSION", "ArtifactUnavailable", "DEFAULT_MAX_AGE_HOURS", "FRESH",
     "Freshness", "REQUIRED_FIELDS", "STALE", "STATE_KINDS", "STATE_REQUIRED_FIELDS",
-    "STATE_SCHEMA_VERSIONS", "canonical_digest", "freshness_identity", "freshness_of",
+    "STATE_SCHEMA_VERSIONS", "board_rows", "canonical_digest", "freshness_identity", "freshness_of",
     "max_age_hours", "state_freshness_identity", "validate_artifact", "validate_state_artifact",
 ]

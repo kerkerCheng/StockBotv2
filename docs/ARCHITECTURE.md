@@ -666,6 +666,27 @@ Cloudflare Tunnel（既有那條）→ Cloudflare Access → iPhone Safari／桌
 **失敗不沉默**：每一輪寫 `last.json`，`python -m webapp status` 最後一行印最近一輪、今天幾輪／失敗／讓給 daily、待重算幾檔、
 沒跑完就停的那一批；上一輪失敗時下一次寫入的回報開頭先說。測試：`tests/test_refresh_after_write.py`（含五種寫入命令都接上的 AST 檢查）。
 
+**照顧得來的才上頁：做完、名單一檔一燈（2026-12-09 Phase 9C 修訂 A11 Step 9C.3g；使用者：「我打開然後只看到一堆沒做過
+然後我根本不知道我看到的是不是garbage」）：**
+- **做完的判法只有一個** `alpha.candidates.page_gaps(rule_gaps, has_story, has_card)` → 差哪幾樣（`PAGE_GAPS`：敘事／照新規則重寫／
+  短故事／三條線卡，另兩種「讀不到」`UNREAD_GAPS`）；空＝做完。候選板每一列由 `alpha.providers.candidates.row_page_gaps` 帶 `page_gaps`
+  與名單的燈 `light`（`list_light`；`LIST_LIGHTS` 五種：已持有 🔵 照亮、可開 🟢・軌別、缺 X 🟡、不可開或不要 🔴——兩個附組對人都印
+  「不可開：卡在 X」——、沒做深 ⚪），`no_narrative` 的列一律沒做深；板多 `names`、`list_lights`、`page_gap_labels`，counts 多 `done`
+  （`candidates/11`）。
+- **只產做完的頁**：`materialize_many(not_done=…)`（CLI 一律帶）先問 `page_gaps_for`（與候選板同一份 context、同一個判法），沒做完的
+  不產、舊頁刪掉（derived cache，L10）；差的是讀不到的不刪；判不出來（as-of、候選輸入讀不到）就照舊全產並印理由。候選板那一輪
+  再跑一次 `prune_not_done`：已有頁、板上說沒做完的刪掉——規則改了（退役記號多一個）那一頁自動退回名單。結果那一行印
+  「沒做完、不產頁 N 檔（差什麼各幾檔）」與「做完 N」。
+- **候選板的宇宙不再跟著頁目錄走**（`webapp.__main__._board_universe`）：這一輪要跑的 ∪ 已有頁的 ∪（只給代號時）上一版板子的
+  `universe`；宇宙旗標（daily ⑬ 的 `--tracked --active-pages`）那一輪重設。否則寫完自動重算只給一檔時，名單會縮成那幾檔。
+- **首頁**（`/api/v1/stocks` 多 `list`，`webapp.api._home_list`；前端 `renderList`／`listRow`）：讀候選板，每一檔一行、照燈的組序、
+  組內照代號，沒有排序控制；連結只給做完的、而且頁檔在的（做完了而頁不在印「頁還沒產」）；列上只有程式算的字與那一頁卡片的
+  30 個交易日漲跌，出事才一個燈（該重寫、有新事）。候選板讀不到就說讀不到，不拿頁目錄冒充名單。依層頁用同一種列（只有做完的頁
+  宣告押哪一層）；對帳日曆只剩做完的頁。舊的 `stocks`／`story_shelf`／`by_layer` 鍵照留（9C.6 才刪），書架與卡片格的畫面拿掉。
+- **路由**：沒頁的代號，候選板那一列說得出差什麼 → 404 `kind=not_done`＋「這一檔沒做深，名單上只有程式算的數字」；做完了而頁讀不到
+  照舊 503（要重跑），不冒充沒做深（L12）。個股頁頁首不再印「寫於／照問題清單／看過股價、看到哪天」，出事才一句。
+- 測試：`tests/test_home_list_a11.py`（做完的判法、燈、只產做完的頁與撤頁、名單一檔不漏、路由、宇宙不縮；四條變異都會紅）。
+
 **四種互相獨立的證明**（`tests/test_webapp_request_path.py`，25 條）：
 ①**import 靜態掃描**（serve 端三個模組的 import 是 allowlist）；
 ②**runtime 模組哨兵**（打完一輪 request，斷言 `sys.modules` 沒多出任何模型／IO 模組——擋函式內延遲 import）；
@@ -795,7 +816,7 @@ alpha／beta 界線用 `risk/hard_caps.py` 匯出的 `beta_instrument_for`／`is
 八格之一），只有不要能帶、空的不進 payload（舊 brief_id 不變）；寫入端 ④c 要求新寫的不要至少一條、指卡的格要這一檔寫入當下有卡
 （`ctx.priced_card`）——門過不過不在寫入端擋。列帶 `pass_basis`（不要才有；空＝舊紀錄沒指），`counts.pass_no_basis` 常駐。
 畫面：個股頁頂端狀態列（`app.js::candidateLine`／`gateBlock`）印「起始門 會死嗎 ✓ 押的層 ✗ …」與每一項卡在哪，兩個不可開的狀態字寫
-「不可開：卡在 X」、門沒過的不要不印人寫的理由；首頁卡片照 `_candidate_overview` 的 `blocked_at`。心跳段 2 與短版 ④ 的四狀態那一行
+「不可開：卡在 X」、門沒過的不要不印人寫的理由；個股頁照 `_candidate_overview` 的 `blocked_at`、首頁名單照候選列的 `light`（9C.3g 起）。心跳段 2 與短版 ④ 的四狀態那一行
 多「不可開 N（敘事說可開 a｜敘事說不要 b）」、「不要 N（舊紀錄沒指依據 k）」，原本覆蓋行的「前提失效 N」併進去。
 **讀到邊與十項深挖清單不在門裡，是加碼條件**：敘事帶選填的 `depth_check`（`alpha/narrative/depth_check.py`：每項四種寫法——引用（開頭限
 `CITATION_PREFIXES`：一手／私人節錄、讀圖 id、圖、Engine C、alpha 推導、thesis、網址；節錄檔與讀圖 id 寫入端 ⑬ 驗得到）｜`不適用：理由`｜
@@ -1077,7 +1098,7 @@ AnalystView.brief（optional）→ APP 首屏 briefCard；六張卡收進「為�
   首屏印**故事**，敘事那一格原文降為**依據**，收進那一塊唯一的展開——兩種讀者（拿手機的人／查核的人）不再搶同一個句子（L12）。
   故事是另一本 append-only ledger（`library/private/alpha/stories.jsonl`，`alpha/providers/stories.py`；規則 `alpha/narrative/story.py`），
   **一筆對一版敘事（`brief_id`）**：七格各一句、只有故事的兩格（`revenue` 營收從哪來、`events` 最近發生什麼——自帶 `library/raw/` 引用，
-  page schema 以 `story_slots` 宣告、每格放一次、必須有 `pending` 退路）、候選理由一句（≤80 字）與缺 X 的短標（≤6 字，只有缺 X 寫）——首頁卡片照抄：落「缺 X」組印短標、落「不要」組印理由那一句（只在落那一組時給，L12）。
+  page schema 以 `story_slots` 宣告、每格放一次、必須有 `pending` 退路）、候選理由一句（≤80 字）與缺 X 的短標（≤6 字，只有缺 X 寫）——個股頁照抄：落「缺 X」組印短標、落「不要」組印理由那一句（只在落那一組時給，L12）；首頁名單（9C.3g 起）只印缺 X 的短標（候選列的 `light`），理由那一句不上首頁。
   寫入端擋：每格 ≤160 字、完整日期與「M 月 D 日」、相對年、內部 id、系統詞、英文長串、長引文、禁字表、會填出日期的 placeholder
   （含 `when` 的 `{next_checkpoint_date}`——它填名冊上最近的未來催化劑日，日子一過就變「（尚無）」，2026-10-29 收緊）、沒寫截至的股價走勢（每一格；同一句要有月份粒度的截至，起點與回到的月份不算——`contracts.undated_price_move_claims`，2026-11-19）。read model 以 `story_at(brief_id, as_of=)` 取（INV-6：as-of 視角只看那時已寫的），builder 只在故事對的
   是**現行那一版**時出 `story:<格>` Datum（依據格的引用照抄、`dependencies.basis_line` 指回依據）；compose 與敘事格同一個面板
@@ -1194,6 +1215,9 @@ E8 每頁都一樣的話〔單頁：解釋四格是什麼的句子；跨頁：�
 （HTML 用 `createElement`、SVG 用 `createElementNS`，白名單外的丟掉並在主控台記一筆；不用 `innerHTML`）。安全標頭（CSP）不放寬。
 物化讀現行頁 → 個股物化檔多一格 `story_page`（`page_id`、`brief_id`、`current_brief_id`、`stale`、`html`、`waits[]` 帶 registry 狀態、`gaps[]`、
 `rides`、`since`…）；沒有故事頁＝`null`。
+
+⚠ 2026-12-09（Phase 9C 修訂 A11 Step 9C.3g）：**書架的畫面拿掉**、併進首頁名單——「寫於／現行版／寫之後沒有新東西」不再印給人看，
+「寫之後」那幾行只剩名單列上一個「有新事」的燈（§6.9「照顧得來的才上頁」）。物化端與 API 的 `story_shelf` 照留到 9C.6。
 
 **故事頁書架**（2026-12-04 使用者「有做深的需要再app上列到前面？ 然後是不是也要標有沒有過時？」→「APP 照做」；物化端 `webapp/story_shelf.py`、
 API 照抄與排序 `webapp.api._story_shelf`、前端 `renderStoryShelf`）：首頁大盤那一行下面一格，只列有故事頁的檔，照寫於、現行版新到舊——

@@ -57,6 +57,59 @@ def gate_blocked_at(gate: Mapping[str, Any] | None) -> str | None:
     if not isinstance(gate, Mapping) or gate.get("ok") is not False:
         return None
     return "、".join(str(i.get("label")) for i in gate.get("items") or () if i.get("ok") is False) or None
+
+
+#: 「做完」差哪幾樣（Phase 9C 修訂 A11「照顧得來的才上頁」，2026-12-09 使用者「都ok 做完吧」）：鍵 → 名單上 ⚪ 那一列的短字。
+#: 做完＝照現行規則寫的敘事＋寫給這一版的短故事＋三條線卡；差任何一樣就沒有個股頁、名單上一律 ⚪「沒做深」。
+#: `*_unread`＝這一輪讀不到、分不出有沒有（L12：與「沒有」不同形）——不產新頁，但也不拿它刪舊頁。
+PAGE_GAPS: Mapping[str, str] = {
+    "narrative": "敘事", "rule": "照新規則重寫", "story": "短故事", "card": "三條線卡",
+    "story_unread": "短故事讀不到", "card_unread": "三條線卡讀不到",
+}
+UNREAD_GAPS: frozenset[str] = frozenset({"story_unread", "card_unread"})
+
+
+def page_gaps(rule_gaps: Sequence[str] | None, *, has_story: bool | None, has_card: bool | None) -> list[str]:
+    """一檔「做完」還差哪幾樣（`PAGE_GAPS` 的鍵；空＝做完）。**候選板的列與個股頁的產生端都只讀這一個**（L16）。
+    `rule_gaps`：`brief_rule_gaps` 的結果，None＝沒有敘事（那就只差敘事，其餘不必列）；`has_story`／`has_card` 的 None＝讀不到。"""
+    if rule_gaps is None:
+        return ["narrative"]
+    out = ["rule"] if rule_gaps else []
+    if not has_story:
+        out.append("story_unread" if has_story is None else "story")
+    if not has_card:
+        out.append("card_unread" if has_card is None else "card")
+    return out
+
+
+#: 首頁名單的燈（修訂 A11）：鍵、燈、組名——**順序＝名單上的組序**（閱讀順序，不是名次；組內照代號）。
+#: 有顏色的燈只給做完的檔；沒做完的一律 ⚪（已持有是 Sheet 上的事實，照亮 🔵，沒做完就點不進去）。
+LIST_LIGHTS: tuple[tuple[str, str, str], ...] = (
+    ("held", "🔵", "已持有"), ("open", "🟢", "可開"), ("missing", "🟡", "缺 X"),
+    ("blocked", "🔴", "不可開・不要"), ("not_done", "⚪", "沒做深"),
+)
+
+
+def list_light(row: Mapping[str, Any] | None, gaps: Sequence[str]) -> dict[str, str]:
+    """一列在名單上的燈與那幾個字（`LIST_LIGHTS` 的鍵＋人讀的標）。「不可開・敘事說可開／說不要」對人只印「不可開：卡在 X」
+    （內部兩組照留：敘事說可開的照算該重寫）；`row` None＝沒有敘事也沒有持有（候選板的 `no_narrative`）。"""
+    r = row or {}
+    where = str(r.get("side") or r.get("group") or "")
+    if r.get("group") == "held":
+        return {"key": "held", "label": "已持有"}
+    if gaps:
+        return {"key": "not_done", "label": "沒做深"}
+    if where == "open":
+        return {"key": "open", "label": "可開・" + str(r["track_label"]) if r.get("track_label") else "可開"}
+    if where == "missing":
+        return {"key": "missing", "label": "缺：" + str(r["missing_label"]) if r.get("missing_label") else "缺 X"}
+    if where == "pass":
+        return {"key": "blocked", "label": "不要"}
+    if where in ("precondition_failed", "gate_blocked") and r.get("gate_blocked_at"):
+        return {"key": "blocked", "label": f"不可開：卡在 {r['gate_blocked_at']}"}
+    return {"key": "blocked", "label": "不可開：" + SIDE_LABELS.get(where, where or "沒分到組")}
+
+
 #: 首頁（單檔判讀清單）的分組（2026-10-07 使用者指示）：候選板同一組字＋兩個出口——沒寫敘事、這次沒讀到（L12：兩件事）。
 #: **順序是閱讀順序，不是名次**：研究時間花最多的在上（已持有、可開、缺 X——Phase 7 A4「深度」壓在這裡），
 #: 敘事要重寫的其次，判斷過「不要」的在最後；組內一律 ticker 字母序（AGENTS：不得輸出跨檔全序）。
@@ -820,6 +873,8 @@ def assemble_board(rows: Sequence[Mapping[str, Any] | None], *, universe: Sequen
     counts["pass_no_basis"] = sum(1 for row in groups["pass"] if row.get("pass_basis") == [])
     # 照現行規則寫的敘事（修訂 A11）：首頁名單的燈與個股頁「做完」都先過這一格——其餘退回「沒做深」
     counts["rule_current"] = sum(1 for row in rows if row is not None and row.get("rule_gaps") == [])
+    # 做完的檔數（修訂 A11）：有個股頁的就是這幾檔——沒有敘事、只在 Sheet 的不算（`no_narrative` 另列，一律沒做深）
+    counts["done"] = sum(1 for row in rows if row is not None and row.get("page_gaps") == [])
     return {"groups": groups, "side_groups": sides, "counts": counts, "oldest_stall_days": oldest,
             "universe": sorted(universe),
             "holdings": {"status": held.get("status"), "reason": held.get("reason"),
@@ -830,7 +885,7 @@ def assemble_board(rows: Sequence[Mapping[str, Any] | None], *, universe: Sequen
             "narrative_rewrite": [dict(b) for b in narrative_rewrite]}
 
 
-__all__ = ["ADDON_GROUPS", "ANSWER_WORDS", "START_GATE_ITEMS", "gate_blocked_at", "CANDIDATES_THIS_IS_NOT", "CARD_NOT_LOADED_LINE", "CHECKPOINT_PASSED_PREFIX", "GROUPS", "GROUP_LABELS", "IN_NUMBERS_LINES",
+__all__ = ["ADDON_GROUPS", "ANSWER_WORDS", "START_GATE_ITEMS", "gate_blocked_at", "LIST_LIGHTS", "PAGE_GAPS", "UNREAD_GAPS", "list_light", "page_gaps", "CANDIDATES_THIS_IS_NOT", "CARD_NOT_LOADED_LINE", "CHECKPOINT_PASSED_PREFIX", "GROUPS", "GROUP_LABELS", "IN_NUMBERS_LINES",
            "LIGHT_ORDER", "LIGHT_WORDS", "LIST_GROUPS", "LIST_GROUP_LABELS", "NEW_EDGES_PREFIX", "NOT_EDGE_PENDING_PREFIX",
            "ON_THRESHOLD_WORDS", "RETIRED_READ_SINCE", "RETIRED_STATE_LABELS",
            "REWRITE_STATE_WORDS", "REWRITE_WHY", "RIDES_SUPERSEDED_PREFIX", "SIDE_GROUPS", "SIDE_LABELS", "UNANSWERED",

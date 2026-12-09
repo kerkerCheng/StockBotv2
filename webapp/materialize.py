@@ -32,8 +32,8 @@ from alpha.node_labels import NODE_LABELS_ZH_PATH, node_labels_zh  # noqa: F401
 from .diagrams import diagrams_for_nodes, load_diagrams
 from .structure_readings import build_structure_readings_artifact
 from .contracts import (
-    ARTIFACT_SCHEMA_VERSION, STATE_SCHEMA_VERSIONS, ArtifactUnavailable, canonical_digest, freshness_identity,
-    state_freshness_identity,
+    ARTIFACT_SCHEMA_VERSION, STATE_SCHEMA_VERSIONS, ArtifactUnavailable, board_rows, canonical_digest,
+    freshness_identity, state_freshness_identity,
 )
 from .store import ArtifactStore, StateArtifactStore
 
@@ -1460,17 +1460,23 @@ def materialize_many(tickers: Sequence[str], *, as_of: date | None = None,
                      candidates: Mapping[str, Any] | None = None,
                      state_store: StateArtifactStore | None = None,
                      price_sources: dict[str, str] | None = None,
-                     card_states: dict[str, dict[str, Any]] | None = None) -> list[tuple[str, Path | None, str | None]]:
+                     card_states: dict[str, dict[str, Any]] | None = None,
+                     not_done: dict[str, list[str]] | None = None) -> list[tuple[str, Path | None, str | None]]:
     """一次 materialize 多檔。**一檔失敗不影響其他檔**——失敗以理由現形，不靜默跳過（INV-3）。
     `state_store`：沒給 `candidates` 時，候選輸入讀哪一份結構表（「是不是新賭注」；Phase 7 Step 7.0e）。
     `price_sources`：給了就逐檔記下價格從哪來（`price_sources_line` 印成一行）。
-    `card_states`：給了就逐檔記下三條線卡的狀態（`three_lines_line` 印成一行）。"""
+    `card_states`：給了就逐檔記下三條線卡的狀態（`three_lines_line` 印成一行）。
+    `not_done`：給了＝**只產做完的頁**（Phase 9C 修訂 A11「照顧得來的才上頁」）——判法 `alpha.providers.candidates.page_gaps_for`
+    （與候選板同一個）；沒做完的逐檔記下差什麼、不產頁、舊頁刪掉（derived cache，L10）；差的是「讀不到」的不刪舊頁。
+    分不出來（as-of 視角、候選輸入讀不到）就照舊全產，`not_done` 裡記一筆 `"*"` 說為什麼。"""
     target = store or ArtifactStore()
     results: list[tuple[str, Path | None, str | None]] = []
-    # 讀圖面板的輸入只載一次（節點數會長，查詢次數不該跟著檔數長）；候選狀態的輸入同理（Sheet、watch、讀圖對圖）。
-    readings = readings_context(as_of=as_of) if tickers else None
     if candidates is None and tickers:
         candidates = candidate_context(tickers, as_of=as_of, state_store=state_store)
+    if not_done is not None and tickers:
+        tickers = _only_done(tickers, candidates, target, not_done)
+    # 讀圖面板的輸入只載一次（節點數會長，查詢次數不該跟著檔數長）；候選狀態的輸入同理（Sheet、watch、讀圖對圖）。
+    readings = readings_context(as_of=as_of) if tickers else None
     notes_state = _layer_notes_state(state_store) if tickers else None
     loaded = _diagrams_loaded() if tickers else None
     names = _seat_node_names(readings) if tickers else None
@@ -1516,6 +1522,55 @@ def materialize_many(tickers: Sequence[str], *, as_of: date | None = None,
             close_ec()
         _close_three_lines(lines_ctx)
     return results
+
+
+def _only_done(tickers: Sequence[str], candidates: Mapping[str, Any] | None, store: ArtifactStore,
+               not_done: dict[str, list[str]]) -> list[str]:
+    """`materialize_many(not_done=...)` 的那一步：留下做完的、記下沒做完的差什麼、刪掉沒做完的舊頁。"""
+    from alpha.candidates import UNREAD_GAPS
+    from alpha.providers.candidates import page_gaps_for
+
+    try:
+        gaps = page_gaps_for(candidates or {}, list(tickers))
+    except Exception as exc:  # noqa: BLE001 — 分不出來就照舊全產（不拿殘缺的判斷刪頁，INV-3）
+        not_done["*"] = [f"做完與否這一輪判不出來（{type(exc).__name__}: {str(exc)[:120]}），照舊全產"]
+        return list(tickers)
+    if gaps is None:
+        reason = ((candidates or {}).get("absence") or {}).get("reason") or "候選輸入讀不到"
+        not_done["*"] = [f"做完與否這一輪判不出來（{reason}），照舊全產"]
+        return list(tickers)
+    keep: list[str] = []
+    for ticker in tickers:
+        missing = gaps.get(str(ticker)) or []
+        if not missing:
+            keep.append(ticker)
+            continue
+        not_done[str(ticker)] = list(missing)
+        if not (set(missing) & UNREAD_GAPS):
+            try:
+                store.path_for(ticker).unlink(missing_ok=True)
+            except (OSError, ValueError):
+                pass                      # 刪不掉的舊頁由候選板那一輪的清理（`prune_not_done`）再試一次；名單照板子不給連結
+    return keep
+
+
+def prune_not_done(store: ArtifactStore, payload: Mapping[str, Any]) -> list[str]:
+    """候選板那一輪的撤頁（修訂 A11）：已有個股頁、而板上那一列沒做完的，刪掉頁檔（derived cache，L10）。
+    只刪板上說得出「差什麼」的；差的是讀不到（`UNREAD_GAPS`）、或板上沒有這一檔、或舊板沒有這一格的，一律不動。"""
+    from alpha.candidates import UNREAD_GAPS
+
+    gaps = {str(r.get("ticker")).upper(): r.get("page_gaps") for r in board_rows(payload)}
+    removed: list[str] = []
+    for ticker in store.tickers():
+        missing = gaps.get(str(ticker).upper())
+        if not isinstance(missing, list) or not missing or set(missing) & UNREAD_GAPS:
+            continue
+        try:
+            store.path_for(ticker).unlink(missing_ok=True)
+        except (OSError, ValueError):
+            continue
+        removed.append(ticker)
+    return removed
 
 
 def _shared_providers() -> tuple[Any, Any]:
@@ -2490,7 +2545,7 @@ def build_candidates_artifact(board: Mapping[str, Any], *, generated_at: datetim
 
     字彙取自零 I/O 的 `alpha.candidates`（不經 `alpha.providers`：那會把 Neo4j／Engine C／yfinance 載進來，
     請求路徑測試的「不得載入模型／IO」哨兵在 fixture 階段就被預載瞎掉——2026-09-29 3.6 審查）。"""
-    from alpha.candidates import CANDIDATES_THIS_IS_NOT, GROUP_LABELS, SIDE_LABELS
+    from alpha.candidates import CANDIDATES_THIS_IS_NOT, GROUP_LABELS, LIST_LIGHTS, PAGE_GAPS, SIDE_LABELS
 
     stamp = (generated_at or datetime.now(timezone.utc)).astimezone(timezone.utc)
     payload: dict[str, Any] = {
@@ -2528,6 +2583,11 @@ def build_candidates_artifact(board: Mapping[str, Any], *, generated_at: datetim
                                         or {"status": "unavailable", "reason": "板上沒有這一格"}),
         # 不上板的那幾檔（沒有敘事、也沒有持有）：計數在 counts.no_narrative，這裡列出是誰（2026-09-30）。
         "no_narrative": list(board.get("no_narrative") or ()),
+        # 首頁名單（修訂 A11）：每一列的名字（研究寫的短名 → 名冊的 display_name → None＝畫面印代號）、燈的組序與字、
+        # 「差什麼」的短字——字彙住 `alpha.candidates`，跟著資料走到畫面（L16），前端不另抄一份。
+        "names": dict(board.get("names") or {}),
+        "list_lights": [{"key": k, "light": light, "label": label} for k, light, label in LIST_LIGHTS],
+        "page_gap_labels": dict(PAGE_GAPS),
         # 在門檻上（ROADMAP「邊緣門檻的遲滯與在門檻上計數器」，2026-11-01）：整個宇宙逐檔；板上沒有這一格（舊板）＝None，
         # 不是 []（INV-3）。**不進 freshness_identity**——市值每天在動，落不落在帶內不是認知變了。
         "on_threshold": (list(board["on_threshold"]) if board.get("on_threshold") is not None else None),
@@ -2596,6 +2656,7 @@ def materialize_candidates(*, tickers: Sequence[str] | None = None, store: State
     # 自己載的那一次也讀同一個 state 目錄的結構表（「是不是新賭注」；Phase 7 Step 7.0e）
     board = load_board(universe, context=shared, structure=None if shared is not None else bet_structure(store))
     _attach_ride_node_names(board)
+    _attach_list_names(board)
     # Phase 7 Step 7.0g-1：資料檢查（營收量級）——母體＝本輪全部個股頁，不跟閉環母體走；要換匯，所以只在這裡算
     # （closure-gate 每輪都跑，只讀結果）。失敗只記理由、候選板照寫——它不是候選狀態的前提。
     try:
@@ -2720,6 +2781,27 @@ def _attach_ride_node_names(board: Mapping[str, Any]) -> None:
     for ride in rides:
         if names.get(str(ride.get("node"))):
             ride["node_name"] = names[str(ride.get("node"))]
+
+
+def _attach_list_names(board: dict[str, Any]) -> None:
+    """首頁名單每一列的名字（修訂 A11）：研究寫的短名（介紹 ledger）→ 名冊的 `display_name` → None（畫面印代號）。
+    **純選取、fail-soft**：讀不到就是 None——名字只是顯示，不是認知狀態。不從 company_id 猜名字（`CompanyIdentity.display_name`）。"""
+    tags = _taglines_loaded()
+    try:
+        from identity import get_registry
+
+        registry = get_registry()
+    except Exception:  # noqa: BLE001 — 名冊讀不到只讓名字退回代號
+        registry = None
+    names: dict[str, str | None] = {}
+    for row in board_rows(board):
+        cid = str(row.get("company_id") or "")
+        name = ((tags.get(cid) or {}).get("short_name")) if cid else None
+        if not name and registry is not None and cid:
+            company = registry.company(cid)
+            name = getattr(company, "display_name", None) if company is not None else None
+        names[str(row.get("ticker"))] = name or None
+    board["names"] = names
 
 
 # ⚠ 2026-12-06（Phase 9A Step 9A.3）：`materialize_account_scorecard` 隨舊股價帳號計分表退役（不再每日抓 200 檔價），

@@ -57,9 +57,14 @@ def test_disproof_and_confirm_print_only_what_needs_you_and_count_the_rest() -> 
 
 
 def test_rewrite_reasons_are_words_on_the_card_and_the_page_with_the_sentence_in_the_title() -> None:
-    """「該重寫為啥沒寫…可以五字一目瞭然嗎」：卡片的 chip 與個股頁那一行印 `rewrite_words`；原句放 title、不丟。"""
-    card = _body("cardStateLine")
-    assert "c.rewrite_words" in card and "該重寫：" in card
+    """「該重寫為啥沒寫…可以五字一目瞭然嗎」：個股頁那一行印 `rewrite_words`；原句放 title、不丟。
+    2026-12-09（Phase 9C 修訂 A11）：首頁卡片（`cardStateLine`）換成名單，名單上做完的檔出事只一個兩三個字的燈「該重寫」
+    （`webapp.api._row_lamps`，讀那一頁物化時寫好的 `card.rewrite` 筆數）；理由字在點進去的個股頁。"""
+    from webapp.api import _row_lamps
+
+    assert _row_lamps({"card": {"rewrite": 2}}, done=True) == ["該重寫"]
+    assert _row_lamps({"card": {"rewrite": 0}}, done=True) == []
+    assert _row_lamps({"card": {"rewrite": 2}}, done=False) == []
     line = _body("candidateLine")
     assert "row.rewrite_words" in line and "why.title = (row.rewrite || []).join" in line
 

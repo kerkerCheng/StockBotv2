@@ -163,8 +163,10 @@ def test_no_narrative_tickers_live_only_on_the_home_page() -> None:
 
     source = (Path(__file__).resolve().parents[1] / "webapp" / "static" / "app.js").read_text(encoding="utf-8")
     assert "function renderCandidates" not in source
-    assert "collapsedGroup(group, rows)" in source and "if (!group.expanded)" in source
-    assert {"no_narrative", "not_edge_no_narrative"} <= set(LIST_GROUPS)   # 首頁真的有那兩組（不是連到空的地方）
+    # 2026-12-09（Phase 9C 修訂 A11）：首頁換成名單一檔一燈——沒有敘事的檔落「沒做深」那一組（收著、點開才畫）；
+    # 名單的組由候選板的 `list_lights` 給（`alpha.candidates.LIST_LIGHTS`），舊的 LIST_GROUPS 只剩個股頁 overview 用
+    assert "function listGroup(" in source and "if (!g.expanded)" in source
+    assert {"no_narrative", "not_edge_no_narrative"} <= set(LIST_GROUPS)
 
 
 def test_board_rides_get_node_names_from_the_graph_and_fall_back_to_ids(monkeypatch) -> None:
