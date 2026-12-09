@@ -945,7 +945,8 @@ AnalystView.brief（optional）→ APP 首屏 briefCard；六張卡收進「為�
   反證已寫、沒有待處置的反證 watch、已定價對得上三條線卡；**會死嗎自修訂 A11 起不是門**——A 軌與週期時間差的紅燈照收，只有 B 軌紅燈要依據指到安全墊或現金格，見 ④d）、
   **退役記號一律拒收**（⑮，2026-12-09 修訂 A9：任何一格與候選理由帶 `{own_history_pctile}`／`{own_history_basis}`／`{cohort_median}`／「自家三年」／
   「非邊緣」——`alpha/narrative/contracts.py::RETIRED_RULE_MARKS`，與 ⑤ 被動格「敘事還在用舊尺」共用 `brief_retired_marks`；只擋寫入，舊紀錄照讀、
-  不回寫、不專程清，換版時照新題目寫）、
+  不回寫、不專程清，換版時照新題目寫；**短故事寫入端同一張表**——`alpha.narrative.story.story_problems` 每一格、候選理由、賭注句與
+  頁首都擋（修訂 A11 Step 9C.3f：舊故事照抄重綁時 10 檔裡 6 份帶舊尺記號，敘事擋了、故事沒擋））、
   `depth_check` 的加碼條件指得到 `confirm[]`、節錄檔與讀圖 id 指得回（⑬）、該重寫的 watch 逐條處置、
   **重押讀圖時格層 `evidence_refs` 不得指向同一節點同一單位已被取代的讀圖**（Phase 7 Step 7.0c；只拒收並列出該換成哪個 id，不自動改寫）。
   放在 parse 路徑，舊紀錄日後會解析失敗、從候選板安靜消失。

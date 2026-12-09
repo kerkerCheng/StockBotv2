@@ -22,8 +22,9 @@ import re
 from datetime import date
 from typing import Mapping
 
-from .contracts import (FORBIDDEN_TERMS, PARAM_PLACEHOLDER, PLACEHOLDERS_V2, SIMPLE_PLACEHOLDER, SLOT_LABELS_V2,
-                        lamp_colour_claims, latest_period_claims, undated_position_claims, undated_price_move_claims)
+from .contracts import (FORBIDDEN_TERMS, PARAM_PLACEHOLDER, PLACEHOLDERS_V2, RETIRED_RULE_MARKS, SIMPLE_PLACEHOLDER,
+                        SLOT_LABELS_V2, lamp_colour_claims, latest_period_claims, retired_marks_in,
+                        undated_position_claims, undated_price_move_claims)
 
 #: 只有故事、敘事裡沒有對應格的兩格（個股頁 B3、B5；F13：十三塊有 4 塊在敘事裡沒有格，首屏永遠印「還沒寫」）。
 #: 它們沒有依據那一格可以指回，所以這兩格的故事**自己帶引用**（`evidence_refs`）。
@@ -104,6 +105,10 @@ def story_problems(key: str, text: object, *, limit: int = STORY_MAX) -> list[st
     for word in STORY_SYSTEM_WORDS:
         if word.lower() in lowered:
             out.append(f"{where} 含系統用語「{word}」——讀的人不必知道系統怎麼運作")
+    # 退役的舊尺（2026-12-09 Phase 9C 修訂 A11 Step 9C.3f）：敘事寫入端已拒收，故事是同一版敘事的短版——同一張表（L16），
+    # 舊故事照抄重綁時一起擋下（12-09 實查：10 檔做深的短故事 6 份帶 {own_history_pctile}／{cohort_median}）
+    for mark in retired_marks_in(text):
+        out.append(f"{where} 帶到退役的舊尺記號 {mark}——{RETIRED_RULE_MARKS[mark]}")
     # 寫死的燈色（2026-10-31，failure log #120）：燈每天重算、首屏另有一行——故事寫「現金跑道紅燈」，燈一變就錯
     for sentence in lamp_colour_claims(text):
         out.append(f"{where} 寫死了燈色——燈每天重算、首屏另有一行；講燈背後的事實：{sentence[:24]}")

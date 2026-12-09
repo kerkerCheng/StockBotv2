@@ -60,7 +60,7 @@ def _spec(brief, **over) -> dict:
     slots = {"demand": "基板廠預付設備款，鎖住它的產能。",
              "position": "它做含浸機；最新一季營收年增 {in_numbers_latest}。",
              "bottleneck": "圖上這一層只有它一家，買方在申報裡具名向它買。",
-             "priced_in": "已定價：自家三年 {own_history_basis} 第 {own_history_pctile} 百分位。",
+             "priced_in": "已定價：照三條線卡，2027 年的共識現價大致付了。",
              "our_bet": "賭的是量：擴產還沒停，預收貨款照排程交機。",
              "what_must_be_true": "要從 {market_cap} 翻倍：預收貨款照排程交機、毛利率守在三成上下。",
              "when": "每月上旬的月營收看交機節奏；2027 年 3 月底前的年度財報看年底預收。",

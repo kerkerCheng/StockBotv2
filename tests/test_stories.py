@@ -61,7 +61,7 @@ def _spec(brief, **over) -> dict:
     slots = {"demand": "NVIDIA 用 20 億美元入股、承諾數十億美元採購，鎖住它的產能。",
              "position": "它做 CPO 外部光源用的連續波雷射；資料中心與通訊約占營收四分之三，最新一季營收年增 {in_numbers_latest}。",
              "bottleneck": COHR_BOTTLENECK_STORY,
-             "priced_in": "已定價：自家三年 {own_history_basis} 第 {own_history_pctile} 百分位；{analyst_count} 位分析師在追。",
+             "priced_in": "已定價：照三條線卡，2027 年的共識現價大致付了；{analyst_count} 位分析師在追。",
              "our_bet": "不賭它：這一層賭的是量，量分給多家；它是大廠，倍率不會出在它身上。",
              "what_must_be_true": "不要的理由只有一條：它不是邊緣公司。錯的訊號是雷射降價、訂單遞延。",
              "when": "下一個檢核點是 12 月初的六吋磷化銦產能倍增。",
@@ -69,7 +69,7 @@ def _spec(brief, **over) -> dict:
              "events": "最近沒有會改變判斷的事。"}
     spec = {"brief_id": brief.brief_id, "slots": slots,
             "evidence": {"revenue": ["graph://x"], "events": ["graph://x"]},
-            "candidate": {"story": "非邊緣：市值和分析師人數都超過門檻，倍率不會出在它身上。"}}
+            "candidate": {"story": "不要：它是這一層的大廠，量分給多家，倍率不會出在它身上。"}}
     spec.update(over)
     return spec
 
@@ -102,6 +102,19 @@ def test_the_cohr_basis_is_rejected_as_a_story_and_the_rewrite_is_accepted() -> 
 def test_each_basis_habit_is_caught(text, kind) -> None:
     problems = story_problems("demand", text)
     assert any(kind in p for p in problems), problems
+
+
+@pytest.mark.parametrize("key, text, mark", [
+    ("priced_in", "已定價：自家三年 {own_history_basis} 第 {own_history_pctile} 百分位。", "{own_history_pctile}"),
+    ("priced_in", "同組中位 {cohort_median} 只當脈絡。", "{cohort_median}"),
+    ("magnitude", "這個倍數和自家三年的位置並排看，不相乘。", "自家三年"),
+    ("candidate", "不要：非邊緣、量分給十幾家。", "非邊緣"),
+])
+def test_retired_marks_are_refused_in_a_story_too(key, text, mark) -> None:
+    """修訂 A11 Step 9C.3f（2026-12-09）：敘事寫入端拒收的退役記號，故事（同一版敘事的短版）照抄重綁時也擋——同一張表。"""
+    problems = story_problems(key, text, limit=CANDIDATE_STORY_MAX if key == "candidate" else STORY_MAX)
+    assert any("退役的舊尺記號 " + mark in p for p in problems), problems
+    assert story_problems("priced_in", "已定價嗎量不到：還沒有三條線卡。") == []
 
 
 def test_what_a_story_may_keep() -> None:
@@ -142,7 +155,7 @@ def test_a_period_written_next_to_the_latest_placeholder_is_refused_in_the_story
     assert not any("把期別寫死" in p for p in story_problems("position", "最新一個月營收年增 {in_numbers_latest}。"))
     assert any("位置詞「高檔」" in p for p in story_problems("candidate", "就算補齊，價格已在高檔。",
                                                           limit=CANDIDATE_STORY_MAX))
-    assert story_problems("priced_in", "已定價：自家三年 {own_history_basis} 第 {own_history_pctile} 百分位。") == []
+    assert story_problems("priced_in", "已定價：照三條線卡，2027 年的共識現價大致付了。") == []
     assert story_problems("candidate", "不要：它坐的這一層在循環底部。", limit=CANDIDATE_STORY_MAX) == []
     assert story_problems("bottleneck", "卡在中段製程，價格不是重點。") == []
 
@@ -215,7 +228,7 @@ def test_the_missing_label_belongs_to_missing_only(tmp_path) -> None:
     assert _write(tmp_path, missing, spec)["candidate"]["missing_label"] == "基板占比"
     passed = _brief()
     with pytest.raises(ContractViolation, match="不寫 missing_label"):
-        _write(tmp_path, passed, _spec(passed, candidate={"story": "非邊緣。", "missing_label": "占比"}))
+        _write(tmp_path, passed, _spec(passed, candidate={"story": "不要：量分給多家。", "missing_label": "占比"}))
 
 
 def test_a_new_brief_version_makes_the_old_story_stale_by_itself(tmp_path) -> None:
@@ -255,7 +268,9 @@ def test_the_read_model_carries_the_story_of_the_current_brief_only() -> None:
     brief = _brief()
     spec = _spec(brief)
     # 2026-10-29 以前寫的故事可能帶檢核日 placeholder：寫入端已不收，讀取端照填（as-of 回看也要讀得出當時那一句）
-    legacy = {**spec["slots"], "when": "下一個檢核點是 {next_checkpoint_date} 的六吋磷化銦產能倍增。"}
+    # 2026-12-09（修訂 A11）：舊尺的記號寫入端也不收了，舊紀錄照讀照填
+    legacy = {**spec["slots"], "when": "下一個檢核點是 {next_checkpoint_date} 的六吋磷化銦產能倍增。",
+              "priced_in": "已定價：自家三年 {own_history_basis} 第 {own_history_pctile} 百分位；{analyst_count} 位分析師在追。"}
     record = {"story_id": "st_" + "1" * 16, "brief_id": brief.brief_id, "created_at": "2026-10-29T08:00:00+00:00",
               "slots": legacy, "evidence": {"revenue": ["library/raw/x.txt"], "events": ["graph://source/y"]}}
     values = {"own_history_basis": "P/S", "own_history_pctile": "94", "analyst_count": "16",
