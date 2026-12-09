@@ -158,8 +158,8 @@ entity 型等待只比「發文的是不是這家公司」——醒來先擋著�
 & '.venv\Scripts\python.exe' -m alpha story-page gaps                        # 哪幾檔、哪一種、怎麼清（與 ⑤ 同一份判定）
 & '.venv\Scripts\python.exe' -m alpha story-page rebind <T> --note "差在哪、為什麼還站得住"   # 頁上講的沒變：對版
 & '.venv\Scripts\python.exe' -m alpha story-page check <資料夾>               # 變了：小修後乾跑
-& '.venv\Scripts\python.exe' -m alpha story-page add <資料夾>                 # 過了才收進帳
-& '.venv\Scripts\python.exe' -m webapp materialize <T>                        # APP 個股頁才看得到
+& '.venv\Scripts\python.exe' -m alpha story-page add <資料夾>                 # 過了才收進帳（寫完背景自動重算那一頁＋候選板，約 2–3 分鐘）
+& '.venv\Scripts\python.exe' -m webapp status                                 # 最後一行：那一輪背景重算成功沒（修訂 A11，不必手動物化）
 ```
 
 **段「淺寫頁首」（⑤「頁首還沒寫」）**：可開與已持有、還沒有故事頁的每一檔，故事帶一段頁首——標題一句＋三到四段（它是誰、已經知道的、夢在哪、什麼會讓夢醒），住故事紀錄的 `hero`，**不換敘事版本**。寫法照 [`skills/stock-story/SKILL.md`](../stock-story/SKILL.md)「淺寫頁首」段：只用帳上已有的敘事與引用，**不對外蒐證**（要蒐證就是做深）；每句句尾帶來源標記。
@@ -169,8 +169,7 @@ entity 型等待只比「發文的是不是這家公司」——醒來先擋著�
 & '.venv\Scripts\python.exe' -m alpha stories <T>                                # 現行故事與頁首
 & '.venv\Scripts\python.exe' -m alpha brief <T> --show                           # 依據原文（價格欄預設遮住）
 & '.venv\Scripts\python.exe' -m alpha stories --hero-only --check spec.json      # spec：[{ticker, hero: {title, paragraphs}}]
-& '.venv\Scripts\python.exe' -m alpha stories --hero-only --add spec.json        # 只加或換淺寫頁首
-& '.venv\Scripts\python.exe' -m webapp materialize <T>                           # 個股頁才看得到
+& '.venv\Scripts\python.exe' -m alpha stories --hero-only --add spec.json        # 只加或換淺寫頁首（寫完背景自動重算，修訂 A11）
 ```
 
 **段「做深挑選」（⑤「做深本週還沒開」；排程喚醒輪跳過）**：每週（排程時區週一起）開 2 檔做深；使用者點名的一起算、多點不限。不到 2 檔就由研究 session 代點——**醒來待檢的語意等待判完、`python -m webapp materialize --candidates` 之後**挑：
@@ -211,8 +210,7 @@ entity 型等待只比「發文的是不是這家公司」——醒來先擋著�
 ```powershell
 & '.venv\Scripts\python.exe' -m alpha three-lines list                           # 哪幾張舊了（沒有價格）
 & '.venv\Scripts\python.exe' -m alpha three-lines check spec.json                # 0＝可寫；1＝有差異沒寫說明；2＝拒收
-& '.venv\Scripts\python.exe' -m alpha three-lines add spec.json --reason "改了哪個假設、為什麼"
-& '.venv\Scripts\python.exe' -m webapp materialize <T>                           # 個股頁那幾塊跟著換
+& '.venv\Scripts\python.exe' -m alpha three-lines add spec.json --reason "改了哪個假設、為什麼"   # 寫完背景自動重算（修訂 A11）
 ```
 
 **⑤「敘事還在用舊尺」是被動格，不在「每格歸零」裡（2026-12-09 Phase 9C 修訂 A9）**：它數的是現行敘事還帶退役記號
@@ -357,7 +355,8 @@ entity 型等待只比「發文的是不是這家公司」——醒來先擋著�
      **不得為了讓閉環收斂把讀圖缺席標成 settled**——「刻意不主張」只能來自 Abstention 紀錄（它是研究結論，要寫得出理由）。
      `readings=upstream_unavailable` 有兩種，看理由句（產生端寫明）：「圖上沒有它供貨或開發的層或插槽」＝先補圖的供貨／開發邊（入圖走 pq2 `ra_admission`），或判定它在需求側（寫進敘事）；「這次沒讀到圖或讀圖 ledger」＝先修取數。兩者都不是去寫讀圖。
      `readings=review_required`（讀圖 stale，readiness 只帶 flag）→ 走圖第 4 型重讀，不在段 5 處理。
-   每消一格 `python -m webapp materialize <TICKER>` 一次，讓下一格的判斷讀到新狀態。
+   每消一格，下一格的判斷要讀到新狀態：寫入命令寫完會在背景自動重算那一檔＋候選板（約 2–3 分鐘，修訂 A11；
+   `python -m webapp status` 最後一行看成功沒）；下一格馬上要讀，就手動 `python -m webapp materialize <TICKER> --candidates`。
    **層深讀的入口**（S4 層說明＋層讀圖；研究火力的主產品——一份層說明同時改坐在那一層的每一檔）：節點命中任一條就可以開——
    走圖第 1／2 型、F48「下一層 0 條」、**有任何一份敘事的「缺 X」指向這一層**（只看有沒有、不數幾份——數了就變回分數）、
    讀圖過期（第 4 型）、層主張的 watch 醒、使用者點名。**它們之間不排序**：先後只看觸發或 lead 的時間與使用者點名（G2）。

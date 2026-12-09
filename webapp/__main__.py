@@ -382,6 +382,15 @@ def cmd_serve(args: argparse.Namespace) -> int:
     return 0
 
 
+def _auto_refresh_status() -> dict | str:
+    try:
+        from .refresh import status
+
+        return status()
+    except Exception as exc:  # noqa: BLE001
+        return f"讀不到（{type(exc).__name__}）"
+
+
 def cmd_status(args: argparse.Namespace) -> int:
     """列出每一份 artifact 的新鮮度與 readiness。壞掉的一併現形（INV-3）；缺席的 state kind 也現形。"""
     store, state_store = _stores(args)
@@ -410,6 +419,7 @@ def cmd_status(args: argparse.Namespace) -> int:
                  "freshness_identity": None if payload is None else payload["freshness_identity"]}
                 for kind, payload, freshness, reason in state_rows],
             "state_missing": missing,
+            "auto_refresh": _auto_refresh_status(),
         }, ensure_ascii=False, indent=2))
         return 0
     # ⚠ 2026-09-23（Phase 0 Step 0b.1）：`overview.payoff` 退役（四價尺）。「有賭注」改數
@@ -465,6 +475,13 @@ def cmd_status(args: argparse.Namespace) -> int:
             print("- " + closure.render_summary(closure.summarize(rows_c), notes=notes))
     except Exception as exc:  # noqa: BLE001
         print(f"# 每檔閉環\n- 未讀到（{type(exc).__name__}）")
+    # 寫完自動重算（Phase 9C 修訂 A11 Step 9C.3e）：最近一輪成功／失敗／讓給 daily、今天幾輪、還有沒有待重算——失敗不沉默（INV-3）
+    try:
+        from .refresh import status_line
+
+        print(f"# {status_line()}")
+    except Exception as exc:  # noqa: BLE001
+        print(f"# 寫完自動重算：狀態讀不到（{type(exc).__name__}）")
     ok = (all(p is not None for _, p, _, _ in rows)
           and all(p is not None for _, p, _, _ in state_rows))
     return 0 if ok else 1

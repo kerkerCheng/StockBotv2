@@ -48,6 +48,21 @@ def _resolve_company(ticker: str) -> tuple[Ticker, CompanyId]:
     )
 
 
+def _refresh_after_write(tickers, *, source: str, readings: bool = False) -> None:
+    """寫完自動重算（Phase 9C 修訂 A11 Step 9C.3e；使用者 2026-12-09「我以為就是真的開起來的時候算欸」）：寫成功後把這幾檔
+    登記進背景重算（`webapp.refresh`）——寫入命令不等它；排不起來不擋（寫已經成功），照實說並給手動命令。
+    印到 stderr：有些寫入命令的 stdout 給程式讀。"""
+    try:
+        from webapp.refresh import request_refresh
+
+        lines = request_refresh(tickers, readings=readings, source=source)
+    except Exception as exc:  # noqa: BLE001
+        lines = [f"  ⚠ 背景重算沒排起來（{type(exc).__name__}: {str(exc)[:120]}）；"
+                 "手動：python -m webapp materialize <代號> --candidates"]
+    for line in lines:
+        print(line, file=sys.stderr)
+
+
 def _build(ticker: str, as_of: date | None):
     from .context import build_research_context
     from .providers.fundamentals import EngineCFundamentalsProvider
@@ -470,7 +485,7 @@ def cmd_brief(args: argparse.Namespace) -> int:
                     print(line)
             except Exception as exc:  # noqa: BLE001 — 收據沒比成不擋已寫好的敘事，但要說出來（不是比了沒有）
                 print(f"  一手（上一版之後進池）：這次沒比成（{type(exc).__name__}: {str(exc)[:80]}）")
-        print(f"  下一步：python -m webapp materialize {ticker}（首屏會長出七句；引用解析不到的格會現形）")
+        _refresh_after_write([ticker], source="brief")
         # 首頁卡片的一句做什麼（2026-10-28）：寫敘事的這一刻最知道它做什麼——沒寫過就在這裡提醒，不靠人記得（L14）
         if not args.retract:
             try:
@@ -703,7 +718,9 @@ def cmd_structure_reading(args: argparse.Namespace) -> int:
         print(f"✓ {record['reading_id']}（{record['unit']}）→ {path}")
         for line in notices:
             print(f"  ⚠ {line}")
-        return _register_watches(record, register_reading_watches)
+        code = _register_watches(record, register_reading_watches)
+        _refresh_after_write([str(t) for t in record.get("tickers") or ()], source="reading", readings=True)
+        return code
 
     today = date.today()
     current_by_unit = {u: r for u, r in select_readings(records, today=today).items() if u in units}
@@ -1082,8 +1099,8 @@ def cmd_stories(args: argparse.Namespace) -> int:
                   + (f"｜賭注句：翻倍要＝{DOUBLING_KIND_LABELS[doubling_kind(record['bet'].get('doubling'))]}"
                      if record.get("bet") else "")
                   + ("｜淺寫頁首" if record.get("hero") else ""))
-        print(f"✓ 寫入 {len(items)} 筆；下一步：python -m webapp materialize <TICKER>（候選短標再跑 --candidates）"
-              "；故事換了要再核一次：python -m alpha brief-check <TICKER> --record --changed K --note …")
+        print(f"✓ 寫入 {len(items)} 筆；故事換了要再核一次：python -m alpha brief-check <TICKER> --record --changed K --note …")
+        _refresh_after_write([str(spec["ticker"]) for spec in specs], source="stories")
         return 0
     if args.hero_gaps:
         from alpha.providers.story_pages import current_pages
@@ -1199,7 +1216,7 @@ def cmd_story_page(args: argparse.Namespace) -> int:
         print(f"✓ 寫入 {record['ticker']} {record['page_id']}（對 {record['brief_id']}）"
               + (f"，取代 {record['supersedes_id']}" if record.get("supersedes_id") else "")
               + f"；WARN {len(record['warnings'])} 條記在帳上")
-        print(f"  下一步：python -m webapp materialize {record['ticker']}（改了 webapp 或物化過要重啟 serve）")
+        _refresh_after_write([record["ticker"]], source="story_page")
         return 0
     if args.action == "rebind":
         try:
@@ -1208,7 +1225,7 @@ def cmd_story_page(args: argparse.Namespace) -> int:
             print(f"✗ {exc}", file=sys.stderr)
             return 1
         print(f"✓ 對版 {record['ticker']}：{record['supersedes_id']} → {record['page_id']}（敘事 {record['brief_id']}）")
-        print(f"  下一步：python -m webapp materialize {record['ticker']}")
+        _refresh_after_write([record["ticker"]], source="story_page")
         return 0
     if args.action == "text":
         target = Path(args.target)
@@ -2051,6 +2068,7 @@ def _three_lines_card(args: argparse.Namespace) -> int:
               + (f"，取代 {record['supersedes_id']}" if record.get("supersedes_id") else ""))
         print(f"  帳上只存假設檔與這次的核對摘要——三條線每次看的時候用當天的現價現算。"
               f"蒐證與寫作都結束後再看：python -m alpha three-lines show {record['ticker']}")
+        _refresh_after_write([record["ticker"]], source="three_lines")
         return 0
     if args.action == "show":
         try:

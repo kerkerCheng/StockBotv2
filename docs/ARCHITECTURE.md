@@ -656,6 +656,16 @@ Cloudflare Tunnel（既有那條）→ Cloudflare Access → iPhone Safari／桌
 **點一下就重跑一次研究會讓 request path 有能力改變（或看起來改變）系統對一家公司的認知**。
 分開之後，「APP 只是讀」變成一件可以被機械證明的事。
 
+**寫完自動重算（2026-12-09 Phase 9C 修訂 A11 Step 9C.3e；使用者：「我以為就是真的開起來的時候算欸」）：** 研究 session 的
+五種寫入命令（`alpha brief`、`alpha stories`、`alpha story-page add／rebind`、`alpha three-lines add`、`alpha structure-reading`）
+寫成功後呼叫 `alpha.cli._refresh_after_write` → `webapp.refresh.request_refresh`：把代號登記進 `library/private/app/refresh/dirty.json`，
+在背景起一個 `python -m webapp.refresh`，它跑 `python -m webapp materialize <代號…> --candidates`（讀圖多帶 `--structure-readings`）。
+寫入命令不等它；request path 不變（點開時照樣不算，上面四種證明照舊）。**同時只跑一個**（`worker.json` 帶心跳，過期 30 分鐘＝死了、
+接手，手上那一批先放回清單）；跑的期間新登記的跑完再補一輪；**daily 在寫就讓**（寫入鎖持有者是 `scheduled` → 清單留著、記「讓給 daily」；
+排程 drain 的 `scheduled_drain` 不讓）；測試中、`STOCKBOT_NO_AUTO_REFRESH=1`、artifact／state 目錄被覆寫都不觸發、印手動命令。
+**失敗不沉默**：每一輪寫 `last.json`，`python -m webapp status` 最後一行印最近一輪、今天幾輪／失敗／讓給 daily、待重算幾檔、
+沒跑完就停的那一批；上一輪失敗時下一次寫入的回報開頭先說。測試：`tests/test_refresh_after_write.py`（含五種寫入命令都接上的 AST 檢查）。
+
 **四種互相獨立的證明**（`tests/test_webapp_request_path.py`，25 條）：
 ①**import 靜態掃描**（serve 端三個模組的 import 是 allowlist）；
 ②**runtime 模組哨兵**（打完一輪 request，斷言 `sys.modules` 沒多出任何模型／IO 模組——擋函式內延遲 import）；

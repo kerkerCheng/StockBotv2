@@ -141,6 +141,16 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json    # 狀態、
 **你自己要開 drain 時不用先停它**——兩邊各有寫入身分，鎖在誰手上誰先做，另一邊的 check 會被擋。
 ⚠ 同 daily 為 `InteractiveToken`：只在你已登入時執行（不存密碼）。沒登入那天不會補跑（沒有時間觸發），心跳照實印。
 
+#### Sandbox impact review 五步（2026-12-09：Phase 9C 修訂 A11 Step 9C.3e「寫完自動重算」）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | **daily 每一步的命令字串一個字沒改**。變的是五種研究寫入命令（`alpha brief --add／--retract`、`alpha stories --add`、`alpha story-page add／rebind`、`alpha three-lines add`、`alpha structure-reading --add／--retract`）寫成功後多一步：登記 `library/private/app/refresh/dirty.json`、起一個脫離的背景行程 `python -m webapp.refresh`，它跑 `python -m webapp materialize <代號…> --candidates`（讀圖多帶 `--structure-readings`）——**和 daily ⑬ 同一條物化命令**，能力同 ⑬：讀 Neo4j／Engine C／私有 ledger、Sheet readonly、yfinance 唯讀（現價、換匯、大盤日線），只寫 `library/private/app/` 下 ignored 的 artifact 與 `refresh/` 的狀態檔；不寫任何 authority、不跑 LLM、不碰四個人工 gate。**排程 drain 也走這些寫入命令，所以 drain 寫完也會觸發**——等於 drain 間接多跑物化；daily 持寫入鎖（`scheduled`）時讓給 daily ⑬，drain 自己的 `scheduled_drain` 不讓。同時只跑一個（`worker.json` 心跳）；失敗寫 `last.json`、`webapp status` 印、下一次寫入回報開頭先說 |
+| **2 skill／prompt／本檔** | 本節；ARCHITECTURE §6.9「寫完自動重算」；AGENTS APP 那一條（「研究 session 的寫入命令寫完會自己在背景跑一次」，A11 核准時已寫）；`skills/research-drain`（故事頁、淺寫頁首、三條線卡、消格的手動物化改成看 `webapp status`）、`skills/stock-story`（發布與對版） |
+| **3 最窄 rule** | 不新增 `.codex/rules`（仍 0 條）、不改 `.claude/settings*.json`、不加任何放行：背景行程是已放行的寫入命令自己起的子行程，沒有新的頂層命令要放行。關掉：`STOCKBOT_NO_AUTO_REFRESH=1`（印手動命令）；測試中與目錄被覆寫自動不觸發 |
+| **4 permission contract test** | `tests/test_refresh_after_write.py`（測試中／目錄覆寫不觸發、登記合併、同時只起一個、心跳過期接手且死掉那一批放回、一輪一輪補跑、daily 在寫就讓、失敗在 status 與下一次寫入說、物化必帶候選板、五種寫入命令都接上的 AST 檢查）；10 條變異全紅 |
+| **5 端到端 smoke** | 12-09 真資料（9C.3f 的頭兩份重寫）：12:44:57（UTC）寫 POWL 敘事、不手動物化 → 背景行程起、POWL 頁 12:45:34 換新、候選板約 12:47 換新；12:45:19 寫 AEHR → 回報「正在跑，跑完接著補」、行程表只有一個 `webapp.refresh`，第二輪 AEHR 頁 12:47:44、候選板 12:49:24 換新；`last.json` 兩輪成功、失敗 0；寫入的 Bash 呼叫結束後背景行程照跑（脫離工作物件）；`webapp status` 最後一行「最近一輪 … 成功（AEHR）｜2 輪／失敗 0／讓給 daily 0」 |
+
 #### Sandbox impact review 五步（2026-12-09：Phase 9C 修訂 A11 Step 9C.3d「先分軌、會死嗎只當燈」）
 
 | 步 | 結論 |
