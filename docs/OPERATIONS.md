@@ -141,6 +141,16 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json    # 狀態、
 **你自己要開 drain 時不用先停它**——兩邊各有寫入身分，鎖在誰手上誰先做，另一邊的 check 會被擋。
 ⚠ 同 daily 為 `InteractiveToken`：只在你已登入時執行（不存密碼）。沒登入那天不會補跑（沒有時間觸發），心跳照實印。
 
+#### Sandbox impact review 五步（2026-12-09：排程 drain 跳過帶證據＋停放的新節錄不擋；failure log #205）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | **不新增能力、不新增連網主機、不新增寫入路徑**；變的是排程 drain「什麼時候可以跑」：以前 working tree 有任何沒 commit 的東西就整輪不跑，現在沒 commit 的東西**全部**是 `drain.park_untracked` 範圍內（`library/raw/*.txt`）、沒被追蹤、閒置滿 60 分的新檔時照跑。`scripts/writer_guard.py check` 的輸出多四欄（`reason_codes`、`dirty`、`parked`、`park_refused`），停放規則只對 `scheduled_drain` 身分成立——互動 session 的判定一個都沒變。入口多讀停放檔的內容算雜湊、多跑三個唯讀 git 命令（`status -uall`、`ls-files`、`log`）；prompt 在有停放檔時多一段。**入口不 commit、不 stash、不搬任何檔。** |
+| **2 skill／prompt／本檔** | `skills/research-drain/SKILL.md`「排程喚醒」段多一條「停放的新檔不碰」；`crons/scheduled_drain.py::park_note`（接在 `PROMPT` 後）；本節流程圖、失敗長相兩列、「停放的範圍」一段；`config/daily_routine.json` 的 `drain._doc`；ROADMAP「排程叫醒 research-drain」（試跑延到 2027-01-10）。AGENTS 沒有句子因此變假。 |
+| **3 最窄 rule** | 不新增 `.codex/rules`（仍 0 條）、不改 `.claude/settings*.json`、不加任何放行。放寬的是一道 guard，補償控制同一個 change：①只收沒被追蹤的新檔——已追蹤檔的改動、已 `git add` 的、改名都算「寫到一半」，照舊擋；②範圍是封閉寫法（字面目錄＋`*.txt|md`，`load_drain` 驗證；程式、設定、資料檔寫不進去），現值只有 12-08 真的撞到的那一格，`tests/test_scheduled_drain.py::test_real_config_parks_only_new_excerpts` 釘住；③檔名只收一般字元、最多 40 個、每個檔閒置滿 `idle_minutes`；④只放行「working tree 不乾淨」這一條理由——鎖、避讓窗照舊；⑤跑完由程式核對內容雜湊與有沒有被收進 git，隔天心跳照實印；⑥`park_untracked.enabled=false` 一鍵關。**已知殘留**：prompt 那一段靠模型遵守；drain 若仍把停放的檔 commit＋push，程式是事後才印（印出收它的 commit）。入口自己不 commit、不替人公開；殘留的曝險和任何 session 對同一批檔下 `git add -A` 是同一種。 |
+| **4 permission contract test** | `tests/test_writer_guard.py`：12-08 現場從擋下翻成放行；同一批檔互動 session 照擋；已追蹤檔改動／已 add／改名／範圍外／子目錄／層數不符／非 txt／檔名有空白／剛寫的／設定關著／超過 40 個共 13 種照擋並說出理由；鎖在別人手上照擋；設定讀不到或不合法＝不停放；用真的 git 驗狀態解析。`tests/test_scheduled_drain.py`：`park_untracked` 16 種壞值 fail closed、真設定的範圍釘死、跳過紀錄帶證據、prompt 那一段、停放檔被改／被刪／被收進 git 各自一句、停放檔不算沒收乾淨。變異檢查 17 條（把規則與核對逐條弄壞）全部被測試抓到。 |
+| **5 端到端 smoke** | 2026-12-09 11:00 在真實工作樹、真的 guard 與真的鎖、**不叫模型**（假的 claude 只做 session Step 0 會做的事）跑三個情境：①探針節錄閒置 2 小時 → `ok`，入口與 session 裡的 check 都 exit 0、`parked` 列出它、鎖在 `scheduled_drain`、心跳那一句「…；上一個 session 停放的 1 個新檔沒碰」；②同一個檔 5 分鐘前才寫 → `skipped`，「1 個檔沒 commit（最後改動 12-09 10:55）——… 5 分鐘前才寫（不到 60 分），可能有人正在寫」；③多一個範圍外的新檔 → `skipped`，「有 1 個新檔不在停放範圍 …（例 docs/…）」。跑完探針已刪、工作樹乾淨、鎖已放。舊紀錄（12-08 那筆沒有新欄位）照舊印原句。⚠ 真正的端到端要等**下一次早上真的有停放檔**：那天 `drain_run_<日期>.json` 的 `parked` 不是 null、隔天心跳印出那一句（L13：手動 smoke 不算）。寫到一半的程式那一種照舊跳過，留給 Phase 9E 判斷點 f。 |
+
 #### Sandbox impact review 五步（2026-12-06：Phase 9A Step 9A.3 退役 `watches`／`account_scorecard`／`11_standing_go` 與 `13_materialize` 效能止血）
 
 | 步 | 結論 |
