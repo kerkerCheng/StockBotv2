@@ -497,6 +497,57 @@ class NarrativeConfirm:
                 "entities": sorted(self.entities), "expires": self.expires.isoformat(), "source": self.source}
 
 
+#: 「不要」的依據能指的三條線卡格（Phase 9C 修訂 A10）：鍵 → 卡上那一格的名字。封閉字彙——卡上沒有的格寫不進去。
+PASS_BASIS_CARD_CELLS: Mapping[str, str] = {
+    "floor": "三條線卡 ① 安全墊", "paid_for": "三條線卡 ② 現價已結帳多少未來", "ceiling": "三條線卡 ③ 做滿天花板",
+    "supply_clock": "三條線卡・供給時鐘", "orders": "三條線卡・財報三陷阱：訂單", "cash": "三條線卡・財報三陷阱：現金",
+    "ownership": "三條線卡・財報三陷阱：股權", "peak": "三條線卡・週期高峰利潤",
+}
+#: 指到敘事那一句的逐字最短幾個字（空白壓掉後算）——一兩個字指不出是哪一句。
+PASS_BASIS_MIN_QUOTE = 8
+
+
+def _squash_ws(text: Any) -> str:
+    return " ".join(str(text or "").split())
+
+
+@dataclass(frozen=True, slots=True)
+class PassBasis:
+    """「不要」的理由指到哪裡（Phase 9C 修訂 A10，2026-12-09 使用者「好 go A」：「『不要』只留給四項都過了、但研究判斷不押的
+    情況，而且理由必須指得到敘事裡的某一句，或三條線卡的某一格」）。每一條二選一：`slot`＋`quote`（這一版敘事某一格裡的逐字，
+    `InvestorBrief` 核逐字真的在那一格）或 `card`（`PASS_BASIS_CARD_CELLS` 的一格；寫入當下這一檔要有卡，寫入端核）。"""
+    slot: str | None = None
+    quote: str | None = None
+    card: str | None = None
+
+    def __post_init__(self) -> None:
+        if (self.card is None) == (self.slot is None):
+            raise ContractViolation("candidate_state.basis 每一條二選一：{slot, quote}（這一版敘事某一格的逐字）"
+                                    "或 {card}（三條線卡的某一格）")
+        if self.card is not None:
+            if self.quote is not None:
+                raise ContractViolation("candidate_state.basis 指卡的那一條不帶 quote（卡的格由鍵指）")
+            if self.card not in PASS_BASIS_CARD_CELLS:
+                raise ContractViolation(f"candidate_state.basis.card 必須是 {sorted(PASS_BASIS_CARD_CELLS)} 之一（收到 {self.card!r}）")
+            return
+        if self.slot not in SLOT_KEYS_V2:
+            raise ContractViolation(f"candidate_state.basis.slot 必須是 v2 的格 {SLOT_KEYS_V2} 之一（收到 {self.slot!r}）")
+        if len(_squash_ws(self.quote).replace(" ", "")) < PASS_BASIS_MIN_QUOTE:
+            raise ContractViolation(f"candidate_state.basis.quote 至少 {PASS_BASIS_MIN_QUOTE} 個字——要指得出是那一格的哪一句")
+
+    @property
+    def label(self) -> str:
+        return PASS_BASIS_CARD_CELLS[self.card] if self.card else f"敘事・{SLOT_LABELS_V2[self.slot]}"
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"card": self.card} if self.card else {"slot": self.slot, "quote": self.quote}
+
+    def view(self) -> dict[str, Any]:
+        """候選列與畫面照抄的形狀：哪一種、鍵、那一格的名字、逐字（指卡的沒有逐字）。"""
+        return {"kind": "card" if self.card else "slot", "key": self.card or self.slot, "label": self.label,
+                "quote": self.quote}
+
+
 @dataclass(frozen=True, slots=True)
 class CandidateState:
     state: str
@@ -507,6 +558,9 @@ class CandidateState:
     #: 等回落的重開條件（`Reopen`，2026-11-01）：只有 state=priced_wait 能帶。2026-11-03 等回落退役後只剩舊紀錄帶著它
     #: （照讀、不再叫醒任何東西）
     reopen: "Reopen | None" = None
+    #: 「不要」的依據（`PassBasis`，修訂 A10）：只有 state=pass 能帶。新寫的「不要」寫入端要求至少一條；舊紀錄沒寫照讀
+    #: （候選列標「舊紀錄：理由沒指到依據」、⑤ 不專程清）
+    basis: "tuple[PassBasis, ...]" = ()
 
     def __post_init__(self) -> None:
         if self.state == "held":
@@ -525,6 +579,8 @@ class CandidateState:
                 raise ContractViolation(f"missing_kind 必須是 {MISSING_KINDS} 之一（收到 {self.missing_kind!r}）")
         if self.reopen is not None and self.state != "priced_wait":
             raise ContractViolation(f"reopen 只有 candidate_state=priced_wait 能帶（收到 state={self.state!r}）")
+        if self.basis and self.state != "pass":
+            raise ContractViolation(f"basis 只有 candidate_state=pass（不要）能帶（收到 state={self.state!r}）")
 
     @property
     def effective(self) -> str:
@@ -538,6 +594,8 @@ class CandidateState:
             out["missing_kind"] = self.missing_kind
         if self.reopen is not None:              # 同上：沒寫就不進 payload
             out["reopen"] = self.reopen.as_dict()
+        if self.basis:                           # 同上（修訂 A10）
+            out["basis"] = [b.as_dict() for b in self.basis]
         return out
 
 
@@ -893,6 +951,15 @@ class InvestorBrief:
                 raise ContractViolation(f"magnitude（量級）不得有現價——兩因子並排、不換算價格：{bad}")
         if self.candidate_state.state == "open" and not self.rides:
             raise ContractViolation("candidate_state=open 至少要押一格讀圖（rides[] 不得為空）")
+        # 「不要」的依據指到敘事的那一句要真的在這一版的那一格裡（修訂 A10；L18：標籤要指得回原文）——紀錄本身的內容，
+        # 舊紀錄沒有 basis，不會因為這一條讀不回來
+        for b in self.candidate_state.basis:
+            if b.slot is None:
+                continue
+            slot = slots.get(b.slot)
+            if slot is None or _squash_ws(b.quote) not in _squash_ws(slot.text):
+                raise ContractViolation(f"candidate_state.basis：「{_squash_ws(b.quote)[:40]}」不在這一版的 {b.slot} 那一格裡"
+                                        "（要逐字——依據指得回敘事的那一句）")
         seen: set[str] = set()
         for a in self.acknowledged_touched:
             if a.watch_id in seen:
@@ -1082,7 +1149,7 @@ def _parse_v2_fields(raw: Mapping[str, Any]) -> dict[str, Any]:
     candidate = (CandidateState(state=str(cs.get("state") or ""), watch_id=(str(cs["watch_id"]) if cs.get("watch_id") else None),
                                 reason=(str(cs["reason"]) if cs.get("reason") else None),
                                 missing_kind=(str(cs["missing_kind"]) if cs.get("missing_kind") else None),
-                                reopen=_reopen(cs.get("reopen")))
+                                reopen=_reopen(cs.get("reopen")), basis=_pass_basis(cs.get("basis")))
                  if isinstance(cs, Mapping) else None)
     hnc = raw.get("history_not_comparable")
     history = (HistoryNotComparable(since=_iso_day(hnc.get("since"), "history_not_comparable.since"),
@@ -1131,6 +1198,23 @@ def _reopen(raw: Any) -> Reopen | None:
                   own_pctile_at_or_below=raw.get("own_pctile_at_or_below"))
 
 
+def _pass_basis(raw: Any) -> tuple[PassBasis, ...]:
+    """`candidate_state.basis` 的解析（修訂 A10）：沒寫＝空；寫了就必須是物件的 list，每個物件只認 slot／quote／card 三個鍵。"""
+    if raw is None:
+        return ()
+    if not isinstance(raw, (list, tuple)) or any(not isinstance(b, Mapping) for b in raw):
+        raise ContractViolation("candidate_state.basis 必須是物件的 list：[{slot, quote}｜{card}]")
+    out = []
+    for b in raw:
+        extra = set(b) - {"slot", "quote", "card"}
+        if extra:
+            raise ContractViolation(f"candidate_state.basis 不認得的鍵：{sorted(extra)}")
+        out.append(PassBasis(slot=(str(b["slot"]) if b.get("slot") else None),
+                             quote=(str(b["quote"]) if b.get("quote") is not None else None),
+                             card=(str(b["card"]) if b.get("card") else None)))
+    return tuple(out)
+
+
 def select_brief(records: Sequence[InvestorBrief], *, as_of: date | None, today: date) -> InvestorBrief | None:
     """as-of 視角下生效的那一份：`created_at <= T`、最新者勝出、最新若是撤回就沒有。"""
     cutoff = as_of or today
@@ -1144,7 +1228,7 @@ def select_brief(records: Sequence[InvestorBrief], *, as_of: date | None, today:
 __all__ = [
     "RAW_EXCERPT_PREFIX",
     "ACK_DISPOSITIONS", "ANSWER_KEYS", "ANSWER_VALUES", "Acknowledgement", "Answers", "BRIEF_FRAME_V2",
-    "BRIEF_SLOTS_V2", "CANDIDATE_STATES", "CANDIDATE_STATES_DECLARABLE", "CANDIDATE_STATES_RETIRED", "CandidateState",
+    "BRIEF_SLOTS_V2", "PASS_BASIS_CARD_CELLS", "PASS_BASIS_MIN_QUOTE", "PassBasis", "CANDIDATE_STATES", "CANDIDATE_STATES_DECLARABLE", "CANDIDATE_STATES_RETIRED", "CandidateState",
     "HistoryNotComparable",
     "REOPEN_NOT_APPLICABLE_PREFIX", "Reopen",
     "NarrativeConfirm", "NarrativeDisproof", "PLACEHOLDERS_V2", "PRICED_DATE_MARK", "PRICED_POSITION_WORDS",

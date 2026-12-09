@@ -282,6 +282,12 @@
 .status-line .candidate-state { font-size: 15px; }
 .status-line .badge-light { align-self: flex-start; }
 .status-line .row-reason, .status-line .warn { margin: 0; font-size: 13.5px; line-height: 1.6; }
+/* 起始門四項（修訂 A10）：過＝✓、沒過＝✗——符號本身就說了，顏色只是加強（色弱也讀得出） */
+.gate-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; font-size: 13.5px; }
+.gate-row .gate-title { color: var(--muted); }
+.gate-row .gate-ok { color: var(--ready); }
+.gate-row .gate-no { color: var(--blocked); font-weight: 600; }
+.gate-why { margin: 0; font-size: 13px; line-height: 1.6; color: var(--muted); }
 .status-line .candidate-words, .stock-page > .candidate-words { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .status-line .word-link, .stock-page > .candidate-words .word-link { font: inherit; font-size: 13.5px; line-height: 1.5;
   color: var(--accent); background: transparent; cursor: pointer; border: 1px solid var(--border); border-radius: 999px;

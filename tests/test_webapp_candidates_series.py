@@ -60,7 +60,12 @@ def test_row_copies_the_artifact_counts_and_keeps_an_absent_held_as_null(tmp_pat
     row = mat.candidate_series_row(_payload("2026-10-02", held=None))
     # 2026-11-03（第 18＋16 條）起四組：等回落併回可開，序列不再有 priced_wait 那一格
     assert row["counts"] == {"open": 0, "missing": 0, "pass": 0, "held": None}
-    assert row["side"] == {"not_multiple": 0, "edge_unmeasurable": 0, "legacy": 0, "precondition_failed": 0}
+    assert row["side"] == {"not_multiple": 0, "edge_unmeasurable": 0, "legacy": 0, "precondition_failed": 0,
+                           "gate_blocked": 0}
+    # 修訂 A10 之前的板沒有 gate_blocked 那一格＝null（那一半沒算），不是 0
+    old = _payload("2026-10-02")
+    old["counts"] = {k: v for k, v in old["counts"].items() if k != "gate_blocked"}
+    assert mat.candidate_series_row(old)["side"]["gate_blocked"] is None
     assert row["no_narrative"] == 2 and row["oldest_stall_days"] == {"open": 0, "missing": None}
     # 遲滯與在門檻上（2026-11-01）：舊板沒有這兩格＝null，不是 0
     assert row["edge"] == {"on_threshold": None, "not_edge_pending": None}

@@ -13,7 +13,7 @@ from typing import Any, Mapping, Sequence
 
 from shared.redaction import sensitive_payload_path
 
-from ..narrative.contracts import (CANDIDATE_STATES_RETIRED, LINKABLE_SOURCE_PREFIXES, RAW_EXCERPT_PREFIX,
+from ..narrative.contracts import (CANDIDATE_STATES_RETIRED, LINKABLE_SOURCE_PREFIXES, PASS_BASIS_CARD_CELLS, RAW_EXCERPT_PREFIX,
                                    RETIRED_RULE_MARKS, InvestorBrief, brief_retired_marks, explains_no_disproof,
                                    lamp_colour_claims, latest_period_claims, parse_brief_record, price_quote_claims,
                                    undated_position_claims, wrong_signal_items)
@@ -370,6 +370,22 @@ def v2_write_problems(parsed: InvestorBrief, *, ctx: WriteContext, existing: Seq
         elif w.get("kind") not in ew.WAKE_BRIEF_KINDS:
             problems.append(f"candidate_state：watch {cs.watch_id} 的 kind {w.get('kind')} 不在 {sorted(ew.WAKE_BRIEF_KINDS)}")
     # ④b（等回落的重開條件，2026-11-01）隨等回落一起退役（2026-11-03）：新紀錄寫不出等回落，上面 ④⁰ 已擋
+    # ④c「不要」要指得回依據（Phase 9C 修訂 A10，2026-12-09 使用者「好 go A」：「『不要』只留給四項都過了、但研究判斷不押的
+    #    情況，而且理由必須指得到敘事裡的某一句，或三條線卡的某一格」）。逐字在不在那一格由契約核（`InvestorBrief`）；
+    #    指卡的格要這一檔寫入當下有卡（`ctx.priced_card`，與已定價那一條同一份）。門過不過不在這裡擋——門每天重驗，
+    #    門沒過的「不要」板上自動印「不可開：卡在 X」，人寫的理由不上頁。舊紀錄沒寫 basis 照讀（parse 路徑不擋）。
+    if cs is not None and cs.state == "pass":
+        if not cs.basis:
+            problems.append("candidate_state：「不要」要附依據 basis——指到這一版敘事某一格的逐字 {slot, quote}，或三條線卡的"
+                            f"某一格 {{card}}（{'／'.join(PASS_BASIS_CARD_CELLS)}）；起始門沒過的檔板上自動印「不可開：卡在 X」，"
+                            "「不要」只留給四項都過了、研究判斷不押的（修訂 A10）")
+        cells = [b.card for b in cs.basis if b.card]
+        if cells:
+            card = ctx.priced_card
+            if card is None or card.get("unreadable"):
+                problems.append(f"candidate_state.basis 指了三條線卡的 {cells}，但這一輪讀不到卡——驗不了，改指敘事的那一句或補卡再寫")
+            elif card.get("has_card") is not True:
+                problems.append(f"candidate_state.basis 指了三條線卡的 {cells}，但這一檔還沒有三條線卡——改指敘事的那一句")
 
     # ⑤ 該重寫的 watch 逐條處置（不論是否帶 supersedes_id、不論前一筆是否撤回）
     pending = {str(w.get("watch_id")) for w in pending_rewrite(company, watches=watches, brief_ids=brief_ids)}

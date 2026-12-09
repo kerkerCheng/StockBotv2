@@ -1045,7 +1045,7 @@ def board_staleness_text(info: Mapping[str, Any] | None, *, short: bool = False)
                                    f"（{'、'.join(info.get('not_compared') or ())}沒比）")
     latest = info["latest"].astimezone().strftime("%m-%d %H:%M") if info.get("latest") else "?"
     return (f"⚠ **候選板比它讀的事件舊**：{when} 產生，之後反證 watch 變動 {info['watch']} 筆、敘事寫入 {info['brief']} 份"
-            f"（最晚 {latest}）——可開與前提失效的數是舊的；重跑 `python -m webapp materialize --candidates`")
+            f"（最晚 {latest}）——可開與不可開的數是舊的；重跑 `python -m webapp materialize --candidates`")
 
 
 def _board_staleness_line(*, state_dir: Path | None) -> str:
@@ -1144,6 +1144,8 @@ def candidate_counts(board: Mapping[str, Any]) -> dict[str, Any]:
     out.update(held=counts.get("held"), edge_unmeasurable=unmeasurable,
                open_unmeasurable=sum(1 for r in side_unmeasured if r.get("declared") == "open"),
                legacy=counts.get("legacy", 0), precondition_failed=counts.get("precondition_failed", 0),
+               # 起始門沒過、敘事說不要（修訂 A10）；舊板（/8）沒有這一格＝None（印「未算」，不壓成 0）
+               gate_blocked=counts.get("gate_blocked"), pass_no_basis=counts.get("pass_no_basis"),
                with_old=int(counts.get("not_multiple") or 0), non_edge=non_edge, unmeasured=unmeasured,
                edge_gap=len(no_narr) - non_edge - unmeasured - not_buyable, not_buyable=not_buyable,
                edge_hard_gate_enabled=bool(hard_gate),
@@ -1180,8 +1182,20 @@ def candidate_states_text(c: Mapping[str, Any]) -> str:
             bits.append(f"未分 {c['missing_unclassified']}")
         return f"{n}（{'｜'.join(bits)}）"
 
+    def blocked() -> str:
+        # 不可開（修訂 A10）＝起始門沒過：敘事說可開（前提失效、該重寫）＋敘事說不要（不是待做）
+        said_open, said_pass = int(c.get("precondition_failed") or 0), c.get("gate_blocked")
+        if said_pass is None:
+            return f"{said_open}（敘事說不要那一半未算——舊板）"
+        n = said_open + int(said_pass)
+        return f"{n}（敘事說可開 {said_open}｜敘事說不要 {said_pass}）" if n else "0"
+
+    def passed() -> str:
+        n, no_basis = c.get("pass", 0), c.get("pass_no_basis")
+        return f"{n}（舊紀錄沒指依據 {no_basis}）" if no_basis else f"{n}"
+
     held = "未驗（持股未讀到）" if c.get("held") is None else str(c.get("held"))
-    return f"可開 {aged('open')}｜缺 X {missing()}｜不要 {c.get('pass', 0)}｜已持有 {held}"
+    return f"可開 {aged('open')}｜不可開 {blocked()}｜缺 X {missing()}｜不要 {passed()}｜已持有 {held}"
 
 
 def _candidate_lines(state_dir: Path | None) -> list[str]:
@@ -1196,7 +1210,7 @@ def _candidate_lines(state_dir: Path | None) -> list[str]:
         pending = "未算" if c.get("not_edge_pending") is None else c["not_edge_pending"]
         lines = [f"候選：{candidate_states_text(c)}｜邊緣無法量 {c['edge_unmeasurable']}"
                  f"（其中宣告可開、不放行 {c['open_unmeasurable']}）"
-                 f"｜舊版 {c['legacy']}｜前提失效 {c['precondition_failed']}"
+                 f"｜舊版 {c['legacy']}"
                  f"｜非倍率 {c['with_old'] + c['non_edge']}（有舊敘事 {c['with_old']}｜不寫敘事 {c['non_edge']}）"
                  # 遲滯（2026-11-01）：「有舊敘事」只數連續兩次判非邊緣的；今天才翻的另印，不是待做
                  f"｜非邊緣待確認 {pending}"
@@ -1216,7 +1230,7 @@ def _candidate_lines(state_dir: Path | None) -> list[str]:
         # Phase 9A Step 9A.2：100 億市值／12 家分析師硬門檻已拆除，清掉「邊緣無法量／非邊緣待確認／在門檻上」噪音；
         # 改印大買家錨點隔離數與無敘事檔數。
         no_narr_open = c["edge_gap"] + c["unmeasured"]
-        lines = [f"候選：{candidate_states_text(c)}｜舊版 {c['legacy']}｜前提失效 {c['precondition_failed']}"
+        lines = [f"候選：{candidate_states_text(c)}｜舊版 {c['legacy']}"
                  f"｜大買家錨點不寫 {c['non_edge']}（有舊敘事 {c['with_old']}）"
                  f"｜無敘事 {no_narr_open}｜買不到不寫 {c['not_buyable']}"]
     # 逾期型反證（2026-11-03 盲點修法第 10 條②）：0 也印；舊板＝未算、持股沒讀到＝讀不到——整句由候選板給（L16）

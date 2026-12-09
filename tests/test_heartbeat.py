@@ -302,7 +302,9 @@ def test_retired_panels_declare_an_absence_instead_of_disappearing(tmp_path: Pat
     changes = "\n".join(hb.build_changes(now=now, state_dir=state_dir, thesis_path=tmp_path / "nope.json").lines)
     positions = "\n".join(hb.build_positions(state_dir=state_dir).lines)
     # 2026-11-03（第 18＋16 條）：四個候選狀態——fake 的那一列是舊的等回落，讀成可開
-    assert "候選：可開 1（最老 0 天）｜缺 X 0｜不要 0｜已持有 0" in changes and "等回落" not in changes, changes
+    # 修訂 A10：多「不可開」——fake 是現行形狀的板（gate_blocked 0），0 也印；舊板那一半未算的寫法在 test_start_gate_a10
+    assert ("候選：可開 1（最老 0 天）｜不可開 0｜缺 X 0｜不要 0｜已持有 0" in changes
+            and "等回落" not in changes), changes
     # 2026-10-22：「無敘事」拆開——沒有邊緣判定的兩列算「量不到卻沒敘事」（待做，⑤ 也有），不是非倍率
     assert "量不到卻沒敘事 2" in changes and "持股解析不到 1（使用者決定不研究 0）：7803.T" in changes
     # 修訂 A9（2026-12-09 舊尺全拆）：已定價改數板上各列的三條線卡；fake 那一列沒帶 priced_in_card＝這一輪沒載入（不是「沒有卡」）

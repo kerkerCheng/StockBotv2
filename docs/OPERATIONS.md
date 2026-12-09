@@ -141,6 +141,16 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json    # 狀態、
 **你自己要開 drain 時不用先停它**——兩邊各有寫入身分，鎖在誰手上誰先做，另一邊的 check 會被擋。
 ⚠ 同 daily 為 `InteractiveToken`：只在你已登入時執行（不存密碼）。沒登入那天不會補跑（沒有時間觸發），心跳照實印。
 
+#### Sandbox impact review 五步（2026-12-09：Phase 9C 修訂 A10「起始門機械化」）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | **daily 每一步的命令字串一個字沒改**。變的是 ⑬ `materialize --candidates` 算的東西與心跳、短版印的字：候選板每一列有 v2 敘事的都多算一次起始門（`blocking_for_open` 從只算宣告可開的列改成每列都算——讀的是同一份 watch registry 與 thesis lifecycle，唯讀、零網路）；`candidates` artifact 升 `candidates/9`（列多 `start_gate`／`gate_blocked_at`／`pass_basis`、附組多 `gate_blocked`、counts 多 `gate_blocked`／`pass_no_basis`）；心跳段 2 與短版 ④ 的四狀態那一行多「不可開」、覆蓋行拿掉「前提失效」，⑤「敘事該重寫」括號裡的同一組改叫「不可開・敘事說可開」（同一件事一個名字）。寫入端（`alpha brief --add`）多擋一條：新寫的「不要」沒依據、或指卡的格而這一檔沒有卡。沒有新的寫入目標、沒有新的外部請求 |
+| **2 skill／prompt／本檔** | 本節；AGENTS 候選狀態那一句（最小改字，引使用者「好 go A」）；決定紀錄 §10.6；ARCHITECTURE（起始門機械化、契約 `candidate_state.basis`、寫入端 ④c）；CONCEPTS（候選狀態板、起始門）；`skills/research-drain`（「不要」必附依據的寫法、門沒過不必替它寫理由）、`skills/alpha-status`、`skills/daily-brief` |
+| **3 最窄 rule** | 不新增 `.codex/rules`（仍 0 條）、不改 `.claude/settings*.json`、不加任何放行。四個人工 gate 不變；排程 drain 的可執行面不變——它寫「不要」時多被擋一條，擋下＝那一份不寫、照 drain 的停放規則 |
+| **4 permission contract test** | `tests/test_start_gate_a10.py`（四項與攤平、宣告不要而門沒過落 `gate_blocked`、缺 X／已持有不搬、邊緣量不到也走門、契約逐字要在那一格、只有不要能帶、空的不進 payload、寫入端沒依據拒收與指卡要有卡、心跳四狀態那一行、首頁卡片只給兩個不可開的組）；12 條變異全紅 |
+| **5 端到端 smoke** | 12-09 真資料：`materialize --candidates` 升 `candidates/9`，「不要」60 → 25、搬去「不可開・敘事說不要」35（逐檔與卡在哪一項見決定紀錄 §10.6）、可開 55／缺 X 12／已持有 2／「不可開・敘事說可開」1 不變；心跳四狀態那一行印「不可開 36（敘事說可開 1｜敘事說不要 35）」「不要 25（舊紀錄沒指依據 25）」，短版同一行；headless Edge 讀 AAOI 頂端「不可開：卡在 會死嗎（敘事宣告：不要）」＋四項 ✓／✗、AXTI「可開」四項全 ✓ |
+
 #### Sandbox impact review 五步（2026-12-09：Phase 9C 修訂 A9「舊尺全拆」＋#206 抓取補最後一根）
 
 | 步 | 結論 |

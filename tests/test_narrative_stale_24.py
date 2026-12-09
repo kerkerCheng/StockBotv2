@@ -55,7 +55,9 @@ def _record(*, reading_id: str = OLD, slots: dict | None = None, supersedes: str
                    "check_frequency": "每季", "action_48h": "重寫敘事並重看讀圖", "entities": [CO], "expires": FAR,
                    "source": "self", "link_source_ref": None}],
         answers={"priced_in": "yes", "in_numbers": "yes"},
-        candidate_state={"state": "pass", "watch_id": None, "reason": "不要：測試"},
+        # 修訂 A10：新寫的「不要」要指得回敘事的某一句（必須為真那一格的逐字）
+        candidate_state={"state": "pass", "watch_id": None, "reason": "不要：測試",
+                         "basis": [{"slot": "what_must_be_true", "quote": "錯的訊號是改用銅"}]},
         supersedes_id=supersedes, created_at=stamp or NOW)
 
 

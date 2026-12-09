@@ -223,7 +223,9 @@ function cardStateLine(row) {
   const cand = row.candidate || {};
   const line = el('div', 'card-state');
   // 缺 X 寫出缺什麼（故事層的短標，2026-10-29 使用者：「缺x是缺啥 可以五字一目瞭然嗎」）；沒寫短標照印狀態名。
-  const chip = cand.missing_label ? `缺：${cand.missing_label}` : cand.label;
+  // 起始門沒過（修訂 A10）：「不可開：卡在 押的層」——卡在哪由產生端給（`blocked_at`），舊 artifact 沒有就照印標籤
+  const chip = cand.blocked_at ? `不可開：卡在 ${cand.blocked_at}`
+    : (cand.missing_label ? `缺：${cand.missing_label}` : cand.label);
   if (chip) line.appendChild(el('span', 'card-chip chip-' + (cand.list_group || 'none'), chip));
   // 邊緣判定少一個輸入（2026-10-30）：是標記不是狀態——卡片照敘事分組，這一句照印產生端給的字（「邊緣無法量：缺分析師家數」）
   if (cand.edge_note) line.appendChild(el('span', 'card-chip chip-edge', cand.edge_note));
@@ -1354,8 +1356,13 @@ function candidateLine(view, inQuestions, noLink) {
   head.appendChild(document.createTextNode('候選狀態：'));
   const state = lines['candidate:state'] && lines['candidate:state'].datum;
   const row = state && state.value;
+  // 起始門沒過（修訂 A10，2026-12-09 使用者「好 go A」）：敘事說可開或不要、門沒過的，狀態直接寫「不可開：卡在 X」——
+  // 不用人寫的理由；缺 X 與已持有照印原狀態，四項照印在下一行。舊 artifact 沒有 start_gate 就照舊印標籤。
+  const gateBlocked = row && row.start_gate && row.start_gate.ok === false
+    && (row.derived === 'precondition_failed' || row.derived === 'gate_blocked');
   if (row) {
-    head.appendChild(el('strong', null, row.derived_label || row.derived || '—'));
+    head.appendChild(el('strong', null, gateBlocked ? `不可開：卡在 ${row.gate_blocked_at || '起始門'}`
+      : (row.derived_label || row.derived || '—')));
     if (row.declared_retired) {
       // 當時寫的是退役的宣告值（11-03 前的等回落）：印當時的字，不印讀法（2026-11-04 R2；INV-6）
       head.appendChild(el('span', 'dim', `（敘事宣告：${row.declared_retired_label || row.declared_retired}）`));
@@ -1378,12 +1385,22 @@ function candidateLine(view, inQuestions, noLink) {
     if (panel.reason) head.appendChild(el('span', 'dim', '　' + panel.reason));
   }
   node.appendChild(head);
+  if (row && row.start_gate) gateBlock(row.start_gate).forEach((n) => node.appendChild(n));
   // 理由先印故事（一兩句，故事層 2026-10-29「理由太冗長看不完」），原理由收進「依據」；沒寫故事照印原理由。
-  if (row && row.reason_story) {
+  // 門沒過的「不要」不印人寫的理由（修訂 A10：「門沒過就直接顯示『不可開：卡在 X』，不用人寫理由」——字留在敘事帳）。
+  if (row && row.derived === 'gate_blocked') {
+    // 不印
+  } else if (row && row.reason_story) {
     node.appendChild(el('div', 'row-reason', '理由：' + row.reason_story));
     if (row.reason) node.appendChild(drill('依據', () => el('div', 'row-reason basis-text', row.reason)));
   } else if (row && row.reason) {
     node.appendChild(el('div', 'row-reason', '理由：' + row.reason));
+  }
+  // 「不要」的理由指到哪裡（修訂 A10）：敘事某一格的逐字或三條線卡的某一格；空＝舊紀錄沒指（換版時補）
+  if (row && row.derived === 'pass' && Array.isArray(row.pass_basis)) {
+    node.appendChild(row.pass_basis.length
+      ? el('div', 'row-reason', '理由指到：' + row.pass_basis.map((b) => (b.quote ? `${b.label}「${b.quote}」` : b.label)).join('；'))
+      : el('div', 'row-reason dim', '舊紀錄：理由沒指到敘事的某一句或三條線卡的某一格（換版時補）'));
   }
   if (row && row.watch) node.appendChild(candidateWatchLine(row.watch));
   // 五題版面：confirm 條件、三個字與白話、燈已放在③②④底下（Phase 7 Step 7.0e），這一行只留候選狀態本身。
@@ -1396,7 +1413,8 @@ function candidateLine(view, inQuestions, noLink) {
     }
   }
   if (row) {
-    (row.preconditions || []).forEach((text) => node.appendChild(el('div', 'row-reason', '前提失效：' + text)));
+    // 起始門的失效理由已在四項那一行底下（`gateBlock`）；舊 artifact 沒有 start_gate 才照舊逐條印
+    if (!row.start_gate) (row.preconditions || []).forEach((text) => node.appendChild(el('div', 'row-reason', '前提失效：' + text)));
     // ⚠ 2026-11-03（第 18＋16 條）：只差已定價、重開條件兩行隨等回落併回可開退役（候選列不再帶 open_gaps／reopen）
     // 敘事該重寫：一行、每個原因兩到四個字（`alpha.candidates.rewrite_words`；2026-10-29 使用者：「該重寫為啥沒寫…一目了然」）；
     // 原句放 title。舊 artifact 沒帶 `rewrite_words` 就照舊逐句印。
@@ -1620,6 +1638,24 @@ function priceTopHead(top, notes) {
  *  2026-12-09 讀① 起燈只在這裡出現一次）。原本放在故事頁「回頭看」那一節的 verdict 搬到這裡。
  *  敘事的舊狀態燈（舊 refresh 判法「有假設改過，判斷還沒重看」）2026-12-09 修訂 A9 不上頁——30 頁亮、說不出是哪一條；
  *  artifact 的 `brief_status_light` 那一格 9C.6 才拆。 */
+/** 起始門四項（修訂 A10）：一行「起始門 會死嗎 ✓ 押的層 ✗ …」，沒過的每一項底下一句卡在哪（字是候選板的 `start_gate`
+ *  每一項的失效理由，畫面不另寫）。每一檔有 v2 敘事的都印——可開、缺 X、不要、已持有一樣。 */
+function gateBlock(gate) {
+  const out = [];
+  const line = el('div', 'gate-row');
+  line.appendChild(el('span', 'gate-title', '起始門'));
+  (gate.items || []).forEach((item) => {
+    line.appendChild(el('span', item.ok ? 'gate-ok' : 'gate-no', `${item.label} ${item.ok ? '✓' : '✗'}`));
+  });
+  out.push(line);
+  (gate.items || []).filter((item) => !item.ok).forEach((item) => {
+    // 失效理由多半自己就以那一項開頭（「會死嗎是紅…」）：開頭已是項名就不再前綴，同一個詞不印兩次
+    (item.failed || []).forEach((text) => out.push(el('p', 'gate-why',
+      String(text).startsWith(item.label) ? text : `${item.label}：${text}`)));
+  });
+  return out;
+}
+
 function statusLine(view) {
   const box = el('div', 'status-line');
   const candidate = candidateLine(view, true, true);
@@ -2281,7 +2317,14 @@ function pageStatusLines(payload, view) {
       const when = [row.watch.until && `${row.watch.until} 醒來重看`, row.watch.expires && `最晚 ${row.watch.expires} 到期`];
       out.push(`- 在等：${when.filter(Boolean).join('；') || '沒寫醒來與到期日'}`);
     }
-    (row.preconditions || []).forEach((text) => out.push(`- 前提失效：${text}`));
+    // 起始門四項（修訂 A10）：每一項過不過、沒過的卡在哪；舊 artifact 沒有 start_gate 才照舊印前提失效
+    if (row.start_gate) {
+      out.push(`- 起始門：${(row.start_gate.items || []).map((i) => `${i.label}${i.ok ? '過' : '沒過'}`).join('、')}`);
+      (row.start_gate.items || []).filter((i) => !i.ok)
+        .forEach((i) => (i.failed || []).forEach((text) => out.push(`- 卡在${i.label}：${text}`)));
+    } else {
+      (row.preconditions || []).forEach((text) => out.push(`- 前提失效：${text}`));
+    }
     (row.rewrite || []).forEach((text) => out.push(`- ${text}`));
   } else {
     out.push('- 候選狀態：這一頁沒有候選狀態（還沒寫敘事，或不在候選範圍）');

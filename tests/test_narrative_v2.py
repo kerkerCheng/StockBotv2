@@ -51,14 +51,19 @@ def _disproof(condition="若 JX 在 2026-12-31 前宣布新產能投產則供給
     return item
 
 
+#: 「不要」預設附的依據（修訂 A10：新寫的不要要指得回敘事的某一句或卡的某一格）——指 `_slots()` 我們賭什麼那一格的逐字
+PASS_BASIS = [{"slot": "our_bet", "quote": "InP 基板供給補不上"}]
+
+
 def _record(*, state="open", watch_id=None, reason=None, rides=None, disproof=None, answers=None, slots=None,
-            supersedes=None, acks=(), stamp=None, **kw) -> dict:
+            supersedes=None, acks=(), stamp=None, basis=None, **kw) -> dict:
+    basis = (PASS_BASIS if state == "pass" else None) if basis is None else basis
     return brief_record(
         company_id=CO, ticker=T, slots=slots or _slots(), record_version=RECORD_VERSION_V2,
         rides=[{"node": "tech:x", "unit": "layer", "reading_id": READ}] if rides is None else rides,
         disproof=[_disproof()] if disproof is None else disproof,
         answers=answers or {"priced_in": "yes", "in_numbers": "yes"},
-        candidate_state={"state": state, "watch_id": watch_id, "reason": reason},
+        candidate_state={"state": state, "watch_id": watch_id, "reason": reason, **({"basis": basis} if basis else {})},
         supersedes_id=supersedes, acknowledged_touched=list(acks),
         created_at=stamp or datetime.now(timezone.utc), **kw)
 

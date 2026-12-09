@@ -1416,7 +1416,7 @@ def cmd_brief_anchor(args: argparse.Namespace) -> int:
         if args.format == "json":
             print(json.dumps(gaps, ensure_ascii=False, indent=2))
             return 0
-        labels = {"held": "已持有", "open": "宣告可開（含前提失效）"}
+        labels = {"held": "已持有", "open": "宣告可開（含不可開・敘事說可開）"}
         print(f"事實句還沒錨點 {len(gaps)} 版（事實句 {sum(g['facts'] for g in gaps)} 句、沒錨點 {sum(g['missing'] for g in gaps)} 句）。"
               "其餘狀態換版時才補。")
         for scope in fa.ANCHOR_SCOPE:

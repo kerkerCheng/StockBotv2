@@ -135,9 +135,13 @@ def _candidate_overview(panel: Mapping[str, Any]) -> dict[str, Any]:
             # 已持有的檔敘事也可能宣告不要，卡片的狀態卻是已持有。（10-29 那時邊緣無法量也會蓋掉宣告；10-30 起只蓋可開）
             reason = row.get("reason_story") if row.get("derived") == "pass" else None
             # 邊緣判定少一個輸入的標記（2026-10-30）：產生端給的整句照抄（「邊緣無法量：缺分析師家數」），不在這裡造字
+            # 起始門沒過（修訂 A10）：卡片印「不可開：卡在 X」——只在落那兩個附組時給（缺 X 與已持有的卡片照印原狀態），
+            # 沒過的那幾項短標由產生端給（`alpha.candidates.gate_blocked_at`）
+            blocked = (row.get("gate_blocked_at") if row.get("derived") in ("precondition_failed", "gate_blocked")
+                       else None)
             return {"list_group": str(row["derived"]), "label": row.get("derived_label"), "absence_kind": None,
                     "sheet_verified": row.get("sheet_verified"), "missing_label": label, "reason_story": reason,
-                    "edge_note": row.get("edge_note")}
+                    "edge_note": row.get("edge_note"), "blocked_at": blocked}
         # 有候選列、值卻不在首頁分組字彙裡＝字彙漏了一格（不是「沒讀到」）：照實寫出那個值
         return {"list_group": "unavailable", "label": None, "absence_kind": "upstream_unavailable",
                 "reason": f"候選狀態的值 {row.get('derived')!r} 不在首頁分組字彙裡（alpha.candidates.LIST_GROUPS）"}
@@ -2636,7 +2640,7 @@ def candidate_series_path(store: StateArtifactStore) -> Path:
 
 
 def candidate_series_row(payload: Mapping[str, Any]) -> dict[str, Any]:
-    """候選板 artifact → 序列的一行：四組與四個附組的檔數、無敘事數、最老滯留天數。**照抄 artifact 的 `counts`**，
+    """候選板 artifact → 序列的一行：四組與五個附組（修訂 A10 起多 gate_blocked）的檔數、無敘事數、最老滯留天數。**照抄 artifact 的 `counts`**，
     不另算一份（`held` 在持股讀不到時是 `None`——照抄成 `null`，不是 0）。
     ⚠ 2026-11-03（盲點修法第 18＋16 條）起 `counts` 沒有 `priced_wait`（舊的等回落讀成可開）：之前的行照留（append-only），
     讀序列的人要以 11-03 為界分開讀 `counts.open`（決定紀錄 §10.3）。"""

@@ -30,10 +30,12 @@ def fake_candidates_payload(holdings: dict | None = None) -> dict:
     board = {
         "today": "2026-09-29",
         "groups": {"open": [dict(_ROW)], "missing": [], "pass": [], "held": []},
-        "side_groups": {"not_multiple": [], "edge_unmeasurable": [], "legacy": [], "precondition_failed": []},
+        # 修訂 A10（candidates/9）：多一個附組 gate_blocked「不可開・敘事說不要」
+        "side_groups": {"not_multiple": [], "edge_unmeasurable": [], "legacy": [], "precondition_failed": [],
+                        "gate_blocked": []},
         "counts": {"open": 1, "missing": 0, "pass": 0, "held": 0, "not_multiple": 0,
-                   "edge_unmeasurable": 0, "legacy": 0, "precondition_failed": 0, "no_narrative": 2,
-                   "addon_unchecked": 1},
+                   "edge_unmeasurable": 0, "legacy": 0, "precondition_failed": 0, "gate_blocked": 0,
+                   "no_narrative": 2, "addon_unchecked": 1},
         "oldest_stall_days": {"open": 0, "missing": None},
         "holdings": holdings if holdings is not None else {
             "status": "ok", "reason": None, "unresolved": ["7803.T"], "ignored": [], "ignored_problem": None,

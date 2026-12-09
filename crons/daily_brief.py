@@ -773,7 +773,7 @@ def captured_problems(*, now: datetime, capture_dir: Path | None) -> tuple[list[
 
 def candidate_short_lines(state_dir: Path | None) -> list[str]:
     """④ 的候選兩行：四個狀態（封閉字彙，0 也印、有檔印最老滯留）＋覆蓋（邊緣無法量、邊緣卻沒敘事每天印；舊版、
-    前提失效、量不到卻沒敘事不是 0 才印）。數字與心跳段 2 同一個函式（`heartbeat.candidate_counts`）。"""
+    量不到卻沒敘事不是 0 才印；不可開〔起始門沒過〕在四個狀態那一行，修訂 A10）。數字與心跳段 2 同一個函式（`heartbeat.candidate_counts`）。"""
     from crons import heartbeat as hb
 
     board, absence = hb._load_state(state_dir, "candidates")
@@ -786,7 +786,7 @@ def candidate_short_lines(state_dir: Path | None) -> list[str]:
         # 舊板（100 億市值／12 家硬門檻啟用時）：保留原本覆蓋行
         cover = f"- 覆蓋：邊緣無法量 {c['edge_unmeasurable']}｜邊緣卻沒敘事 {c['edge_gap']}"
         for key, label in (("open_unmeasurable", SIDE_LABELS["edge_unmeasurable"]), ("unmeasured", "量不到卻沒敘事"),
-                           ("legacy", "舊版"), ("precondition_failed", "前提失效"),
+                           ("legacy", "舊版"),
                            ("not_edge_pending", "非邊緣待確認"), ("on_threshold", "在門檻上")):
             if c.get(key):
                 cover += f"｜{label} {c[key]}"
@@ -794,7 +794,7 @@ def candidate_short_lines(state_dir: Path | None) -> list[str]:
         # Phase 9A Step 9A.2：硬門檻已拆，清掉「邊緣無法量／在門檻上」噪音；改印乾淨無敘事與大買家隔離計數
         no_narr_open = c["edge_gap"] + c["unmeasured"]
         cover = f"- 覆蓋：無敘事 {no_narr_open}｜大買家錨點隔離 {c['non_edge']}"
-        for key, label in (("legacy", "舊版"), ("precondition_failed", "前提失效"), ("not_buyable", "買不到不寫")):
+        for key, label in (("legacy", "舊版"), ("not_buyable", "買不到不寫")):
             if c.get(key):
                 cover += f"｜{label} {c[key]}"
     # 逾期型反證（2026-11-03 盲點修法第 10 條②）：每天印、0 也印——常駐計數器，不靠人記得（L14）

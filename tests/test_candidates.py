@@ -289,7 +289,10 @@ def test_the_narratives_own_touched_disproof_breaks_open_and_is_carried_on_every
         fired = {**touched, "status": "fired", "judgment": None, "source_ref": f"brief:{other.brief_id}#1"}
         w = [fired, _active("ew_1", kind="date", until="2026-11-13", wake_brief=CO)]
         got = _derive([other], watches=w)
-        assert got["group"] == state and got["rewrite"] == ["敘事該重寫：ew_9 醒來"]
+        # 修訂 A10：起始門每一檔都驗——醒來待判的反證讓「反證」那一項沒過；宣告不要的落「不可開・敘事說不要」，缺 X 照留原組
+        assert got["derived"] == {"missing": "missing", "pass": "gate_blocked"}[state]
+        assert got["start_gate"]["ok"] is False and got["gate_blocked_at"] == "反證"
+        assert got["rewrite"] == ["敘事該重寫：ew_9 醒來"]
         assert got["rewrite_words"] == ["條件醒了"]
 
 
@@ -306,7 +309,8 @@ def test_a_broken_link_says_why_it_broke_for_every_state_and_breaks_open(source,
     assert row["side"] == "precondition_failed" and len(row["rewrite"]) == 1 and label in row["rewrite"][0]
     assert row["rewrite_words"] == ["連結斷了"]          # 斷的原因含「觸及」「到期」也先認連結（先中先贏）
     passed = _derive([_brief(state="pass", reason="太貴", disproof=[LINK])], watches=watches)
-    assert passed["group"] == "pass" and label in passed["rewrite"][0]
+    # 修訂 A10：連結斷了＝「反證」那一項沒過，宣告不要的落「不可開・敘事說不要」（理由照留在列上、不上頁）
+    assert passed["side"] == "gate_blocked" and passed["gate_blocked_at"] == "反證" and label in passed["rewrite"][0]
 
 
 def test_link_breaks_feed_the_narrative_rewrite_queue_segment() -> None:
@@ -541,7 +545,8 @@ def test_load_board_merges_the_ledger_into_the_universe_and_shows_sheet_only_hol
 
     board = load_board([], today=TODAY, holdings_loader=lambda: [{"ticker": "FRA:2DG", "shares": 5.0, "bucket": "觀察"}])
     # 宇宙沒給：敘事 ledger 裡有的照上板；只在 Sheet 持有的也進宇宙與彙總（已持有最需要看會死嗎）
-    assert board["universe"] == [T, "SIVE.ST"] and board["counts"]["pass"] == 1
+    # 夾具那一份「不要」沒押讀圖：修訂 A10 起門沒過的不要落「不可開・敘事說不要」（整板路徑也照這一條分）
+    assert board["universe"] == [T, "SIVE.ST"] and board["counts"]["gate_blocked"] == 1 and board["counts"]["pass"] == 0
     assert board["rollup"]["universe"] == 2 and board["rollup"]["wipeout"]["companies"] == 2
     held = board["groups"]["held"]
     assert [r["ticker"] for r in held] == ["SIVE.ST"] and held[0]["note"] == "已持有、缺敘事"
@@ -567,7 +572,9 @@ def test_load_board_keeps_the_reason_when_three_questions_cannot_be_read(board_e
     board_env["tq_fail"].add(T)
     board = load_board([T], today=TODAY, holdings_loader=lambda: [{"ticker": "CASH", "shares": 0.0, "bucket": "CASH"}])
     assert board["rollup"]["not_read"] == {"n": 1, "tickers": [T], "reasons": {T: "OperationalError: locked"}}
-    assert board["groups"]["pass"][0]["three_words"]["will_it_die"] == "未讀到（OperationalError: locked）"
+    row = board["side_groups"]["gate_blocked"][0]                         # 沒押讀圖、三題讀不到：門沒過（修訂 A10）
+    assert row["three_words"]["will_it_die"] == "未讀到（OperationalError: locked）"
+    assert row["gate_blocked_at"] == "會死嗎、押的層、反證"                # 讀不到三題＝會死嗎驗不了（fail closed）；夾具也沒寫反證
 
 
 def test_load_board_says_the_ledger_is_missing_instead_of_no_narratives(board_env, monkeypatch, tmp_path) -> None:
@@ -601,7 +608,7 @@ def test_load_board_counts_ledger_parse_errors(board_env) -> None:
     with (board_env["ledger"] / "AXTI.jsonl").open("a", encoding="utf-8") as fh:
         fh.write("{這不是 json\n")
     board = load_board([T], today=TODAY, holdings_loader=lambda: [{"ticker": "CASH", "shares": 0.0, "bucket": "CASH"}])
-    assert board["ledger"]["parse_errors"] == 1 and board["counts"]["pass"] == 1   # 壞行現形，好的照上板
+    assert board["ledger"]["parse_errors"] == 1 and board["counts"]["gate_blocked"] == 1   # 壞行現形，好的照上板
 
 
 def test_load_board_shows_a_holding_whose_company_has_no_research_ticker(board_env, monkeypatch) -> None:

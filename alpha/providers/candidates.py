@@ -21,7 +21,8 @@ from typing import Any, Callable, Mapping, Sequence
 from ..bet_line import BET_GROUPS, bet_line, check_calendar
 from ..candidates import (
     ANSWER_WORDS, CANDIDATES_THIS_IS_NOT, GROUP_LABELS, GROUPS, IN_NUMBERS_LINES, RETIRED_STATE_LABELS,
-    REWRITE_STATE_WORDS, SIDE_GROUPS, SIDE_LABELS, UNANSWERED, assemble_board, body_version, cap_label,
+    REWRITE_STATE_WORDS, SIDE_GROUPS, SIDE_LABELS, START_GATE_ITEMS, UNANSWERED, assemble_board, body_version, cap_label,
+    gate_blocked_at,
     cited_identities, edge_note, held_index, judgment_version, new_edge_reason, not_edge_pending_note,
     on_threshold_entries, priced_since, rewrite_words, rides_reason, rollup,
     squash, stall_since, three_words, unread_new_edges, wipeout_worst,
@@ -62,7 +63,19 @@ def raw_text(ref: str) -> str:
 def open_preconditions(brief: InvestorBrief, *, reading_rows: Mapping[tuple[str, str], Mapping[str, Any]],
                        three_questions: Mapping[str, Any] | None, blocking: Sequence[str],
                        breaks: Sequence[Mapping[str, Any]], card: Mapping[str, Any] | None = None) -> list[str]:
-    """「可開」的起始門，每天重驗；回傳失效理由（空＝全部成立）。
+    """「可開」的起始門攤平成一串失效理由（空＝全部成立）——`start_gate` 四項的 `failed` 照項序接起來。"""
+    gate = start_gate(brief, reading_rows=reading_rows, three_questions=three_questions, blocking=blocking,
+                      breaks=breaks, card=card)
+    return [text for item in gate["items"] for text in item["failed"]]
+
+
+def start_gate(brief: InvestorBrief, *, reading_rows: Mapping[tuple[str, str], Mapping[str, Any]],
+               three_questions: Mapping[str, Any] | None, blocking: Sequence[str],
+               breaks: Sequence[Mapping[str, Any]], card: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """起始門四項（`alpha.candidates.START_GATE_ITEMS`），每天重驗：`{ok, items: [{key, label, ok, failed[]}]}`。
+
+    Phase 9C 修訂 A10（2026-12-09 使用者「好 go A」）：**每一檔有 v2 敘事的都驗**（可開、缺 X、不要、已持有），頂端印四項過或不過；
+    門沒過的檔顯示「不可開：卡在 X」，字是這裡每一項的失效理由（不另寫）。分組只看宣告可開與不要（`_derive_row`）。
 
     2026-11-03 起（盲點修法第 18＋16 條；AGENTS「讀到邊是加碼的門、不是起始的門」）起始門＝會死嗎不是紅、押的那一層讀過
     且判讀不是 neither、反證已寫下且有到期、已定價寫成一句脈絡（v2 契約本來就要七格與 answers）——加上本來就有的
@@ -71,40 +84,45 @@ def open_preconditions(brief: InvestorBrief, *, reading_rows: Mapping[tuple[str,
 
     已定價那一條（Phase 9C 修訂 A9，2026-12-09 使用者核准「改成看三條線卡、沒卡不擋」）：舊尺的稽核行（自家三年百分位、
     主題等權組中位數）不再看；`card`＝`alpha.three_lines_page.priced_in_line` 的回答——**有卡**時答 yes／no 卡的 ② 要算得出來，
-    答量不到而卡算得出來也算失效；沒卡（`has_card` 不是 True）或這一輪沒載入（None）不擋。"""
-    failed: list[str] = []
-    if not brief.rides:                                                        # ① 押的那一層讀過、判讀不是 neither
-        # 寫入端擋新寫的；舊紀錄（11-03 前的等回落讀成可開）可能沒押——驗不了押的層，不放行
-        failed.append("沒有押任何讀圖（起始門要押的那一層讀過、判讀不是 neither）")
-    for ride in brief.rides:
-        row = reading_rows.get((ride.node, ride.unit))
-        if row is None or row.get("reading_id") != ride.reading_id:
-            failed.append(f"押的讀圖 {ride.reading_id} 已不是現行（現行 {row.get('reading_id') if row else '沒有'}）")
-        elif row.get("status") not in CURRENT_READING_STATUSES:
-            failed.append(f"押的讀圖 {ride.reading_id} 狀態 {row.get('status')}（只有 current／stale_low 算現行）")
-        elif row.get("kind") not in OPEN_READING_KINDS:
-            failed.append(f"押的讀圖 {ride.reading_id} 判讀是 {row.get('kind')}（起始門要押的那一層判讀不是 neither）")
-    if not brief.disproof:                                                     # ② 反證已寫下且有到期
-        failed.append("沒寫反證（起始門要反證已寫下且有到期——知道什麼時候認錯才開始）")
-    if three_questions is None:                                                # ③ 會死嗎不是紅、answers 的稽核行還在
-        failed.append("這次讀不到三題稽核區，會死嗎與 answers 都驗不了（fail closed）")
+    答量不到而卡算得出來也算失效；沒卡（`has_card` 不是 True）或這一輪沒載入（None）不擋。
+
+    四項各裝哪幾條：會死嗎＝四盞燈（三題稽核區讀不到也在這一項，fail closed）；押的層＝押的讀圖現行且判讀不是 neither；
+    反證＝反證已寫下、沒有待處置的反證 watch、連結的反證來源仍在盯；已定價＝已定價對得上三條線卡、出現在數字裡的答案對得上稽核行
+    （v2 的兩個答案，AGENTS「已定價嗎寫成一句脈絡」那一項）。"""
+    failed: dict[str, list[str]] = {key: [] for key, _ in START_GATE_ITEMS}
+    if three_questions is None:                                                # 會死嗎不是紅
+        failed["will_it_die"].append("這次讀不到三題稽核區，會死嗎與 answers 都驗不了（fail closed）")
     else:
         worst, grey = wipeout_worst(three_questions)
         if worst == "red":
-            failed.append("會死嗎是紅（四盞燈至少一盞紅）——起始門要會死嗎不是紅")
+            failed["will_it_die"].append("會死嗎是紅（四盞燈至少一盞紅）——起始門要會死嗎不是紅")
         elif worst is None:
-            failed.append(f"會死嗎四盞燈都讀不到（灰 {grey}）——驗不了不是紅（fail closed）")
-    answers = brief.answers
+            failed["will_it_die"].append(f"會死嗎四盞燈都讀不到（灰 {grey}）——驗不了不是紅（fail closed）")
+    if not brief.rides:                                                        # 押的那一層讀過、判讀不是 neither
+        # 寫入端擋新寫的可開；舊紀錄（11-03 前的等回落讀成可開）與不要、缺 X 可能沒押——驗不了押的層，不放行
+        failed["reading"].append("沒有押任何讀圖（起始門要押的那一層讀過、判讀不是 neither）")
+    for ride in brief.rides:
+        row = reading_rows.get((ride.node, ride.unit))
+        if row is None or row.get("reading_id") != ride.reading_id:
+            failed["reading"].append(f"押的讀圖 {ride.reading_id} 已不是現行（現行 {row.get('reading_id') if row else '沒有'}）")
+        elif row.get("status") not in CURRENT_READING_STATUSES:
+            failed["reading"].append(f"押的讀圖 {ride.reading_id} 狀態 {row.get('status')}（只有 current／stale_low 算現行）")
+        elif row.get("kind") not in OPEN_READING_KINDS:
+            failed["reading"].append(f"押的讀圖 {ride.reading_id} 判讀是 {row.get('kind')}（起始門要押的那一層判讀不是 neither）")
+    if not brief.disproof:                                                     # 反證已寫下且有到期、沒有待處置、連結還在盯
+        failed["disproof"].append("沒寫反證（起始門要反證已寫下且有到期——知道什麼時候認錯才開始）")
+    failed["disproof"].extend(f"待處置的反證 watch：{b}" for b in blocking)
+    failed["disproof"].extend(f"連結 {b['link_source_ref']}：{b.get('label') or '已換版'}" for b in breaks)
+    answers = brief.answers                                                    # 已定價（與出現在數字裡）對得上依據
     if answers is not None and three_questions is not None:
         if answers.in_numbers in ("yes", "no") and not _valued(three_questions, "in_numbers", IN_NUMBERS_LINES):
-            failed.append("出現在數字裡的稽核行已缺席（宣告時有值）")
+            failed["priced_in"].append("出現在數字裡的稽核行已缺席（宣告時有值）")
         # 對稱面：答量不到、今天量得到了——宣告時的前提也失效了
         if answers.in_numbers == "unmeasurable" and _valued(three_questions, "in_numbers", IN_NUMBERS_LINES):
-            failed.append("出現在數字裡答量不到，今天稽核行有值（宣告時量不到）")
-    failed.extend(priced_in_card_problems(answers.priced_in if answers is not None else None, card))
-    failed.extend(f"待處置的反證 watch：{b}" for b in blocking)                # ④ 歸屬本檔的 watch 沒有待判
-    failed.extend(f"連結 {b['link_source_ref']}：{b.get('label') or '已換版'}" for b in breaks)   # ⑤ 連結來源仍在盯
-    return failed
+            failed["priced_in"].append("出現在數字裡答量不到，今天稽核行有值（宣告時量不到）")
+    failed["priced_in"].extend(priced_in_card_problems(answers.priced_in if answers is not None else None, card))
+    items = [{"key": key, "label": label, "ok": not failed[key], "failed": failed[key]} for key, label in START_GATE_ITEMS]
+    return {"ok": all(item["ok"] for item in items), "items": items}
 
 
 # ---------------------------------------------------------------------------
@@ -400,6 +418,10 @@ def _derive_row(ticker: str, company_id: str | None, *, records: Sequence[Invest
         **_reason_story(brief if v2 else None, stories),
         "preconditions": [], "rewrite": [], "rewrite_watch_ids": [], "rewrite_words": [],
         "rewrite_rides": [], "rewrite_new_edges": [],
+        # 起始門四項（修訂 A10）：每一檔有 v2 敘事的都驗（`start_gate`）；None＝沒有 v2 敘事（驗不了，不是過了）。
+        # `gate_blocked_at`＝沒過的那幾項短標（「押的層、反證」）；`pass_basis`＝「不要」的理由指到哪裡（只有不要有，
+        # 空 list＝舊紀錄沒指依據；其餘狀態 None）
+        "start_gate": None, "gate_blocked_at": None, "pass_basis": None,
         # 敘事 stale ②④（2026-11-03）：正文版騎的讀圖 vs 這一格現行的讀圖，判讀或供給側家數變了（`body_behind_readings`）；
         # 沒比成的格數另計（讀圖紀錄找不到——不是 0）
         "rewrite_reading_changes": [], "reading_change_unchecked": 0,
@@ -479,6 +501,14 @@ def _derive_row(ticker: str, company_id: str | None, *, records: Sequence[Invest
     row["confirm_summary"] = confirm_summary(row["confirm"])      # 個股頁首屏只數在等的那幾條（2026-10-29）
     breaks = link_breaks([brief], watches=watches)
     row["rewrite"].extend(f"連結 {b['link_source_ref']}：{b.get('label')}" for b in breaks)
+    # 起始門四項（修訂 A10）：不論宣告哪一態都驗——頂端印四項過或不過；分組只看宣告可開與不要（下面 `settle`）
+    blocking = blocking_for_open(str(company_id), ticker, watches=watches, lifecycle=lifecycle,
+                                 brief_ids=brief_ids, current_brief=brief)
+    row["start_gate"] = start_gate(brief, reading_rows=reading_rows, three_questions=three_questions,
+                                   blocking=blocking, breaks=breaks, card=priced_card)
+    row["gate_blocked_at"] = gate_blocked_at(row["start_gate"])
+    if eff == "pass":
+        row["pass_basis"] = [b.view() for b in cs.basis]
     pending = pending_rewrite(str(company_id), watches=watches, brief_ids=brief_ids)
     for w in pending:
         state = narrative_rewrite_state(w)
@@ -582,24 +612,30 @@ def _derive_row(ticker: str, company_id: str | None, *, records: Sequence[Invest
             if eff == "open":
                 row.update(side="edge_unmeasurable", derived="edge_unmeasurable")
                 return row
-            row.update(group=eff, derived=eff)
-            return row
+            return _settle(row, eff)
         if state != "edge":
             row["edge_note"] = edge_note(edge)
             if eff == "open":
                 row.update(side="edge_unmeasurable", derived="edge_unmeasurable")
                 return row
-            row.update(group=eff, derived=eff)
-            return row
+            return _settle(row, eff)
     if eff == "open":
-        blocking = blocking_for_open(str(company_id), ticker, watches=watches, lifecycle=lifecycle,
-                                     brief_ids=brief_ids, current_brief=brief)
-        row["preconditions"] = open_preconditions(brief, reading_rows=reading_rows, three_questions=three_questions,
-                                                  blocking=blocking, breaks=breaks, card=priced_card)
+        row["preconditions"] = [text for item in row["start_gate"]["items"] for text in item["failed"]]
         if row["preconditions"]:
             row.update(side="precondition_failed", derived="precondition_failed")
             return row
-    row.update(group=eff, derived=eff)
+    return _settle(row, eff)
+
+
+def _settle(row: dict[str, Any], eff: str | None) -> dict[str, Any]:
+    """宣告缺 X／不要（與門過了的可開）照宣告分組——除了**宣告不要而起始門沒過**：落附組 `gate_blocked`
+    （修訂 A10：「門沒過就直接顯示『不可開：卡在 X』，不用人寫理由。『不要』只留給四項都過了、但研究判斷不押的情況」）。
+    缺 X 不搬（它本來就在說缺什麼、有一筆在等的 watch），四項照印在列上。"""
+    gate = row.get("start_gate")
+    if eff == "pass" and isinstance(gate, Mapping) and gate.get("ok") is False:
+        row.update(side="gate_blocked", derived="gate_blocked")
+    else:
+        row.update(group=eff, derived=eff)
     return row
 
 
@@ -1298,5 +1334,5 @@ __all__ = ["ANSWER_WORDS", "BOARD_INPUTS_NOT_COMPARED", "CANDIDATES_THIS_IS_NOT"
            "UNANSWERED", "assemble_board", "assertions_for", "bet_index", "board_input_events", "board_inputs_since",
            "board_rewrite", "candidate_context", "cohort_check",
            "deadline_reminder", "derive_row", "held_index", "held_on_board", "raw_text",
-           "knowable_bar_day", "lights_for", "load_board", "open_preconditions", "page_input", "rollup", "shared_bet",
+           "knowable_bar_day", "lights_for", "load_board", "open_preconditions", "page_input", "rollup", "shared_bet", "start_gate",
            "stall_since", "three_words"]

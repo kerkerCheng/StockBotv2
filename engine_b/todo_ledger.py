@@ -187,6 +187,9 @@ COVERAGE: Mapping[str, str] = {
     "candidate:edge_unmeasurable": "wait",       # 宣告可開、邊緣判定少一個輸入：不放行、等量得到（2026-10-30 起缺 X／不要照敘事分組）
     "candidate:legacy": "todo.narrative",
     "candidate:precondition_failed": "todo.narrative",
+    # 起始門沒過、敘事說不要（Phase 9C 修訂 A10）：不是待做——門沒過本來就不押，畫面印「不可開：卡在 X」；門每天重驗，
+    # 過了就回到「不要」（舊紀錄沒指依據的另算 counts.pass_no_basis，換版時補）
+    "candidate:gate_blocked": "terminal",
     "candidate:no_narrative": "retired_admin",           # Phase 9A.4：隨 100 億市值邊緣硬門檻停辦 todo.edge_no_narrative
     # --- 讀圖狀態（alpha.structure_reading.staleness.READING_STATUSES）
     "reading:current": "terminal",
@@ -515,7 +518,7 @@ def collect(*, today: date, leads_store: Mapping[str, Any], watches: Sequence[Ma
         bits += [f"{BEHIND_KINDS[k]} {len(names)}（{'、'.join(sorted(names))}）" for k, names in behind.items() if names]
         if breaks:
             bits.append(f"連結斷 {len(breaks)}")
-        bits += [{"precondition_failed": "前提失效", "legacy": "舊版", "not_multiple": "非邊緣仍有敘事"}[b.split()[0]]
+        bits += [{"precondition_failed": "不可開・敘事說可開", "legacy": "舊版", "not_multiple": "非邊緣仍有敘事"}[b.split()[0]]
                  + " " + b.split()[1] for b in board]
         # 沒讀到不是 0（INV-3）：候選板讀不到，後幾種都沒算進來；圖讀不到，新邊沒讀沒算；讀圖紀錄讀不到（或舊板沒有這一格），
         # 判讀／家數變了沒算

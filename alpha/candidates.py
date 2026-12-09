@@ -7,8 +7,8 @@
 就經 `alpha/providers/__init__` 把 Neo4j provider、Engine C、yfinance、requests 全載進來——心跳 import 期多了一整串會失敗的
 相依，而且請求路徑測試的「request path 不得載入模型／IO 模組」哨兵在 fixture 階段就被預載瞎掉（通過與失效同形，L13）。
 
-封閉字彙：四組 `GROUPS`（可開／缺 X／不要／已持有）＋四個附組 `SIDE_GROUPS`
-（非倍率候選／可開但邊緣無法量／舊版／前提失效）。**組內按 ticker 字母**；沒有分數、沒有名次（AGENTS 消費契約）。
+封閉字彙：四組 `GROUPS`（可開／缺 X／不要／已持有）＋五個附組 `SIDE_GROUPS`
+（非倍率候選／可開但邊緣無法量／舊版／不可開・敘事說可開／不可開・敘事說不要——後兩個是起始門沒過，修訂 A10）。**組內按 ticker 字母**；沒有分數、沒有名次（AGENTS 消費契約）。
 可開為零就零——讓它非空的路是研究，不是放寬任何一條前提（硬約束 7）；門的設計只由使用者在決定紀錄裡改
 （2026-11-03 盲點修法第 18＋16 條：可開分起始與加碼兩道門，「已定價等回落」併回可開）。
 """
@@ -32,11 +32,30 @@ RETIRED_STATE_LABELS: Mapping[str, str] = {"priced_wait": "已定價等回落（
 #: 退役的宣告值從哪一刻起讀成接手它的那一態（第 18＋16 條上線：2026-11-03 台北 00:00）。滯留從這一刻起算——在這之前那幾版
 #: 給人看的是等回落、不是可開（11-04 R2：STLTECH.NS 11-03 才進可開，短版 ③ 卻印「可開 7 天」；INV-6）。
 RETIRED_READ_SINCE = datetime(2026, 11, 2, 16, 0, tzinfo=timezone.utc)
-SIDE_GROUPS: tuple[str, ...] = ("not_multiple", "edge_unmeasurable", "legacy", "precondition_failed")
+SIDE_GROUPS: tuple[str, ...] = ("not_multiple", "edge_unmeasurable", "legacy", "precondition_failed", "gate_blocked")
 #: `edge_unmeasurable` 只裝**宣告可開**、邊緣判定少一個輸入的檔（缺輸入不放行）；缺 X／不要照敘事分組、
 #: 列上帶 `edge_note`（2026-10-30 使用者「好 改吧」：原本一律蓋掉宣告，9 檔裡 5 檔缺 X、4 檔不要都被藏進這一組——L12）。
+#: 起始門沒過的兩個附組（Phase 9C 修訂 A10，2026-12-09 使用者「好 go A」：「門沒過就直接顯示『不可開：卡在 X』，不用人寫理由。
+#: 『不要』只留給四項都過了、但研究判斷不押的情況」）：`precondition_failed`＝敘事說可開、門沒過（敘事該重寫）；
+#: `gate_blocked`＝敘事說不要、門沒過（不是待做——門沒過本來就不押，人寫的理由不上頁）。缺 X 與已持有照留原組、四項照印。
 SIDE_LABELS: Mapping[str, str] = {"not_multiple": "非倍率候選", "edge_unmeasurable": "可開但邊緣無法量",
-                                  "legacy": "舊版（缺候選狀態）", "precondition_failed": "前提失效"}
+                                  "legacy": "舊版（缺候選狀態）", "precondition_failed": "不可開・敘事說可開",
+                                  "gate_blocked": "不可開・敘事說不要"}
+#: 起始門四項（AGENTS「候選狀態是封閉字彙」那一句的四項；修訂 A10 起每一檔有 v2 敘事的都驗）：鍵 → 頂端那一行的短標。
+#: 失效理由的字是門自己寫的（`alpha.providers.candidates.start_gate`），這裡只給短標。
+START_GATE_ITEMS: tuple[tuple[str, str], ...] = (
+    ("will_it_die", "會死嗎"),
+    ("reading", "押的層"),
+    ("disproof", "反證"),
+    ("priced_in", "已定價"),
+)
+
+
+def gate_blocked_at(gate: Mapping[str, Any] | None) -> str | None:
+    """起始門沒過的那幾項短標（「押的層、反證」）；門過了、或這一列沒驗（沒有 v2 敘事）＝None。"""
+    if not isinstance(gate, Mapping) or gate.get("ok") is not False:
+        return None
+    return "、".join(str(i.get("label")) for i in gate.get("items") or () if i.get("ok") is False) or None
 #: 首頁（單檔判讀清單）的分組（2026-10-07 使用者指示）：候選板同一組字＋兩個出口——沒寫敘事、這次沒讀到（L12：兩件事）。
 #: **順序是閱讀順序，不是名次**：研究時間花最多的在上（已持有、可開、缺 X——Phase 7 A4「深度」壓在這裡），
 #: 敘事要重寫的其次，判斷過「不要」的在最後；組內一律 ticker 字母序（AGENTS：不得輸出跨檔全序）。
@@ -44,7 +63,8 @@ SIDE_LABELS: Mapping[str, str] = {"not_multiple": "非倍率候選", "edge_unmea
 #: 該寫還沒寫（研究待做）；`not_edge_no_narrative`＝非邊緣、規定不寫（不是待做，放在「不要」之後）；
 #: `not_buyable_no_narrative`＝邊緣但買不到（`config/execution_access.json` 的例外，11-03 起不寫個股敘事；2026-11-19）。
 LIST_GROUPS: tuple[str, ...] = ("held", "open", "missing", "precondition_failed", "legacy",
-                                "edge_unmeasurable", "no_narrative", "not_multiple", "pass", "not_edge_no_narrative",
+                                "edge_unmeasurable", "no_narrative", "not_multiple", "gate_blocked", "pass",
+                                "not_edge_no_narrative",
                                 "not_buyable_no_narrative", "unavailable")
 LIST_GROUP_LABELS: Mapping[str, str] = {**GROUP_LABELS, **SIDE_LABELS, "no_narrative": "還沒寫敘事（邊緣，該寫）",
                                         "not_edge_no_narrative": "不寫敘事（非邊緣）",
@@ -794,6 +814,8 @@ def assemble_board(rows: Sequence[Mapping[str, Any] | None], *, universe: Sequen
     counts["checkpoint_passed"] = sum(1 for row in rows if row is not None and row.get("checkpoint_passed"))
     # 組變了（2026-12-03，failure log #164 第 3 次）：照名字在「敘事該重寫」清單裡（kind=cohort），這裡只計數
     counts["cohort_changed"] = sum(1 for row in rows if row is not None and row.get("cohort_changed"))
+    # 「不要」的理由沒指到依據的舊紀錄（修訂 A10）：新寫的寫入端擋，舊的照讀、這裡常駐計數（換版時補）
+    counts["pass_no_basis"] = sum(1 for row in groups["pass"] if row.get("pass_basis") == [])
     return {"groups": groups, "side_groups": sides, "counts": counts, "oldest_stall_days": oldest,
             "universe": sorted(universe),
             "holdings": {"status": held.get("status"), "reason": held.get("reason"),
@@ -804,7 +826,7 @@ def assemble_board(rows: Sequence[Mapping[str, Any] | None], *, universe: Sequen
             "narrative_rewrite": [dict(b) for b in narrative_rewrite]}
 
 
-__all__ = ["ADDON_GROUPS", "ANSWER_WORDS", "CANDIDATES_THIS_IS_NOT", "CARD_NOT_LOADED_LINE", "CHECKPOINT_PASSED_PREFIX", "GROUPS", "GROUP_LABELS", "IN_NUMBERS_LINES",
+__all__ = ["ADDON_GROUPS", "ANSWER_WORDS", "START_GATE_ITEMS", "gate_blocked_at", "CANDIDATES_THIS_IS_NOT", "CARD_NOT_LOADED_LINE", "CHECKPOINT_PASSED_PREFIX", "GROUPS", "GROUP_LABELS", "IN_NUMBERS_LINES",
            "LIGHT_ORDER", "LIGHT_WORDS", "LIST_GROUPS", "LIST_GROUP_LABELS", "NEW_EDGES_PREFIX", "NOT_EDGE_PENDING_PREFIX",
            "ON_THRESHOLD_WORDS", "RETIRED_READ_SINCE", "RETIRED_STATE_LABELS",
            "REWRITE_STATE_WORDS", "REWRITE_WHY", "RIDES_SUPERSEDED_PREFIX", "SIDE_GROUPS", "SIDE_LABELS", "UNANSWERED",

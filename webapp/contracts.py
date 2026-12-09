@@ -105,7 +105,11 @@ STATE_SCHEMA_VERSIONS: dict[str, str] = {
     # 清單多 `kind=checkpoint`、板多 `checkpoint_check`——加法欄、不升版：讀的一方（⑤）把沒有這一格讀成「沒核（舊板）」。
     # 2026-12-03（組變了；failure log #164 第 3 次）：列多 `cohort_changed`、counts 多 `cohort_changed`、清單多 `kind=cohort`、
     # 板多 `cohort_check`——加法欄、不升版：讀的一方（⑤）把沒有這一格讀成「沒算（舊板）」。
-    "candidates": "stockbot-app/candidates/8",
+    # /9（2026-12-09 Phase 9C 修訂 A10：起始門機械化）：起始門每一檔有 v2 敘事的都驗——列多 `start_gate`（四項過不過）、
+    # `gate_blocked_at`（沒過的那幾項短標）、`pass_basis`（不要的理由指到哪裡；空＝舊紀錄沒指）；附組多 `gate_blocked`
+    # （敘事說不要、門沒過——**`groups.pass` 從此不含它們**）；counts 多 `gate_blocked`、`pass_no_basis`。
+    # 「不要」那一組的意思變了，舊 /8 照新讀法會把門沒過的檔數成不要、不可開數成 0（L12），所以升版。
+    "candidates": "stockbot-app/candidates/9",
     # 2026-10-07（個股頁 plan S4b）：層說明的純文字閱讀頁——ledger 全文、出處與文件自宣告、每條主張的 watch 狀態、
     # 哪幾頁連過來 → 9。不做版面與示意圖（S5）。
     "layer_notes": "stockbot-app/layer_notes/1",

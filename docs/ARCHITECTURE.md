@@ -774,7 +774,19 @@ alpha／beta 界線用 `risk/hard_caps.py` 匯出的 `beta_instrument_for`／`is
 與這裡共用一條——有卡而 ② 算得出來不准答量不到、答是／否要 ② 算得出來；**沒卡、這一輪沒載入都不擋**〔124 檔沒卡不回補〕；卡由
 `alpha.providers.three_lines.priced_in_states` 一次載入、經 `candidate_context()["priced_cards"]` 給每一列，照抄到列上的 `priced_in_card`；
 舊尺〔自家三年百分位、組中位數〕的稽核行不再參與）、
-歸屬本檔的 watch 沒有待判、連結的反證來源仍在盯——破了進「前提失效」；寫入端 ⑥ 擋寫入當下驗得到的那幾項（讀圖判讀、反證、待處置的反證 watch、已定價對卡）。
+歸屬本檔的 watch 沒有待判、連結的反證來源仍在盯——破了進「前提失效」（附組 `precondition_failed`，2026-12-09 起標籤「不可開・敘事說可開」）；寫入端 ⑥ 擋寫入當下驗得到的那幾項（讀圖判讀、反證、待處置的反證 watch、已定價對卡）。
+**起始門機械化**（2026-12-09 Phase 9C 修訂 A10，使用者「好 go A」；決定紀錄 §10.6；candidates/9）：門拆成四項
+`alpha.candidates.START_GATE_ITEMS`（會死嗎／押的層／反證／已定價——反證那一項含待處置的反證 watch 與連結斷、已定價那一項含出現在數字裡的答案），
+`alpha/providers/candidates.py::start_gate` 回 `{ok, items:[{key, label, ok, failed[]}]}`，`open_preconditions` 是它的攤平（字一樣）。
+**每一列有 v2 敘事的都驗**（可開、缺 X、不要、已持有；`blocking_for_open` 因此每列都算），列帶 `start_gate`、`gate_blocked_at`（沒過的短標，
+`alpha.candidates.gate_blocked_at`）。分組（`_settle`）：宣告可開而門沒過照舊進 `precondition_failed`；**宣告不要而門沒過進新附組 `gate_blocked`**
+「不可開・敘事說不要」（`todo_ledger` 登記 terminal——不是待做）；缺 X、已持有不搬。「不要」的依據：契約 `CandidateState.basis`
+（`PassBasis`：`{slot, quote}`＝這一版敘事某一格的逐字，`InvestorBrief._check_v2_static` 核逐字在那一格；或 `{card}`＝`PASS_BASIS_CARD_CELLS`
+八格之一），只有不要能帶、空的不進 payload（舊 brief_id 不變）；寫入端 ④c 要求新寫的不要至少一條、指卡的格要這一檔寫入當下有卡
+（`ctx.priced_card`）——門過不過不在寫入端擋。列帶 `pass_basis`（不要才有；空＝舊紀錄沒指），`counts.pass_no_basis` 常駐。
+畫面：個股頁頂端狀態列（`app.js::candidateLine`／`gateBlock`）印「起始門 會死嗎 ✓ 押的層 ✗ …」與每一項卡在哪，兩個不可開的狀態字寫
+「不可開：卡在 X」、門沒過的不要不印人寫的理由；首頁卡片照 `_candidate_overview` 的 `blocked_at`。心跳段 2 與短版 ④ 的四狀態那一行
+多「不可開 N（敘事說可開 a｜敘事說不要 b）」、「不要 N（舊紀錄沒指依據 k）」，原本覆蓋行的「前提失效 N」併進去。
 **讀到邊與十項深挖清單不在門裡，是加碼條件**：敘事帶選填的 `depth_check`（`alpha/narrative/depth_check.py`：每項四種寫法——引用（開頭限
 `CITATION_PREFIXES`：一手／私人節錄、讀圖 id、圖、Engine C、alpha 推導、thesis、網址；節錄檔與讀圖 id 寫入端 ⑬ 驗得到）｜`不適用：理由`｜
 `加碼條件：c<n>`（指向同一份的 `confirm[]`）｜`缺：…`；四種都不是的字（「待查」）契約拒收、不算查過——2026-11-04 R2，L18；只在非空時進 id
@@ -915,9 +927,9 @@ AnalystView.brief（optional）→ APP 首屏 briefCard；六張卡收進「為�
   （open／missing／pass；**held 不收**，由 Sheet 推導；2026-11-03 起 priced_wait 退役——舊紀錄照 parse、讀成可開，寫入端 ④⁰ 拒收新的；
   舊紀錄的 `reopen` 重開條件照存、不再讀；畫面上「敘事宣告」印當時的字〔列上 `declared_retired_label`〕、滯留從讀成可開那一刻
   〔`alpha.candidates.RETIRED_READ_SINCE`〕起算，不把之前的等回落天數算成可開——2026-11-04 R2，INV-6）、`depth_check`（深挖清單十項，選填，
-  2026-11-03）、`history_not_comparable`、`acknowledged_touched[]`。
+  2026-11-03）、`history_not_comparable`、`acknowledged_touched[]`；`candidate_state.basis`（不要的依據，2026-12-09 修訂 A10：`{slot, quote}` 逐字在這一版那一格、或 `{card}` 三條線卡八格之一；只有不要能帶、空的不進 payload）。
 - **寫入當下才成立的檢查只放寫入端**（`alpha/providers/briefs.py::v2_write_problems`）：讀圖現行（current／stale_low）、本公司在讀圖快照供給側、
-  answers 與稽核行一致、缺 X 指向本公司 active 的 `wake_brief` watch、可開的起始門裡寫入當下驗得到的那幾項（⑥：押的讀圖判讀不是 neither、
+  answers 與稽核行一致、缺 X 指向本公司 active 的 `wake_brief` watch、新寫的「不要」至少一條依據、指卡的格要寫入當下有卡（④c，修訂 A10）、可開的起始門裡寫入當下驗得到的那幾項（⑥：押的讀圖判讀不是 neither、
   反證已寫、沒有待處置的反證 watch、已定價對得上三條線卡——**會死嗎不在寫入端驗**，寫入端不載燈，紅燈的可開照收、隔天由候選板落前提失效）、
   **退役記號一律拒收**（⑮，2026-12-09 修訂 A9：任何一格與候選理由帶 `{own_history_pctile}`／`{own_history_basis}`／`{cohort_median}`／「自家三年」／
   「非邊緣」——`alpha/narrative/contracts.py::RETIRED_RULE_MARKS`，與 ⑤ 被動格「敘事還在用舊尺」共用 `brief_retired_marks`；只擋寫入，舊紀錄照讀、
