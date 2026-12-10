@@ -219,6 +219,7 @@ def test_calendar_is_by_date_within_two_weeks_and_keeps_past_ones(client) -> Non
     far = next(d for d in cal["dates"] if d["date"] == (today + timedelta(days=40)).isoformat())
     assert [s["ticker"] for s in far["stocks"]] == ["CCC"] and far["near"] is False and far["past"] is False
     assert (cal["days"], cal["max_days"]) == (14, 90)
+    assert "只列有頁的 5 檔" in cal["note"]                         # 母體說得出來（9C 結案 R2 F2；INV-3）
     assert all(d["near"] for d in cal["dates"] if d["date"] <= (today + timedelta(days=14)).isoformat())
     assert far["stocks"][0]["items"] == [{"kind": "review", "kind_label": "重看日", "text": None}]
     # 對帳日：只列今天以後、90 天以內的，原句跟著走；過了的對帳日不列（那一檔下次物化自己跳下一個）

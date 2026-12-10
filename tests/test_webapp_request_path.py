@@ -19,7 +19,7 @@ from __future__ import annotations
 import ast
 import hashlib
 import socket
-from datetime import date
+from datetime import date, datetime, timezone
 import sys
 from pathlib import Path
 
@@ -27,7 +27,8 @@ import pytest
 from starlette.testclient import TestClient
 
 from webapp.api import create_app
-from webapp.materialize import materialize_view
+from webapp.buyer_health import build_buyer_health_artifact
+from webapp.materialize import build_candidates_artifact, materialize_view, no_page_entry, write_vocabularies
 from webapp.store import ArtifactStore, StateArtifactStore
 
 from test_webapp_materialize import fake_view
@@ -99,9 +100,32 @@ def _imports(path: Path) -> set[str]:
     return out
 
 
+#: Phase 9C 加的三條請求分支（結案 R2 F1：原本四種證明一條都沒走到）——健康度條、沒做完的 404、大買家不產頁的 404。
+NOT_DONE, NO_PAGE = "UNDONE", "NVDA"
+
+
+def _candidates_with_a_not_done_row() -> dict:
+    """候選板多一列沒做完的（帶 `page_gaps`／`light`／`choice`）：首頁名單的燈與個股的 `not_done` 404 都讀它。"""
+    payload = fake_candidates_payload()
+    board = {k: payload[k] for k in ("groups", "side_groups", "counts", "holdings", "universe", "no_narrative")}
+    undone = dict(payload["groups"]["open"][0], ticker=NOT_DONE, company_id="co:undone", page_gaps=["story"],
+                  light={"key": "not_done", "label": "沒做深"},
+                  choice={"pending": False, "wait_until": None, "wait_expired": None, "not_done": True})
+    board["groups"] = {**board["groups"], "open": [*board["groups"]["open"], undone]}
+    board.update(today="2026-09-29", names={NOT_DONE: "還沒做完"},
+                 choice_check={"status": "ok", "pending": 0, "waiting": 0, "not_done": 1, "reason": None})
+    return build_candidates_artifact(board, generated_at=datetime(2026, 9, 29, tzinfo=timezone.utc))
+
+
+def _buyer_health_ctx() -> dict:
+    series = {"key": "capex", "label": "CAPEX", "proxy": "代理", "currency": "USD", "gaps": [], "absence": None,
+              "points": [{"period": "2026Q2", "value": 1.0e11, "yoy": 0.6, "known_on": "2026-08-01"}]}
+    return {"config": {"series": {"capex": {}}}, "series": {"capex": series}}
+
+
 @pytest.fixture()
 def app_dir(tmp_path):
-    """一個裝了三檔 artifact 的目錄（READY／ABSTAIN／PENCE，涵蓋三種缺席語意）。"""
+    """一個裝了三檔 artifact 的目錄（READY／ABSTAIN／PENCE，涵蓋三種缺席語意）＋9C 的健康度條、沒做完的列、不產頁名單。"""
     store = ArtifactStore(tmp_path)
     store.write(materialize_view(fake_view("READY")))
     store.write(materialize_view(fake_view(
@@ -115,10 +139,13 @@ def app_dir(tmp_path):
     StateArtifactStore(tmp_path / "state").write(fake_beta_payload())
     StateArtifactStore(tmp_path / "state").write(fake_graph_walk_payload())
     StateArtifactStore(tmp_path / "state").write(fake_positions_payload())
-    StateArtifactStore(tmp_path / "state").write(fake_candidates_payload())
+    StateArtifactStore(tmp_path / "state").write(_candidates_with_a_not_done_row())
     StateArtifactStore(tmp_path / "state").write(build_structure_readings_artifact(rows=[]))
     StateArtifactStore(tmp_path / "state").write(fake_layer_notes_payload())
     StateArtifactStore(tmp_path / "state").write(build_daily_artifact(day=date(2026, 10, 8), brief_md="Daily｜短版"))
+    StateArtifactStore(tmp_path / "state").write(build_buyer_health_artifact(
+        _buyer_health_ctx(), generated_at=datetime(2026, 12, 9, tzinfo=timezone.utc)))
+    write_vocabularies(store, no_page=no_page_entry({NO_PAGE: "co:nvidia"}))
     return tmp_path
 
 
@@ -176,16 +203,27 @@ def test_serve_modules_contain_no_model_tokens() -> None:
 # 證明 2：runtime 模組哨兵（擋函式內的延遲 import）
 # ---------------------------------------------------------------------------
 
+def _forbidden(module: str) -> bool:
+    return any(module == f or module.startswith(f + ".") for f in FORBIDDEN_RUNTIME_MODULES)
+
+
 def test_a_full_request_round_imports_no_model_module(served) -> None:
+    """⚠ 先把被禁模組從 `sys.modules` 拿掉再打請求，跑完放回：夾具（物化、寫字彙、層說明）本來就會載入其中幾個，
+    不拿掉的話請求再 import 它們、哨兵看不到（2026-12-10 Phase 9C 結案 R2 F1 變異檢查實測：夾具先載入 12 個，
+    含 `sqlite3`、`engine_c`、`alpha.three_lines_page`——不產頁分支偷 import 卡片模組時這條照樣綠）。"""
     client, _ = served
-    before = set(sys.modules)
-    for path in ("/api/v1/health", "/api/v1/meta", "/api/v1/stocks",
-                 "/api/v1/stocks/READY", "/api/v1/stocks/ABSTAIN", "/api/v1/stocks/PENCE",
-                 "/api/v1/stocks/NOPE", *STATE_ROUTES, *COMPOSED_ROUTES, "/", "/static/app.js"):
-        client.get(path)
-    added = set(sys.modules) - before
-    leaked = sorted(m for m in added
-                    if any(m == f or m.startswith(f + ".") for f in FORBIDDEN_RUNTIME_MODULES))
+    evicted = {m: sys.modules.pop(m) for m in [m for m in sys.modules if _forbidden(m)]}
+    try:
+        before = set(sys.modules)
+        for path in ("/api/v1/health", "/api/v1/meta", "/api/v1/stocks",
+                     "/api/v1/stocks/READY", "/api/v1/stocks/ABSTAIN", "/api/v1/stocks/PENCE",
+                     "/api/v1/stocks/NOPE", f"/api/v1/stocks/{NOT_DONE}", f"/api/v1/stocks/{NO_PAGE}",
+                     *STATE_ROUTES, *COMPOSED_ROUTES, "/", "/static/app.js"):
+            client.get(path)
+        added = set(sys.modules) - before
+    finally:
+        sys.modules.update(evicted)
+    leaked = sorted(m for m in added if _forbidden(m))
     assert not leaked, f"request path 載入了模型／IO 模組：{leaked}"
 
 
@@ -230,7 +268,10 @@ def test_requests_change_not_a_single_byte_on_disk(served) -> None:
     before = _tree_digest(directory)
     for path in ("/api/v1/stocks", "/api/v1/stocks/READY", "/api/v1/stocks/ABSTAIN", *STATE_ROUTES, *COMPOSED_ROUTES):
         assert client.get(path).status_code == 200, path
+    for path in (f"/api/v1/stocks/{NOT_DONE}", f"/api/v1/stocks/{NO_PAGE}"):   # 9C 的兩種 404：照抄，不補產頁
+        assert client.get(path).status_code == 404, path
     assert _tree_digest(directory) == before
+    assert not (directory / f"{NOT_DONE}.json").exists() and not (directory / f"{NO_PAGE}.json").exists()
 
 
 def test_cache_miss_returns_503_instead_of_rebuilding(served) -> None:
@@ -298,7 +339,12 @@ def test_requests_still_work_with_networking_completely_disabled(app_dir, monkey
         body = client.get("/api/v1/stocks/READY").json()
         # ⚠ 2026-09-23（Step 0b.1）：`overview.implied_return` 退役；改問仍在的現價。
         assert body["overview"]["price"]["value"] is not None
-        assert client.get("/api/v1/stocks").json()["count"] == 3
+        listing = client.get("/api/v1/stocks").json()
+        assert listing["count"] == 3
+        assert listing["buyer_health"]["rows"], "健康度條在斷網下讀成空——它不該靠網路"
+        assert NOT_DONE in {r["ticker"] for g in listing["list"]["groups"] for r in g["rows"]}
+        assert client.get(f"/api/v1/stocks/{NOT_DONE}").json()["error"]["kind"] == "not_done"
+        assert client.get(f"/api/v1/stocks/{NO_PAGE}").json()["error"]["kind"] == "no_page"
         for path, kind in STATE_ROUTES.items():
             assert client.get(path).json()["kind"] == kind, path
         for path, key in COMPOSED_ROUTES.items():

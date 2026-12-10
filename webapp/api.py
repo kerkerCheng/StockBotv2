@@ -189,7 +189,9 @@ def _calendar(items: Sequence[Mapping[str, Any]], *, today: Any, order: Mapping[
                                  for e in entries]})
     return {"days": CALENDAR_DAYS, "max_days": CALENDAR_MAX_DAYS, "today": now, "dates": dates,
             "note": "照日期列，不是名次。重看日是研究寫下的「哪天再看」；對帳日是可開與已持有的檔在「什麼時候知道」那一格寫出的"
-                    "日子、名冊的檢核點、反證與加碼條件的到期——到期是到時候重問，不是哪一份文件出來。"}
+                    "日子、名冊的檢核點、反證與加碼條件的到期——到期是到時候重問，不是哪一份文件出來。"
+                    f"只列有頁的 {len(items)} 檔（照現行規則做完的；修訂 A11）——沒做完、缺 X、已持有但沒頁的檔不在這裡，"
+                    "它們的等待照樣在等待 registry、每日心跳 ④ 印計數（INV-3：濾掉的要說；Phase 9C 結案 R2 F2）。"}
 
 
 # ⚠ 2026-12-10（Phase 9C Step 9C.6）：故事頁書架（`_story_shelf`，API 的 `story_shelf` 鍵）拆掉——畫面 9C.3g 起併進名單，
