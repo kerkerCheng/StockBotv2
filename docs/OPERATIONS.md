@@ -182,6 +182,16 @@ schtasks /Query /TN StockBotv2-BriefDeadline /FO LIST /V            # Status=Rea
 改時間：`config/daily_routine.json` 的 `drain.wrap_up_local`／`brief_deadline_local`（收工必須早於照寄）→
 `python scripts\register_drain_task.py`（dry-run）→ `--apply`。回滾：`drain.enabled=false`（⑲ 當場寄，回到 12-10 前）。
 
+#### Sandbox impact review 五步（2026-12-10 午：分類每輪上限 90 → 200、daily 保險時限 440 → 480）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | 只改 `config/daily_routine.json` 兩個數：`triage.daily_limit` 90 → 200（使用者：「Triage不用分類上限了吧」；AGENTS 寫分類層「每日硬上限」，所以調到合法範圍的頂、不拆）、`schedule.execution_time_limit_minutes` 440 → 480（分類那一步最壞 3×12 → 7×12 分鐘，各步加總 405 → 453）。分類步驟的 argv、白名單、能力檢查、每次 30 則、每次 timeout 都沒變；只是暴量日最多多 4 次同樣的呼叫。開工時刻 05:10、短版寄送時刻不變 |
+| **2 skill／prompt／本檔** | 兩個 `_doc`（含 11-30～12-10 十天外面新進 43–134 則、90 有三天 binding 的依據）、本節。prompt 一字沒改 |
+| **3 最窄 rule** | 不新增 `.codex/rules`、不改 `.claude/settings*.json`。工作由既有 `register_daily_task.py --apply` 從 config 導出並讀回：`StockBotv2-Daily 與 config 一致（05:10、480）`。回滾：兩個數改回 90／440、重跑 `--apply` |
+| **4 permission contract test** | `tests/test_daily_task.py::test_timeouts_fit_inside_the_task_time_limit`（改上限不改時限時它會紅：453 ≥ 440）、`tests/test_triage_batch.py`、`tests/test_config_tracking.py` 等 299 條通過 |
+| **5 端到端 smoke** | 讀回 `triage_daily_limit()`＝200、分類那一步最壞 84 分鐘、加總 453 < 480。真的驗收是下一個暴量日（外面新進 > 90）的短版 ①「還沒分類」只剩分類之後才進來的那幾則 |
+
 #### Sandbox impact review 五步（2026-12-10 午：拆層的第三種決定「拆」＋短版 ③ 一行等你說的層）
 
 | 步 | 結論 |

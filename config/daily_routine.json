@@ -14,12 +14,14 @@
       "舊心跳工作的 PT10M 一定不夠。harvest_stale_hours：harvest 最後一輪超過這麼久，心跳段 1 亮 ⚠、段 3 改印「沒跑」。",
       "2026-12-10 05:30 → 05:10（Phase 9C Step 9C.5 讀②修正；使用者：「改吧 還是daily也提早一點 這樣我早上才能看到」，選「07:30 前」）：",
       "daily 約 05:55 收工、drain 接著開工並被告知 drain.wrap_up_local 前收工，短版 drain 跑完才寄、最晚 drain.brief_deadline_local 照寄。",
-      "美股冬令 05:00 收盤（夏令 04:00），② ETL 約 05:30 才跑，抓得到前一天收盤；alpha.providers.candidates.knowable_bar_day 跟著這一欄。"
+      "美股冬令 05:00 收盤（夏令 04:00），② ETL 約 05:30 才跑，抓得到前一天收盤；alpha.providers.candidates.knowable_bar_day 跟著這一欄。",
+      "2026-12-10 午 execution_time_limit_minutes 440 → 480：分類上限 90 → 200（見 triage._doc）讓分類那一步最壞 36 → 84 分鐘、",
+      "各步加總 405 → 453，超過 440。這只是 Windows 殺行程的保險時限，平常 daily 約一小時收工，不影響開工時刻與短版寄送。"
     ],
     "timezone": "Asia/Taipei",
     "daily_local_time": "05:10",
     "task_name": "StockBotv2-Daily",
-    "execution_time_limit_minutes": 440,
+    "execution_time_limit_minutes": 480,
     "expected_duration_minutes": 80,
     "guard_margin_minutes": 15,
     "harvest_stale_hours": 30
@@ -138,9 +140,12 @@
       "合法範圍 0..200。",
       "⚠ 2026-10-07：30 → 90。使用者 10-06 加了 4 個 X 帳號（jukan05、vikramskr、dnystedt、carrioresearch）之後，",
       "基線變了：第一次抓取回補 109 則（每帳號約 24 則），之後 8 小時新進 12 則——X 約每天 36 則，加申報與雷達約 55 則，",
-      "30 每天都會 binding，積壓只增不減（10-07 分類 30 則後剩 88）。90＝3 次 × 30 則，平時仍不 binding、回補日幾天內消化。"
+      "30 每天都會 binding，積壓只增不減（10-07 分類 30 則後剩 88）。90＝3 次 × 30 則，平時仍不 binding、回補日幾天內消化。",
+      "⚠ 2026-12-10：90 → 200（合法範圍的頂）。使用者：「Triage不用分類上限了吧」。11-30～12-10 十份短版外面新進 43–134 則，",
+      "90 在 12-01（111）、12-03（134）、12-10（131）三天 binding、各剩 15／32／27 則到隔天。200＝7 次 × 30 則，平時不 binding、",
+      "只在回補或暴量日當保險絲（AGENTS「分類與摘要…每日硬上限」，所以不拆、只調高）；最壞時限 3×12 → 7×12 分鐘，總時限 440 照容得下。"
     ],
-    "daily_limit": 90
+    "daily_limit": 200
   },
   "radar": {
     "_doc": [
