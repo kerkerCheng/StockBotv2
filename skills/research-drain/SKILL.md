@@ -451,6 +451,8 @@ watch 等的就是這句點名的已登記公司（2026-10-08）；沒點名任�
 **因為「圖上沒有這一層」而停放時**（2026-12-09 Phase 9C Step 9C.5），同一個 `advance … parked` 再加 `--ref "missing_layer_name=<缺的那一層的白話名字>"`；
 知道它掛在哪個既有節點或需求錨底下就再加 `--ref missing_layer_parent=<節點 id 或需求錨鍵>`，不知道就不填。APP 每日頁「浮出來、圖上還沒有的層」照層名分組，
 要不要拆由使用者點名、系統不鑄號——只是點名圖上已有的層缺讀圖或缺座位的，不算缺層、不填。
+使用者說某一層**不拆**（2026-12-10 讀②修正 C）：互動 session 照他的話記 `python -m engine_b.missing_layers decline --name "<層名>" --why "<他的話>"`
+（記錯了用 `undo`；`list` 看現況）——只能追加；那一層從每日頁收起來，之後停放的新線索又點名它才列回來重問。排程喚醒輪不記（那是使用者的判斷）。
 **處理或停放一條 lead 之前先跑影響對照**（2026-10-21 雷達精進 C4）：`python -m engine_b.impact --lead <lead_id>`——它列出這則碰到的
 敘事（哪一格）、讀圖、在盯條件。`parked_reason` 要**逐條處置對照列出的在盯條件**：寫出 watch id（`ew_0762` 簡寫可）與
 「不相關（為什麼）／等一手（等誰）／已處理（改了哪份讀圖或敘事）」。沒寫到的會出現在心跳段 3「停放未處置對照 N 筆」，處置完才歸零。
@@ -804,7 +806,7 @@ Samsung／SKH 側」）。這種問題 park 成 pq2 並繼續下一條，收尾�
 
 ### 排程喚醒（B 試跑：2026-12-06 使用者同意；試跑期與回顧見 ROADMAP「排程叫醒 research-drain」）
 
-daily 收工後由它的最後一步啟動 Windows 工作 `StockBotv2-Drain`，在**另一個行程**以 `claude -p` 無人值守叫一次本 skill
+daily 寫完收工標記後由 ⑰b（2026-12-10 前是最後一步 ⑳）啟動 Windows 工作 `StockBotv2-Drain`，在**另一個行程**以 `claude -p` 無人值守叫一次本 skill
 （prompt 帶「排程喚醒」字樣；入口 `crons/scheduled_drain.py run`，設定住 `config/daily_routine.json` 的 `drain`）。
 取代 12-04 的 A 試跑——那是互動 session 裡的 CronCreate，排程只活在那個行程，12-06 行程結束後無聲消失。
 **試跑期到了就不再觸發、不自己續排**（續、改或停是使用者在回顧時決定；心跳每天印「等你回顧」直到他決定）。
@@ -812,7 +814,7 @@ daily 收工後由它的最後一步啟動 Windows 工作 `StockBotv2-Drain`，�
 它是**另一個 writer**，所以有自己的寫入身分：入口先以 `scheduled_drain` 身分跑 `writer_guard check`（不過就記 skipped、不叫模型）、
 再取鎖，並以環境變數把身分交給本 session——本 session 裡的 `writer_guard check／acquire／release` 都自動用這個身分
 （自己的鎖不擋自己；使用者在別的視窗跑 check 會被它擋，反之亦然）。權限模式寫死 auto：和互動視窗同一個分類器，
-不另加放行、不跳過檢查；init 不是 auto 就被入口殺掉。和單次跑只差五件事：
+不另加放行、不跳過檢查；init 不是 auto 就被入口殺掉。和單次跑只差六件事：
 
 - **Step 0 不過就跳過，不重試**：`writer_guard check` exit 2（鎖在別人手上、working tree 不乾淨、還在避讓窗）
   → 回覆只印一行「排程喚醒跳過：<原因>」就結束：不寫任何檔、不排下一輪（明天 daily 會再觸發）。入口照這一行記 skipped。
@@ -825,9 +827,14 @@ daily 收工後由它的最後一步啟動 Windows 工作 `StockBotv2-Drain`，�
   其餘各段（含入圖包抽查）照單次跑。
 - **gate 一個都不鬆**：排程叫醒的那一輪沒有任何 `go`；撞到 gate 照 Step 2–3 掛號、接著做下一件。
   沒有人在場可以按允許：被分類器擋下的動作就是不做，寫進收尾摘要（例如 push 被擋→commit 留在本機，收尾寫明）。
+- **收工時刻**（2026-12-10 讀②修正；使用者選「07:30 前」）：使用者的 Discord 短版等這一輪收尾才寄，最晚
+  `drain.brief_deadline_local`（07:30）照寄並寫明還在跑。prompt 尾巴會寫 `drain.wrap_up_local`（07:20）：到了就**不再開新的一項**，
+  手上這一項做到終局（packet／誠實 park／排入 pq1），照常收尾。看時間用 `writer_guard check` 的 `now_local`（Git Bash 的 date 印 UTC）。
+  它只是告知、入口不殺行程——硬殺會留半套沒 commit 的研究；時限照舊是 `timeout_minutes`。
 - **收尾最後一行**：Step 6 摘要照出、照常 commit／push／重算／放鎖；**回覆的最後一行**單獨寫
-  `drain 完成：待你決定 N（本輪新 K）｜<批次行或「沒有要你批的」>`——入口把它記進執行紀錄，隔天心跳短版 ④ 印成
-  「排程 drain｜昨天 跑完／跳過／失敗／沒觸發」（每天一行；跳過與沒觸發各有自己的一句，不再同形）。PushNotification 能用就照推，
+  `drain 完成：待你決定 N（本輪新 K）｜<批次行或「沒有要你批的」>`——入口把它記進執行紀錄，接著重組心跳、重物化 APP 每日頁、
+  寄短版（照寄先寄了就只更新 APP）；短版頂端印成「排程 drain｜今天 跑完 HH:MM–HH:MM／還在跑／跳過／失敗／沒觸發」
+  （2026-12-10 起講今天；跳過與沒觸發各有自己的一句，不再同形）。PushNotification 能用就照推，
   送不出去不算失敗。研究日誌那一節的標題寫「（排程喚醒）」，回顧時數得出跑了幾輪。
 
 ## 與其他 skill 的分工

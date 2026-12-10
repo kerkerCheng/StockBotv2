@@ -22,7 +22,8 @@ Websearch 大事件 TL;DR、幾件事待我決定、健康度等等」。
 
 排版（2026-10-28 使用者核可的 Discord 測試版）：每段 `### ` 標題（Discord 一段一則，`notifications/publisher.py` 依
 `### ` 與單獨一行的 inline code 切訊息）、說明用 `-# ` 小字、一事一項、不用表格。開頭是心跳摘要行換排版
-（`## 10-28 Daily｜球在你 5｜⚠ 2`＝討論串標題＋紅旗小字），旗一個不增不減。
+（`## 10-28 Daily｜球在你 5｜⚠ 2`＝討論串標題＋紅旗小字），旗一個不增不減；下一行是今天這一輪排程 drain
+（`drain_head_line`；2026-12-10 起短版在 drain 收尾或照寄時刻才組、才寄——`crons/brief_send.py`——原本在 ④、講昨天）。
 
 完整五段心跳照樣每天寫進 `library/private/heartbeat/heartbeat_<日期>.md`（互動 session 讀它查細節）；APP「每日」頁
 顯示的是這一則。這裡的數字全部來自心跳同一份快照、同一批函式與執行紀錄，不另算一份（L16）；LLM 寫的句子標明是提議，
@@ -159,6 +160,19 @@ def brief_header(summary: str) -> list[str]:
     if flags:
         lines.append("-# ⚠ " + "｜".join(flags))
     return lines
+
+
+def drain_head_line(*, today: date, now: datetime) -> list[str]:
+    """短版頂端的 drain 那一行（2026-12-10 讀②修正；使用者：「我要怎麼知道 drain 完沒？」）：短版改在 drain 收尾或照寄時刻
+    才組、才寄，這一行講**今天**這一輪跑完幾點到幾點、還在跑或沒觸發（`crons.scheduled_drain.status_line`）。原本在 ④、講昨天。
+    關閉時不印；組不出來就說組不出來，不讓整則消失。"""
+    try:
+        from crons.scheduled_drain import status_line
+
+        text = status_line(today=today, now=now)
+    except Exception as exc:  # noqa: BLE001
+        return [f"排程 drain：這一行組不出來（{type(exc).__name__}）"]
+    return [text] if text else []
 
 
 # ---------------------------------------------------------------------------
@@ -555,10 +569,27 @@ def open_choice_changes(rows: Sequence[Mapping[str, Any]], previous: Sequence[Ma
             [r for r in previous if str(r.get("ticker")) not in now])
 
 
+#: 可開但還沒做完的那一句（2026-12-10 讀②修正 A）：它們不是你的球——研究佇列做完才進來問你；檔數照印、不逐檔列。
+OPEN_NOT_DONE_LINE = "- {also}可開但還沒做完 {n} 檔：在研究佇列（照新規則重寫、短故事、三條線卡），做完才進來問你"
+
+
 def open_choice_block(lines: Sequence[str] | None, problem: str | None, waiting: str | None = None,
                       stale: bool = False, no_card: int = 0, *, total: int | None = None,
                       departed: Sequence[str] | None = None, since: str | None = None,
-                      full_reason: str | None = None) -> list[str]:
+                      full_reason: str | None = None, not_done: int = 0) -> list[str]:
+    """`_open_choice_block` 再接一句「另有可開但還沒做完 N 檔」（讀不到名單時不接：那一行已經說讀不到；做完的 0 檔、
+    上面沒有任何一行時不寫「另有」）。"""
+    block = _open_choice_block(lines, problem, waiting, stale, no_card, total=total, departed=departed, since=since,
+                               full_reason=full_reason)
+    if lines is None or not not_done:
+        return block
+    return [*block, OPEN_NOT_DONE_LINE.format(also="另有" if block else "", n=not_done)]
+
+
+def _open_choice_block(lines: Sequence[str] | None, problem: str | None, waiting: str | None = None,
+                       stale: bool = False, no_card: int = 0, *, total: int | None = None,
+                       departed: Sequence[str] | None = None, since: str | None = None,
+                       full_reason: str | None = None) -> list[str]:
     """③ 的「可開待你選」（2026-11-03 第 18＋16 條；決定紀錄 §10.1 停止條件第一子句量的就是它）：起始門都過、這一版敘事
     你還沒選（或等到條件已到期）的檔。進／不要／等到條件是你的，所以住 ③；沒有 pq2 編號、不進批次指令；0 檔不印（④ 候選
     那一行照印可開 0）——但還有等到條件在等時，那一句照印（`open_waiting_line`）。`stale`＝候選板比它讀的事件舊：
@@ -602,7 +633,7 @@ def decisions_block(*, actionable: Sequence[Mapping[str, Any]] | None, problem: 
                     open_problem: str | None = None, open_waiting: str | None = None,
                     open_stale: bool = False, open_no_card: int = 0, open_total: int | None = None,
                     open_departed: Sequence[str] | None = None, open_since: str | None = None,
-                    open_full_reason: str | None = None) -> tuple[list[str], str | None]:
+                    open_full_reason: str | None = None, open_not_done: int = 0) -> tuple[list[str], str | None]:
     """③ 待你決定：一條一塊——**[編號] 主詞**、細節一行、go＝、不含、圖會變、建議（2026-10-28 使用者核可的排版）。
     清單與批次指令跟心跳段 3 同一份（`todo.actionable_items`、`heartbeat.recommended_batch`）；go／不含的白話取自
     `todo.GO_PLAIN`（與 `GO_AUTHORIZATION` 同鍵，L16）。回（這一塊的行, 建議的批次指令或 None）——批次指令由
@@ -612,7 +643,7 @@ def decisions_block(*, actionable: Sequence[Mapping[str, Any]] | None, problem: 
 
     choice = open_choice_block(open_choice, open_problem, open_waiting, stale=open_stale, no_card=open_no_card,
                                total=open_total, departed=open_departed, since=open_since,
-                               full_reason=open_full_reason)
+                               full_reason=open_full_reason, not_done=open_not_done)
     if actionable is None:
         return [f"### ③ 待你決定（讀不到：{problem}）", *choice], None
     count = (len(open_choice) if open_total is None else open_total) if open_choice is not None else 0
@@ -955,7 +986,7 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
 
     del diff_lines  # 2026-10-28 起短版不印較昨變動（一行塞 47 項、手機上讀不完）；完整心跳段 2 照印
     today: date = now.astimezone().date()
-    blocks: list[list[str]] = [brief_header(summary)]
+    blocks: list[list[str]] = [brief_header(summary) + drain_head_line(today=today, now=now)]
     digest = digest_mod.load_digest(today, out_dir=heartbeat_dir)
     impact = digest_mod.load_impact(today, out_dir=heartbeat_dir)
     record, record_problem = hb._load_run_record(run_record_path, now=now)
@@ -1023,7 +1054,8 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
         waiting = None
         rows = None
         shown = None
-        diff: dict[str, Any] = {"open_departed": None, "open_since": None, "open_full_reason": None, "open_total": None}
+        diff: dict[str, Any] = {"open_departed": None, "open_since": None, "open_full_reason": None, "open_total": None,
+                                "open_not_done": 0}
         try:
             # 「今天」用這一則的 today（由 now 換算），不讓等到條件的到期改看真實時鐘（11-04 R2 覆核）
             rows, open_problem = hb.open_choice_rows(state_dir, today=today)
@@ -1045,6 +1077,8 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
             choice = None if rows is None else open_choice_lines(shown, label=name)
             if rows is not None:
                 waiting = open_waiting_line(hb.open_choice_waiting(state_dir, today=today)[0], label=name)
+                # 可開但還沒做完的（讀②修正 A）：不問你、只報檔數；讀不到就不報（名單那一行已經讀到了，不另起一行說讀不到）
+                diff["open_not_done"] = len(hb.open_not_done(state_dir)[0] or [])
         except Exception as exc:  # noqa: BLE001 — 候選板讀不到不帶走 pq2 那幾塊
             choice, open_problem = None, type(exc).__name__
         # 板子比事件舊：與摘要行、④ 同一個快照計數（`heartbeat.candidate_board_staleness`）
@@ -1093,11 +1127,9 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
         from engine_b.admission_audit import short_line as admission_line
         # 你的決定（盲點修法第 17 條，2026-11-03）：本月進／不要／等到條件——決定紀錄 §10.1 停止條件第一子句量的就是它；0 也印
         from portfolio.looked_log import short_line as decision_line
-        # 排程 drain（B 試跑，2026-12-06）：昨天跑完／跳過／失敗／沒觸發，每天一行——斷了隔天自己出現（關閉時不印）
-        from crons.scheduled_drain import status_line as drain_line
+        # 排程 drain 那一行 2026-12-10 搬到短版頂端（`drain_head_line`；同一件事全頁只印一次）
 
         return ["### ④ 狀態與健康度", *health, *quota_line,
-                *line(lambda: [f"- {text}" for text in [drain_line(today=today)] if text], "排程 drain"),
                 *line(lambda: candidate_short_lines(state_dir), "候選"),
                 *line(lambda: "- " + decision_line(today=today), "你的決定"),
                 *line(lambda: "- " + watch_short_line(now=now), "watch"),
@@ -1125,7 +1157,7 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
     return "\n\n".join("\n".join(block) for block in blocks if block).rstrip() + "\n"
 
 
-__all__ = ["RADAR_SCOPE_WORDS", "RESEARCH_TERMINAL_STATES", "SOURCE_LABELS", "TODO_COUNTERS", "brief_header",
+__all__ = ["RADAR_SCOPE_WORDS", "RESEARCH_TERMINAL_STATES", "SOURCE_LABELS", "TODO_COUNTERS", "brief_header", "drain_head_line",
            "candidate_short_lines", "company_label", "compose_brief", "copy_line", "decisions_block", "disproof_line",
            "documents_block", "events_block", "health_block", "impact_total_line", "leads_block", "processing_lines",
            "radar_baseline", "todo_block"]

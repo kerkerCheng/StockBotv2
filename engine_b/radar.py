@@ -16,7 +16,8 @@ LLM（①c，`crons/llm_step.py::radar_argv`，**只開 WebSearch**）只產出�
   **不喚醒語意 watch**：語意 watch 的 T0 只認 `source_class=primary`（`engine_b/event_watch.py`）。
   收據 `library/private/heartbeat/radar_<日期>.json`（收／拒與理由）。
 
-triage 批次裡雷達的 lead 排在所有非雷達 lead 之後才截上限（`engine_b/cli.py`）——它不會擠掉 harvest 的 lead。
+triage 批次裡雷達的 lead 排在所有非雷達 lead 之前才截上限（`engine_b/cli.py`；2026-12-10 Phase 9C Step 9C.5 改，
+原 7.0f 排最後讓短版 ② 在暴量日全是「還沒分類」）——每天最多 max_items＋max_market_items 則，擠不掉 harvest 的批次。
 """
 from __future__ import annotations
 

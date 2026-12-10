@@ -175,7 +175,23 @@ def test_the_board_carries_choice_on_open_rows(tmp_path, monkeypatch) -> None:
     got = {r["ticker"]: r["choice"] for r in board["groups"]["open"]}
     assert {t for t, c in got.items() if c["pending"]} == {"NEW", "BACK", "REV"}
     assert got["WAIT"]["wait_until"] == "2026-12-20" and got["BACK"]["wait_expired"]["until"] == "2026-12-09"
-    assert board["choice_check"] == {"status": "ok", "pending": 3, "waiting": 1, "reason": None}
+    assert board["choice_check"] == {"status": "ok", "pending": 3, "waiting": 1, "not_done": 0, "reason": None}
+
+
+def test_not_done_open_rows_are_not_asked(monkeypatch) -> None:
+    """2026-12-10 讀②修正 A（使用者：「可開待我選是啥意思 是叫我去做深嗎？」）：可開但還沒做完的是研究佇列的事——
+    不亮「還沒選」、只記檔數；判不出做完沒（舊板沒有 `page_gaps`、或差的是讀不到）的照樣問。"""
+    rows = _open_rows()
+    rows[0]["page_gaps"] = ["story"]                 # NEW：說得出差短故事 → 不問
+    rows[3]["page_gaps"] = []                        # BACK：做完 → 照問
+    rows[4]["page_gaps"] = ["card_unread"]           # REV：判不出 → 照問
+    board = {"groups": {"open": rows}}
+    monkeypatch.setattr(ll, "load", lambda _path=None: (list(_standing_entries()), []))
+    _attach_open_choice(board, today=date(2026, 12, 9))
+    got = {r["ticker"]: r["choice"] for r in board["groups"]["open"]}
+    assert {t for t, c in got.items() if c["pending"]} == {"BACK", "REV"}
+    assert got["NEW"] == {"pending": False, "wait_until": None, "wait_expired": None, "not_done": True}
+    assert board["choice_check"]["pending"] == 2 and board["choice_check"]["not_done"] == 1
 
 
 def _standing_entries():
@@ -198,18 +214,21 @@ def test_an_unreadable_ledger_is_not_everyone_chose(monkeypatch) -> None:
 # 4. 首頁名單上的「還沒選」
 # ---------------------------------------------------------------------------
 
-def test_the_list_lights_not_chosen_on_every_open_row_even_not_done(tmp_path) -> None:
+def test_the_list_lights_not_chosen_only_on_done_open_rows(tmp_path) -> None:
     payload = _board(tmp_path)
     for row in payload["groups"]["open"]:
-        row["choice"] = {"pending": True, "wait_until": None, "wait_expired": None}
-    payload["choice_check"] = {"status": "ok", "pending": 2, "waiting": 0, "reason": None}
+        done = row["ticker"] == "OPEN1"
+        row["choice"] = ({"pending": True, "wait_until": None, "wait_expired": None} if done else
+                         {"pending": False, "wait_until": None, "wait_expired": None, "not_done": True})
+    payload["choice_check"] = {"status": "ok", "pending": 1, "waiting": 0, "not_done": 1, "reason": None}
     StateArtifactStore(tmp_path / "state").write(_rebuilt(payload))
     lst = TestClient(create_app(tmp_path)).get("/api/v1/stocks").json()["list"]
     rows = {r["ticker"]: r for g in lst["groups"] for r in g["rows"]}
-    # OPEN1 做完（在可開組）、OPEN0 沒做深（在沒做深組）——兩檔都亮，名單才與短版 ③ 一一對上
-    assert "還沒選" in rows["OPEN1"]["lamps"] and "還沒選" in rows["OPEN0"]["lamps"]
+    # OPEN1 做完（在可開組）亮；OPEN0 沒做深（在沒做深組）不亮——2026-12-10 讀②修正 A：沒做完的不是你的球，
+    # 名單照樣與短版 ③ 一一對上（③ 也只問做完的）
+    assert "還沒選" in rows["OPEN1"]["lamps"] and "還沒選" not in rows["OPEN0"]["lamps"]
     assert "還沒選" not in rows["PASS1"]["lamps"]
-    assert lst["choice"] == {"pending": 2, "waiting": 0, "absence": None}
+    assert lst["choice"] == {"pending": 1, "waiting": 0, "absence": None}
 
 
 def test_an_old_board_without_choice_says_so(tmp_path) -> None:

@@ -221,12 +221,19 @@ fetchers/{edgar,mops,mfn,rns}.py ↑      engine_c/etl_yfinance.py → SQLite
 > （白名單、能力檢查期望 {StructuredOutput, WebSearch}、權限被拒判失敗）；只產出 secondary lead 的提議，由 `engine_b/radar.py` 驗證後寫。
 > 失敗長相與改時間的唯一做法見 OPERATIONS「Daily」節。查證：`schtasks /Query /TN StockBotv2-Daily /FO LIST /V`、
 > `python crons/daily_task.py --dry-run`。
+> **2026-12-10（Phase 9C Step 9C.5 讀②修正；使用者「改吧 還是daily也提早一點 這樣我早上才能看到」、選「07:30 前」）短版跟著 drain 走**：
+> daily 05:30 → 05:10；排程 drain 的觸發由最後一步 ⑳ 搬到收工標記之後的 ⑰b（之後的步驟都不寫共用 state，drain 約早 10 分開工），
+> prompt 帶收工時刻 `drain.wrap_up_local`（只告知、不殺行程）。寄送拆成三個叫法進同一支 `crons/brief_send.py::send`——daily ⑲、
+> drain 收尾（`after_drain`）、照寄工作（`deadline`）——以 `brief_send_<日期>.json` O_EXCL 建檔保證一天一則；**快照只由寄出去的那一份寫**
+> （明天的較昨變動比的是使用者收到的那一則）；照寄先寄了，drain 收尾只重組＋重物化 APP 每日頁。寄的動作仍只走
+> `scripts/publish_daily_brief.py`。短版頂端那一行改講**今天**這一輪 drain（原本 ④、講昨天）。照寄工作錯過不補
+> （`StartWhenAvailable=false`：補跑會搶到一天一次、寄出半份）；沒寄出去由開 session 的 `crons/routine_hint.py` 說。
 
 | 層 | 誰跑 | LLM | 做什麼 |
 |---|---|---|---|
-| **心跳** | Windows daily 的 ⑱（純 Python，從 state 檔與 daily 執行紀錄組出），⑲ 推到既有 Discord publisher | 零 | 固定五段，每段可以只有一行 |
+| **心跳** | Windows daily 的 ⑱（純 Python，從 state 檔與 daily 執行紀錄組出），⑲ 推到既有 Discord publisher；2026-12-10 起排程 drain 觸發的日子 ⑲ 不寄、由 drain 收尾重組再寄，最晚照寄時刻（`StockBotv2-BriefDeadline`）照寄——`crons/brief_send.py`，一天一則 | 零 | 固定五段，每段可以只有一行 |
 | **分類／語意預篩** | Windows daily 的兩步：`claude -p` 零工具提議、程式驗證後寫入（Step 1.3／1.4 接上） | 每日硬上限（由 CLI 截斷，不靠 prompt） | 失敗不阻斷；印「未 triage N」與分類層本輪結果 |
-| **外部雷達**（2026-10-04 Phase 7 Step 7.0f） | Windows daily 的 ①b–①e（harvest 之後、triage 批次之前）：①c `claude -p` **只開 WebSearch**（`crons/llm_step.py::radar_argv`；放行只用 `--settings` 的 `permissions.allow`），①e `engine_b/radar.py` 驗證後寫 | 每日上限 `radar.max_items`（程式截，不靠 prompt）；`radar.enabled`／`llm.executor=none` 都能關 | 網址必須出自**同一次執行**的搜尋結果（程式從 stream 收 `tool_use_result` 的連結，不信 LLM 自報）；正規化後與 lead registry 去重（已登記的不碰）；寫成 `web_radar:<主題>`、`source_class=secondary`；**不喚醒語意 watch**（T0 只認一手）；triage 批次裡排在所有非雷達 lead 之後；心跳段 3 每天一行、收據 `radar_<日期>.json`。**它不是 last30days**：ROADMAP 硬約束 8 擋的是「輸出沒有 provenance 契約」的東西進無人值守管線——雷達的契約是每一則都指得回這一次搜尋結果裡的網址，指不回就拒收。八週試驗與停止條件見 ROADMAP Phase 7 |
+| **外部雷達**（2026-10-04 Phase 7 Step 7.0f） | Windows daily 的 ①b–①e（harvest 之後、triage 批次之前）：①c `claude -p` **只開 WebSearch**（`crons/llm_step.py::radar_argv`；放行只用 `--settings` 的 `permissions.allow`），①e `engine_b/radar.py` 驗證後寫 | 每日上限 `radar.max_items`（程式截，不靠 prompt）；`radar.enabled`／`llm.executor=none` 都能關 | 網址必須出自**同一次執行**的搜尋結果（程式從 stream 收 `tool_use_result` 的連結，不信 LLM 自報）；正規化後與 lead registry 去重（已登記的不碰）；寫成 `web_radar:<主題>`、`source_class=secondary`；**不喚醒語意 watch**（T0 只認一手）；triage 批次裡排在所有非雷達 lead 之前（2026-12-10 改；原排最後，暴量日短版 ② 全是「還沒分類」——每天最多 `max_items`＋`max_market_items` 則，擠不掉 harvest 的批次）；心跳段 3 每天一行、收據 `radar_<日期>.json`。**它不是 last30days**：ROADMAP 硬約束 8 擋的是「輸出沒有 provenance 契約」的東西進無人值守管線——雷達的契約是每一則都指得回這一次搜尋結果裡的網址，指不回就拒收。八週試驗與停止條件見 ROADMAP Phase 7 |
 | **T2 輪詢**（2026-10-06 使用者指示） | Windows daily 的 ⑩d–⑩g（⑩ sync 與預篩之後）：⑩d `engine_b/watch_poll.py` 挑到期該查的等待（與互動 `event_watch sweep` 同一份挑法），⑩e `claude -p` **與雷達同一組 argv**（只開 WebSearch），**每條等待一次呼叫**、每次一個收集器（逐次紀錄 `search_calls`），⑩g 驗證後寫 | 每日上限 `config/event_watch.json` 的 `sweep_budget_per_run`（20）；`poll_hits_per_watch`（每條每輪 3 則）；調 0 或 `llm.executor=none` 都能關 | 歸屬只認負責那條的那一次呼叫：回答出自那次 session、回報的查詢詞至少一個是那次真的送出的（否則那條不算查過）、網址是那次拿到的；**只記 `poll.last_checked`、只把命中掛在 `poll.hits`——不改 watch 狀態、不叫醒、不寫 lead**；判定只在互動（`watch_poll queue` → `judge`；觸及＝叫醒那條等待，之後照喚醒目標走既有的路）。心跳段 3 每天一行（本輪做了什麼＋命中待檢）、收據 `watch_poll_<日期>.json`；命中兩週沒判，QueueLiveness 亮紅 |
 | **每日摘要**（2026-10-07 使用者指示：「心跳太雜」「心跳沒有不能跑 LLM，必要就跑」） | Windows daily 的 ⑪b–⑪e：⑪b `engine_b/digest.py prepare` 只送近 26 小時**外部來源**的 lead（我們自己登記的研究題只計數）與雷達收據，⑪c `claude -p` **零工具**（與分類同一組 argv）寫兩段 TL;DR，⑪e 驗證後只寫 `library/private/heartbeat/digest_<日期>.json` | `max_llm_calls.digest` 1；調 0 或 `llm.executor=none` 都能關 | 每一句的 `lead_ids` 只能是這一批裡的 id（指不回去整句丟、照數，L18）；每句 ≤160 字、每段上限 leads 4／events 3；**只摘要不判定、不寫任何 authority**。外部雷達同日多一個**市場層**（`radar.market_topics` 四題、各一次搜尋；收據每列 `scope`＝market／theme／watch）回答「AI capex 整個市場這週發生什麼」（使用者：「不能見樹不見林」）。⑱ 心跳以同一份快照組 **Discord 短版**（`crons/daily_brief.py`：lead 抓了什麼／市場大事／待你決定／狀態與健康度——每天印候選各格、watch 今日、反證、無到期的等待、新點名／下一次研究），⑱b 照抄進 APP「每日」頁（kind `daily`），⑲ 只送短版；完整五段照樣落檔給互動 session |
 | **研究** | 互動 session 手動 research-drain | 有 | daily 的 `drain_limit_per_run` 歸零 |
@@ -697,7 +704,8 @@ Cloudflare Tunnel（既有那條）→ Cloudflare Access → iPhone Safari／桌
   大買家的路由（`no_page`）那一句指到這一條。
 - **「這一版還沒選」**：判法只有一份 `portfolio.looked_log.split_open_choice`（可開那幾列 →（這一版還沒選的、等到條件還沒到期的））；
   心跳的「可開待你選」與物化都呼叫它。候選板的可開列多 `choice`（`pending`、`wait_until`、`wait_expired`），板多 `choice_check`
-  （加法欄、不升版；舊板＝None）。名單上可開那幾列——**含沒做深的**——亮「還沒選」，名單才與短版 ③ 一一對上；看了沒買的帳讀不到
+  （加法欄、不升版；舊板＝None）。名單上可開那幾列亮「還沒選」，名單才與短版 ③ 一一對上——**2026-12-10 起只亮做完的**
+  （`alpha.candidates.page_done`，心跳同一支；沒做完的列 `choice.not_done=True`、檔數在 `choice_check.not_done`；判不出做完沒的照樣亮）；看了沒買的帳讀不到
   或舊板沒算時，可開組印警告、計數印「未驗」，不是「都選過了」（INV-3）。選擇寫進帳之後，要到下一次物化（每天早上，或任何一次
   研究寫入後的自動重算）名單才跟著變——`record_trade.py looked` 不觸發重算（A5 寫入口不加副作用）。
 - 測試：`tests/test_buyer_health_choice_9c4.py`（照抄與缺席、單一公司序列下一季沒報、kind 與旗標與 ⑬、首頁順序與不上色、
@@ -717,8 +725,18 @@ Cloudflare Tunnel（既有那條）→ Cloudflare Access → iPhone Safari／桌
   `missing_layer`）的線索照層名分組（空白與大小寫不分）：幾則、最新一則首見日、幾個不同來源、最新兩則。離開停放就消失；
   **不鑄號、不排名**，區塊尾寫「要不要拆由你點名；系統不鑄號」。寫的人是停放的那一刻（`skills/research-drain`、`skills/lead-intake`
   停放段；同一個 `advance … parked`，沒有新入口）。標籤可重建，不是 authority。
-- 測試：`tests/test_daily_open_choice_9c5.py`（③ 有變動、沒變動、昨天讀不到、快照存名單）、`tests/test_daily_page_layers_9c5.py`
-  （分組與分格加總、缺席與今天沒有、離開停放就消失、契約升版、物化端到端、字彙登記、兩個 skill、前端兩種空的形）。
+- **讀②修正（2026-12-10；使用者讀完 12-10 短版的五問）**：
+  - **③ 待你選只算做完的**（A；「可開待我選是啥意思 是叫我去做深嗎？」）：`heartbeat._open_choice` 濾掉 `page_done(row) is False`
+    的列；那幾檔由 `heartbeat.open_not_done` 另外數，③ 一句「另有可開但還沒做完 N 檔：在研究佇列…」（不靜默少印）。
+  - **頂端講今天的 drain**（B；`crons/daily_brief.py::drain_head_line`→`scheduled_drain.status_line`）：短版改在 drain 收尾或照寄時才組
+    （見 §4.1 那一段），所以這一行講今天這一輪，從 ④ 搬到摘要行之下；④ 不再印。
+  - **不拆**（C；「拆層提案很多欸，要怎麼清比較好」）：`engine_b/missing_layers.py` 一本 append-only 的帳
+    （`library/private/research/missing_layer_decisions.jsonl`；`python -m engine_b.missing_layers decline --name … --why …`／`undo`／`list`）。
+    說了不拆的層不列、區塊尾數「已說不拆 N 層」；**之後有新線索點名同一層**（停放線索首見晚於那一筆）就列回來、標「重問」——
+    不是永久隱藏。帳讀不到＝全部照列並說一句。它是研究判斷（A3）的標籤，不是 authority、不鑄號、不排名；`daily` 升 `daily/3`。
+- 測試：`tests/test_daily_open_choice_9c5.py`（③ 有變動、沒變動、昨天讀不到、快照存名單；只問做完的、沒做完的一句、頂端 drain 那一行）、
+  `tests/test_daily_page_layers_9c5.py`（分組與分格加總、缺席與今天沒有、離開停放就消失、契約升版、物化端到端、字彙登記、兩個 skill、
+  前端兩種空的形；不拆隱藏與重問、帳讀不到、寫入驗證）。
 
 **四種互相獨立的證明**（`tests/test_webapp_request_path.py`，25 條）：
 ①**import 靜態掃描**（serve 端三個模組的 import 是 allowlist）；

@@ -101,17 +101,18 @@ EXPECTED_STEPS = (
     ("16b_backup_verify", ("scripts/backup_private.py", "verify-restore"), 5, True, False, "command", False,
      None, None, None),
     ("17_finalize", ("scripts/finalize_daily_state.py",), 2, True, False, "command", True, None, None, None),
+    # ⑰b 排程 drain 觸發（2026-12-06 使用者同意 B 試跑；2026-12-10 由最後一步 ⑳ 搬到收工標記之後——⑱ 組短版時今天的
+    # 觸發紀錄要已經在、⑲ 要讀得到今天觸發了沒）：只啟動另一個 Windows 工作，daily 自己不做研究
+    ("17b_drain_trigger", ("-m", "crons.scheduled_drain", "trigger"), 1, False, False, "command", False, None, None,
+     None),
     ("18_heartbeat", ("-m", "crons.heartbeat", "--out", "{brief}", "--summary-out", "{summary_file}",
                       "--write-snapshot", "--brief-out", "{short_brief}"), 8, False, False, "heartbeat", True, None,
      None, None),  # 2026-12-05：3 分鐘逾時、推播失敗（failure log #196）
     # ⑱b「每日」頁（2026-10-07）：短版照抄進 APP，排在 ⑲ 之前
     ("18b_materialize_daily", ("-m", "webapp", "materialize", "--daily"), 2, False, False, "command", True, None,
      None, None),
-    ("19_publish", ("scripts/publish_daily_brief.py", "--brief-file", "{short_brief}", "--summary", "{summary}"),
-     3, False, True, "publish", True, None, None, None),
-    # ⑳ 排程 drain 觸發（2026-12-06 使用者同意 B 試跑）：只啟動另一個 Windows 工作，daily 自己不做研究
-    ("20_drain_trigger", ("-m", "crons.scheduled_drain", "trigger"), 1, False, False, "command", False, None, None,
-     None),
+    # ⑲ 寄短版（2026-12-10）：drain 觸發了就讓給 drain 收尾寄（最晚照寄時刻照寄）；寄的動作仍只走 publish_daily_brief.py
+    ("19_publish", ("-m", "crons.brief_send", "daily"), 3, False, True, "publish", True, None, None, None),
 )
 
 
@@ -134,9 +135,9 @@ def test_daily_steps_are_exactly_the_closed_list() -> None:
     assert actual == EXPECTED_STEPS
 
 
-#: 唯一提到 drain 的步驟：⑳ 只啟動另一個 Windows 工作（2026-12-06 B 試跑）。它在下面的禁用檢查裡**明寫豁免**，
+#: 唯一提到 drain 的步驟：⑰b 只啟動另一個 Windows 工作（2026-12-06 B 試跑）。它在下面的禁用檢查裡**明寫豁免**，
 #: 不靠模組名剛好躲過字串比對——豁免的條件由 `test_the_only_drain_step_just_starts_the_separate_task` 釘住。
-DRAIN_TRIGGER = ("20_drain_trigger", ("-m", "crons.scheduled_drain", "trigger"))
+DRAIN_TRIGGER = ("17b_drain_trigger", ("-m", "crons.scheduled_drain", "trigger"))
 
 
 @pytest.mark.parametrize("forbidden", ["serve", "record_mechanical_observation", "set_manual_field",
@@ -152,13 +153,17 @@ def test_no_forbidden_command_in_the_list(forbidden: str) -> None:
 
 
 def test_the_only_drain_step_just_starts_the_separate_task() -> None:
-    """daily 自己不做研究（D12）。⑳ 只能是那一條固定 argv、最後一步、不寫共用 state、不連網、不是 essential
+    """daily 自己不做研究（D12）。⑰b 只能是那一條固定 argv、不寫共用 state、不連網、不是 essential
     （deadline 到了就跳過——daily 拖晚的那天不在你開工後才開跑研究）；它的程式只會跑 `schtasks /Run`
-    （`tests/test_scheduled_drain.py::test_trigger_runs_exactly_schtasks_run`）。"""
+    （`tests/test_scheduled_drain.py::test_trigger_runs_exactly_schtasks_run`）。
+    2026-12-10 起它不再是最後一步，而是緊接在 ⑰ 收尾（寫收工標記、放鎖）之後：drain 一開工，daily 之後的每一步都不得寫
+    共用 state（`writes=False`）——否則就是兩個 writer 同時在同一個 working tree 上。"""
     mentions = [s for s in DAILY_STEPS if "drain" in " ".join(s.argv)]
     assert [(s.key, s.argv) for s in mentions] == [DRAIN_TRIGGER]
     step = mentions[0]
-    assert DAILY_STEPS[-1] is step
+    at = DAILY_STEPS.index(step)
+    assert DAILY_STEPS[at - 1].key == "17_finalize"
+    assert [s.key for s in DAILY_STEPS[at + 1:] if s.writes] == []
     assert (step.kind, step.writes, step.network, step.essential) == ("command", False, False, False)
 
 
@@ -352,7 +357,8 @@ def test_heartbeat_reads_a_record_that_is_already_on_disk(tmp_path: Path) -> Non
 
     runner.hooks["crons.heartbeat --out"] = at_heartbeat
     _run(tmp_path, runner=runner)
-    assert seen["keys"][-1] == "17_finalize"
+    # 2026-12-10：⑰b 觸發 drain 排在 ⑰ 之後、⑱ 之前——短版頂端那一行要讀得到今天的觸發紀錄
+    assert seen["keys"][-2:] == ["17_finalize", "17b_drain_trigger"]
 
 
 def test_pre_loop_exception_still_builds_and_sends_the_heartbeat(tmp_path: Path) -> None:
@@ -361,7 +367,7 @@ def test_pre_loop_exception_still_builds_and_sends_the_heartbeat(tmp_path: Path)
     run, runner = _run(tmp_path, config=bad)
     assert run.record["pre_loop_error"]
     assert run.record["status"] == "pre_loop_error"
-    assert runner.ran("crons.heartbeat --out") and runner.ran("scripts/publish_daily_brief.py")
+    assert runner.ran("crons.heartbeat --out") and runner.ran("crons.brief_send daily")
     assert not runner.ran("crons/harvest_leads.py")
     assert dt.main(["--dry-run"]) == 0
 
@@ -611,13 +617,13 @@ def test_dry_run_executes_nothing_and_never_publishes(monkeypatch, capsys) -> No
     monkeypatch.setattr(dt, "DailyRun", must_not_run)
     assert dt.main(["--dry-run"]) == 0
     out = capsys.readouterr().out
-    assert "19_publish" in out and "scripts/publish_daily_brief.py" in out
+    assert "19_publish" in out and "crons.brief_send daily" in out
 
 
 def test_publisher_failure_is_recorded_and_the_run_still_completes(tmp_path: Path) -> None:
     """發送是 best-effort，**不得阻斷**（AGENTS：通知不是 authority）——失敗記進紀錄，run 照樣收尾。"""
     runner = FakeRunner(tmp_path / "repo")
-    runner.fail = {"scripts/publish_daily_brief.py"}
+    runner.fail = {"crons.brief_send daily"}
     run, _ = _run(tmp_path, runner=runner)
     status = _status(run)
     assert status["19_publish"] == "failed" and status["18_heartbeat"] == "ok"
@@ -647,11 +653,16 @@ def test_nothing_sent_is_said_at_session_start(tmp_path: Path, steps, needle) ->
 
 
 def test_the_only_outbound_path_is_the_existing_publisher() -> None:
-    """outbound surface 只有一個入口：既有的 `scripts/publish_daily_brief.py`，以 subprocess 呼叫。"""
+    """outbound surface 只有一個入口：既有的 `scripts/publish_daily_brief.py`，以 subprocess 呼叫。
+    2026-12-10 起 ⑲ 先經 `crons/brief_send.py`（一天只寄一次、drain 觸發了就讓給 drain 收尾寄），它和 drain 入口一樣只准
+    以 subprocess 叫那支腳本——不 import publisher、不自己送 HTTP。"""
     publish = [s for s in DAILY_STEPS if s.network and s.kind == "publish"]
-    assert [s.argv[0] for s in publish] == ["scripts/publish_daily_brief.py"]
-    # 第二條出口長什麼樣：自己送 HTTP、或繞過腳本直接 import publisher。daily 自己、LLM 那一步、心跳都不准。
-    for rel in ("crons/daily_task.py", "crons/llm_step.py", "crons/heartbeat.py"):
+    assert [s.argv for s in publish] == [("-m", "crons.brief_send", "daily")]
+    sender = (ROOT / "crons" / "brief_send.py").read_text(encoding="utf-8")
+    assert '"scripts" / "publish_daily_brief.py"' in sender
+    # 第二條出口長什麼樣：自己送 HTTP、或繞過腳本直接 import publisher。daily 自己、LLM 那一步、心跳、寄送與 drain 入口都不准。
+    for rel in ("crons/daily_task.py", "crons/llm_step.py", "crons/heartbeat.py", "crons/brief_send.py",
+                "crons/scheduled_drain.py"):
         source = (ROOT / rel).read_text(encoding="utf-8").lower()
         for second_path in ("import requests", "import httpx", "urllib.request",
                             "from notifications", "import notifications", "webhook_url"):

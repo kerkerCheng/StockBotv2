@@ -23,6 +23,10 @@ description: >
 > 前兩塊是 ⑪c `claude -p` 零工具寫的 TL;DR，每句指得回當天的 lead）；完整五段照樣在 `heartbeat_<日期>.md`。
 > 2026-10-28 起短版的 Discord 排版：開頭 `## 10-28 Daily｜球在你 N｜⚠ k`（＝討論串標題）、每段 `### ` 一則、說明用 `-# ` 小字、
 > 批次指令單獨最後一則（版面規則住 `crons/daily_brief.py` 模組說明，分則規則住 `notifications/publisher.py`）。
+> **2026-12-10 起短版等排程 drain 收尾才寄、最晚 07:30 照寄**（`crons/brief_send.py`；daily 05:10 開跑）：開頭那一行之下是
+> 「排程 drain｜今天 跑完 HH:MM–HH:MM／還在跑…」——講**今天**這一輪（原本在 ④、講昨天）；所以 ⑤ 是 drain 跑完的數。
+> 互動 session 讀 `brief_<日期>.md` 前先 `python -m crons.brief_send status` 看寄的是哪一份（drain 收尾或照寄；照寄後 drain 收尾
+> 只重組檔案、Discord 不寄第二則——那時檔案比使用者手上那一則新）。
 > Codex 不在任何無人值守步驟裡；舊的 Codex daily prompt 逐字封存於
 > `docs/archive/2026-09-24-codex-daily-brief-prompt-v1.8.md`（不得再執行）。
 >
@@ -563,6 +567,9 @@ daily 自己不判斷，只照抄**編號上寫的建議**——所以**鑄號�
 只有今天新進的逐檔一行（格式照上一段），離開的列名字；沒變動就寫「較昨天沒有變動」。完整名單在 APP 首頁可開那幾列亮「還沒選」
 （與這裡同一支 `portfolio.looked_log.split_open_choice`）。**拿不到上一份名單**（上一份心跳快照讀不到、或那一份還沒存名單）就退回上一段的
 逐檔列，標題寫明原因——不靜默少印。昨天的名單存在心跳快照的 `open_choice`（`--write-snapshot` 時寫）。
+**2026-12-10 讀②修正 A 起只問做完的**（使用者：「可開待我選是啥意思 是叫我去做深嗎？」）：可開但沒做完（沒有個股頁）的檔不進這一塊、
+首頁也不亮「還沒選」，標題下接一句「另有可開但還沒做完 N 檔：在研究佇列（照新規則重寫、短故事、三條線卡），做完才進來問你」——
+那是研究 session 的球，不是使用者的；判不出做完沒的照樣問。互動 session 解釋 ③ 時照這個分法說，不要把沒做完的檔推給使用者選。
 
 **使用者對候選說了選擇，當下記下來（2026-11-03 盲點修法第 17 條；AGENTS「沒買也是決定」）**：「<代號> 不要（理由）」或
 「<代號> 等到 <條件>」→ 互動 session 跑 `python scripts/record_trade.py looked --symbol <代號> --choice 不要|等到條件 --why "<他的話>"`

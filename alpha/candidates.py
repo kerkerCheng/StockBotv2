@@ -82,6 +82,18 @@ def page_gaps(rule_gaps: Sequence[str] | None, *, has_story: bool | None, has_ca
     return out
 
 
+def page_done(row: Mapping[str, Any] | None) -> bool | None:
+    """候選板一列做完了沒（讀它的 `page_gaps`，判法仍只在 `page_gaps`）：True＝做完、False＝說得出差什麼、
+    None＝判不出（舊板沒這一格、或差的是讀不到）。「可開待你選」只問做完的（2026-12-10 讀②修正 A；使用者問「可開待我選是啥意思
+    是叫我去做深嗎？」——沒做完的是研究佇列的事，不是你的球）；判不出的照樣問（寧可多問一次，不靜默少印）。"""
+    gaps = (row or {}).get("page_gaps")
+    if not isinstance(gaps, list):
+        return None
+    if not gaps:
+        return True
+    return None if set(gaps) & UNREAD_GAPS else False
+
+
 #: 首頁名單的燈（修訂 A11）：鍵、燈、組名——**順序＝名單上的組序**（閱讀順序，不是名次；組內照代號）。
 #: 有顏色的燈只給做完的檔；沒做完的一律 ⚪（已持有是 Sheet 上的事實，照亮 🔵，沒做完就點不進去）。
 LIST_LIGHTS: tuple[tuple[str, str, str], ...] = (
@@ -885,7 +897,7 @@ def assemble_board(rows: Sequence[Mapping[str, Any] | None], *, universe: Sequen
             "narrative_rewrite": [dict(b) for b in narrative_rewrite]}
 
 
-__all__ = ["ADDON_GROUPS", "ANSWER_WORDS", "START_GATE_ITEMS", "gate_blocked_at", "LIST_LIGHTS", "PAGE_GAPS", "UNREAD_GAPS", "list_light", "page_gaps", "CANDIDATES_THIS_IS_NOT", "CARD_NOT_LOADED_LINE", "CHECKPOINT_PASSED_PREFIX", "GROUPS", "GROUP_LABELS", "IN_NUMBERS_LINES",
+__all__ = ["ADDON_GROUPS", "ANSWER_WORDS", "START_GATE_ITEMS", "gate_blocked_at", "LIST_LIGHTS", "PAGE_GAPS", "UNREAD_GAPS", "list_light", "page_done", "page_gaps", "CANDIDATES_THIS_IS_NOT", "CARD_NOT_LOADED_LINE", "CHECKPOINT_PASSED_PREFIX", "GROUPS", "GROUP_LABELS", "IN_NUMBERS_LINES",
            "LIGHT_ORDER", "LIGHT_WORDS", "LIST_GROUPS", "LIST_GROUP_LABELS", "NEW_EDGES_PREFIX", "NOT_EDGE_PENDING_PREFIX",
            "ON_THRESHOLD_WORDS", "RETIRED_READ_SINCE", "RETIRED_STATE_LABELS",
            "REWRITE_STATE_WORDS", "REWRITE_WHY", "RIDES_SUPERSEDED_PREFIX", "SIDE_GROUPS", "SIDE_LABELS", "UNANSWERED",

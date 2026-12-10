@@ -324,9 +324,20 @@ def load_drain(path: Path = DEFAULT_CONFIG) -> dict[str, Any]:
         idle = park.get("idle_minutes")
         if isinstance(idle, bool) or not isinstance(idle, int) or not 30 <= idle <= 1440:
             raise ValueError(f"drain.park_untracked.idle_minutes 必須是 30..1440 的整數：{idle!r}")
+    # 短版跟著 drain 走（2026-12-10，Phase 9C Step 9C.5 讀②修正）：三欄成組必填——drain 一開，daily ⑲ 就把寄送讓給 drain 收尾，
+    # 沒有照寄時刻與照寄的工作，drain 卡住那天就一則都不寄（L13：成功與失敗不得同形）。
+    wrap_up = _hhmm(block.get("wrap_up_local"), "drain.wrap_up_local")
+    deadline = _hhmm(block.get("brief_deadline_local"), "drain.brief_deadline_local")
+    if wrap_up >= deadline:
+        raise ValueError(f"drain.wrap_up_local（{block.get('wrap_up_local')}）必須早於 brief_deadline_local"
+                         f"（{block.get('brief_deadline_local')}）——收工時刻在照寄之後，照寄那一則一定寫「還在跑」")
+    if not str(block.get("brief_deadline_task_name") or "").strip():
+        raise ValueError("drain.brief_deadline_task_name 不可為空（照寄的 Windows 工作）")
+    if str(block.get("brief_deadline_task_name")).strip() == str(block.get("task_name")).strip():
+        raise ValueError("drain.brief_deadline_task_name 不可與 drain.task_name 相同")
     resolved = dict(block)
     resolved.update(configured=True, claude_path_resolved=claude, trial_from_date=start, trial_until_date=until,
-                    cutoff=cutoff)
+                    cutoff=cutoff, wrap_up=wrap_up, brief_deadline=deadline)
     return resolved
 
 

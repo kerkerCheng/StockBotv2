@@ -323,15 +323,22 @@ class _FakeFiles:
         self.create_outcomes = list(create_outcomes)
         self.list_outcomes = list(list_outcomes or [{"files": []}])
         self.creates = 0
+        self.log: list[tuple[str, str]] = []
 
     def create(self, **_kw):
         self.creates += 1
+        self.log.append(("create", ""))
         return _Call(self.create_outcomes.pop(0))
 
     def list(self, **_kw):
         return _Call(self.list_outcomes.pop(0) if len(self.list_outcomes) > 1 else self.list_outcomes[0])
 
-    def update(self, **_kw):
+    def update(self, **kw):
+        self.log.append(("update", kw.get("fileId")))
+        return _Call({})
+
+    def delete(self, **kw):
+        self.log.append(("delete", kw.get("fileId")))
         return _Call({})
 
 
@@ -381,12 +388,30 @@ def test_retries_run_out_and_the_failure_still_shows(tmp_path, monkeypatch):
     assert out["status"] == "delivery_failed" and out["transient"] is True and files.creates == 3
 
 
-def test_a_rotation_failure_after_a_good_upload_is_not_an_upload_failure(tmp_path, monkeypatch):
-    """備份已經在雲端了：輪替失敗另記 rotation_error，不把整份標成上傳失敗（那會讓「最後一次成功上傳」停在舊的那份）。"""
+def test_a_rotation_failure_does_not_stop_the_upload(tmp_path, monkeypatch):
+    """清不掉照樣傳（配額還夠的那天就傳得上去）：輪替失敗另記 rotation_error，不把整份標成上傳失敗。"""
     files = _FakeFiles([{"id": "f1", "name": "x.zip", "size": "22"}], list_outcomes=[_HttpError(403)])
     entrypoint, zip_path = _drive_fixture(tmp_path, monkeypatch, files)
     out = entrypoint.upload_backup_to_drive(zip_path, sleep=lambda _s: None)
     assert out["status"] == "uploaded" and "rotation_error" in out and files.creates == 1
+
+
+def _drive_file(n: int, *, trashed: bool = False, prefix: str = "stockbotv2_backup_") -> dict:
+    return {"id": f"id{n}", "name": f"{prefix}2026120{n}.zip", "createdTime": f"2026-12-0{n}", "trashed": trashed}
+
+
+def test_prune_runs_before_the_upload_and_deletes_for_real(tmp_path, monkeypatch):
+    """2026-12-10 讀②修正 D：Drive 16 GB 塞滿（8 份在用＋垃圾桶 6 份——垃圾桶照樣算配額），舊的「傳完才輪替」
+    一滿就自己鎖死。現在先清再傳：自己前綴的留最新 DRIVE_RETENTION − 1 份，其餘與垃圾桶裡自己前綴的永久刪除（不經垃圾桶）；
+    別人的檔不碰。"""
+    listing = {"files": [_drive_file(9), _drive_file(8), _drive_file(7), _drive_file(6),
+                         _drive_file(5, trashed=True), _drive_file(4, prefix="someone_else_")]}
+    files = _FakeFiles([{"id": "new", "name": "x.zip", "size": "22"}], list_outcomes=[listing])
+    entrypoint, zip_path = _drive_fixture(tmp_path, monkeypatch, files)
+    out = entrypoint.upload_backup_to_drive(zip_path, sleep=lambda _s: None)
+    assert entrypoint.DRIVE_RETENTION == 3
+    assert files.log == [("delete", "id7"), ("delete", "id6"), ("delete", "id5"), ("create", "")]
+    assert out["status"] == "uploaded" and len(out["rotated_out"]) == 3
 
 
 def test_connection_drops_count_as_transient():

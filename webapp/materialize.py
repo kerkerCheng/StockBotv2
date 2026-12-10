@@ -2812,16 +2812,23 @@ def _attach_open_choice(board: dict[str, Any], *, today: date | None = None, loo
     """首頁「這一版還沒選」（Phase 9C Step 9C.4 第 4 點；9C.5 拿掉短版 ③ 逐檔列的前置）：可開組每一列多一格 `choice`——
     `{"pending": 這一版敘事還沒選（或等到條件已到期）, "wait_until": 等到條件還沒到期的那天, "wait_expired": 上次等的是什麼}`。
     判法與心跳「可開待你選」同一支（`portfolio.looked_log.split_open_choice`），不另寫一份。**唯讀**看了沒買的帳；
-    帳讀不到＝每一列 `choice` 為 None、`choice_check.status="unavailable"`——不知道哪幾檔選過，不是「都還沒選」（INV-3）。"""
+    帳讀不到＝每一列 `choice` 為 None、`choice_check.status="unavailable"`——不知道哪幾檔選過，不是「都還沒選」（INV-3）。
+    2026-12-10 讀②修正 A：只問**做完的**（`alpha.candidates.page_done`，與心跳同一支）——沒做完的那幾列 `choice.not_done`
+    為 True、不亮「還沒選」（研究佇列的事，不是你的球）；檔數記在 `choice_check.not_done`。判不出做完沒的照樣問。"""
+    from alpha.candidates import page_done
     from portfolio import looked_log as ll
 
-    opened = [r for r in (board.get("groups") or {}).get("open") or () if isinstance(r, dict)]
+    every = [r for r in (board.get("groups") or {}).get("open") or () if isinstance(r, dict)]
+    not_done = [r for r in every if page_done(r) is False]
+    for row in not_done:
+        row["choice"] = {"pending": False, "wait_until": None, "wait_expired": None, "not_done": True}
+    opened = [r for r in every if page_done(r) is not False]
     try:
         entries, _problems = ll.load(looked_path)
     except (OSError, UnicodeDecodeError, ValueError) as exc:
         for row in opened:
             row["choice"] = None
-        board["choice_check"] = {"status": "unavailable", "pending": None, "waiting": None,
+        board["choice_check"] = {"status": "unavailable", "pending": None, "waiting": None, "not_done": len(not_done),
                                  "reason": f"看了沒買的帳讀不到（{type(exc).__name__}）——不知道哪幾檔你已經選過"}
         return
     pending, waiting = ll.split_open_choice(opened, ll.standing(entries), today=today or ll.today_local())
@@ -2831,7 +2838,8 @@ def _attach_open_choice(board: dict[str, Any], *, today: date | None = None, loo
         ticker = str(row.get("ticker"))
         row["choice"] = {"pending": ticker in expired, "wait_until": until.get(ticker),
                          "wait_expired": expired.get(ticker)}
-    board["choice_check"] = {"status": "ok", "pending": len(pending), "waiting": len(waiting), "reason": None}
+    board["choice_check"] = {"status": "ok", "pending": len(pending), "waiting": len(waiting),
+                             "not_done": len(not_done), "reason": None}
 
 
 # ⚠ 2026-12-06（Phase 9A Step 9A.3）：`materialize_account_scorecard` 隨舊股價帳號計分表退役（不再每日抓 200 檔價），
@@ -2957,7 +2965,8 @@ def materialize_buyer_health(*, store: StateArtifactStore | None = None, as_of: 
 
 def materialize_daily(*, store: StateArtifactStore | None = None, day: date | None = None,
                       heartbeat_dir: Path | None = None, leads: Mapping[str, Mapping[str, Any]] | None = None,
-                      generated_at: datetime | None = None) -> tuple[Path, dict[str, Any]]:
+                      generated_at: datetime | None = None,
+                      decisions_path: Path | None = None) -> tuple[Path, dict[str, Any]]:
     """「每日」頁（2026-10-07 使用者指示）：照抄 daily ⑱ 寫下的短版、當天的每日摘要與雷達收據的計數。**唯讀**。
     完整心跳五段不進這一頁（同日使用者：「不需要給我看的…拿掉」；細節照樣在 heartbeat 目錄給互動 session 查）。
     Phase 9C Step 9C.5：另組「今天的事碰到圖上哪一層」（照抄當天的 `impact_<日期>.json`，不重跑 `impact()`）與
@@ -2983,7 +2992,16 @@ def materialize_daily(*, store: StateArtifactStore | None = None, day: date | No
             leads = None
     touched = touched_block(load_impact(day, out_dir=folder), day=day, leads=leads or {},
                             layer_names=layer_names, layer_order=layer_order)
-    missing = missing_layer_block(leads, layer_names=layer_names)
+    # 不拆的紀錄（讀②修正 C；唯讀 `engine_b.missing_layers` 的帳）：讀不到就全部照列並說一句，不當成「沒有人說過不拆」
+    from engine_b import missing_layers as ml
+
+    try:
+        rows, _bad = ml.load(decisions_path or ml.DECISIONS_PATH)
+        decisions, decisions_problem = ml.latest_by_key(rows), None
+    except (OSError, UnicodeDecodeError) as exc:
+        decisions, decisions_problem = None, type(exc).__name__
+    missing = missing_layer_block(leads, layer_names=layer_names, decisions=decisions,
+                                  decisions_problem=decisions_problem)
 
     def text(name: str) -> str | None:
         path = folder / name

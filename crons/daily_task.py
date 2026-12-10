@@ -3,8 +3,9 @@
 由 Windows 工作 `StockBotv2-Daily` 每天觸發（時間只住 `config/daily_routine.json` 的 `schedule`，
 註冊命令 `scripts/register_daily_task.py` 由它導出）。它取代三個東西：Codex daily automation（抓資料、
 機械段、materialize）、`StockBotv2-Heartbeat`（心跳＋發送）、`StockBotv2-FxSync`（FX 同步）。
-2026-12-06 起最後一步 ⑳ 會**啟動**第二個工作 `StockBotv2-Drain`（排程 drain，B 試跑；它沒有自己的時間觸發）——
-研究在那個工作自己的行程裡跑（`crons/scheduled_drain.py`），不在本程式裡；本程式照舊不做研究、不叫有工具的 LLM。
+2026-12-06 起 ⑰b（原本是最後一步 ⑳，2026-12-10 搬到收工標記之後）會**啟動**第二個工作 `StockBotv2-Drain`（排程 drain，
+B 試跑；它沒有自己的時間觸發）——研究在那個工作自己的行程裡跑（`crons/scheduled_drain.py`），不在本程式裡；本程式照舊不做研究、
+不叫有工具的 LLM。2026-12-10 起 drain 觸發的日子 ⑲ 不寄短版，讓給 drain 收尾寄、最晚照寄時刻照寄（`crons/brief_send.py`）。
 
 ## 目標（C4）：心跳不靠 LLM；其他步驟可以用 LLM，但 LLM 只產出提議，由程式驗證後寫入
 
@@ -142,7 +143,7 @@ class DailyStep:
 DAILY_STEPS: tuple[DailyStep, ...] = (
     DailyStep("01_harvest", "harvest（X／EDGAR／MOPS／feeds）",
               ("crons/harvest_leads.py",), 20, True, True),
-    # ①b–①e 外部雷達：harvest 之後、⑥ triage 批次之前（同一輪就進 triage，排在所有非雷達 lead 之後）。
+    # ①b–①e 外部雷達：harvest 之後、⑥ triage 批次之前（同一輪就進 triage，排在所有非雷達 lead 之前——12-10 改）。
     # ①b 只寫 library/private 的批次檔（不寫共用 state，所以不取鎖）；①e 寫 lead registry。
     DailyStep("01b_radar_prepare", "外部雷達：組主題與在盯的條件（不讀持股）",
               ("-m", "engine_b.radar", "prepare", "--run-id", "{run_id}", "--out", "{radar_batch}"),
@@ -257,7 +258,18 @@ DAILY_STEPS: tuple[DailyStep, ...] = (
               ("scripts/backup_private.py", "verify-restore"), 5, True, False),
     DailyStep("17_finalize", "收尾（驗 state、釋放鎖、收工標記）",
               ("scripts/finalize_daily_state.py",), 2, True, False, essential=True),
+    # ⑰b 排程 drain 觸發（2026-12-06 使用者同意 B 試跑；2026-12-10 由最後一步 ⑳ 搬到收工標記之後）：daily **自己不做研究**
+    # （`pq1.drain_limit_per_run=0`、D12 照舊），只**啟動另一個 Windows 工作** `StockBotv2-Drain`——研究在那個工作自己的行程、
+    # 權限與紀錄裡跑（`crons/scheduled_drain.py run`；能力面見 docs/OPERATIONS.md「排程 drain」）。這一步唯一的動作是
+    # `schtasks /Run`；開關關著、不在試跑期、或走到這一步已過截止時刻（`drain.trigger_cutoff_local`）就不觸發，也寫理由。
+    # 不是 essential：deadline 到了就跳過——daily 拖晚的那天不該在你開工後才開跑研究。
+    # 為什麼搬到 ⑱ 之前（Phase 9C Step 9C.5 讀②修正）：短版改成跟著 drain 走（`crons/brief_send.py`）——⑱ 組的時候今天的
+    # 觸發紀錄要已經在（短版頂端那一行講今天），⑲ 要讀得到「今天觸發了沒」才知道該不該讓給 drain 收尾寄；drain 也早三分鐘開工。
+    # ⑰ 已寫收工標記、放了鎖，drain 的 writer_guard 放行；⑱／⑱b／⑲ 只寫 library/private 的 derived 檔，不和 drain 搶寫入。
+    DailyStep("17b_drain_trigger", "觸發排程 drain（啟動另一個 Windows 工作；daily 自己不做研究）",
+              ("-m", "crons.scheduled_drain", "trigger"), 1, False, False),
     # ⑱ 同時寫 Discord 摘要行與今天的快照（Phase 1 Step 1.8）：兩者都在 library/private/heartbeat/，derived、不是 authority。
+    # drain 觸發的日子這一份只給 APP 每日頁先頂著（與照寄時的退路）；寄出去的那一份由 drain 收尾或照寄時刻重組、重寫快照。
     DailyStep("18_heartbeat", "組心跳（計數器零 LLM、零網路）＋ Discord 短版",
               ("-m", "crons.heartbeat", "--out", "{brief}", "--summary-out", "{summary_file}", "--write-snapshot",
                "--brief-out", "{short_brief}"),
@@ -267,16 +279,12 @@ DAILY_STEPS: tuple[DailyStep, ...] = (
     # 只寫 library/private/app/state 的 derived cache（不取鎖）；失敗不擋 ⑲（APP 那一頁會顯示舊的、標 stale）。
     DailyStep("18b_materialize_daily", "APP「每日」頁（照抄短版）",
               ("-m", "webapp", "materialize", "--daily"), 2, False, False, essential=True),
-    DailyStep("19_publish", "發送 Discord（短版：lead／市場大事／待你決定／狀態與健康度／下一次研究）",
-              ("scripts/publish_daily_brief.py", "--brief-file", "{short_brief}", "--summary", "{summary}"),
+    # ⑲ 寄短版（2026-12-10 Phase 9C Step 9C.5 讀②修正；使用者選「07:30 前」）：今天 drain 觸發了就**不寄**、讓給 drain 收尾
+    # （最晚 `drain.brief_deadline_local` 由照寄的 Windows 工作照寄）；沒觸發就當場寄 ⑱ 寫好的那一份。寄的動作仍只走
+    # `scripts/publish_daily_brief.py`（outbound 唯一入口）；一天只寄一次由 `brief_send_<日期>.json` 的 O_EXCL 建檔保證。
+    DailyStep("19_publish", "寄 Discord 短版（drain 觸發了就讓給 drain 收尾寄，最晚照寄時刻照寄）",
+              ("-m", "crons.brief_send", "daily"),
               3, False, True, kind="publish", essential=True),
-    # ⑳ 排程 drain 觸發（2026-12-06 使用者同意 B 試跑）：daily **自己不做研究**（`pq1.drain_limit_per_run=0`、D12 照舊），
-    # 只在收工、發完心跳之後**啟動另一個 Windows 工作** `StockBotv2-Drain`——研究在那個工作自己的行程、權限與紀錄裡跑
-    # （`crons/scheduled_drain.py run`；能力面見 docs/OPERATIONS.md「排程 drain」）。這一步唯一的動作是 `schtasks /Run`；
-    # 開關關著、不在試跑期、或走到這一步已過截止時刻（`drain.trigger_cutoff_local`）就不觸發，也寫理由。
-    # 不是 essential：deadline 到了就跳過——daily 拖晚的那天不該在你開工後才開跑研究。
-    DailyStep("20_drain_trigger", "觸發排程 drain（啟動另一個 Windows 工作；daily 自己不做研究）",
-              ("-m", "crons.scheduled_drain", "trigger"), 1, False, False),
 )
 
 #: 必要步驟在 deadline 之後仍要跑，所以要保留這麼多分鐘；另加 2 分鐘給行程本身。

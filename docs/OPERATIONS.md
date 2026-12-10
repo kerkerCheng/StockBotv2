@@ -14,11 +14,13 @@
 它取代三個東西：Codex daily automation（抓資料、機械段、materialize）、`StockBotv2-Heartbeat`（07:00 心跳）、
 `StockBotv2-FxSync`（06:55 FX 同步）——舊兩個工作在 1.2a 只**停用**，2026-09-25 第一次排程觸發成功（`Last Result 0`、執行紀錄 25 步齊全）後
 由 1.2b **刪除**，舊入口 `crons/heartbeat_task.py` 同步刪除。
-**2026-12-06 起多一個沒有時間觸發的工作 `StockBotv2-Drain`**（排程 drain，B 試跑）：只由 daily 的 ⑳ 啟動，見下方「排程 drain」。
-daily 本身仍不做研究。
+**2026-12-06 起多一個沒有時間觸發的工作 `StockBotv2-Drain`**（排程 drain，B 試跑）：只由 daily 的 ⑰b 啟動（12-10 前是最後一步 ⑳），
+見下方「排程 drain」。daily 本身仍不做研究。
+**2026-12-10 起再多一個 `StockBotv2-BriefDeadline`**（每天 `drain.brief_deadline_local`，現為 07:30）：Discord 短版改成 drain 跑完才寄、
+最晚這個時刻照寄（使用者：「改吧 還是daily也提早一點 這樣我早上才能看到」，選「07:30 前」）；見下方「短版什麼時候寄」。
 
 ```
-Daily   Windows 工作 StockBotv2-Daily（時間只住 config/daily_routine.json 的 schedule，現為 05:30）
+Daily   Windows 工作 StockBotv2-Daily（時間只住 config/daily_routine.json 的 schedule，現為 05:10；12-10 前 05:30）
           → crons/daily_task.py：固定步驟清單 DAILY_STEPS（程式寫死；LLM 不決定跑什麼）
              ① harvest → ①b–①e 外部雷達（準備 → claude -p 只開 WebSearch 提議 → 保險檢查 → 程式驗證後寫 secondary lead；
                             radar.enabled 控制；Phase 7 Step 7.0f）
@@ -26,15 +28,17 @@ Daily   Windows 工作 StockBotv2-Daily（時間只住 config/daily_routine.json
              → ⑥ triage 批次（截上限前先替沒原文的 lead 抓全文；看不到內文的不送分類，failure log #105）→ ⑦a triage 提議（claude -p 零工具；Step 1.3 接上）→ ⑧ 保險檢查
              → ⑦b triage 套用（程式驗證後寫入；Step 1.3 接上）→ classification-health
              → ⑨ consume-fired → ⑩ todo sync → ⑫ XBRL 基期補值 → ⑬ materialize（--active-pages --prune-inactive；Phase 9A 起退役 ⑪ standing-go、--watches、--scorecard）
-             → ⑭ 健康審查（--json）→ ⑮ invariants（--json）→ ⑯ 本機備份 → ⑰ 收尾（驗 state、釋放鎖）
-             → ⑱ 心跳（零 LLM、零網路）→ ⑲ Discord（唯一發送者）
-             → ⑳ 觸發排程 drain（只跑 schtasks /Run /TN StockBotv2-Drain；2026-12-06 起）
+             → ⑭ 健康審查（--json）→ ⑮ invariants（--json）→ ⑯ 本機備份 → ⑰ 收尾（驗 state、釋放鎖、收工標記）
+             → ⑰b 觸發排程 drain（只跑 schtasks /Run /TN StockBotv2-Drain；12-10 起緊接收工標記，之後的步驟都不寫共用 state）
+             → ⑱ 心跳（零 LLM、零網路）→ ⑱b APP 每日頁 → ⑲ 寄短版（crons.brief_send daily：今天 drain 觸發了就讓給 drain 收尾寄，
+                沒觸發當場寄；寄的動作仍只走 publish_daily_brief.py）
 研究    互動 session 的 research-drain；排程 drain（B 試跑）在 StockBotv2-Drain 自己的行程裡跑（daily 的 drain_limit_per_run = 0 照舊）
+照寄    Windows 工作 StockBotv2-BriefDeadline（07:30）：pythonw crons\brief_send.py deadline——今天還沒寄就重組、寄（drain 那一行寫「還在跑」）
 ```
 
 查證：
 ```powershell
-schtasks /Query /TN StockBotv2-Daily /FO LIST /V                  # Status=Ready、Next Run Time=明天 05:30
+schtasks /Query /TN StockBotv2-Daily /FO LIST /V                  # Status=Ready、Next Run Time=明天 05:10
 & '.venv\Scripts\python.exe' crons\daily_task.py --dry-run          # 步驟清單、config 時間、timeout 加總
 & '.venv\Scripts\python.exe' scripts\register_daily_task.py         # dry-run：與現行註冊值的差異應為「無」
 Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json    # 每步 status／exit／秒數／stderr 末段
@@ -82,17 +86,17 @@ Get-Content library\private\heartbeat\daily_task.log -Tail 30
 `crons/heartbeat_task.py`（1.2b 之前的任一 commit）。
 
 ⚠ **`LogonType Interactive`＝只在使用者已登入時執行。** 換成「不論是否登入都執行」要存密碼，會在機器上多一份憑證——刻意不做。
-`StartWhenAvailable`：05:30 電腦沒開，開機後補跑。註冊時觸發起點取「下一次」而不是今天（今天已過的時間會被當成錯過的一次、當場補跑）。
+`StartWhenAvailable`：05:10 電腦沒開，開機後補跑（照寄那個工作刻意相反、錯過不補，見「短版什麼時候寄」）。註冊時觸發起點取「下一次」而不是今天（今天已過的時間會被當成錯過的一次、當場補跑）。
 
 ### 排程 drain（`crons/scheduled_drain.py`）——第二個 Windows 工作，B 試跑（2026-12-06 使用者同意）
 
-daily 的 ⑳ 只做一件事：`schtasks /Run /TN StockBotv2-Drain`。研究在那個工作自己的行程裡跑；daily 本身仍不做研究。
+daily 的 ⑰b（12-10 前是 ⑳）只做一件事：`schtasks /Run /TN StockBotv2-Drain`。研究在那個工作自己的行程裡跑；daily 本身仍不做研究。
 設定只住 `config/daily_routine.json` 的 `drain`（開關、工作名、截止時刻、試跑期、模型與 effort、時限）；工作由
 `scripts/register_drain_task.py` 導出（**沒有時間觸發**、入口 pythonw、`IgnoreNew`、`InteractiveToken`）。取代 12-04 的 A 試跑：
 A 是互動 session 裡的 CronCreate，排程只活在那個 Claude 行程裡，12-06 行程結束、Windows 更新重開機後無聲消失。
 
 ```
-daily ⑳        python -m crons.scheduled_drain trigger
+daily ⑰b       python -m crons.scheduled_drain trigger
                  → 關閉／不在試跑期／已過 drain.trigger_cutoff_local → 不觸發，drain_trigger_<日期>.json 寫理由
                  → 否則 schtasks /Run /TN StockBotv2-Drain
 StockBotv2-Drain  pythonw crons\scheduled_drain.py run
@@ -102,9 +106,13 @@ StockBotv2-Drain  pythonw crons\scheduled_drain.py run
                     列在 parked 欄；這一輪 prompt 寫明不碰它們，跑完入口核對內容沒變、也沒被 git add
                  ② 取寫入鎖（身分 scheduled_drain，TTL＝timeout＋15 分；同身分續期不縮短）
                  ③ claude -p --permission-mode auto --model … --effort … --output-format stream-json（prompt 走 stdin）
+                    prompt 尾巴多一句收工時刻（12-10 起：drain.wrap_up_local 前收尾，短版最晚 brief_deadline_local 照寄）
                     init 的 permissionMode 不是 auto → 殺整個行程樹；逾時 → 殺整個行程樹
                  ④ 放鎖，寫 drain_run_<日期>.json（狀態、commit 數、工作目錄乾不乾淨、session_id、收尾那一行）
-心跳短版 ④      「排程 drain（試跑 …）｜昨天 跑完／跳過／失敗／沒觸發」每天一行；試跑到期後改印「等你回顧」
+                 ⑤ 寄短版（12-10 起；crons.brief_send.after_drain）：daily 還沒收工就等（最多 15 分）→ 還沒寄：重組心跳＋
+                    重物化每日頁＋寄；照寄先寄了：只重組＋重物化每日頁（不寄第二則）。結果記進 drain_run 的 brief 欄
+短版頂端        「排程 drain｜今天 跑完 HH:MM–HH:MM／還在跑／跳過／失敗／沒觸發」（12-10 起在頂端、講今天；原本 ④、講昨天）；
+                 試跑到期後改印「等你回顧」
 ```
 
 查證：
@@ -115,7 +123,7 @@ schtasks /Query /TN StockBotv2-Drain /FO LIST /V                    # Status=Rea
 Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json    # 狀態、理由、收尾那一行；完整對話用 session_id 在 ~/.claude/projects/ 找
 ```
 
-**失敗長相**（都在隔天心跳短版 ④ 那一行）：
+**失敗長相**（都在短版頂端那一行：drain 收尾寄的那一則講今天這一輪；照寄的那一則寫「還在跑」，失敗的那一輪留到隔天才看得到）：
 
 | 情況 | 那一行印什麼 |
 |---|---|
@@ -123,7 +131,7 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json    # 狀態、
 | 工作目錄有沒 commit 的檔（2026-12-09 起帶證據） | 「跳過（HH:MM）：N 個檔沒 commit（最後改動 MM-DD HH:MM）——<為什麼不能當成停放>」，例如「有 48 個已追蹤的檔被改動（例 AGENTS.md），寫到一半的程式或文件不能繞過」。完整清單在 `drain_run_<日期>.json` 的 `guard.dirty` |
 | 只有上一個 session 留下的新節錄（停放） | 不跳過：「跑完 …；上一個 session 停放的 N 個新檔沒碰」。內容變了或不見了 → 「**上一個 session 停放的檔被改或被刪**（N 個，例 …）」；這段期間被 `git add`／commit → 「停放的 N 個新檔這段期間被收進 git（<收它們的 commit>）——是你那邊的 session 收的就沒事」（同一個 git 使用者，程式分不出是 drain 還是你回來續工的 session 收的，所以印 commit 讓你一眼看出來）。清單在 `drain_run_<日期>.json` 的 `parked` |
 | session 自己在 Step 0 判跳過 | 「跳過（HH:MM）：<那一行的原因>」 |
-| daily 09:00 以後才走到 ⑳、試跑到期、關閉 | 「沒觸發：<理由>」 |
+| daily 09:00 以後才走到 ⑰b、試跑到期、關閉 | 「沒觸發：<理由>」 |
 | 觸發了但工作沒起來（登出、工作被停用） | 「**觸發了但沒有執行紀錄**」＋查證命令 |
 | claude 登入過期、額度用完、出錯 | 「**失敗**（HH:MM 開跑）：<subtype 與最後一行>」；stderr 在 `drain_run_<日期>.stderr.txt` |
 | 跑超過時限 | 「**逾時**」（整個行程樹已殺、鎖已放；工作目錄若沒收乾淨，你下次 check 會被擋） |
@@ -137,9 +145,52 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json    # 狀態、
 （60）、不超過 40 個。有一個不符合就整輪照舊跳過，並印出是哪一條。關掉：`park_untracked.enabled` 改 `false`。
 它們留在原地、照樣沒被追蹤，原 session 回來自己收——入口**不替它 commit**（`library/raw/*.txt` 也可能是還沒補排除行的逐字稿全文）。
 
-**回滾**：`drain.enabled` 改 `false`（⑳ 照跑、只寫「沒觸發」）；連工作一起停：`python scripts\register_drain_task.py --disable`。
+**回滾**：`drain.enabled` 改 `false`（⑰b 照跑、只寫「沒觸發」；⑲ 看到沒觸發就當場寄，回到 12-10 前的寄法）；
+連工作一起停：`python scripts\register_drain_task.py --disable`（drain 與照寄兩個工作一起停）。
 **你自己要開 drain 時不用先停它**——兩邊各有寫入身分，鎖在誰手上誰先做，另一邊的 check 會被擋。
 ⚠ 同 daily 為 `InteractiveToken`：只在你已登入時執行（不存密碼）。沒登入那天不會補跑（沒有時間觸發），心跳照實印。
+
+### 短版什麼時候寄（`crons/brief_send.py`，2026-12-10 起）
+
+使用者 12-10 讀完短版問「我要怎麼知道 drain 完沒？」「5 是開工前的數字？…很不直覺」——短版 06:15 組、drain 07:26 才跑完，
+頂端講的是昨天那一輪、⑤ 是開工前的數。改成**短版等 drain 收尾才寄**，三個叫法、誰先走到誰寄，一天一則：
+
+```
+05:10  daily（約 45 分）→ ⑰b 觸發 drain → ⑱ 心跳（先寫一份給 APP 每日頁頂著）→ ⑱b 每日頁 → ⑲ brief_send daily
+         今天 drain 觸發了 → 不寄（deferred）；沒觸發（關閉、到期、09:00 後）→ 當場寄 ⑱ 那一份
+約05:55 drain 開工；prompt 告訴它 drain.wrap_up_local（07:20）前收尾
+drain 收尾  brief_send.after_drain：等 daily 收工標記（最多 15 分）→ 重組心跳（--write-snapshot）→ 重物化每日頁 → 寄
+07:30  StockBotv2-BriefDeadline：brief_send deadline——還沒寄就重組、物化、寄（頂端寫「還在跑」）；daily 還在跑就讓（yielded）
+         照寄先寄了，drain 收尾時只重組（不帶 --write-snapshot）＋重物化每日頁，APP 跟著更新、Discord 不寄第二則
+```
+
+- **一天一則**靠 `library/private/heartbeat/brief_send_<日期>.json` 以 O_EXCL 建檔：先建到的寄，另一個只讀得到「已寄」。
+  **快照只由寄出去的那一份寫**——明天「較昨天」比的是你收到的那一則。
+- 寄的動作仍只走 `scripts/publish_daily_brief.py`（outbound 唯一入口）；這支只寫 `library/private/heartbeat/` 與
+  `library/private/app/state/` 的 derived 檔（同 ⑱／⑱b），不寫 authority、不取寫入鎖。
+- **照寄錯過不補**（`StartWhenAvailable=false`）：開機晚了那天 daily 會補跑、由它觸發的 drain 收尾寄；照寄若補跑會先搶到一天一次、
+  寄出 daily 還沒跑完的半份。
+- **沒寄出去是沉默**（Discord 上看不到），所以由開 session 的 `crons/routine_hint.py` 說：照寄時刻＋20 分還沒有紀錄、寄送失敗、
+  停在「寄送中」三種各一句，附補寄命令。
+
+查證：
+```powershell
+& '.venv\Scripts\python.exe' -m crons.brief_send status              # 今天寄了沒、誰寄的、drain 收尾有沒有再更新 APP
+schtasks /Query /TN StockBotv2-BriefDeadline /FO LIST /V            # Status=Ready、Next Run Time=明天 07:30
+& '.venv\Scripts\python.exe' -m crons.brief_send send               # 手動補寄（今天已寄就不寄；--force 再寄一次）
+```
+改時間：`config/daily_routine.json` 的 `drain.wrap_up_local`／`brief_deadline_local`（收工必須早於照寄）→
+`python scripts\register_drain_task.py`（dry-run）→ `--apply`。回滾：`drain.enabled=false`（⑲ 當場寄，回到 12-10 前）。
+
+#### Sandbox impact review 五步（2026-12-10：Phase 9C Step 9C.5 讀②修正——短版跟著 drain 走、daily 05:10、待你選只算做完、拆層的「不拆」、Drive 先清再傳、雷達排前面）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | ①**daily**：時間 05:30 → 05:10（config＋`register_daily_task.py --apply`，讀回一致）。排程 drain 觸發由最後一步 ⑳ 搬到收工標記之後的 ⑰b（argv 一字沒改：`-m crons.scheduled_drain trigger`），⑰b 之後的 ⑱／⑱b／⑲ 都不寫共用 state。**⑲ 的 argv 改了**：`scripts/publish_daily_brief.py …` → `-m crons.brief_send daily`——drain 沒觸發的日子以子行程跑同一支 `publish_daily_brief.py`（outbound 唯一入口不變）；觸發了的日子不寄，只寫 `heartbeat/brief_send_<日期>.json`。②**新的 Windows 工作 `StockBotv2-BriefDeadline`**：每天 07:30、`pythonw crons\brief_send.py deadline`、`InteractiveToken`、`IgnoreNew`、`StartWhenAvailable=false`、時限 20 分。它能做的只有 ⑱（`-m crons.heartbeat …` 同一組旗標）、⑱b（`-m webapp materialize --daily`）、⑲（`publish_daily_brief.py`）三件事的子集：不取鎖、不跑 LLM、不寫 authority、不連新主機（Discord 同一個 webhook）。③**drain 收尾**：放鎖之後多跑同樣三個子行程（`after_drain`），結果記進 `drain_run_<日期>.json` 的 `brief`；prompt 多一句收工時刻（只告知、不殺）。④短版：頂端講今天的 drain（④ 不再印）；③ 只問做完的（讀候選板已有的 `page_gaps`）、另一句沒做完的檔數。⑤**不拆**：新的 append-only 帳 `library/private/research/missing_layer_decisions.jsonl`，只由互動 session 的 `python -m engine_b.missing_layers decline／undo` 寫；`materialize --daily` 唯讀它；A3 標籤、不是 authority、不鑄號；`daily/3`。⑥**Drive**：`backup_private.py run／upload` 改成**上傳前先刪**——同一個備份資料夾、檔名前綴 `stockbotv2_backup_` 的檔，留最新 2 份、其餘與垃圾桶裡的同前綴檔用 `files().delete` **永久刪除**（原本上傳後丟垃圾桶，垃圾桶照算配額，滿了就永遠傳不上去）；雲端留 3 份、本機照留 7 份。⑦triage 批次：雷達的 lead 排最前（只改順序，上限照舊 90） |
+| **2 skill／prompt／本檔** | 本節、Daily 流程圖、「排程 drain」流程與失敗長相、新節「短版什麼時候寄」；ARCHITECTURE §4.1（心跳列、雷達列、12-10 一段）、§6.9（這一版還沒選、讀②修正三條）；CONCEPTS（這一版還沒選、圖上還沒有的層）；`skills/daily-brief`（頂端 drain 那一行、③ 只問做完的）、`skills/research-drain`（排程喚醒：收工時刻、收尾最後一行；不拆的命令）——轉接檔只是指標，`sync_agent_skills.py` 回報已同步；`config/daily_routine.json` 的 `_doc`；排程 prompt＝`crons/scheduled_drain.py::PROMPT`＋`wrap_up_note`。AGENTS「Daily 拆三層」研究那一句寫「每天印它昨天跑了沒」——現在印的是**今天**這一輪（今天沒有紀錄才印上一輪）；補償控制（每天一行、會自己出現）沒變弱，字面「昨天」留給使用者決定要不要改（停止條件 ④，不自己改） |
+| **3 最窄 rule** | 不新增 `.codex/rules`（仍 0 條）、不改 `.claude/settings*.json`、不加任何放行。新工作由既有的 `register_drain_task.py` 從 config 導出、讀回比對；入口是固定 argv。Drive 刪除只在 `'<備份資料夾>' in parents and name contains 'stockbotv2_backup_'` 的範圍內；清不掉照樣上傳、另記 `rotation_error`。不拆的帳排程 drain 不寫（skill 寫明「排程喚醒輪不記」）。四個人工 gate、A5 寫入口（`record_trade.py`）都沒碰 |
+| **4 permission contract test** | `tests/test_brief_send.py`（18 條：三個叫法、一天一則、快照只由寄出的那一份寫、照寄後 drain 只更新 APP、daily 還在跑就讓、等 daily 收工、沒寄出去的三種說法）；`tests/test_scheduled_drain.py`（收工與照寄設定 fail closed、收工那一句、頂端那一行講今天、drain 紀錄留 brief、照寄工作的 XML：每天一次、錯過不補、時刻比對）；`tests/test_daily_task.py`（⑰b 緊接收工標記、之後的步驟不寫、⑲ argv）；`tests/test_daily_open_choice_9c5.py`（只問做完的、沒做完一句、整則 ③ 數到、頂端 drain 那一行與組不出來）；`tests/test_buyer_health_choice_9c4.py`（首頁沒做完不亮、`choice_check.not_done`）；`tests/test_daily_page_layers_9c5.py`（不拆收起來、新線索重問、帳讀不到全部照列、寫入驗證）；`tests/test_backup_entrypoint.py`（先清再傳、永久刪、清不掉照傳）；`tests/test_radar.py`（雷達排最前）。六條變異——雷達排回最後、拿掉 O_EXCL、心跳不濾沒做完、跳過先清、重問永不觸發、⑲ 永不讓——全紅 |
+| **5 端到端 smoke** | 2026-12-10 真資料：①Drive：先清（用量 15.65 → 2.34 GB，6 份活檔＋6 份垃圾桶永久刪）——同一次上傳仍 403（刪的空間 Drive 不即時回收），幾分鐘後重跑 `upload` 成功，雲端 3 份。②`register_daily_task.py --apply` 讀回 05:10；`register_drain_task.py --apply` 兩個工作讀回一致，`StockBotv2-BriefDeadline` 下次 12-11 07:30；`python crons\brief_send.py status`（照寄工作的入口寫法）exit 0。③`materialize --candidates`：可開 55、做完 6；心跳寫到暫存檔（不寄、不寫快照）：頂端「排程 drain｜今天 跑完 06:15–07:26（1 個 commit）：待你決定 3（本輪新 0）｜23 美元」、全文只出現一次；③「可開 4 檔待你選」＝做完的四檔（1815.TWO、3167.TW、AEHR、AXTI）＋「另有可開但還沒做完 51 檔」；摘要行「可開待你選 4」。④`materialize --daily`：碰到層 36 層／63 則、圖上還沒有的層 29（41 則）；重啟 8790、health `code.stale=false`；headless Edge dump 每日頁有「圖上還沒有的層」、沒有 Error／undefined。⚠ 真的端到端要等**12-11 的真排程**：05:10 daily → ⑲ `deferred` → drain 收尾寄（或 07:30 照寄），`brief_send_2026-12-11.json` 的 `by` 與 Discord 那一則頂端（L13：手動試跑不算） |
 
 #### Sandbox impact review 五步（2026-12-09：Phase 9C Step 9C.5「每日頁改版：短版 ③ 變短、碰到哪一層、圖上還沒有的層」）
 

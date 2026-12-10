@@ -70,7 +70,8 @@ TOKEN_PATH = OAUTH_DIR / "token.json"
 DRIVE_SCOPES = ["https://www.googleapis.com/auth/drive.file"]
 DRIVE_FOLDER_NAME = "StockBotv2-backups"
 DRIVE_ZIP_PREFIX = "stockbotv2_backup_"
-DRIVE_RETENTION = 8
+#: 2026-12-10 8 → 3（Phase 9C Step 9C.5 讀②修正 D）：一份約 1.2 GB，8 份＋垃圾桶塞滿 16 GB 配額；本機另留 7 份。
+DRIVE_RETENTION = 3
 LOCAL_RETENTION = 7   # Phase 1 Step 1.8：daily 每天跑，本機留一週
 
 # files.zip 的排除清單。頂層目錄整包排除；-wal/-shm 與 restore 暫存檔一律排除。
@@ -366,9 +367,9 @@ def _with_retry(call, *, sleep=None, delays: tuple[float, ...] | None = None):
 
 
 def upload_backup_to_drive(zip_path: Path, *, sleep=None) -> dict:
-    """上傳一份 zip 並做雲端 rotation。回傳寫進 status 的 drive dict（`retries`＝因暫時性錯誤多試了幾次）。
+    """先做雲端 rotation、再上傳一份 zip。回傳寫進 status 的 drive dict（`retries`＝因暫時性錯誤多試了幾次）。
 
-    三段各自重試（找資料夾、上傳、輪替）：上傳成功之後輪替才失敗時不整份重傳——那會在雲端留兩份。"""
+    三段各自重試（找資料夾、清舊的、上傳）：清舊的失敗照樣傳，另記 rotation_error（2026-12-10 起先清再傳，見 prune）。"""
     if not TOKEN_PATH.is_file():
         return {"status": "not_configured"}
     try:
@@ -396,39 +397,46 @@ def upload_backup_to_drive(zip_path: Path, *, sleep=None) -> dict:
                 .execute()
             )
 
-        uploaded, tries = _with_retry(create, sleep=sleep)
-        retries += tries - 1
-
-        # 雲端 rotation：只動自己命名前綴的檔案，超過保留數的移到垃圾桶（30 天可救）。
-        def rotate():
+        # 雲端 rotation（2026-12-10 Phase 9C Step 9C.5 讀②修正 D；使用者「改吧」）：**先清再傳**、而且**真的刪**。
+        # 事發：Drive 配額 16.1 GB 用掉 15.65 GB、全是備份——保留 8 份在用（9.2 GB）＋被輪替丟進垃圾桶的 6 份（6.5 GB；
+        # 垃圾桶照樣算配額、30 天才清）。舊順序是傳完才輪替：配額一滿，上傳就 storageQuotaExceeded、輪替永遠輪不到，
+        # 每天都失敗（自己鎖死）。改成上傳**前**：自己前綴的檔留最新 DRIVE_RETENTION − 1 份（傳完剛好 DRIVE_RETENTION 份），
+        # 其餘與垃圾桶裡自己前綴的檔一律永久刪除（files.delete 不經垃圾桶）。只動 drive.file 權限看得到的、自己前綴的檔；
+        # 本機另留 LOCAL_RETENTION 份，所以雲端少留幾份不少一份可還原的備份。
+        def prune():
             listing = (
                 service.files()
                 .list(
-                    q=(
-                        f"'{folder_id}' in parents and trashed = false"
-                        f" and name contains '{DRIVE_ZIP_PREFIX}'"
-                    ),
-                    fields="files(id,name,createdTime)",
+                    q=f"'{folder_id}' in parents and name contains '{DRIVE_ZIP_PREFIX}'",
+                    fields="files(id,name,createdTime,trashed)",
                     orderBy="createdTime desc",
-                    pageSize=100,
+                    pageSize=200,
                 )
                 .execute()
             )
+            mine = [f for f in listing.get("files") or [] if str(f.get("name") or "").startswith(DRIVE_ZIP_PREFIX)]
+            live = [f for f in mine if not f.get("trashed")]
+            doomed = live[max(DRIVE_RETENTION - 1, 0):] + [f for f in mine if f.get("trashed")]
             out = []
-            for stale in (listing.get("files") or [])[DRIVE_RETENTION:]:
-                service.files().update(fileId=stale["id"], body={"trashed": True}).execute()
+            for stale in doomed:
+                service.files().delete(fileId=stale["id"]).execute()
                 out.append(stale["name"])
             return out
 
-        # 上傳已成功：輪替失敗不能把整份標成上傳失敗（備份確實在雲端了）——另記 rotation_error 讓它現形。
+        # 清不掉照樣傳（配額還夠的那天就傳得上去）——另記 rotation_error 讓它現形。
+        # ⚠ 刪掉的空間 Drive 不會當下回收（12-10 實測：一次刪 12 份、當下上傳照樣 403，幾分鐘後重傳成功）；平時一天只刪
+        # 一份、用量遠低於上限，不受影響——只有積壓清空的那一天要手動再跑一次 `upload`。
         rotation_error = None
         try:
-            trashed, tries = _with_retry(rotate, sleep=sleep)
+            trashed, tries = _with_retry(prune, sleep=sleep)
             retries += tries - 1
         except RefreshError:
             raise
         except Exception as exc:  # noqa: BLE001
             trashed, rotation_error = [], str(exc)[:300]
+
+        uploaded, tries = _with_retry(create, sleep=sleep)
+        retries += tries - 1
         # 存回可能已 refresh 的 access token；refresh token 不變。
         _write_token(creds)
         return {

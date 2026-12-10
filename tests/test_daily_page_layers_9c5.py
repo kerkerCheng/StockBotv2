@@ -93,8 +93,9 @@ def test_missing_layers_group_by_name_and_leave_when_the_lead_leaves_parked() ->
     }
     block = missing_layer_block(leads, layer_names={"tech:cpo": "共封裝光學"})
     assert block["absence"] is None and block["tagged"] == 4
-    assert block["note"] == "要不要拆由你點名；系統不鑄號"
+    assert block["note"].startswith("要不要拆由你點名；系統不鑄號") and block["declined"] == []
     cpo, glass = block["groups"]                       # 最新一則的首見日新的先
+    assert cpo["reask"] is None
     assert cpo["count"] == 3 and cpo["latest"] == "2026-12-08" and cpo["sources"] == 2
     assert cpo["parents"] == [{"node": "tech:cpo", "name": "共封裝光學"}]
     assert [t["text"] for t in cpo["titles"]] == ["新的", "舊的"]
@@ -106,6 +107,56 @@ def test_missing_layers_group_by_name_and_leave_when_the_lead_leaves_parked() ->
 def test_unreadable_lead_store_is_absence() -> None:
     block = missing_layer_block(None, layer_names={})
     assert block["absence"]["kind"] == "upstream_unavailable" and block["groups"] == []
+
+
+# ---------------------------------------------------------------------------
+# 讀②修正 C（2026-12-10；使用者：「拆層提案很多欸，要怎麼清比較好」）：不拆就收起來，新線索點名同一層才列回來
+# ---------------------------------------------------------------------------
+
+def test_declined_layer_folds_away_until_a_newer_lead_names_it(tmp_path) -> None:
+    from datetime import datetime, timezone
+
+    from engine_b import missing_layers as ml
+
+    ledger = tmp_path / "decisions.jsonl"
+    ml.record("CPO 光引擎", "不拆", "使用者 12-10：大廠自己做", path=ledger,
+              now=datetime(2026, 12, 10, 1, 0, tzinfo=timezone.utc))
+    leads = {"lead_111111111111": _parked("CPO 光引擎", first_seen="2026-12-01T00:00:00Z"),
+             "lead_444444444444": _parked("玻璃基板", first_seen="2026-12-03T00:00:00Z")}
+    decisions = ml.latest_by_key(ml.load(ledger)[0])
+    block = missing_layer_block(leads, layer_names={}, decisions=decisions)
+    assert [g["name"] for g in block["groups"]] == ["玻璃基板"]
+    assert block["declined"] == [{"name": "CPO 光引擎", "count": 1, "at": "2026-12-10", "why": "使用者 12-10：大廠自己做"}]
+    assert block["tagged"] == 1
+    # 之後又有一則（空白與大小寫不同也算同一層）：列回來重問，帶上次不拆的日子與理由
+    leads["lead_777777777777"] = _parked("cpo光引擎", first_seen="2026-12-12T00:00:00Z")
+    again = missing_layer_block(leads, layer_names={}, decisions=decisions)
+    cpo = next(g for g in again["groups"] if g["name"] in ("CPO 光引擎", "cpo光引擎"))
+    assert cpo["count"] == 2 and cpo["reask"] == {"at": "2026-12-10", "why": "使用者 12-10：大廠自己做", "new_since": 1}
+    assert again["declined"] == []
+    # 撤回（追加一列，不改舊列）：馬上列回來、不帶重問
+    ml.record("CPO 光引擎", "撤回", "使用者改主意", path=ledger)
+    undone = missing_layer_block({"lead_111111111111": leads["lead_111111111111"]}, layer_names={},
+                                 decisions=ml.latest_by_key(ml.load(ledger)[0]))
+    assert [g["reask"] for g in undone["groups"]] == [None] and undone["declined"] == []
+    assert len(ledger.read_text(encoding="utf-8").splitlines()) == 2
+
+
+def test_unreadable_decisions_show_everything_and_say_so() -> None:
+    leads = {"lead_111111111111": _parked("CPO 光引擎", first_seen="2026-12-01T00:00:00Z")}
+    block = missing_layer_block(leads, layer_names={}, decisions=None, decisions_problem="OSError")
+    assert len(block["groups"]) == 1 and "不拆的紀錄讀不到：OSError" in block["note"]
+
+
+def test_decline_needs_a_name_and_a_reason(tmp_path) -> None:
+    import pytest
+
+    from engine_b import missing_layers as ml
+
+    for name, decision, why in (("", "不拆", "x"), ("層", "不拆", " "), ("層", "刪掉", "x")):
+        with pytest.raises(ValueError):
+            ml.record(name, decision, why, path=tmp_path / "d.jsonl")
+    assert not (tmp_path / "d.jsonl").exists()
 
 
 def test_daily_contract_bumped_and_missing_blocks_are_absence_not_empty() -> None:

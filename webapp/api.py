@@ -272,8 +272,8 @@ def _home_list(request: Request, items: Sequence[Mapping[str, Any]]) -> dict[str
             "light": light.get("key"), "label": light.get("label"),
             "has_page": page is not None,
             "gaps": [gap_labels.get(g, g) for g in gaps],
-            # 「還沒選」（9C.4）：候選板可開那一列的 `choice`（物化時與心跳「可開待你選」同一支判的）——沒做深的也照亮，
-            # 名單才與短版 ③ 一一對上（§0 第 5 條）
+            # 「還沒選」（9C.4）：候選板可開那一列的 `choice`（物化時與心跳「可開待你選」同一支判的），名單才與短版 ③
+            # 一一對上（§0 第 5 條）；2026-12-10 讀②修正 A 起只問做完的——沒做完的 `choice.pending` 為 False、不亮
             "lamps": _row_lamps(page, done=done) + (["還沒選"] if (row.get("choice") or {}).get("pending") else []),
             "move": card.get("move") if page is not None else None,
         })

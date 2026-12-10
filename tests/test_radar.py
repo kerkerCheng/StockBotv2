@@ -3,7 +3,7 @@
 daily ①b 準備 → ①c `claude -p` **只開 WebSearch**（其餘與零工具步驟同一套白名單與能力檢查）→ ①d 保險檢查 → ①e 程式驗證後寫成
 secondary lead。這裡守：argv 與放行最窄、能力檢查（恰為 WebSearch＋StructuredOutput）、權限被拒判失敗（2026-10-04 探針：
 被拒時 CLI 照樣回 is_error false＋空結果）、網址只收 CLI 的搜尋結果、網址不在搜尋結果拒收、去重、每日上限、published_at、
-prompt 不含持股（哨兵）、triage 批次裡排在最後、daily 的開關與心跳那一行。
+prompt 不含持股（哨兵）、triage 批次裡排在最前（12-10 改）、daily 的開關與心跳那一行。
 """
 from __future__ import annotations
 
@@ -319,20 +319,23 @@ def test_radar_leads_never_wake_a_semantic_watch() -> None:
 
 
 # ---------------------------------------------------------------------------
-# triage 批次：雷達排在所有非雷達 lead 之後才截上限
+# triage 批次：雷達排在所有非雷達 lead 之前才截上限（2026-12-10 Phase 9C Step 9C.5 改；原 7.0f 排最後）
 # ---------------------------------------------------------------------------
 
-def test_the_triage_batch_puts_radar_leads_after_every_other_lead_before_the_cap(tmp_path, monkeypatch, capsys) -> None:
+def test_the_triage_batch_puts_radar_leads_before_every_other_lead_before_the_cap(tmp_path, monkeypatch, capsys) -> None:
+    """短版 ② 市場大事列的就是今天雷達收下的每一則；排最後時暴量日（12-10 新進 131、上限 90）② 全是「還沒分類」。
+    雷達每天最多 max_items＋max_market_items 則，排前面擠不掉 harvest 的批次；沒進本批的照樣印出來。"""
     from engine_b import cli
     import engine_b.routine_config as rc
 
     store = leads.empty_store()
-    radar_id, _ = leads.register(store, source="web_radar:cpo", url=URL_A, title="Coherent $COHR laser",
+    # 標題不提持股、首見時間最舊：照原排序它會排在最後——進得了本批只能是「雷達排前面」這條規則
+    radar_id, _ = leads.register(store, source="web_radar:cpo", url=URL_A, title="InP laser capacity",
                                  seen_at="2026-10-01T00:00:00+00:00", source_class="secondary")
     # 真實的雷達 lead 一定帶事實句（apply 拒收空的）；沒有它的話 #105 起會被當成無內文、根本不進批次
     store["leads"][radar_id]["refs"] = {"radar_fact": "Coherent 擴產 6 吋 InP 雷射"}
     for i in range(3):
-        leads.register(store, source="rss:x", url=f"https://feed.example/{i}", title=f"plain {i}",
+        leads.register(store, source="rss:x", url=f"https://feed.example/{i}", title=f"Coherent $COHR plain {i}",
                        seen_at=f"2026-10-04T0{i}:00:00+00:00")
     path = tmp_path / "leads.json"
     leads.save(store, path)
@@ -341,8 +344,8 @@ def test_the_triage_batch_puts_radar_leads_after_every_other_lead_before_the_cap
     code = cli.main(["--leads", str(path), "list", "--status", "pending", "--by-priority", "--triage-batch", "--json"])
     out = capsys.readouterr()
     rows = json.loads(out.out)
-    assert code == 0 and [r["source"] for r in rows] == ["rss:x", "rss:x", "rss:x"]   # 提到持股也不擠掉 harvest 的
-    assert "外部雷達 1 則排在最後（進本批 0 則）" in out.err and "還有 1 則沒進本批" in out.err   # R2-b：印實際進批數
+    assert code == 0 and [r["source"] for r in rows] == ["web_radar:cpo", "rss:x", "rss:x"]
+    assert "外部雷達 1 則排在最前（進本批 1 則）" in out.err and "還有 1 則沒進本批" in out.err   # R2-b：印實際進批數
 
 
 # ---------------------------------------------------------------------------

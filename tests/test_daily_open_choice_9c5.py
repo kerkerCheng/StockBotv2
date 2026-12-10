@@ -110,3 +110,62 @@ def test_the_whole_brief_reads_yesterdays_snapshot_and_falls_back_without_it(mon
     text = _compose(monkeypatch, tmp_path, rows)
     assert "拿不到上一份名單（2026-12-09 的快照沒存名單），這一次逐檔列" in text
     assert "AAA：可開" in text and "BBB：可開" in text
+
+
+# ---------------------------------------------------------------------------
+# 讀②修正 A（2026-12-10；使用者：「可開待我選是啥意思 是叫我去做深嗎？」）：待你選只問做完的檔
+# ---------------------------------------------------------------------------
+
+def _board(monkeypatch, rows) -> None:
+    monkeypatch.setattr(hb, "_priced_rows", lambda state_dir: (rows, [], None))
+
+
+def test_only_done_rows_are_asked_and_the_rest_are_counted(monkeypatch, tmp_path) -> None:
+    """做完（page_gaps 空）與判不出（舊板沒這一格、差的是讀不到）照樣問；說得出差什麼的不問、另外數。"""
+    rows = [{"ticker": "DONE", "page_gaps": []}, {"ticker": "TODO", "page_gaps": ["story_missing"]},
+            {"ticker": "UNREAD", "page_gaps": ["story_unread"]}, {"ticker": "OLD"}]
+    _board(monkeypatch, rows)
+    opened, _standing, problem = hb._open_choice(tmp_path, looked_path=tmp_path / "looked.jsonl")
+    assert problem is None and [r["ticker"] for r in opened] == ["DONE", "UNREAD", "OLD"]
+    not_done, why = hb.open_not_done(tmp_path)
+    assert why is None and [r["ticker"] for r in not_done] == ["TODO"]
+
+
+def test_the_not_done_count_is_one_line_under_the_choice() -> None:
+    block = db.open_choice_block(["- 甲：可開 1 天"], None, total=1, departed=[], since="昨天", not_done=5)
+    assert block[-1] == db.OPEN_NOT_DONE_LINE.format(also="另有", n=5)
+    assert block[-1].startswith("- 另有可開但還沒做完 5 檔：在研究佇列")
+    # 做完的 0 檔、上面一行都沒有：不寫「另有」
+    assert db.open_choice_block([], None, total=0, departed=[], since="昨天", not_done=5) == [
+        "- 可開但還沒做完 5 檔：在研究佇列（照新規則重寫、短故事、三條線卡），做完才進來問你"]
+    # 名單讀不到：那一行已經說讀不到，不另接一句
+    assert not any("還沒做完" in line for line in db.open_choice_block(None, "candidates 讀不到", not_done=5))
+    assert db.open_choice_block([], None, total=0, departed=[], since="昨天") == []      # 沒有沒做完的＝與舊行為相同
+
+
+def test_the_whole_brief_counts_not_done_rows_in_section_three(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(hb, "open_not_done", lambda state_dir: ([{"ticker": "X"}] * 4, None))
+    text = _compose(monkeypatch, tmp_path, _rows("AAA"))
+    section = text.split("### ③", 1)[1].split("### ④", 1)[0]
+    assert "另有可開但還沒做完 4 檔" in section and "（0＋可開待你選 1）" in section
+
+
+# ---------------------------------------------------------------------------
+# 讀②修正 B：短版頂端講今天這一輪 drain（原本在 ④、講昨天）
+# ---------------------------------------------------------------------------
+
+def test_the_drain_line_sits_at_the_top_and_says_when_it_cannot_be_built(monkeypatch, tmp_path) -> None:
+    import crons.scheduled_drain as sd
+
+    monkeypatch.setattr(sd, "status_line", lambda **kw: "排程 drain：今天 06:15–07:26 跑完")
+    text = _compose(monkeypatch, tmp_path, [])
+    assert text.index("排程 drain：今天 06:15–07:26 跑完") < text.index("### ①")
+    assert text.count("排程 drain：") == 1                                    # ④ 不再印第二次
+
+    def broken(**kw):
+        raise OSError("disk")
+
+    monkeypatch.setattr(sd, "status_line", broken)
+    assert "排程 drain：這一行組不出來（OSError）" in _compose(monkeypatch, tmp_path, [])
+    monkeypatch.setattr(sd, "status_line", lambda **kw: None)                 # 關閉時不印
+    assert "排程 drain" not in _compose(monkeypatch, tmp_path, [])

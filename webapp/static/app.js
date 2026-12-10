@@ -4147,8 +4147,12 @@ function renderMissingLayers(m) {
     sec.appendChild(el('p', 'warn', `▲ ${(m && m.absence && m.absence.reason) || '這一版每日頁沒算這一塊（舊版）'}`));
     return sec;
   }
+  // 已說不拆、之後沒有新線索的層（讀②修正 C）：收起來，只留一句檔數——新線索點名就列回來
+  const declined = m.declined || [];
+  const declinedLine = declined.length ? `已說不拆 ${declined.length} 層（之後有新線索點名同一層才列回來）` : null;
   if (!(m.groups || []).length) {
     sec.appendChild(el('p', null, '目前沒有'));
+    if (declinedLine) sec.appendChild(el('p', 'note', declinedLine));
     return sec;
   }
   for (const g of m.groups) {
@@ -4156,9 +4160,14 @@ function renderMissingLayers(m) {
     const parents = (g.parents || []).map((p) => p.name).join('、');
     row.appendChild(el('div', 'missing-layer-head',
       `${g.name}${parents ? `（掛在 ${parents}）` : ''}｜${g.count} 則｜最新 ${g.latest || '—'}｜${g.sources} 個來源`));
+    if (g.reask) {
+      row.appendChild(el('div', 'warn',
+        `▲ ${g.reask.at} 說過不拆（${g.reask.why || '沒寫理由'}），之後又來 ${g.reask.new_since} 則——再問一次`));
+    }
     for (const t of g.titles || []) row.appendChild(el('div', 'touch-lead', `${t.text}（${t.short}）`));
     sec.appendChild(row);
   }
+  if (declinedLine) sec.appendChild(el('p', 'note', declinedLine));
   sec.appendChild(el('p', 'note', m.note || '要不要拆由你點名；系統不鑄號'));
   return sec;
 }

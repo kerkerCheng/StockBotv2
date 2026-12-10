@@ -12,7 +12,7 @@ push，塞進 daily 等於把 daily 的無人值守權限一次加寬到研究�
 
 ## 三個入口、兩份紀錄（各自只有一個寫入者）
 
-- `trigger`（daily ⑳）：`drain` 開著、在試跑期間、daily 在截止時刻前走到這一步 → `schtasks /Run /TN <task_name>`；
+- `trigger`（daily ⑰b）：`drain` 開著、在試跑期間、daily 在截止時刻前走到這一步 → `schtasks /Run /TN <task_name>`；
   不觸發也寫理由。紀錄 `library/private/heartbeat/drain_trigger_<日期>.json`。
 - `run`（Windows 工作的入口，pythonw、沒有主控台視窗）：
   ① `writer_guard check` 不過就記 skipped、**不叫模型**（跳過的理由由程式記，不靠模型說）；working tree 不乾淨時
@@ -23,11 +23,12 @@ push，塞進 daily 等於把 daily 的無人值守權限一次加寬到研究�
   ③ 跑 `claude -p`，權限模式 `auto`：和你自己開的視窗同一個分類器，**不加 allowedTools、不跳過權限**；init 事件的
      permissionMode 不是 auto 就殺整個行程樹（同 daily 的能力檢查：旗標被 CLI 改寫或忽略時，紀錄說了算）；
   ④ 收尾放鎖，寫 `drain_run_<日期>.json`（狀態、commit 數、工作目錄乾不乾淨、session_id——完整對話在 `~/.claude/projects/`）。
-- `status_line()`：心跳短版 ④ 每天一行「昨天 drain：跑完／跳過／失敗／沒觸發」——斷了隔天自己出現，不用你問
-  （L13：成功與失敗不得同形；A 試跑時「跳過」和「沒觸發」都不推，兩者長得一樣）。
+- `status_line()`：短版頂端一行「今天 drain：跑完幾點到幾點／還在跑／跳過／失敗／沒觸發」——斷了當天自己出現，不用你問
+  （L13：成功與失敗不得同形；A 試跑時「跳過」和「沒觸發」都不推，兩者長得一樣）。2026-12-10 起短版跟著 drain 走
+  （`crons/brief_send.py`）：`run` 收尾後不論結果都交給它寄，所以那一行講的是今天這一輪，不再是昨天。
 
 用法：
-    python -m crons.scheduled_drain trigger      # daily ⑳（真的會 schtasks /Run）
+    python -m crons.scheduled_drain trigger      # daily ⑰b（真的會 schtasks /Run）
     python crons/scheduled_drain.py run           # Windows 工作的入口（真的會叫模型）
     python -m crons.scheduled_drain status        # 印心跳那一行（唯讀）
 """
@@ -76,6 +77,19 @@ PROMPT = (
 
 #: prompt 裡最多列幾個停放的檔名（其餘寫「等共 N 個」；完整清單在 session 自己跑的 writer_guard check 輸出裡）。
 PARK_NOTE_MAX = 12
+
+
+def wrap_up_note(cfg: Mapping[str, Any]) -> str:
+    """收工時刻（2026-12-10，Phase 9C Step 9C.5 讀②修正；使用者選「07:30 前」）：短版等這一輪收尾才寄、最晚照寄時刻照寄，
+    所以告訴它幾點收工。**只是告知、不殺行程**——到點硬殺會留半套沒 commit 的研究；時限照舊是 `timeout_minutes`。
+    config 沒有這兩格（舊設定、測試）就不加這一段。"""
+    wrap, deadline = cfg.get("wrap_up"), cfg.get("brief_deadline")
+    if not wrap or not deadline:
+        return ""
+    return (f"\n\n收工時刻 {wrap[0]:02d}:{wrap[1]:02d}（台北）：到了就不再開新的一項——手上這一項做到終局（packet／誠實 park／"
+            "排入 pq1），照常收尾（commit、push、重算、放鎖）。使用者的 Discord 短版等你收尾才寄，最晚 "
+            f"{deadline[0]:02d}:{deadline[1]:02d} 照寄（寫明還在跑）。看時間用 writer_guard check 輸出的 now_local"
+            "（Git Bash 的 date 印 UTC）。")
 
 
 def park_note(paths: list[str]) -> str:
@@ -136,7 +150,7 @@ def _load(path: Path) -> tuple[dict[str, Any] | None, str | None]:
 
 
 # ---------------------------------------------------------------------------
-# trigger（daily ⑳）
+# trigger（daily ⑰b）
 # ---------------------------------------------------------------------------
 
 def not_triggered_reason(cfg: Mapping[str, Any], moment: datetime) -> str | None:
@@ -167,7 +181,7 @@ def _schtasks_run(task_name: str) -> tuple[bool, str]:
 def trigger(*, now: datetime | None = None, out_dir: Path = OUT_DIR,
             load: Callable[[], Mapping[str, Any]] | None = None,
             run_task: Callable[[str], tuple[bool, str]] = _schtasks_run) -> dict[str, Any]:
-    """daily ⑳：符合條件就啟動 Windows 工作（這一步唯一的動作就是 `schtasks /Run`）；不觸發也寫理由。"""
+    """daily ⑰b：符合條件就啟動 Windows 工作（這一步唯一的動作就是 `schtasks /Run`）；不觸發也寫理由。"""
     from engine_b.routine_config import load_drain
 
     moment = now or datetime.now(_tz())
@@ -338,12 +352,38 @@ def _sha256(path: Path) -> str | None:
 GUARD_KEEP = ("safe", "reasons", "reason_codes", "owner", "dirty", "parked", "park_refused")
 
 
+#: 寄送結果留在執行紀錄裡的欄（完整的在 `brief_send_<日期>.json`）。
+BRIEF_KEEP = ("status", "by", "sent_by", "problem", "note")
+
+
 def run(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = None,
         load: Callable[[], Mapping[str, Any]] | None = None,
         guard: Callable[[float, Mapping[str, str]], Mapping[str, Any]] = _guard,
         runner: Callable[..., Mapping[str, Any]] = stream_claude,
-        git: Callable[..., str] = _git, lock_path: Path | None = None, root: Path = ROOT) -> dict[str, Any]:
-    """Windows 工作的入口：guard → 取鎖 → claude -p（auto）→ 放鎖、寫紀錄。任何例外都寫進紀錄（pythonw 沒有主控台）。"""
+        git: Callable[..., str] = _git, lock_path: Path | None = None, root: Path = ROOT,
+        send_brief: Callable[[date], Mapping[str, Any]] | None = None) -> dict[str, Any]:
+    """Windows 工作的入口：跑一輪（`_run_drain`）→ 不論跑完、跳過或失敗，都交給 `send_brief` 寄短版（2026-12-10：短版跟著
+    drain 走）。`send_brief` 只由 `main` 接上真的那一支（`crons.brief_send.after_drain`）——沒給就不寄，測試不會碰到 Discord。
+    `_run_drain` 收尾時已把狀態寫進執行紀錄，所以重組心跳時讀得到這一輪已經收尾；寄送結果事後再補一格 `brief`。"""
+    record = _run_drain(out_dir=out_dir, now=now, load=load, guard=guard, runner=runner, git=git,
+                        lock_path=lock_path, root=root)
+    if send_brief is None:
+        return record
+    try:
+        sent = dict(send_brief(date.fromisoformat(str(record["date"]))))
+    except Exception as exc:  # noqa: BLE001 — 寄不出去記下來（開 session 時說），不改這一輪 drain 的狀態
+        sent = {"status": "error", "problem": f"{type(exc).__name__}: {exc}"}
+    record["brief"] = {key: sent.get(key) for key in BRIEF_KEEP if sent.get(key) is not None}
+    _save(record_path("run", date.fromisoformat(str(record["date"])), out_dir), record)
+    return record
+
+
+def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = None,
+               load: Callable[[], Mapping[str, Any]] | None = None,
+               guard: Callable[[float, Mapping[str, str]], Mapping[str, Any]] = _guard,
+               runner: Callable[..., Mapping[str, Any]] = stream_claude,
+               git: Callable[..., str] = _git, lock_path: Path | None = None, root: Path = ROOT) -> dict[str, Any]:
+    """一輪：guard → 取鎖 → claude -p（auto）→ 放鎖、寫紀錄。任何例外都寫進紀錄（pythonw 沒有主控台）。"""
     from engine_b.routine_config import load_drain
     from engine_b.writer_lock import WriterLockHeld, acquire, release
 
@@ -385,7 +425,7 @@ def run(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = None,
         parked_before = {item: _sha256(root / item) for item in parked}
         if parked:
             record["parked"] = {"paths": parked, "changed": None, "tracked": None}
-        prompt = PROMPT + (park_note(parked) if parked else "")
+        prompt = PROMPT + wrap_up_note(cfg) + (park_note(parked) if parked else "")
         try:
             acquire(DRAIN_OWNER, ttl_minutes=lock_minutes, purpose="排程 drain（crons/scheduled_drain.py run）",
                     path=lock_path)
@@ -474,8 +514,31 @@ def _skip_words(run_rec: Mapping[str, Any]) -> str:
     return "；".join([text, *map(str, others)])
 
 
-def describe_day(day: date, *, out_dir: Path = OUT_DIR) -> str | None:
-    """那一天排程 drain 發生了什麼；兩份紀錄都沒有回 None（呼叫端決定那算不算問題）。"""
+#: 觸發後幾分鐘內還沒有執行紀錄算「還沒開跑」（Windows 工作起來要幾秒；之後才算沒起來）。
+STARTUP_GRACE_MINUTES = 10
+
+
+def _since_minutes(raw: Any, now: datetime | None) -> float | None:
+    if now is None:
+        return None
+    try:
+        return (now - datetime.fromisoformat(str(raw))).total_seconds() / 60
+    except (TypeError, ValueError):
+        return None
+
+
+def _cost_words(raw: Any) -> str:
+    try:
+        cost = float(raw)
+    except (TypeError, ValueError):
+        return ""
+    return f"｜{cost:.0f} 美元" if cost >= 1 else "｜不到 1 美元"
+
+
+def describe_day(day: date, *, out_dir: Path = OUT_DIR, now: datetime | None = None,
+                 timeout_minutes: float | None = None) -> str | None:
+    """那一天排程 drain 發生了什麼；兩份紀錄都沒有回 None（呼叫端決定那算不算問題）。
+    `now`／`timeout_minutes` 只在講**今天**時給：紀錄停在 running、還在時限內＝還在跑；觸發不到幾分鐘＝還沒開跑。"""
     run_rec, run_problem = _load(record_path("run", day, out_dir))
     if run_problem:
         return f"**執行紀錄讀不到**（{run_problem}）"
@@ -487,7 +550,10 @@ def describe_day(day: date, *, out_dir: Path = OUT_DIR) -> str | None:
             if run_rec.get("commits"):
                 text += f"（{run_rec['commits']} 個 commit）"
             done = run_rec.get("done_line")
-            text += f"：{str(done).split('：', 1)[-1].strip()}" if done else "，**最後沒有「drain 完成」那一行**"
+            # 收尾那一行只取「待你決定 N（本輪新 K）」：批次行就是短版最後那一行，同一件事只印一次
+            text += (f"：{str(done).split('：', 1)[-1].split('｜', 1)[0].strip()}" if done
+                     else "，**最後沒有「drain 完成」那一行**")
+            text += _cost_words(run_rec.get("cost_usd"))
             if run_rec.get("dirty_after"):
                 text += f"；**工作目錄沒收乾淨**（{len(run_rec['dirty_after'])} 個檔）"
             parked = run_rec.get("parked")
@@ -505,6 +571,9 @@ def describe_day(day: date, *, out_dir: Path = OUT_DIR) -> str | None:
         if status == "skipped":
             return f"跳過（{start}）：{_skip_words(run_rec)}"
         if status == "running":
+            since = _since_minutes(run_rec.get("started_at"), now)
+            if since is not None and timeout_minutes is not None and since < timeout_minutes + LOCK_SLACK_MINUTES:
+                return f"{start} 開跑、**還在跑**（跑完 APP 每日頁會更新；Discord 不再寄第二則）"
             return f"**沒收尾**（{start} 開跑後沒有結束紀錄——行程被終止或關機？）"
         return f"**{_FAILED_WORDS.get(str(status), status)}**（{start} 開跑）：{run_rec.get('reason')}"
     trig, trig_problem = _load(record_path("trigger", day, out_dir))
@@ -515,14 +584,26 @@ def describe_day(day: date, *, out_dir: Path = OUT_DIR) -> str | None:
     if trig.get("status") == "not_triggered":
         return f"沒觸發：{trig.get('reason')}"
     if trig.get("status") == "triggered":
+        since = _since_minutes(trig.get("at"), now)
+        if since is not None and since < STARTUP_GRACE_MINUTES:
+            return f"{_hm(trig.get('at'))} 觸發了、還沒開跑"
         name = trig.get("task_name") or "StockBotv2-Drain"
         return f"**觸發了但沒有執行紀錄**（Windows 工作沒起來？查：schtasks /Query /TN {name} /V /FO LIST）"
     return f"**觸發失敗**：{trig.get('reason')}"
 
 
-def status_line(*, today: date, out_dir: Path = OUT_DIR,
-                load: Callable[[], Mapping[str, Any]] | None = None) -> str | None:
-    """心跳短版 ④ 的一行；關閉時回 None（不印）。試跑到期後每天印「等你回顧」，直到 config 改掉——到期的提醒會自己出現。"""
+#: 今天沒有紀錄時往回找「上一輪」最多幾天。
+LOOKBACK_DAYS = 7
+#: 試跑到期前幾天起，標題帶「試跑到 MM-DD」（平常不印：每天都一樣的字不印在人讀的那一面）。
+TRIAL_NOTICE_DAYS = 7
+
+
+def status_line(*, today: date, out_dir: Path = OUT_DIR, load: Callable[[], Mapping[str, Any]] | None = None,
+                now: datetime | None = None) -> str | None:
+    """短版頂端那一行（2026-12-10 讀②修正：短版改在 drain 收尾或照寄時刻才組，所以講的是**今天**這一輪——跑完幾點到幾點、
+    還在跑、跳過、沒觸發；原本 06:15 組、講「昨天」，使用者把昨天的 06:15–08:39 讀成今天的）。今天還沒有任何紀錄才印上一輪，
+    並寫出是哪一天。關閉時回 None（不印）。試跑到期後每天印「等你回顧」，直到 config 改掉——到期的提醒會自己出現。
+    `now` 沒給＝現在（排程時區）；給了 `today` 卻是別天的 `now`（測試回放）也照樣算。"""
     from engine_b.routine_config import load_drain
 
     try:
@@ -532,20 +613,37 @@ def status_line(*, today: date, out_dir: Path = OUT_DIR,
     if not cfg.get("configured") or not cfg.get("enabled"):
         return None
     start, until = cfg["trial_from_date"], cfg["trial_until_date"]
-    head = f"排程 drain（試跑 {start:%m-%d}～{until:%m-%d}）"
+    head = "排程 drain"
     if today > until:
         head += "：**試跑已到期，等你回顧（續、改或停）**"
-    yesterday = today - timedelta(days=1)
-    text = describe_day(yesterday, out_dir=out_dir)
-    if text is None:
-        text = "試跑還沒開始" if yesterday < start else "**沒有任何紀錄**（daily 沒跑到觸發那一步？）"
-    return f"{head}｜昨天 {text}"
+    elif (until - today).days <= TRIAL_NOTICE_DAYS:
+        head += f"（試跑到 {until:%m-%d}）"
+    moment = now or datetime.now(_tz())
+    timeout = cfg.get("timeout_minutes")
+    text = describe_day(today, out_dir=out_dir, now=moment,
+                        timeout_minutes=float(timeout) if isinstance(timeout, (int, float)) else None)
+    if text is not None:
+        return f"{head}｜今天 {text}"
+    searched = 0
+    for back in range(1, LOOKBACK_DAYS + 1):
+        day = today - timedelta(days=back)
+        if day < start:
+            break
+        searched += 1
+        previous = describe_day(day, out_dir=out_dir)
+        if previous is not None:
+            return f"{head}｜今天還沒有紀錄｜上一輪（{day:%m-%d}）{previous}"
+    if today < start:
+        return f"{head}｜試跑還沒開始（{start:%m-%d} 起）"
+    if not searched:
+        return f"{head}｜試跑今天開始，今天還沒有紀錄"
+    return f"{head}｜**今天和前 {searched} 天都沒有紀錄**（daily 沒跑到觸發那一步？）"
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("trigger", help="daily ⑳：符合條件就 schtasks /Run（不符合也寫理由）")
+    sub.add_parser("trigger", help="daily ⑰b：符合條件就 schtasks /Run（不符合也寫理由）")
     sub.add_parser("run", help="Windows 工作的入口：guard → 取鎖 → claude -p（auto）→ 放鎖、寫紀錄")
     sub.add_parser("status", help="印心跳短版那一行（唯讀）")
     args = parser.parse_args(argv)
@@ -554,7 +652,9 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(record, ensure_ascii=False))
         return 1 if record["status"] == "failed" else 0
     if args.command == "run":
-        record = run()
+        from crons.brief_send import after_drain
+
+        record = run(send_brief=after_drain)
         return 0 if record["status"] in ("ok", "skipped") else 1
     print(status_line(today=datetime.now(_tz()).date()) or "排程 drain：關閉")
     return 0

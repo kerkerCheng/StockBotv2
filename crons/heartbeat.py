@@ -1293,12 +1293,16 @@ def _priced_rows(state_dir: Path | None) -> tuple[list[Mapping[str, Any]], list[
 
 def _open_choice(state_dir: Path | None, *, looked_path: Path | None
                  ) -> tuple[list[Mapping[str, Any]] | None, dict[tuple[str, str], Any] | None, str | None]:
-    """(可開那幾列, 看了沒買每個（公司, 敘事版本）最後一次的選擇, 讀不到的理由)。只讀 artifact 與 ledger、零網路。"""
+    """(可開**而且做完**的那幾列, 看了沒買每個（公司, 敘事版本）最後一次的選擇, 讀不到的理由)。只讀 artifact 與 ledger、零網路。
+    做完沒做完照候選板那一列的 `page_gaps`（`alpha.candidates.page_done`）：沒做完的是研究佇列的事、不問你（2026-12-10 讀②
+    修正 A）；判不出的照樣問。沒做完的有幾檔由 `open_not_done` 另外數，短版 ③ 一句帶過（不靜默少印）。"""
+    from alpha.candidates import page_done
     from portfolio import looked_log as ll
 
     opened, _priced, absence = _priced_rows(state_dir)
     if absence is not None:
         return None, None, absence.reason
+    opened = [row for row in opened if page_done(row) is not False]
     try:
         entries, _problems = ll.load(looked_path)
     except (OSError, UnicodeDecodeError, ValueError) as exc:
@@ -1324,6 +1328,16 @@ def open_choice_rows(state_dir: Path | None, *, looked_path: Path | None = None,
     # 判法只有一份（`portfolio.looked_log.split_open_choice`）：APP 首頁的「這一版還沒選」呼叫同一支（Phase 9C Step 9C.4）
     pending, _waiting = ll.split_open_choice(opened, standing, today=today or ll.today_local())
     return pending, None
+
+
+def open_not_done(state_dir: Path | None) -> tuple[list[Mapping[str, Any]] | None, str | None]:
+    """可開、但還沒做完的那幾列 →（列, 讀不到的理由）。它們不進「可開待你選」（研究佇列的事），短版 ③ 只一句帶過檔數。"""
+    from alpha.candidates import page_done
+
+    opened, _priced, absence = _priced_rows(state_dir)
+    if absence is not None:
+        return None, absence.reason
+    return [row for row in opened if page_done(row) is False], None
 
 
 def open_choice_waiting(state_dir: Path | None, *, looked_path: Path | None = None, today: date | None = None

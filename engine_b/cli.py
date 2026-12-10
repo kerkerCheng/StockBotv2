@@ -131,10 +131,13 @@ def _cmd_list(args: argparse.Namespace) -> int:
         from .routine_config import triage_daily_limit
 
         limit = triage_daily_limit()
-        # 外部雷達的 lead（Phase 7 Step 7.0f，二手、tier 4）排在所有非雷達 lead 之後才截上限——它提到持股時 relevance 會
-        # 排到前面，不這樣做暴量那天會擠掉 harvest 的 lead（plan §6 L11-6 ④）。兩邊各自的順序照原排序不動。
+        # 外部雷達的 lead（Phase 7 Step 7.0f，二手、tier 4）排在所有非雷達 lead **之前**才截上限（Phase 9C Step 9C.5，
+        # 2026-12-10 改；原 7.0f 排在最後）：短版 ② 市場大事列的就是今天雷達收下的每一則，排最後時暴量那天（12-10 新進
+        # 131 則、上限 90）② 七則全是「還沒分類」。雷達每天最多寫 radar.max_items＋radar.max_market_items 則（12-10 是
+        # 5＋10），排前面最多佔這麼多名額，擠不掉 harvest 的批次；沒進本批的 harvest lead 照樣印出來、明天接著分。
+        # 兩邊各自的順序照原排序不動。
         radar_rows = [lead for lead in rows if is_radar_lead(lead)]
-        rows = [lead for lead in rows if not is_radar_lead(lead)] + radar_rows
+        rows = radar_rows + [lead for lead in rows if not is_radar_lead(lead)]
         # 分類器看得到什麼（failure log #105）：截上限**之前**先抓內文；看不到任何內文的不送分類、不佔上限。
         rows, held, text_counts = attach(rows, fetch=not getattr(args, "no_fetch", False))
         total = len(rows)
@@ -145,7 +148,7 @@ def _cmd_list(args: argparse.Namespace) -> int:
         note = (f"（分類層每日上限 {limit}：本批 {len(rows)} 則"
                 + (f"，**還有 {skipped} 則沒進本批**，明天或互動 session 再處理）" if skipped
                    else "，未達上限）")
-                + (f"；外部雷達 {len(radar_rows)} 則排在最後（進本批 {radar_in_batch} 則）" if radar_rows else ""))
+                + (f"；外部雷達 {len(radar_rows)} 則排在最前（進本批 {radar_in_batch} 則）" if radar_rows else ""))
         # json 模式印到 stderr，不污染 stdout 的 JSON（呼叫端可能直接 pipe 給 jq）
         print(note, file=sys.stderr if args.json else sys.stdout)
         print(summary_line(text_counts, held), file=sys.stderr if args.json else sys.stdout)

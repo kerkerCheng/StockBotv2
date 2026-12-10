@@ -11,10 +11,13 @@
       "同一組時間也給互動 session 避讓（scripts/writer_guard.py）：窗＝daily_local_time − guard_margin ～",
       "daily_local_time ＋ expected_duration ＋ guard_margin；真正的雙向互斥由 writer lock 執行。",
       "execution_time_limit_minutes ≥ 各步 timeout 加總＋心跳＋發送（tests/test_daily_task.py 斷言）；",
-      "舊心跳工作的 PT10M 一定不夠。harvest_stale_hours：harvest 最後一輪超過這麼久，心跳段 1 亮 ⚠、段 3 改印「沒跑」。"
+      "舊心跳工作的 PT10M 一定不夠。harvest_stale_hours：harvest 最後一輪超過這麼久，心跳段 1 亮 ⚠、段 3 改印「沒跑」。",
+      "2026-12-10 05:30 → 05:10（Phase 9C Step 9C.5 讀②修正；使用者：「改吧 還是daily也提早一點 這樣我早上才能看到」，選「07:30 前」）：",
+      "daily 約 05:55 收工、drain 接著開工並被告知 drain.wrap_up_local 前收工，短版 drain 跑完才寄、最晚 drain.brief_deadline_local 照寄。",
+      "美股冬令 05:00 收盤（夏令 04:00），② ETL 約 05:30 才跑，抓得到前一天收盤；alpha.providers.candidates.knowable_bar_day 跟著這一欄。"
     ],
     "timezone": "Asia/Taipei",
-    "daily_local_time": "05:30",
+    "daily_local_time": "05:10",
     "task_name": "StockBotv2-Daily",
     "execution_time_limit_minutes": 440,
     "expected_duration_minutes": 80,
@@ -81,11 +84,19 @@
       "claude_model／claude_effort：必填（不帶 --effort 就是 CLI 預設，升版會悄悄改；同 llm 段的理由）。權限模式寫死 auto",
       "（和互動視窗同一個分類器），不在設定裡——它是邊界，不是旋鈕。",
       "timeout_minutes：claude 行程的時限，到了殺整個行程樹；execution_time_limit_minutes：Windows 工作的保險（≥ timeout＋10）。",
-      "改 task_name／時限後要重跑 python scripts/register_drain_task.py --apply。"
+      "改 task_name／時限後要重跑 python scripts/register_drain_task.py --apply。",
+      "短版跟著 drain 走（2026-12-10，Phase 9C Step 9C.5 讀②修正；使用者選「07:30 前」）：drain 觸發的日子 daily ⑲ 不寄，",
+      "由 drain 收尾寄（crons/brief_send.py：重組心跳、重物化每日頁、寄一次）；wrap_up_local＝寫進 prompt 的收工時刻（只是告知，",
+      "不殺行程——殺掉會留半套沒 commit 的研究）；brief_deadline_local＝照寄時刻：Windows 工作 brief_deadline_task_name 每天這時跑一次，",
+      "還沒寄就照寄、寫明 drain 還在跑（drain 跑完只重物化 APP 每日頁、不寄第二則）。沒觸發 drain 的日子 daily ⑲ 當場寄。",
+      "改這三欄後要重跑 python scripts/register_drain_task.py --apply（兩個工作一起註冊）。"
     ],
     "enabled": true,
     "task_name": "StockBotv2-Drain",
     "trigger_cutoff_local": "09:00",
+    "wrap_up_local": "07:20",
+    "brief_deadline_local": "07:30",
+    "brief_deadline_task_name": "StockBotv2-BriefDeadline",
     "trial_from": "2026-12-07",
     "trial_until": "2027-01-10",
     "park_untracked": {
@@ -137,7 +148,8 @@
       "①c 跑一次只開 WebSearch 的 `claude -p`（其餘與 triage／預篩同一套白名單與能力檢查），只產出提議；",
       "①e 由程式驗證後寫成 secondary lead（`source=web_radar:<主題>`）：網址必須出自同一次執行的搜尋結果、",
       "正規化後與 lead registry 去重、每日最多 max_items 則（超過的計數不寫）、published_at 讀不懂就 null。",
-      "不喚醒語意 watch、不另發通知；triage 批次裡排在所有非雷達 lead 之後（不擠掉 harvest 的 lead）。",
+      "不喚醒語意 watch、不另發通知；triage 批次裡排在所有非雷達 lead 之前（2026-12-10 Phase 9C Step 9C.5 改；原排最後，",
+      "暴量日短版 ② 市場大事全是「還沒分類」；雷達每天最多 max_items＋max_market_items 則，擠不掉 harvest 的批次）。",
       "enabled：false＝三步都記 skipped（回滾開關；`llm.executor=none` 也會讓提議與套用跳過）。**沒有這一段＝關閉。**",
       "八週試驗：2026-10-05 首輪起 56 天；7.5 檢查點數「雷達 lead 中 triaged_go 且追到一手文件或入圖、",
       "沒有別的管道更早登記同一個網址或同一事件」的筆數，0 就退役（ROADMAP Phase 7）。合法範圍：max_items 1..20。"

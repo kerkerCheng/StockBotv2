@@ -61,8 +61,20 @@ def daily_problem(*, now: datetime | None = None, config_path: Path = CONFIG,
         if step is not None and step.get("status") != "ok":
             return f"daily 的{label}沒有成功（{step.get('status')}：{step.get('error') or step.get('reason') or ''}）——今天可能沒收到訊息"
     receipt = (steps.get("19_publish") or {}).get("receipt") or {}
-    if receipt and receipt.get("status") not in (None, "sent"):
-        return f"daily 的 Discord 發送回 {receipt.get('status')}（{receipt.get('error_code')}）——今天可能沒收到訊息"
+    # 2026-12-10 起 ⑲ 回的是 `crons/brief_send.py` 的結果（`deferred`＝讓給 drain 收尾寄、`already`＝已有人寄過），
+    # publisher 的回執包在裡面；舊紀錄直接就是 publisher 的回執——兩種都讀得懂
+    if receipt and receipt.get("status") not in (None, "sent", "deferred", "already"):
+        inner = receipt.get("receipt") if isinstance(receipt.get("receipt"), dict) else receipt
+        return (f"daily 的 Discord 發送回 {inner.get('status') or receipt.get('status')}"
+                f"（{inner.get('error_code')}）——今天可能沒收到訊息")
+    # 讓給 drain 的那天，寄沒寄出去住寄送紀錄（drain 收尾或照寄時刻寫）——照寄時刻過了還沒寄、或寄失敗，只能在這裡說
+    if receipt.get("status") == "deferred":
+        try:
+            from crons.brief_send import problem_line
+
+            return problem_line(moment.date(), now=moment, out_dir=run_dir)
+        except Exception as exc:  # noqa: BLE001 — hook 不能讓 session 開不起來
+            return f"今天的寄送紀錄查不到（{type(exc).__name__}）——不知道短版寄了沒"
     return None
 
 

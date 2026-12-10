@@ -18,7 +18,7 @@ from typing import Any, Iterable, Mapping, Sequence
 
 from .contracts import STATE_SCHEMA_VERSIONS, canonical_digest, state_freshness_identity
 
-DAILY_MATERIALIZER_VERSION = "webapp-materialize-daily/2"
+DAILY_MATERIALIZER_VERSION = "webapp-materialize-daily/3"
 
 DAILY_THIS_IS_NOT: tuple[str, ...] = (
     "不是新的判讀：短版是 daily ⑱ 當下寫的檔，本頁照抄；TL;DR 那兩段是 LLM 寫的提議（每句指得回當天的 lead），"
@@ -81,41 +81,59 @@ def touched_block(impact_doc: Mapping[str, Any] | None, *, day: date, leads: Map
     return {"absence": None, "groups": out, "counts": counts, "date": impact_doc.get("date")}
 
 
-def _layer_key(name: str) -> str:
-    return "".join(name.split()).casefold()
-
-
 def missing_layer_block(leads: Mapping[str, Mapping[str, Any]] | None, *,
-                        layer_names: Mapping[str, str]) -> dict[str, Any]:
+                        layer_names: Mapping[str, str],
+                        decisions: Mapping[str, Mapping[str, Any]] | None = None,
+                        decisions_problem: str | None = None) -> dict[str, Any]:
     """**純函式**。仍在停放（`status == parked`）、登記了 `missing_layer_name` 的線索照層名分組（空白與大小寫不分）：
     幾則、最新一則的首見日、幾個不同來源、最新的一兩則標題。某一層入圖、線索離開停放，它就從這裡消失——**不鑄號、不排名**；
-    組的次序照最新一則的首見日（新的先），同日照名字。"""
+    組的次序照最新一則的首見日（新的先），同日照名字。
+
+    不拆（2026-12-10 讀②修正 C；`engine_b.missing_layers`）：`decisions`＝每一層最後一次的決定（鍵是 `layer_key`）。
+    最後一次是「不拆」、而且之後沒有新線索點名它 → 收起來，只進 `declined`（一句「已說不拆 N 層」）；之後又有新線索 →
+    列回來重問，`reask` 帶上次不拆的日子、理由與之後來了幾則。`decisions_problem`＝不拆紀錄讀不到：全部照列並說一句。"""
+    from engine_b.missing_layers import layer_key, new_since
+
     if leads is None:
-        return {"absence": {"kind": "upstream_unavailable", "reason": "lead 登記讀不到"}, "groups": [], "tagged": 0}
+        return {"absence": {"kind": "upstream_unavailable", "reason": "lead 登記讀不到"}, "groups": [], "tagged": 0,
+                "declined": []}
     buckets: dict[str, dict[str, Any]] = {}
     for lead_id, lead in leads.items():
         refs = lead.get("refs") or {}
         name = str(refs.get("missing_layer_name") or "").strip()
         if lead.get("status") != "parked" or not name:
             continue
-        group = buckets.setdefault(_layer_key(name), {"name": name, "parents": [], "rows": []})
+        group = buckets.setdefault(layer_key(name), {"name": name, "parents": [], "rows": []})
         parent = str(refs.get("missing_layer_parent") or "").strip()
         if parent and parent not in group["parents"]:
             group["parents"].append(parent)
         group["rows"].append((str(lead.get("first_seen") or "")[:10], str(lead_id), lead))
     out = []
-    for group in buckets.values():
+    declined = []
+    for key, group in buckets.items():
         rows = sorted(group["rows"], key=lambda r: (r[0], r[1]), reverse=True)
+        decision = (decisions or {}).get(key)
+        fresh = new_since(decision, [r[2].get("first_seen") for r in rows])
+        if fresh == 0:
+            declined.append({"name": group["name"], "count": len(rows), "at": str(decision.get("at"))[:10],
+                             "why": decision.get("why")})
+            continue
         out.append({
             "name": group["name"],
             "parents": [{"node": p, "name": layer_names.get(p) or p} for p in sorted(group["parents"])],
             "count": len(rows), "latest": rows[0][0] or None,
             "sources": len({str(r[2].get("source") or "") for r in rows}),
             "titles": [{"short": r[1][:13], "text": lead_sentence(r[2])} for r in rows[:MISSING_LAYER_TITLES]],
+            "reask": (None if fresh is None else
+                      {"at": str(decision.get("at"))[:10], "why": decision.get("why"), "new_since": fresh}),
         })
     out.sort(key=lambda g: (g["latest"] or "", g["name"]), reverse=True)
-    return {"absence": None, "groups": out, "tagged": sum(g["count"] for g in out),
-            "note": "要不要拆由你點名；系統不鑄號"}
+    declined.sort(key=lambda g: g["name"])
+    note = "要不要拆由你點名；系統不鑄號。不拆的一句話回我，記下後收起來，之後有新線索點名同一層才列回來"
+    if decisions_problem:
+        note += f"（⚠ 不拆的紀錄讀不到：{decisions_problem}——這一次全部照列）"
+    return {"absence": None, "groups": out, "tagged": sum(g["count"] for g in out), "declined": declined,
+            "note": note}
 
 
 def layer_names_from(layers: Iterable[Mapping[str, Any]]) -> tuple[dict[str, str], list[str]]:

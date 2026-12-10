@@ -75,7 +75,8 @@ def _write_config(tmp_path: Path, drain) -> Path:
 
 GOOD = {"enabled": True, "task_name": "StockBotv2-Drain", "trigger_cutoff_local": "09:00",
         "trial_from": "2026-12-07", "trial_until": "2026-12-13", "claude_path": None, "claude_model": "opus",
-        "claude_effort": "xhigh", "timeout_minutes": 300, "execution_time_limit_minutes": 330}
+        "claude_effort": "xhigh", "timeout_minutes": 300, "execution_time_limit_minutes": 330,
+        "wrap_up_local": "07:20", "brief_deadline_local": "07:30", "brief_deadline_task_name": "StockBotv2-BriefDeadline"}
 
 
 def test_missing_section_means_off(tmp_path: Path) -> None:
@@ -86,6 +87,9 @@ def test_missing_section_means_off(tmp_path: Path) -> None:
     {"enabled": "yes"}, {"task_name": " "}, {"trigger_cutoff_local": "9:00"}, {"trial_until": None},
     {"trial_from": "2026-12-14"}, {"claude_effort": None}, {"timeout_minutes": 10}, {"timeout_minutes": 300.5},
     {"execution_time_limit_minutes": 305}, {"claude_path": ""},
+    # 短版跟著 drain 走（2026-12-10）：三欄成組必填，收工要早於照寄，照寄的工作不得和 drain 同名
+    {"wrap_up_local": None}, {"brief_deadline_local": "7:30"}, {"wrap_up_local": "07:30"},
+    {"brief_deadline_task_name": ""}, {"brief_deadline_task_name": "StockBotv2-Drain"},
 ])
 def test_bad_values_fail_closed(tmp_path: Path, bad) -> None:
     with pytest.raises(ValueError):
@@ -459,49 +463,109 @@ def _put(tmp_path: Path, kind: str, day: date, payload) -> None:
 
 TODAY = date(2026, 12, 9)
 YESTERDAY = date(2026, 12, 8)
+#: 短版組的時刻：drain 收尾或照寄（2026-12-10 起短版跟著 drain 走，那一行講**今天**這一輪）
+NOW = datetime(2026, 12, 9, 7, 31, tzinfo=TPE)
 
 
-@pytest.mark.parametrize("kind, payload, words", [
-    ("run", {"status": "ok", "started_at": "2026-12-08T06:52:00+08:00", "finished_at": "2026-12-08T09:31:00+08:00",
-             "commits": 3, "done_line": "drain 完成：待你決定 2（本輪新 1）｜`1030 go`"},
-     "昨天 跑完 06:52–09:31（3 個 commit）：待你決定 2（本輪新 1）｜`1030 go`"),
-    ("run", {"status": "ok", "started_at": "2026-12-08T06:52:00+08:00", "finished_at": "2026-12-08T09:31:00+08:00",
-             "done_line": None, "dirty_after": [" M a.py"]}, "工作目錄沒收乾淨"),
-    ("run", {"status": "skipped", "started_at": "2026-12-08T06:52:00+08:00", "reason": "working tree 不乾淨"},
-     "昨天 跳過（06:52）：working tree 不乾淨"),
+@pytest.mark.parametrize("kind, payload, now, words", [
+    # 收尾那一行只取「待你決定」那一截（批次行就是短版最後一行，同一件事只印一次），後面接花費
+    ("run", {"status": "ok", "started_at": "2026-12-09T05:56:00+08:00", "finished_at": "2026-12-09T07:12:00+08:00",
+             "commits": 3, "done_line": "drain 完成：待你決定 2（本輪新 1）｜`1030 go`", "cost_usd": 22.7},
+     NOW, "今天 跑完 05:56–07:12（3 個 commit）：待你決定 2（本輪新 1）｜23 美元"),
+    ("run", {"status": "ok", "started_at": "2026-12-09T05:56:00+08:00", "finished_at": "2026-12-09T07:12:00+08:00",
+             "done_line": None, "dirty_after": [" M a.py"]}, NOW, "工作目錄沒收乾淨"),
+    ("run", {"status": "skipped", "started_at": "2026-12-09T05:56:00+08:00", "reason": "working tree 不乾淨"},
+     NOW, "今天 跳過（05:56）：working tree 不乾淨"),
     # 12-08 那一種在停放關著時：四個新檔、沒有已追蹤的改動——印理由；沒有理由（舊版 guard）就舉一個檔
-    ("run", {"status": "skipped", "started_at": "2026-12-08T06:12:00+08:00", "reason": "working tree 不乾淨",
+    ("run", {"status": "skipped", "started_at": "2026-12-09T05:56:00+08:00", "reason": "working tree 不乾淨",
              "guard": {"reason_codes": ["dirty_tree"], "reasons": ["working tree 不乾淨"],
                        "dirty": {"count": 4, "tracked": 0, "untracked": 4,
                                  "newest_change": "2026-12-07T21:12:05+08:00",
                                  "sample": ["?? library/raw/mops_1815_excerpt.txt"]},
                        "park_refused": "停放沒開（config 的 drain.park_untracked）"}},
-     "昨天 跳過（06:12）：4 個檔沒 commit（最後改動 12-07 21:12）——停放沒開"),
-    ("run", {"status": "skipped", "started_at": "2026-12-08T06:12:00+08:00", "reason": "x",
+     NOW, "今天 跳過（05:56）：4 個檔沒 commit（最後改動 12-07 21:12）——停放沒開"),
+    ("run", {"status": "skipped", "started_at": "2026-12-09T05:56:00+08:00", "reason": "x",
              "guard": {"reason_codes": ["dirty_tree", "lock_held"], "reasons": ["working tree 不乾淨", "鎖在別人手上"],
                        "dirty": {"count": 2, "sample": [" M a.py", "?? b.txt"]}, "park_refused": None}},
-     "昨天 跳過（06:12）：2 個檔沒 commit，例 a.py；鎖在別人手上"),
-    ("run", {"status": "running", "started_at": "2026-12-08T06:52:00+08:00"}, "沒收尾"),
-    ("run", {"status": "timeout", "started_at": "2026-12-08T06:52:00+08:00", "reason": "超過 300 分鐘"}, "**逾時**"),
-    ("run", "{壞掉", "執行紀錄讀不到"),
-    ("trigger", {"status": "not_triggered", "reason": "daily 09:12 才走到這一步"}, "昨天 沒觸發：daily 09:12"),
-    ("trigger", {"status": "triggered", "task_name": "StockBotv2-Drain"}, "觸發了但沒有執行紀錄"),
-    ("trigger", {"status": "failed", "reason": "schtasks /Run 失敗：x"}, "觸發失敗"),
+     NOW, "今天 跳過（05:56）：2 個檔沒 commit，例 a.py；鎖在別人手上"),
+    # 照寄時刻 drain 還在時限內：照實寫還在跑；過了時限（300＋15 分）還停在 running＝行程沒了
+    ("run", {"status": "running", "started_at": "2026-12-09T05:56:00+08:00"}, NOW,
+     "今天 05:56 開跑、**還在跑**（跑完 APP 每日頁會更新；Discord 不再寄第二則）"),
+    ("run", {"status": "running", "started_at": "2026-12-09T05:56:00+08:00"},
+     datetime(2026, 12, 9, 11, 12, tzinfo=TPE), "**沒收尾**"),
+    ("run", {"status": "timeout", "started_at": "2026-12-09T05:56:00+08:00", "reason": "超過 300 分鐘"}, NOW,
+     "**逾時**"),
+    ("run", "{壞掉", NOW, "執行紀錄讀不到"),
+    ("trigger", {"status": "not_triggered", "reason": "daily 09:12 才走到這一步"}, NOW, "今天 沒觸發：daily 09:12"),
+    # 觸發後幾分鐘內（daily ⑱ 緊接在 ⑰b 之後組短版）還沒有執行紀錄是正常的；過了才是 Windows 工作沒起來
+    ("trigger", {"status": "triggered", "task_name": "StockBotv2-Drain", "at": "2026-12-09T05:55:30+08:00"},
+     datetime(2026, 12, 9, 5, 58, tzinfo=TPE), "今天 05:55 觸發了、還沒開跑"),
+    ("trigger", {"status": "triggered", "task_name": "StockBotv2-Drain", "at": "2026-12-09T05:55:30+08:00"}, NOW,
+     "觸發了但沒有執行紀錄"),
+    ("trigger", {"status": "failed", "reason": "schtasks /Run 失敗：x"}, NOW, "觸發失敗"),
 ])
-def test_status_line_says_what_happened_yesterday(tmp_path: Path, kind, payload, words) -> None:
-    _put(tmp_path, kind, YESTERDAY, payload)
-    line = sd.status_line(today=TODAY, out_dir=tmp_path, load=_cfg)
-    assert line.startswith("排程 drain（試跑 12-07～12-13）｜")
+def test_status_line_says_what_happened_today(tmp_path: Path, kind, payload, now, words) -> None:
+    _put(tmp_path, kind, TODAY, payload)
+    line = sd.status_line(today=TODAY, out_dir=tmp_path, load=_cfg, now=now)
+    assert line.startswith("排程 drain（試跑到 12-13）｜今天 ")
     assert words in line
 
 
+def test_yesterday_is_named_as_the_last_run_not_as_today(tmp_path: Path) -> None:
+    """讀②（2026-12-10）：06:15 組的短版印「昨天 跑完 06:15–08:39」，使用者 07:00 讀成今天的。今天還沒有紀錄時，
+    上一輪要寫出是哪一天、而且先說今天還沒有。"""
+    _put(tmp_path, "run", YESTERDAY, {"status": "ok", "started_at": "2026-12-08T06:15:00+08:00",
+                                      "finished_at": "2026-12-08T08:39:00+08:00", "done_line": "drain 完成：待你決定 3"})
+    line = sd.status_line(today=TODAY, out_dir=tmp_path, load=_cfg, now=NOW)
+    assert "｜今天還沒有紀錄｜上一輪（12-08）跑完 06:15–08:39：待你決定 3" in line
+
+
+def test_trial_span_is_only_printed_near_its_end(tmp_path: Path) -> None:
+    """每天都一樣的字不印在人讀的那一面：試跑期只在到期前一週內出現。"""
+    _put(tmp_path, "trigger", TODAY, {"status": "not_triggered", "reason": "x"})
+    far = sd.status_line(today=TODAY, out_dir=tmp_path, load=lambda: _cfg(trial_until_date=date(2027, 1, 10)), now=NOW)
+    assert far.startswith("排程 drain｜今天 沒觸發")
+
+
 def test_no_record_at_all_is_a_warning_inside_the_trial(tmp_path: Path) -> None:
-    assert "**沒有任何紀錄**" in sd.status_line(today=TODAY, out_dir=tmp_path, load=_cfg)
+    assert "**今天和前 2 天都沒有紀錄**" in sd.status_line(today=TODAY, out_dir=tmp_path, load=_cfg, now=NOW)
 
 
-def test_no_record_before_the_trial_is_not_a_warning(tmp_path: Path) -> None:
-    line = sd.status_line(today=date(2026, 12, 7), out_dir=tmp_path, load=_cfg)
-    assert "試跑還沒開始" in line and "**" not in line
+def test_no_record_on_the_first_day_or_before_the_trial_is_not_a_warning(tmp_path: Path) -> None:
+    first = sd.status_line(today=date(2026, 12, 7), out_dir=tmp_path, load=_cfg, now=NOW)
+    assert "試跑今天開始，今天還沒有紀錄" in first and "**" not in first
+    before = sd.status_line(today=date(2026, 12, 6), out_dir=tmp_path, load=_cfg, now=NOW)
+    assert "試跑還沒開始" in before and "**" not in before
+
+
+def test_wrap_up_time_is_told_to_the_drain_and_only_when_configured() -> None:
+    """收工時刻只是告知（不殺行程）；config 沒有那兩格就不加這一段。"""
+    note = sd.wrap_up_note(_cfg(wrap_up=(7, 20), brief_deadline=(7, 30)))
+    assert "收工時刻 07:20" in note and "最晚 07:30 照寄" in note and "now_local" in note
+    assert sd.wrap_up_note(_cfg()) == ""
+
+
+def test_run_hands_every_outcome_to_the_brief_sender(tmp_path: Path) -> None:
+    """跑完、跳過、失敗都交給寄送（短版跟著 drain 走）；寄送結果補進執行紀錄；沒接寄送（測試、手動）就不寄。"""
+    seen: list[date] = []
+
+    def sender(day):
+        seen.append(day)
+        return {"status": "sent", "by": "drain_end", "steps": [{"step": "publish"}]}
+
+    record = sd.run(out_dir=tmp_path, now=_clock(datetime(2026, 12, 9, 5, 56, tzinfo=TPE)), load=_cfg,
+                    guard=lambda *_a: {"safe": False, "reasons": ["working tree 不乾淨"]}, send_brief=sender)
+    assert record["status"] == "skipped" and seen == [date(2026, 12, 9)]
+    assert record["brief"] == {"status": "sent", "by": "drain_end"}
+    saved = json.loads(sd.record_path("run", date(2026, 12, 9), tmp_path).read_text(encoding="utf-8"))
+    assert saved["brief"]["status"] == "sent"
+
+    def broken(_day):
+        raise RuntimeError("boom")
+
+    record = sd.run(out_dir=tmp_path, now=_clock(datetime(2026, 12, 9, 5, 56, tzinfo=TPE)), load=_cfg,
+                    guard=lambda *_a: {"safe": False, "reasons": ["x"]}, send_brief=broken)
+    assert record["status"] == "skipped" and record["brief"]["status"] == "error"
 
 
 def test_expired_trial_keeps_asking_for_a_review(tmp_path: Path) -> None:
@@ -538,3 +602,28 @@ def test_registered_task_has_no_trigger_and_is_compared_in_minutes() -> None:
     assert parsed["triggers"] == 0 and parsed["logon_type"] == "InteractiveToken"
     assert parsed["command"].endswith("pythonw.exe") and parsed["arguments"] == r"crons\scheduled_drain.py run"
     assert reg.parse_task_xml(xml.replace("PT330M", "PT5H30M"))["execution_time_limit_minutes"] == 330
+
+
+def test_brief_deadline_task_fires_daily_at_config_time_and_never_catches_up() -> None:
+    """照寄的工作（2026-12-10，Phase 9C Step 9C.5）：每天 drain.brief_deadline_local 一次、跑 brief_send deadline；
+    `StartWhenAvailable=false`——開機晚了那天 daily 會補跑、由它自己寄，照寄補跑會先搶到一天一次、寄出半份。
+    讀回只比時刻（StartBoundary 的日期跟著註冊那天變）；已過今天的時刻就從明天起。"""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from scripts import register_drain_task as reg
+
+    tz = ZoneInfo("Asia/Taipei")
+    cfg = {"task_name": "StockBotv2-Drain", "execution_time_limit_minutes": 330, "brief_deadline": (7, 30),
+           "brief_deadline_task_name": "StockBotv2-BriefDeadline"}
+    xml = reg.build_deadline_xml(cfg, user="HOST\\me", now=datetime(2026, 12, 10, 7, 29, tzinfo=tz))
+    parsed = reg.parse_task_xml(xml)
+    assert reg.diff_fields(reg.expected_deadline_fields(cfg), parsed) == []
+    assert parsed["triggers"] == 1 and parsed["start_time"] == "07:30"
+    assert parsed["arguments"] == r"crons\brief_send.py deadline" and parsed["command"].endswith("pythonw.exe")
+    assert "<StartWhenAvailable>false</StartWhenAvailable>" in xml and "\\StockBotv2-BriefDeadline<" in xml
+    assert "2026-12-10T07:30:00" in xml
+    later = reg.build_deadline_xml(cfg, user="HOST\\me", now=datetime(2026, 12, 10, 7, 31, tzinfo=tz))
+    assert "2026-12-11T07:30:00" in later
+    # 讀回時刻不同（有人在工作排程器手改成 08:00）→ 比對抓得到
+    assert reg.diff_fields(reg.expected_deadline_fields(cfg), reg.parse_task_xml(xml.replace("T07:30:00", "T08:00:00")))
