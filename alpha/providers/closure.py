@@ -308,6 +308,10 @@ def population_detail(population: str, code: str, info: Any, *, board_day: str |
     """→ (逐檔列名用的理由, 短檢查是否到期)。時鐘住這一層（`alpha/closure.py` 無時鐘）。"""
     if population == "non_multiple":
         edge = (info or {}).get("edge") or {}
+        # 2026-12-06（Phase 9A）起 100 億市值門檻停用，母體外只剩需求錨大買家／超大型權值（`population_for` 的 `mega_anchor`）——
+        # 理由照它寫，不再印「非邊緣：市值、分析師」（那是停用的門檻；門檻開著時的舊路照留）。
+        if code == "mega_anchor" or edge.get("is_mega_anchor"):
+            return "需求錨大買家／大型 Beta 核心權值——只進大買家健康度觀測，不進 Alpha 做深", None
         # 標籤只在敘事列上有；沒有敘事的列只有數值——從數值照印（2026-10-07：曾把 103 億美元印成「市值未知」，L18）
         usd = edge.get("market_cap_usd")
         cap = edge.get("market_cap_label") or (f"{usd / 1e9:.1f}B USD" if isinstance(usd, (int, float)) else "市值未知")

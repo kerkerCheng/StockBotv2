@@ -15,7 +15,7 @@ from starlette.testclient import TestClient
 from alpha.errors import ContractViolation
 from alpha.providers.taglines import current_taglines, read_records, write_taglines
 from webapp.api import MAIN_GROUPS, create_app
-from webapp.materialize import CARD_SPARK_SESSIONS, build_overview, materialize_view
+from webapp.materialize import build_overview, materialize_view
 from webapp.store import ArtifactStore
 
 from test_webapp_materialize import fake_view
@@ -42,22 +42,14 @@ ROW = {"derived": "missing", "declared": "missing", "derived_label": "缺 X",
        "watch": {"until": "2026-11-14", "status": "active", "watch_id": "ew_1", "expires": "2027-01-31"}}
 
 
-def _series(n):
-    start = date(2026, 6, 1)
-    return [{"session_date": (start + timedelta(days=i)).isoformat(), "close": 100.0 + i} for i in range(n)]
-
-
 # ---------------------------------------------------------------------------
 # 1. overview.card 是選取
 # ---------------------------------------------------------------------------
 
-def test_card_takes_the_last_sessions_and_copies_the_cohort_numbers_verbatim() -> None:
+def test_card_copies_the_cohort_numbers_verbatim() -> None:
     view = _with_card_panels(fake_view(), rides=[RIDE], row=ROW, rel=0.0527)
-    series = _series(180)
-    card = build_overview(view, card={"tagline": None, "labels_zh": {}, "price_series": series})["card"]
-    assert len(card["spark"]) == CARD_SPARK_SESSIONS == 31
-    assert card["spark"][-1] == {"session_date": series[-1]["session_date"], "close": series[-1]["close"]}
-    assert card["spark"][0]["close"] is series[-31]["close"]           # 挑點：同一個物件，不是重算出來的值
+    card = build_overview(view, card={"tagline": None, "labels_zh": {}})["card"]
+    assert "spark" not in card                                          # 折線 9C.6 拆掉：首頁一檔一行之後沒有讀者
     # 漲跌只抄三題那一格（本檔、組、差），不另算一個報酬
     assert card["move"] == {"relative": 0.0527, "own": -0.1228, "cohort": -0.1755, "as_of": "2026-10-27",
                             "label": "已定價③：相對組 30 個交易日漲幅"}
@@ -67,8 +59,8 @@ def test_card_takes_the_last_sessions_and_copies_the_cohort_numbers_verbatim() -
 
 def test_card_without_a_cohort_has_no_number_only_the_line() -> None:
     view = _with_card_panels(fake_view(), rides=[RIDE], row=ROW, rel=None)
-    card = build_overview(view, card={"price_series": _series(40)})["card"]
-    assert card["move"] is None and len(card["spark"]) == 31
+    card = build_overview(view, card={})["card"]
+    assert card["move"] is None
 
 
 def test_tagline_sources_stay_separate() -> None:
@@ -86,7 +78,7 @@ def test_tagline_sources_stay_separate() -> None:
     assert english["rides"][0]["label"] == "High-power CW DFB laser"   # 沒有中文名就照印圖上的英文名，不臨時翻譯
     bare = build_overview(_with_card_panels(fake_view(), row=None), card={})["card"]
     assert bare["tagline"] == {"text": None, "source": None, "written_at": None}
-    assert bare["watch"] is None and bare["stall_days"] is None and bare["spark"] == []
+    assert bare["watch"] is None and bare["stall_days"] is None
 
 
 def test_stall_days_only_when_the_shown_state_is_the_declared_one() -> None:
@@ -98,11 +90,11 @@ def test_stall_days_only_when_the_shown_state_is_the_declared_one() -> None:
 
 def test_card_is_written_into_the_artifact() -> None:
     view = _with_card_panels(fake_view(), rides=[RIDE], row=ROW, rel=0.0527)
-    payload = materialize_view(view, price_series=_series(60),
+    payload = materialize_view(view,
                                tagline={"short_name": "聯亞", "text": "CW 雷射磊晶片", "created_at": "2026-10-28T01:00:00+00:00"},
                                labels_zh={"tech:cw_dfb_laser": "高功率 CW DFB 雷射"})
     assert payload["overview"]["card"]["tagline"]["text"] == "CW 雷射磊晶片"
-    assert len(payload["overview"]["card"]["spark"]) == 31
+    assert "price_series" not in payload and "spark" not in payload["overview"]["card"]
 
 
 # ---------------------------------------------------------------------------

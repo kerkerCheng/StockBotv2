@@ -3,24 +3,19 @@
 守：①營收那一欄由「合計最接近那一年月營收加總」認出，不靠欄位順序（2 欄、4 欄交錯、年份倒過來都認得）；②各地區加起來要等於合計；
 ③同一欄對得上兩年＝不收（不猜哪欄是哪年）；④標籤不是地名的表（營收組成表）不收，「其他」不算地名；⑤依什麼分地區照年報原文標，
 引文不吃進表格數字；⑥同一結果重抓只更新 fetched_at，A→B→A 讀到 A；⑦可知日前看不到；⑧讀取端：台股才有這一塊、分部占比的缺席
-不因地區有值而消失（L12）；⑨頁面合約與前端只照抄。測試文字是照試抽觀察到的版面**合成**的，數字不是任何一家的。"""
+不因地區有值而消失（L12）。頁面合約與前端照抄的守衛隨 Phase 9C Step 9C.6 一起拆（個股頁不再畫營收從哪來）。
+測試文字是照試抽觀察到的版面**合成**的，數字不是任何一家的。"""
 from __future__ import annotations
 
 import json
-import re
 import sqlite3
 from datetime import date
-from pathlib import Path
 
 import pytest
 
 from alpha.providers.revenue_mix import revenue_mix
 from alpha.revenue_mix import REGION_FIELD, region_mix
-from briefing.analyst_view import page_schema as ps
 from engine_c import tw_region_revenue as trr
-from webapp.materialize import page_extra_for
-
-APP = (Path(__file__).resolve().parents[1] / "webapp" / "static" / "app.js").read_text(encoding="utf-8")
 
 # 兩欄、$ 在前、字與字之間有空白、基準句在表格後面緊貼（PDF 抽字後沒有句讀隔開）
 TWO_COLUMNS = """（五）地區別資訊
@@ -258,27 +253,6 @@ def test_the_reader_only_adds_regions_for_taiwan_and_segment_absence_stays() -> 
         _write(conn, {"status": status, "reason": "上游缺", "years": {}, "basis": "unstated", "basis_quotes": []},
                fetched="2026-10-14T05:00:00+00:00", ticker=ticker)
         assert revenue_mix(conn, ticker, as_of=date(2026, 10, 14))["absences"]["regions"]["kind"] == "upstream_unavailable"
-
-
-def test_the_page_contract_counts_regions_as_a_value() -> None:
-    mix = {"shares": [], "regions": {"field": REGION_FIELD}, "customers": None, "backlog": None}
-    extra = page_extra_for("X", None, revenue_mix=mix)
-    assert extra["revenue_mix"] == [REGION_FIELD]
-    rows = {r["element"]: r for r in ps.fill_table({}, extra=extra)}
-    assert rows["B3.revenue_mix"]["state"] == "value"
-
-
-def _body(name: str) -> str:
-    start = APP.index(f"function {name}(")
-    nxt = re.search(r"\n(?:async )?function |\nconst [A-Z_]+ =", APP[start + 10:])
-    return APP[start: start + 10 + (nxt.start() if nxt else len(APP))]
-
-
-def test_the_front_end_draws_regions_with_the_same_box_and_prints_the_basis() -> None:
-    fig = _body("mixFigures")
-    for copied in ("mix.regions", "s.note", "mix.absences.regions"):
-        assert copied in fig, copied
-    assert "mix.regions" in _body("mixDetail")
 
 
 def test_the_heartbeat_line_counts_what_is_missing_behind_or_refused(monkeypatch) -> None:

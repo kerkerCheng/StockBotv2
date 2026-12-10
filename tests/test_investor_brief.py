@@ -168,7 +168,7 @@ def test_the_page_is_the_story_and_the_system_block_and_neither_computes_returns
     assert "stockPage(payload, view)" in block and "briefCard(" not in source
     assert "argumentCard(" not in block and "drill(" not in block
     # 個股頁不得自己算報酬：數字都來自 materialize 端
-    for name in ("stockPage", "systemPieces", "placeInStory", "shortStory", "questionNumbers"):
+    for name in ("stockPage", "systemPieces", "placeInStory", "shortPage"):         # shortStory／questionNumbers 9C.6 拆掉
         body = source.split(f"function {name}(", 1)[1].split("\n}\n", 1)[0]
         for token in ("fair_value /", "/ price", "value - ", "value / ", "Math.pow"):
             assert token not in body, (name, token)

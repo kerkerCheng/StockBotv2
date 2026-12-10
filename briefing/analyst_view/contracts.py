@@ -267,37 +267,9 @@ PLAIN_REFRESH_OVERALL: Mapping[str, str] = {
 # 「數字怎麼算出來」與反推表）與 `PLAIN_STANCE`（我們有沒有形成自己的觀點——FY+1 模型對假設 `derivation`
 # 的聚合）退役。「有沒有自己的觀點」這個問題沒有消失，它的新家是讀圖與敘事（Phase 2），不再由估值假設的來源推得。
 
-#: 圖表用的一句話。價格是**脈絡不是訊號**：不排序、不決定尺寸、不產生任何建議。
-#: 「押在哪一層（或哪個插槽）」的白話（2026-09-30 使用者回饋：「騎是什麼、插槽是什麼，看不太懂」）。
-#: 定義出自 G5（docs/brainstorms/2026-09-22-graph-first-direction-decision.md）：讀圖分層與插槽兩種；
-#: 護城河賭注押插槽、量的賭注押層。**只有這一份**——materialize 寫進 `.meta.json`，APP 照抄（L16）。
-PLAIN_BET_UNITS: Mapping[str, str] = {
-    "layer": "層＝一種技術或材料（例：InP 基板、CW DFB 雷射），做這樣東西的供應商都在同一層。"
-             "押層＝賭這一層的需求放量、產能一時補不上，它跟著多出貨（量的賭注）。",
-    "socket": "插槽＝某個客戶的某個產品裡、某一格零件的位置（例：Ayar Labs SuperNova 光引擎裡的雷射光源）。"
-              "押插槽＝賭它在那個位置已經被客戶驗證、別人很難換掉它（護城河賭注）。",
-    "ride": "「押在哪一格」（較早的敘事寫成「騎」，同一個意思）＝這筆賭注靠的是哪一層或哪一個插槽的讀圖；"
-            "那份讀圖變了，賭注的前提就要重看。",
-}
-
-#: 「已定價嗎」的白話（Phase 7 Step 7.0c；使用者 2026-10-04：「已定價」讀不懂）。口徑規則照 `alpha/three_questions.py::decide_basis`。
-#: **只有這一份**——materialize 寫進 `.meta.json`，APP 照抄（L16；2026-10-08 起只在「怎麼被定價」那一塊的「數字與出處」裡印一次）。
-#: 它是脈絡不是否決：不設門檻、不排序。
-PLAIN_PRICED_IN = (
-    "已定價嗎＝拿今天的營收倍數跟它自己過去三年比，落在第幾百分位——回答「市場是不是已經對它重新評價過」。"
-    "倍數用 EV/S（有獲利、而且有同一期的淨負債資料時）或 P/S（其餘：虧損、台股、資料不齊），這一檔用哪一個寫在參考尺底下。"
-    "它不是「太貴」，也不是目標價：高百分位代表價格已經假設好消息會持續——不代表不能再漲，代表好消息一斷會跌得比較深。"
-    "這一格分不分得出贏家還在量。"
-)
-
-#: 「會不會死」四盞燈的白話（2026-10-08 使用者：「這四個燈號到底代表什麼，稀釋是啥、going concern 是什麼」）。
-#: **只有這一份**——materialize 寫進 `.meta.json`，APP 照抄在四盞燈上面（L16）。燈名用 page_schema 的 B9 白話問句。
-PLAIN_WIPEOUT = (
-    "會不會死＝四種會讓公司直接歸零的情況，各一盞燈：錢夠不夠用（在燒錢的話，現金撐不撐得過一年）、"
-    "怕不怕還債（欠的比手上的現金多、本業又在燒錢）、會不會一直增資（發新股——股數變多、每股分到的變少，也就是「稀釋」）、"
-    "會計師有沒有警告（查核報告寫「公司能不能繼續經營有重大疑慮」，英文叫 going concern）。"
-    "🔴 已經是這樣　🟡 要留意　🟢 沒事　⬜ 沒量到（不是沒事）。四盞燈不合成一個分數；算出顏色的數字在「數字與出處」。"
-)
+#: ⚠ 2026-12-10（Phase 9C Step 9C.6）：三份白話 `PLAIN_BET_UNITS`（層／插槽是什麼）、`PLAIN_PRICED_IN`（已定價嗎）、
+#: `PLAIN_WIPEOUT`（四盞燈）與舊走勢圖那一句 `PRICE_SERIES_NOTE` 拆掉——印它們的名詞解釋、參考尺、四盞燈全句與舊走勢圖
+#: 9C.3 起不上頁，前端沒有讀者。要回來先改 plan。
 
 #: 個股頁首屏的既有元件（封閉字彙；Phase 7 Step 7.0e）。五題只**重排**它們，不新增判斷、不改任何 Datum：
 #: 三個字（候選面板）、歸零燈（wipeout 面板）、反證列（downside 面板）、加碼條件與「是不是新賭注」（候選狀態那一份）。
@@ -309,12 +281,6 @@ FIRST_SCREEN_PARTS: tuple[str, ...] = (
 #: ⚠ 2026-10-08（個股頁 S5）：首屏五題（Phase 7 Step 7.0e 的 `FIRST_SCREEN_QUESTIONS`）退役——「哪一格放哪一塊」改由
 #: `briefing.analyst_view.page_schema` 的 `FIRST_SCREEN_SECTIONS`／`BLOCK_READINGS` 一份承載（十三塊；①→論點、②③④⑤→清單）。
 #: 兩份並存就是兩個 owner（L16），所以這一份刪掉、不留別名。`FIRST_SCREEN_PARTS` 照舊是元件的封閉字彙。
-
-PRICE_SERIES_NOTE = (
-    "這是這檔自己的收盤價（provider 報價單位原值，未換算幣別）。"
-    "它是**脈絡不是訊號**——系統不用它排序、不用它決定買多少，也不從中推導任何進出場建議。"
-    "只取已收盤的交易日，所以不含今天的盤中價。"
-)
 
 ACCOUNTING_BASIS_DISPLAY: Mapping[str, Mapping[str, str]] = {
     "gaap": {
@@ -650,13 +616,9 @@ def readiness_class(status: str) -> str:
 __all__ = [
     "FIRST_SCREEN_PARTS",
     "PLAIN_ABSENCE_SHORT",
-    "PLAIN_BET_UNITS",
     "PLAIN_LINE_LABELS",
     "PLAIN_PANEL_TITLES",
-    "PLAIN_PRICED_IN",
-    "PLAIN_WIPEOUT",
     "PLAIN_READINESS",
-    "PRICE_SERIES_NOTE",
     "ACCOUNTING_BASIS_DISPLAY", "AnalystBlocker", "accounting_basis_display",
     "AnalystLine", "AnalystPanel", "AnalystReadiness", "AnalystView", "AnalystViewContractViolation",
     "BLOCKED", "CORE_PANELS", "LINE_ROLES", "OPTIONAL_PANELS", "QUESTIONS", "READINESS_STATES",

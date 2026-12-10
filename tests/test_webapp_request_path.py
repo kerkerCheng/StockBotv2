@@ -45,13 +45,10 @@ PKG = ROOT / "webapp"
 
 #: 每一個跨標的 state 路由（path → artifact 的 kind）。下面四種證明都走**這一份**，而且有一條測試守它與路由表相等——
 #: 2026-10-02（Step 5.5）之前這四份清單是各自手寫的，`/structure-readings`（Phase 1 加的）從來沒被四種證明走過（L17）。
+#: 2026-12-10（Phase 9C Step 9C.6）：/structure-table、/graph-walk、/positions、/structure-readings、/candidates 五條拆掉
+#: （畫面不讀；圖頁與成績單由下面兩條接好）——它們的 state kind 照留、照樣由下面的 COMPOSED_ROUTES 走到。
 STATE_ROUTES: dict[str, str] = {
-    "/api/v1/structure-table": "structure_table",
     "/api/v1/beta": "beta",
-    "/api/v1/graph-walk": "graph_walk",
-    "/api/v1/positions": "positions",
-    "/api/v1/structure-readings": "structure_readings",
-    "/api/v1/candidates": "candidates",
     "/api/v1/layer-notes": "layer_notes",
     "/api/v1/daily": "daily",
 }

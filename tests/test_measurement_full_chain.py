@@ -4,8 +4,9 @@
 「產出出現在下游消費者手上」）。每一個被斷言的數字都由夾具手算得出，寫在測試旁邊。
 
 三條鏈：
-1. 追蹤表：`collect()`（夾具 trade_log＋敘事＋主題等權組＋注入價格）→ `build_positions_artifact` → 心跳段 4 的 lane 行 → `/api/v1/positions`。
-2. 圖預測：讀圖紀錄經**真的寫入端**進 ledger → 真的 `materialize_structure_readings` → 心跳段 4 的「圖預測」行 → `/api/v1/structure-readings`。
+1. 追蹤表：`collect()`（夾具 trade_log＋敘事＋主題等權組＋注入價格）→ `build_positions_artifact` → 心跳段 4 的 lane 行 → `/api/v1/report-card`。
+2. 圖預測：讀圖紀錄經**真的寫入端**進 ledger → 真的 `materialize_structure_readings` → 心跳段 4 的「圖預測」行 → state artifact
+   （成績單讀的那一份；獨立的 `/api/v1/structure-readings` 9C.6 拆掉）。
 3. 計分表：真的 `materialize_account_scorecard`（夾具 lead、登記表、名冊、組、注入價格）→ 對組的超額格 → 心跳段 5 那一格 → `/api/v1/account-scorecard`。
 
 既有 `tests/test_full_chain_acceptance.py` 不動。外部世界（Neo4j、yfinance、Sheet、舊店）一律以夾具替換，不打網路。
@@ -73,9 +74,9 @@ def test_lane_numbers_reach_the_positions_artifact_the_heartbeat_and_the_api(tmp
     assert "對主題等權組超額 15.00%（1/2 列）" in text, text
     assert "追蹤表 history 0｜paper 2｜live 3（beta 事件 1 不進 lane）｜主題等權組 1 組（每列只比自己的組）" in text
 
-    # APP：同一個數字照抄（API 不重算）
-    body = TestClient(create_app(tmp_path)).get("/api/v1/positions").json()
-    assert body["lanes"]["paper"]["theme_cohort_excess"]["mean"] == pytest.approx(0.15)
+    # APP：同一個數字照抄（API 不重算）——9C.6 起 `/positions` 拆掉，畫面讀的是成績單那一條
+    body = TestClient(create_app(tmp_path)).get("/api/v1/report-card").json()
+    assert body["positions"]["lanes"]["paper"]["theme_cohort_excess"]["mean"] == pytest.approx(0.15)
 
 
 # ---------------------------------------------------------------------------
@@ -156,7 +157,8 @@ def test_prediction_outcomes_reach_the_artifact_the_heartbeat_and_the_api(tmp_pa
     assert line == ("圖預測：對 1｜錯 2（當時已有 0／之後才出現 1／未定日 1）｜現行 1｜到期未重讀 0｜改寫 0｜非斷言 1"
                     "｜現行最早到期 2026-12-31"), line
 
-    body = TestClient(create_app(tmp_path)).get("/api/v1/structure-readings").json()
+    # 9C.6 起 `/structure-readings` 拆掉：畫面（成績單）讀的是同一份 state artifact
+    body, _freshness = StateArtifactStore(state).read("structure_readings")
     assert body["predictions"]["counts"]["held"] == 1 and body["predictions"]["wrong_total"] == 2
 
 

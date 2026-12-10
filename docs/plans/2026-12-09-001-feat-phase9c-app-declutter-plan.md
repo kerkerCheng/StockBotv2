@@ -116,7 +116,7 @@ derived_from: docs/ROADMAP.md（Phase 9C，A6 修訂）、docs/reports/2026-12-0
 | **9C.3g** | 首頁名單一檔一燈、個股頁只留做完的（修訂 A11）；日期與兩種不可開對使用者併掉 | ✅ 2026-12-09（個股頁 136→6＝做完的 6 檔：1815.TWO、3167.TW、AEHR、AXTI、COHR、POWL，逐檔對；沒做完 130 檔不產頁、舊頁檔刪掉（差三條線卡 124、照新規則重寫 120、短故事 10、敘事 6），讀不到的不刪；名單 171 列＝候選板 171 檔、改前有頁的 136 檔全在名單上；已持有 2／可開 4／缺 X 0／不可開・不要 1／沒做深 164；candidates/11；11 條測試、4 條變異全紅；Edge 390 寬讀首頁、AEHR、1802.TW；頁首日期改成超過兩天沒重算才一個燈） | 互動 session | Z2／R1 | |
 | **9C.4** | 首頁改版：健康度條、（候選一檔一行與書架短標併進修訂 A11 的 9C.3g）「還沒選」 | ✅ 2026-12-09（新 kind `buyer_health`＋旗標＋⑬；健康度條 4 條都有最新一季，只有 NVIDIA 印「約 2026-10-25 還缺 NVDA」——單一公司序列下一季沒報原本看起來跟正常一樣，當下修；「還沒選」判法抽成 `split_open_choice`、心跳與物化共用，真資料 7 檔與心跳逐檔相同；13 條測試、8 條變異全紅；Edge 390 寬自檢三數 0；第 3 點「三格快篩」與真資料核對三格隨修訂 A11 改成名單只印 30 日漲跌，不再適用） | 互動 session | Z2／R1 | |
 | **9C.5** | 每日頁改版：短版 ③ 改寫、碰到哪一層、未開層線索 → **使用者讀②** | ✅ 2026-12-10 使用者讀② 通過（試組 12-11 版式、他回「Ok」；他問「我們繼續phase9? 還是會卡？」→ 寄送時刻的真排程核對移到 9C.7，和隔天真排程秒數同一次核）。2026-12-09 實作完、等使用者讀②（③ 改成檔數＋較昨天變動，昨天的名單存在快照 `open_choice`，比不到就逐檔列並寫原因；12-10 早上那一則會退回逐檔列（12-09 快照還沒存名單），12-11 起才只印變動；L11-6 舊格式 7 檔＝首頁「還沒選」7 檔；每日頁兩塊：碰到層 30 層／45 則（照抄 ⑪b 的對照檔、不重跑 `impact()`），圖上還沒有的層 28 層／40 則（回填讀 81 筆、標 40、沒標 41 各有理由）；`daily/2`；物化 0.6 秒；9 條變異全紅；Edge 390 寬自檢三數 0）。**12-10 使用者讀②（五問）→ 修正已落地、等他讀 12-11 那一則**（「改吧 還是daily也提早一點 這樣我早上才能看到」、選「07:30 前」）：daily 05:10、短版等 drain 收尾才寄、最晚 07:30 照寄（`crons/brief_send.py`＋工作 `StockBotv2-BriefDeadline`）、頂端講今天的 drain；③ 只問做完的（今天 4 檔＋「另有可開但還沒做完 51 檔」）；拆層多一條「不拆」（append-only、新線索點名才重問；`daily/3`）；Drive 先清再傳、留 3 份（今天補傳成功）；雷達排在 triage 批次最前。六條變異全紅；sandbox impact review 見 OPERATIONS 12-10 那一節。**同日午**：拆層加第三種決定「拆」（必指回研究題）、短版 ③ 一行等你說的層（`0e483753`；第 1 堆 17 層登記研究題、第 2、3 堆 12 層不拆）。**使用者讀② 通過**：使用者說「你直接fake一個就好了吧 不然我還要等明天？」，同日用真資料照 12-11 的版式試組一則（不寄、不寫快照；③ 拿 12-10 快照的名單比），他回「Ok」。**寄送時刻的真排程核對（L13，不用使用者）移到 9C.7**：隔天真排程的 `heartbeat/brief_send_<日期>.json`，`by` 是 `drain_end` 或 `deadline`，而且 Discord 那一則頂端寫的是當天那一輪 | 便宜模型＋使用者讀 | Z2／R1＋人讀 | |
-| **9C.6** | 拆舊（兩次都讀過之後）：artifact 的鍵、前端死函式、5 條路由、過期文案；量體積與秒數 | ○ | 便宜模型 | Z2／R1 | |
+| **9C.6** | 拆舊（兩次都讀過之後）：artifact 的鍵、前端死函式、5 條路由、過期文案；量體積與秒數 | ✅ 2026-12-10（個股 artifact 拆 9 鍵、同 6 檔 −14.5%；前端拆 39＋3 函式；5 條路由 404、kind 一個沒動；⑬ 本機 223 秒；`$CCXI` 是成績單抓價、交 9D；逐項讀者表在本 Step 實作紀錄） | 便宜模型 | Z2／R1 | 本列更新的那個 commit |
 | **9C.7** | 結案：全套 pytest、`audit invariants`、retired grep 0／0／0、手機自檢、結案 R2、closeout、ARCHITECTURE／OPERATIONS | ○ | 便宜模型 | **R2** | |
 
 ---
@@ -500,6 +500,37 @@ COHR、SIVE.ST、AEHR、AXTI、POWL、1815.TWO、3167.TW、1802.TW、420770.KQ�
 
 **L11-6 第④問：** 最先壞的是 APP 以外的讀者——心跳與待做清單若有哪一格讀 `analyst_view/*.json` 的某個鍵，刪了之後它會靜默變成 0 或缺席。
 刪之前對 `crons/`、`engine_b/` grep 每一個鍵名；刪之後跑一次心跳（不發送）與前一天逐行比，差異只准是 9C.5 預期的那幾行。
+
+**實作紀錄（2026-12-10；歷史數字、不更新）**
+- **逐項讀者（grep `webapp/`、`crons/`、`engine_b/`、`scripts/`、`skills/`）：**
+
+  | 項 | grep 到的讀者 | 處置 |
+  |---|---|---|
+  | 個股 `price_series`、`price_context`（含 `overview.price_context`、`card.spark`） | 無（頂端價格格讀 `price_top`；首頁改名單後沒有折線） | 刪 |
+  | 個股 `page_fill` | 無（前端、API、心跳都不讀） | 刪；`fill_table` 留在 page_schema（七檔驗收測試讀） |
+  | 個股 `diagrams` | 個股頁無 | 刪；`_diagrams_loaded` 有讀者（層頁）留著 |
+  | 個股 `demand_anchor` | 無（首頁健康度條是自己的 kind `buyer_health`） | 刪；`_anchor_context` 留著（`path_layers` 與健康度條用） |
+  | 個股 `capture`、`revenue_mix`、`bet_share`、`event_reaction` | 無 | 刪（產生端 `_page_*` 一起刪；alpha 那邊的純函式與 provider 沒有 APP 讀者了，交 9D） |
+  | 個股 `path_layers` | **有**（`/api/v1/graph` 的 `_graph_pages`「錢在變多嗎」） | 留 |
+  | `.meta.json` `price_series_note`、`plain_bet_units`／`plain_priced_in`／`plain_wipeout` | 無（讀它們的前端函式已拆） | 刪（`contracts.py` 四個常數一起刪） |
+  | `/api/v1/stocks` 的 `story_shelf` | 無（9C.3g 起書架不畫） | 刪（`_story_shelf`、`SHELF_NOTE`、`NOTHING_SINCE`）；物化端 `webapp/story_shelf.py` 留（名單「有新事」燈讀 `lines`） |
+  | `/api/v1/stocks` 的 `by_layer` | **有**（前端「依層」） | 留 |
+  | `/api/v1/stocks` 的 `stocks`、`groups`、`view_counters` | 前端無；測試守 API 合約（INV-3 讀不到的說法、組的字彙） | 留，交 9D（`stocks` 約 103 KB） |
+  | 前端 39 個函式（`RETIRED_IN_9C6`）＋`wordsBlock`／`jumpToNumbers`／`lampsBlock`／`CANDIDATE_WORDS` | 無（呼叫圖確認） | 刪；`candidateLine`、`whatLine`、`diagramFigure` 拿掉死分支 |
+  | 計畫點名的 `seatsSentence`、`downsideDetail`、`rideReadingLine` | **有**（個股頁還在呼叫） | 留 |
+  | 5 條路由 | 前端無（各頁讀 `/graph`、`/report-card`、`/stocks`）；state kind 有讀者 | 拆路由（404、不設別名），kind 與物化一個都沒動 |
+  | `page_schema` 的 `schema_payload` | **有**（前端 `blockTitle`、`lampNames`） | 留 |
+
+- **過期文案：** NB-1 兩處改了（`alpha/providers/closure.py` 的 `population_detail` 對 mega_anchor 說「只進大買家健康度觀測，不進 Alpha 做深」；
+  `engine_b/todo_ledger.py` 的 `not_multiple` 標籤「非邊緣仍有敘事」→「大買家仍有敘事」）；前端兩句導向說明；ARCHITECTURE 各處「照留到 9C.6」改現值。
+- **量測（與 9C.1 同一個量法）：** `13_materialize` 原命令本機 **223 秒**（9C.1 本機 381 秒是 143 頁；9C.3g 起只產做完的 6 頁）。
+  個股 artifact 6 檔 3,310,346 → 2,829,549 位元組（同一批檔、−14.5%；`view` 1,606,099 占 57%，交 9D）；9C.1 基準 138 檔 39,074,161 位元組。
+  `/api/v1/stocks` 139,741 → 127,187 位元組。頁長（390px，未展開／`&open=1`）：首頁 1,518／9,268px（9C.1 8,882／23,688；名單取代卡片）；
+  COHR 22,758／32,370px（13,867／25,252 字；9C.3f 換版後故事變長，9C.6 沒動畫面）；AXTI 3,558／13,015px；每日頁 7,623px（9C.5 加了碰到哪一層、圖上還沒有的層）；
+  圖頁 14,023px、成績單 3,955px。各頁自檢三數全 0、沒有 undefined／NaN／[object／null、展開後沒有空白塊。
+- **`$CCXI: possibly delisted`（line 234 落點）找到了：** 是 `--positions`（成績單）——單跑 51 秒、連 yfinance 抓追蹤表與主題等權組的價；
+  CCXI 是 `config/themes.txt` 機器人主題的「核心公司」、已下市。這不是 9C 的價格底座（個股頁「價格來源：本機 6／連外 0」），只記、交 9D（成績單的抓價），themes 名冊不在這一步動。
+- `webapp verify` 15/15、`webapp status` 9 種 kind 與 9C.4 之後相同；心跳（不寄）與今早 06:15 那份比，讀不到 1→1、缺席 1→1，差異全來自今早排程 drain 之後的計數與 9C.5 預期的行。全套 6,111 passed、7 skipped。
 
 ### Step 9C.7｜結案
 

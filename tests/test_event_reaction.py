@@ -82,44 +82,6 @@ def test_page_reactions_list_events_even_without_a_cohort_and_name_the_missing_r
     assert empty["absence"]["kind"] == "not_yet_recorded" and empty["events"] == []
 
 
-def test_the_page_contract_counts_only_events_with_a_computed_relative_window() -> None:
-    from briefing.analyst_view import page_schema as ps
-    from webapp.materialize import page_extra_for
-
-    computed = {"events": [{"key": "lead:L1", "reactions": [{"windows": [{"n": 1, "relative": 0.02}, {"n": 5, "pending": "還沒滿"}]}]},
-                           {"key": "watch:ew_2", "reactions": [{"windows": [{"n": 1, "pending": "還沒滿"}]}]}], "absence": None}
-    extra = page_extra_for("X", None, reaction=computed)
-    assert extra["event_reaction"] == ["lead:L1"]                         # 只有「還沒滿」的那件不算有值
-    rows = {r["element"]: r for r in ps.fill_table({}, extra=extra)}
-    assert rows["B5.relative_reaction"]["state"] == "value"
-    waiting = page_extra_for("X", None, reaction={"events": [computed["events"][1]], "absence": None})
-    rows = {r["element"]: r for r in ps.fill_table({}, extra=waiting)}
-    assert rows["B5.relative_reaction"]["absence_kind"] == "not_yet_recorded"
-    unread = page_extra_for("X", None, reaction={"events": [], "absence": {"kind": "upstream_unavailable"}}) or {}
-    rows = {r["element"]: r for r in ps.fill_table({}, extra=unread)}
-    assert rows["B5.relative_reaction"]["absence_kind"] == "upstream_unavailable"     # 讀不到≠沒有
-
-
-def test_the_b5_lines_only_copy_the_materialized_reactions() -> None:
-    import re
-    from pathlib import Path
-
-    app = (Path(__file__).resolve().parents[1] / "webapp" / "static" / "app.js").read_text(encoding="utf-8")
-
-    def body(name: str) -> str:
-        start = app.index(f"function {name}(")
-        nxt = re.search(r"\n(?:async )?function |\nconst [A-Z_]+ =", app[start + 10:])
-        return app[start: start + 10 + (nxt.start() if nxt else len(app))]
-
-    assert "eventReactionLines(payload)" in body("eventBlock")      # 2026-11-28 起只有新版個股頁（舊版 blockVisuals 刪除）
-    lines = body("eventReactionLines")
-    for copied in ("payload.event_reaction", "e.kind_label", "w.relative", "w.pending", "r.absence", "e.reaction_absence",
-                   "counts.estimated_checkpoints", "e.price_before"):
-        assert copied in lines, copied
-    for forbidden in (".sort(", "value / ", "reduce(("):
-        assert forbidden not in lines, forbidden
-
-
 def _brief(brief_id: str) -> SimpleNamespace:
     return SimpleNamespace(brief_id=brief_id, retracted=False, rides=(), disproof=())
 

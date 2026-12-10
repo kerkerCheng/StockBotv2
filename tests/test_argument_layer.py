@@ -146,9 +146,8 @@ def test_argument_paragraphs_live_in_their_blocks_without_arithmetic() -> None:
         part = source.split(f"function {name}(", 1)[1]
         return re.split(r"\n(?:async )?function ", part, maxsplit=1)[0]
 
-    for fn, key in (("chainDetail", "'argument:chain'"), ("downsideDetail", "'argument:risks'"),
-                    ("timelineDetail", "'argument:timeline'")):
-        assert key in body(fn) and "argumentSection(" in body(fn), f"{fn} 沒接到 {key}"
+    # 「這條鏈怎麼走」與「時間表」的展開（`chainDetail`／`timelineDetail`）9C.3 不再畫、9C.6 拆掉；留下風險那一段
+    assert "'argument:risks'" in body("downsideDetail") and "argumentSection(" in body("downsideDetail")
     card = body("argumentSection")
     assert "deps.citations" in card and "引文（圖裡的 claim，照抄）" in card
     for token in ("fair_value /", "/ price", "value - ", "value / ", "Math.pow"):

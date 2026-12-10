@@ -162,10 +162,6 @@ def _candidate_overview(panel: Mapping[str, Any]) -> dict[str, Any]:
             "absence_kind": kind or "upstream_unavailable", "reason": datum.get("reason") or panel.get("reason")}
 
 
-#: 首頁卡片的折線取最近幾個已收盤交易日：31 點＝30 個交易日的漲跌，與三題「相對組 30 個交易日」同一個窗。
-CARD_SPARK_SESSIONS = 31
-
-
 def _card_overview(view: Mapping[str, Any], inputs: Mapping[str, Any] | None) -> dict[str, Any]:
     """首頁卡片（2026-10-28 使用者：「首頁根本不用講這麼多…compact 一點…有 30d 折線圖…10 字左右的介紹」）。**純選取。**
 
@@ -173,9 +169,9 @@ def _card_overview(view: Mapping[str, Any], inputs: Mapping[str, Any] | None) ->
       （`config/node_labels_zh.json`），再沒有就是 None（畫面印「還沒寫介紹」）——來源分開標（L12）。
     - 押的層：敘事宣告的 `rides`（與頁首「做什麼」同一格）；層名先中文、再圖上的英文名。
     - 狀態多久、哪天重看：候選列的 `since`／`stall_days`／`watch`（候選板同一個推導）照抄。
-    - 折線：這檔自己的已收盤收盤價，取最後 `CARD_SPARK_SESSIONS` 點（挑點，不是模型）。
-    - 漲跌：**只抄**三題「已定價③：相對組 30 個交易日」已算好的三個數（本檔、組、差）；沒有主題組的檔就沒有數，只畫線
+    - 漲跌：**只抄**三題「已定價③：相對組 30 個交易日」已算好的三個數（本檔、組、差）；沒有主題組的檔就沒有數
       ——這裡不另算一個報酬（同一個窗兩份數字，L12）。
+    - 折線（`spark`）於 Phase 9C Step 9C.6 拆掉：首頁改成一檔一行一個燈之後沒有讀者。
     """
     extra = inputs or {}
     rec = extra.get("tagline") if isinstance(extra.get("tagline"), Mapping) else None
@@ -196,8 +192,6 @@ def _card_overview(view: Mapping[str, Any], inputs: Mapping[str, Any] | None) ->
         tagline = {"text": rides[0]["label"], "source": "layer", "written_at": None}
     else:
         tagline = {"text": None, "source": None, "written_at": None}
-    series = [r for r in (extra.get("price_series") or ())
-              if isinstance(r.get("close"), (int, float)) and r.get("session_date")]
     move = None
     for line in (view.get("three_questions") or {}).get("lines") or ():
         if str(line.get("key") or "").endswith(":rel_return_30d"):
@@ -221,7 +215,6 @@ def _card_overview(view: Mapping[str, Any], inputs: Mapping[str, Any] | None) ->
         # 為什麼該重寫的幾個字（2026-10-29：卡片只印「敘事該重寫 2」使用者問「為啥」）——分類在 `alpha.candidates.rewrite_words`
         "rewrite_words": list(row.get("rewrite_words") or ()) if row else None,
         # ⚠ 2026-11-03（盲點修法第 18＋16 條）：「只差已定價」那一格隨等回落併回可開退役
-        "spark": [{"session_date": r["session_date"], "close": r["close"]} for r in series[-CARD_SPARK_SESSIONS:]],
         "move": move,
         # 賭注句與對帳日曆（A0，2026-11-22）：候選列那兩格照抄——「依層」頁每檔印那幾句、首頁日曆讀對帳日。日曆只帶欠賭注句
         # 的檔（可開、已持有；`bet_line.owed` 由產生端給）：缺 X 的檔在日曆上是它的重看日（上面的 watch），不要的檔不上日曆。
@@ -233,9 +226,8 @@ def _card_overview(view: Mapping[str, Any], inputs: Mapping[str, Any] | None) ->
     }
 
 
-def build_overview(view: Mapping[str, Any], *, price_context: Mapping[str, Any] | None = None,
-                   card: Mapping[str, Any] | None = None) -> dict[str, Any]:
-    """清單卡片的投影。**純選取**——這裡沒有任何算術。`card`：首頁卡片的頁外輸入（介紹、層中文名、收盤序列）。"""
+def build_overview(view: Mapping[str, Any], *, card: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """清單卡片的投影。**純選取**——這裡沒有任何算術。`card`：首頁卡片的頁外輸入（介紹、層中文名）。"""
     headline = view["headline"]
     lines = _line_map(headline)
     fundamental_lines = _line_map(view.get("fundamental") or {})
@@ -275,7 +267,6 @@ def build_overview(view: Mapping[str, Any], *, price_context: Mapping[str, Any] 
         # 催化劑那一格的形狀（七缺陷之 1）：`ripeness` 在沒有 linked 催化劑時整格無值，
         # 於是四種不同的「沒有」變成同一句話。這一格永遠有值，由 producer 宣告。
         "catalyst_shape": _cell(_line_map(view.get("research") or {}).get("catalyst_shape")),
-        "price_context": dict(price_context) if price_context else None,
         "readiness": {"state": readiness["state"],
                       "blocker_count": len(readiness.get("blockers") or []),
                       "flag_count": len(readiness.get("flags") or []),
@@ -322,8 +313,6 @@ PRICE_TOP_START_SLACK_DAYS = 10
 PRICE_TOP_LOOKBACK_DAYS = 1095 + 30
 #: 連外退回時抓幾個交易日（三年約 756 根）。
 PRICE_TOP_ONLINE_SESSIONS = 760
-#: 舊的 `price_series`（首頁卡片折線、`price_context`）照舊只留最後幾根——口徑與數量不變，只是改讀本機。
-PRICE_SERIES_SESSIONS = 180
 #: 價格來源（封閉字彙）：`_close_series` 每檔記一個，物化結果逐檔計數（INV-3）。
 PRICE_SOURCES: dict[str, str] = {
     "local": "本機日線（Engine C price_history，daily 每天整段重抓）",
@@ -404,30 +393,11 @@ def build_price_top(bundle: Mapping[str, Any] | None) -> dict[str, Any]:
             "day_change": day_change, "absence": None}
 
 
-def _price_context(series: Sequence[Mapping[str, Any]]) -> dict[str, Any] | None:
-    rows = [r for r in series if isinstance(r.get("close"), (int, float)) and r.get("session_date")]
-    if not rows:
-        return None
-    low = min(rows, key=lambda r: r["close"])
-    high = max(rows, key=lambda r: r["close"])
-    return {"sessions": len(rows), "first_date": rows[0]["session_date"], "last_date": rows[-1]["session_date"],
-            "low": low["close"], "low_date": low["session_date"], "high": high["close"], "high_date": high["session_date"],
-            "note": "最近的已收盤交易日區間；脈絡不是訊號——不用它排序、不用它決定買多少"}
-
-
 def materialize_view(analyst_view_dict: Mapping[str, Any], *,
                      generated_at: datetime | None = None,
-                     price_series: Sequence[Mapping[str, Any]] | None = None,
-                     page_extra: Mapping[str, Any] | None = None,
-                     diagrams: Sequence[Mapping[str, Any]] | None = None,
                      node_names: Mapping[str, str] | None = None,
-                     demand_anchor: Mapping[str, Any] | None = None,
-                     capture: Mapping[str, Any] | None = None,
                      what_it_does: Mapping[str, Any] | None = None,
                      path_layers: Mapping[str, Any] | None = None,
-                     revenue_mix: Mapping[str, Any] | None = None,
-                     bet_share: Mapping[str, Any] | None = None,
-                     event_reaction: Mapping[str, Any] | None = None,
                      tagline: Mapping[str, Any] | None = None,
                      labels_zh: Mapping[str, str] | None = None,
                      story_page: Mapping[str, Any] | None = None,
@@ -447,15 +417,13 @@ def materialize_view(analyst_view_dict: Mapping[str, Any], *,
 
     `tagline`／`labels_zh`：首頁卡片的短名與一句做什麼（研究 ledger 現行那一筆）、押的層的中文名——呈現用，不進新鮮度身分。
 
-    `price_series` 是**脈絡不是判讀**：一條這檔自己的已收盤收盤價序列，讓使用者看得懂
-    「現在這個價位在哪」。它不參與任何計算——`freshness_identity` 不含它（價格動了不算認知變了）。
-    `page_extra`：個股頁 schema 填得滿表的頁外輸入（`layer_notes`＝引用這一頁的層說明節點）；沒給＝這一輪沒讀到，
-    那一格印 `upstream_unavailable`（不是「沒有」）。
-    `diagrams`：涵蓋這一頁坐的層的技術示意圖（`webapp.diagrams`；已檢查過、編成 data URI）——呈現用，不進新鮮度身分。
-    `node_names`：坐的層的節點名——同上，呈現用（`content_digest` 照常涵蓋整份 artifact）。
-    """
-    from briefing.analyst_view.page_schema import PAGE_SCHEMA_VERSION, fill_summary, fill_table
+    `node_names`：坐的層的節點名——呈現用（`content_digest` 照常涵蓋整份 artifact）。
+    `path_layers`：路徑上各層——個股頁已不畫，留著是因為圖頁「錢在變多嗎」照抄它（`webapp.api._graph_pages`）。
 
+    ⚠ Phase 9C Step 9C.6（2026-12-10）拆掉九個沒有讀者的鍵：`price_series`、`price_context`（含 `overview.price_context`、
+    `overview.card.spark`）、`page_fill`、`diagrams`、`demand_anchor`、`capture`、`revenue_mix`、`bet_share`、`event_reaction`——
+    個股頁改版後畫它們的前端函式已不被呼叫；價格改由 `price_top`、三條線卡回答。拆之前逐鍵 grep 過讀者（STEP_RESULT）。
+    """
     view = redact_private_paths(dict(analyst_view_dict))
     stamp = (generated_at or datetime.now(timezone.utc)).astimezone(timezone.utc)
     payload: dict[str, Any] = {
@@ -471,44 +439,22 @@ def materialize_view(analyst_view_dict: Mapping[str, Any], *,
         "research_context_digest": view.get("research_context_digest"),
         "readiness": view["readiness"],
         "refresh": view["refresh"],
-        "overview": build_overview(view, price_context=_price_context(price_series or ()),
-                                   card={"tagline": redact_private_paths(dict(tagline)) if tagline else None,
-                                         "labels_zh": dict(labels_zh or {}), "price_series": list(price_series or ())}),
+        "overview": build_overview(view, card={"tagline": redact_private_paths(dict(tagline)) if tagline else None,
+                                               "labels_zh": dict(labels_zh or {})}),
         "view": view,
-        "price_series": [dict(row) for row in (price_series or ())],
-        # 尺的脈絡（2026-09-15）：最近 N 個已收盤交易日的高低點與日期。**脈絡不是訊號**：不排序、不決定尺寸；
-        # 只是讓「現價在哪」有個參照。純選取（min／max 是挑點，不是模型）。
-        "price_context": _price_context(price_series or ()),
         # 頂端價格格（Phase 9C Step 9C.1）：最多三年日收盤（日期、收盤兩條等長陣列）、三個區間的起點與高低、現價（原始收盤）與當日漲跌，
         # 都在這裡算好；前端只切陣列與照印。價格是脈絡：不進新鮮度身分、不參與任何比較。
         "price_top": dict(price_top) if price_top is not None else None,
         # 三條線（Phase 9C Step 9C.2）：卡＝帳上的假設檔＋當天現價現算、拆成四塊（接在故事頁 q6／q7／q8／q12 後面）；快篩＝九格。
         # 帳不存價格與算好的線（9B 的規矩）——這裡是可重建的 projection，刪掉重跑就會回來。
         "three_lines": dict(three_lines) if three_lines is not None else None,
-        # 個股頁 schema 的填得滿表（2026-10-08，個股頁 S2）：每個元素有值或具名缺席，每次 materialize 重算、印在稽核區。
-        # 合約（塊、元素、缺席宣告、證據等級對照）在 `.meta.json` 的 `page_schema`，這裡只放這一檔的逐格結果。
-        "page_fill": _page_fill(view, page_extra, fill_table, fill_summary, PAGE_SCHEMA_VERSION),
-        # 技術示意圖（2026-10-08，個股頁 S5b）：標「示意」、附出處；研究 session 畫，APP 用 <img> 顯示。
-        "diagrams": [dict(d) for d in (diagrams or ())],
-        # 坐的層的節點名（2026-10-08）：「技術鏈」的展開印名字、不印 `tech:…` ID——呈現用，不進新鮮度身分。
+        # 坐的層的節點名（2026-10-08）：呈現用，不進新鮮度身分。
         "node_names": dict(node_names or {}),
-        # 需求錨序列（個股頁 S3a，2026-10-08）：這家公司走到的錨對到的 A2 序列（季值、年增、可知日、缺哪一家），
-        # 或缺席與原因。照抄 `alpha.demand_anchor`；APP 畫 B2「錨的變化」。
-        "demand_anchor": dict(demand_anchor) if demand_anchor is not None else None,
-        # 吃到多少（個股頁 S3b）：公司同一曆季營收（換美元）÷ 錨；照抄 `alpha.capture`（季、匯率、可知日、缺哪個）。
-        "capture": dict(capture) if capture is not None else None,
-        # 頁首「做什麼」（2026-10-08）：押的層或插槽（敘事）或圖上它供貨開發的節點（圖），與在示意圖的哪一格——`what_it_does` 組好照印。
+        # 頁首「做什麼」（2026-10-08）：押的層或插槽（敘事）或圖上它供貨開發的節點（圖）——`what_it_does` 組好照印。
         "what_it_does": dict(what_it_does) if what_it_does is not None else None,
-        # 路徑上各層（個股頁 S3c，2026-10-09）：從需求錨走到它坐的層，每一節一條年增（層＝研究宣告的代表公司、公司節點＝它自己）
-        # 或具名缺席。照抄 `alpha.path_layers`；APP 畫 B2「路徑上各層」。
+        # 路徑上各層（個股頁 S3c，2026-10-09）：從需求錨走到它坐的層，每一節一條年增或具名缺席。個股頁已不畫；
+        # 圖頁「錢在變多嗎」照抄它（`webapp.api._graph_pages`），所以留著。
         "path_layers": dict(path_layers) if path_layers is not None else None,
-        # 營收從哪來（個股頁 S3d，2026-10-14）：Engine C 人工觀測的分部／產品線占比、客戶集中度、backlog——照抄 `alpha.revenue_mix`。
-        "revenue_mix": dict(revenue_mix) if revenue_mix is not None else None,
-        # 押的那一塊（2026-10-14）：敘事押的層 × 層代表公司宣告 × 分部占比——照抄 `alpha.revenue_mix.bet_share`。
-        "bet_share": dict(bet_share) if bet_share is not None else None,
-        # 事件之後跟組比（個股頁 S3e，2026-10-14）：這一檔名下醒過的等待與已過的確定檢核點，每件 1／5／20 日相對主題等權組——
-        # 照抄 `alpha.event_reaction`。
-        "event_reaction": dict(event_reaction) if event_reaction is not None else None,
         # 故事頁（Phase 8 Step 8.2）：研究 session 寫的片段（寫入與物化各檢查一次，前端再照白名單重建）＋版本、對版、等待狀態。
         "story_page": dict(story_page) if story_page is not None else None,
         "materializer": {
@@ -538,18 +484,11 @@ def materialize_view(analyst_view_dict: Mapping[str, Any], *,
     return payload
 
 
-def _page_fill(view: Mapping[str, Any], extra: Mapping[str, Any] | None, fill_table: Any, fill_summary: Any,
-               version: str) -> dict[str, Any]:
-    rows = fill_table(view, extra=extra)
-    return {"schema": version, "rows": rows, "summary": fill_summary(rows)}
-
-
 #: 「做什麼」沒有押的格、改列圖上的節點時最多列幾個（其餘寫「等共 N 個」）。列序是節點 id 的字母序（`seats_from_edges`），不是名次。
 WHAT_IT_DOES_SHOWN = 3
 
 
 def what_it_does(view: Mapping[str, Any], seats: Sequence[str] | None, names: Mapping[str, str],
-                 diagrams: Sequence[Mapping[str, Any]] | None,
                  labels_zh: Mapping[str, str] | None = None) -> dict[str, Any]:
     """頁首「做什麼」（個股頁 B0；2026-10-08 使用者：「這個公司在做甚麼東西是我們關注的…像 COHR 就寫個 CW DFB 雷射，
     一目了然」）。純函式。
@@ -557,7 +496,7 @@ def what_it_does(view: Mapping[str, Any], seats: Sequence[str] | None, names: Ma
     兩個來源分開寫（L12）：敘事宣告的 `rides`（押的層或插槽——研究判斷）優先，寫「押在：…」；沒宣告時才列圖上它供貨或
     開發的節點（`seats_from_edges`——圖的事實），寫「圖上它供貨或開發：…」並說敘事還沒宣告押哪一格；兩個都沒有＝具名缺席。
     `seats` 是 None＝圖這一輪讀不到（不是「圖上沒有」，INV-3）。
-    `where_line`：這幾個節點在示意圖的哪一格（畫圖器的位置表）；沒有一格畫到就不印（技術鏈那一塊照樣有圖與說明）。
+    「在示意圖的哪一格」（`where`／`where_line`）隨個股頁示意圖一起於 Phase 9C Step 9C.6 拆掉（那句話指向的區塊已不在頁上）。
     `labels_zh`：節點的中文名（`alpha.node_labels`）——有就先用（2026-10-29：頁首印英文的層名，使用者看不懂），沒有照圖上的名字。
     只照抄、不排序、不打分。"""
     zh = labels_zh or {}
@@ -566,7 +505,7 @@ def what_it_does(view: Mapping[str, Any], seats: Sequence[str] | None, names: Ma
     rides = [r for r in ((rides_line or {}).get("datum") or {}).get("value") or () if isinstance(r, Mapping)]
     seat_list = [str(n) for n in seats or ()]
     if not rides and seats is None:
-        return {"source": None, "line": None, "focus": [], "where": [], "where_line": None,
+        return {"source": None, "line": None, "focus": [],
                 "absence": {"kind": "upstream_unavailable",
                             "reason": "圖這一輪讀不到，說不出它供貨或開發哪些節點（敘事也還沒宣告押哪一格）"}}
     if rides:
@@ -580,68 +519,10 @@ def what_it_does(view: Mapping[str, Any], seats: Sequence[str] | None, names: Ma
         more = f" 等共 {len(seat_list)} 個" if len(seat_list) > WHAT_IT_DOES_SHOWN else ""
         line = f"圖上它供貨或開發：{shown}{more}（敘事還沒宣告押哪一格）"
     else:
-        return {"source": None, "line": None, "focus": [], "where": [], "where_line": None,
+        return {"source": None, "line": None, "focus": [],
                 "absence": {"kind": "not_yet_recorded",
                             "reason": "敘事還沒宣告押哪一格，圖上也還沒有它供貨或開發的節點"}}
-    want = set(focus)
-    where = []
-    for d in diagrams or ():
-        hit = [str(b.get("title")) for b in d.get("boxes") or () if want & {str(n) for n in b.get("nodes") or ()}]
-        if hit:
-            where.append({"diagram": str(d.get("id")), "title": str(d.get("title") or ""), "boxes": hit})
-    boxes = [title for w in where for title in w["boxes"]]
-    where_line = ("示意圖上在" + "、".join(f"「{t}」" for t in boxes) + "（往下「技術鏈」有圖）") if boxes else None
-    return {"source": source, "line": line, "focus": focus, "where": where, "where_line": where_line, "absence": None}
-
-
-def page_extra_for(ticker: str, layer_notes: Mapping[str, Any] | None,
-                  diagrams: Sequence[Mapping[str, Any]] | None = None,
-                  demand_anchor: Mapping[str, Any] | None = None,
-                  capture: Mapping[str, Any] | None = None,
-                  what: Mapping[str, Any] | None = None,
-                  path_layers: Mapping[str, Any] | None = None,
-                  revenue_mix: Mapping[str, Any] | None = None,
-                  bet: Mapping[str, Any] | None = None,
-                  reaction: Mapping[str, Any] | None = None) -> dict[str, Any] | None:
-    """個股頁填得滿表的頁外輸入：引用這一頁的層說明節點（`layer_notes` state artifact 的 `cited_by.pages`）、
-    涵蓋這一頁坐的層的示意圖 id（`diagrams`；None＝這一輪沒讀到示意圖目錄）、需求錨序列（`demand_anchor`：有值的序列 key；
-    讀不到或回看的那天不推＝不給這個鍵）、「做什麼」講的節點（`what`）。artifact 讀不到 → 那一個鍵不給
-    （那一格印這一輪沒讀到，不是「沒有」）。"""
-    extra: dict[str, Any] = {}
-    if what is not None and ((what.get("absence") or {}).get("kind")) != "upstream_unavailable":
-        extra["what_it_does"] = list(what.get("focus") or ())
-    # 路徑上各層：只算錨以外、有年增的節點——只有錨那一節有值不算（否則這一格會恆亮，L14-4）
-    path_kind = ((path_layers or {}).get("absence") or {}).get("kind")
-    if path_layers is not None and path_kind not in ("upstream_unavailable", "point_in_time_unavailable"):
-        extra["path_layers"] = list(path_layers.get("valued_nodes") or ())
-    # 營收從哪來：有哪幾種觀測（分部／產品線占比、台股年報地區別、客戶集中度）、有沒有 backlog；讀不到 Engine C＝不給鍵（這一輪沒讀到）
-    if revenue_mix is not None and not revenue_mix.get("unread"):
-        extra["revenue_mix"] = [s["field"] for s in revenue_mix.get("shares") or ()] + \
-            ([revenue_mix["regions"]["field"]] if revenue_mix.get("regions") else []) + \
-            (["customer_concentration"] if revenue_mix.get("customers") else [])
-        extra["backlog"] = ["backlog"] if revenue_mix.get("backlog") else []
-    # 押的那一塊：有值的節點（占比或整家公司）；宣告或營收結構這一輪沒讀到＝不給鍵
-    if bet is not None and ((bet.get("absence") or {}).get("kind")) != "upstream_unavailable":
-        extra["bet_share"] = [str(item.get("node")) for item in bet.get("items") or () if item.get("value")]
-    # 事件之後跟組比：至少有一個窗算得出相對報酬的事件（只有「還沒滿」或沒有組的不算有值）；讀不到＝不給鍵
-    if reaction is not None and ((reaction.get("absence") or {}).get("kind")) != "upstream_unavailable":
-        extra["event_reaction"] = [str(e.get("key")) for e in reaction.get("events") or ()
-                                   if any("relative" in w for r in e.get("reactions") or () for w in r.get("windows") or ())]
-    if diagrams is not None:
-        extra["diagrams"] = [str(d.get("id")) for d in diagrams]
-    absence_kind = ((demand_anchor or {}).get("absence") or {}).get("kind")
-    if demand_anchor is not None and absence_kind not in ("upstream_unavailable", "point_in_time_unavailable"):
-        extra["demand_anchor"] = [str(s.get("key")) for s in demand_anchor.get("series") or () if s.get("points")]
-    capture_kind = ((capture or {}).get("absence") or {}).get("kind")
-    if capture is not None and capture_kind not in ("upstream_unavailable", "point_in_time_unavailable"):
-        extra["capture_ratio"] = [str(capture.get("anchor_key"))] if capture.get("points") else []
-    if layer_notes is None:
-        return extra or None
-    want = str(ticker).upper()
-    nodes = [str(row.get("node")) for row in layer_notes.get("rows") or ()
-             if any(str(page.get("ticker") or "").upper() == want
-                    for page in ((row.get("cited_by") or {}).get("pages") or ()))]
-    return {**extra, "layer_notes": nodes}
+    return {"source": source, "line": line, "focus": focus, "absence": None}
 
 
 def _diagrams_loaded() -> dict[str, Any] | None:
@@ -649,14 +530,6 @@ def _diagrams_loaded() -> dict[str, Any] | None:
     try:
         return load_diagrams()
     except Exception:  # noqa: BLE001 — 示意圖是呈現，讀不到不該讓判讀讀不到
-        return None
-
-
-def _layer_notes_state(state_store: Any = None) -> dict[str, Any] | None:
-    try:
-        payload, _fresh = (state_store or StateArtifactStore()).read("layer_notes")
-        return payload
-    except Exception:  # noqa: BLE001 — 讀不到只讓 B4 那一格說沒讀到
         return None
 
 
@@ -764,12 +637,9 @@ def materialize(ticker: str, *, as_of: date | None = None, scenario: str | None 
                 generated_at: datetime | None = None,
                 readings: Mapping[str, Any] | None = None,
                 candidates: Mapping[str, Any] | None = None,
-                layer_notes: Mapping[str, Any] | None = None,
-                diagrams: Mapping[str, Any] | None = None,
                 node_names: Mapping[str, str] | None = None,
                 anchors: Mapping[str, Any] | None = None,
                 paths: Mapping[str, Any] | None = None,
-                layer_reps: Mapping[str, Any] | None = None,
                 events: Mapping[str, Any] | None = None,
                 taglines: Mapping[str, Any] | None = None,
                 labels_zh: Mapping[str, str] | None = None,
@@ -792,8 +662,8 @@ def materialize(ticker: str, *, as_of: date | None = None, scenario: str | None 
     `node_names`：坐的層的節點名（`_seat_node_names`；多檔時載一次）；沒給就只查這一檔坐的那幾個。
     `anchors`：需求錨序列（`_anchor_context`；多檔時載一次）；沒給就為這一檔載一次。
     `paths`：路徑上各層（`_path_context`；多檔時載一次——每一層一輪只算一次）；沒給就為這一檔載一次。
-    `layer_reps`：層代表公司宣告（`_layer_reps_loaded`；多檔時載一次）——押的那一塊用；沒給就為這一檔載一次。
-    `events`：事件之後跟組比的一輪輸入（`_event_context`；多檔時載一次）；沒給就為這一檔載一次。
+    `events`：等待與檢核點的一輪輸入（`_event_context`；多檔時載一次）——故事頁的等待狀態用；沒給就為這一檔載一次。
+    ⚠ 9C.6 拿掉 `layer_notes`、`diagrams`、`layer_reps` 三個輸入：只為已拆的 `page_fill`、`diagrams`、`bet_share` 存在。
     `taglines`／`labels_zh`：首頁卡片的介紹 ledger（`company_id` → 現行那一筆）與層中文名（多檔時載一次）；沒給就載一次。
     `story_pages`：故事頁的帳（`_story_pages_loaded`；多檔時載一次）；沒給就載一次。
     `graph_provider`／`fundamentals_provider`：圖與 Engine C 的 provider（多檔時開一份共用，由 `materialize_many` 負責關）；
@@ -810,27 +680,19 @@ def materialize(ticker: str, *, as_of: date | None = None, scenario: str | None 
     analyst = build_analyst_view(view, readings=readings_input_for(context, view.identity.company_id,
                                                                         str(view.identity.ticker)),
                                  candidate=candidate_input_for(candidate_ctx, view))
-    notes_state = layer_notes if layer_notes is not None else _layer_notes_state()
-    loaded = diagrams if diagrams is not None else _diagrams_loaded()
     seats = ((context or {}).get("seats") or {}).get(view.identity.company_id) or ()
-    page_diagrams = None if loaded is None else diagrams_for_nodes(loaded, seats)
     names = node_names if node_names is not None else _seat_node_names({"seats": {"_": list(seats)}})
     anchor_ctx = anchors if anchors is not None else _anchor_context(as_of)
     shared_conn = engine_c_conn if engine_c_conn is not None else getattr(fundamentals_provider, "conn", None)
-    demand = _page_demand_anchor(anchor_ctx, candidate_ctx, view.identity.company_id)
-    capture = _page_capture(str(view.identity.ticker or ticker), demand, as_of, conn=shared_conn)
     analyst_dict = analyst.to_dict()
     graph_read = isinstance((context or {}).get("seats"), Mapping)        # 讀圖 context 讀不到＝說不出坐哪幾格（不是「沒有」）
     zh = labels_zh if labels_zh is not None else node_labels_zh()
-    what = what_it_does(analyst_dict, seats if graph_read else None, names, page_diagrams, zh)
+    # 示意圖不再進個股頁（9C.6）：「做什麼」那一行不再寫「示意圖上在…（往下技術鏈有圖）」——那一塊已不存在
+    what = what_it_does(analyst_dict, seats if graph_read else None, names, zh)
+    # 路徑上各層：個股頁不畫，圖頁「錢在變多嗎」照抄（`webapp.api._graph_pages`）
     path_ctx = paths if paths is not None else _path_context(as_of, context, anchor_ctx, None)
     path_layers = _page_path_layers(path_ctx, view.identity.company_id, what)
-    mix = _page_revenue_mix(str(view.identity.ticker or ticker), as_of, conn=shared_conn)
-    reps = layer_reps if layer_reps is not None else _layer_reps_loaded(as_of)
-    bet = _page_bet_share(what, reps, view.identity.company_id, mix, names)
-    event_ctx = events if events is not None else _event_context()
-    reaction = _page_event_reaction(str(view.identity.ticker or ticker), view.identity.company_id, analyst_dict,
-                                    event_ctx, as_of)
+    event_ctx = events if events is not None else _event_context()       # 故事頁的等待狀態用
     tags = taglines if taglines is not None else _taglines_loaded()
     story = _page_story(str(view.identity.ticker or ticker), view.identity.company_id,
                         story_pages if story_pages is not None else _story_pages_loaded(), event_ctx, as_of)
@@ -848,15 +710,9 @@ def materialize(ticker: str, *, as_of: date | None = None, scenario: str | None 
         card_states[str(ticker)] = {"status": lines["card"]["status"], "possibly_stale": bool(lines["card"].get("possibly_stale")),
                                     "screen": "absent" if (lines.get("screen") or {}).get("absence") else "ok"}
     payload = materialize_view(analyst_dict, generated_at=generated_at,
-                               price_series=[{"session_date": r["session_date"], "close": r["close"]}
-                                             for r in (prices.get("rows") or ())[-PRICE_SERIES_SESSIONS:]],
                                price_top=build_price_top(prices),
-                               page_extra=page_extra_for(ticker, notes_state, page_diagrams, demand, capture, what,
-                                                         path_layers, mix, bet, reaction),
-                               diagrams=page_diagrams,
                                node_names={str(n): names[str(n)] for n in seats if str(n) in names},
-                               demand_anchor=demand, capture=capture, what_it_does=what, path_layers=path_layers,
-                               revenue_mix=mix, bet_share=bet, event_reaction=reaction,
+                               what_it_does=what, path_layers=path_layers,
                                tagline=tags.get(str(view.identity.company_id)) if view.identity.company_id else None,
                                labels_zh=zh, story_page=story, three_lines=lines)
     target = store or ArtifactStore()
@@ -1025,71 +881,6 @@ def _page_story(ticker: str, company_id: str | None, loaded: Mapping[str, Any],
     }
 
 
-def _page_event_reaction(ticker: str, company_id: str | None, analyst_dict: Mapping[str, Any],
-                         context: Mapping[str, Any] | None, as_of: date | None) -> dict[str, Any]:
-    """一頁的「事件之後跟組比」（`alpha.providers.event_reaction`）；檢核點取頁上 research 面板照抄的那幾個。"""
-    if context is None:
-        return {"events": [], "total": 0, "absence": {"kind": "upstream_unavailable",
-                                                      "reason": "等待 registry 或 leads 這一輪沒讀到"}}
-    try:
-        from alpha.providers.briefs import read_brief_records
-        from alpha.providers.event_reaction import page_event_reaction
-
-        records, _problems = read_brief_records(ticker)
-        checkpoints = ((analyst_dict.get("research") or {}).get("checkpoints")) or ()
-        return page_event_reaction(ticker, company_id, as_of=as_of or date.today(), context=context,
-                                   brief_records=records, checkpoints=checkpoints)
-    except Exception as exc:  # noqa: BLE001 — 事件反應是 B5 的一格，算不出來不擋整份判讀
-        return {"events": [], "total": 0, "absence": {
-            "kind": "upstream_unavailable", "reason": f"事件反應算不出來（{type(exc).__name__}: {str(exc)[:120]}）"}}
-
-
-def _layer_reps_loaded(as_of: date | None) -> dict[str, Any]:
-    """層代表公司宣告：as-of 那天的現行（`select_current`，INV-6）。讀不到 → `{"declarations": None}`（＝這一輪沒讀到）。"""
-    from alpha.providers.layer_reps import current_declarations
-
-    try:
-        declarations, _book = current_declarations(as_of=as_of)
-    except Exception:  # noqa: BLE001 — 宣告讀不到只讓押的那一塊說讀不到
-        return {"declarations": None}
-    return {"declarations": declarations}
-
-
-def _page_bet_share(what: Mapping[str, Any] | None, reps: Mapping[str, Any] | None, company_id: str | None,
-                    mix: Mapping[str, Any] | None, names: Mapping[str, str] | None) -> dict[str, Any]:
-    """一頁的「押的那一塊占營收多少」（`alpha.revenue_mix.bet_share`）：只看敘事押的層（rides）——圖上坐的節點不是押注。"""
-    from alpha.revenue_mix import bet_share
-
-    if (mix or {}).get("unread"):
-        return {"items": [], "absence": {"kind": "upstream_unavailable", "reason": "營收結構這一輪沒讀到"}}
-    rides = list((what or {}).get("focus") or ()) if (what or {}).get("source") == "rides" else []
-    return bet_share(rides, (reps or {}).get("declarations"), str(company_id or ""), (mix or {}).get("shares") or (),
-                     node_names=names, conflicts=(mix or {}).get("conflicts") or ())
-
-
-def _page_revenue_mix(ticker: str, as_of: date | None, *, conn: Any = None) -> dict[str, Any]:
-    """一頁的「營收從哪來」（個股頁 S3d；`alpha.providers.revenue_mix`）。讀不到 Engine C → `unread`（那幾格印這一輪沒讀到，
-    不是「沒有紀錄」）。`conn`：批次物化傳入的共用唯讀連線；未傳時自行開關。"""
-    from alpha.providers.revenue_mix import revenue_mix
-    from engine_c.db import get_conn
-
-    owned = conn is None
-    if owned:
-        try:
-            conn = get_conn()
-        except Exception as exc:  # noqa: BLE001 — 營收結構是 B3 的一格，讀不到不擋整份判讀
-            return {"shares": [], "regions": None, "customers": None, "backlog": None, "conflicts": [], "absences": {},
-                    "unread": {"kind": "upstream_unavailable", "reason": f"Engine C 讀不到（{type(exc).__name__}）"}}
-    try:
-        return revenue_mix(conn, ticker, as_of=as_of)
-    except Exception as exc:  # noqa: BLE001
-        return {"shares": [], "regions": None, "customers": None, "backlog": None, "conflicts": [], "absences": {},
-                "unread": {"kind": "upstream_unavailable", "reason": f"營收結構讀不到（{type(exc).__name__}: {str(exc)[:120]}）"}}
-    finally:
-        if owned and conn is not None:
-            conn.close()
-
-
 def _path_context(as_of: date | None, readings: Mapping[str, Any] | None, anchor_ctx: Mapping[str, Any] | None,
                   state_store: Any = None) -> dict[str, Any]:
     """路徑上各層（個股頁 S3c）的一輪輸入：結構表的鏈（同一輪 `--structure-table` 寫下的 artifact）、層代表公司宣告、名冊、
@@ -1158,46 +949,6 @@ def _anchor_context(as_of: date | None) -> dict[str, Any]:
         return anchor_context(conn, as_of=as_of or date.today())
     finally:
         conn.close()
-
-
-def _page_demand_anchor(anchor_ctx: Mapping[str, Any] | None, candidate_ctx: Mapping[str, Any] | None,
-                        company_id: str | None) -> dict[str, Any]:
-    """一頁的「錨的變化」：這家公司在結構表走到的需求錨（候選輸入 `bets.anchors`，與「是不是新賭注」同一份）→ 對到的序列。
-    結構表的錨讀不到（或回看的那天不推）＝讀不到，不是「走不到錨」（L12）。"""
-    from alpha.demand_anchor import page_anchor
-
-    ctx = candidate_ctx if isinstance(candidate_ctx, Mapping) else {}
-    bets = ctx.get("bets") if isinstance(ctx.get("bets"), Mapping) else None
-    if ctx.get("absence") or bets is None or bets.get("anchors_absence"):
-        source = ctx.get("absence") or (bets or {}).get("anchors_absence") or {}
-        kind = source.get("kind") if source.get("kind") == "point_in_time_unavailable" else "upstream_unavailable"
-        return {"anchors": [], "series": [], "absence": {
-            "kind": kind, "reason": f"結構表的需求錨這一輪讀不到（{source.get('reason') or '候選輸入沒有需求錨'}）"}}
-    return page_anchor(anchor_ctx, (bets.get("anchors") or {}).get(str(company_id)), bets.get("names"))
-
-
-def _page_capture(ticker: str, demand: Mapping[str, Any] | None, as_of: date | None, *,
-                  conn: Any = None) -> dict[str, Any]:
-    """一頁的「吃到多少」（個股頁 S3b；`alpha.providers.capture`）：公司同一曆季的營收（換美元）÷ 錨。
-    讀不到 Engine C → 這一格印這一輪沒讀到（不是「吃到 0」）。`conn`：批次物化共用唯讀連線；未傳時自行開關。"""
-    from alpha.providers.capture import page_capture
-    from engine_c.db import get_conn
-
-    owned = conn is None
-    if owned:
-        try:
-            conn = get_conn()
-        except Exception as exc:  # noqa: BLE001 — 吃到多少是 B2 的一格，讀不到不擋整份判讀
-            return {"points": [], "gaps": [], "absence": {"kind": "upstream_unavailable",
-                                                          "reason": f"Engine C 讀不到（{type(exc).__name__}）"}}
-    try:
-        return page_capture(conn, ticker, demand, as_of=as_of or date.today())
-    except Exception as exc:  # noqa: BLE001
-        return {"points": [], "gaps": [], "absence": {"kind": "upstream_unavailable",
-                                                      "reason": f"吃到多少算不出來（{type(exc).__name__}: {str(exc)[:120]}）"}}
-    finally:
-        if owned and conn is not None:
-            conn.close()
 
 
 def _seat_node_names(context: Mapping[str, Any] | None) -> dict[str, str]:
@@ -1477,18 +1228,15 @@ def materialize_many(tickers: Sequence[str], *, as_of: date | None = None,
         tickers = _only_done(tickers, candidates, target, not_done)
     # 讀圖面板的輸入只載一次（節點數會長，查詢次數不該跟著檔數長）；候選狀態的輸入同理（Sheet、watch、讀圖對圖）。
     readings = readings_context(as_of=as_of) if tickers else None
-    notes_state = _layer_notes_state(state_store) if tickers else None
-    loaded = _diagrams_loaded() if tickers else None
     names = _seat_node_names(readings) if tickers else None
     anchors = _anchor_context(as_of) if tickers else None
     paths = _path_context(as_of, readings, anchors, state_store) if tickers else None
-    reps = _layer_reps_loaded(as_of) if tickers else None
     events = _event_context() if tickers else None
     tags = _taglines_loaded() if tickers else None
     labels = node_labels_zh() if tickers else None
     stories = _story_pages_loaded() if tickers else None
     # 圖與 Engine C 的 provider 也整批共用一份（failure log #108 第 2 次；Phase 9A Step 9A.3）：
-    # 連同單一唯讀 SQLite 連線一起傳進 _page_capture 與 _page_revenue_mix，避免 120+ 檔每檔重開 get_conn()
+    # 連同單一唯讀 SQLite 連線一起傳進日線與三條線（9C.6 前還有吃到多少、營收從哪來兩格），避免 120+ 檔每檔重開 get_conn()
     # 反覆觸發 Windows Get-Acl 子行程（每檔省 ~8 秒）。
     graph_provider, fundamentals_provider = _shared_providers() if tickers else (None, None)
     engine_c_conn = None
@@ -1503,8 +1251,8 @@ def materialize_many(tickers: Sequence[str], *, as_of: date | None = None,
         for ticker in tickers:
             try:
                 path, _ = materialize(ticker, as_of=as_of, store=target, readings=readings, candidates=candidates,
-                                      layer_notes=notes_state, diagrams=loaded, node_names=names, anchors=anchors,
-                                      paths=paths, layer_reps=reps, events=events, taglines=tags, labels_zh=labels,
+                                      node_names=names, anchors=anchors,
+                                      paths=paths, events=events, taglines=tags, labels_zh=labels,
                                       story_pages=stories,
                                       graph_provider=graph_provider, fundamentals_provider=fundamentals_provider,
                                       engine_c_conn=engine_c_conn, price_sources=price_sources, three_lines=lines_ctx,
@@ -3141,8 +2889,8 @@ def write_vocabularies(store: ArtifactStore | None = None, *, no_page: Mapping[s
     from alpha.structure_reading.predictions import OUTCOMES, UNJUDGED_OUTCOMES
     from briefing.analyst_view.contracts import (
         ACCOUNTING_BASIS_DISPLAY, CORE_PANELS, OPTIONAL_PANELS, PLAIN_ABSENCE_SHORT,
-        PLAIN_BET_UNITS, PLAIN_LINE_LABELS, PLAIN_PANEL_TITLES, PLAIN_PRICED_IN, PLAIN_READINESS, PLAIN_WIPEOUT,
-        PRICE_SERIES_NOTE, QUESTIONS,
+        PLAIN_LINE_LABELS, PLAIN_PANEL_TITLES, PLAIN_READINESS,
+        QUESTIONS,
         WEAK_INPUT_RULES,
     )
     from alpha.wipeout import LANE_SHORT_NAMES as WIPEOUT_SHORT_NAMES
@@ -3159,18 +2907,14 @@ def write_vocabularies(store: ArtifactStore | None = None, *, no_page: Mapping[s
         "plain_panel_titles": {k: dict(v) for k, v in PLAIN_PANEL_TITLES.items()},
         "plain_line_labels": dict(PLAIN_LINE_LABELS),
         "plain_absence_short": dict(PLAIN_ABSENCE_SHORT),
-        "plain_bet_units": dict(PLAIN_BET_UNITS),
-        # 「已定價嗎」的白話（Phase 7 Step 7.0c）：首屏三個字底下與稽核區那一題的標題旁各印一次，APP 不留第二份
-        "plain_priced_in": PLAIN_PRICED_IN,
-        # 「會不會死」四盞燈的白話（2026-10-08）：APP 印在四盞燈上面，不留第二份
-        "plain_wipeout": PLAIN_WIPEOUT,
+        # ⚠ 9C.6：`plain_bet_units`／`plain_priced_in`／`plain_wipeout` 拿掉（印它們的名詞解釋、參考尺、四盞燈全句已拆）
         # 頂端那一排的燈名（兩三個字；2026-12-09 讀①：燈只在頂端出現一次）——鍵是 wipeout 面板的 line key
         "wipeout_short_names": {f"wipeout_{lane}": name for lane, name in WIPEOUT_SHORT_NAMES.items()},
         # ⚠ 2026-10-08（個股頁 S5）：首屏五題退役——首屏的段與每塊讀法來源住 `page_schema.first_screen`（下面），只有一份
         "plain_readiness": {k: dict(v) for k, v in PLAIN_READINESS.items()},
         # ⚠ 2026-09-23（Phase 0 Step 0b.1b）：plain_stance／plain_driver_labels／plain_multiple_derivation
         # 三份白話層隨估值鏈退役。
-        "price_series_note": PRICE_SERIES_NOTE,
+        # ⚠ 9C.6：`price_series_note` 拿掉（舊走勢圖 `priceFigure` 已拆；頂端價格格的讀法在 `price_top` 那一份）
         "questions": dict(QUESTIONS),
         "weak_input_rules": dict(WEAK_INPUT_RULES),
         "core_panels": list(CORE_PANELS),

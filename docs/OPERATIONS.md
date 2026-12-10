@@ -182,6 +182,16 @@ schtasks /Query /TN StockBotv2-BriefDeadline /FO LIST /V            # Status=Rea
 改時間：`config/daily_routine.json` 的 `drain.wrap_up_local`／`brief_deadline_local`（收工必須早於照寄）→
 `python scripts\register_drain_task.py`（dry-run）→ `--apply`。回滾：`drain.enabled=false`（⑲ 當場寄，回到 12-10 前）。
 
+#### Sandbox impact review 五步（2026-12-10 午：Phase 9C Step 9C.6 拆舊——個股 artifact 九個鍵、前端死函式、5 條 API 路由）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | **只縮不增**：daily 每一步的 argv 一字沒改（`13_materialize` 的旗標照舊，state kind 一個都沒拆）。⑬ 每一檔少算九個沒讀者的鍵（`price_series`、`price_context`、`page_fill`、`diagrams`、`demand_anchor`、`capture`、`revenue_mix`、`bet_share`、`event_reaction`）與它們一輪載入一次的前置（層說明 state、層代表 ledger）；`.meta.json` 少四段白話與一段讀法。沒有新增讀寫的檔、沒有新增連網主機——9C.1 起價格就讀本機日線（本輪「價格來源：本機 6／連外 0」）。serve 少 5 條唯讀 GET（回 404、不設別名），APP 仍無寫入端點；request path 的四種證明改列現存路由 |
+| **2 skill／prompt／本檔** | 本節；ARCHITECTURE 路由圖、§6.9／§6.12 各處「照留到 9C.6」改現值、S3／S5 段前一行拆除註記；`briefing/analyst_view/page_schema.py` 文件字串（填得滿表只剩測試讀）。排程 prompt、skill 一字沒改——grep `crons/`、`engine_b/`、`scripts/`、`skills/` 沒有任何一處讀拆掉的鍵或路由（命中的只有 `--structure-table` 等物化旗標，kind 照留） |
+| **3 最窄 rule** | 不新增 `.codex/rules`、不改 `.claude/settings*.json`、不加放行 |
+| **4 permission contract test** | `tests/test_webapp_request_path.py`（`STATE_ROUTES`＝beta、layer-notes、daily；`COMPOSED_ROUTES` 照舊）、`tests/test_webapp_static_js.py::test_the_retired_functions_stay_gone`（39 個函式不准定義回來）、`tests/test_webapp_api.py::test_retired_plain_strings_and_number_jumps_stay_gone`、四條舊路由測試改成 404＋直接讀 state store（`test_webapp_candidates`／`graph_walk_watches`／`positions`／`structure_table`）、`test_webapp_story_shelf` 守 API 與前端都不再帶書架。全套 6,111 passed、7 skipped |
+| **5 端到端 smoke** | 2026-12-10 12:39 在真實工作樹用**每日那條命令原字串**跑一次：exit 0、完成 14/14、**223 秒**（9C.1 本機 381 秒是 143 頁；今天 6 頁）。個股 artifact 同樣 6 檔 3,310,346 → 2,829,549 位元組（−14.5%；剩下最大的是 `view` 1.61 MB，交 9D）；`/api/v1/stocks` 139,741 → 127,187 位元組。重啟 8790、health `code.stale=false`；留下的 9 條路由 200、拆掉的 5 條 404；`webapp verify` 15/15；`webapp status` 9 種 kind 一個沒少。無頭 Edge 390px：首頁、COHR、AXTI、1815.TWO、每日、圖、成績單、依層、資產配置全展開沒有 undefined／NaN／[object／null、沒有空白塊，自檢三個數全 0。心跳（不寄、不寫快照）與今早 06:15 那一份逐行比：讀不到 1→1、缺席 1→1，差異全是今早排程 drain 之後的計數、分類上限與 9C.5 預期的幾行，沒有一格因拆鍵變 0 或缺席 |
+
 #### Sandbox impact review 五步（2026-12-10 午：分類每輪上限 90 → 200、daily 保險時限 440 → 480）
 
 | 步 | 結論 |

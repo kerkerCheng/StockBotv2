@@ -310,9 +310,9 @@ def test_plain_labels_are_served_from_the_api_not_a_second_frontend_table(client
     字彙一改它就開始偏離，而且不會有東西報錯。
     """
     vocab = client.get("/api/v1/meta").json()["vocabularies"]
-    for key in ("plain_panel_titles", "plain_line_labels", "plain_absence_short",
-                "plain_readiness", "price_series_note"):
+    for key in ("plain_panel_titles", "plain_line_labels", "plain_absence_short", "plain_readiness"):
         assert key in vocab, key
+    assert "price_series_note" not in vocab          # 9C.6：舊走勢圖（`priceFigure`）拆掉，那句說明沒有讀者了
     assert vocab["plain_absence_short"]["deliberate_abstention"] == "刻意不下判斷"
     assert set(vocab["plain_absence_short"]) == set(vocab["absence_kinds"]), (
         "短標籤與完整說明必須涵蓋同一組字彙——少一個就會有一格顯示裸 key"
@@ -376,16 +376,15 @@ def test_single_stock_page_is_the_header_and_the_story_page_only(client) -> None
 
 
 def test_price_series_is_context_not_a_signal(client) -> None:
-    """單檔頁的走勢圖是脈絡：不得出現任何動能指標或買賣語言。"""
-    from briefing.analyst_view.contracts import PRICE_SERIES_NOTE
-
-    assert "脈絡不是訊號" in PRICE_SERIES_NOTE
-    assert "不用它排序" in PRICE_SERIES_NOTE and "不用它決定買多少" in PRICE_SERIES_NOTE
+    """單檔頁的走勢圖是脈絡：不得出現任何動能指標或買賣語言。9C.3 起一頁只有頂端那一塊（`priceTopBlock`／`priceTopHead`）；
+    舊走勢圖 `priceFigure` 與它那句說明 `PRICE_SERIES_NOTE` 9C.6 拆掉。"""
     source = (ROOT / "webapp" / "static" / "app.js").read_text(encoding="utf-8")
-    block = source.split("function priceFigure", 1)[1]
-    block = re.split(r"\n(?:async )?function ", block, maxsplit=1)[0]
-    for banned in ("sma", "SMA", "rsi", "RSI", "macd", "MACD", "均線", "突破"):
-        assert banned not in block, f"走勢圖不得帶動能指標：{banned}"
+    assert "function priceFigure(" not in source
+    for name in ("priceTopBlock", "priceTopHead"):
+        block = source.split(f"function {name}(", 1)[1]
+        block = re.split(r"\n(?:async )?function ", block, maxsplit=1)[0]
+        for banned in ("sma", "SMA", "rsi", "RSI", "macd", "MACD", "均線", "突破"):
+            assert banned not in block, f"走勢圖不得帶動能指標：{banned}（{name}）"
 
 
 def test_no_row_ever_defers_to_an_expansion_that_does_not_exist() -> None:
@@ -394,36 +393,24 @@ def test_no_row_ever_defers_to_an_expansion_that_does_not_exist() -> None:
     2026-09-08 使用者原話：「感覺很多地方你就只是收乾淨而寫『見展開』」。事發位置是
     `renderRow`——值是結構化物件時它印「見下方展開」，而底下並沒有那個展開。
 
-    ⚠ 2026-10-08：`renderRow`／`structuredText`（完整細節的逐格列）隨那個大展開拿掉；結構化的值現在只出現在三題的
-    「數字與出處」——`tqNumbers` 用 `detailList` 印成人話：認得的鍵給中文名，**認不得的鍵照原名印**（不濾掉，INV-3），
-    巢狀明細印筆數。所以仍然**沒有任何一條路徑會產生「請看別處」**。
+    ⚠ 2026-10-08：`renderRow`／`structuredText`（完整細節的逐格列）隨那個大展開拿掉；2026-12-10（Phase 9C Step 9C.6）
+    三題的「數字與出處」（`tqNumbers`／`detailList`）也拆掉——結構化的值不再上頁。仍然**沒有任何一條路徑會產生「請看別處」**。
 
     ⚠ 禁的是它**當成畫面文字**（單引號字串），不是提到這四個字——註解裡刻意留著
     這段歷史，那正是防止它被寫回來的剎車。
     """
     source = (ROOT / "webapp" / "static" / "app.js").read_text(encoding="utf-8")
     assert "'見下方展開'" not in source, "又出現「見下方展開」——那是把問題推給一個不存在的展開"
-    tq = source.split("function tqNumbers(view, question)", 1)[1]
-    tq = re.split(r"\n(?:async )?function ", tq, maxsplit=1)[0]
-    assert "detailList(d.value)" in tq and "detailList(deps.detail)" in tq, "結構化的值必須被翻成人話"
-    detail = source.split("function detailList(detail)", 1)[1]
-    detail = re.split(r"\n(?:async )?function ", detail, maxsplit=1)[0]
-    assert "TQ_DETAIL_LABELS[key] || key" in detail, "認不得的鍵要照原名印，不能留白或濾掉"
 
 
 def test_market_numbers_on_the_page_are_only_what_the_market_says() -> None:
     """⚠ 2026-09-23（Phase 0 Step 0b.1b，C／H 組）：「我們估／市場共識／我們比市場」四欄表——內部預測與相減隨 FY+1
-    因果橋退役，表跟著退役。⚠ 2026-10-08：「市場預測什麼」卡（`versusMarketCard`）隨稽核區拿掉；人要看的兩個本益比住
-    「怎麼被定價」的數字與出處（`marketMultiples`）——只印市場說了什麼、標明是別人的數字。**不得再長出「我們估」「我們比市場」。**
+    因果橋退役，表跟著退役。⚠ 2026-10-08：「市場預測什麼」卡（`versusMarketCard`）隨稽核區拿掉；2026-12-10（Phase 9C
+    Step 9C.6）兩個本益比那一段（`marketMultiples`）也拆掉（「已定價嗎」改由三條線卡回答）。**不得再長出「我們估」「我們比市場」。**
     """
     source = (ROOT / "webapp" / "static" / "app.js").read_text(encoding="utf-8")
-    block = source.split("function marketMultiples(view)", 1)[1]
-    block = re.split(r"\n(?:async )?function ", block, maxsplit=1)[0]
-    for token in ("trailing_pe", "forward_pe", "別人的"):
-        assert token in block, f"市場的數字少了 {token}"
-    for retired in ("COMPARE_ROWS", "'我們估'", "'我們比市場'", "reverseBridgeBlock", "opinion_stance"):
-        assert retired not in block, f"退役的比較表不得復活：{retired}"
-    assert "const COMPARE_ROWS" not in source and "function reverseBridgeBlock" not in source
+    for retired in ("const COMPARE_ROWS", "'我們估'", "'我們比市場'", "function reverseBridgeBlock", "opinion_stance"):
+        assert retired not in source, f"退役的比較表不得復活：{retired}"
 
 
 def test_each_block_has_at_most_one_expansion_and_none_is_nested() -> None:
@@ -435,10 +422,9 @@ def test_each_block_has_at_most_one_expansion_and_none_is_nested() -> None:
         part = source.split(f"function {name}(", 1)[1]
         return re.split(r"\n(?:async )?function ", part, maxsplit=1)[0]
 
-    for fn in ("chainDetail", "seatsDetail", "questionNumbers", "downsideDetail", "timelineDetail"):
-        assert body(fn).count("drill(") == 1, f"{fn} 只准有一個展開"
-    for helper in ("argumentSection", "tqNumbers", "detailList", "tqPoint", "layerNoteLinks", "marketMultiples"):
-        assert "drill(" not in body(helper), f"{helper} 在展開裡，不得再開展開"
+    # 9C.6 拆掉 chainDetail／seatsDetail／questionNumbers／timelineDetail 與只在它們裡面用的 helper；留下的照守
+    assert body("downsideDetail").count("drill(") == 1, "downsideDetail 只准有一個展開"
+    assert "drill(" not in body("argumentSection"), "argumentSection 在展開裡，不得再開展開"
     assert "drill(" not in body("renderDetail")
 
 
@@ -555,43 +541,21 @@ def test_counters_do_not_invent_a_bet_for_stocks_that_have_none(tmp_path) -> Non
     assert counters["with_view"] <= len(body["stocks"])
 
 
-
-def test_layer_and_socket_are_explained_from_one_vocabulary(client) -> None:
-    """2026-09-30 使用者回饋（「騎是什麼、插槽是什麼」）：白話說明只有一份（contracts → `.meta.json` → API），
-    前端照抄；使用者看得到的字不再寫「騎」（較早的敘事原文照留——ledger 是 append-only）。"""
+def test_retired_plain_strings_and_number_jumps_stay_gone(client) -> None:
+    """Phase 9C Step 9C.6：名詞解釋（層／插槽）、「已定價嗎」與四盞燈的白話、三個字跳到「數字與出處」——印它們的區塊
+    9C.3 起不上頁，連同字串的出貨一起拆。使用者看得到的字照舊不寫「騎」「太貴」；候選板連結照舊不回來。"""
     vocab = client.get("/api/v1/meta").json()["vocabularies"]
-    units = vocab["plain_bet_units"]
-    assert set(units) == {"layer", "socket", "ride"}
-    assert "量的賭注" in units["layer"] and "護城河賭注" in units["socket"] and "騎" in units["ride"]
+    for gone in ("plain_bet_units", "plain_priced_in", "plain_wipeout", "price_series_note"):
+        assert gone not in vocab, gone
     source = (ROOT / "webapp" / "static" / "app.js").read_text(encoding="utf-8")
-    assert "VOCAB.plain_bet_units" in source and "騎" not in source
-
-
-def test_priced_in_is_explained_from_one_string_in_one_place(client) -> None:
-    """Phase 7 Step 7.0c（使用者 2026-10-04：「已定價」讀不懂）：白話只有一份（contracts → `.meta.json` → API），APP 不留
-    第二份字串。2026-10-08（使用者：「非必要的就拿掉」）起首屏只留「已定價嗎 是」那個字，白話放進「怎麼被定價」那一塊的
-    「數字與出處」——印一次，不在首屏每一頁重複一大段；字串裡也不帶內部編號。"""
-    from briefing.analyst_view.contracts import PLAIN_PRICED_IN
-
-    text = client.get("/api/v1/meta").json()["vocabularies"]["plain_priced_in"]
-    assert text == PLAIN_PRICED_IN
-    assert "不是「太貴」" in text and "目標價" in text and "自己過去三年" in text and "EV/S" in text and "P/S" in text
-    assert "Phase" not in text and "R1" not in text and "稽核區" not in text, "給人看的白話不帶內部編號與已拿掉的區塊名"
-    source = (ROOT / "webapp" / "static" / "app.js").read_text(encoding="utf-8")
-    assert "VOCAB.plain_priced_in" in source and "太貴" not in source
-    # 2026-12-09（Phase 9C Step 9C.3）：「已定價嗎」的參考尺與白話不再上個股頁（三條線卡與快篩回答）；
-    # `pricedInPlain` 只剩定義、到 9C.6 連同這一份字串的出貨一起拆（死函式守衛的保留清單）
-    assert source.count("pricedInPlain()") == 1
-    numbers = source.split("function systemPieces", 1)[1].split("\nfunction ", 1)[0]
-    assert numbers.count("pricedInPlain()") == 0
-
-
-def test_stock_page_three_words_jump_to_their_numbers_on_the_same_page() -> None:
-    """2026-09-30 使用者回饋（「這三個字是要我去候選板看詳細嗎？」）：細節在同一頁——三個字可以點；
-    2026-10-08 起每一題的數字住在那一題那一塊的「數字與出處」（錨點 `tq-<題>`），點了打開它。連到候選板的那一句不再暗示細節在那裡。
-    2026-10-28：候選板頁併進首頁，那一句改連首頁（公司）。"""
-    source = (ROOT / "webapp" / "static" / "app.js").read_text(encoding="utf-8")
-    assert "jumpToNumbers(question)" in source and "body.id = 'tq-' + question" in source
-    assert "audit-drill" not in source
-    assert "看候選板 →" not in source and "和其他檔一起看（公司）→" in source and "'#/candidates'" not in source
+    for gone in ("VOCAB.plain_bet_units", "VOCAB.plain_priced_in", "VOCAB.plain_wipeout", "function jumpToNumbers(",
+                 "const CANDIDATE_WORDS", "audit-drill", "看候選板 →", "'#/candidates'", "騎", "太貴"):
+        assert gone not in source, gone
     assert "candidateWatchLine(row.watch)" in source and "'理由：' + row.reason" in source
+
+
+
+
+
+
+

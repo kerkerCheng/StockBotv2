@@ -12,7 +12,6 @@ import pytest
 from alpha.absence import check_absence_kind
 from alpha.path_layers import HOP_ABSENCES, PAGE_ABSENCES, company_paths, fiscal_yoy, layer_yoy, page_path
 from briefing.analyst_view import page_schema as ps
-from webapp.materialize import page_extra_for
 
 ROWS = [
     {"company_id": "co:cohr", "relation": "supplies_to", "chain": ["tech:ai_switch", "tech:cpo"]},
@@ -60,7 +59,7 @@ def test_only_non_anchor_values_count_and_every_absence_code_is_declared() -> No
             "tech:cpo": {"kind": "layer", "latest": None, "absence": {"code": "no_representatives_declared"}},
             "co:nvidia": {"kind": "company", "latest": {"yoy": 1.06}}}
     page = page_path([("tech:ai_switch", "tech:cpo")], {"no_chain": 0, "input_side": 0}, hops, page_company="co:cohr")
-    assert page["valued_nodes"] == [] and page_extra_for("X", None, path_layers=page)["path_layers"] == []
+    assert page["valued_nodes"] == []
     page2 = page_path([("tech:ai_switch", "co:nvidia")], {"no_chain": 0, "input_side": 0}, hops, page_company="co:cohr")
     assert page2["valued_nodes"] == ["co:nvidia"]
     assert page_path([("tech:ai_switch",)], {}, hops, page_company="co:mu")["absence"]["code"] == "sits_on_anchor"
@@ -68,9 +67,6 @@ def test_only_non_anchor_values_count_and_every_absence_code_is_declared() -> No
     for table in (HOP_ABSENCES, PAGE_ABSENCES):
         for kind, _text in table.values():
             check_absence_kind(kind)
-    # 一輪讀不到的整頁缺席不給頁外輸入（填得滿表印「這一輪沒讀到」，不是「沒有」）
-    unread = {"absence": {"kind": "upstream_unavailable"}}
-    assert "path_layers" not in (page_extra_for("X", None, path_layers=unread) or {})
 
 
 def test_the_page_contract_drops_same_layer_peers_and_reads_the_path_input_three_ways() -> None:

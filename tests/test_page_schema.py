@@ -97,17 +97,16 @@ def test_the_capture_cell_reads_the_page_input_three_ways() -> None:
     assert valued["B2.capture_ratio"]["state"] == "value"
 
 
-def test_materialize_writes_the_fill_and_the_meta_carries_the_contract(tmp_path) -> None:
-    from webapp.materialize import page_extra_for, write_vocabularies
+def test_the_meta_carries_the_contract_and_the_artifact_no_longer_carries_a_fill(tmp_path) -> None:
+    """`.meta.json` 的 `page_schema`（前端 `blockTitle` 讀塊名）照留；逐檔的 `page_fill` 9C.6 起不再算（沒有讀者）。"""
+    from webapp.materialize import materialize_view, write_vocabularies
     from webapp.store import ArtifactStore
 
     path = write_vocabularies(ArtifactStore(tmp_path))
     meta = json.loads(path.read_text(encoding="utf-8"))["page_schema"]
     assert meta["version"] == ps.PAGE_SCHEMA_VERSION and len(meta["elements"]) == len(ps.ELEMENTS)
-    notes = {"rows": [{"node": "mat:x", "cited_by": {"pages": [{"ticker": "AXTI"}]}},
-                      {"node": "mat:y", "cited_by": {"pages": [{"ticker": "IQE.L"}]}}]}
-    assert page_extra_for("axti", notes) == {"layer_notes": ["mat:x"]}
-    assert page_extra_for("AXTI", None) is None
+    from test_webapp_materialize import fake_view
+    assert "page_fill" not in materialize_view(fake_view())
 
 
 @pytest.mark.parametrize("ticker", ["3081.TWO", "AXTI", "4979.TWO", "SIVE.ST", "AEHR", "3017.TW", "5802.T"])

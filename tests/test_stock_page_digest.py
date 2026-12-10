@@ -9,7 +9,6 @@ import re
 from pathlib import Path
 
 from engine_b.disproof import confirm_summary
-from test_webapp_static_js import NOT_ON_STOCK_PAGE
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "webapp" / "static" / "app.js").read_text(encoding="utf-8")
@@ -67,19 +66,6 @@ def test_rewrite_reasons_are_words_on_the_card_and_the_page_with_the_sentence_in
     assert _row_lamps({"card": {"rewrite": 2}}, done=False) == []
     line = _body("candidateLine")
     assert "row.rewrite_words" in line and "why.title = (row.rewrite || []).join" in line
-
-
-def test_absence_sentences_stay_off_the_first_screen() -> None:
-    """「營收哪裡來 事件與影響多大…只看到一堆斜體字」：缺席句（`ss-pending`）不上首屏。2026-11-28 舊版個股頁（十三塊）刪除後：
-    事件那一塊只有缺席句時整塊不印（`eventBlock`）；需求錨與「吃到多少」的缺席句只在一個展開裡（`systemPieces` 的 demand
-    交給 `questionNumbers`，它只開一個 `drill`）。"""
-    events = _body("eventBlock")
-    assert "ss-pending" in events and "return null" in events
-    # 2026-12-09（Phase 9C Step 9C.3）：事件與需求錨整塊不再畫（plan 9C.3 第 2 點；函式到 9C.6 才拆）
-    assert {"eventBlock", "anchorFigures", "captureFigure"} <= NOT_ON_STOCK_PAGE
-    assert "drill(title" in _body("questionNumbers")
-    for name in ("stockPage", "placeInStory", "systemPieces", "shortPage"):
-        assert "anchorFigures(" not in _body(name) and "captureFigure(" not in _body(name), name
 
 
 def test_a_not_edge_page_says_no_narrative_is_by_rule_and_names_its_seats() -> None:

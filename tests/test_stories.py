@@ -337,9 +337,7 @@ def test_the_front_end_prints_the_story_first() -> None:
     from pathlib import Path
 
     js = (Path(__file__).resolve().parents[1] / "webapp" / "static" / "app.js").read_text(encoding="utf-8")
-    story = js.split("function shortStory(", 1)[1].split("\n}\n", 1)[0]
-    for token in ("row.key.indexOf('story:') === 0", "told[slot] || row", "Object.keys(told)"):
-        assert token in story, token
+    # 舊的短故事（`shortStory`：每一格先找 `story:<格>`）9C.3 換成短版（`shortPage`）、9C.6 拆掉——那一段守衛跟著拿掉
     for token in ("row.reason_story", "drill('依據'"):
         assert token in js, token
     assert "function basisRow" not in js

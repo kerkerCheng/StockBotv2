@@ -265,7 +265,7 @@ def test_the_system_values_are_spread_into_the_sections_that_talk_about_the_same
     for gone in ("betLines(", "seatsSentence(", "pathSentences(", "priceFigure(", "timelineDetail(", "pageDiagrams(",
                  "anchorFigures(", "revenueBars(", "rulerChart(", "eventBlock(", "candidateLine("):
         assert gone not in pieces, gone
-    assert "'和其他檔一起看（公司）→'" in body("candidateLine")
+    assert "'和其他檔一起看（公司）→'" not in body("candidateLine")    # 9C.6：故事頁裡本來就不印、連同參數一起拆
     # 放的方式：故事頁照節 id、找不到放「回頭看」→ 空位 → 片段最後；表外的項目不丟
     place = body("placeInStory")
     assert "'#sp-' + place[1]" in place and "'#sp-bet-kind'" in place and "liveBox(nodes)" in place

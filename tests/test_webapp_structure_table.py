@@ -316,38 +316,23 @@ def client(tmp_path):
     return TestClient(create_app(tmp_path))
 
 
-def test_structure_table_endpoint_serves_the_artifact_verbatim(client) -> None:
-    body = client.get("/api/v1/structure-table").json()
+def test_the_standalone_route_is_retired_and_the_artifact_stays_verbatim(client, tmp_path) -> None:
+    """2026-12-10（Phase 9C Step 9C.6）：獨立的 `/api/v1/structure-table` 拆掉（圖頁由 `/api/v1/graph` 在請求時讀同一份）；
+    state kind 與物化照留。退役的路由不留別名：不是 503（讀不到），是 404（沒有這條路）。"""
+    assert client.get("/api/v1/structure-table").status_code == 404
+    assert client.get("/api/v1/ranking").status_code == 404
+    body, freshness = StateArtifactStore(tmp_path / "state").read("structure_table")
     payload = fake_table_payload()
     assert body["kind"] == "structure_table"
     assert body["rows"] == payload["rows"]
     assert body["population"] == payload["population"]
     assert body["limitations"] == payload["limitations"]
-    assert body["freshness"]["state"] == "fresh"
-    assert body["correlation_warning"]
-    assert body["analyst_view_tickers"] == ["COHR"]      # 只是列目錄，讓前端知道哪檔可點
-
-
-def test_structure_table_absent_is_503_with_remedy_and_never_rebuilt(tmp_path) -> None:
-    ArtifactStore(tmp_path).write(materialize_view(fake_view("COHR")))
-    client = TestClient(create_app(tmp_path))
-    response = client.get("/api/v1/structure-table")
-    assert response.status_code == 503
-    error = response.json()["error"]
-    assert error["kind"] == "artifact_unavailable" and "materialize --structure-table" in error["remedy"]
-    assert not (tmp_path / "state" / "structure_table.json").exists()
-    # 退役的路由不再存在：不是 503（讀不到），是 404（沒有這條路）
-    assert client.get("/api/v1/ranking").status_code == 404
-
-
-@pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE"])
-def test_structure_table_rejects_mutation_verbs(client, method: str) -> None:
-    assert client.request(method, "/api/v1/structure-table").status_code == 405
+    assert freshness.to_dict()["state"] == "fresh"
 
 
 def test_meta_and_health_declare_the_state_kinds(client) -> None:
     meta = client.get("/api/v1/meta").json()
-    assert "GET /api/v1/structure-table" in meta["endpoints"]
+    assert "GET /api/v1/structure-table" not in meta["endpoints"]
     assert "GET /api/v1/ranking" not in meta["endpoints"]
     assert any("不重算、不排序" in s for s in meta["not_offered"])
     assert client.get("/api/v1/health").json()["state_kinds"] == ["structure_table"]

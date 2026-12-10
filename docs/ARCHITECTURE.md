@@ -517,7 +517,7 @@ Analyst View 的頭條那把尺、q4／q7 兩個問句、`briefing valuation／i
 不得長回估值模型）。三本 ledger（估值假設／horizon／entry 判準）的檔案留在 `library/private/alpha/`（L10），不再消費；
 `CurrentPrice` 搬進 `market` section（現價是 A2 觀測，與估值無關）。**「已定價嗎」由 Phase 3 財務三題回答**，主參照是
 自己的歷史、不設門檻；給人讀的白話只有一份（`briefing/analyst_view/contracts.py::PLAIN_PRICED_IN` → `.meta.json` → 個股頁首屏與稽核區，
-Phase 7 Step 7.0c）。三節原文逐字封存於 [`archive/2026-09-23-phase0-retired-sections.md`](archive/2026-09-23-phase0-retired-sections.md)。
+Phase 7 Step 7.0c；2026-12-10 Phase 9C.6 隨畫面拆掉，「已定價嗎」改由三條線卡②回答）。三節原文逐字封存於 [`archive/2026-09-23-phase0-retired-sections.md`](archive/2026-09-23-phase0-retired-sections.md)。
 
 ### 6.7 Analyst Consumer（`briefing/analyst_view/`，2026-09-07 Phase 2 Step 3.5 v1）
 
@@ -654,7 +654,7 @@ AlphaInvestmentView → AnalystView → MaterializedArtifact（JSON，atomic wri
      │                                library/private/app/analyst_view/<TICKER>.json
      │  python -m webapp serve         ← 純讀：open → json.loads → validate → return
      ▼
-GET /api/v1/{health,meta,stocks,stocks/{ticker},ranking,beta,coverage,watches} ＋ / （responsive Web App）
+GET /api/v1/{health,meta,stocks,stocks/{ticker},beta,layer-notes,daily,graph,report-card} ＋ / （responsive Web App；2026-12-10 Phase 9C.6 現值）
      ▼
 Cloudflare Tunnel（既有那條）→ Cloudflare Access → iPhone Safari／桌機瀏覽器
 ```
@@ -689,7 +689,8 @@ Cloudflare Tunnel（既有那條）→ Cloudflare Access → iPhone Safari／桌
 - **首頁**（`/api/v1/stocks` 多 `list`，`webapp.api._home_list`；前端 `renderList`／`listRow`）：讀候選板，每一檔一行、照燈的組序、
   組內照代號，沒有排序控制；連結只給做完的、而且頁檔在的（做完了而頁不在印「頁還沒產」）；列上只有程式算的字與那一頁卡片的
   30 個交易日漲跌，出事才一個燈（該重寫、有新事）。候選板讀不到就說讀不到，不拿頁目錄冒充名單。依層頁用同一種列（只有做完的頁
-  宣告押哪一層）；對帳日曆只剩做完的頁。舊的 `stocks`／`story_shelf`／`by_layer` 鍵照留（9C.6 才刪），書架與卡片格的畫面拿掉。
+  宣告押哪一層）；對帳日曆只剩做完的頁。書架與卡片格的畫面拿掉；9C.6（2026-12-10）
+  刪了沒有讀者的 `story_shelf` 鍵，`by_layer` 有讀者（依層）照留，`stocks`／`groups`／`view_counters` 首頁不讀、測試守 API 合約，交 9D 決定。
 - **路由**：沒頁的代號，候選板那一列說得出差什麼 → 404 `kind=not_done`＋「這一檔沒做深，名單上只有程式算的數字」；做完了而頁讀不到
   照舊 503（要重跑），不冒充沒做深（L12）。個股頁頁首不再印「寫於／照問題清單／看過股價、看到哪天」，出事才一句。
 - 測試：`tests/test_home_list_a11.py`（做完的判法、燈、只產做完的頁與撤頁、名單一檔不漏、路由、宇宙不縮；四條變異都會紅）。
@@ -775,7 +776,7 @@ cache-miss 自動重建）；④**socket 封殺**（request 期間 `connect`／`
 短名與一句做什麼照抄研究 session 寫的介紹 ledger（`alpha/providers/taglines.py`；`library/private/alpha/taglines.jsonl` 一個檔、只 append、
 整批核對：名冊、≤14 字、禁字表與敘事同一張；寫入只在互動的 `python -m alpha taglines --add`），沒寫就退到押的層的中文名
 （`config/node_labels_zh.json`，呈現用字彙、不進圖），再沒有就是「還沒寫介紹」——三種來源分開標（L12）；押的層照抄敘事 `rides`；
-狀態天數與重看日照抄候選列（畫面上的狀態不是敘事宣告的那個時不印天數：已持有來自 Sheet）；折線是 `price_series` 的最後 31 點（挑點）；
+狀態天數與重看日照抄候選列（畫面上的狀態不是敘事宣告的那個時不印天數：已持有來自 Sheet）；折線（`price_series` 的最後 31 點）於 2026-12-10 Phase 9C.6 隨首頁改名單拆掉；
 漲跌**只抄**三題「已定價③：相對組 30 個交易日」的本檔／組／差，沒有主題組就只有線（不另算一個報酬）。
 `/api/v1/stocks` 多三樣、全由後端排好：`groups[].expanded`（攤開持有／可開／缺 X，`webapp.api.MAIN_GROUPS`；其餘收合照數）、
 `calendar`（重看日落在今天＋14 天以內，照日期——時間序不是名次；過了還在等的標「已過」，INV-2）、`by_layer`（攤開的組照押的層分，
@@ -794,7 +795,8 @@ cache-miss 自動重建）；④**socket 封殺**（request 期間 `connect`／`
 各組檔數 0 也印＋最老滯留（`groups[].count`／`oldest_stall_days`）在首頁最下面一行；持股 Sheet 讀不到時「已持有」那一組帶
 `warning`、檔數印「未驗」（`overview.candidate.sheet_verified` 照抄候選列——0 與沒驗是兩件事，L12）；敘事該重寫的筆數上卡片
 （`card.rewrite`）；停滯與追源需處置搬進心跳 watch 那一行（`engine_b.leads.trace_needs_attention` 是 watches artifact 與心跳共用的判準，
-L16）。兩份 state artifact 與 `/api/v1/candidates`、`/api/v1/watches` 照留——拿掉的是畫面不是資料。
+L16）。兩份 state artifact 照留——拿掉的是畫面不是資料；`/api/v1/watches` 隨 kind 於 9A 退役，`/api/v1/candidates` 於 2026-12-10
+Phase 9C.6 拆路由（kind 與物化照留：首頁名單、`#/stocks` 與心跳讀它）。
 
 **「圖」頁（同一輪第三步：讀圖、走圖、層說明清單、結構表四頁併成 `#/graph`，回答「圖的哪裡有機會」）：** 骨架是層，每份現行讀圖一張卡。
 `GET /api/v1/graph` 在**請求時**接已 materialize 的 `structure_readings`＋`structure_table`＋`layer_notes`＋`graph_walk`＋個股頁
@@ -806,7 +808,8 @@ L16）。兩份 state artifact 與 `/api/v1/candidates`、`/api/v1/watches` 照�
 押在判不出的層上的缺 X 印在那張卡上（缺的多半就是這一份讀圖）。名字照 `config/node_labels_zh.json` → 層說明標題 → 結構表 → 個股頁，
 都沒有就印 id（不猜，INV-1）。研究缺口三型（薄層沒人讀、獨家且自報、供給側未填）逐處印；其餘六型是圖的整理工作，只印件數，
 逐條（含重複節點兩端逐字）看 `python -m query.graph_walk`；圖預測對錯表搬到追蹤表頁；層計數那一行只住心跳段 3（查核用）。
-讀不到 `structure_readings`＝503；其餘三份讀不到各自印缺席（不是 0）。四份 artifact 與舊 `/api/v1/*` 照留；舊連結落到「圖」頁並說一句，
+讀不到 `structure_readings`＝503；其餘三份讀不到各自印缺席（不是 0）。四份 artifact 照留；舊的
+`/api/v1/structure-table`、`/graph-walk`、`/structure-readings` 三條路由於 2026-12-10 Phase 9C.6 拆掉（沒有頁讀，回 404、不設別名）；舊連結落到「圖」頁並說一句，
 `#/graph/<節點>` 打開那一層，`#/layer/<節點>` 單份閱讀頁照舊（返回連到圖上那一層）。
 
 **「成績單」頁（同一輪第四步：追蹤表與帳號計分表併成一頁，路由沿用 `#/positions`；回答「我們說過的話、追過的來源，後來對不對」）：**
@@ -826,7 +829,7 @@ L16）。兩份 state artifact 與 `/api/v1/candidates`、`/api/v1/watches` 照�
 `prediction_outcomes`：順序與不算對錯的那兩種都只有 `alpha.structure_reading.predictions` 一份）——對、錯、現行點開才畫（有錯的預設打開），
 改寫與非斷言只印件數，層名照 `config/node_labels_zh.json`（沒有就印代號）。取價不設上限（2026-10-29 使用者；原本 60 檔照代號截後段、
 美歐掛牌先被截，brainstorm F8）：每一檔都去抓，抓不到序列的檔數與其中被限流幾檔照印（`price_budget.unpriced`／`rate_limited`）。positions 讀不到＝503，另兩份讀不到各自印缺席；
-artifact 與 `/api/v1/positions`、`/api/v1/account-scorecard` 照留。
+artifact 照留；`/api/v1/account-scorecard` 隨 kind 於 9A 退役，`/api/v1/positions` 於 2026-12-10 Phase 9C.6 拆路由（頁讀 `/report-card`）。
 
 **個股頁「問 Claude」（同一輪第五步；定案 8：APP 怎麼協助理解一間公司、跟 agent 對話展開）：** 頁首一顆按鈕把這一頁的現況組成一段提示
 （做什麼、候選狀態、理由、在等什麼——每一個字都是這一頁已經印出來的，`askClaudePrompt` 只讀 payload、不另抓）複製到剪貼簿，
@@ -907,7 +910,8 @@ alpha／beta 界線用 `risk/hard_caps.py` 匯出的 `beta_instrument_for`／`is
 （沿用 `alpha.three_questions.rollup`）、燈的**盞數**（紅／黃／綠／**灰＝沒量到**，灰依 kind 分）與有紅燈的檔、讀不到的檔與理由——
 心跳段 2 與段 4 只讀這一份（⚠ 不取「每檔最差色」：一綠三灰會被算成綠）。沒有敘事、不上板的檔另列 `no_narrative[]`（2026-09-30：原本只有計數；每檔帶三個字，與 `counts.no_narrative` 同一個來源——`derive_row` 回 None 的那幾檔；不是第六組）。**組內按 ticker 字母，不排序、不打分、不給尺寸。**`python -m webapp materialize --structure-table`
 走與 `python -m query.bottleneck` **同一條路**（同一個 driver、`fetch_assertions`、registry），把 `structure_table()` 的逐邊事實
-**照抄**成 artifact——不排序、不加權、不設門檻、不給首選（G1）；每列另帶圖裡節點的 `name`（`bottleneck_name`／`demand_anchor_name`／`chain_names`；同一個 session 查，圖裡沒有名字就是 None、不從 ID 猜）。**需求錨逐列**（2026-10-03 Phase 6 Step 6.7a；之前一律從公司走，同一家公司每列同一個錨）：`structure_table` 先從這一列的瓶頸節點走 `demand_chain`、走不到才退回公司，列上 `anchor_basis` ∈ {row, company}（兩邊都走不到＝null），字彙 `query.bottleneck.ANCHOR_BASIS` 隨 artifact 的 `vocab.anchor_basis`、讀法 `notes.anchor_column`；退回公司的那一格在結構表、心跳「前三錨」那一行（「公司層 N 列」）、alpha provider（`ScarcityInputs.demand_anchor_basis`）與個股頁（「需求錨點／距需求端跳數」旁註、邊表的「（公司層）」）都標出來——個股頁 builder 不得 import `query`，白話對照 `ANCHOR_BASIS_NOTE` 由測試守 key 集合相同。`layers[]` 是畫面「只看某一層」的選項（依名字字母，選單排列不是名次；app.js 不排序）；`GET /api/v1/structure-table` 與單檔同一套紀律：讀不到 503 ＋ remedy。
+**照抄**成 artifact——不排序、不加權、不設門檻、不給首選（G1）；每列另帶圖裡節點的 `name`（`bottleneck_name`／`demand_anchor_name`／`chain_names`；同一個 session 查，圖裡沒有名字就是 None、不從 ID 猜）。**需求錨逐列**（2026-10-03 Phase 6 Step 6.7a；之前一律從公司走，同一家公司每列同一個錨）：`structure_table` 先從這一列的瓶頸節點走 `demand_chain`、走不到才退回公司，列上 `anchor_basis` ∈ {row, company}（兩邊都走不到＝null），字彙 `query.bottleneck.ANCHOR_BASIS` 隨 artifact 的 `vocab.anchor_basis`、讀法 `notes.anchor_column`；退回公司的那一格在結構表、心跳「前三錨」那一行（「公司層 N 列」）、alpha provider（`ScarcityInputs.demand_anchor_basis`）與個股頁（「需求錨點／距需求端跳數」旁註、邊表的「（公司層）」）都標出來——個股頁 builder 不得 import `query`，白話對照 `ANCHOR_BASIS_NOTE` 由測試守 key 集合相同。`layers[]` 是畫面「只看某一層」的選項（依名字字母，選單排列不是名次；app.js 不排序）；讀它的是 `GET /api/v1/graph`（2026-12-10 Phase 9C.6 拆掉獨立的
+`/structure-table` 路由），與單檔同一套紀律：讀不到印缺席＋remedy。
 （2026-09-08 至 09-23 之間這裡是 `ranking` kind：兩份排序＋`top_pick`；隨 G1 退役，見 plan §0.6 #40。）
 
 **分軌與門改名**（2026-12-09 Phase 9C 修訂 A11，使用者「我們要的是A軌跟B軌跟都不是吧」「都ok 做完吧」；決定紀錄 §10.7；candidates/10）：`START_GATE_ITEMS` 第一項從會死嗎換成**分軌**（`track`），四項短標改成分軌／層讀過／反證寫了／已定價寫了；三題稽核區讀不到改落在已定價寫了那一項（fail closed）。分軌的判法只有一個 `alpha.providers.briefs.track_problems`（候選板 `start_gate` 與寫入端 ④d 共用，L16）：不要不帶軌別（算過）；沒分軌→沒過；有卡（`priced_in_line` 多帶 `track`）而卡的軌別不同→沒過（卡的 `pass_wait` 也算不同）；B 軌燈讀不到→fail closed、有紅燈而`track_basis` 沒有 `{card: floor|cash}`→沒過；A 軌與週期時間差紅燈照印、不擋。契約 `CandidateState.track`（`alpha.narrative.contracts.TRACKS`：卡的 `alpha.three_lines.TRACKS` 下注那三種，`tests/test_track_gate_a11.py` 守一致）＋`track_basis`（`PassBasis`，逐字由 `_check_v2_static` 核），沒寫不進 payload。`brief_rule_gaps`（沒有退役記號、可開有分軌）＝「照現行規則寫的嗎」，列帶 `rule_gaps`、`track`／`track_label`／`track_basis`，`counts.rule_current` 常駐；首頁名單的燈與個股頁「做完」讀它。
@@ -971,7 +975,7 @@ APP 部位頁與計分表頁有才印）。在此之前本檔只丟「日期＝�
 **技術棧沿用既有的**：`starlette` ＋ `uvicorn` 當時已隨既有套件間接安裝（2026-09-25 起在 `requirements.txt` 直接宣告），**本次沒有新增任何套件**，
 也沒有前端建置工具鏈。部署重用既有 Cloudflare Tunnel（見 `deploy/cloudflare/README.md`）。
 
-**刻意不做：** runtime chatbot／LLM、broker、買賣、部位尺寸、Portfolio 排序、跨標的排序（2026-09-23 起 `/structure-table` 只照抄 `structure_table()`，不排序）、
+**刻意不做：** runtime chatbot／LLM、broker、買賣、部位尺寸、Portfolio 排序、跨標的排序（2026-09-23 起結構表只照抄 `structure_table()`，不排序；12-10 起經 `/graph` 讀）、
 任何寫入端點、原生 App。
 
 ---
@@ -1069,6 +1073,10 @@ AnalystView.brief（optional）→ APP 首屏 briefCard；六張卡收進「為�
   「這一塊的格」（填得滿表）。這些給查核用的欄位全部還在 artifact 與 `/api/v1/stocks/<T>`——agent 讀 artifact，不靠畫面判斷。
   第三層的格（AGENTS「首屏的單位是句不是格」）現在住各自那一塊的「數字與出處」：值、來源、日期、口徑、規則；算出那一格的輸入
   印成人話（認得的鍵給中文名、認不得的照原名印、巢狀明細只印筆數）。
+- ⚠ **2026-12-10 Phase 9C.6 拆舊**：下面 S3／S5 各段說的畫面在 9C.3 已不畫，9C.6 連物化鍵一起拆——個股 artifact 不再帶
+  `price_series`、`price_context`、`page_fill`、`diagrams`、`demand_anchor`、`capture`、`revenue_mix`、`bet_share`、`event_reaction`，
+  `.meta.json` 不再帶 `price_series_note` 與 `plain_bet_units`／`plain_priced_in`／`plain_wipeout`（`contracts.py` 那四個常數一起刪）；
+  「數字與出處」與 B9 白話段的函式也拆了。產生那些數的 alpha 純函式與 provider 留著（沒有 APP 讀者，交 9D 決定），段落留作歷史。
 - **圖表元件（2026-10-08 個股頁 S5b、S5c）**：塊底下的定量圖只畫系統自己的數字——app.js 照抄同一頁 `three_questions` line 的原值：
   B6 參考尺（**整把在一條對數刻度的線上**：細線是整把尺、粗的一段是自家三年倍數的範圍，兩端與中位各一條刻度線，今天一個點，同組中位
   一個菱形畫在同一條線上——只在同口徑時畫；每個記號旁邊直接寫它是什麼，標籤會撞就換一列；2026-10-08 使用者兩輪回饋：舊版「最高貼在
@@ -1244,7 +1252,8 @@ AGENTS「個股頁每一檔同一個骨架」）——做深與沒做深只差�
   | 三條線賠率卡・財報三陷阱：現金與股權、週期高峰利潤 | 第 12 題（什麼會讓夢醒） |
 
   候選狀態、燈、確認條件與反證只在每一檔共用的頂端與短版，不在故事裡重印（同一件事全頁一次）。
-  **9C.3 起不再畫**（函式與資料留到 9C.6 才拆，名單在 `tests/test_webapp_static_js.py::KEEP_UNTIL_9C6`、個股頁走不到它們由同一檔的走查守）：
+  **9C.3 起不再畫、9C.6（2026-12-10）函式與物化鍵一起拆掉**（名單在 `tests/test_webapp_static_js.py::RETIRED_IN_9C6`，
+  同一檔守它們不再回來；物化端拆的鍵見 `webapp/materialize.py::materialize_view` 的 9C.6 註記）：
   示意圖、錢怎麼走到它、需求錨與吃到多少、出現在數字裡了嗎＋營收從哪來、已定價嗎＋參考尺與倍數、舊的股價圖、事件與影響多大、時間表、
   坐的層的展開與名詞、四盞燈的全句與數字、和系統對不上的、三條線卡一行（`cardHeadLine`，已刪——頂端的三條線一列取代）。
   「已定價嗎」「出現在數字裡了嗎」改由三條線一列與快篩回答；敘事那一格 12-09 實查每一份都還是 9A 退役的自家三年百分位尺，所以不上頂端——
@@ -1277,7 +1286,9 @@ E8 每頁都一樣的話〔單頁：解釋四格是什麼的句子；跨頁：�
 `rides`、`since`…）；沒有故事頁＝`null`。
 
 ⚠ 2026-12-09（Phase 9C 修訂 A11 Step 9C.3g）：**書架的畫面拿掉**、併進首頁名單——「寫於／現行版／寫之後沒有新東西」不再印給人看，
-「寫之後」那幾行只剩名單列上一個「有新事」的燈（§6.9「照顧得來的才上頁」）。物化端與 API 的 `story_shelf` 照留到 9C.6。
+「寫之後」那幾行只剩名單列上一個「有新事」的燈（§6.9「照顧得來的才上頁」）。2026-12-10 Phase 9C.6：API 的 `story_shelf` 鍵、
+`webapp.api._story_shelf` 與前端 `renderStoryShelf` 拆掉；物化端 `webapp/story_shelf.py` 照留（名單的「有新事」燈讀它的 `lines`）。
+下面這段是書架當時的設計，留作歷史。
 
 **故事頁書架**（2026-12-04 使用者「有做深的需要再app上列到前面？ 然後是不是也要標有沒有過時？」→「APP 照做」；物化端 `webapp/story_shelf.py`、
 API 照抄與排序 `webapp.api._story_shelf`、前端 `renderStoryShelf`）：首頁大盤那一行下面一格，只列有故事頁的檔，照寫於、現行版新到舊——
@@ -1322,7 +1333,7 @@ builder._argument_section：只選取既有 Datum（chain／risks／disproofs／
 ArgumentSection（6 個 Datum：value＝段落；dependencies.long_form／citations）→ AnalystView.argument（optional）
         ▼
 APP：沒做深的頁只讀 argument:risks（downsideDetail 在「在等什麼」那一塊；2026-12-09 Phase 9C Step 9C.3 起 chainDetail／timelineDetail
-     不再畫、9C.6 才拆）；有故事頁的不印——故事的節講過，2026-11-28 瘦身
+     不再畫、12-10 9C.6 拆掉）；有故事頁的不印——故事的節講過，2026-11-28 瘦身
 （2026-09-15 的 briefCard → argumentCard → priceCard → drill「稽核」→ drill「完整細節」已於 2026-10-08 拿掉）
 ```
 

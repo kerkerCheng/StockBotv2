@@ -125,19 +125,6 @@ function fmtBig(n, unit) {
   return unit ? `${text} ${unit}` : text;
 }
 
-/* 認不得的形狀：逐格 `鍵：值` 攤出來。醜，但**看得到**——這比一句「見下方展開」誠實。 */
-function keyValueList(obj) {
-  const box = el('div', 'row-reason');
-  box.textContent = Object.keys(obj).map((key) => {
-    const item = obj[key];
-    if (item === null || item === undefined) return `${key}：—`;
-    if (typeof item === 'number') return `${key}：${fmtBig(item)}`;
-    if (typeof item === 'object') return `${key}：${JSON.stringify(item)}`;
-    return `${key}：${item}`;
-  }).join('　');
-  return box;
-}
-
 function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -486,12 +473,6 @@ function drill(title, buildBody) {
 
 /* ⚠ 2026-10-28：kv（標籤＋說明一列）隨結構表頁拿掉——唯一的使用者是那一頁的「這份表的視角」。 */
 
-function listOf(items) {
-  const list = el('ul', 'notes');
-  items.forEach((t) => list.appendChild(el('li', null, t)));
-  return list;
-}
-
 /* ⚠ 2026-10-08：「完整細節」的五個面板（`renderHeadline`／`renderBet`／`renderFundamental`／`renderResearch`／
    `renderReadiness`／`renderFreshness`）隨那個大展開拿掉（使用者：「給機器看的不用顯示出來」）——現價在頁首、賭注是首屏「押什麼」、
    催化劑在「接下來看什麼」；共識原始數字、五軸分數、readiness 判準原文、digest 與新鮮度身分留在 artifact 與 API。 */
@@ -521,188 +502,14 @@ function nodeLabel(node, fallback) {
    四張卡——人讀的部分搬進對應的塊（現價→頁首、這條鏈怎麼走→需求傳導、讀圖→技術鏈、反證與風險→錯了怎麼知道、
    時間表與催化劑→接下來看什麼、三題的數字→各自那一塊的「數字與出處」）。 */
 
-/* 歸零旗標（D2，2026-09-18）：四盞燈只畫顏色與一句話——算出顏色的數字在「會不會死」那一塊的「數字與出處」。
+/* 歸零旗標（D2，2026-09-18）：四盞燈只畫顏色與一句話——算出顏色的數字留在 artifact 與 API（「數字與出處」9C.6 拆掉）。
    ⚠ 顏色**照抄** `alpha.wipeout` 的判定；本畫面不從 inputs 重判一次色，也不把四盞合成一個分數。
    ⚠ 灰燈與綠燈在畫面上必須一眼分得出來：灰＝這一項沒量到，不是「查過都沒事」。 */
 const WIPEOUT_COLOURS = { red: { mark: '🔴', word: '紅' }, amber: { mark: '🟡', word: '黃' },
                           green: { mark: '🟢', word: '綠' } };
 
-/** 股價走勢（脈絡不是訊號——AGENTS「量測、訊號、脈絡三分」；2026-10-08 起放在「怎麼被定價」那一塊、參考尺之後）。 */
-function priceFigure(payload) {
-  const series = payload.price_series || [];
-  const price = (payload.overview && payload.overview.price) || {};
-  const wrap = el('div', 'chart-wrap');
-  wrap.appendChild(lineChart(series, {
-    ariaLabel: `${payload.ticker} 收盤價`,
-    emptyNote: '沒有取到這檔的收盤序列——沒有折線不是價格為 0。',
-  }));
-  const note = (VOCAB && VOCAB.price_series_note) || '';
-  // 2026-10-29（「太多日期很沒必要」）：圖下只寫是什麼與單位；起日、交易日數與字彙那段說明（脈絡不是訊號）放 title。
-  // 字彙裡的 `**…**` 是粗體標記——title 是純文字，拿掉星號
-  const legend = el('div', 'chart-legend', `收盤價${price.quote_unit ? `（${price.quote_unit}）` : ''}`);
-  legend.title = (series.length ? `${series[0].session_date} 起 ${series.length} 個交易日。` : '') + note.replace(/\*\*/g, '');
-  wrap.appendChild(legend);
-  // 2026-10-07：「表格版：每一個交易日的收盤」拿掉（使用者：「不需要給我看的…拿掉」）——十字線 tooltip 讀得到每一天的值。
-  return wrap;
-}
-
-/* 財務三題的數字（Phase 3 Step 3.7）：每一行＝值＋來源＋日期＋口徑＋規則，或缺席分型的中文。
-   **照抄** three_questions 面板（read model 的同一格）；這裡只挑顯示格式（百分位、倍數、百分比、燈色），不算、不比、
-   **沒有門檻**——幾分算已定價由寫敘事的人判斷。 */
-const TQ_VALUE_FORMAT = {
-  own_history_pctile: (v) => `第 ${fmtNumber(v, 1)} 百分位（自己跟自己比）`,
-  cohort_median: (v) => `${fmtNumber(v, 2)} 倍`,
-  rel_return_30d: (v) => fmtPercent(v),
-  rel_return_90d: (v) => fmtPercent(v),
-};
-
-function tqValueText(datum) {
-  const v = datum.value;
-  if (v === null || v === undefined) return null;
-  if (typeof v === 'string' && WIPEOUT_COLOURS[v]) return `${WIPEOUT_COLOURS[v].mark} ${WIPEOUT_COLOURS[v].word}`;
-  const fmt = TQ_VALUE_FORMAT[(datum.dependencies || {}).row_key];
-  if (fmt && typeof v === 'number') return fmt(v);
-  if (typeof v === 'number') return fmtNumber(v, 2);
-  if (Array.isArray(v)) return `${v.length} 期（逐期列在下面）`;
-  if (typeof v === 'object') return '';
-  return String(v);
-}
-
-/* 序列的一點（3.7 R1）：`alpha/three_questions.py` 產三種形狀——EDGAR 季／年
-   `{period_end, value, filed, yoy, derived}`、台股月營收 `{data_month, revenue_twd_thousand, yoy, available_on}`、
-   分部占比 `{as_of, revenue_mix}`。已知的鍵給白話，**認不得的鍵照印**（不得濾掉，INV-3）；`derived`（例：FY−9M 推算）
-   照印出處——推算值與申報值不得同形（L18）。 */
-const TQ_POINT_KEYS = {
-  period_end: (v) => v, data_month: (v) => v, as_of: (v) => v,
-  value: (v) => fmtBig(v), revenue_twd_thousand: (v) => `${fmtBig(v)}（千元）`,
-  yoy: (v) => (typeof v === 'number' ? '年增 ' + fmtPercent(v) : null),
-  filed: (v) => (v ? '申報 ' + v : null), available_on: (v) => (v ? '可用日 ' + v : null),
-  derived: (v) => (v ? '推算：' + v : null),
-  // 占比只對 0–1 的數字 ×100；其餘（例：total_ntd_thousand 金額、fiscal_period 字串、巢狀出處）照原形印（3.7 覆核）。
-  revenue_mix: (v) => (v && typeof v === 'object'
-    ? Object.keys(v).map((k) => {
-      const x = v[k];
-      if (typeof x === 'number') return `${k} ${x >= 0 && x <= 1 ? fmtRatioPct(x, 1) : fmtBig(x)}`;
-      if (x && typeof x === 'object') return `${k} ${JSON.stringify(x)}`;
-      return `${k} ${x}`;
-    }).join('、') : null),
-};
-
-function tqPoint(point) {
-  const li = el('li');
-  if (!point || typeof point !== 'object') {
-    li.textContent = String(point);
-    return li;
-  }
-  const bits = [];
-  Object.keys(TQ_POINT_KEYS).forEach((key) => {
-    if (point[key] === null || point[key] === undefined) return;
-    const text = TQ_POINT_KEYS[key](point[key]);
-    if (text) bits.push(text);
-  });
-  li.appendChild(document.createTextNode(bits.join('｜')));
-  const rest = {};
-  Object.keys(point).forEach((key) => {
-    if (!(key in TQ_POINT_KEYS) && point[key] !== null && point[key] !== undefined) rest[key] = point[key];
-  });
-  if (Object.keys(rest).length) li.appendChild(keyValueList(rest));
-  return li;
-}
-
-/* 算出一格的輸入（`dependencies.detail`）印成人話（2026-10-08 使用者：「給機器看的不用顯示」）：
-   認得的鍵給中文名、數字照格式印；**認不得的鍵照原名印**（不濾掉，INV-3）；巢狀的明細（逐筆申報、募資文件清單）只印筆數——
-   原文在 `/api/v1/stocks/<T>` 與 artifact；已經印在這一行「來源／日期」的鍵（source、as_of、status）不重複印。 */
-const TQ_DETAIL_LABELS = {
-  multiple_today: '今天的倍數', median: '三年中位', min: '三年最低', max: '三年最高', samples: '樣本數',
-  window_start: '起', window_end: '迄', trading_days_in_window: '窗內交易日', coverage: '覆蓋率',
-  theme: '組', n_members: '組內檔數', n_same_basis: '同口徑檔數', currency: '幣別',
-  cash_and_equivalents: '現金', free_cash_flow_ttm: '自由現金流（近四季）', runway_months: '現金撐幾個月',
-  total_debt: '總債', lease_liabilities: '其中租賃負債（另列，不算借款）', borrowings: '借款（負債燈比的是這個）',
-  market_cap_usd: '市值（美元）', base_outstanding: '期初股數', base_date: '期初日',
-  last_outstanding: '最新股數', last_date: '最新日', change: '股數變化', issued_total: '期間發行金額',
-  days_since_last: '距上次發行（天）', offering_summary: '募資文件', context_summary: '其他文件',
-  revenue_basis: '營收口徑', cover_date: '股數封面日', cover_age_days: '封面距今（天）',
-  ordinary_per_listed_unit: '一個掛牌單位＝幾股普通股', listed_unit_source: '比率出處', listed_unit_rejected: '比率沒登記的封面',
-};
-const TQ_DETAIL_PERCENT = { change: true, coverage: true };
-// lease_basis：借款口徑的代碼（分不出租賃時，燈的理由句自己說「總債可能含租約」——代碼不必再印一次）
-const TQ_DETAIL_SKIP = { source: true, as_of: true, status: true, lease_basis: true };
-
-function detailList(detail) {
-  const bits = [];
-  Object.keys(detail).forEach((key) => {
-    const item = detail[key];
-    if (TQ_DETAIL_SKIP[key] || item === null || item === undefined || item === '') return;
-    const label = TQ_DETAIL_LABELS[key] || key;
-    if (typeof item === 'number') bits.push(`${label}：${TQ_DETAIL_PERCENT[key] ? fmtPercent(item) : fmtBig(item)}`);
-    else if (Array.isArray(item)) bits.push(`${label}：${item.length} 筆明細`);
-    else if (typeof item === 'object') bits.push(`${label}：${Object.keys(item).length} 項明細`);
-    else bits.push(`${label}：${item}`);
-  });
-  return bits.length ? el('div', 'row-reason', bits.join('　')) : null;
-}
-
-/** 財務三題某一題的每一行（原稽核區「財務三題的數字」那一題；2026-10-08 起住在那一塊的「數字與出處」裡）：
- *  值＋來源＋日期＋口徑＋規則，或缺席分型的中文。**照抄** three_questions 面板，這裡只挑顯示格式，不算、不比、沒有門檻。
- *  整個面板沒有任何一行＝這次沒有三題的數字（說為什麼，不印成空）。 */
-function tqNumbers(view, question) {
-  const panel = view.three_questions;
-  if (!panel) return null;
-  const all = (panel.lines || []).filter((line) => line.role === 'three_question');
-  if (!all.length) {
-    const box = el('div', 'attention flags');
-    const head = el('div', 'attention-head', '這次沒有三題的數字　');
-    const badge = absenceBadge(panel.absence_kind);
-    if (badge) head.appendChild(badge);
-    box.appendChild(head);
-    if (panel.reason) box.appendChild(el('div', 'attention-body', panel.reason));
-    return box;
-  }
-  const lines = all.filter((line) => (line.datum.dependencies || {}).question === question);
-  if (!lines.length) return null;
-  const box = el('div', 'rows');
-  lines.forEach((line) => {
-    const d = line.datum;
-    const deps = d.dependencies || {};
-    const row = el('div', 'row');
-    row.appendChild(el('div', 'row-label', line.display_label));
-    const text = tqValueText(d);
-    if (text === null) {
-      row.classList.add('row-absent');
-      const cell = el('div', 'row-value');
-      const badge = absenceBadge(d.absence_kind);
-      if (badge) cell.appendChild(badge); else cell.appendChild(document.createTextNode('—'));
-      row.appendChild(cell);
-      row.appendChild(el('div', 'row-reason', absenceLabel(d.absence_kind) || ''));
-      if (d.reason) row.appendChild(el('div', 'row-reason', d.reason));
-    } else {
-      row.appendChild(el('div', 'row-value', text));
-      const where = [deps.source ? '來源 ' + deps.source : null, d.as_of ? String(d.as_of).slice(0, 10) : null,
-        deps.basis ? '口徑 ' + deps.basis : null].filter(Boolean).join('｜');
-      if (where) row.appendChild(el('div', 'row-reason', where));
-      if (Array.isArray(d.value)) {
-        const list = el('ul', 'weak');
-        d.value.forEach((point) => list.appendChild(tqPoint(point)));
-        row.appendChild(list);
-      } else if (typeof d.value === 'object') {
-        const inner = detailList(d.value);
-        if (inner) row.appendChild(inner);
-      }
-    }
-    // 算出這一格的輸入（倍數、中位數、窗、口徑理由）——敘事引用的數字要在這裡核對得到（AGENTS：敘事那一句引用這裡的數字）。
-    if (deps.detail && typeof deps.detail === 'object' && Object.keys(deps.detail).length) {
-      const inner = detailList(deps.detail);
-      if (inner) row.appendChild(inner);
-    }
-    if (d.method) row.appendChild(el('div', 'rule', '規則：' + d.method));
-    box.appendChild(row);
-  });
-  (panel.notes || []).forEach((text) => box.appendChild(el('p', 'note', text)));
-  return box;
-}
-
-/* ⚠ 2026-10-08：「市場預測什麼」卡（`versusMarketCard`：會計年度別共識、賣方目標價的原始數字）隨稽核區拿掉——
-   人要看的兩個本益比住「怎麼被定價」的數字與出處（`marketMultiples`）；共識原始數字留在 artifact 與 API。
+/* ⚠ 2026-10-08：「市場預測什麼」卡（`versusMarketCard`：會計年度別共識、賣方目標價的原始數字）隨稽核區拿掉；
+   兩個本益比那一段（`marketMultiples`）2026-12-10（9C.6）也拆掉——「已定價嗎」由三條線卡回答；共識原始數字留在 artifact 與 API。
    2026-09-23 退役的「我們估／市場共識／我們比市場」四欄表與反推表（COMPARE_ROWS／reverseBridgeBlock）不得復活。 */
 
 /* ⚠ 2026-11-28：舊版個股頁（`briefCard`：頁首＋十三塊，`#/old/<代號>`）使用者「刪」——連同只有它用的十三塊排版
@@ -710,226 +517,6 @@ function tqNumbers(view, question) {
    一起拿掉。個股頁只剩 `stockPage`（故事頁或短故事，系統現值拆進各節）；十三塊的合約（page_schema）照舊——塊名、燈名從那裡讀。
    ⚠ 同日「系統裡的它」那一節（`systemBlock`／`storySystemBlock`／`systemNumbers`）也拿掉：使用者「系統裡的它就是報告內容啊…
    變成一段不知道為什麼突然出現的一坨文字」——拆進各節（`SYSTEM_PLACES`），不得再長回一整塊。 */
-
-/** 短評的一格（標籤＋句子；partial 的理由放 title）。沒做深的檔的短故事（`shortStory`）用。 */
-function storyRow(line) {
-  const row = el('div', 'story-row');
-  row.appendChild(el('div', 'story-label', plainLine(line.key, line.display_label)));
-  const text = el('div', 'story-text', String(line.datum.value || ''));
-  if (line.datum.status === 'partial' && line.datum.reason) text.title = line.datum.reason;
-  row.appendChild(text);
-  return row;
-}
-
-/** 「怎麼被定價」的兩個本益比與分析師家數（schema B6「本益比兩個年度」）：照抄 fundamental 面板的市場觀測，不算。 */
-function marketMultiples(view) {
-  const lines = view.fundamental ? lineMap(view.fundamental) : {};
-  const bits = [];
-  const trailing = lines.trailing_pe && lines.trailing_pe.datum;
-  const forward = lines.forward_pe && lines.forward_pe.datum;
-  const count = lines.analyst_count && lines.analyst_count.datum;
-  if (trailing && typeof trailing.value === 'number') bits.push(`近四季本益比 ${fmtNumber(trailing.value, 1)} 倍`);
-  if (forward && typeof forward.value === 'number') bits.push(`用明年度共識 EPS 算 ${fmtNumber(forward.value, 1)} 倍`);
-  if (count && typeof count.value === 'number') bits.push(`追蹤的分析師 ${count.value} 位`);
-  return bits.length ? el('div', 'row-reason', `市場的數字（別人的，只當脈絡）：${bits.join('｜')}`) : null;
-}
-
-/** 灰燈的規則一句（wipeout 面板給的；灰＝這一項沒量到，不是綠）。 */
-function wipeoutUnlitRule(view) {
-  const rule = view.wipeout && view.wipeout.context && view.wipeout.context.unlit_rule;
-  return rule ? el('div', 'row-reason', rule) : null;
-}
-
-/** 「需求傳導」的展開：這條鏈怎麼走（研究寫的論證＋圖裡 claim 的引文，照抄原論證卡的第一段）。
- *  ⚠ 2026-10-29 使用者（「這三個折疊起來的可不可以消化過再給我」）：錨的可知日、哪幾家由累計差分推算、換匯的季均價、
- *  各層代表公司的宣告理由與重看日——給查核的出處——不再上畫面（APP 是給人看的；它們照舊在 artifact 與 `/api/v1/stocks/<T>`）。
- *  人要的那一半消化成句放在塊裡（`pathSentences`）；這裡只留研究寫的論證。 */
-function chainDetail(payload, view) {
-  const line = view.argument ? lineMap(view.argument)['argument:chain'] : null;
-  const d = (line && line.datum) || {};
-  const deps = d.dependencies || {};
-  const hasText = typeof d.value === 'string' && d.value;
-  if (!line || (!hasText && !(deps.long_form || []).length && !(deps.citations || []).length)) return null;
-  return drill('這條鏈怎麼走（研究寫的論證與引文）', () => {
-    const box = el('div', 'block-detail');
-    box.appendChild(argumentSection(line));
-    return box;
-  });
-}
-
-/** 路徑上各層（B2，個股頁 S3c），消化成句（2026-10-29 使用者：「這三個折疊起來的可不可以消化過再給我」）：
- *  押的格那幾條路每條一句——錢從需求錨往下走到它；有數字的那一節寫年增（層＝研究宣告的代表公司加總、公司＝整家營收），
- *  沒有數字的只寫名字。其餘路徑只寫起點。缺席原因、期別、代表公司家數不上首屏（照舊在 API）。
- *  全部照抄 materialize 的 `path_layers`；順序是索引不是名次，只照抄、不算。 */
-function pathSentences(payload) {
-  const pl = payload.path_layers;
-  if (!pl || pl.absence) return [];
-  const hops = pl.hops || {};
-  const what = payload.what_it_does || {};
-  const focus = new Set(what.focus || []);
-  const hopText = (node) => {
-    const h = hops[node] || {};
-    const name = nodeLabel(node, h.name);
-    if (h.kind !== 'anchor' && h.latest && typeof h.latest.yoy === 'number') {
-      return `${name}（${h.kind === 'company' ? '整家營收' : ''}年增 ${fmtPercent(h.latest.yoy)}）`;
-    }
-    return name + (focus.has(node) ? `（它${what.source === 'rides' ? '押' : ''}在這）` : '');
-  };
-  const paths = pl.paths || [];
-  const shown = paths.filter((p) => p.focus);
-  const head = shown.length ? shown : paths.slice(0, 1);
-  const out = head.map((p) => el('div', 'row-reason path-line', '錢怎麼走到它：' + (p.nodes || []).map(hopText).join(' → ')));
-  const rest = paths.filter((p) => head.indexOf(p) < 0);
-  if (rest.length) {
-    const starts = [];
-    rest.forEach((p) => {
-      const first = (p.nodes || [])[0];
-      const name = first ? nodeLabel(first, (hops[first] || {}).name) : null;
-      if (name && starts.indexOf(name) < 0) starts.push(name);
-    });
-    out.push(el('div', 'row-reason', `另有 ${rest.length} 條路也走到它` + (starts.length ? `（起點：${starts.join('、')}）` : '')));
-  }
-  return out;
-}
-
-/** 營收從哪來（B3，個股頁 S3d）：分部／產品線占比——一塊一列（名字｜長度＝占比的條｜百分比，前一次的占比括號裡），
- *  客戶集中度與 backlog 先印第一句（全文與出處在這一塊的「數字與出處」）。全部照抄 materialize 的 `revenue_mix`：
- *  分部依占比由大到小是 materialize 排好的呈現順序，前端不排、不算（條的長度只是座標換算）。 */
-function mixFigures(payload) {
-  const mix = payload.revenue_mix;
-  if (!mix) return [];
-  if (mix.unread) return [el('div', 'row-reason ss-pending', `營收結構：${mix.unread.reason}`)];
-  const out = [];
-  // 人工記的分部／產品線占比，加上台股年報機械抽的地區別（同一個形狀，各自一塊；note＝年報說依什麼分地區）
-  (mix.shares || []).concat(mix.regions ? [mix.regions] : []).forEach((s) => {
-    const latest = (s.points || [])[(s.points || []).length - 1];
-    if (!latest) return;
-    const box = el('div', 'mix-box');
-    const prev = (s.points || []).length > 1 ? s.points[s.points.length - 2] : null;
-    const title = el('div', 'chart-axis-title',
-      `${s.label}營收占比（${latest.period || latest.as_of}${prev ? '；括號是前一次' : ''}）`);
-    if (prev) title.title = `前一次是 ${prev.period || prev.as_of}`;
-    box.appendChild(title);
-    if (s.note) box.appendChild(el('div', 'row-reason', s.note));
-    (latest.parts || []).forEach((p) => {
-      const row = el('div', 'mix-row');
-      row.appendChild(el('span', 'mix-name', p.name));
-      const track = el('span', 'mix-track');
-      const bar = el('span', 'mix-bar');
-      bar.style.width = `${Math.max(0, Math.min(100, p.share * 100))}%`;
-      track.appendChild(bar);
-      row.appendChild(track);
-      row.appendChild(el('span', 'mix-pct', fmtRatioPct(p.share, 1)
-        + (typeof p.prev_share === 'number' ? `（${fmtRatioPct(p.prev_share, 1)}）` : '')));
-      box.appendChild(row);
-    });
-    out.push(box);
-  });
-  if (mix.absences && mix.absences.shares) out.push(el('div', 'row-reason ss-pending', `營收占比：${mix.absences.shares.reason}`));
-  if (mix.absences && mix.absences.regions) out.push(el('div', 'row-reason ss-pending', `地區營收：${mix.absences.regions.reason}`));
-  [['customers', '客戶集中度'], ['backlog', 'backlog 與長約']].forEach(([key, label]) => {
-    const item = mix[key];
-    if (item) {
-      const line = el('div', 'row-reason', `${label}：${item.headline}`);
-      line.title = `記於 ${item.as_of}；全文與出處在「數字與出處」`;
-      out.push(line);
-    } else if (mix.absences && mix.absences[key]) {
-      out.push(el('div', 'row-reason ss-pending', `${label}：${mix.absences[key].reason}`));
-    }
-  });
-  (mix.conflicts || []).forEach((c) => out.push(el('div', 'row-reason',
-    `${c.label || c.field}（${c.as_of}）有 ${(c.ids || []).length} 筆同時生效的紀錄`
-    + (c.declared_parallel ? '（登記過的刻意並存）' : '') + '——不挑一個，這一筆不印')));
-  return out;
-}
-
-/** 押的那一塊占營收多少（B3，2026-10-14）：敘事押的層 × 層代表公司宣告 × 分部占比——一層一句；對不上照印哪一段沒有。
- *  全部照抄 materialize 的 `bet_share`（占比是 Engine C 觀測、不是這裡算的）。 */
-function betShareLines(payload) {
-  const bet = payload.bet_share;
-  if (!bet) return [];
-  if (bet.absence) return [el('div', 'row-reason ss-pending', `押的那一塊：${bet.absence.reason}`)];
-  return (bet.items || []).map((item) => {
-    const name = nodeLabel(item.node, item.node_name);
-    if (item.value === 'share') {
-      const prev = typeof item.prev_share === 'number' ? `，前一次 ${fmtRatioPct(item.prev_share, 1)}` : '';
-      const newer = item.newer_conflict ? `——較新的 ${item.newer_conflict} 那一次有多筆同時生效的紀錄、不挑一個，這裡是前一次` : '';
-      const line = el('div', 'row-reason', `押的「${name}」占營收 ${fmtRatioPct(item.share, 1)}（用「${item.segment}」分部${prev}）${newer}`);
-      line.title = `${item.period}；哪一個分部代表押的那一塊是研究宣告的（理由在「數字與出處」）`;
-      return line;
-    }
-    if (item.value === 'whole_company') {
-      return el('div', 'row-reason', `押的「${name}」就是整家公司（研究宣告用全公司營收代表）`);
-    }
-    return el('div', 'row-reason ss-pending', `押的那一塊：${item.reason}`);
-  });
-}
-
-/** 事件之後跟組比（B5，個股頁 S3e）：研究說過會改變信心的事（這一檔名下醒過的等待、已過的確定檢核點），每件一列——日期、
- *  哪一種、說什麼、事件前最後一個收盤，與每一組 1／5／20 個交易日的相對漲跌（本檔 − 組員平均）；還沒滿 n 日寫「還沒滿」。
- *  全部照抄 materialize 的 `event_reaction`（報酬是那邊算好的，這裡只換成百分比字樣；不排序、不上色）。 */
-function eventReactionLines(payload) {
-  const er = payload.event_reaction;
-  if (!er) return [];
-  const out = [];
-  const counts = er.counts || {};
-  // 不算的那幾種照數寫（判定之前 AI 標旗不算事件；估計日期的檢核點差一兩天就會算到別的事上）
-  const skipped = [
-    counts.flagged_unjudged ? `${counts.flagged_unjudged} 件 AI 標旗、還沒判定是否觸及` : null,
-    counts.judged_not_touched ? `${counts.judged_not_touched} 件判定沒觸及` : null,
-    counts.other_wakes ? `${counts.other_wakes} 件其他醒法` : null,
-    counts.estimated_checkpoints ? `${counts.estimated_checkpoints} 個已過的檢核點只有估計日期` : null,
-  ].filter(Boolean);
-  const estimated = skipped.length
-    ? el('div', 'row-reason ss-pending', `不算事件的：${skipped.join('、')}（判定觸及、日期確定才算）`)
-    : null;
-  if (er.absence) {
-    out.push(el('div', 'row-reason ss-pending', `事件之後跟組比：${er.absence.reason}`));
-    if (estimated) out.push(estimated);
-    return out;
-  }
-  (er.events || []).forEach((e) => {
-    const price = e.price_before
-      ? `事件前收盤 ${fmtNumber(e.price_before.close, 2)}${e.price_before.unit ? ' ' + e.price_before.unit : ''}（${e.price_before.date}）`
-      : '';
-    const late = e.date_basis === 'woken_at' ? '這是系統發現它醒的日子，事件可能更早'
-      : (e.date_basis === 'watch_date' ? '研究定的日子，事件本身可能早幾天' : '');
-    const parts = (e.reactions || []).map((r) => {
-      if (r.absence) return `比「${r.theme}」組：${r.absence}`;
-      const windows = (r.windows || []).map((w) => (w.pending ? `${w.n} 日還沒滿`
-        : (w.absence ? `${w.n} 日 ${w.absence}` : `${w.n} 日 ${signedPct(w.relative)}`)));
-      return `比「${r.theme}」組 ${windows.join('、')}`;
-    });
-    if (e.reaction_absence) parts.push(`比同組：${e.reaction_absence.reason}`);
-    // 2026-10-29（「事件與影響多大 我想知道」「太多日期很沒必要」）：一件一句——哪天、什麼事、之後比同組多漲或少漲多少；
-    // 事件種類、日期的由來與事件前收盤放 title
-    const line = el('div', 'row-reason', `${dayLabel(e.date)} ${e.label || e.kind_label || '—'}`
-      + (parts.length ? `：${parts.join('；')}` : ''));
-    line.title = [e.kind_label, late, price].filter(Boolean).join('｜');
-    out.push(line);
-  });
-  if ((er.total || 0) > (er.events || []).length) {
-    out.push(el('div', 'row-reason', `（另有 ${er.total - er.events.length} 件較早的事，沒列）`));
-  }
-  if (estimated) out.push(estimated);
-  return out;
-}
-
-/** B3「數字與出處」裡的營收結構細節：客戶集中度與 backlog 的全文、每一次占比觀測的出處與沒畫的欄位、押的那一塊的宣告理由（照抄）。 */
-function mixDetail(payload) {
-  const mix = payload.revenue_mix || {};
-  const out = [];
-  ((payload.bet_share || {}).items || []).filter((item) => item.value).forEach((item) => out.push(el('div', 'row-reason',
-    `押的那一塊「${item.node_name}」的代表公司宣告：${item.why}${item.source_ref ? `｜占比出處：${item.source_ref}` : ''}`)));
-  [['customers', '客戶集中度'], ['backlog', 'backlog 與長約']].forEach(([key, label]) => {
-    const item = mix[key];
-    if (item) out.push(el('div', 'row-reason', `${label}（${item.as_of}）全文：${item.text}｜出處：${item.source_ref || '—'}`));
-  });
-  (mix.shares || []).concat(mix.regions ? [mix.regions] : []).forEach((s) => (s.points || []).forEach((p) => out.push(el('div', 'row-reason',
-    `${s.label}占比 ${p.period || p.as_of}：出處 ${p.source_ref || '—'}`
-    + ((p.ignored || []).length ? `｜不是占比、沒畫的欄位：${p.ignored.join('、')}` : '')))));
-  return out;
-}
 
 /** 非邊緣頁（規定不寫敘事）只留的那一句：它坐在圖上哪幾層、每層現在讀成什麼——讀圖那一格的讀法（「｜」前那一半；
  *  「與圖一致、未到期」這類狀態字不上畫面）。層名可點，連到圖頁那一層；沒讀過的層只寫名字。最多列 6 個，其餘只數。 */
@@ -962,46 +549,6 @@ function seatsSentence(payload, view) {
   });
   if (seats.length > SEATS_SHOWN) box.appendChild(document.createTextNode(` 等共 ${seats.length} 層`));
   return box;
-}
-
-/** 「技術鏈」的展開：它坐的每一層現在讀成什麼（讀圖面板照抄）。節點印名字——層說明的標題、圖上的名字，都沒有才印 ID
- *  （ID 放 title）；哪幾層有層說明連到閱讀頁。完整引文與反證在圖頁那一層（點層名）。 */
-function seatsDetail(payload, view) {
-  const panel = view.readings;
-  if (!panel) return null;
-  const ctx = panel.context || {};
-  const titles = {};
-  (ctx.layer_notes || []).forEach((n) => { titles[n.node] = n.title; });
-  const names = payload.node_names || {};
-  const rows = (panel.lines || []).filter((line) => line.role === 'reading');
-  const links = layerNoteLinks(ctx);
-  if (!rows.length && !links) return null;
-  return drill(`它坐的層：現在讀成什麼（${rows.length} 層有讀圖）`, () => {
-    const box = el('div', 'block-detail');
-    if (!rows.length) box.appendChild(el('p', 'note', panel.reason || '還沒有讀圖'));
-    const list = el('ul', 'weak');
-    rows.forEach((line) => {
-      const m = /^reading:(.+):(layer|socket)$/.exec(line.key) || [];
-      const node = m[1] || line.key;
-      const li = el('li');
-      const link = el('a', null, `${titles[node] || nodeLabel(node, names[node])}（${m[2] === 'socket' ? '插槽' : '層'}）`);
-      link.href = '#/graph/' + encodeURIComponent(node);       // 2026-10-28：讀圖頁併進圖頁，連到那一層
-      link.title = node;
-      li.appendChild(link);
-      const d = line.datum || {};
-      li.appendChild(el('span', 'rule', typeof d.value === 'string' && d.value ? d.value
-        : (absenceLabel(d.absence_kind) || d.reason || '—')));
-      list.appendChild(li);
-    });
-    if (rows.length) box.appendChild(list);
-    const unread = (ctx.seats || []).length - rows.length;
-    if (unread > 0) box.appendChild(el('p', 'note', `它坐的另外 ${unread} 個節點還沒有讀圖。`));
-    if (links) box.appendChild(links);
-    const more = el('a', null, '每一層的引文與反證在「圖」頁 →');
-    more.href = '#/graph';
-    box.appendChild(more);
-    return box;
-  });
 }
 
 /** 「錯了怎麼知道」的展開：每條反證——誰在盯、多久看一次、觸發後 48 小時做什麼（照抄 downside 面板，與心跳段 2 同一套；
@@ -1046,41 +593,9 @@ function downsideDetail(view) {
   });
 }
 
-/** 「接下來看什麼」的展開：研究時寫的時間表（原論證卡第三段）＋催化劑的日期（description／expected_at——3.7 覆核：
- *  原本照抄 label／due，畫面只剩內部狀態字 unlinked）。 */
-function timelineDetail(view) {
-  const line = view.argument ? lineMap(view.argument)['argument:timeline'] : null;
-  const hasText = Boolean(line && line.datum && typeof line.datum.value === 'string' && line.datum.value);
-  const catalysts = (view.research && view.research.catalysts) || [];
-  if (!hasText && !catalysts.length) return null;
-  return drill('時間表', () => {
-    const box = el('div', 'block-detail');
-    if (hasText) box.appendChild(argumentSection(line));
-    if (catalysts.length) {
-      box.appendChild(el('div', 'group-title', '什麼時候會知道'));
-      box.appendChild(listOf(catalysts.map((c) => [c.expected_at || '日期未定', c.description || c.label,
-        c.date_confidence].filter(Boolean).join('｜'))));
-    }
-    return box;
-  });
-}
-
-/* 候選狀態＋財務三題三個字（Phase 3 Step 3.7）。**全部照抄** candidate 面板——字由 materialize 端給
-   （與候選板同一個推導），本畫面不判、不算。沒有敘事也沒有持有＝不上板，三個字照印（會死嗎看燈，兩題「未答」）。
-   2026-09-30 使用者回饋（「這三個字是要我去候選板看詳細嗎？」）：三個字可以點，點了打開同一頁那一題的數字；
-   2026-10-08 起數字住在那一題的那一塊（會不會死／怎麼被定價／押對了夠大嗎）的「數字與出處」裡。 */
-const CANDIDATE_WORDS = [['candidate:will_it_die', '會死嗎', 'will_it_die'], ['candidate:priced_in', '已定價嗎', 'priced_in'],
-  ['candidate:in_numbers', '出現在數字裡了嗎', 'in_numbers']];
-
-/** 打開同一頁那一題的數字、捲過去（`questionNumbers` 把 id `tq-<題>` 掛在那一題展開的內容上——打開包住它的那個展開；
- *  2026-11-28 起每一題的展開就在講那一題的那一節，三個字緊接在展開上面）。不在就不動。 */
-function jumpToNumbers(question) {
-  const box = document.getElementById('tq-' + question);
-  if (!box) return;
-  const folded = box.closest('details');
-  if (folded) folded.open = true;
-  box.scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
+/* 候選狀態（Phase 3 Step 3.7）。**全部照抄** candidate 面板——字由 materialize 端給（與候選板同一個推導），本畫面不判、不算。
+   財務三題「三個字可點、跳到同一頁那一題的數字」（`CANDIDATE_WORDS`／`wordsBlock`／`jumpToNumbers`）9C.6 拆掉：
+   數字與出處那一塊 9C.3 起不上頁，三個字點了沒有地方可去。 */
 
 /** 候選狀態在等的那一筆 watch：只印哪天重看（2026-10-29 使用者：「太多日期很沒必要」）——今年的寫月-日。
  *  最晚到期日、等待狀態與 watch id 放 title（查得到，但不擋在句子裡）。 */
@@ -1123,32 +638,6 @@ function confirmLines(row, tag) {
     if (c.watch_id) line.title = 'watch ' + c.watch_id;
     return line;
   });
-}
-
-/** 歸零燈（B9 會不會死）：燈名＋顏色＋一句白話理由，照抄 wipeout 面板。2026-10-08 使用者：「這四個燈號到底代表什麼，
- * 稀釋是啥、going concern 是什麼」——燈名改用 page_schema 的 B9 白話問句（錢夠不夠／怕不怕還債／會不會一直增資／
- * 會計師有沒有警告；名字只住合約那一份，L16），綠燈也寫理由（「沒事」是怎麼沒事），四盞燈上面印一句白話（`plain_wipeout`）。
- * `withGreen`＝綠燈也列（十三塊版面逐盞列；讀不到合約的舊 server 只列不是綠的）。灰＝沒量到，不是沒事。 */
-function lampsBlock(view, withGreen) {
-  const panel = view.wipeout;
-  if (!panel) return null;
-  const names = lampNames();
-  const items = [];
-  (panel.lines || []).filter((line) => line.role === 'wipeout').forEach((line) => {
-    const d = line.datum || {};
-    const value = d.value || {};
-    if (value.colour === 'green' && !withGreen) return;
-    const colour = WIPEOUT_COLOURS[value.colour];
-    const name = names[line.key] || plainLine(line.key, line.display_label).replace(/^歸零旗標：/, '');
-    const why = value.reason || d.reason || absenceLabel(d.absence_kind) || '';
-    items.push(`${colour ? colour.mark : '⬜'} ${name}${colour ? '' : '（沒量到，不是沒事）'}${why ? '：' + why : ''}`);
-  });
-  if (!items.length) return null;
-  const box = el('div', 'lamp-notes');
-  const plain = (VOCAB && VOCAB.plain_wipeout) || '';
-  if (plain && withGreen) box.appendChild(el('div', 'row-reason lamp-plain', plain));
-  items.forEach((text) => box.appendChild(el('div', 'lamp-row', text)));
-  return box;
 }
 
 /** 會不會死（B9）：頂端一排（2026-12-09 使用者讀①：「一堆財務紅燈 這邊這麼多字在幹嘛？ 對我來說只需要一兩句話或是圖表紅燈吧」
@@ -1201,24 +690,6 @@ function lampNames() {
   return out;
 }
 
-/** 財務三題的三個字（可點：打開同一頁那一題的「數字與出處」）。`questions`＝印哪幾題（十三塊版面分到各自那一塊；
- * 讀不到合約的舊 server 三個一起）。「已定價嗎」的白話 2026-10-08 起只放在那一題的「數字與出處」裡（首屏只留字）。 */
-function wordsBlock(view, questions) {
-  const panel = view.candidate;
-  if (!panel || !(panel.lines || []).length) return [];
-  const lines = lineMap(panel);
-  const words = el('div', 'candidate-words');
-  CANDIDATE_WORDS.filter((entry) => questions.indexOf(entry[2]) >= 0).forEach(([key, label, question]) => {
-    const d = lines[key] && lines[key].datum;
-    const word = el('button', 'word word-link', `${label}　${d && d.value ? d.value : '—'} ↓`);
-    word.type = 'button';
-    word.title = '打開這一題的數字與出處';
-    word.addEventListener('click', () => jumpToNumbers(question));
-    words.appendChild(word);
-  });
-  return [words];
-}
-
 /** ③ 反證（照抄 downside 面板）：首屏只逐條印要你看的（觸及待處置／醒來待判／到期待複查／未盯），在盯的只數條數
  *  （2026-10-29：「1815.TWO 真的太長了」）。每一條的條件、多久看一次、觸發後做什麼在這一塊的展開裡。 */
 function disproofBrief(view) {
@@ -1267,7 +738,7 @@ function listGroupLabel(key) {
   return hit ? hit.label : null;
 }
 
-function candidateLine(view, inQuestions, noLink) {
+function candidateLine(view) {
   const panel = view.candidate;
   if (!panel) return null;      // 3.7 之前 materialize 的 artifact 沒有這個面板
   const lines = lineMap(panel);
@@ -1325,15 +796,7 @@ function candidateLine(view, inQuestions, noLink) {
       : el('div', 'row-reason dim', '舊紀錄：理由沒指到敘事的某一句或三條線卡的某一格（換版時補）'));
   }
   if (row && row.watch) node.appendChild(candidateWatchLine(row.watch));
-  // 五題版面：confirm 條件、三個字與白話、燈已放在③②④底下（Phase 7 Step 7.0e），這一行只留候選狀態本身。
-  if (!inQuestions) {
-    confirmLines(row).forEach((line) => node.appendChild(line));
-    if ((panel.lines || []).length) {
-      wordsBlock(view, CANDIDATE_WORDS.map((entry) => entry[2])).forEach((n) => node.appendChild(n));
-      const lamps = lampsBlock(view, false);
-      if (lamps) node.appendChild(lamps);
-    }
-  }
+  // 這一行只留候選狀態本身：confirm 條件在短版、燈在頂端那一排（三個字可點跳到「數字與出處」那一支 9C.6 拆掉）。
   if (row) {
     // 起始門的失效理由已在四項那一行底下（`gateBlock`）；舊 artifact 沒有 start_gate 才照舊逐條印
     if (!row.start_gate) (row.preconditions || []).forEach((text) => node.appendChild(el('div', 'row-reason', '前提失效：' + text)));
@@ -1349,29 +812,8 @@ function candidateLine(view, inQuestions, noLink) {
     }
     if (row.note) node.appendChild(el('div', 'row-reason', row.note));
   }
-  // 「和其他檔並排看」在首頁（2026-10-28 候選板併進首頁），不是這一檔的細節（細節在上面三個字點下去的稽核區）。
-  // 故事頁裡不印（noLink；2026-11-28 瘦身）：頁首已有「← 回清單」。
-  if (!noLink) {
-    const link = el('a', 'dim', '和其他檔一起看（公司）→');
-    link.href = '#/';
-    node.appendChild(link);
-  }
+  // 「和其他檔一起看」的連結 2026-11-28 起故事頁裡不印（頁首已有「← 回清單」）；9C.6 連同參數一起拆。
   return node;
-}
-
-/** 「已定價嗎」的白話（Phase 7 Step 7.0c；字串由 materialize 從 contracts 的 PLAIN_PRICED_IN 帶來；沒有就不印，不自己補一份）。 */
-function pricedInPlain() {
-  const text = (VOCAB && VOCAB.plain_priced_in) || '';
-  return text ? el('div', 'row-reason priced-in-plain', text) : null;
-}
-
-/** 層／插槽／押在哪一格的白話（字彙由 materialize 從 contracts 的 PLAIN_BET_UNITS 帶來；沒有就不印，不自己補一份）。 */
-function unitGlossary() {
-  const table = (VOCAB && VOCAB.plain_bet_units) || null;
-  if (!table) return null;
-  const box = el('div', 'glossary');
-  ['layer', 'socket', 'ride'].forEach((key) => { if (table[key]) box.appendChild(el('div', 'rule', table[key])); });
-  return box.childNodes.length ? box : null;
 }
 
 /* ⚠ **2026-09-23（Phase 0 Step 0b.1）：`priceScale`（那把尺）整個函式退役。**
@@ -1590,7 +1032,7 @@ function gateBlock(gate) {
 
 function statusLine(view) {
   const box = el('div', 'status-line');
-  const candidate = candidateLine(view, true, true);
+  const candidate = candidateLine(view);
   if (candidate) box.appendChild(candidate);
   const lamp = lampLine(view);
   if (lamp) box.appendChild(lamp);
@@ -2091,18 +1533,6 @@ function rideReadingLine(payload, view) {
   return box;
 }
 
-/** 事件與影響多大（舊版 B5；2026-10-29 使用者：「事件與影響多大 我想知道」）：醒過的等待與已過的檢核點，一件一句、之後
- *  比同組多漲或少漲多少。只有「不算事件的」缺席句時不印（API 照舊有）——同舊版首屏的規則（缺席句不上首屏）。 */
-function eventBlock(payload) {
-  const lines = eventReactionLines(payload);
-  if (!lines.some((n) => !n.classList.contains('ss-pending'))) return null;
-  const box = el('div', 'event-lines');
-  const title = blockTitle('B5');
-  if (title) box.appendChild(el('div', 'group-title', title));
-  lines.forEach((n) => box.appendChild(n));
-  return box;
-}
-
 /** 候選列（candidate 面板 `candidate:state` 那一格的值；沒有＝null）。 */
 function candidateStateRow(view) {
   const lines = view.candidate ? lineMap(view.candidate) : {};
@@ -2110,104 +1540,14 @@ function candidateStateRow(view) {
   return (state && state.value) || null;
 }
 
-/** 一題的數字與出處（一個展開，接在講那一題的那一節）：三題的數字面板照抄（`tqNumbers`）＋這一題的圖與細節（`extras`）。
- *  展開裡那一段掛 id `tq-<題>`——三個字與會不會死那一行點了打開這個展開、捲過去（`jumpToNumbers`）。
- *  「已定價嗎」帶參考尺（自家三年的倍數，脈絡不是訊號）；「出現在數字裡了嗎」帶營收從哪來（每季營收、押的那一塊、分部占比、
- *  客戶集中度、backlog——出投資建議前必看的那幾項）；`question` 是 null＝只有圖、沒有三題的數字（需求錨的季度走勢與「吃到
- *  多少」：每 10 億美元的錨對應它多少營收；2026-11-28 刪舊版時搬來——使用者 11-27 以為新版已經有）。
- *  三題的數字面板缺席時，缺席只印一次（會不會死那一題），不印三次；「已定價嗎」那一題沒有數字就整個不印。 */
-function questionNumbers(view, question, title, extras) {
-  const panel = view.three_questions;
-  const any = Boolean(panel) && (panel.lines || []).some((line) => line.role === 'three_question');
-  if (question === 'priced_in' && !any) return null;
-  const rows = question && panel && (any || question === 'will_it_die') ? tqNumbers(view, question) : null;
-  const parts = [].concat(extras || []).filter(Boolean);
-  if (!rows && !parts.length) return null;
-  return drill(title, () => {
-    const body = el('div', 'block-detail');
-    if (question) body.id = 'tq-' + question;
-    parts.forEach((n) => body.appendChild(n));
-    if (rows) body.appendChild(rows);
-    return body;
-  });
-}
-
-/** 這一頁和系統對不上的（§2.6 三種，物化時算好；每種一句白話，怎麼清放 title）。 */
-function storyGapLines(sp) {
-  const gaps = sp.gaps || [];
-  if (!gaps.length) return null;
-  const remedy = ((VOCAB && VOCAB.story_page) || {}).gap_remedy || {};
-  const box = el('div', 'story-gaps');
-  box.appendChild(el('div', 'group-title', '這一頁和系統對不上的（程式數到的）'));
-  gaps.forEach((gap) => {
-    const line = el('div', 'warn', gap.text || gap.kind);
-    if (remedy[gap.kind]) line.title = '怎麼清：' + remedy[gap.kind];
-    box.appendChild(line);
-  });
-  return box;
-}
-
-/** 沒做深的檔的故事（§2.7 第 3 條）：敘事逐格——那一格有短故事（`story:`）印短故事、沒有印敘事原文（`brief:`；舊版十三塊
- *  同一個規則，2026-11-26 落地對照時抓到「有一格寫了短故事就整份只印短故事」會讓其餘格消失）；只有短故事的格（營收從哪來、
- *  最近發生什麼）接在後面。都沒有印一句——非邊緣（或邊緣但買不到）是規定不寫敘事、不是還沒寫，字取首頁分組字彙那一份。
- *  系統的每一項（`pieces`）放進講同一件事的那一格、接在那一格的字後面（`SYSTEM_PLACES` 第三欄，照順序找第一個有的格；一格一個
- *  灰框）；對不到任何一格的（例：還沒寫敘事）收在最後一個灰框——不丟（INV-3）。 */
-function shortStory(view, pieces) {
-  const lines = ((view.brief && view.brief.lines) || []).filter((row) => {
-    const d = row.datum || {};
-    return typeof d.value === 'string' && d.value;
-  });
-  const told = {};
-  lines.filter((row) => row.key.indexOf('story:') === 0).forEach((row) => { told[row.key.slice('story:'.length)] = row; });
-  const rows = [];
-  lines.filter((row) => row.key.indexOf('brief:') === 0).forEach((row) => {
-    const slot = row.key.slice('brief:'.length);
-    rows.push([slot, told[slot] || row]);
-    delete told[slot];
-  });
-  Object.keys(told).forEach((slot) => rows.push([slot, told[slot]]));
-  const box = el('div', 'story short-story');
-  const at = {};
-  rows.forEach(([slot, row]) => {
-    at[slot] = storyRow(row);
-    box.appendChild(at[slot]);
-  });
-  if (!rows.length) {
-    const ctx = (view.candidate || {}).context || {};
-    const excludedByEdge = Boolean(ctx.is_mega_anchor)
-      || (ctx.hard_gate_enabled !== false && ctx.edge_state === 'not_edge');
-    const rule = (excludedByEdge && listGroupLabel('not_edge_no_narrative'))
-      || (ctx.buyable === false && listGroupLabel('not_buyable_no_narrative'));
-    box.appendChild(el('p', 'note', rule || '還沒寫敘事'));
-  }
-  const hosts = new Map();
-  placeOrder(pieces || {}).forEach(([, nodes, place]) => {
-    const slot = (place[2] || []).find((s) => at[s]);
-    const host = slot ? at[slot] : box;
-    if (!hosts.has(host)) hosts.set(host, []);
-    hosts.get(host).push(...nodes);
-  });
-  hosts.forEach((nodes, host) => host.appendChild(liveBox(nodes)));
-  return box;
-}
-
-/** 這一頁坐的層的技術示意圖，標出它在哪一格（新舊兩版個股頁共用）。 */
-function pageDiagrams(payload, view) {
-  const seats = ((view.readings || {}).context || {}).seats || Object.keys(payload.node_names || {});
-  const what = payload.what_it_does || {};
-  const word = what.source === 'rides' ? '押在' : '在';
-  return (payload.diagrams || []).map((d) => diagramFigure(d, seats, payload.ticker, what.focus, word));
-}
-
 /** 頁首「做什麼」（schema B0；2026-10-08 使用者：「像 COHR 就寫個 CW DFB 雷射，一目了然」）：materialize 組好的句子照印
- *  （`what_it_does`：押的層或插槽，敘事沒宣告時是圖上它供貨或開發的節點；在示意圖的哪一格）。前端不挑、不組。 */
+ *  （`what_it_does`：押的層或插槽，敘事沒宣告時是圖上它供貨或開發的節點）。前端不挑、不組。 */
 function whatLine(payload) {
   const what = payload.what_it_does;
   if (!what) return null;
   const box = el('div', 'detail-what');
   if (what.line) {
     box.appendChild(el('div', 'detail-what-line', what.line));
-    if (what.where_line) box.appendChild(el('div', 'detail-what-where', what.where_line));
   } else {
     box.appendChild(el('div', 'detail-what-where', `做什麼：還不知道——${(what.absence || {}).reason || '沒說為什麼'}`));
   }
@@ -2458,22 +1798,9 @@ function svgEl(tag, attrs, text) {
    量化圖只畫系統裡的數字（三題、需求錨、吃到多少的值照抄，不另算）；意思交給 Y 軸與那一句讀法（規則 8），圖下不放一坨說明；
    圖上的字不准互相重疊——由 `?selfcheck=1` 機械量測（selfCheck），0 才算過（S5c）。
    2026-10-08 使用者回饋（電腦上看）：圖縮在左邊、看起來歪；柱狀圖要有 Y 軸（軸上寫這是什麼、標量），下面那一坨小字不用。
-   所以圖照**這一頁內容欄的寬度 1:1 出圖**（`chartWidth`；手機約 340、電腦最多 880），柱狀圖一律用 `barChart`（Y 軸＋刻度＋最新一期）。
-   放哪一塊照 page_schema：B2 需求傳導＝錨與吃到多少、B3 營收從哪來＝營收、B6 怎麼被定價＝參考尺與走勢。
-   SVG 元素用資產配置那一段既有的 `svgEl`／`SVG_NS`（同一份，不另寫）。座標換算只住這一段（同 `pct()`／`meter()` 的寫法）。 */
-
-function tqLine(view, suffix) {
-  const panel = view && view.three_questions;
-  if (!panel || !Array.isArray(panel.lines)) return null;
-  return panel.lines.find((line) => String(line.key || '').endsWith(suffix)) || null;
-}
-
-const CURRENCY_WORD = { TWD: '元台幣', USD: '美元', JPY: '日圓', EUR: '歐元', GBP: '英鎊', CNY: '元人民幣',
-  KRW: '韓元', SEK: '瑞典克朗', CAD: '加幣', AUD: '澳幣', HKD: '港幣', CHF: '瑞士法郎' };
-
-function fmtMultiple(v) {
-  return fmtNumber(v, v >= 100 ? 0 : v >= 10 ? 1 : 2);
-}
+   所以圖照**這一頁內容欄的寬度 1:1 出圖**（`chartWidth`；手機約 340、電腦最多 880）。
+   ⚠ 9C.6 拆掉個股頁舊的柱狀圖、參考尺、錨與吃到多少、營收占比幾張圖（`barChart`、`rulerChart` 等）：個股頁改版後沒有呼叫端。
+   SVG 元素用資產配置那一段既有的 `svgEl`／`SVG_NS`（同一份，不另寫）。 */
 
 /** 圖的寬（px）＝這一頁內容欄的寬，1:1 出圖：手機約 340、電腦最多 880（再寬字就太散）。 */
 function chartWidth() {
@@ -2481,235 +1808,20 @@ function chartWidth() {
   return Math.max(300, Math.min(880, w - 56));
 }
 
-/** 估字寬（11px：中文一個字寬、其他約 0.6 個）——只拿來決定標籤放哪一列，真的有沒有疊字由 selfcheck 量。 */
-function labelWidth(s, size) {
-  const px = size || 11;
-  return Array.from(String(s)).reduce((w, ch) => w + (ch.charCodeAt(0) >= 0x2000 ? px : px * 3 / 5), 0);
-}
-
-/** 柱狀圖的量級：最大值 ≥ 1 億就用「億」，≥ 1 萬用「萬」，否則原單位（台幣、美元、日圓都適用）。 */
-function scaleFor(maxAmount) {
-  if (maxAmount >= 1e8) return { divisor: 1e8, word: '億' };
-  if (maxAmount >= 1e4) return { divisor: 1e4, word: '萬' };
-  return { divisor: 1, word: '' };
-}
-
-/** 好讀的刻度：0 到最大值之間 3 到 4 格，每格是 1、2、2.5、5 乘 10 的次方。 */
-function barTicks(maxShown) {
-  const raw = maxShown / 3;
-  const exponent = Math.floor(Math.log10(raw));
-  const base = 10 ** exponent;
-  const f = raw / base;
-  const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * base;
-  const ticks = [0];
-  while (ticks[ticks.length - 1] < maxShown) ticks.push(ticks[ticks.length - 1] + step);
-  return { ticks, step };
-}
-
-/** 正規柱狀圖：左上是 Y 軸的名字（這條序列是什麼、單位），左邊刻度，下面首尾期別，最新一期頭上寫數字（與年增）。
- *  `items`：[{period, amount（原單位）}]；`unit`：幣別字（美元、元台幣）；`latest`：最新一期頭上的字。只做座標換算，值照抄。 */
-function barChart({ items, title, unit, latest, klass }) {
-  const W = chartWidth();
-  const maxAmount = Math.max(...items.map((it) => it.amount));
-  if (!(maxAmount > 0)) return null;
-  const scale = scaleFor(maxAmount);
-  const shown = (amount) => amount / scale.divisor;
-  const { ticks, step } = barTicks(shown(maxAmount));
-  const topTick = ticks[ticks.length - 1];
-  const left = 52, right = W - 8, top = 26, bottom = 136;
-  const y = (v) => bottom - (v / topTick) * (bottom - top);
-  const slot = (right - left) / items.length;
-  const gap = Math.max(3, Math.round(slot / 4));
-  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${bottom + 24}`, class: 'chart chart-bars', role: 'img', 'aria-label': title });
-  ticks.forEach((t) => {
-    svg.appendChild(svgEl('line', { x1: left, y1: y(t), x2: right, y2: y(t), class: t === 0 ? 'chart-axis' : 'chart-grid' }));
-    svg.appendChild(svgEl('text', { x: left - 6, y: y(t) + 4, 'text-anchor': 'end', class: 'chart-tick' },
-      fmtNumber(t, step < 1 ? 1 : 0)));
-  });
-  items.forEach((it, i) => {
-    const top_ = y(shown(it.amount));
-    svg.appendChild(svgEl('rect', { x: left + slot * i + gap / 2, y: top_, width: Math.max(2, slot - gap),
-      height: Math.max(1, bottom - top_), rx: 1.5, class: klass || 'bar bar-pos' }));
-  });
-  const last = items[items.length - 1];
-  const lastX = left + slot * (items.length - 0.5);
-  if (latest) {
-    const w = labelWidth(latest, 12);
-    const x0 = Math.max(left, Math.min(right - w, lastX - w / 2));
-    // 標籤靠右收進圖裡時會蓋到前一根柱：放在它橫跨的每一根柱的上方（手機寬度量到「1,239.3」壓在較高的前一根上）
-    const spanned = items.filter((it, i) => left + slot * (i + 1) - gap / 2 >= x0 && left + slot * i + gap / 2 <= x0 + w);
-    const peak = spanned.length ? Math.min(...spanned.map((it) => y(shown(it.amount)))) : y(shown(last.amount));
-    svg.appendChild(svgEl('text', { x: x0, y: Math.max(16, peak - 6), class: 'chart-label chart-label-strong' }, latest));
-  }
-  svg.appendChild(svgEl('text', { x: left, y: bottom + 17, 'text-anchor': 'start', class: 'chart-label' }, items[0].period));
-  svg.appendChild(svgEl('text', { x: right, y: bottom + 17, 'text-anchor': 'end', class: 'chart-label' }, last.period));
-  const wrap = el('div', 'chart-wrap');
-  // Y 軸的名字是圖上方的一般文字：手機上長名字（雲端四大現金資本支出：MSFT、GOOGL、AMZN、META）會自己換行
-  wrap.appendChild(el('div', 'chart-axis-title', `${title}（${scale.word}${unit}）`));
-  wrap.appendChild(svg);
-  return wrap;
-}
-
-/** 參考尺（B6）：今天的倍數落在自家近三年的哪裡。**全部在同一條對數刻度的線上**（2026-10-08 使用者：同組中位要在線上、
- *  最高最低也要有線）：細線是整把尺、粗的一段是自家三年的範圍（兩端有刻度線）、中位一條刻度線、今天一個點、同組中位一個菱形
- *  （只在同口徑時畫）。每個記號旁邊直接寫它是什麼；標籤會撞在一起就換一列放（字不准重疊——規則 9）。
- *  對數刻度——倍數常跨兩個數量級（例：AXTI 三年 P/S 0.53 → 96），線性尺會把中位擠到邊上。 */
-const RULER_BASIS = { 'P/S': '股價營收比（P/S）', 'EV/S': '企業價值營收比（EV/S）' };
-
-function rulerChart(view) {
-  const own = tqLine(view, ':own_history_pctile');
-  const d = own && own.datum;
-  const dep = (d && d.dependencies) || {};
-  const det = dep.detail || {};
-  if (!d || d.status !== 'available' || !(det.min > 0 && det.max > 0 && det.median > 0 && det.multiple_today > 0)) return null;
-  const basis = dep.basis || '倍數';
-  const cohortLine = tqLine(view, ':cohort_median');
-  const cd = cohortLine && cohortLine.datum;
-  const cohort = cd && cd.status === 'available' && typeof cd.value === 'number' && cd.value > 0
-    && (cd.dependencies || {}).basis === dep.basis ? cd : null;
-  const marks = [det.min, det.max, det.median, det.multiple_today].concat(cohort ? [cohort.value] : []);
-  const lo = Math.min(...marks) / 1.15;
-  const hi = Math.max(...marks) * 1.15;
-  const W = chartWidth();
-  const L = 16, R = W - 16, Y = 40;
-  const x = (v) => L + (Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo)) * (R - L);
-  const rows = { above: Y - 16, below: Y + 26, below2: Y + 43 };
-  const placed = { above: [], below: [], below2: [] };
-  const labels = [];
-  const place = (text, at, prefer, strong) => {
-    const w = labelWidth(text, strong ? 12 : 11);
-    const x0 = Math.max(2, Math.min(W - 2 - w, at - w / 2));
-    const row = prefer.find((name) => placed[name].every(([a, b]) => x0 + w + 8 <= a || b + 8 <= x0)) || prefer[prefer.length - 1];
-    placed[row].push([x0, x0 + w]);
-    labels.push({ text, x: x0, y: rows[row], strong });
-  };
-  const tx = x(det.multiple_today);
-  place(`今天 ${fmtMultiple(det.multiple_today)}`, tx, ['above', 'below2'], true);
-  place(`最低 ${fmtMultiple(det.min)}`, x(det.min), ['below', 'below2']);
-  place(`最高 ${fmtMultiple(det.max)}`, x(det.max), ['below', 'below2']);
-  place(`中位 ${fmtMultiple(det.median)}`, x(det.median), ['below', 'above', 'below2']);
-  if (cohort) place(`同組中位 ${fmtMultiple(cohort.value)}`, x(cohort.value), ['above', 'below', 'below2']);
-  const height = placed.below2.length ? rows.below2 + 8 : rows.below + 8;
-  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${height}`, class: 'chart chart-ruler', role: 'img',
-    'aria-label': `今天的 ${basis} 在自家三年的位置` });
-  svg.appendChild(svgEl('line', { x1: L, y1: Y, x2: R, y2: Y, class: 'ruler-axis' }));
-  svg.appendChild(svgEl('line', { x1: x(det.min), y1: Y, x2: x(det.max), y2: Y, class: 'ruler-range' }));
-  [det.min, det.max].forEach((v) => svg.appendChild(svgEl('line', { x1: x(v), y1: Y - 10, x2: x(v), y2: Y + 10, class: 'ruler-end' })));
-  svg.appendChild(svgEl('line', { x1: x(det.median), y1: Y - 10, x2: x(det.median), y2: Y + 10, class: 'ruler-median' }));
-  if (cohort) {
-    const cx = x(cohort.value);
-    svg.appendChild(svgEl('path', { d: `M${cx} ${Y - 8}L${cx + 7} ${Y}L${cx} ${Y + 8}L${cx - 7} ${Y}Z`, class: 'ruler-cohort' }));
-  }
-  svg.appendChild(svgEl('circle', { cx: tx, cy: Y, r: 6, class: 'ruler-today' }));
-  labels.forEach((lab) => svg.appendChild(svgEl('text', { x: lab.x, y: lab.y,
-    class: lab.strong ? 'chart-label chart-label-strong' : 'chart-label' }, lab.text)));
-  const wrap = el('div', 'chart-wrap');
-  wrap.appendChild(svg);
-  const cdet = cohort ? ((cohort.dependencies || {}).detail || {}) : {};
-  // 2026-10-29（「太多日期很沒必要」）：圖下一句話——今天比近三年幾成的日子貴；同組是哪一組、幾檔同口徑放 title
-  const legend = el('div', 'chart-legend', `今天 ${fmtMultiple(det.multiple_today)} 倍，比近三年 ${fmtNumber(d.value, 0)}% 的交易日貴`
-    + `（${RULER_BASIS[basis] || basis}，對數刻度${cohort ? '；菱形是同組中位，只當脈絡' : ''}）`);
-  legend.title = cohort ? `同組＝${cdet.theme || '主題等權組'}（同口徑 ${cdet.n_same_basis || '?'} 檔）` : '沒有同口徑的主題等權組';
-  wrap.appendChild(legend);
-  return wrap;
-}
-
-/** 營收（B3 營收從哪來，2026-10-08 使用者：營收放在一起看）：最近 12 期（台股月營收、EDGAR 季營收照抄三題③的序列），
- *  最新一期頭上寫年增。幣別由序列自己帶（`alpha.three_questions._series_currency`），混幣別就不畫（不換算）。 */
-function revenueBars(view) {
-  const line = tqLine(view, ':in_numbers_series');
-  const d = line && line.datum;
-  if (!d || d.status !== 'available' || !Array.isArray(d.value) || d.value.length < 2) return null;
-  const det = (d.dependencies && d.dependencies.detail) || {};
-  if (!det.currency) {
-    return el('div', 'row-reason', Array.isArray(det.currencies) && det.currencies.length
-      ? `營收序列的幣別混在一起（${det.currencies.join('／')}）——不畫成一張圖` : '營收序列沒標幣別——不畫');
-  }
-  const items = d.value.slice(-12).map((p) => ({
-    period: p.data_month || String(p.period_end || '').slice(0, 7),
-    amount: typeof p.revenue_twd_thousand === 'number' ? p.revenue_twd_thousand * 1000 : p.value,
-    yoy: typeof p.yoy === 'number' ? p.yoy : null,
-  }));
-  if (items.some((it) => typeof it.amount !== 'number' || !isFinite(it.amount))) return null;
-  const last = items[items.length - 1];
-  const monthly = typeof d.value[0].data_month === 'string';      // 台股月營收的點帶 data_month；EDGAR 的帶 period_end
-  // 標題照抄口徑字樣（不做算術）：日本 EDINET 是半年、20-F 是年度，其餘季度（2026-10-21 日韓財報來源；順帶修 20-F 被標成每季）
-  const basisText = String((d.dependencies || {}).basis || '');
-  const title = monthly ? '每月營收' : basisText.includes('半年') ? '每半年營收' : basisText.includes('年度') ? '每年營收' : '每季營收';
-  return barChart({ items, title, unit: CURRENCY_WORD[det.currency] || det.currency,
-    latest: last.yoy == null ? null : `年增 ${fmtPercent(last.yoy)}` });
-}
-
-/** 需求錨（B2「錨的變化」，個股頁 S3a；2026-11-28 起住講市場多大的那一節的展開，`systemPieces` 的 demand）：這家公司在結構表走到的錨對到的
- *  A2 序列——每條一張柱狀圖（Y 軸寫它是什麼、最新一期頭上寫量與年增）。可知日、哪幾家推算、代理說明不上畫面（2026-10-29），
- *  圖下不放字。全部照抄 materialize 的 `demand_anchor`（不加總、不換算）；沒有就照寫原因（走不到錨／題材沒宣告序列／這一輪沒讀到）。 */
-function anchorFigures(payload) {
-  const demand = payload.demand_anchor;
-  if (!demand) return [];
-  if (demand.absence) {
-    return [el('div', 'row-reason ss-pending', `錨的變化：${demand.absence.reason || absenceLabel(demand.absence.kind) || '沒有'}`)];
-  }
-  const out = [];
-  (demand.series || []).forEach((s) => { const fig = anchorBars(s); if (fig) out.push(fig); });
-  return out;
-}
-
-function anchorBars(s) {
-  if (s.absence || !(s.points || []).length) {
-    return el('div', 'row-reason ss-pending', `${s.label || s.key}：${(s.absence && s.absence.reason) || '沒有值'}`);
-  }
-  const pts = s.points.slice(-12);
-  const who = (s.components || []).map((c) => c.ticker).join('、');
-  const items = pts.map((p) => ({ period: p.period, amount: p.value }));
-  const lastAmount = items[items.length - 1].amount;
-  const lastYoy = pts[pts.length - 1].yoy;
-  const scale = scaleFor(Math.max(...items.map((it) => it.amount)));
-  const latest = `${fmtNumber(lastAmount / scale.divisor, 0)}${lastYoy != null ? `（年增 ${fmtPercent(lastYoy)}）` : ''}`;
-  return barChart({ items,
-    title: s.aggregation === 'single' ? `${s.label}（會計季）` : `${s.label}${who ? `：${who}` : ''}`,
-    unit: CURRENCY_WORD[s.currency] || s.currency || '', latest });
-}
-
-/** 吃到多少（B2，個股頁 S3b；2026-11-28 起和需求錨同一個展開）：每 10 億美元的錨對應它多少美元營收——往上＝
- *  吃到的比例變大。全部照抄 materialize 的 `capture`（季營收、換匯的季均價、比值都在 `alpha.capture` 算好）；換匯與可知日
- *  不上畫面。沒有就照寫原因。 */
-function captureFigure(payload) {
-  const cap = payload.capture;
-  if (!cap) return null;
-  if (cap.absence || !(cap.points || []).length) {
-    return el('div', 'row-reason ss-pending', `吃到多少：${(cap.absence && cap.absence.reason) || '沒有值'}`);
-  }
-  const pts = cap.points.slice(-12);
-  const last = pts[pts.length - 1];
-  const scale = scaleFor(Math.max(...pts.map((p) => p.per_billion)));
-  return barChart({ items: pts.map((p) => ({ period: p.period, amount: p.per_billion })),
-    title: '吃到多少：每 10 億美元雲端資本支出對應它的營收', unit: '美元',
-    latest: fmtNumber(last.per_billion / scale.divisor, 1), klass: 'bar bar-capture' });
-}
-
-/** 技術示意圖（B4 與層說明頁共用）：研究 session 畫的 SVG，materialize 檢查過才嵌、編成 data URI；用 <img> 顯示
- *  （SVG 在 img 裡不執行任何東西）。規則 6：標「示意」、附出處——出處摺起來，第一眼只看圖。
- *  `mine`＝這一頁要標出來的節點（個股頁：它坐的層；閱讀頁：那一層）。2026-10-08 使用者：「我想知道它出現在示意圖的哪一個地方」
- *  ——圖的每一格帶它畫的是哪幾個節點與位置（`d.boxes`，畫圖工具量的），坐的那幾格疊一個框、寫「在這裡」；圖上方一句話列出是哪幾格。
- *  框只是疊在圖片上的位置換算（同 pct() 的寫法），不改圖本身。 */
-/** 一張示意圖＋「在這裡」的框（2026-10-08 使用者：「我想知道它出現在示意圖的哪一個地方」）。位置表（`d.boxes`，畫圖器記的
- *  每一格位置與節點）換成百分比疊在圖上——只是座標換算，不改圖。`mine`＝它坐的節點（框線）；`focus`＝頁首「做什麼」講的那幾個
- *  （押的格；粗框＋標籤）。`focusWord`：押的格寫「押在」。手畫的圖沒有位置表＝照實說標不出。 */
-function diagramFigure(d, mine, who, focus, focusWord) {
+/** 技術示意圖（層說明頁；個股頁的示意圖於 Phase 9C Step 9C.6 拆掉）：研究 session 畫的 SVG，materialize 檢查過才嵌、
+ *  編成 data URI；用 <img> 顯示（SVG 在 img 裡不執行任何東西）。規則 6：標「示意」、附出處——出處摺起來，第一眼只看圖。
+ *  `mine`＝那一層的節點：位置表（`d.boxes`，畫圖器記的每一格位置與節點）換成百分比疊一個框在圖上——只是座標換算，不改圖；
+ *  圖上方一句話列出是哪幾格。手畫的圖沒有位置表＝照實說標不出。 */
+function diagramFigure(d, mine, who) {
   const box = el('div', 'diagram');
   box.appendChild(el('div', 'diagram-title', d.title || '示意圖'));
   const want = new Set(mine || []);
-  const strong = new Set(focus || mine || []);
   const hits = (Array.isArray(d.boxes) ? d.boxes : []).filter((b) => (b.nodes || []).some((n) => want.has(n)));
-  const isFocus = (b) => (b.nodes || []).some((n) => strong.has(n));
   const titles = (list) => list.map((b) => `「${b.title}」`).join('、');
   if (who && !Array.isArray(d.boxes)) {
     box.appendChild(el('div', 'diagram-where', '這張圖沒有記下每一格的位置（不是用畫圖工具畫的），標不出在哪一格'));
   } else if (who && hits.length) {
-    const main = hits.filter(isFocus);
-    const also = hits.filter((b) => !isFocus(b));
-    const head = main.length ? `${who} ${focusWord || '在'}：${titles(main)}` : `${who} 在這張圖的：${titles(also)}`;
-    box.appendChild(el('div', 'diagram-where', main.length && also.length ? `${head}｜圖上也在：${titles(also)}` : head));
+    box.appendChild(el('div', 'diagram-where', `${who} 在：${titles(hits)}`));
   }
   const frame = el('div', 'diagram-frame');
   const img = document.createElement('img');
@@ -2720,12 +1832,12 @@ function diagramFigure(d, mine, who, focus, focusWord) {
   frame.appendChild(img);
   if (d.height > 0 && d.width > 0) {
     hits.forEach((b) => {
-      const mark = el('div', isFocus(b) ? 'diagram-mark' : 'diagram-mark diagram-mark-also');
+      const mark = el('div', 'diagram-mark');
       mark.style.top = `${(b.top / d.height) * 100}%`;
       mark.style.height = `${(b.height / d.height) * 100}%`;
       mark.style.left = `${(b.left / d.width) * 100}%`;
       mark.style.width = `${(b.span / d.width) * 100}%`;
-      if (who && isFocus(b)) mark.appendChild(el('span', 'diagram-mark-tag', `${who} ${focusWord || '在'}這裡`));
+      if (who) mark.appendChild(el('span', 'diagram-mark-tag', `${who} 在這裡`));
       frame.appendChild(mark);
     });
   }
@@ -3195,28 +2307,6 @@ const READING_STATUS_TEXT = {
 
 /* ⚠ 2026-10-08：個股頁的「讀圖」卡（`readingsCard`）拿掉——坐的層讀成什麼搬進「技術鏈」那一塊的展開（`seatsDetail`，
    節點印名字不印 ID）；「圖上它供貨或開發的節點：tech:…」那一長串 ID 是給機器的，不再印。 */
-
-/* 坐的層有層說明的，連到閱讀頁（個股頁 plan S4b）。清單照 materialize 給的（與「坐的層」同一份、同一個順序）；
-   讀不到 ledger 就說讀不到，不印成「沒有層說明」。 */
-function layerNoteLinks(context) {
-  const notes = context.layer_notes || [];
-  const absence = context.layer_notes_absence;
-  if (!notes.length && !absence) return null;
-  const box = el('div', 'layer-note-links');
-  if (absence) box.appendChild(el('p', 'warn', `▲ 層說明這次沒讀到：${absence.reason}（${absence.kind}）`));
-  if (notes.length) {
-    const p = el('p', 'note');
-    p.appendChild(document.createTextNode('它坐的層有層說明（客戶為什麼選這家的變體、什麼會讓它被換掉）：'));
-    notes.forEach((n, i) => {
-      if (i) p.appendChild(document.createTextNode('、'));
-      const link = el('a', null, n.title || n.node);
-      link.href = '#/layer/' + encodeURIComponent(n.node);
-      p.appendChild(link);
-    });
-    box.appendChild(p);
-  }
-  return box;
-}
 
 /* ---------- 圖（2026-10-28 使用者照推薦：讀圖、走圖、層說明、結構表併成一頁；brainstorm 2026-10-28 定案 6：骨架＝層） ----------
    回答「圖的哪裡有機會」：哪一層押得下去、哪一層還要讀、那裡坐著哪幾家小公司、錢在不在變多。
@@ -4250,13 +3340,13 @@ async function route() {
     else if (target === 'watches' || target === 'candidates') {
       await renderList();
       app.insertBefore(el('p', 'note',
-        '「候選板」與「在等什麼」已併進這一頁：各組檔數在最下面，重看日在卡片上與最上面的兩週日曆。'), app.firstChild);
+        '「候選板」與「在等什麼」已併進這一頁：一檔一行的名單，各組檔數在最下面一行，重看日在日曆上。'), app.firstChild);
     }
     // 2026-10-02（Phase 5 Step 5.5）：帳號計分表頁——心跳段 5 一直寫「完整表在 APP」，這一頁之前其實不存在。
     // ⚠ 2026-10-28：帳號計分表頁併進「成績單」最下面一段；舊連結捲到那一段並說一句
     else if (target === 'account-scorecard') {
       await renderReportCard('accounts');
-      app.insertBefore(el('p', 'note', '「帳號計分表」已併進「成績單」：在這一頁最下面一段（一帳號一列，點開看完整格）。'),
+      app.insertBefore(el('p', 'note', '「帳號計分表」已於 2026-12-06 退役：這一頁最下面一段說由誰接手。'),
         app.firstChild);
     }
     // 2026-10-07（個股頁 plan S4b）：層說明。`layer/` 帶斜線與小寫，不會撞到 ticker（ticker 一律大寫、不含斜線）。

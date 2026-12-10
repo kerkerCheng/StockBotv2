@@ -137,9 +137,9 @@ def test_app_js_brackets_are_balanced() -> None:
     assert not stack, f"沒有關閉的括號：{[(c, ln) for c, ln in stack]}"
 
 
-#: 「這一步只是不畫，函式與資料先留著」（Phase 9C plan §0 第 6 條）：9C.3 個股頁改版後走不到、9C.6 才拆的函式。
-#: 逐項寫名字，不在 app.js 放假引用；清單自己也會被驗（還定義著、還走不到），9C.6 拆完就清空。
-KEEP_UNTIL_9C6 = frozenset({
+#: 「這一步只是不畫，函式與資料先留著」（Phase 9C plan §0 第 6 條）：9C.3 個股頁改版後走不到、9C.6 拆掉的函式。
+#: 2026-12-10（Step 9C.6）整批拆完，清單只留著當「不准再定義回來」的守衛（`test_the_retired_functions_stay_gone`）。
+RETIRED_IN_9C6 = frozenset({
     # 9C.3 不再畫的元件：需求錨與吃到多少、營收條與分部、示意圖、財報隔天反應、「已定價嗎」的參考尺與倍數、舊的股價圖
     "anchorFigures", "captureFigure", "revenueBars", "betShareLines", "mixFigures", "mixDetail", "pageDiagrams",
     "eventBlock", "pricedInPlain", "marketMultiples", "rulerChart", "priceFigure",
@@ -219,11 +219,13 @@ def test_app_js_has_no_dead_function() -> None:
     bodies, outside = _call_graph(APP_JS.read_text(encoding="utf-8"))
     assert len(bodies) > 40, "抓不到函式定義，這條守衛等於沒作用"
     dead = set(bodies) - _reachable(bodies, _entrypoints(bodies, outside))
-    assert not dead - KEEP_UNTIL_9C6, (
-        f"這些函式從入口走不到：{sorted(dead - KEEP_UNTIL_9C6)}——若是刻意保留，請改成有人消費它"
-    )
-    stale = sorted(KEEP_UNTIL_9C6 - dead)
-    assert not stale, f"保留清單裡這些已經拆掉或又有人呼叫了，從 KEEP_UNTIL_9C6 拿掉：{stale}"
+    assert not dead, f"這些函式從入口走不到：{sorted(dead)}——若是刻意保留，請改成有人消費它"
+
+
+def test_the_retired_functions_stay_gone() -> None:
+    """9C.6 拆掉的元件不准換個地方再定義回來（要回來先改 plan，不是悄悄復活）。"""
+    bodies, _outside = _call_graph(APP_JS.read_text(encoding="utf-8"))
+    assert not set(bodies) & RETIRED_IN_9C6, sorted(set(bodies) & RETIRED_IN_9C6)
 
 
 def test_the_stock_page_no_longer_reaches_the_dropped_blocks() -> None:

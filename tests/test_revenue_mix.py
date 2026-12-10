@@ -2,28 +2,15 @@
 
 守：①占比只畫頂層 0..1 的數值鍵——總額（total_*）與 `_` 開頭的鍵照列「沒畫」，不當成一個分部；②前一次的占比只在名稱逐字對得上時帶；
 ③只取生效那一筆（被更正的不印）、同一觀測期兩筆生效不挑一個；④as-of 只看那天以前記錄的；⑤客戶與 backlog 的文字照抄、先印第一句；
-⑥沒有觀測具名缺席；⑦頁面合約 B3 兩格讀頁外輸入；⑧前端只照抄。"""
+⑥沒有觀測具名缺席。頁面合約 B3 兩格與前端照抄的守衛隨 Phase 9C Step 9C.6 一起拆（個股頁不再畫營收從哪來）。"""
 from __future__ import annotations
 
 import json
-import re
 import sqlite3
 from datetime import date
-from pathlib import Path
 
 from alpha.providers.revenue_mix import revenue_mix
 from alpha.revenue_mix import backlog_text, customers_text, headline, share_parts
-from briefing.analyst_view import page_schema as ps
-from webapp.materialize import page_extra_for
-from test_webapp_static_js import KEEP_UNTIL_9C6, NOT_ON_STOCK_PAGE
-
-APP = (Path(__file__).resolve().parents[1] / "webapp" / "static" / "app.js").read_text(encoding="utf-8")
-
-
-def _body(name: str) -> str:
-    start = APP.index(f"function {name}(")
-    nxt = re.search(r"\n(?:async )?function |\nconst [A-Z_]+ =", APP[start + 10:])
-    return APP[start: start + 10 + (nxt.start() if nxt else len(APP))]
 
 
 def _db(rows):
@@ -73,26 +60,6 @@ def test_live_rows_only_superseded_and_conflicting_rows_are_not_printed_and_as_o
     assert early["shares"][0]["points"][-1]["parts"][0]["share"] == 0.97
     none = revenue_mix(conn, "X", as_of=date(2025, 1, 1))
     assert none["shares"] == [] and "占比" in none["absences"]["shares"]["reason"]
-
-
-def test_the_page_contract_reads_revenue_mix_and_backlog_from_the_page_input() -> None:
-    mix = {"shares": [{"field": "segment_revenue_share"}], "customers": {"as_of": "2025-12-31"}, "backlog": None}
-    extra = page_extra_for("X", None, revenue_mix=mix)
-    rows = {r["element"]: r for r in ps.fill_table({}, extra=extra)}
-    assert rows["B3.revenue_mix"]["state"] == "value" and rows["B3.backlog"]["absence_kind"] == "not_yet_recorded"
-    unread = page_extra_for("X", None, revenue_mix={"unread": {"kind": "upstream_unavailable"}}) or {}
-    rows = {r["element"]: r for r in ps.fill_table({}, extra=unread)}
-    assert rows["B3.revenue_mix"]["absence_kind"] == "upstream_unavailable"                  # 讀不到≠沒有紀錄
-
-
-def test_the_b3_figures_only_copy_the_materialized_mix() -> None:
-    # 2026-12-09（Phase 9C Step 9C.3）：個股頁不再畫營收從哪來（plan 9C.3 第 2 點）；函式到 9C.6 才拆，留著的這段照抄規則照驗
-    assert {"mixFigures", "mixDetail"} <= KEEP_UNTIL_9C6 & NOT_ON_STOCK_PAGE
-    fig = _body("mixFigures")
-    for copied in ("payload.revenue_mix", "p.share", "p.prev_share", "item.headline", "mix.absences", "mix.conflicts"):
-        assert copied in fig, copied
-    for forbidden in (".sort(", "value / ", "reduce(("):
-        assert forbidden not in fig and forbidden not in _body("mixDetail"), forbidden
 
 
 def _decl(node_reps, rep_id="lr_x"):
@@ -149,35 +116,6 @@ def test_a_newer_conflicted_observation_is_said_next_to_the_older_share() -> Non
     older_only = bet_share(["tech:x"], decls, "co:a", shares,
                            conflicts=[{"field": "segment_revenue_share", "as_of": "2024-03-31", "ids": ["x", "y"]}])
     assert older_only["items"][0]["newer_conflict"] is None
-    assert "item.newer_conflict" in _body("betShareLines")
-
-
-def test_the_page_contract_reads_bet_share_and_unread_is_not_absence() -> None:
-    from webapp.materialize import _page_bet_share
-
-    valued = {"items": [{"node": "tech:x", "value": "share"}, {"node": "tech:y", "value": None}], "absence": None}
-    extra = page_extra_for("X", None, bet=valued)
-    assert extra["bet_share"] == ["tech:x"]
-    rows = {r["element"]: r for r in ps.fill_table({}, extra=extra)}
-    assert rows["B3.bet_share"]["state"] == "value"
-    unread = page_extra_for("X", None, bet={"items": [], "absence": {"kind": "upstream_unavailable"}}) or {}
-    rows = {r["element"]: r for r in ps.fill_table({}, extra=unread)}
-    assert rows["B3.bet_share"]["absence_kind"] == "upstream_unavailable"
-    seats_only = _page_bet_share({"source": "seats", "focus": ["tech:x"]}, {"declarations": {}}, "co:a", {"shares": []}, {})
-    assert "敘事還沒宣告押哪一層" in seats_only["absence"]["reason"]   # 圖上坐的節點不是押注
-    unread_mix = {"unread": {"kind": "upstream_unavailable", "reason": "Engine C 讀不到（OperationalError）"}}
-    assert _page_bet_share({"source": "rides", "focus": ["tech:x"]}, {"declarations": {}}, "co:a", unread_mix,
-                           {})["absence"]["kind"] == "upstream_unavailable"
-
-
-def test_the_b3_bet_share_line_only_copies_the_materialized_items() -> None:
-    assert "betShareLines" in KEEP_UNTIL_9C6 & NOT_ON_STOCK_PAGE         # 9C.3 不再畫、9C.6 才拆
-    lines = _body("betShareLines")
-    for copied in ("payload.bet_share", "item.share", "item.segment", "item.period", "item.reason", "bet.absence"):
-        assert copied in lines, copied
-    for forbidden in (".sort(", "value / ", "reduce(("):
-        assert forbidden not in lines, forbidden
-    assert "item.why" in _body("mixDetail")
 
 
 def test_a_long_first_sentence_is_cut_at_the_last_separator_that_fits() -> None:

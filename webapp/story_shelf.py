@@ -11,8 +11,9 @@
    基準是現行那一版收進帳的時刻（對版也算：對版就是讀過新敘事、頁還站得住）。
    讀不到的來源照實寫「沒比到」，不壓成「沒有新東西」（L16）。
 
-物化時算（`webapp.materialize`：`story_since` 進故事頁那一塊、`shelf_entry` 進 overview），API 只照抄與排序
-（`webapp.api._story_shelf`；api.py 的匯入有白名單，不 import 本模組）——request path 不重算（AGENTS「APP reads cognition」）。
+物化時算（`webapp.materialize`：`story_since` 進故事頁那一塊、`shelf_entry` 進 overview），API 只讀 `lines` 亮名單列的
+「有新事」燈（`webapp.api._row_lamps`；書架 `_story_shelf` 與 API 的 `story_shelf` 鍵 Phase 9C Step 9C.6 拆掉；api.py 的匯入
+有白名單，不 import 本模組）——request path 不重算（AGENTS「APP reads cognition」）。
 本模組是純函式：不讀檔、不連庫、不跑子行程。
 """
 from __future__ import annotations

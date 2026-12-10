@@ -100,14 +100,10 @@ async def meta(request: Request) -> Response:
             f"GET /api/{API_VERSION}/meta",
             f"GET /api/{API_VERSION}/stocks",
             f"GET /api/{API_VERSION}/stocks/{{ticker}}",
-            f"GET /api/{API_VERSION}/structure-table",
             f"GET /api/{API_VERSION}/beta",
-            f"GET /api/{API_VERSION}/graph-walk",
-            f"GET /api/{API_VERSION}/structure-readings",
-            f"GET /api/{API_VERSION}/positions",
-            # 2026-10-02（Step 5.5）：/candidates（Phase 3 Step 3.6 加的路由）一直漏在這張清單外；
-            # 清單與路由表的一致性改由 tests/test_webapp_request_path.py 守（不再靠人記得）。
-            f"GET /api/{API_VERSION}/candidates",
+            # 清單與路由表的一致性由 tests/test_webapp_request_path.py 守（不再靠人記得）。
+            # ⚠ 2026-12-10（Phase 9C Step 9C.6）：/structure-table、/graph-walk、/structure-readings、/positions、
+            # /candidates 五條獨立路由拆掉——畫面不讀它們（圖頁與成績單由 /graph、/report-card 接好）；state kind 與物化照留。
             f"GET /api/{API_VERSION}/layer-notes",
             f"GET /api/{API_VERSION}/daily",
             # 2026-10-28：「圖」頁——讀圖、結構表、層說明、走圖、個股頁在請求時接起來（只接、不重算）
@@ -118,7 +114,7 @@ async def meta(request: Request) -> Response:
         "not_offered": [
             "沒有任何寫入端點：不下單、不記錄選擇、不改 thesis、不入圖、不核准 pq2。",
             "沒有 runtime LLM：APP 讀已經形成的判讀，不在點擊時產生新判斷。",
-            "不重算、不排序：/api/v1/structure-table 照抄 materialize 當下 structure_table() 的輸出（逐邊結構事實）；"
+            "不重算、不排序：/api/v1/graph 照抄 materialize 當下 structure_table() 的輸出（逐邊結構事實）；"
             "APP 不重排、不加權、不自建第二套結構評分；跨檔排序與首選已於 2026-09-23 退役。",
             "沒有部位尺寸：買多少、什麼時候買由使用者自行判斷並手動下單。",
         ],
@@ -196,29 +192,8 @@ def _calendar(items: Sequence[Mapping[str, Any]], *, today: Any, order: Mapping[
                     "日子、名冊的檢核點、反證與加碼條件的到期——到期是到時候重問，不是哪一份文件出來。"}
 
 
-SHELF_NOTE = ("有故事頁的檔，照寫的日期新到舊——閱讀順序，**不是推薦**；下面的候選清單照字母、組序不動。"
-              "「寫之後」只列指得回帳上編號的事，不用天數判過時。")
-NOTHING_SINCE = "寫之後沒有新東西"
-
-
-def _story_shelf(items: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    """故事頁書架（2026-12-04 使用者「APP 照做」）：只收 overview 帶 `story` 的檔（materialize 端 `webapp.story_shelf.shelf_entry`
-    組好每一列的字），照寫於、現行版新到舊；同一天照 ticker（索引，不是名次）。**純選取與排序**——「寫之後」一個字都不在這裡算。
-    讀不到的來源照實印「沒比到」，不壓成「沒有新東西」（L16）。"""
-    entries: list[dict[str, Any]] = []
-    for row in items:
-        story = row.get("story")
-        if not isinstance(story, Mapping):
-            continue
-        lines = [str(line) for line in story.get("lines") or ()]
-        absent = [f"沒比到：{a}" for a in story.get("absent") or ()]
-        entries.append({"ticker": row.get("ticker"), "name": _card_name(row),
-                        "state": (row.get("candidate") or {}).get("label"),
-                        "written_on": story.get("written_on"), "version_on": story.get("version_on"),
-                        "lines": (lines + absent) or [NOTHING_SINCE], "quiet": not lines and not absent})
-    entries.sort(key=lambda e: str(e.get("ticker") or ""))
-    entries.sort(key=lambda e: (str(e.get("written_on") or ""), str(e.get("version_on") or "")), reverse=True)
-    return {"entries": entries, "count": len(entries), "note": SHELF_NOTE}
+# ⚠ 2026-12-10（Phase 9C Step 9C.6）：故事頁書架（`_story_shelf`，API 的 `story_shelf` 鍵）拆掉——畫面 9C.3g 起併進名單，
+# 沒有讀者；「寫之後有新東西」只剩名單列上一個「有新事」的燈（`_row_lamps` 讀 `overview.story`）。
 
 
 LIST_NOTE = ("一檔一行一個燈；組序是閱讀順序、組內照代號——**不是名次**。有顏色的燈只給做完的檔（照現行規則的敘事＋短故事＋"
@@ -447,12 +422,10 @@ async def stocks(request: Request) -> Response:
                     "warning": held_warning if g["key"] == "held" else None} for g in groups],
         "buyer_health": _buyer_health(request),
         "benchmarks": _benchmarks(request),
-        # 首頁名單（Phase 9C 修訂 A11）：候選板每一檔一行一個燈；只有做完的有連結。上面的 stocks 與下面的 story_shelf／
-        # calendar／by_layer 都只剩做完的那幾頁——書架與分組卡片的畫面已併進名單（舊鍵 9C.6 才刪）。
+        # 首頁名單（Phase 9C 修訂 A11）：候選板每一檔一行一個燈；只有做完的有連結。上面的 stocks 與下面的
+        # calendar／by_layer 都只剩做完的那幾頁。`story_shelf`（書架）9C.6 拆掉；`stocks`／`groups`／`view_counters`
+        # 首頁不讀、留作 API 的總覽合約（壞檔不靜默丟、分組字彙由測試守），要不要拆交 Phase 9D。
         "list": _home_list(request, items),
-        # 故事頁書架（2026-12-04 使用者「APP 照做」）：只列有故事頁的檔、照寫的日期新到舊——閱讀順序不是推薦；
-        # 每一列的字 materialize 端組好（`webapp.story_shelf`），這裡只照抄與排序。
-        "story_shelf": _story_shelf(items),
         "calendar": _calendar(items, today=date.today(), order=order),
         "by_layer": _by_layer(items, order=order, labels=labels),
         # 常駐計數器（L14：真正的防呆是會自己出現的計數器，不是要人讀的段落）。
@@ -525,40 +498,22 @@ async def stock_detail(request: Request) -> Response:
 
 
 #: 每種 state kind 的「讀不到 vs 沒結論」說明——兩者不得同形，所以要各自講清楚。
+#: 只留有路由或有頁面整頁 503 要用它的那幾種（`/graph` 讀 structure_readings、`/report-card` 讀 positions）。
 _STATE_NOTES = {
-    "structure_table": ("跑 `python -m webapp materialize --structure-table`",
-                        "「artifact 讀不到」與「母體為空」是兩件事——後者會以 200 ＋ rows=[] ＋ population 計數回。"),
     "beta": ("跑 `python -m webapp materialize --beta`",
              "「artifact 讀不到」與「配置算不出來」是兩件事——後者會以 200 ＋ allocation.status=unavailable ＋ 理由回。"),
-    "graph_walk": ("跑 `python -m webapp materialize --graph-walk`",
-                   "「artifact 讀不到」與「走圖沒有命中」是兩件事——後者會以 200 ＋ 每型 hit_n=0（母體照印）回。"),
     "positions": ("跑 `python -m webapp materialize --positions`",
                   "「artifact 讀不到」與「還沒有任何真實部位」是兩件事——後者會以 200 ＋ live.rows=[] 回。"),
+    "structure_readings": ("python -m webapp materialize --structure-readings",
+                           "「artifact 讀不到」與「一份讀圖都還沒寫」是兩件事——後者會以 200 ＋ rows=[] 回。"),
 }
 
 
 # ⚠ 2026-09-22（Phase 0 Step 0a.2）：`/basket` 與 `/multi-year` 兩個路由退役——兩個 state kind
 # 已從封閉字彙移除（ROADMAP Phase 0／G1、G3），serve 它們只會回「未登記的 state kind」。
-# 2026-09-29（Phase 3 Step 3.6）候選狀態板接手：`/candidates` 是新路由，不是把這兩個改名回來。
-
-
-_STATE_NOTES["candidates"] = (
-    "python -m webapp materialize --candidates",
-    "「artifact 讀不到」與「可開為 0」是兩件事——後者會以 200 ＋ counts.open=0 回（可開為零就零，不為了非空放寬）。")
-
-
-async def candidates(request: Request) -> Response:
-    """候選狀態板：五組＋附組、三題與四盞燈 rollup（推導結果照抄；組內按 ticker 字母，不排序、不給尺寸）。"""
-    return await _serve_state(request, "candidates")
-
-
-_STATE_NOTES["structure_readings"] = (
-    "python -m webapp materialize --structure-readings",
-    "「artifact 讀不到」與「一份讀圖都還沒寫」是兩件事——後者會以 200 ＋ rows=[] 回。")
-
-
-async def structure_readings(request: Request) -> Response:
-    return await _serve_state(request, "structure_readings")
+# ⚠ 2026-12-10（Phase 9C Step 9C.6）：`/structure-table`、`/graph-walk`、`/structure-readings`、`/positions`、`/candidates`
+# 五條獨立路由拆掉（不留別名：未登記的路由直接 404）——畫面不讀它們；圖頁由 `/graph`、成績單由 `/report-card` 接好，
+# 首頁與個股頁讀 `candidates` 那一份照舊。五個 state kind 與它們的物化照留（心跳、圖頁、成績單、首頁都還讀）。
 
 
 async def _serve_state(request: Request, kind: str) -> Response:
@@ -577,24 +532,9 @@ async def _serve_state(request: Request, kind: str) -> Response:
     return _json(body)
 
 
-async def structure_table(request: Request) -> Response:
-    """跨標的結構表（`structure_table()` 的輸出照抄；不排序、沒有首選）。"""
-    return await _serve_state(request, "structure_table")
-
-
 async def beta(request: Request) -> Response:
     """資產配置：距目標多遠、現在在什麼水位（Engine D beta monitor 的輸出照抄）。"""
     return await _serve_state(request, "beta")
-
-
-async def graph_walk(request: Request) -> Response:
-    """走圖：九型問句的命中／母體（`query.graph_walk.collect()` 的輸出照抄；不排序、不合成跨型別數字）。"""
-    return await _serve_state(request, "graph_walk")
-
-
-async def positions(request: Request) -> Response:
-    """部位與問責：outcome 腳本與 Decision Store 計數器的輸出照抄。"""
-    return await _serve_state(request, "positions")
 
 
 # ⚠ 2026-12-06（Phase 9A Step 9A.3）：`/api/v1/watches` 與 `/api/v1/account-scorecard` 隨對應 state kind 退役
@@ -1001,12 +941,7 @@ def create_app(directory: Path | None = None, state_directory: Path | None = Non
         Route("/static/{asset}", static_asset, methods=["GET"]),
         Route(f"/api/{API_VERSION}/health", health, methods=["GET"]),
         Route(f"/api/{API_VERSION}/meta", meta, methods=["GET"]),
-        Route(f"/api/{API_VERSION}/structure-table", structure_table, methods=["GET"]),
         Route(f"/api/{API_VERSION}/beta", beta, methods=["GET"]),
-        Route(f"/api/{API_VERSION}/graph-walk", graph_walk, methods=["GET"]),
-        Route(f"/api/{API_VERSION}/positions", positions, methods=["GET"]),
-        Route(f"/api/{API_VERSION}/structure-readings", structure_readings, methods=["GET"]),
-        Route(f"/api/{API_VERSION}/candidates", candidates, methods=["GET"]),
         Route(f"/api/{API_VERSION}/layer-notes", layer_notes, methods=["GET"]),
         Route(f"/api/{API_VERSION}/daily", daily, methods=["GET"]),
         Route(f"/api/{API_VERSION}/graph", graph, methods=["GET"]),

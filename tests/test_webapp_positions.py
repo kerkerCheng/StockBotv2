@@ -233,18 +233,21 @@ def client(tmp_path):
     return TestClient(create_app(tmp_path))
 
 
-def test_endpoint_serves_the_artifact_verbatim(client) -> None:
-    body = client.get("/api/v1/positions").json()
+def test_report_card_serves_the_artifact_verbatim(client) -> None:
+    """2026-12-10（Phase 9C Step 9C.6）：獨立的 `/api/v1/positions` 拆掉（404，不留別名）——畫面讀成績單那一條，照抄同一份。"""
+    assert client.get("/api/v1/positions").status_code == 404
+    body = client.get("/api/v1/report-card").json()
     payload = fake_positions_payload()
-    assert body["kind"] == "positions"
-    assert body["rows"] == payload["rows"] and body["live"] == payload["live"]
-    assert body["counters"] == payload["counters"]
+    positions = body["positions"]
+    assert positions["kind"] == "positions"
+    assert positions["rows"] == payload["rows"] and positions["live"] == payload["live"]
+    assert positions["counters"] == payload["counters"]
     assert body["analyst_view_tickers"] == ["COHR"]
 
 
 def test_absent_is_503_with_its_own_remedy(tmp_path) -> None:
     ArtifactStore(tmp_path).write(materialize_view(fake_view("COHR")))
-    response = TestClient(create_app(tmp_path)).get("/api/v1/positions")
+    response = TestClient(create_app(tmp_path)).get("/api/v1/report-card")
     assert response.status_code == 503
     error = response.json()["error"]
     assert error["state_kind"] == "positions" and "materialize --positions" in error["remedy"]
@@ -253,11 +256,12 @@ def test_absent_is_503_with_its_own_remedy(tmp_path) -> None:
 
 @pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE"])
 def test_mutation_verbs_rejected(client, method: str) -> None:
-    assert client.request(method, "/api/v1/positions").status_code == 405
+    assert client.request(method, "/api/v1/report-card").status_code == 405
 
 
-def test_meta_declares_positions(client) -> None:
-    assert "GET /api/v1/positions" in client.get("/api/v1/meta").json()["endpoints"]
+def test_meta_declares_the_report_card_not_positions(client) -> None:
+    endpoints = client.get("/api/v1/meta").json()["endpoints"]
+    assert "GET /api/v1/report-card" in endpoints and "GET /api/v1/positions" not in endpoints
 
 
 def _js_function(source: str, name: str) -> str:

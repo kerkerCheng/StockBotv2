@@ -285,7 +285,8 @@ def rank_backlog(rows: Sequence[BacklogRow]) -> list[BacklogRow]:
 
 #: 閉環母體的封閉字彙（2026-10-07，Phase 7 Step 7.0g-2；plan A4、failure log #22 選項②）。
 #: in＝已持有 ∪ 有 thesis（使用者明示）∪（邊緣或量不到 ∩ 供給側有座位）∪ 現行候選（缺 X／可開；舊的等回落讀成可開）；
-#: non_multiple＝非邊緣、沒持有、沒有 thesis、不是現行候選——不寫敘事，它的文件進層說明當在位者或客戶的證據；
+#: non_multiple＝需求錨大買家／超大型權值（2026-12-06 Phase 9A 起；100 億市值門檻開著時另含非邊緣）、沒持有、沒有 thesis、
+#: 不是現行候選——不寫敘事，它的文件進層說明當在位者或客戶的證據；
 #: edge_no_seat＝邊緣或量不到但圖上沒有供貨座位——做一次「坐哪一層」短檢查，90 天後重問；
 #: not_buyable＝邊緣或量不到但買不到（`config/execution_access.json` 的例外；2026-11-19 使用者「可以做」，688818.SS）——
 #: 11-03 起不寫個股敘事、只當層證據；例外過了重查日就照市場規則算、自己回母體（INV-2）。

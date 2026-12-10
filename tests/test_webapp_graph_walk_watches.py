@@ -171,42 +171,33 @@ def client(tmp_path):
     return TestClient(create_app(tmp_path))
 
 
-def test_endpoints_serve_graph_walk_and_return_404_for_retired_routes(client) -> None:
-    walk = client.get("/api/v1/graph-walk").json()
+def test_retired_routes_return_404_and_the_graph_walk_artifact_stays(client, tmp_path) -> None:
+    """2026-12-10（Phase 9C Step 9C.6）：`/api/v1/graph-walk` 拆掉（圖頁由 `/api/v1/graph` 在請求時讀同一份）；
+    state kind 照留。已退役路由不留別名：直接 404。"""
+    for retired in ("/api/v1/graph-walk", "/api/v1/coverage", "/api/v1/watches", "/api/v1/account-scorecard"):
+        assert client.get(retired).status_code == 404, retired
+    walk, _freshness = StateArtifactStore(tmp_path / "state").read("graph_walk")
     assert walk["kind"] == "graph_walk" and walk["counts"] == fake_graph_walk_payload()["counts"]
-    assert walk["questions"] == fake_graph_walk_payload()["questions"]
-    # 已退役路由不留別名：直接 404。
-    assert client.get("/api/v1/coverage").status_code == 404
-    assert client.get("/api/v1/watches").status_code == 404
-    assert client.get("/api/v1/account-scorecard").status_code == 404
-
-
-def test_absent_graph_walk_is_503_with_remedy(tmp_path) -> None:
-    ArtifactStore(tmp_path).write(materialize_view(fake_view("COHR")))
-    response = TestClient(create_app(tmp_path)).get("/api/v1/graph-walk")
-    assert response.status_code == 503
-    error = response.json()["error"]
-    assert error["state_kind"] == "graph_walk" and "materialize --graph-walk" in error["remedy"]
-    assert not (tmp_path / "state" / "graph_walk.json").exists()
 
 
 @pytest.mark.parametrize("method", ["POST", "PUT", "PATCH", "DELETE"])
 def test_mutation_verbs_are_rejected(client, method: str) -> None:
-    assert client.request(method, "/api/v1/graph-walk").status_code == 405
+    assert client.request(method, "/api/v1/graph").status_code == 405
 
 
-def test_meta_declares_graph_walk_and_omits_retired(client) -> None:
+def test_meta_declares_graph_and_omits_retired(client) -> None:
     endpoints = client.get("/api/v1/meta").json()["endpoints"]
-    assert "GET /api/v1/graph-walk" in endpoints
-    for retired in ("GET /api/v1/coverage", "GET /api/v1/watches", "GET /api/v1/account-scorecard"):
+    assert "GET /api/v1/graph" in endpoints
+    for retired in ("GET /api/v1/graph-walk", "GET /api/v1/coverage", "GET /api/v1/watches",
+                    "GET /api/v1/account-scorecard"):
         assert retired not in endpoints
 
 
 def test_frontend_has_the_walk_view_and_no_ranking_of_gaps() -> None:
     """2026-10-28：「在等什麼」頁併進首頁（重看日在卡片與兩週日曆、停滯與追源需處置在心跳 watch 那一行）；
-    watches artifact 與 `/api/v1/watches` 照留（上面兩條測試）。
+    watches artifact 與 `/api/v1/watches` 已於 2026-12-06（Phase 9A）退役（上面那條測試守 404）。
     同日（第三步）「走圖」頁併進「圖」頁：研究缺口逐處印在「還沒讀的地方」、圖的整理工作只印件數；
-    graph_walk artifact 與 `/api/v1/graph-walk` 照留（`/api/v1/graph` 在請求時讀它）。"""
+    graph_walk artifact 照留（`/api/v1/graph` 在請求時讀它；獨立的 `/api/v1/graph-walk` 9C.6 拆掉）。"""
     source = (ROOT / "webapp" / "static" / "app.js").read_text(encoding="utf-8")
     assert "function renderGraph(" in source and "function graphHoles" in source
     assert "function renderGraphWalk" not in source and "function renderWatches" not in source

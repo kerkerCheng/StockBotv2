@@ -16,7 +16,7 @@ from datetime import date, datetime, timedelta, timezone
 import pytest
 from starlette.testclient import TestClient
 
-from webapp.api import NOTHING_SINCE, create_app
+from webapp.api import create_app
 from webapp.materialize import _raw_excerpts_by_company, materialize_view, write_vocabularies
 from webapp.store import ArtifactStore
 from webapp.story_shelf import shelf_entry, story_since
@@ -208,40 +208,14 @@ def _payload(ticker, *, story=None, label="可開", short=None):
     return payload
 
 
-def test_api_shelf_is_newest_written_first_and_the_list_order_does_not_move(tmp_path) -> None:
-    store = ArtifactStore(tmp_path)
-    late = _page(written_on="2026-12-04", created_at="2026-12-04T03:00:00+00:00",
-                 since=_since(raw=None))
-    rebound = _page(written_on="2026-11-27", created_at="2026-12-01T03:00:00+00:00")
-    early = _page(written_on="2026-11-27", created_at=BASE,
-                  since=_since(stale=True, current_brief_id="nb_new", current_brief_on="2026-12-01"))
-    for payload in (_payload("AAA", story=early, short="甲"), _payload("BBB"), _payload("CCC", story=late),
-                    _payload("DDD", story=rebound, label="已持有")):
-        store.write(payload)
-    write_vocabularies(store)
-    body = TestClient(create_app(tmp_path)).get("/api/v1/stocks").json()
-    shelf = body["story_shelf"]
-    assert [e["ticker"] for e in shelf["entries"]] == ["CCC", "DDD", "AAA"] and shelf["count"] == 3
-    by = {e["ticker"]: e for e in shelf["entries"]}
-    assert by["DDD"]["lines"] == [NOTHING_SINCE] and by["DDD"]["quiet"] is True and by["DDD"]["state"] == "已持有"
-    assert by["DDD"]["version_on"] != by["DDD"]["written_on"]               # 對過版：前端印「現行版」
-    assert by["AAA"]["name"] == "甲" and by["AAA"]["lines"][0].startswith("敘事換版") and by["AAA"]["quiet"] is False
-    assert all(line.startswith("沒比到：") for line in by["CCC"]["lines"]) and by["CCC"]["quiet"] is False
-    assert "不是推薦" in shelf["note"]
-    assert [row["ticker"] for row in body["stocks"]] == ["AAA", "BBB", "CCC", "DDD"]   # 候選清單照字母、不被書架帶動
-
-
-def test_api_without_any_story_page_has_an_empty_shelf(tmp_path) -> None:
-    store = ArtifactStore(tmp_path)
-    store.write(_payload("AAA"))
-    write_vocabularies(store)
-    shelf = TestClient(create_app(tmp_path)).get("/api/v1/stocks").json()["story_shelf"]
-    assert shelf["entries"] == [] and shelf["count"] == 0
-
-
-def test_the_front_end_no_longer_draws_the_shelf() -> None:
+def test_the_front_end_and_the_api_no_longer_carry_the_shelf(tmp_path) -> None:
     """2026-12-09（Phase 9C 修訂 A11，使用者「這一堆日期 你覺得可以嗎？ 要不要用燈號」）：書架併進名單——「寫於／現行版／
-    寫之後沒有新東西」不再印給人看；寫之後有新東西只剩名單列上一個「有新事」的燈（API 的 story_shelf 鍵 9C.6 才刪）。"""
+    寫之後沒有新東西」不再印給人看；寫之後有新東西只剩名單列上一個「有新事」的燈（讀 `overview.story` 的 `lines`）。
+    API 的 `story_shelf` 鍵 2026-12-10（Step 9C.6）拆掉——沒有讀者。"""
+    store = ArtifactStore(tmp_path)
+    store.write(_payload("AAA", story=_page()))
+    write_vocabularies(store)
+    assert "story_shelf" not in TestClient(create_app(tmp_path)).get("/api/v1/stocks").json()
     source = (__import__("pathlib").Path(__file__).resolve().parents[1] / "webapp" / "static" / "app.js").read_text(
         encoding="utf-8")
     assert "function renderStoryShelf(" not in source and "data.story_shelf" not in source

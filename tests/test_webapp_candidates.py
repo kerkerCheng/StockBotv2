@@ -97,13 +97,14 @@ def test_the_cli_flag_matches_the_kind() -> None:
     assert "candidates" in _STATE_FLAGS
 
 
-def test_the_route_serves_the_artifact_verbatim(tmp_path) -> None:
+def test_the_standalone_route_is_retired_and_the_artifact_stays(tmp_path) -> None:
+    """2026-12-10（Phase 9C Step 9C.6）：`/api/v1/candidates` 拆掉（畫面不讀它；首頁與個股頁在 `/stocks` 裡讀同一份）。
+    state kind 與物化照留——不留別名，路由直接 404。"""
     StateArtifactStore(tmp_path / "state").write(fake_candidates_payload())
     client = TestClient(create_app(tmp_path))
-    body = client.get("/api/v1/candidates").json()
+    assert client.get("/api/v1/candidates").status_code == 404
+    body, _freshness = StateArtifactStore(tmp_path / "state").read("candidates")
     assert body["kind"] == "candidates" and body["groups"]["open"][0]["ticker"] == "AXTI"
-    missing = TestClient(create_app(tmp_path / "empty")).get("/api/v1/candidates")
-    assert missing.status_code == 503 and "可開為 0" in missing.json()["error"]["note"]
 
 
 def test_materialize_candidates_keeps_an_explicit_empty_universe(monkeypatch, tmp_path) -> None:

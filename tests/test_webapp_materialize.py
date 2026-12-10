@@ -716,8 +716,8 @@ def test_materialize_many_opens_three_lines_once_and_closes_it(monkeypatch, tmp_
     opened, closed, seen = [], [], []
     monkeypatch.setattr(mat, "_three_lines_context", lambda tickers, as_of: opened.append(list(tickers)) or {"tag": "ctx"})
     monkeypatch.setattr(mat, "_close_three_lines", lambda ctx: closed.append(ctx))
-    for name in ("readings_context", "candidate_context", "_layer_notes_state", "_diagrams_loaded", "_seat_node_names",
-                 "_anchor_context", "_path_context", "_layer_reps_loaded", "_event_context", "_taglines_loaded",
+    for name in ("readings_context", "candidate_context", "_seat_node_names",
+                 "_anchor_context", "_path_context", "_event_context", "_taglines_loaded",
                  "node_labels_zh", "_story_pages_loaded"):
         monkeypatch.setattr(mat, name, lambda *a, **k: None)
     monkeypatch.setattr(mat, "_shared_providers", lambda: (None, None))

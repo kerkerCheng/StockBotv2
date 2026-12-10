@@ -93,8 +93,8 @@ def test_only_done_tickers_get_a_page_and_old_pages_of_the_rest_are_removed(tmp_
     _stub_page_gaps(monkeypatch, {"NOPE": ["card"], "UNREAD": ["card_unread"]})
     made: list[str] = []
     monkeypatch.setattr(mat, "materialize", lambda ticker, **kw: (made.append(ticker), (store.path_for(ticker), {}))[1])
-    for loader in ("readings_context", "_layer_notes_state", "_diagrams_loaded", "_seat_node_names", "_anchor_context",
-                   "_path_context", "_layer_reps_loaded", "_event_context", "_taglines_loaded", "node_labels_zh",
+    for loader in ("readings_context", "_seat_node_names", "_anchor_context",
+                   "_path_context", "_event_context", "_taglines_loaded", "node_labels_zh",
                    "_story_pages_loaded", "_three_lines_context", "_close_three_lines"):
         monkeypatch.setattr(mat, loader, lambda *a, **k: None)
     monkeypatch.setattr(mat, "_shared_providers", lambda: (None, None))
