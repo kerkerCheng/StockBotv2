@@ -557,10 +557,12 @@ def test_the_summary_line_and_the_full_heartbeat_count_it(monkeypatch, tmp_path:
 # ④ ⑤ 待做清單一格
 # ---------------------------------------------------------------------------
 
-def test_the_ledger_cell_counts_addon_rows_and_is_a_progress_cell() -> None:
+def test_the_ledger_cell_counts_addon_rows_and_belongs_to_the_round() -> None:
     from engine_b import todo_ledger as tl
 
-    assert "todo.addon_unchecked" in tl.LEDGER_KEYS and tl.PROGRESS_LABELS["todo.addon_unchecked"] == "加碼條件還沒查"
+    # 2026-12-10（Phase 9E Step 9E.1）：進展格退役；這一格歸一輪（排程輪與互動輪都做得了）
+    assert "todo.addon_unchecked" in tl.LEDGER_KEYS and tl.LEDGER_BY_KEY["todo.addon_unchecked"].owner == "round"
+    assert tl.LEDGER_BY_KEY["todo.addon_unchecked"].label == "加碼條件還沒查"
     board = {"counts": {}, "new_edges_check": {"status": "ok"}, "reading_change_check": {"status": "ok", "unchecked": 0},
              "groups": {"open": [{"ticker": "AAA", "addon_unchecked": ["讀到邊：客戶為什麼選它的變體"],
                                   "record_version": RECORD_VERSION_V2, "brief_id": "ib_a"},
@@ -574,7 +576,7 @@ def test_the_ledger_cell_counts_addon_rows_and_is_a_progress_cell() -> None:
                            "parked_without_expiry": lambda: [], "stale_lead_entities": lambda: 0,
                            "story_gaps": lambda: [], "admission_audit_ledger": lambda: ([], [])})
     row = {r.key: r for r in tl.collect(**params)}["todo.addon_unchecked"]
-    assert (row.count, row.progress) == (2, 2) and row.work == "AAA（1 項）、BBB（沒有 v2 敘事）"
+    assert row.count == 2 and row.work == "AAA（1 項）、BBB（沒有 v2 敘事）"
     unread = {r.key: r for r in tl.collect(**{**params, "candidates": None})}["todo.addon_unchecked"]
     assert unread.count is None
     # 持股讀不到（已持有那一半數不到）、舊板（列上沒有這一格）也是沒算，不是 0（INV-3）
@@ -582,4 +584,4 @@ def test_the_ledger_cell_counts_addon_rows_and_is_a_progress_cell() -> None:
     assert no_sheet["todo.addon_unchecked"].count is None and "持股沒讀到" in no_sheet["todo.addon_unchecked"].reason
     old = {**board, "groups": {"open": [{"ticker": "AAA", "record_version": RECORD_VERSION_V2}]}}
     stale = {r.key: r for r in tl.collect(**{**params, "candidates": old})}["todo.addon_unchecked"]
-    assert stale.count is None and "舊版" in stale.reason and stale.progress is None
+    assert stale.count is None and "舊版" in stale.reason

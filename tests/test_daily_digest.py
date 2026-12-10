@@ -481,33 +481,79 @@ def test_a_quota_warning_does_not_hide_a_real_failure_and_does_not_claim_the_ste
 
 
 def test_the_research_counters_print_zero_and_say_when_they_could_not_be_read() -> None:
-    """AGENTS：「未 triage N」「未檢 N」必印（L13）——字照 AGENTS 寫，0 也印，讀不到印「未讀到」不印 0。
-    2026-10-28 排版：非 0 一格一行；0 的格名字印在小字（每一格都還在）；未讀到另列警告。"""
+    """AGENTS：「未 triage N」「未檢 N」必印（L13）——0 也印、讀不到印「未讀到」不印 0。
+    2026-12-10（Phase 9E Step 9E.1）排版：第一行是下一步貼那一句（一輪到哪、剩你的）；只逐格列歸一輪、還沒到終局的格；
+    0 的格不再列名字（完整清單在落檔的完整心跳）；未讀到與「是 0 但沒算完」另列警告（INV-3）。"""
     from crons.daily_brief import TODO_COUNTERS, todo_block
+    from engine_b.todo_ledger import LedgerCount
 
-    # 2026-10-22 起 ⑤ 讀 engine_b.todo_ledger（ledger 組不出來時退回快照計數，仍是這一行）
+    # ledger 組不出來時退回快照計數（只列歸一輪、不是 0 的格）
     snapshot = {key: 0 for key, _label in TODO_COUNTERS}
     snapshot["todo.pending_triage"] = 102
     snapshot["todo.semantic"] = None
-    line = todo_block(snapshot)[1]
-    assert "未 triage 102" in line and "未檢 未讀到" in line and "讀圖該重讀 0" in line
-    from engine_b.todo_ledger import LedgerCount
-
+    fallback = todo_block(snapshot)
+    assert fallback[1] == "- 未 triage 102" and fallback[-1] == "-# 未 triage 102｜未檢 未讀到"
+    # 退回快照時也只列歸一輪的格：做深那一邊與舊尺不逐格列（變異：拿掉 ROUND_KEYS 過濾 → 本條紅）
+    assert todo_block(dict(snapshot, **{"todo.three_lines_card": 5, "todo.retired_ruler": 5})) == fallback
     rows = [LedgerCount(key, label, 0) for key, label in TODO_COUNTERS]
     rows[0].count, rows[3].count = 102, None
-    lines = todo_block(snapshot, rows, next_line="`/research-drain`")
-    assert lines[0] == "### ⑤ 下一次研究" and lines[1].startswith("- 未 triage 102 ")
-    assert lines[2] == "- ⚠ 未讀到（不是 0）：未檢"
-    zero = lines[3]
-    assert zero.startswith("-# 0 的格：") and "讀圖該重讀" in zero and "未 triage" not in zero
-    assert all(label in zero for _key, label in TODO_COUNTERS if label not in ("未 triage", "未檢"))  # 每一格都還在
-    assert lines[-1] == "-# 下一步貼：`/research-drain`"
+    lines = todo_block(snapshot, rows, next_line="研究面最新到 12-10 07:26（排程那一輪跑完，流進來的都到終局）")
+    assert lines[:2] == ["### ⑤ 下一次研究", "- 研究面最新到 12-10 07:26（排程那一輪跑完，流進來的都到終局）"]
+    assert lines[2].startswith("- 未 triage 102 ") and lines[3] == "- ⚠ 未讀到（不是 0）：未檢"
+    assert lines[-1] == "-# 未 triage 102｜未檢 未讀到" and not any("0 的格" in line for line in lines)
     quiet = todo_block(snapshot, [LedgerCount(key, label, 0) for key, label in TODO_COUNTERS])
-    assert quiet[1] == "- 每一格都是 0" and "未 triage" in quiet[2] and "未檢" in quiet[2]
-    # 0 的格有註記照帶（「新邊沒讀這次沒算」吞掉就和真的 0 同形，INV-3）
-    noted = [LedgerCount(key, label, 0, note="新邊沒讀這次沒算（候選板沒讀到圖）" if key == "todo.narrative" else None)
+    assert quiet == ["### ⑤ 下一次研究", "-# 未 triage 0｜未檢 0"]
+    # 做深那一邊與順手的不逐格列（它們在下一步貼那一句裡）
+    other = [LedgerCount(key, label, 5 if key in ("todo.three_lines_card", "todo.retired_ruler") else 0)
              for key, label in TODO_COUNTERS]
-    assert "敘事該重寫（新邊沒讀這次沒算（候選板沒讀到圖））" in todo_block(snapshot, noted)[2]
+    assert todo_block(snapshot, other) == quiet
+    # 歸一輪、0 但有附註的照帶（「新邊沒讀這次沒算」吞掉就和真的 0 同形，INV-3）；附註有三種意思，只說「有附註」（L12）。
+    # 做深那一邊的附註（「本週已開 2：…」）是資訊、不是沒算完——12-10 真實心跳 smoke 曾把它印成「是 0 但沒算完」
+    notes = {"todo.narrative": "新邊沒讀這次沒算（候選板沒讀到圖）", "todo.deep_dive": "本週已開 2：3167.TW、1815.TWO"}
+    noted = [LedgerCount(key, label, 0, note=notes.get(key)) for key, label in TODO_COUNTERS]
+    block = todo_block(snapshot, noted)
+    assert "- ⚠ 是 0 但有附註：敘事該重寫（新邊沒讀這次沒算（候選板沒讀到圖））" in block
+    assert not any("本週已開" in line for line in block)
+    # 第一行由 next_prompt 組出來時（有 focus），它已說了歸一輪的格哪些未讀到——下面不再說一次（同一件事只印一次）；組不出來時照說
+    said = todo_block(snapshot, rows, next_line="⚠ 未讀到（不是 0）：未檢；…", focus=(None, frozenset()))
+    assert sum("未讀到（不是 0）" in line for line in said) == 1 and said[-1] == "-# 未 triage 102｜未檢 未讀到"
+    assert "- ⚠ 未讀到（不是 0）：未檢" in todo_block(snapshot, rows, next_line="組不出來（KeyError）——看下面哪一格不是 0")
+
+
+def test_the_cells_under_the_first_line_are_only_what_the_round_left_and_never_said_twice() -> None:
+    """plan 9E.1 第 4 點「逐格只列 round_left 與警報」；同一件事只印一次。12-10 真實心跳 smoke：舊格式紀錄那一句已列
+    「未 triage 27、待深挖 lead 17」，下面又逐格各列一次、小字再一次——三次。focus 由 `todo_ledger.prompt_focus` 導出。"""
+    from crons.daily_brief import TODO_COUNTERS, todo_block
+    from engine_b import todo_ledger as tl
+    from engine_b.todo_ledger import LedgerCount
+
+    def ledger(**cells):  # 值＝(件數, 最老天數)
+        return [LedgerCount(key, label, cells.get(key, (0, None))[0], oldest_days=cells.get(key, (0, None))[1])
+                for key, label in TODO_COUNTERS]
+
+    snapshot = {key: 0 for key, _label in TODO_COUNTERS}
+    rows = ledger(**{"todo.pending_triage": (27, None), "todo.semantic": (5, 2)})
+    for row in rows:
+        if row.key == "todo.semantic":
+            row.work = "AAA、BBB"
+    cells = lambda block: [line for line in block[2:-1] if not line.startswith("- ⚠")]  # noqa: E731
+    # 上一輪清完、之後才流進來的：流量不逐格列（不叫人），只有最底下必印的小字
+    clean = {"finished_at": "2026-12-10T07:26:00+08:00", "by": "scheduled", "round_left": []}
+    assert cells(todo_block(snapshot, rows, "…", focus=tl.prompt_focus(rows, record=clean))) == []
+    # 沒清完：只列剩下的那一格（有細節的照列細節）；之後新進的未 triage 不列
+    left = dict(clean, round_left=[{"key": "todo.semantic", "label": "未檢", "count": 3}])
+    assert cells(todo_block(snapshot, rows, "…", focus=tl.prompt_focus(rows, record=left))) == \
+        ["- 未檢 5 條（AAA、BBB；最老 2 天）"]
+    # 舊格式紀錄：第一行列了現值，沒有細節的那一格不再列一次；有細節的照列
+    old = {"finished_at": "2026-12-10T07:26:00+08:00", "by": "scheduled"}
+    assert cells(todo_block(snapshot, rows, "…", focus=tl.prompt_focus(rows, record=old))) == \
+        ["- 未檢 5 條（AAA、BBB；最老 2 天）"]
+    # 今天沒跑：第一行沒列格，全部照列
+    missed = tl.prompt_focus(rows, record=clean, missed_today="跳過")
+    assert len(cells(todo_block(snapshot, rows, "…", focus=missed))) == 2
+    # 警報那一種（最老 ≥ 7 天）：上一輪清完也要列，讓你看到是哪幾件
+    stale = ledger(**{"todo.narrative": (1, tl.MAINTENANCE_NUDGE_DAYS)})
+    assert cells(todo_block(snapshot, stale, "…", focus=tl.prompt_focus(stale, record=clean)))[0].startswith("- 敘事該重寫 1 ")
 
 
 def test_the_disproof_line_always_prints_watching_touched_and_unwatched() -> None:

@@ -257,7 +257,11 @@ fetchers/{edgar,mops,mfn,rns}.py ↑      engine_c/etl_yfinance.py → SQLite
 > `DEEP_DIVES_PER_WEEK`（使用者點的一起算）——數的是開了沒；開了的那一則在「待深挖 lead」做到故事頁、照蒐證等級停放。
 > **涵蓋登記表 `COVERAGE`**：lead、佇列段、watch、到期類型、pq2 派工、假說、thesis、
 > 候選組、讀圖狀態的每一個值都登記去處（⑤ 的格，或 ③／等事件／機械段／終局／研究題庫／Phase plan），測試從各字彙 SSOT 列舉
-> 比對——新狀態沒登記就紅。SessionStart 的 Phase 提示與 ⑤ 最後一行「下一步貼」是同一個函式（`next_prompt`）。
+> 比對——新狀態沒登記就紅。SessionStart 提示的「研究面」那一句與 ⑤ 第一行「下一步貼」是同一個函式（`next_prompt`）。
+> **2026-12-10 晚（Phase 9E Step 9E.1；修訂 A14／A15「研究的一輪有終點」）** 每一格多標 `owner`（round 一輪必須做到終局／deep 做深那一邊、
+> 使用者開口才做／passive 舊尺、換版時跟著降），「進展格」退役；「下一步貼」改由**一輪的收尾紀錄**（排程寫在 `drain_run_<日期>.json`、
+> 互動輪由 `python -m engine_b.todo_ledger close-round` 寫 `round_close_<日期>.json`）＋當場的現值導出，流進新東西不再叫人，
+> 只有三種警報叫人；⑤ 逐格只列這一輪剩下的與警報那一格（`prompt_focus`）。怎麼讀住 OPERATIONS「一輪的收尾紀錄與『下一步貼』那一句」。
 > **2026-11-30（使用者看亞泰個股頁：「going concern 這一格為什麼還沒做」→「好 這邊補掉吧」）** 涵蓋表多兩個字彙：會死嗎第四盞的
 > 讀取狀態（`alpha.candidates.GOING_CONCERN_STATES`，照燈的缺席種類抄——燈的唯一判定仍是 `alpha.wipeout.going_concern_flag`；
 > 候選列加法欄 `going_concern`）與一檔對主題等權組的關係（`alpha.providers.theme_cohorts.COHORT_STATES`：組員／被某一組現行版的

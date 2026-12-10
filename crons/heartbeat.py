@@ -84,7 +84,6 @@ from alpha.candidates import GROUPS as CANDIDATE_GROUPS  # noqa: E402
 from alpha.candidates import SIDE_GROUPS as CANDIDATE_SIDE_GROUPS  # noqa: E402
 from alpha.candidates import SIDE_LABELS as CANDIDATE_SIDE_LABELS  # noqa: E402
 from engine_b.todo_ledger import LEDGER as TODO_LEDGER  # noqa: E402
-from engine_b.todo_ledger import SNAPSHOT_PROGRESS_KEYS as TODO_PROGRESS_KEYS  # noqa: E402
 
 #: 段序是封閉字彙：**五段，不多不少**。ARCHITECTURE §4.1 是它的規格來源。
 SECTION_TITLES: tuple[str, ...] = (
@@ -3031,9 +3030,9 @@ SNAPSHOT_KEYS: dict[str, str] = {
     # 待做清單（2026-10-22 使用者：「要確保以後的東西都不會被計數漏掉」）：短版 ⑤ 的每一格——由 LEDGER 導出（L16）
     **{row.key: f"待做 {row.label}" for row in TODO_LEDGER},
 }
-#: 快照多存、**不進**較昨 diff 的鍵（另一張封閉清單）：SessionStart 的「下一步貼」只讀得到快照，靠它們做跟短版 ⑤
-#: 同一個判斷（盲點修法 §1 第 2 條）；`todo.oldest_days` 天天 +1，放進 diff 就是恆亮的一項（L14-4）。
-SNAPSHOT_SIDE_KEYS: tuple[str, ...] = TODO_PROGRESS_KEYS
+#: 快照多存、**不進**較昨 diff 的鍵（另一張封閉清單）。原本存 `todo.progress`／`todo.oldest_days` 給開場提示判「只剩維護」；
+#: 2026-12-10（Phase 9E Step 9E.1）進展格退役、開場提示改讀一輪的收尾紀錄＋當場算的現值，這張清單現在是空的（留著給下一個只存不比的鍵）。
+SNAPSHOT_SIDE_KEYS: tuple[str, ...] = ()
 #: 較昨變動一行最多列幾項（其餘寫「另 N 項」）。
 DIFF_LIMIT = 12
 
@@ -3383,9 +3382,6 @@ def _compose_heartbeat(
     snapshot.update(dict.fromkeys(SNAPSHOT_SIDE_KEYS))
     if ledger is not None:
         snapshot.update({row.key: row.count for row in ledger})
-        from engine_b.todo_ledger import snapshot_progress
-
-        snapshot.update(snapshot_progress(ledger))
     try:
         previous, previous_date = load_previous_snapshot(snapshots, today=today)
     except Exception:  # noqa: BLE001

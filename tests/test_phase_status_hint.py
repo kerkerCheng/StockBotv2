@@ -21,7 +21,7 @@ def _run(tmp_path, monkeypatch, capsys, rows: str) -> str:
     readme.write_text(_HEADER + rows, encoding="utf-8")
     monkeypatch.setattr(hint, "PLANS_README", readme)
     # 今天 daily 快照存在時「貼什麼」改由待做計數決定（2fbd2427）；本檔只測對照表判讀，不讀真實快照
-    monkeypatch.setattr(hint, "_todo_counts", lambda: None)
+    monkeypatch.setattr(hint, "_paste_text", lambda *a, **k: "研究面：（測試不讀真實帳）")
     assert hint.main() == 0
     return json.loads(capsys.readouterr().out)["systemMessage"]
 
@@ -88,3 +88,39 @@ def test_next_step_prints_resume_pointer_and_executor_model(tmp_path, monkeypatc
         "| 7.2 | 回放 | ○ | 執行模型 | |\n", encoding="utf-8")
     msg = _run(tmp_path, monkeypatch, capsys, f"| 7 研究 | [p]({plan.as_posix()}) | active |\n")
     assert "7.2（回放）" in msg and "建議模型：便宜" in msg
+
+
+def test_a_step_is_done_only_when_its_state_starts_with_the_check(tmp_path, monkeypatch, capsys):
+    """2026-12-10：9C.7 狀態格「◐ …核完才 ✅ 並把 9E 轉 active」——舊判法看到 ✅ 就當做完，整張表都「做完」，
+    提示印「進度表讀不到」。粗體列名照讀。"""
+    plan = tmp_path / "plan.md"
+    plan.write_text(
+        "| Step | 內容 | 狀態 | 執行者 | commit |\n|---|---|---|---|---|\n"
+        "| **9C.6** | 拆舊 | ✅ 2026-12-10 | 便宜模型 | x |\n"
+        "| **9C.7** | 結案 | ◐ 剩 12-11 一格；核完才 ✅ | 便宜模型 | |\n", encoding="utf-8")
+    msg = _run(tmp_path, monkeypatch, capsys, f"| 9C 去蕪 | [p]({plan.as_posix()}) | active |\n")
+    assert "9C.7" in msg and "進度表讀不到" not in msg
+
+
+def test_the_research_line_says_where_each_number_came_from(monkeypatch):
+    """開場提示的「研究面」（Phase 9E Step 9E.1）：計數與「剩你的」都當場算；哪一樣算不出、改用今天 daily 的，就在句尾寫明。
+    12-10 smoke：計數當場算、剩你的讀早上快照，同一句話兩個時刻（可開待你選 3 vs 心跳當場 4）而沒有說。"""
+    from crons import scheduled_drain as sd
+    from engine_b.todo_ledger import LEDGER, LedgerCount
+
+    record = {"finished_at": "2026-12-10T07:26:00+08:00", "by": "scheduled", "round_left": []}
+    monkeypatch.setattr(sd, "round_inputs", lambda **k: {"record": record, "record_problem": None,
+                                                         "missed_today": None, "missed_two_days": False})
+    snap = {**{r.key: 0 for r in LEDGER}, "pq2.actionable": 3, "candidate.open_undecided": 3, "pq2.source_trace_review": 10}
+    monkeypatch.setattr(hint, "_snapshot_values", lambda: snap)
+    zero = [LedgerCount(r.key, r.label, 0) for r in LEDGER]
+    live = {"decide": 3, "choose": 4, "docs": 10}
+
+    monkeypatch.setattr(hint, "_live", lambda: (zero, live))
+    text = hint._paste_text()
+    assert "可開待你選 4" in text and "daily 的" not in text and "讀不到" not in text
+    monkeypatch.setattr(hint, "_live", lambda: (zero, None))
+    assert hint._paste_text().endswith("（剩你的那幾個數當場讀不到，用今天 daily 的）")
+    monkeypatch.setattr(hint, "_live", lambda: (None, live))
+    text = hint._paste_text()
+    assert text.endswith("（現值算不出，用今天 daily 的計數）") and "可開待你選 4" in text

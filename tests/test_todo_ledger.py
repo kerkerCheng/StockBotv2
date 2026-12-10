@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import ast
 import inspect
-from datetime import date
+from datetime import date, datetime, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -339,7 +339,8 @@ def test_story_page_gaps_count_tickers_one_fixture_per_kind() -> None:
     assert row.count == 3                                                   # 算檔，不算件（C 有兩種）
     assert row.work =="A（敘事換版）、B（等待沒登記）、C（等待沒登記／押的單位對不上）"
     assert row.oldest_days == (TODAY - date(2026, 10, 15)).days
-    assert "故事頁該對版 3" in tl.next_prompt({"todo.story_page": 3, "todo.progress": 0, "todo.oldest_days": 0})
+    assert tl.LEDGER_BY_KEY["todo.story_page"].owner == "round"
+    assert [c["label"] for c in tl.round_left([row])] == ["故事頁該對版"]
 
 
 def test_story_page_ledger_unreadable_is_not_zero_and_other_cells_still_print() -> None:
@@ -399,7 +400,7 @@ def test_pending_admission_tickers_skips_a_superseded_packet(monkeypatch) -> Non
 
 
 # ---------------------------------------------------------------------------
-# 三、下一步貼：只由計數導出，而且會滅
+# 三、一輪的終點與下一步貼（Phase 9E Step 9E.1；修訂 A14「研究的一輪有終點」）
 # ---------------------------------------------------------------------------
 
 def _counts(**values):
@@ -408,88 +409,158 @@ def _counts(**values):
     return base
 
 
-def test_next_prompt_is_silent_when_everything_is_zero() -> None:
-    assert tl.next_prompt(_counts()).startswith("今天沒有要貼的")
-
-
-def test_next_prompt_orders_decisions_then_research_then_phase() -> None:
-    text = tl.next_prompt(_counts(semantic=3), decision_batch="837 go", phase_step="7.1b")
-    assert text.index("837 go") < text.index("/research-drain") and "未檢 3" in text and "/phase-run" not in text
-    assert "/phase-run" in tl.next_prompt(_counts(), phase_step="7.1b")
-    assert "掃題材" in tl.next_prompt(_counts(), theme_due=True)
-    assert "48 小時內" in tl.next_prompt(_counts(disproof_touched=1))
-
-
-def test_the_old_ruler_cell_counts_but_is_passive() -> None:
-    """Phase 9C 修訂 A9（2026-12-09）：現行敘事還帶退役記號的份數照數（寫入端 ⑮ 同一個判法），但它是被動格——換版時照新題目寫、
-    不專程清：不推 /research-drain、不給最老天數。變異：拿掉 next_prompt 的 PASSIVE_KEYS → 第三個 assert 紅。"""
-    slot = SimpleNamespace(key="priced_in", text="已定價：自家三年 {own_history_basis} 第 {own_history_pctile} 百分位。")
-    old = SimpleNamespace(**{**vars(_brief("co:a")), "slots": (slot,)})
-    reason = _brief("co:b", brief_id="ib_2")
-    reason.candidate_state.reason = "不要：非邊緣"
-    clean = SimpleNamespace(**{**vars(_brief("co:c", brief_id="ib_3")),
-                               "slots": (SimpleNamespace(key="priced_in", text="現價只結帳到 FY2027 共識"),)})
-    row = _collect(briefs=[old, reason, clean])["todo.retired_ruler"]
-    assert (row.count, row.oldest_days) == (2, None) and "被動格" in (row.note or "")
-    assert "todo.retired_ruler" in tl.PASSIVE_KEYS
-    assert tl.next_prompt(_counts(retired_ruler=2)).startswith("今天沒有要貼的")
-    assert "舊尺" not in tl.next_prompt(_counts(retired_ruler=2, semantic=1, progress=1))
-    assert _collect(briefs=None)["todo.retired_ruler"].reason == "敘事 ledger 未讀到"
-
-
-def test_next_prompt_says_when_a_cell_was_not_read() -> None:
-    counts = _counts()
-    counts["todo.semantic"] = None
-    assert "未讀到" in tl.next_prompt(counts)
-
-
 def _ledger(**cells):
-    """LedgerCount 序列：每格 (count, progress, oldest_days)；沒寫的格全 0。"""
+    """LedgerCount 序列：每格 (count, oldest_days)；沒寫的格全 0。"""
     out = []
     for row in tl.LEDGER:
-        count, progress, oldest = cells.get(row.key.removeprefix("todo."), (0, 0, None))
-        out.append(tl.LedgerCount(row.key, row.label, count, oldest_days=oldest, progress=progress))
+        count, oldest = cells.get(row.key.removeprefix("todo."), (0, None))
+        out.append(tl.LedgerCount(row.key, row.label, count, oldest_days=oldest))
     return out
 
 
-def test_next_prompt_pushes_drain_only_on_progress_or_age() -> None:
-    """盲點修法 §1 第 2 條（整體盲點審查 2026-11-01 §1.3：十天 15 段 drain、候選狀態轉換 0）：格子非 0、但沒有一格歸零會讓
-    哪一檔離決定更近、最老不到 7 天 → 只剩維護，不推 drain；題材到期照提。"""
-    quiet = tl.next_prompt(_ledger(semantic=(3, 0, 2), leads=(5, 0, 3)), theme_due=True)
-    assert quiet.startswith("只剩維護") and "掃題材" in quiet and "未檢 3" in quiet and "待深挖 lead 5" in quiet
-    assert tl.next_prompt(_ledger(semantic=(3, 0, 2), addon_unchecked=(1, 1, 0))).startswith(
-        "`/research-drain`（進展：加碼條件還沒查 1）")
-    # 2026-11-03（第 18＋16 條）：敘事該重寫不再是進展格（它的進展件數「重開達成／已回落」隨等回落退役）
-    assert tl.next_prompt(_ledger(semantic=(3, 0, 2), narrative=(1, 1, 0))).startswith("只剩維護")
-    assert "進展：使用者 go 的工單 1" in tl.next_prompt(_ledger(leads=(2, 1, 1)))
-    assert tl.next_prompt(_ledger(semantic=(3, 0, 8))).startswith("`/research-drain`（最老 8 天）")
-    assert tl.next_prompt(_ledger(disproof_touched=(1, 1, None))).startswith(
-        "`/research-drain`（反證觸及：48 小時內）（進展：反證觸及 1）")
-    # 進展格算不出（候選板讀不到 → 加碼條件還沒查沒算）不是 0：照舊推（INV-3）
-    assert tl.next_prompt(_ledger(semantic=(3, 0, 2), addon_unchecked=(None, None, None))).startswith(
-        "`/research-drain`（進展格算不出，照舊推）")
+CLEAN = {"finished_at": "2026-12-10T07:26:00+08:00", "by": "scheduled", "stopped_why": None, "round_left": []}
+NO_ONE = {"decide": 0, "choose": 0, "docs": 0}
 
 
-def test_the_snapshot_path_makes_the_same_call() -> None:
-    """SessionStart 只讀得到快照：`snapshot_progress` 存的兩個值讓 Mapping 路徑做同一個判斷；舊快照沒有這兩個鍵就照舊推。"""
-    ledger = _ledger(semantic=(3, 0, 2))
-    snap = {**{r.key: r.count for r in ledger}, **tl.snapshot_progress(ledger)}
-    assert snap["todo.progress"] == 0 and snap["todo.oldest_days"] == 2
-    assert tl.next_prompt(snap).startswith("只剩維護")
-    assert tl.next_prompt({r.key: r.count for r in ledger}).startswith("`/research-drain`（進展格算不出")
+def test_every_cell_has_an_owner_from_the_closed_vocabulary() -> None:
+    """每格標歸誰（L16：分類跟著格走）；做深那一邊只有兩格、順手的只有舊尺；被動格由這一欄導出，不留第二套分類。"""
+    assert {row.owner for row in tl.LEDGER} <= set(tl.OWNERS)
+    assert set(tl.DEEP_KEYS) == {"todo.deep_dive", "todo.three_lines_card"}
+    assert tl.PASSIVE_KEYS == {"todo.retired_ruler"}
+    assert set(tl.ROUND_KEYS) == set(tl.LEDGER_KEYS) - set(tl.DEEP_KEYS) - tl.PASSIVE_KEYS
+    assert set(tl.STOP_REASONS) == {"time", "quota", "error"}             # 沒有「這一輪的身分不能做」
+    assert not hasattr(tl, "PROGRESS_LABELS") and not hasattr(tl, "next_prompt_legacy")
 
 
-def test_retired_price_kinds_are_no_longer_counted_and_addon_rows_are_progress() -> None:
-    """2026-11-03（第 18＋16 條）：已回落、重開達成、沒寫重開三種隨等回落退役——候選板清單就算還帶著（舊板）也不數；
-    進展改由「加碼條件還沒查」那一格給（候選板讀不到＝None，不是 0）。"""
+def test_a_finished_round_with_nothing_left_says_so_and_asks_nothing() -> None:
+    text = tl.next_prompt(_ledger(), record=CLEAN, yours=NO_ONE)
+    assert text.startswith("今天沒有要貼的（研究面最新到 12-10 07:26（排程那一輪跑完，流進來的都到終局）")
+    assert "/research-drain" not in text
+
+
+def test_new_inflow_after_a_clean_round_never_asks_you_to_drain() -> None:
+    """系統不得因為「又流進新東西」叫你再清一次（修訂 A14）。變異：把這一句改成推 /research-drain → 本條紅。"""
+    text = tl.next_prompt(_ledger(semantic=(3, 0), leads=(2, 1)), record=CLEAN, yours=NO_ONE)
+    assert "研究面最新到 12-10 07:26" in text and "之後新進 5 件，明早那一輪清" in text
+    assert "/research-drain" not in text and "要清的" not in text
+
+
+def test_a_round_that_stopped_early_names_the_cells_and_the_reason() -> None:
+    left = [{"key": "todo.semantic", "label": "未檢", "count": 3, "oldest_days": 1}]
+    rec = {**CLEAN, "stopped_why": "time", "round_left": left}
+    text = tl.next_prompt(_ledger(semantic=(3, 1)), record=rec, yours=NO_ONE)
+    assert "這一輪沒清完：未檢 3（收工時刻到）——明早排程自己接；要現在補才貼 `/research-drain`" in text
+    assert "之後新進" not in text                                          # 現值沒比收尾那一刻多
+    assert "原因沒記到" in tl.next_prompt(_ledger(semantic=(3, 1)), record={**rec, "stopped_why": None}, yours=NO_ONE)
+
+
+def test_a_skipped_scheduled_round_says_it_did_not_run_and_where_research_stands() -> None:
+    text = tl.next_prompt(_ledger(), record=CLEAN, yours=NO_ONE, missed_today="跳過（05:52）：工作目錄不乾淨")
+    assert text.startswith("排程 drain 今天沒跑（跳過（05:52）：工作目錄不乾淨）——最新只到 12-10 07:26（排程那一輪）")
+    assert text.endswith("貼 `/research-drain` 補")
+
+
+def test_yours_and_the_deep_side_are_listed_but_never_counted_as_the_round() -> None:
+    text = tl.next_prompt(_ledger(deep_dive=(1, None), three_lines_card=(2, None)), record=CLEAN,
+                          yours={"decide": 2, "choose": 1, "docs": 0}, decision_batch="837 go")
+    assert "剩你的：待你決定 2（先貼 `837 go`）｜可開待你選 1" in text and "等你給文件" not in text
+    assert "做深（你開口才做）：本週已開 1／2、卡該改版 2" in text
+    assert "之後新進" not in text and not text.startswith("今天沒有要貼的")
+    assert "待你決定 未讀到" in tl.next_prompt(_ledger(), record=CLEAN, yours={"decide": None, "choose": 0, "docs": 0})
+    assert "剩你的：讀不到" in tl.next_prompt(_ledger(), record=CLEAN, yours=None)
+
+
+def test_only_three_alerts_ask_for_you() -> None:
+    """會叫人的只有警報：反證觸及超過 48 小時、同一件 ≥ 7 天沒到終局、排程那一輪連兩天沒跑完。"""
+    assert "⚠ 反證觸及 1 條超過 48 小時沒處置" in tl.next_prompt(
+        _ledger(disproof_touched=(1, 2)), record=CLEAN, yours=NO_ONE)
+    assert "⚠" not in tl.next_prompt(_ledger(disproof_touched=(1, 1)), record=CLEAN, yours=NO_ONE)
+    assert "⚠ 未檢最老一件 7 天還沒到終局" in tl.next_prompt(_ledger(semantic=(2, 7)), record=CLEAN, yours=NO_ONE)
+    assert "⚠" not in tl.next_prompt(_ledger(semantic=(2, 6)), record=CLEAN, yours=NO_ONE)
+    assert "⚠ 排程那一輪連兩天沒跑完" in tl.next_prompt(_ledger(), record=CLEAN, yours=NO_ONE, missed_two_days=True)
+    # 做深那一邊與順手的再老也不叫人
+    assert "⚠" not in tl.next_prompt(_ledger(three_lines_card=(1, 30), retired_ruler=(71, 30)), record=CLEAN, yours=NO_ONE)
+
+
+def test_the_old_ruler_cell_is_passive_and_never_moves_the_round() -> None:
+    """修訂 A9 的被動格：照數，但不算進一輪的終點、不叫人。變異：把舊尺改歸 round → 本條紅。"""
+    assert tl.LEDGER_BY_KEY["todo.retired_ruler"].owner == "passive"
+    assert tl.next_prompt(_ledger(retired_ruler=(71, None)), record=CLEAN, yours=NO_ONE).startswith("今天沒有要貼的")
+    assert tl.round_left(_ledger(retired_ruler=(71, None))) == []
+
+
+def test_unread_is_not_zero_and_a_missing_record_is_said_not_guessed() -> None:
+    counts = _counts()
+    counts["todo.semantic"] = None
+    assert "⚠ 未讀到（不是 0）：未檢" in tl.next_prompt(counts, record=CLEAN, yours=NO_ONE)
+    text = tl.next_prompt(_ledger(), record=None, record_problem="近 7 天沒有任何一輪的收尾紀錄", yours=NO_ONE)
+    assert text.startswith("上一輪的收尾紀錄讀不到（近 7 天沒有任何一輪的收尾紀錄）") and "/research-drain" in text
+    # 舊格式（9E.1 之前）沒記沒清完的：照實說、列現值，分不出是不是之後新進
+    old = tl.next_prompt(_ledger(pending_triage=(27, 0)), record={**CLEAN, "round_left": None}, yours=NO_ONE)
+    assert "這份紀錄沒記沒清完的）——現在還沒到終局：未 triage 27（分不出是收尾前就在、還是之後新進）" in old
+
+
+def test_the_snapshot_path_has_no_ages_so_it_raises_no_age_alerts() -> None:
+    text = tl.next_prompt(_counts(semantic=3), record=CLEAN, yours=NO_ONE)
+    assert "之後新進 3 件" in text and "⚠" not in text
+
+
+def test_round_record_clears_the_reason_when_nothing_is_left_and_rejects_unknown_words() -> None:
+    moment = datetime(2026, 12, 11, 7, 20, tzinfo=timezone.utc)
+    clean = tl.round_record(_ledger(three_lines_card=(1, None)), finished_at=moment, by="scheduled", stopped_why="time")
+    assert clean["round_left"] == [] and clean["stopped_why"] is None
+    assert clean["deep"] == [{"key": "todo.three_lines_card", "label": "三條線卡該改版", "count": 1}]
+    left = tl.round_record(_ledger(semantic=(None, None)), finished_at=moment, by="interactive", stopped_why="error")
+    assert left["round_left"][0]["count"] is None and left["stopped_why"] == "error"      # 讀不到算沒清完
+    with pytest.raises(ValueError):
+        tl.round_record(_ledger(), finished_at=moment, by="cron", stopped_why=None)
+    with pytest.raises(ValueError):
+        tl.round_record(_ledger(), finished_at=moment, by="scheduled", stopped_why="cannot")
+
+
+def test_latest_round_picks_the_last_finished_round_of_either_kind(tmp_path) -> None:
+    import json
+
+    def put(name, payload):
+        (tmp_path / name).write_text(json.dumps(payload), encoding="utf-8")
+
+    put("drain_run_2026-12-09.json", {"status": "ok", "finished_at": "2026-12-09T07:00:00+08:00"})       # 舊格式
+    put("drain_run_2026-12-10.json", {"status": "skipped", "finished_at": "2026-12-10T05:52:00+08:00"})  # 跳過不算一輪
+    rec, problem = tl.latest_round(today=date(2026, 12, 10), out_dir=tmp_path)
+    assert problem is None and rec["finished_at"].startswith("2026-12-09") and rec["round_left"] is None
+    put("round_close_2026-12-10.json", {"finished_at": "2026-12-10T15:00:00+08:00", "by": "interactive",
+                                        "stopped_why": None, "round_left": []})
+    rec, _ = tl.latest_round(today=date(2026, 12, 10), out_dir=tmp_path)
+    assert rec["by"] == "interactive" and rec["round_left"] == []
+    put("drain_run_2026-12-11.json", {"status": "timeout", "finished_at": "2026-12-11T08:00:00+08:00",
+                                      "stopped_why": None, "round_left": None})
+    rec, _ = tl.latest_round(today=date(2026, 12, 11), out_dir=tmp_path)
+    assert rec["stopped_why"] == "time" and rec["round_left"] is None        # 沒結帳的由執行狀態推
+    (tmp_path / "drain_run_2026-12-12.json").write_text("{half", encoding="utf-8")
+    assert tl.latest_round(today=date(2026, 12, 12), out_dir=tmp_path)[0]["finished_at"].startswith("2026-12-11")
+    assert tl.latest_round(today=date(2027, 1, 30), out_dir=tmp_path) == (None, "近 7 天沒有任何一輪的收尾紀錄")
+
+
+def test_close_round_writes_the_record_and_refuses_leftovers_without_a_reason(tmp_path, monkeypatch, capsys) -> None:
+    from crons import heartbeat as hb
+
+    monkeypatch.setattr(tl, "ROUND_DIR", tmp_path)
+    monkeypatch.setattr(hb, "collect_ledger", lambda **_kw: _ledger(semantic=(2, 0)))
+    assert tl.close_round_main(["close-round"]) == 2 and not list(tmp_path.glob("round_close_*.json"))
+    assert tl.close_round_main(["close-round", "--why", "time"]) == 0
+    written = list(tmp_path.glob("round_close_*.json"))
+    assert len(written) == 1 and '"stopped_why": "time"' in written[0].read_text(encoding="utf-8")
+    monkeypatch.setattr(hb, "collect_ledger", lambda **_kw: None)
+    assert tl.close_round_main(["close-round"]) == 1                     # 組不出來不寫一份假的「清完了」
+
+
+def test_retired_price_kinds_are_no_longer_counted() -> None:
+    """2026-11-03（第 18＋16 條）：已回落、重開達成、沒寫重開三種隨等回落退役——候選板清單就算還帶著（舊板）也不數。"""
     reopen = {"kind": "reopen_met", "ticker": "AXTI", "company_id": "co:axt", "brief_id": "ib_1"}
     rows = _collect(candidates=_board(reopen, dict(reopen, kind="no_reopen", ticker="X", company_id="co:x"),
                                       dict(reopen, kind="pulled_back", ticker="Y", company_id="co:y")))
     assert rows["todo.narrative"].count == 0
-    assert set(tl.PROGRESS_LABELS) == {"todo.disproof_touched", "todo.confirm_touched", "todo.addon_unchecked",
-                                       "todo.leads"}
-    assert _collect(candidates=None)["todo.addon_unchecked"].progress is None
-    assert rows["todo.semantic"].progress == 0 and rows["todo.leads"].progress == 0
+    assert _collect(candidates=None)["todo.addon_unchecked"].count is None
 
 
 # ---------------------------------------------------------------------------
@@ -572,7 +643,7 @@ def test_three_lines_card_counts_stale_cards_of_open_and_held_only() -> None:
     不要那一組（DDD）舊了也不算；沒有卡的可開（BBB 沒卡）不算——沒有卡是「做深還沒做」，不是卡該改版。"""
     cards = [_card("AAA", "newer_filing"), _card("CCC", "period_age"), _card("DDD", "newer_filing"), _card("EEE", "period_age")]
     row = _lines_cell(_lines_board(), cards)
-    assert row.count == 2 and row.work == "AAA（已有新一期財報）、CCC（資產負債表日太舊）" and row.progress == 0
+    assert row.count == 2 and row.work == "AAA（已有新一期財報）、CCC（資產負債表日太舊）"
     fresh = _lines_cell(_lines_board(), [_card("AAA", "fresh"), _card("CCC", "fresh")])
     assert fresh.count == 0 and fresh.work is None
 
@@ -590,4 +661,4 @@ def test_three_lines_card_cell_says_only_an_interactive_session_can_clear_it() -
     """改版只在互動 session（`add_card` 拒收無人值守的寫入身分）——歸零的做法要寫明，排程 drain 才不會空轉。"""
     row = tl.LEDGER_BY_KEY["todo.three_lines_card"]
     assert row.unit == "張" and "互動 session" in row.command and "排程 drain 不得寫卡" in row.command
-    assert "todo.three_lines_card" not in tl.PROGRESS_LABELS
+    assert row.owner == "deep"                                            # 一輪不清它（Phase 9E Step 9E.1）

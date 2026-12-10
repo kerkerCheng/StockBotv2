@@ -191,6 +191,46 @@ schtasks /Query /TN StockBotv2-BriefDeadline /FO LIST /V            # Status=Rea
 改時間：`config/daily_routine.json` 的 `drain.wrap_up_local`／`brief_deadline_local`（收工必須早於照寄）→
 `python scripts\register_drain_task.py`（dry-run）→ `--apply`。回滾：`drain.enabled=false`（⑲ 當場寄，回到 12-10 前）。
 
+### 一輪的收尾紀錄與「下一步貼」那一句（Phase 9E Step 9E.1，2026-12-10 晚起）
+
+修訂 A14／A15「研究的一輪有終點」：短版 ⑤ 第一行與開場提示的「研究面」是同一句（`engine_b.todo_ledger.next_prompt`），
+由**最近一輪的收尾紀錄**＋當場算的現值機械導出，不再因為「流進新東西」叫你清。
+
+```
+排程那一輪   drain 收尾時（持鎖中，約 11 秒）算一次待做清單 → drain_run_<日期>.json 多四欄：
+             by（scheduled）、stopped_why（time／quota／error／null）、round_left（歸一輪、還沒到終局的格）、deep／passive
+             清單組不出來：round_left = null ＋ round_problem（不寫一份假的「清完了」）
+互動那一輪   python -m engine_b.todo_ledger close-round [--why time|quota|error]
+             → library/private/heartbeat/round_close_<日期>.json（同一種紀錄；有剩下卻沒給 --why 會 exit 2）
+讀           近 7 天兩種紀錄取最新的一份（todo_ledger.latest_round）；scheduled_drain.round_inputs 另判
+             「今天排程沒跑」「排程那一輪連兩天沒跑完」
+```
+
+它只會拼出這幾種句子（`round_left` 空＝「流進來的都到終局」；不空＝「這一輪沒清完：…（原因）——明早排程自己接」；
+今天沒跑＝「貼 `/research-drain` 補」；之後新進＝「之後新進 N 件，明早那一輪清」——**這一句不叫人**；
+9E.1 之前的舊紀錄沒有 `round_left`＝「這份紀錄沒記沒清完的」＋現值、寫明分不出是收尾前就在還是之後新進）。
+**只有三種警報叫人**：反證觸及超過 48 小時沒處置、任一歸一輪的格最老 ≥ 7 天、排程那一輪連兩天沒跑完。
+每一格歸誰（`owner`：round／deep／passive）住 `engine_b/todo_ledger.py` 的 `LEDGER`；做深那一邊（做深、三條線卡該改版）你開口才做，
+舊尺那一格是被動格（換版時跟著降），兩者都不算進一輪的終點。
+
+查證：
+```powershell
+& '.venv\Scripts\python.exe' crons\phase_status_hint.py                      # 開場提示（含「研究面」那一句；約 12 秒）
+Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json            # by／stopped_why／round_left
+```
+
+#### Sandbox impact review 五步（2026-12-10 晚：Phase 9E Step 9E.1「一輪有終點」——短版 ⑤、開場提示、排程 drain 的紀錄多一段、新命令 `close-round`）
+
+使用者 12-10 選 B：9C 結案（12-11 那一格）前先做 9E.1；今晚做第 1–4、7、8 點，第 5（用詞）、6（心跳多一行流量）、9（補分的身分值）點等 12-11 核完 9C 再做。
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | **daily 每一步的命令字串一個字沒改，沒有新增連網主機。** ①⑱ 心跳（短版 ⑤）：第一行改由 `next_prompt`＋`round_inputs` 導出——多讀 `library/private/heartbeat/` 近 7 天的 `drain_run_*.json`、`drain_trigger_*.json`、`round_close_*.json` 與 `config/daily_routine.json` 的 `drain` 段，全唯讀；逐格只列這一輪剩下的與警報那一格（`todo_ledger.prompt_focus`）；快照少寫兩個側鍵 `todo.progress`／`todo.oldest_days`（只有開場提示讀過，已改）。②**排程 drain**（`crons\scheduled_drain.py run`）收尾、放鎖之前多算一次待做清單（`collect_round_ledger`＝心跳同一支 `collect_ledger`：本機帳與已物化的 artifact，唯讀，約 11 秒；鎖的 TTL＝時限＋15 分），結果多寫進**同一份** `drain_run_<日期>.json`——不多一個檔、不多一個權限。③**SessionStart hook** `crons/phase_status_hint.py`：多當場算一次待做清單與「剩你的」三個數（待辦池、候選板 artifact、看了沒買的帳，唯讀），20 秒時限的 daemon 執行緒、超時改用今天快照並在句尾寫明；實量 12.6 秒。同一支順手修「狀態格裡有 ✅ 就當做完」（9C.7「◐ …核完才 ✅…」讓提示印「進度表讀不到」，L17）。④**新命令** `python -m engine_b.todo_ledger close-round`：只讀帳、只寫 `library/private/heartbeat/round_close_<日期>.json`（derived，不是 authority）；不取寫入鎖、不鑄號、不連外；只給互動 session 在一輪收尾時跑，排程不呼叫它 |
+| **2 skill／prompt／本檔** | 本節與上一節。research-drain skill 收尾接 `close-round`、收尾摘要的順序是 9E.3 的事（照 plan；今晚 skill 與排程 drain 的 prompt 都沒改）——在那之前互動輪沒有紀錄，提示照實讀最近一份排程紀錄 |
+| **3 最窄 rule** | 不新增 `.codex/rules`、不改 `.claude/settings*.json`、不加放行；`close-round` 在互動 session 照一般權限詢問 |
+| **4 permission contract test** | `tests/test_todo_ledger.py`（每格 `owner` 在字彙內、六種句子、三種警報、被動格不動終點、未讀到不是 0、`round_record`／`latest_round`、`close-round` 只寫 heartbeat 底下）、`tests/test_scheduled_drain.py`（`stop_reason` 參數化、`round_fields` 組不出來不寫假的清完、`round_inputs`、跑完那一條帶結帳）、`tests/test_daily_digest.py`（⑤ 只列這一輪剩下的、同一件事只印一次、附註不歸類）、`tests/test_phase_status_hint.py`（數字的來源寫明、✅ 開頭才算做完）；三個模組仍在 request path 禁用清單（`tests/test_webapp_request_path.py` 綠）。變異 11 條全紅（「之後新進」改推 drain、被動格歸一輪、連兩天不叫人、逾時記成出錯、⑤ 列做深格、做深附註、未讀到印兩次、流量逐格列、說過的又列、剩你的一律讀快照、✅ 判法） |
+| **5 端到端 smoke** | 12-10 晚在真實工作樹：心跳（不寄、不寫快照）exit 0，⑤ 剩兩行（第一行＋必印小字；改前同一個「未 triage 27」印三次、「做深本週已開 2」被印成「是 0 但沒算完」）；開場提示 12.6 秒、「可開待你選」與心跳同數（改前讀早上快照 3、心跳當場 4）。回放 12-06～12-10（快照＋當時的 drain 紀錄）：12-07 印「排程 drain 今天沒跑（跳過…working tree 不乾淨）」、12-08 多「⚠ 排程那一輪連兩天沒跑完」、其餘三天是舊格式紀錄照實印「這份紀錄沒記沒清完的」＋現值。⚠ **L13 真驗收等 12-11 05:1x 真排程**：`drain_run_2026-12-11.json` 有 `by`／`stopped_why`／`round_left`；短版 ⑤ 第一行是「研究面最新到 12-11 …」或「這一輪沒清完：…」；之後開的第一個 session 提示同一句 |
+
 #### Sandbox impact review 五步（2026-12-10：Phase 9C Step 9C.7 補記——9C.3、修訂 A8、9C.3f、failure log #208 四處排程會跑的改動當時沒寫；＋#206 第 2 次當下修）
 
 9C.7 對 9C 期間每個 commit 逐一對照「排程會跑的檔」時，這四處改到 ⑬ 物化或寫入端（排程 drain 也會走），當時的 commit 沒附五步——補在這裡。

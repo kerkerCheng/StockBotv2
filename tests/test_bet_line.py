@@ -399,7 +399,7 @@ def test_the_todo_ledger_retires_the_three_bet_line_admin_cells() -> None:
                                  "new_edges_check": {"status": "ok"}, "reading_change_check": {"status": "ok", "unchecked": 0},
                                  "checkpoint_check": CHECKPOINT_OK})
     for key in ("todo.bet_line", "todo.bet_vague", "todo.no_check_day"):
-        assert key not in cells and key not in tl.LEDGER_BY_KEY and key not in tl.PROGRESS_LABELS
+        assert key not in cells and key not in tl.LEDGER_BY_KEY
     assert tl.COVERAGE["bet_line:not_written"] == "retired_admin"
     assert tl.COVERAGE["doubling:vague"] == "retired_admin"
     assert tl.COVERAGE["check_day:none"] == "retired_admin"

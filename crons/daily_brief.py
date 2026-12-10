@@ -935,60 +935,73 @@ TODO_COUNTERS: tuple[tuple[str, str], ...] = tuple((row.key, row.label) for row 
 
 
 def todo_block(snapshot: Mapping[str, Any], ledger: Sequence[Any] | None = None,
-               next_line: str | None = None) -> list[str]:
-    """⑤：非 0 的格一格一行（工作量、最老天數）；0 的格名字印在小字（L14：每格都出現；AGENTS「未 triage N」
-    「未檢 N」必印——0 也在這一行點名）；未讀到的另列警告（不是 0）。組不出 ledger 退回快照計數。最後一行小字是下一步。"""
-    from engine_b.todo_ledger import LEDGER_BY_KEY
+               next_line: str | None = None, *,
+               focus: tuple[frozenset[str] | None, frozenset[str]] | None = None) -> list[str]:
+    """⑤（2026-12-10 Phase 9E Step 9E.1 改版；修訂 A14「研究的一輪有終點」）：第一行是下一步貼那一句（一輪到哪、剩你的、警報）；
+    下面逐格列**歸一輪、還沒到終局**的格（工作量、最老天數）——0 的格不再列名字，完整清單在落檔的完整心跳（`render_cells`）。
+    AGENTS「未 triage N」「未檢 N」必印：小字一行，0 也印、讀不到印「未讀到」。未讀到的另列警告——不和真的 0 同形（INV-3）。
+    `focus`＝第一行是 `next_prompt` 組出來的（`todo_ledger.prompt_focus` 的 (listed, named)）：只列 listed 的格（這一輪剩下的＋
+    警報那一格；「之後新進」不逐格列）、named 的格沒有細節就不再列一行、歸一輪的未讀到不再說一次（第一行的警報說了）——同一件事只印一次。
+    None＝第一行組不出來，大於 0 的都列、未讀到都說。
+    歸一輪、是 0 但有附註的另列一行——附註有三種意思（「新邊沒讀這次沒算」「等你核准 N 檔」「另 N 則缺分類先補」），
+    所以只說「有附註」、不替它歸類（L12）；做深那一邊與舊尺的附註是資訊，在完整心跳。組不出 ledger 退回快照計數。"""
+    from engine_b.todo_ledger import LEDGER_BY_KEY, ROUND_KEYS
 
     lines = ["### ⑤ 下一次研究"]
+    if next_line:
+        lines.append(f"- {next_line}")
     if ledger is not None:
-        live, zero, unread = [], [], []
+        values = {row.key: row.count for row in ledger}
+        listed, named = focus if focus is not None else (None, frozenset())
+        live, noted, unread = [], [], []
         for row in ledger:
             if row.count is None:
-                unread.append(row.label)
+                if not (focus is not None and row.key in ROUND_KEYS):
+                    unread.append(row.label)
+            elif row.key not in ROUND_KEYS:
+                continue
             elif row.count == 0:
-                # 0 的格有註記就照帶（「新邊沒讀這次沒算」吞掉就和真的 0 同形——INV-3；與 render_cells 同一條規則）
-                zero.append(row.label + (f"（{row.note}）" if row.note else ""))
-            else:
+                if row.note:
+                    noted.append(f"{row.label}（{row.note}）")
+            elif listed is None or row.key in listed:
                 unit = LEDGER_BY_KEY[row.key].unit
                 bits = [b for b in (row.work, f"最老 {row.oldest_days} 天" if row.oldest_days else None, row.note) if b]
-                live.append(f"- {row.label} {row.count} {unit}" + (f"（{'；'.join(bits)}）" if bits else ""))
-        lines.extend(live or ["- 每一格都是 0"])
+                if bits or row.key not in named:
+                    live.append(f"- {row.label} {row.count} {unit}" + (f"（{'；'.join(bits)}）" if bits else ""))
+        lines.extend(live)
         if unread:
             lines.append("- ⚠ 未讀到（不是 0）：" + "、".join(unread))
-        if zero:
-            lines.append(f"-# 0 的格：{'、'.join(zero)}")
+        if noted:
+            lines.append("- ⚠ 是 0 但有附註：" + "、".join(noted))
     else:
-        cells = [f"{label} {'未讀到' if snapshot.get(key) is None else snapshot.get(key)}" for key, label in TODO_COUNTERS]
-        lines.append("- " + "｜".join(cells))
+        values = {key: snapshot.get(key) for key, _label in TODO_COUNTERS}
+        cells = [f"{label} {values[key]}" for key, label in TODO_COUNTERS if key in ROUND_KEYS and values[key]]
+        if cells:
+            lines.append("- " + "｜".join(cells))
         lines.append("-# 清單組不出來，只有計數")
-    if next_line:
-        lines.append(f"-# 下一步貼：{next_line}")
+    must = [(key, label) for key, label in TODO_COUNTERS if key in ("todo.pending_triage", "todo.semantic")]
+    lines.append("-# " + "｜".join(f"{label} {'未讀到' if values.get(key) is None else values.get(key)}" for key, label in must))
     return lines
 
 
-def next_step_line(*, snapshot: Mapping[str, Any], ledger: Sequence[Any] | None, now: datetime) -> str:
-    """⑤ 的「下一步貼」：研究計數、Phase 下一步、題材到期——全部機械導出（`todo_ledger.next_prompt`）。
-    ③ 的批次指令不在這裡（它是最後一則）；要清的格上面已逐行列出，這裡只留命令本身。"""
-    from crons import heartbeat as hb
-    from crons import phase_status_hint
-    from engine_b.todo_ledger import next_prompt
+def next_step_line(*, snapshot: Mapping[str, Any], ledger: Sequence[Any] | None, now: datetime
+                   ) -> tuple[str, tuple[frozenset[str] | None, frozenset[str]] | None]:
+    """⑤ 的第一行（Phase 9E Step 9E.1）：由最近一輪的收尾紀錄與當場的計數機械導出（`todo_ledger.next_prompt`；
+    輪次狀態走 `scheduled_drain.round_inputs`，開場提示同一份——L16）。③ 的批次指令不在這裡（它是最後一則）。
+    Phase 下一步與題材到期不在這一句：開場提示各有自己的一行。回 (第一行, 逐格那幾行的 focus)——focus 走同一份輪次狀態
+    （`todo_ledger.prompt_focus`）；ledger 組不出來時是 None（退回快照計數那條路不用它）。"""
+    from crons import scheduled_drain as sd
+    from engine_b.todo_ledger import next_prompt, prompt_focus
 
-    try:
-        phase_step = phase_status_hint.active_step_text()
-    except Exception:  # noqa: BLE001
-        phase_step = None
-    try:
-        _line, theme_due = hb.theme_scan_line(now=now)
-    except Exception:  # noqa: BLE001
-        theme_due = False
+    inputs = sd.round_inputs(today=now.astimezone(sd._tz()).date(), now=now)
     counts = ledger if ledger is not None else {key: snapshot.get(key) for key, _ in TODO_COUNTERS}
-    text = next_prompt(counts, decision_batch=None, phase_step=phase_step, theme_due=bool(theme_due))
-    # 要清的格上面已逐行列出：「——要清的：…」只留在 SessionStart 那一行（drain 與只剩維護兩種開頭都切；後面的「；然後」照留）
-    if text.startswith(("`/research-drain`", "只剩維護")):
-        head, _, rest = text.partition("——")
-        return head + ("；然後 " + rest.split("；然後 ", 1)[1] if "；然後 " in rest else "")
-    return text
+    yours = {"decide": snapshot.get("pq2.actionable"), "choose": snapshot.get("candidate.open_undecided"),
+             "docs": snapshot.get("pq2.source_trace_review")}
+    line = next_prompt(counts, record=inputs["record"], record_problem=inputs["record_problem"], yours=yours,
+                       missed_today=inputs["missed_today"], missed_two_days=inputs["missed_two_days"])
+    focus = (prompt_focus(ledger, record=inputs["record"], missed_today=inputs["missed_today"])
+             if ledger is not None else None)
+    return line, focus
 
 
 def copy_line(batch: str | None) -> list[str]:
@@ -1184,10 +1197,10 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
 
     def todo_part() -> list[str]:
         try:
-            nxt = next_step_line(snapshot=snapshot, ledger=ledger, now=now)
+            nxt, focus = next_step_line(snapshot=snapshot, ledger=ledger, now=now)
         except Exception as exc:  # noqa: BLE001 — 下一步組不出來不帶走 ⑤
-            nxt = f"組不出來（{type(exc).__name__}）——看上面哪一格不是 0"
-        return todo_block(snapshot, ledger, nxt)
+            nxt, focus = f"組不出來（{type(exc).__name__}）——看下面哪一格不是 0", None
+        return todo_block(snapshot, ledger, nxt, focus=focus)
 
     blocks.append(guarded("① Lead 抓了什麼", leads_part))
     blocks.append(guarded("② 市場大事", events_part))

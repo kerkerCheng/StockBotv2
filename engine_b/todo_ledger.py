@@ -19,7 +19,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
 
@@ -29,6 +30,7 @@ class LedgerRow:
     label: str            # 短版印的字
     unit: str             # count 的單位
     command: str          # 歸零怎麼做
+    owner: str = "round"  # 歸誰（封閉字彙 `OWNERS`；Phase 9E Step 9E.1）
 
 
 #: ⑤ 的每一格，順序＝短版印的順序。**全部是研究 session 做得掉的**（使用者的動作住 ③／③b，不放這裡）。
@@ -78,18 +80,20 @@ LEDGER: tuple[LedgerRow, ...] = (
     # 開了就算——做完沒有看那一則 lead 自己的終局（它在「待深挖 lead」那一格）。不在進展格：開一檔不讓任何一檔離決定更近
     LedgerRow("todo.deep_dive", "做深本週還沒開", "檔",
               "research-drain「做深挑選」段：可開與已持有、還沒有故事頁的檔裡照「做深能回答什麼」挑（不照會不會漲）→ "
-              "`python -m engine_b.cli register --source directed:deep_dive …` 登一則、triage 理由寫那一句 → 照 skills/detective 做深"),
+              "`python -m engine_b.cli register --source directed:deep_dive …` 登一則、triage 理由寫那一句 → 照 skills/detective 做深",
+              owner="deep"),
     # Phase 9C Step 9C.2（使用者 2026-12-09 第 4 題）：三條線卡的財報期舊了（`alpha.providers.three_lines.stale_state`，9B 的判法）——
     # 只算可開與已持有。改版只在互動 session（`add_card` 拒收無人值守的寫入身分），排程 drain 清不掉這一格，照「做深本週還沒開」的前例
     LedgerRow("todo.three_lines_card", "三條線卡該改版", "張",
               "互動 session 改版：`python -m alpha three-lines list` 看哪幾張舊了 → 照新一期財報改假設檔 → "
-              "`python -m alpha three-lines check spec.json` → `python -m alpha three-lines add spec.json --reason \"…\"`（排程 drain 不得寫卡）"),
+              "`python -m alpha three-lines check spec.json` → `python -m alpha three-lines add spec.json --reason \"…\"`（排程 drain 不得寫卡）",
+              owner="deep"),
     # Phase 9C 修訂 A9（2026-12-09 舊尺全拆；使用者「不要只改一個個股喔 要改就改整個架構」）：現行敘事還帶退役記號（舊尺的
     # placeholder、「自家三年」、「非邊緣」）的份數。**被動格**（`PASSIVE_KEYS`）：不推 /research-drain、不給最老天數——
     # 不專程清，敘事因別的原因換版時寫入端拒收記號、照新題目寫，這一格跟著降
     LedgerRow("todo.retired_ruler", "敘事還在用舊尺", "份",
               "不專程清：敘事因別的原因換版時，已定價照三條線卡的 ② 寫（寫入端拒收舊尺記號）——"
-              "`python -m alpha brief <T> --add spec.json`"),
+              "`python -m alpha brief <T> --add spec.json`", owner="passive"),
     # 2026-11-30 起會死嗎第四盞；Phase 9A Step 9A.4（2026-12-06）收窄母體為**已持有＋已做深故事頁**必查，不再對未做深的可開檔空轉催讀
     LedgerRow("todo.going_concern", "會計師意見還沒讀", "檔",
               "research-drain「會計師意見」段（母體：已持有＋已做深故事頁）：讀最新一份年度查核報告、看有沒有繼續經營重大不確定性段 → "
@@ -102,6 +106,19 @@ DEEP_DIVES_PER_WEEK = 2
 DEEP_DIVE_SOURCE = "directed:deep_dive"
 LEDGER_KEYS: tuple[str, ...] = tuple(r.key for r in LEDGER)
 LEDGER_BY_KEY: Mapping[str, LedgerRow] = {r.key: r for r in LEDGER}
+
+#: 每一格歸誰（封閉字彙，L16：分類跟著格走、不另維護名單；Phase 9E Step 9E.1，修訂 A14／A15「研究的一輪有終點」）。
+#: 「你的」不是待做清單的格——它住短版 ③（待你決定、可開待你選、等你給文件）。
+OWNERS: Mapping[str, str] = {
+    "round": "一輪必須做到終局（排程的與你貼的 /research-drain 是同一套）",
+    "deep": "做深那一邊（你開口才做：選檔做深、卡改版）",
+    "passive": "順手的（不專程清，換版時跟著降）",
+}
+#: 一輪沒清完的原因（封閉字彙）。**沒有「這一輪的身分不能做」**：歸 round 的格兩種輪都做得了——
+#: 真的做不了的是分類分錯（該歸 deep）或權限缺口，停下回報，不加第四個值。
+STOP_REASONS: Mapping[str, str] = {"time": "收工時刻到", "quota": "額度用完", "error": "出錯或整輪沒跑"}
+ROUND_KEYS: tuple[str, ...] = tuple(r.key for r in LEDGER if r.owner == "round")
+DEEP_KEYS: tuple[str, ...] = tuple(r.key for r in LEDGER if r.owner == "deep")
 
 # ---------------------------------------------------------------------------
 # 涵蓋登記表：每一種狀態落在哪裡
@@ -298,11 +315,11 @@ class LedgerCount:
     oldest_days: int | None = None
     note: str | None = None
     reason: str | None = None         # 未讀到的理由
-    progress: int | None = 0          # 這一格裡「歸零時有一檔離決定更近」的件數（`PROGRESS_LABELS`）；None＝算不出
+    # ⚠ 2026-12-10（Phase 9E Step 9E.1）：`progress`（進展格）退役——下一步貼改由「一輪的收尾紀錄」導出，不再問哪幾格算進展
 
     def as_dict(self) -> dict[str, Any]:
         return {"key": self.key, "label": self.label, "count": self.count, "work": self.work,
-                "oldest_days": self.oldest_days, "note": self.note, "reason": self.reason, "progress": self.progress}
+                "oldest_days": self.oldest_days, "note": self.note, "reason": self.reason}
 
 
 def _days_since(stamp: Any, today: date) -> int | None:
@@ -425,7 +442,6 @@ def collect(*, today: date, leads_store: Mapping[str, Any], watches: Sequence[Ma
             fn()
         except Exception as exc:  # noqa: BLE001 — 一格讀不到不帶走其他格（INV-3：未讀到 ≠ 0）
             rows[key].count, rows[key].reason = None, f"{type(exc).__name__}: {str(exc)[:60]}"
-            rows[key].progress = None
 
     breaks = []
     if briefs is not None:
@@ -474,7 +490,7 @@ def collect(*, today: date, leads_store: Mapping[str, Any], watches: Sequence[Ma
             bits.append(f"含已 go 的工單 {orders}")
         if withheld:
             bits.append(f"另 {len(withheld)} 則缺分類先補（drain 會扣著）")
-        put("todo.leads", count, oldest_days=_oldest(stamps, today), note="；".join(bits) or None, progress=orders)
+        put("todo.leads", count, oldest_days=_oldest(stamps, today), note="；".join(bits) or None)
 
     guarded("todo.leads", lead_work)
 
@@ -565,14 +581,13 @@ def collect(*, today: date, leads_store: Mapping[str, Any], watches: Sequence[Ma
         c = disproof.disproof_counts(list(watches), readings=disproof.current_readings(),
                                      coverage=None, layer_notes=disproof.current_layer_notes())
         value = None if c.get("lifecycle_unreadable") else c["touched_pending"]
-        put("todo.disproof_touched", value, progress=value)
+        put("todo.disproof_touched", value)
         k = disproof.confirm_counts(list(watches))
-        put("todo.confirm_touched", k["touched_pending"], progress=k["touched_pending"])
+        put("todo.confirm_touched", k["touched_pending"])
 
     guarded("todo.disproof_touched", touched)
     if rows["todo.confirm_touched"].count is None and rows["todo.disproof_touched"].reason:
         rows["todo.confirm_touched"].reason = rows["todo.disproof_touched"].reason
-        rows["todo.confirm_touched"].progress = None
 
     def expired() -> None:
         c = ew.expiry_counters({"watches": list(watches)}, today=today)
@@ -653,18 +668,18 @@ def collect(*, today: date, leads_store: Mapping[str, Any], watches: Sequence[Ma
         cell = rows["todo.addon_unchecked"]
         groups = (candidates or {}).get("groups") or {}
         if candidates is None:
-            cell.reason, cell.progress = "候選板未讀到", None
+            cell.reason = "候選板未讀到"
             return
         if ((candidates.get("holdings") or {}).get("status") or "ok") != "ok":
-            cell.reason, cell.progress = "持股沒讀到——已持有那一半數不到", None
+            cell.reason = "持股沒讀到——已持有那一半數不到"
             return
         if any("addon_unchecked" not in r for g in ADDON_GROUPS for r in groups.get(g) or ()):
-            cell.reason, cell.progress = "候選板是舊版（列上沒有加碼條件那一格）", None
+            cell.reason = "候選板是舊版（列上沒有加碼條件那一格）"
             return
         found = addon_unchecked_rows(groups)
         work = "、".join(f"{r.get('ticker')}（{len(r['addon_unchecked'])} 項）" if r.get("record_version") == RECORD_VERSION_V2
                          else f"{r.get('ticker')}（沒有 v2 敘事）" for r in found)
-        put("todo.addon_unchecked", len(found), work=work or None, progress=len(found))
+        put("todo.addon_unchecked", len(found), work=work or None)
 
     guarded("todo.addon_unchecked", addon_unchecked)
 
@@ -833,13 +848,120 @@ def collect(*, today: date, leads_store: Mapping[str, Any], watches: Sequence[Ma
     return [rows[r.key] for r in LEDGER]
 
 
+MAINTENANCE_NUDGE_DAYS = 7
+#: 反證觸及沒處置幾天算警報（AGENTS：觸發後 48 小時內處置）。
+DISPROOF_ALERT_DAYS = 2
+#: 被動格（修訂 A9）：照印、照數，但不算進一輪的終點、不叫人——它不專程清，換版時跟著降。由 `owner` 導出（L16）。
+PASSIVE_KEYS: frozenset[str] = frozenset(r.key for r in LEDGER if r.owner == "passive")
+
+# ---------------------------------------------------------------------------
+# 一輪的收尾紀錄（Phase 9E Step 9E.1；修訂 A14「研究的一輪有終點」）
+# ---------------------------------------------------------------------------
+
+ROUND_RECORD_SCHEMA = "round-close-v1"
+#: 誰跑的那一輪（封閉字彙）：排程喚醒的 drain／互動 session 貼的 `/research-drain`。
+ROUND_BY: Mapping[str, str] = {"scheduled": "排程", "interactive": "你開的"}
+ROUND_DIR = Path(__file__).resolve().parents[1] / "library" / "private" / "heartbeat"
+
+
+def round_left(counts: Sequence[LedgerCount]) -> list[dict[str, Any]]:
+    """歸 round 的格裡還沒到終局的（count > 0），與讀不到的（count None——未讀到不是 0，INV-3）。"""
+    return [{"key": r.key, "label": r.label, "count": r.count, "oldest_days": r.oldest_days}
+            for r in counts if r.key in LEDGER_BY_KEY and LEDGER_BY_KEY[r.key].owner == "round"
+            and (r.count is None or r.count > 0)]
+
+
+def round_record(counts: Sequence[LedgerCount], *, finished_at: datetime, by: str,
+                 stopped_why: str | None) -> dict[str, Any]:
+    """一輪收尾那一刻的結帳（純函式）。數字由 `collect` 當場算，這裡只記收尾那一刻——之後「新進幾件」要拿它比。
+    沒清完時 `stopped_why` 必須是 `STOP_REASONS` 之一；呼叫端給不出就是 None，印「原因沒記到」（不猜）。"""
+    if by not in ROUND_BY:
+        raise ValueError(f"by 只收 {sorted(ROUND_BY)}：{by!r}")
+    if stopped_why is not None and stopped_why not in STOP_REASONS:
+        raise ValueError(f"stopped_why 只收 {sorted(STOP_REASONS)}：{stopped_why!r}")
+    left = round_left(counts)
+    other = {owner: [{"key": r.key, "label": r.label, "count": r.count} for r in counts
+                     if r.key in LEDGER_BY_KEY and LEDGER_BY_KEY[r.key].owner == owner and r.count]
+             for owner in ("deep", "passive")}
+    return {"schema": ROUND_RECORD_SCHEMA, "finished_at": finished_at.isoformat(), "by": by,
+            "stopped_why": stopped_why if left else None, "round_left": left, **other}
+
+
+def round_record_path(day: date, out_dir: Path = ROUND_DIR) -> Path:
+    """互動輪的收尾紀錄（`close-round` 寫；同一天多輪＝最後一輪蓋過前面的——它是 derived、不是 authority）。"""
+    return out_dir / f"round_close_{day.isoformat()}.json"
+
+
+def write_round_record(record: Mapping[str, Any], *, day: date, out_dir: Path = ROUND_DIR) -> Path:
+    import json
+    import os
+    import tempfile
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = round_record_path(day, out_dir)
+    fd, tmp = tempfile.mkstemp(dir=out_dir, prefix=path.stem, suffix=".tmp")
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        json.dump(record, fh, ensure_ascii=False, indent=2)
+    os.replace(tmp, path)
+    return path
+
+
+#: 舊紀錄（9E.1 之前的 `drain_run_*.json`）沒有 `stopped_why`：由執行狀態推（逾時＝收工時刻到、其餘失敗＝出錯）。
+_STATUS_STOP: Mapping[str, str | None] = {"ok": None, "timeout": "time", "failed": "error", "capability_violation": "error"}
+
+
+def latest_round(*, today: date, out_dir: Path = ROUND_DIR, lookback: int = 7) -> tuple[dict[str, Any] | None, str | None]:
+    """最近一輪（排程的 `drain_run_<日>.json`、互動的 `round_close_<日>.json`，取 `finished_at` 最晚的）。
+    回（紀錄, 讀不到的理由）。跳過與還在跑的不算一輪（整輪沒跑由呼叫端另說）。舊格式的排程紀錄 `round_left` 是 None＝沒記。"""
+    import json
+
+    found: list[dict[str, Any]] = []
+    problems: list[str] = []
+    for back in range(lookback + 1):
+        day = today - timedelta(days=back)
+        for path, by in ((out_dir / f"drain_run_{day.isoformat()}.json", "scheduled"), (round_record_path(day, out_dir), "interactive")):
+            if not path.is_file():
+                continue
+            try:
+                rec = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as exc:
+                problems.append(f"{path.name}：{type(exc).__name__}")
+                continue
+            if not isinstance(rec, Mapping) or not rec.get("finished_at"):
+                continue
+            if by == "scheduled" and rec.get("status") not in _STATUS_STOP:
+                continue
+            left = rec.get("round_left") if isinstance(rec.get("round_left"), list) else None
+            # 有結帳的照抄；沒有結帳的（舊格式、例外中止、清單組不出來）由執行狀態推
+            why = rec.get("stopped_why") if left is not None else (
+                rec.get("stopped_why") or _STATUS_STOP.get(str(rec.get("status"))))
+            found.append({"finished_at": str(rec["finished_at"]), "by": rec.get("by") or by,
+                          "stopped_why": why, "round_left": left, "source": path.name})
+    if not found:
+        return None, ("、".join(problems) if problems else f"近 {lookback} 天沒有任何一輪的收尾紀錄")
+    return max(found, key=lambda r: _moment(r["finished_at"])), None
+
+
+def _moment(raw: Any) -> datetime:
+    try:
+        moment = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+    except ValueError:
+        return datetime.min.replace(tzinfo=timezone.utc)
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+
+
+def _mdhm(raw: Any) -> str:
+    moment = _moment(raw)
+    return moment.astimezone().strftime("%m-%d %H:%M") if moment.year > 1 else str(raw)
+
+
 # ---------------------------------------------------------------------------
 # 呈現與「下一步貼」
 # ---------------------------------------------------------------------------
 
 def render_cells(counts: Sequence[LedgerCount]) -> list[str]:
-    """⑤ 兩行：非 0 的逐格（附工作量與最老天數）；0 的列名字（每格都要出現——L14 常駐）、有註記的照帶
-    （「新邊沒讀這次沒算」在 0 的時候吞掉，就和真的 0 同形——INV-3）；未讀到的另列。"""
+    """完整心跳的待做清單（給查核）：非 0 的逐格（附工作量與最老天數）；0 的列名字（每格都要出現——L14 常駐）、有註記的照帶
+    （「新邊沒讀這次沒算」在 0 的時候吞掉，就和真的 0 同形——INV-3）；未讀到的另列。短版不再列 0 的格（Phase 9E Step 9E.1）。"""
     live, zero, unread = [], [], []
     for row in counts:
         if row.count is None:
@@ -857,88 +979,156 @@ def render_cells(counts: Sequence[LedgerCount]) -> list[str]:
     return lines
 
 
-#: 「進展格」（盲點修法 §1 第 2 條，2026-11-03；整體盲點審查 2026-11-01 §1.3：十天 15 段 drain、週額度 99%、候選狀態轉換 0，
-#: 推薦條件是「任何研究格 > 0」，而停放是合法終局、歸零永遠做得到）。判準：**會叫人動手的數字，要問它歸零時有沒有任何一檔
-#: 離決定更近；沒有的只當健康度、只在太老時叫人。** 推 `/research-drain` 只看下列幾件、或任一格最老 ≥ `MAINTENANCE_NUDGE_DAYS` 天。
-#: 可開待你選不在這裡：要不要進是使用者的（短版 ③），drain 歸零不了它，放進來就是恆亮的燈（L14-4）。
-#: 2026-11-03（第 18＋16 條）：「重開達成／已回落」隨等回落退役；「加碼條件還沒查」進來——查完一檔，那一檔的加碼決定就有根據。
-PROGRESS_LABELS: Mapping[str, str] = {"todo.disproof_touched": "反證觸及", "todo.confirm_touched": "加碼條件觸及",
-                                      "todo.addon_unchecked": "加碼條件還沒查", "todo.leads": "使用者 go 的工單"}
-MAINTENANCE_NUDGE_DAYS = 7
-#: 被動格（修訂 A9）：照印、照數，但**不推** `/research-drain`、也不算進「只剩維護」——它不專程清，換版時跟著降；
-#: 放進推薦條件就是一格恆亮、叫人去重寫上百份敘事（L14-4）。
-PASSIVE_KEYS: frozenset[str] = frozenset({"todo.retired_ruler"})
-#: `snapshot_progress` 的鍵——心跳快照「只存不比」的封閉清單由這裡導出（L16）。
-SNAPSHOT_PROGRESS_KEYS: tuple[str, ...] = ("todo.progress", "todo.oldest_days")
+def _cells_text(cells: Sequence[Mapping[str, Any]]) -> str:
+    return "、".join(f"{c.get('label')} {'未讀到' if c.get('count') is None else c.get('count')}" for c in cells)
 
 
-def progress_summary(counts: Sequence[LedgerCount]) -> dict[str, Any]:
-    """進展件數（任一進展格算不出 → None，未讀到不是 0）、明細、有工作的格裡最老幾天。短版「下一步貼」與心跳快照的
-    `todo.progress`／`todo.oldest_days`（SessionStart 提示讀快照）同一份算法（L16）。"""
-    rows = [r for r in counts if r.key in PROGRESS_LABELS]
-    total = None if any(r.progress is None for r in rows) else sum(int(r.progress or 0) for r in rows)
-    parts = [f"{PROGRESS_LABELS[r.key]} {r.progress}" for r in rows if r.progress]
-    oldest = max((r.oldest_days for r in counts if r.count and r.oldest_days is not None), default=None)
-    return {"progress": total, "parts": parts, "oldest_days": oldest}
+def next_prompt(counts: Sequence[LedgerCount] | Mapping[str, int | None] | None, *,
+                record: Mapping[str, Any] | None, record_problem: str | None = None,
+                yours: Mapping[str, int | None] | None = None, decision_batch: str | None = None,
+                missed_today: str | None = None, missed_two_days: bool = False) -> str:
+    """下一步貼什麼——**由一輪的收尾紀錄與當場的計數機械導出**（Phase 9E Step 9E.1；修訂 A14「研究的一輪有終點」）。
 
+    只會拼出這幾種句子：①警報（只有三種叫人：反證觸及超過 48 小時沒處置、任一 round 格最老 ≥ 7 天、排程那一輪連兩天沒跑完）；
+    ②這一輪：今天排程沒跑（`missed_today`）／最新到哪一刻、流進來的都到終局／沒清完的格與原因／紀錄讀不到；
+    ③「之後新進 N 件，明早那一輪清」（**不叫人**——流量不是存量，N＝現值減收尾那一刻）；④剩你的；⑤做深那一邊；
+    全部沒有就「今天沒有要貼的」（L14：恆亮的燈沒有資訊量）。系統**不得**因為又流進新東西叫你再清一次。
 
-def snapshot_progress(counts: Sequence[LedgerCount]) -> dict[str, int | None]:
-    """心跳快照多存的兩個值（不進較昨 diff）：`phase_status_hint` 只讀得到快照，靠它們做同一個判斷。"""
-    summary = progress_summary(counts)
-    return dict(zip(SNAPSHOT_PROGRESS_KEYS, (summary["progress"], summary["oldest_days"]), strict=True))
-
-
-def next_prompt(counts: Sequence[LedgerCount] | Mapping[str, int | None], *, decision_batch: str | None = None,
-                phase_step: str | None = None, theme_due: bool = False) -> str:
-    """下一步貼什麼——**只由計數機械導出**，而且有「沒有要貼的」分支（L14：恆亮的燈沒有資訊量）。
-
-    順序：③ 有建議的批次行 → 研究格 > 0 而且（進展格非 0、或最老 ≥ 7 天、或進展算不出）推 `/research-drain`；
-    研究格 > 0 但只剩維護 → 「只剩維護」（照 plan Q8 每週 2–3 次清）＋題材到期照提 → 研究全 0 但 Phase plan 有下一步推
-    `/phase-run` → 題材掃描到期說「掃題材」→ 全 0「今天沒有要貼的」。"""
-    if isinstance(counts, Mapping):
-        values = dict(counts)
-        # 快照沒有這兩個鍵（2026-11-03 之前的舊快照）→ 判不了是不是只剩維護，照舊推 drain
-        summary = {"progress": values.get("todo.progress") if "todo.progress" in values else None, "parts": [],
-                   "oldest_days": values.get("todo.oldest_days")}
+    `counts`：`collect` 的列（有最老天數）或快照的 `todo.*`（沒有最老天數，兩種警報判不了）；None＝現值算不出。
+    `yours`：`decide`／`choose`／`docs`（③ 的待你決定、可開待你選、等你給文件）。"""
+    rows: list[LedgerCount] | None
+    if counts is None:
+        rows = None
+    elif isinstance(counts, Mapping):
+        rows = [LedgerCount(r.key, r.label, counts.get(r.key)) for r in LEDGER if r.key in counts]
     else:
-        values = {r.key: r.count for r in counts}
-        summary = progress_summary(counts)
-    labels = {r.key: r.label for r in LEDGER}
-    nonzero = [(k, v) for k, v in values.items()
-               if k in labels and k not in PASSIVE_KEYS and isinstance(v, int) and v > 0]
-    unread = [k for k in LEDGER_KEYS if values.get(k) is None]
-    parts: list[str] = []
-    if decision_batch:
-        parts.append(f"先貼 ③ 那一行：`{decision_batch}`")
-    progress, oldest = summary["progress"], summary["oldest_days"]
-    stale = oldest is not None and oldest >= MAINTENANCE_NUDGE_DAYS
-    if nonzero and (progress is None or progress > 0 or stale):
-        urgent = "（反證觸及：48 小時內）" if values.get("todo.disproof_touched") else ""
-        clear = "、".join(f"{labels[k]} {v}" for k, v in nonzero)
-        why = []
-        if progress is None:
-            why.append("進展格算不出，照舊推")
-        elif progress:
-            why.append(("進展：" + "、".join(summary["parts"])) if summary["parts"] else f"進展 {progress} 件")
-        if stale:
-            why.append(f"最老 {oldest} 天")
-        parts.append(f"`/research-drain`{urgent}（{'；'.join(why)}）——要清的：{clear}")
-    elif nonzero:
-        clear = "、".join(f"{labels[k]} {v}" for k, v in nonzero)
-        parts.append(f"只剩維護（沒有一格歸零會讓哪一檔離決定更近、最老不到 {MAINTENANCE_NUDGE_DAYS} 天："
-                     f"照 plan Q8 每週 2–3 次清，今天不必為它開 `/research-drain`）——要清的：{clear}")
-        if theme_due:
-            parts.append("說「掃題材」（題材掃描已到期）")
-    elif phase_step:
-        parts.append(f"`/phase-run`（研究計數全 0；下一個 Step：{phase_step}）")
-    elif theme_due:
-        parts.append("說「掃題材」（研究計數全 0、題材掃描已到期）")
-    if unread and not nonzero:
-        parts.append("⚠ 有格未讀到，先確認 daily 是否正常：" + "、".join(labels[k] for k in unread))
-    return "；然後 ".join(parts) if parts else "今天沒有要貼的（研究計數全 0、③ 沒有待決、Phase 沒有下一步）"
+        rows = list(counts)
+    by_key = {r.key: r for r in rows or ()}
+    alerts: list[str] = []
+    touched = by_key.get("todo.disproof_touched")
+    if touched and touched.count and touched.oldest_days is not None and touched.oldest_days >= DISPROOF_ALERT_DAYS:
+        alerts.append(f"⚠ 反證觸及 {touched.count} 條超過 48 小時沒處置")
+    old = [r for r in rows or () if r.key in ROUND_KEYS and r.count and r.oldest_days is not None
+           and r.oldest_days >= MAINTENANCE_NUDGE_DAYS]
+    if old:
+        worst = max(old, key=lambda r: r.oldest_days or 0)
+        alerts.append(f"⚠ {worst.label}最老一件 {worst.oldest_days} 天還沒到終局（是漏、不是待辦）")
+    if missed_two_days:
+        alerts.append("⚠ 排程那一輪連兩天沒跑完")
+    unread = [r.label for r in rows or () if r.key in ROUND_KEYS and r.count is None]
+    if unread:
+        alerts.append("⚠ 未讀到（不是 0）：" + "、".join(unread))
+
+    parts: list[str] = list(alerts)
+    clean = False
+    if missed_today:
+        prev = (f"最新只到 {_mdhm(record['finished_at'])}（{ROUND_BY.get(str(record.get('by')), record.get('by'))}那一輪）"
+                if record else "上一輪的收尾紀錄也讀不到")
+        parts.append(f"排程 drain 今天沒跑（{missed_today}）——{prev}；貼 `/research-drain` 補")
+    elif record is None:
+        parts.append(f"上一輪的收尾紀錄讀不到（{record_problem or '沒有紀錄'}）——不知道研究面最新到哪；貼 `/research-drain` 跑一輪")
+    else:
+        who = ROUND_BY.get(str(record.get("by")), str(record.get("by")))
+        left = record.get("round_left")
+        if left is None:
+            pending = [{"label": r.label, "count": r.count} for r in rows or () if r.key in ROUND_KEYS and r.count]
+            parts.append(f"研究面最新到 {_mdhm(record['finished_at'])}（{who}那一輪收尾；這份紀錄沒記沒清完的）"
+                         + (f"——現在還沒到終局：{_cells_text(pending)}（分不出是收尾前就在、還是之後新進）" if pending else ""))
+        elif not left:
+            clean = True
+            parts.append(f"研究面最新到 {_mdhm(record['finished_at'])}（{who}那一輪跑完，流進來的都到終局）")
+        else:
+            why = STOP_REASONS.get(str(record.get("stopped_why")), "原因沒記到")
+            parts.append(f"這一輪沒清完：{_cells_text(left)}（{why}）——明早排程自己接；要現在補才貼 `/research-drain`")
+        if left is not None and rows is not None:
+            now_sum = sum(int(r.count) for r in rows if r.key in ROUND_KEYS and isinstance(r.count, int))
+            left_sum = sum(int(c["count"]) for c in left if isinstance(c.get("count"), int))
+            if now_sum > left_sum:
+                parts.append(f"之後新進 {now_sum - left_sum} 件，明早那一輪清")
+    mine: list[str] = []
+    if yours is None:
+        mine.append("讀不到（今天的快照不在）")
+    else:
+        for key, label in (("decide", "待你決定"), ("choose", "可開待你選"), ("docs", "等你給文件")):
+            value = yours.get(key)
+            if value is None:
+                mine.append(f"{label} 未讀到")
+            elif value:
+                mine.append(f"{label} {value}" + (f"（先貼 `{decision_batch}`）" if key == "decide" and decision_batch else ""))
+    if mine:
+        parts.append("剩你的：" + "｜".join(mine))
+    deep = []
+    dive = by_key.get("todo.deep_dive")
+    if dive and dive.count:
+        deep.append(f"本週已開 {max(DEEP_DIVES_PER_WEEK - int(dive.count), 0)}／{DEEP_DIVES_PER_WEEK}")
+    card = by_key.get("todo.three_lines_card")
+    if card and card.count:
+        deep.append(f"卡該改版 {card.count}")
+    if deep:
+        parts.append("做深（你開口才做）：" + "、".join(deep))
+    if clean and not alerts and len(parts) == 1:
+        return "今天沒有要貼的（" + parts[0] + "）"
+    return "；".join(parts)
 
 
-__all__ = ["BEHIND_KINDS", "COVERAGE", "DESTINATIONS", "LEDGER", "LEDGER_BY_KEY", "LEDGER_KEYS", "LedgerCount",
-           "LedgerRow", "MAINTENANCE_NUDGE_DAYS", "PASSIVE_KEYS", "PROGRESS_LABELS", "SNAPSHOT_PROGRESS_KEYS",
-           "active_hypotheses_without_watch", "collect", "destination_label", "next_prompt", "orphan_wake_briefs",
-           "progress_summary", "render_cells", "requires_user_without_pq2", "snapshot_progress"]
+def prompt_focus(counts: Sequence[LedgerCount], *, record: Mapping[str, Any] | None,
+                 missed_today: str | None = None) -> tuple[frozenset[str] | None, frozenset[str]]:
+    """短版 ⑤ 逐格那幾行配 `next_prompt` 第一行（plan 9E.1 第 4 點「逐格只列 round_left 與警報」；同一件事只印一次）。
+    和 `next_prompt` 走同一組分支，回 (listed, named)：
+    - listed：要逐格列的格。None＝分不出哪些是這一輪剩下的（今天沒跑、紀錄讀不到、舊格式紀錄），歸一輪、大於 0 的都列；
+      否則＝`round_left` 的格＋最老 ≥ `MAINTENANCE_NUDGE_DAYS` 天的格（警報那一種）——「之後新進」的流量不逐格列（不叫人）。
+    - named：第一行已寫出件數的格；它們沒有細節（工作、最老天數、附註）就不再列一行。"""
+    if missed_today or record is None:
+        return None, frozenset()
+    rows = [r for r in counts if r.key in ROUND_KEYS]
+    left = record.get("round_left")
+    if left is None:
+        return None, frozenset(r.key for r in rows if r.count)
+    keys = frozenset(str(c.get("key")) for c in left if isinstance(c, Mapping))
+    old = frozenset(r.key for r in rows if r.count and r.oldest_days is not None
+                    and r.oldest_days >= MAINTENANCE_NUDGE_DAYS)
+    return keys | old, keys
+
+
+def close_round_main(argv: Sequence[str] | None = None) -> int:
+    """`python -m engine_b.todo_ledger close-round [--why time|quota|error]`：互動輪收尾，記下這一刻的結帳。
+    只讀帳、只寫 `library/private/heartbeat/round_close_<日期>.json`（derived，不是 authority）；不加任何權限。"""
+    import argparse
+    import json
+    import sys
+
+    parser = argparse.ArgumentParser(prog="python -m engine_b.todo_ledger")
+    sub = parser.add_subparsers(dest="command", required=True)
+    close = sub.add_parser("close-round", help="互動輪收尾：記下沒清完的格與原因")
+    close.add_argument("--why", choices=sorted(STOP_REASONS), default=None,
+                       help="沒清完的原因（time 收工時刻到／quota 額度用完／error 出錯）；全清完不用給")
+    args = parser.parse_args(list(argv) if argv is not None else None)
+    root = Path(__file__).resolve().parents[1]
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    from crons.heartbeat import collect_ledger
+
+    now = datetime.now(timezone.utc)
+    ledger = collect_ledger(now=now, state_dir=None)
+    if ledger is None:
+        print("待做清單組不出來——沒有寫紀錄（不寫一份假的「清完了」）", file=sys.stderr)
+        return 1
+    record = round_record(ledger, finished_at=now.astimezone(), by="interactive", stopped_why=args.why)
+    if record["round_left"] and args.why is None:
+        print("還有沒清完的格，請用 --why 給原因（time／quota／error）：" + _cells_text(record["round_left"]), file=sys.stderr)
+        return 2
+    path = write_round_record(record, day=now.astimezone().date(), out_dir=ROUND_DIR)
+    print(json.dumps({"written": str(path), "round_left": record["round_left"], "stopped_why": record["stopped_why"]},
+                     ensure_ascii=False))
+    return 0
+
+
+__all__ = ["BEHIND_KINDS", "COVERAGE", "DEEP_KEYS", "DESTINATIONS", "LEDGER", "LEDGER_BY_KEY", "LEDGER_KEYS",
+           "LedgerCount", "LedgerRow", "MAINTENANCE_NUDGE_DAYS", "OWNERS", "PASSIVE_KEYS", "ROUND_BY", "ROUND_KEYS",
+           "STOP_REASONS", "active_hypotheses_without_watch", "close_round_main", "collect", "destination_label",
+           "latest_round", "next_prompt", "orphan_wake_briefs", "prompt_focus", "render_cells", "requires_user_without_pq2",
+           "round_left", "round_record", "write_round_record"]
+
+
+if __name__ == "__main__":
+    raise SystemExit(close_round_main())

@@ -356,6 +356,50 @@ GUARD_KEEP = ("safe", "reasons", "reason_codes", "owner", "dirty", "parked", "pa
 BRIEF_KEEP = ("status", "by", "sent_by", "problem", "note")
 
 
+def collect_round_ledger(moment: datetime) -> Any:
+    """收尾那一刻的待做清單（`crons.heartbeat.collect_ledger`，心跳與短版 ⑤ 同一份）；組不出來回 None。測試換掉這一支。"""
+    from crons.heartbeat import collect_ledger
+
+    return collect_ledger(now=moment, state_dir=None)
+
+
+#: 失敗理由裡出現這些字＝額度用完（`claude -p` 的 result 事件只給 subtype 與最後一段文字，沒有結構化的原因）。
+_QUOTA_WORDS = ("usage limit", "rate limit", "rate_limit", "quota", "credit balance", "limit reached")
+
+
+def stop_reason(status: str, reason: str | None, *, finished: datetime, cfg: Mapping[str, Any] | None) -> str | None:
+    """執行狀態 → 沒清完的原因（`engine_b.todo_ledger.STOP_REASONS`）。跑完（ok）而且過了收工時刻＝收工時刻到；
+    跑完但沒到收工時刻＝None（沒清完時印「原因沒記到」，不猜）。"""
+    if status == "timeout":
+        return "time"
+    if status in ("failed", "capability_violation"):
+        text = str(reason or "").lower()
+        return "quota" if status == "failed" and any(word in text for word in _QUOTA_WORDS) else "error"
+    wrap = (cfg or {}).get("wrap_up")
+    if status == "ok" and wrap:
+        local = finished.astimezone(_tz())
+        return "time" if (local.hour, local.minute) >= (int(wrap[0]), int(wrap[1])) else None
+    return None
+
+
+def round_fields(status: str, reason: str | None, *, finished: datetime,
+                 cfg: Mapping[str, Any] | None) -> dict[str, Any]:
+    """這一輪的結帳（Phase 9E Step 9E.1；修訂 A14「研究的一輪有終點」）：誰跑的、沒清完的格與原因、做深與順手的。
+    數字由 `collect` 在收尾那一刻當場算；組不出來記 `round_left: None` 與原因——**不寫一份假的「清完了」**（INV-3）。"""
+    from engine_b import todo_ledger as tl
+
+    why = stop_reason(status, reason, finished=finished, cfg=cfg)
+    try:
+        ledger = collect_round_ledger(finished)
+        problem = None if ledger is not None else "待做清單組不出來"
+    except Exception as exc:  # noqa: BLE001 — 結帳組不出來不帶走這一輪的紀錄
+        ledger, problem = None, f"{type(exc).__name__}: {str(exc)[:80]}"
+    if ledger is None:
+        return {"by": "scheduled", "stopped_why": why, "round_left": None, "round_problem": problem}
+    rec = tl.round_record(ledger, finished_at=finished, by="scheduled", stopped_why=why)
+    return {key: rec[key] for key in ("by", "stopped_why", "round_left", "deep", "passive")}
+
+
 def run(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = None,
         load: Callable[[], Mapping[str, Any]] | None = None,
         guard: Callable[[float, Mapping[str, str]], Mapping[str, Any]] = _guard,
@@ -396,6 +440,8 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
         "status": "running", "reason": None, "guard": None, "head_before": None, "head_after": None,
         "commits": None, "dirty_after": None, "parked": None, "exit": None, "init": None, "events": None,
         "done_line": None,
+        # 一輪的結帳（Phase 9E Step 9E.1；`round_fields`）：跑過的那一輪才有；跳過、設定讀不到、例外中止的照舊沒有
+        "by": "scheduled", "stopped_why": None, "round_left": None,
         "result_tail": None, "num_turns": None, "cost_usd": None,
         "stderr_log": str(out_dir / f"drain_run_{day.isoformat()}.stderr.txt"),
     }
@@ -460,7 +506,8 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
             if park_report["tracked"] and record["head_before"] and head_after:
                 log = git("log", "--format=%h %s", f"{record['head_before']}..{head_after}", "--", *parked)
                 park_report["commits"] = [line.strip() for line in log.splitlines() if line.strip()][:3]
-        return finish(verdict["status"], verdict.get("reason"), exit=outcome.get("exit"), init=outcome.get("init"),
+        closing = round_fields(verdict["status"], verdict.get("reason"), finished=clock(), cfg=cfg)
+        return finish(verdict["status"], verdict.get("reason"), **closing, exit=outcome.get("exit"), init=outcome.get("init"),
                       events=outcome.get("events"), done_line=verdict.get("done_line"),
                       result_tail=str(result.get("result") or "")[-1500:] or None,
                       num_turns=result.get("num_turns"), cost_usd=result.get("total_cost_usd"),
@@ -638,6 +685,47 @@ def status_line(*, today: date, out_dir: Path = OUT_DIR, load: Callable[[], Mapp
     if not searched:
         return f"{head}｜試跑今天開始，今天還沒有紀錄"
     return f"{head}｜**今天和前 {searched} 天都沒有紀錄**（daily 沒跑到觸發那一步？）"
+
+
+def _round_done(day: date, out_dir: Path) -> bool:
+    """那一天排程那一輪跑完了沒：跑完（ok）而且沒有沒清完的格。9E.1 之前的舊紀錄沒記沒清完的，ok 就算跑完（不追溯叫人）。"""
+    rec, _problem = _load(record_path("run", day, out_dir))
+    if not rec or rec.get("status") != "ok":
+        return False
+    left = rec.get("round_left")
+    return not left if isinstance(left, list) else True
+
+
+def round_inputs(*, today: date, now: datetime | None = None, out_dir: Path = OUT_DIR,
+                 load: Callable[[], Mapping[str, Any]] | None = None) -> dict[str, Any]:
+    """「下一步貼」要的輪次狀態（短版 ⑤ 與開場提示同一份，L16；Phase 9E Step 9E.1）：最近一輪的收尾紀錄、今天排程
+    沒跑的原因（跳過、沒觸發、照寄時刻過了還沒有紀錄）、排程那一輪連兩天沒跑完。排程 drain 關閉時後兩樣不判。"""
+    from engine_b import todo_ledger as tl
+    from engine_b.routine_config import load_drain
+
+    record, problem = tl.latest_round(today=today, out_dir=out_dir)
+    out: dict[str, Any] = {"record": record, "record_problem": problem, "missed_today": None, "missed_two_days": False}
+    try:
+        cfg = (load or load_drain)()
+    except (OSError, ValueError):
+        return out
+    if not cfg.get("configured") or not cfg.get("enabled") or today < cfg["trial_from_date"]:
+        return out
+    moment = (now or datetime.now(_tz())).astimezone(_tz())
+    run_rec, _ = _load(record_path("run", today, out_dir))
+    trig, _ = _load(record_path("trigger", today, out_dir))
+    deadline = cfg.get("brief_deadline")
+    past_deadline = bool(deadline) and (moment.hour, moment.minute) >= (int(deadline[0]), int(deadline[1]))
+    if (run_rec or {}).get("status") == "skipped" or (run_rec is None and (trig or {}).get("status") == "not_triggered"):
+        out["missed_today"] = describe_day(today, out_dir=out_dir, now=moment)
+    elif run_rec is None and trig is None and past_deadline:
+        out["missed_today"] = "照寄時刻過了，今天還沒有排程 drain 的紀錄（daily 沒跑到觸發那一步？）"
+    started_today = run_rec is not None and run_rec.get("status") != "running"
+    days = [today, today - timedelta(days=1)] if (started_today or past_deadline) else \
+        [today - timedelta(days=1), today - timedelta(days=2)]
+    days = [d for d in days if d >= cfg["trial_from_date"]]
+    out["missed_two_days"] = len(days) == 2 and not any(_round_done(d, out_dir) for d in days)
+    return out
 
 
 def main(argv: list[str] | None = None) -> int:

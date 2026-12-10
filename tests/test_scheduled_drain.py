@@ -32,6 +32,16 @@ def _cfg(**overrides):
     return cfg
 
 
+@pytest.fixture(autouse=True)
+def _no_real_ledger(monkeypatch):
+    """收尾那一刻的結帳要當場組待做清單（讀真的帳、約 11 秒）——本檔一律換成假的（Phase 9E Step 9E.1）。"""
+    from engine_b import todo_ledger as tl
+
+    rows = [tl.LedgerCount(r.key, r.label, 2 if r.key == "todo.semantic" else 0) for r in tl.LEDGER]
+    monkeypatch.setattr(sd, "collect_round_ledger", lambda moment: rows)
+    return rows
+
+
 # ---------------------------------------------------------------------------
 # 權限面：不寬於互動視窗
 # ---------------------------------------------------------------------------
@@ -248,6 +258,66 @@ def test_run_ok_records_the_closing_line_and_releases_the_lock(tmp_path: Path) -
     assert not lock.exists(), "跑完放鎖"
     saved = json.loads(sd.record_path("run", date(2026, 12, 8), tmp_path).read_text(encoding="utf-8"))
     assert saved["status"] == "ok"
+    # 一輪的結帳（Phase 9E Step 9E.1）：收尾那一刻還沒到終局的格；沒有收工時刻設定、沒逾時＝原因沒記到（不猜）
+    assert saved["by"] == "scheduled" and saved["stopped_why"] is None
+    assert saved["round_left"] == [{"key": "todo.semantic", "label": "未檢", "count": 2, "oldest_days": None}]
+
+
+@pytest.mark.parametrize("status,reason,hour,why", [
+    ("ok", None, 7, "time"),                    # 過了收工時刻（07:00）才收尾
+    ("ok", None, 6, None),                      # 沒到收工時刻：原因沒記到，不猜
+    ("timeout", "超過 300 分鐘", 6, "time"),
+    ("failed", "error_during_execution：Claude AI usage limit reached", 6, "quota"),
+    ("failed", "沒有 result 事件（exit 1）", 6, "error"),
+    ("capability_violation", "init permissionMode=default", 6, "error"),
+])
+def test_stop_reason_comes_from_the_run_status(status, reason, hour, why) -> None:
+    moment = datetime(2026, 12, 11, hour, 20, tzinfo=TPE)
+    assert sd.stop_reason(status, reason, finished=moment, cfg=_cfg(wrap_up=(7, 0))) == why
+
+
+def test_round_fields_never_writes_a_fake_clean_round(monkeypatch) -> None:
+    """待做清單組不出來：記 round_left=None 與原因，不寫一份假的「清完了」（INV-3）。"""
+    moment = datetime(2026, 12, 11, 7, 20, tzinfo=TPE)
+    monkeypatch.setattr(sd, "collect_round_ledger", lambda m: None)
+    assert sd.round_fields("ok", None, finished=moment, cfg=_cfg()) == {
+        "by": "scheduled", "stopped_why": None, "round_left": None, "round_problem": "待做清單組不出來"}
+
+    def boom(m):
+        raise RuntimeError("neo4j down")
+    monkeypatch.setattr(sd, "collect_round_ledger", boom)
+    assert sd.round_fields("timeout", "x", finished=moment, cfg=_cfg())["round_problem"].startswith("RuntimeError")
+
+
+def _run_rec(tmp_path: Path, day: date, **payload) -> None:
+    sd._save(sd.record_path("run", day, tmp_path), {"date": day.isoformat(), **payload})
+
+
+def test_round_inputs_says_today_did_not_run_and_two_days_without_a_finished_round(tmp_path: Path) -> None:
+    cfg = lambda: _cfg(brief_deadline=(7, 30))  # noqa: E731
+    _run_rec(tmp_path, date(2026, 12, 9), status="ok", started_at="2026-12-09T05:30:00+08:00",
+             finished_at="2026-12-09T07:00:00+08:00", round_left=[{"label": "未檢", "count": 2}])
+    _run_rec(tmp_path, date(2026, 12, 10), status="skipped", started_at="2026-12-10T05:52:00+08:00",
+             finished_at="2026-12-10T05:52:00+08:00", reason="working tree 不乾淨",
+             guard={"reason_codes": ["dirty"], "dirty": [" M x.py"]})
+    got = sd.round_inputs(today=date(2026, 12, 10), now=datetime(2026, 12, 10, 9, 0, tzinfo=TPE), out_dir=tmp_path, load=cfg)
+    assert got["missed_today"].startswith("跳過") and got["missed_two_days"] is True
+    assert got["record"]["finished_at"].startswith("2026-12-09")
+    # 清晨還沒到照寄時刻：今天不算、不叫人；只看昨天與前天
+    early = sd.round_inputs(today=date(2026, 12, 11), now=datetime(2026, 12, 11, 3, 0, tzinfo=TPE), out_dir=tmp_path,
+                            load=cfg)
+    assert early["missed_today"] is None and early["missed_two_days"] is True
+    # 照寄時刻過了、今天一份紀錄都沒有＝說出來
+    late = sd.round_inputs(today=date(2026, 12, 12), now=datetime(2026, 12, 12, 8, 0, tzinfo=TPE), out_dir=tmp_path,
+                           load=cfg)
+    assert "還沒有排程 drain 的紀錄" in late["missed_today"]
+    # 跑完而且清完的那一天就不是「連兩天沒跑完」；舊格式（沒記沒清完的）照算跑完
+    _run_rec(tmp_path, date(2026, 12, 11), status="ok", started_at="2026-12-11T05:30:00+08:00",
+             finished_at="2026-12-11T07:10:00+08:00")
+    assert sd.round_inputs(today=date(2026, 12, 11), now=datetime(2026, 12, 11, 9, 0, tzinfo=TPE), out_dir=tmp_path,
+                           load=cfg)["missed_two_days"] is False
+    off = sd.round_inputs(today=date(2026, 12, 10), out_dir=tmp_path, load=lambda: _cfg(enabled=False))
+    assert off["missed_today"] is None and off["missed_two_days"] is False
 
 
 def test_run_steps_aside_when_another_writer_took_the_lock(tmp_path: Path) -> None:

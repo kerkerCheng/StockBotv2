@@ -148,5 +148,5 @@ def test_going_concern_cell_unread_board_or_broken_pages_is_not_zero() -> None:
 def test_no_cohort_cell_is_retired_and_going_concern_is_maintenance() -> None:
     """Phase 9A Step 9A.4：todo.no_cohort 移出 ⑤（COVERAGE 指向 retired_admin）；todo.going_concern 仍為維護格。"""
     assert "todo.no_cohort" not in tl.LEDGER_BY_KEY and tl.COVERAGE["cohort:none"] == "retired_admin"
-    assert "todo.going_concern" not in tl.PROGRESS_LABELS
+    assert tl.LEDGER_BY_KEY["todo.going_concern"].owner == "round"         # 2026-12-10 進展格退役，改標歸誰
     assert tl.LEDGER_KEYS[-1] == "todo.going_concern"
