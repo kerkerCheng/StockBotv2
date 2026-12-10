@@ -1,0 +1,36 @@
+Source URL: https://ir.navitassemi.com/node/12206/html（src=1，Form 8-K 2026-11-27，accession 0001104659-26-132343）；https://ir.navitassemi.com/node/11956/html（src=2，Form 8-K 2026-08-25，accession 0001104659-26-100478）；https://compoundsemiconductor.net/article/125278/Navitas_announces_US-made_Gen_5_GaNFast_chips（src=3，媒體轉述公司新聞稿）
+
+Excerpt:
+SOURCE: src=1 Navitas Form 8-K Item 1.01（Patent Assignment Agreement，2026-11-20 簽）；src=2 Navitas Form 8-K Item 1.01（Claros 合併協議，2026-08-24 簽）；src=3 Compound Semiconductor 新聞（Tuesday 1st September 2026）
+PUBLISHED: src=1 2026-11-27；src=2 2026-08-25；src=3 2026-09-01
+RETRIEVED: 2026-12-10（HTML 轉文字；逐字摘錄；段名為摘錄者所加）
+STORAGE: repo_excerpt（有限逐字節錄；草稿，主 session 回原檔核對後才存進 library/raw）
+VERIFY: 主 session 2026-12-10 以 verify_excerpts.py 對本機原檔逐句核過（引號內逐字命中）
+NOTE: src=1、src=2 是發行人申報（自述）；src=3 是產業媒體對公司新聞稿的轉述（二手；公司原新聞稿本輪沒抓）。Claros 8-K 的「以參考股價計的金額」那幾句含股價，不收；PSU 只有美元金額、沒有股數，換算要用股價，我沒換算。
+
+【src=1 專利買入：交易】
+"Navitas Semiconductor USA, Inc. (“Assignee”), a Delaware corporation and indirect subsidiary of Navitas Semiconductor Corporation (the “Company”), entered into a Patent Assignment Agreement with Longitude Flash Memory Solutions Limited (“LFMS”), a private company organized under the laws of the Republic of Ireland, and Longitude Licensing Limited (“LLL”),"
+【src=1 專利買入：預付｜src=1】
+"Assignee agreed to pay Assignor a payment of $5 million on or before five (5) business days of the effective date of the Agreement (the “Upfront Payment”)."
+【src=1 專利買入：或有｜src=1】
+"Further, Assignee agreed to pay Assignor an additional one-time payment of $5 million upon the first occurrence of any triggering event under the Agreement (the “Contingent Payment”), including (i) the full and global settlement of any lawsuit or (ii) the favorable verdict in a trial of any lawsuit to which certain of the Assigned Patents are subject."
+【src=1 專利買入：後端分成｜src=1】
+"In addition to the Upfront Payment and the Contingent Payment, Assignee agreed to pay Assignor 1.5% of gross licensing and other revenues, including the fair market value of non-cash consideration that Assignee earns from the monetization of the Assigned Patents as provided in the Agreement (the “Back-End Payment”)."
+【src=2 Claros：現金與股票與 earnout 的結構｜src=2】
+"approximately $126.4 million of the purchase price will be payable at closing in cash"
+【src=2 Claros：earnout 股數上限｜src=2】
+"The Company will pay the Earnout in shares of Common Stock, which amount will not exceed approximately 1.28 million shares."
+【src=2 Claros：earnout 期間｜src=2】
+"during the period from the Closing Date through and"
+【src=2 Claros：PSU｜src=2】
+"The PSUs will be issued under the Company’s 2021 Equity Incentive Plan, as amended, and will vest on the achievement"
+【src=2 Claros：PSU 以股票支付｜src=2】
+"of certain business milestones during the Earnout Period. If and to the extent vested, the PSUs will be paid in shares of the Common Stock."
+【src=2 Claros：PSU 金額｜src=2】
+"The PSUs have an approximate value of $28.9 million based on the Reference Share Price."
+【src=3 GF 首批出貨（媒體轉述）｜src=3】
+"Navitas Semiconductor has announced that the first shipments of US-manufactured 5th Generation GaNFast technology, in partnership with GlobalFoundries (GF), will begin in September, marking a milestone in strengthening US domestic GaN ecosystem for AI infrastructure and critical national security applications."
+【src=3 GF 時程（媒體轉述）｜src=3】
+"The initial product family is expected to include 650V GaN FETs with RDS(ON) values of 11mΩ, 18mΩ, 50mΩ, 120mΩ, and 150mΩ, with first wafers scheduled to ship in September, internal samples in October, and strategic customer samples before the end of the year."
+【src=3 GF 廠址（媒體轉述）｜src=3】
+"Navitas developed its Gen 5 GaNFast FETs and power ICs for production at GF’s US based 200mm GaN-on-Si manufacturing facility in Burlington, Vermont."

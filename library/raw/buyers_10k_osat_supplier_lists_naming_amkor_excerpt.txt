@@ -1,0 +1,23 @@
+SOURCE: 買方年報四份「製造與供應商」一節點名 Amkor 的句子：Broadcom Inc. Form 10-K（FY2025，fiscal year ended 2025-11-02，申報 2025-12-18）；QUALCOMM Inc. Form 10-K（FY2026，fiscal year ended 2026-09-27，申報 2026-11-04）；Astera Labs, Inc. Form 10-K（2025，申報 2026-02-20）；Credo Technology Group Holding Ltd Form 10-K（FY2026，fiscal year ended 2026-05-02，申報 2026-06-15）
+URL: https://www.sec.gov/Archives/edgar/data/1730168/000173016825000121/avgo-20251102.htm
+URL: https://www.sec.gov/Archives/edgar/data/804328/000080432826000128/qcom-20260927.htm
+URL: https://www.sec.gov/Archives/edgar/data/1736297/000173629726000010/alab-20251231.htm
+URL: https://www.sec.gov/Archives/edgar/data/1807794/000162828026043303/crdo-20260502.htm
+PUBLISHED: 2025-12-18；2026-11-04；2026-02-20；2026-06-15
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（買方申報的有限逐字節錄）
+VERIFY: 2026-12-10 主 session 再核：本機原檔 87 句逐字 84（Reuters 3 句沒中是原頁夾帶 U+2060／U+200C 不可見字元，NOTE 已註明）；標 [未核] 的 22 句用 EDGAR 全文搜尋（精確片語、限 Amkor CIK、取每句前 12 字）全部命中，例外：10-Q 韓國現金支援那句只核到開頭四個字、Rule 10b5-1 那句片語太常見（117 份命中）——這兩句當未核
+NOTE: 買方一手（不是 L8 的供應商自述），但四份都只是把 Amkor 列在「封裝測試代工廠」名單裡，沒有一份寫 Amkor 做的是哪一種封裝（2.5D、HDFO、中介層），也沒有一份寫封裝產能吃緊——加碼條件 c2 沒有被這四份滿足。www.sec.gov 對通用 UA 回 403，經網頁讀取代理讀取（每份只讀到前 100,000 字元：Item 1 與 Item 1A 前段）；[efts OK] 已用 EDGAR 全文搜尋精確片語核過。
+NOTE: efts 以「Amkor」查 2025-06-01 到 2026-12-10 的 10-K／10-Q：Amkor 以外的申報人有 Lattice、Credo、QuickLogic、ISSC、Astera Labs、Everspin、Lantronix、Cirrus Logic、Insight、Broadcom、Qualcomm；NVIDIA 的 10-K／10-Q 沒有命中（NVIDIA 只在 2026-11-17 的 8-K 附件 99.1 新聞稿點名 Amkor）。Apple、AMD 的 10-K／10-Q 沒有命中。
+
+【Broadcom 10-K FY2025：Item 1 Business——Manufacturing】
+"We use third-party CMs for a significant majority of our assembly and test operations, including TSMC, Advanced Semiconductor Engineering, Inc., Foxconn Technology Group, Amkor Technology, Inc." [片段 efts OK：「Foxconn Technology Group, Amkor Technology」；句尾讀取代理截斷，入庫前回原文抄完整句]
+
+【Qualcomm 10-K FY2026：Item 1 Business——QCT Segment】
+"Our primary semiconductor assembly and test suppliers are Amkor Technology, Advanced Semiconductor Engineering, Siliconware Precision Industries and STATS ChipPAC." [片段 efts OK：「Our primary semiconductor assembly and test suppliers are Amkor Technology」]
+
+【Astera Labs 10-K 2025：Item 1 Business——Manufacturing and Suppliers】
+"We use Advanced Semiconductor Engineering and Amkor Technologies to assemble, package, and test our ICs." [efts OK]
+
+【Credo 10-K FY2026：Item 1 Business——Manufacturing and Suppliers】
+"Package, Assembly and Testing: Upon the completion of processing at the foundry, we use third-party contractors for packaging, assembly and testing, including Amkor Technology Inc. (Amkor) and Advanced Semiconductor Engineering, Inc. (ASE) for packaging our IC products," [片段 efts OK：「including Amkor Technology Inc. (Amkor)」]

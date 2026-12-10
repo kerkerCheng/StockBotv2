@@ -1,0 +1,120 @@
+Source URL: https://data.sec.gov/api/xbrl/companyfacts/CIK0001970622.json
+
+Excerpt:
+[EXCERPT — XBRL 逐字列] USA Rare Earth, Inc.（USAR）Form 10-Q（quarter ended 2026-09-30，accession 0001970622-26-000072）與 Form 10-K（fiscal year ended 2025-12-31，accession 0001970622-26-000021）的 XBRL 數值：現金、受限現金（非流動）、現金＋受限現金合計、合約負債三列、有息負債（DFC 票據、長期負債合計）、認股權證負債、可贖回特別股（夾層）、非控制權益、普通股與特別股股數、加權股數、反稀釋排除股數、營業分部數、FY2024–FY2025 與 2026 前三季營收／毛利／淨利
+PUBLISHED: 2026-11-12（最新一份 10-Q 的 EDGAR 申報日；每一列的 filed 欄是那一列所屬申報的日期）
+RETRIEVED: 2026-12-10（data.sec.gov companyfacts API，CIK0001970622；通用 UA；下列每一行都是 JSON 原文的連續片段，存檔前逐行核對過在原檔裡）
+VERIFY: 主 session 2026-12-10 以 verify_excerpts.py 對本機原檔逐句核過（引號內逐字命中）
+NOTE: 發行人的申報（自述；年度數字附會計師查核，季度數字未經查核）。單位美元、股數為股。每個 concept 先列它在 JSON 裡的名稱與標籤那一段，再列用到的幾列。
+  會計基礎：2025-03-13 反向資本重組，會計上的收購方是 USA Rare Earth, LLC；FY2024 列取 2026-03-30 的 10-K（USARE LLC 基礎）。
+    同一個 NetIncomeLoss concept 另有 SPAC（Inflection Point Acquisition Corp. II）自己 2023／2024 的列（accession 0001213900-25-026445 等），不是同一個報告個體，本檔不取。
+  LongTermDebt 667,788 千＝DFC 票據 305,559 千（LongTermNotesPayable，公允價值）＋權利金協議負債 362,229 千（ASC 470 列為負債；XBRL 沒有單獨 concept，數字見同期 10-Q Note 4 原文）。
+  受限現金只有非流動一列（RestrictedCashNoncurrent，含在 Other assets, non-current）：10-Q Note 3 說是 Blacksburg 開發用的託管款。
+  WarrantsAndRightsOutstanding 是認股權證負債（公允價值，美元），不是股數。AntidilutiveSecurities… 是因反稀釋而排除在稀釋 EPS 之外的潛在股數。
+  給三條線賠率卡的現金三項、有息負債、股數與逐年營收／淨利用；2026-09-30 尚無剩餘履約義務（RPO）concept。
+
+【us-gaap:CashAndCashEquivalentsAtCarryingValue——現金與約當現金（2026-09-30）】
+"CashAndCashEquivalentsAtCarryingValue":{"label":"Cash and Cash Equivalents, at Carrying Value"
+{"end":"2026-09-30","val":1090877000,"accn":"0001970622-26-000072","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-12","frame":"CY2026Q3I"}
+
+【us-gaap:RestrictedCashNoncurrent——受限現金，非流動（2026-09-30；2025-12-31）】
+"RestrictedCashNoncurrent":{"label":"Restricted Cash, Noncurrent"
+{"end":"2026-09-30","val":72722000,"accn":"0001970622-26-000072","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-12","frame":"CY2026Q3I"}
+{"end":"2025-12-31","val":0,"accn":"0001970622-26-000072","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-12","frame":"CY2025Q4I"}
+
+【us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents——現金＋受限現金合計（現金流量表；2026-09-30）】
+"CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents":{"label":"Cash, Cash Equivalents, Restricted Cash and Restricted Cash Equivalents"
+{"end":"2026-09-30","val":1163599000,"accn":"0001970622-26-000072","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-12","frame":"CY2026Q3I"}
+
+【us-gaap:ContractWithCustomerLiability——合約負債合計（2026-09-30；2025-12-31）】
+"ContractWithCustomerLiability":{"label":"Contract with Customer, Liability"
+{"end":"2026-09-30","val":11442000,"accn":"0001970622-26-000072","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-12","frame":"CY2026Q3I"}
+{"end":"2025-12-31","val":10500000,"accn":"0001970622-26-000072","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-12","frame":"CY2025Q4I"}
+
+【us-gaap:ContractWithCustomerLiabilityCurrent——合約負債，流動（2026-09-30）】
+"ContractWithCustomerLiabilityCurrent":{"label":"Contract with Customer, Liability, Current"
+{"end":"2026-09-30","val":1848000,"accn":"0001970622-26-000072","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-12","frame":"CY2026Q3I"}
+
+【us-gaap:ContractWithCustomerLiabilityNoncurrent——合約負債，非流動（2026-09-30）】
+"ContractWithCustomerLiabilityNoncurrent":{"label":"Contract with Customer, Liability, Noncurrent"
+{"end":"2026-09-30","val":9594000,"accn":"0001970622-26-000072","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-12","frame":"CY2026Q3I"}
+
+【us-gaap:NotesPayableCurrent——應付票據，流動（2026-09-30）】
+"NotesPayableCurrent":{"label":"Notes Payable, Current"
+{"end":"2026-09-30","val":0,"accn":"0001970622-26-000072","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-12","frame":"CY2026Q3I"}
+
+【us-gaap:LongTermNotesPayable——應付票據，非流動（DFC 貸款，公允價值；2026-09-30）】
+"LongTermNotesPayable":{"label":"Notes Payable, Noncurrent"
+{"end":"2026-09-30","val":305559000,"accn":"0001970622-26-000072","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-12","frame":"CY2026Q3I"}
+
+【us-gaap:LongTermDebt——負債合計（DFC＋權利金協議；2026-09-30）】
+"LongTermDebt":{"label":"Long-term Debt"
+{"end":"2026-09-30","val":667788000,"accn":"0001970622-26-000072","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-12","frame":"CY2026Q3I"}
+
+【us-gaap:WarrantsAndRightsOutstanding——認股權證負債（公允價值；2026-09-30）】
+"WarrantsAndRightsOutstanding":{"label":"Warrants and Rights Outstanding"
+{"end":"2026-09-30","val":227324000,"accn":"0001970622-26-000072","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-12","frame":"CY2026Q3I"}
+
+【us-gaap:TemporaryEquityCarryingAmountAttributableToParent——夾層：12% Series A 可轉換特別股帳面金額（2026-09-30）】
+"TemporaryEquityCarryingAmountAttributableToParent":{"label":"Temporary Equity, Carrying Amount, Attributable to Parent"
+{"end":"2026-09-30","val":11126000,"accn":"0001970622-26-000072","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-12","frame":"CY2026Q3I"}
+
+【us-gaap:MinorityInterest——非控制權益（2026-09-30）】
+"MinorityInterest":{"label":"Stockholders' Equity Attributable to Noncontrolling Interest"
+{"end":"2026-09-30","val":0,"accn":"0001970622-26-000072","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-12","frame":"CY2026Q3I"}
+
+【us-gaap:CommonStockSharesOutstanding——普通股流通股數（資產負債表；2026-09-30）】
+"CommonStockSharesOutstanding":{"label":"Common Stock, Shares, Outstanding"
+{"end":"2026-09-30","val":375078000,"accn":"0001970622-26-000072","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-12","frame":"CY2026Q3I"}
+
+【us-gaap:PreferredStockSharesOutstanding——特別股流通股數（2026-09-30）】
+"PreferredStockSharesOutstanding":{"label":"Preferred Stock, Shares Outstanding"
+{"end":"2026-09-30","val":1224000,"accn":"0001970622-26-000072","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-12","frame":"CY2026Q3I"}
+
+【us-gaap:WeightedAverageNumberOfSharesOutstandingBasic——基本加權股數（2026-07-01 到 2026-09-30）】
+"WeightedAverageNumberOfSharesOutstandingBasic":{"label":"Weighted Average Number of Shares Outstanding, Basic"
+{"start":"2026-07-01","end":"2026-09-30","val":284921000,"accn":"0001970622-26-000072","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-12","frame":"CY2026Q3"}
+
+【us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding——稀釋加權股數（2026-07-01 到 2026-09-30）】
+"WeightedAverageNumberOfDilutedSharesOutstanding":{"label":"Weighted Average Number of Shares Outstanding, Diluted"
+{"start":"2026-07-01","end":"2026-09-30","val":286343000,"accn":"0001970622-26-000072","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-12","frame":"CY2026Q3"}
+
+【us-gaap:AntidilutiveSecuritiesExcludedFromComputationOfEarningsPerShareAmount——反稀釋排除的潛在股數（2026-07-01 到 2026-09-30）】
+"AntidilutiveSecuritiesExcludedFromComputationOfEarningsPerShareAmount":{"label":"Antidilutive Securities Excluded from Computation of Earnings Per Share, Amount"
+{"start":"2026-07-01","end":"2026-09-30","val":20118000,"accn":"0001970622-26-000072","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-12","frame":"CY2026Q3"}
+
+【us-gaap:NumberOfReportableSegments——應報導分部數（2026 前三季）】
+"NumberOfReportableSegments":{"label":"Number of Reportable Segments"
+{"start":"2026-01-01","end":"2026-09-30","val":1,"accn":"0001970622-26-000072","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-12"}
+
+【us-gaap:Revenues——營收（FY2024、FY2025、2026 前三季、2026Q3）】
+"Revenues":{"label":"Revenues"
+{"start":"2024-01-01","end":"2024-12-31","val":0,"accn":"0001970622-26-000021","fy":2025,"fp":"FY","form":"10-K","filed":"2026-03-30","frame":"CY2024"}
+{"start":"2025-01-01","end":"2025-12-31","val":1643000,"accn":"0001970622-26-000021","fy":2025,"fp":"FY","form":"10-K","filed":"2026-03-30","frame":"CY2025"}
+{"start":"2026-01-01","end":"2026-09-30","val":14521000,"accn":"0001970622-26-000072","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-12"}
+{"start":"2026-07-01","end":"2026-09-30","val":3002000,"accn":"0001970622-26-000072","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-12","frame":"CY2026Q3"}
+
+【us-gaap:GrossProfit——毛利（FY2025、2026 前三季、2026Q3）】
+"GrossProfit":{"label":"Gross Profit"
+{"start":"2025-01-01","end":"2025-12-31","val":195000,"accn":"0001970622-26-000021","fy":2025,"fp":"FY","form":"10-K","filed":"2026-03-30","frame":"CY2025"}
+{"start":"2026-01-01","end":"2026-09-30","val":-21359000,"accn":"0001970622-26-000072","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-12"}
+{"start":"2026-07-01","end":"2026-09-30","val":-19882000,"accn":"0001970622-26-000072","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-12","frame":"CY2026Q3"}
+
+【us-gaap:NetIncomeLoss——歸屬母公司淨利（FY2024、FY2025、2026 前三季、2026Q3）】
+"NetIncomeLoss":{"label":"Net Income (Loss) Attributable to Parent"
+{"start":"2024-01-01","end":"2024-12-31","val":-15735000,"accn":"0001970622-26-000021","fy":2025,"fp":"FY","form":"10-K","filed":"2026-03-30","frame":"CY2024"}
+{"start":"2025-01-01","end":"2025-12-31","val":-297559000,"accn":"0001970622-26-000021","fy":2025,"fp":"FY","form":"10-K","filed":"2026-03-30","frame":"CY2025"}
+{"start":"2026-01-01","end":"2026-09-30","val":-65616000,"accn":"0001970622-26-000072","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-12"}
+{"start":"2026-07-01","end":"2026-09-30","val":11706000,"accn":"0001970622-26-000072","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-12","frame":"CY2026Q3"}
+
+【us-gaap:MarketableSecuritiesGainLossExcludingOtherThanTemporaryImpairments——金融工具公允價值變動利益（10-Q 損益表列名 Gain (loss) on fair market value of financial instruments, net；2026Q3 淨利轉正的來源）】
+"MarketableSecuritiesGainLossExcludingOtherThanTemporaryImpairments":{"label":"Marketable Securities, Gain (Loss), Excluding Other-than-temporary Impairment Loss"
+{"start":"2026-07-01","end":"2026-09-30","val":136567000,"accn":"0001970622-26-000072","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-12","frame":"CY2026Q3"}
+
+【us-gaap:NetCashProvidedByUsedInOperatingActivities——營業活動現金流（2026 前三季）】
+"NetCashProvidedByUsedInOperatingActivities":{"label":"Net Cash Provided by (Used in) Operating Activities"
+{"start":"2026-01-01","end":"2026-09-30","val":-228187000,"accn":"0001970622-26-000072","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-12"}
+
+【us-gaap:PaymentsToAcquireProductiveAssets——購置生產性資產（2026 前三季）】
+"PaymentsToAcquireProductiveAssets":{"label":"Payments to Acquire Productive Assets"
+{"start":"2026-01-01","end":"2026-09-30","val":182918000,"accn":"0001970622-26-000072","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-12"}

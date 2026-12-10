@@ -1,0 +1,23 @@
+SOURCE: TrendForce Press Center, "NVIDIA and Broadcom Begin Volume Ramp of CPO Switches, with Optical Engine Yield and Advanced Packaging Capacity Emerging as Key Expansion Bottlenecks, Says TrendForce"
+URL: https://www.trendforce.com/presscenter/news/20260727-（本機下載 trendforce_20260727.html；完整網址以下載檔為準）
+PUBLISHED: 2026-07-27
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（新聞稿可讀文字逐段）
+VERIFY: 主 session 2026-12-10 以 verify_excerpts.py 對本機原檔逐句核過（引號內逐字命中）
+NOTE: 第三方研究機構新聞稿（不是付費報告本體）。它把 CPO 交換器「volume ramp」放在 2027–2028，瓶頸點名光引擎良率、矽光、先進封裝三項——沒有點名光纖配線盒或 FAU 是瓶頸。LightCounting、Yole 的付費報告未取得。
+
+【時點】
+"27 July 2026"
+"TrendForce's latest research on the optical communications industry reveals that NVIDIA has begun shipping its next-generation Spectrum-X CPO switch to select partners. Meanwhile, Broadcom is continuing limited shipments of its 51.2T Bailly CPO switch, marking the official transition of co-packaged optics (CPO) into the mass production phase."
+"TrendForce notes that the Spectrum-X CPO switch—jointly developed by NVIDIA and TSMC—utilizes TSMC's COUPE advanced packaging technology and delivers up to 400 Tb/s of switching capacity. Production capacity is expected to expand further during the second half of 2026."
+"Broadcom's 51.2T Bailly CPO switch has entered volume manufacturing with support from Delta Electronics and Micas Networks. Compared with conventional pluggable optical transceivers, the solution reduces power consumption by up to 70% and has already completed deployment validation with hyperscale operators such as Meta."
+
+【三個供給瓶頸】
+"CPO significantly improves power efficiency by integrating optical components directly around the switch ASIC, and has emerged as the leading architecture for next-gen high-bandwidth switches. However, TrendForce identifies three major supply-side bottlenecks that could constrain market expansion."
+"The first is the optical engine, which integrates lasers, modulators, photodetectors, and optical coupling components into a highly complex module. High manufacturing yields and effective thermal management are essential, limiting mass production to only a small number of suppliers."
+"The second bottleneck lies in silicon photonics (SiPh), where wafer fabrication and advanced packaging require extremely high levels of precision and reliability. Long capacity build-out cycles leave little flexibility to increase supply in the near term."
+"The third challenge is advanced packaging. As CPO switches become increasingly dependent on technologies such as COUPE, they must compete directly with AI chips and high-performance computing (HPC) processors for the same 2.5D/3D packaging resources, further tightening supply availability."
+
+【買方策略與量產時點】
+"Supply chain pressure is driving a clear split in vendor strategy. Some cloud hyperscalers are locking in supply via long-term procurement deals and taking strategic stakes in upstream silicon photonics suppliers. NVIDIA, meanwhile, is deepening its alliance with TSMC, which controls advanced packaging capacity, to push toward vertical integration. Others, like Google, are moving to develop optical components in-house, cutting reliance on outside suppliers altogether."
+"TrendForce believes vertical integration is becoming the default playbook. Vendors that can control silicon photonics design, optical engine manufacturing, and advanced packaging in-house will be best positioned to lead once the CPO switch market hits its volume ramp in 2027–2028."

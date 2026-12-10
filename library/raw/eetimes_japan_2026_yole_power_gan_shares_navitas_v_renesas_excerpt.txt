@@ -1,0 +1,24 @@
+Source URL: https://eetimes.itmedia.co.jp/ee/articles/2609/07/news059.html（src=1）；https://eetimes.itmedia.co.jp/ee/articles/2608/13/news036.html（src=2）
+
+Excerpt:
+SOURCE: EE Times Japan（ITmedia）——src=1「GaN市場でInfineonが5位から2位に急浮上 AIが変える勢力図」（電子報編集後記轉載，引 Yole Group「Power GaN 2026」）；src=2「Navitasがルネサスを提訴 GaN特許侵害で：CEOはルネサス元幹部」
+PUBLISHED: src=1 2026-09-07（頁上「2026年09月07日 15時40分 公開」）；src=2 2026-08-12（頁上「2026年08月12日 18時00分 公開」）
+RETRIEVED: 2026-12-10（Shift_JIS 轉 UTF-8、去標籤；逐字摘錄；段名為摘錄者所加）
+STORAGE: repo_excerpt（有限逐字節錄；草稿，主 session 回原檔核對後才存進 library/raw）
+VERIFY: 主 session 2026-12-10 以 verify_excerpts.py 對本機原檔逐句核過（引號內逐字命中）
+NOTE: 二手（產業媒體）。src=1 的市占數字轉述 Yole 付費報告；Yole 英文新聞稿 https://www.yolegroup.com/press-release/from-charging-to-ai-power-gans-next-growth-chapter/ 對通用 UA 與網頁讀取工具都回 403，沒核到一手。
+  src=1 的文字只寫 2025 年第一、二名（Innoscience、Infineon）；文中的圖 https://image.itmedia.co.jp/ee/articles/2609/07/jn20260907gan001.jpg（Yole 製圖，標題 "LEADING POWER GAN PLAYERS' MARKET SHARES – 2024 VS 2025"，"Source: Power GaN 2026 report, Yole Group"）是圖片、沒有文字層，
+  下面「圖上文字」那一段是我讀圖抄的（不是抽字，主 session 要自己看圖核）：外圈 2025 標出 Innoscience 31%、Infineon 16%、Power Integrations 14%，"Others: Renesas, Navitas, EPC..." 合計 39%——圖上沒有 Navitas 自己的 2025 數字。
+  這是全部應用（大宗是消費快充）的 GaN 功率元件市占，不是 AI 資料中心那一塊的市占。
+
+【src=1 2025 年市場與前二名｜src=1】
+"フランスの市場調査会社Yole Group（以下、Yole）が2026年8月に発表した最新調査「 Power GaN 2026 」によると、2025年のGaNパワーデバイス市場は前年比約63％増の5億8800万米ドルに拡大。企業別では中国Innoscienceが31％のシェアを獲得して首位を維持した一方、Infineonが16％で2位に浮上しました。"
+【src=1 2024 年排名｜src=1】
+"前年の2024年は市場規模が3億6100万米ドルで、Innoscienceが30％で首位、NavitasSemiconductor（以下、Navitas）が17％で2位、Power Integrationsが15.2％で3位、EPCが13.5％で4位、Infineonは11.2％で5位でした。"
+【src=1 圖說（2025 市占在圖裡）｜src=1】
+"2025年のGaNパワーデバイス市場シェア［クリックで拡大］ 出所：Yole Group"
+【src=2 Navitas 反告 Renesas（2026-08-10，德州東區）｜src=2】
+"Navitas Semiconductor（以下、Navitas）は2026年8月10日（米国時間）、ルネサス エレクトロニクス（以下、ルネサス）を相手取り、米国テキサス州東部地区連邦地方裁判所に特許侵害訴訟を提起したと発表した。"
+【src=2 對象產品與專利｜src=2】
+"Navitasは、ルネサスの「SuperGaN」パワー半導体を含む主要な窒化ガリウム（GaN）製品群が、同社のGaN関連特許を侵害していると主張している。対象として挙げているのは、米国特許番号第9929079号、第11545838号、第11770010号、第11862996号の4件だ。"
+NOTE: 圖上文字（讀圖抄錄，非抽字；不受逐字核對腳本檢查）：LEADING POWER GAN PLAYERS’ MARKET SHARES – 2024 VS 2025｜Source: Power GaN 2026 report, Yole Group｜Inner 2024 $361M｜Outer 2025 $588M｜31% Innoscience｜16% infineon｜14% power integrations｜Others: Renesas, Navitas, EPC... 39%

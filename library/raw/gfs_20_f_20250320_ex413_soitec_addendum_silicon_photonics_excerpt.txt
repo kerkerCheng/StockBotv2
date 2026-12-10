@@ -1,0 +1,30 @@
+SOURCE: GlobalFoundries Inc.（GFS）Form 20-F（2024 年度，2025-03-20 申報）附件 Exhibit 4.13〈2024-2025 Addendum for 300mm RFSOI and FD Products to Materials Supply Agreement dated April 25, 2017〉（GlobalFoundries U.S. Inc. 與 SOITEC S.A. 之間；含 Exhibit B〈2026-2029 Addendum …〉；機密條款以 [***] 遮蔽）
+URL: https://www.sec.gov/Archives/edgar/data/1709048/000170904825000024/exhibit413-gfsoitecaddendu.htm（申報包 0001709048-25-000024）
+PUBLISHED: 2025-03-20（20-F 申報日；附件本身生效日「effective as of 10/9/2024」，雙方簽署日 10/09/2024）
+RETRIEVED: 2026-12-10（sec.gov 對本機直接抓取回 403；以下引文經網頁讀取工具轉錄，該工具單句最多回 125 字元，故只收得到的片段——主 session 定稿前請在瀏覽器開原頁逐字核對）
+STORAGE: repo_excerpt（買方申報附件有限逐字節錄；WebFetch 轉錄，非本機抽字）
+VERIFY: 2026-12-10 主 session 以獨立腳本對本機原檔核引號內 164 句：逐字 149、去空白才中 9（簡報與 PDF 抽字的排版）、沒中 6——都是 GlobalFoundries 20-F 附件 4.13（原檔沒存本機），另用 EDGAR 全文搜尋（限 GF CIK）核 6 句片語全中，命中檔 0001709048-25-000024:exhibit413-gfsoitecaddendu.htm
+NOTE: 買方端一手（GlobalFoundries 自己向 SEC 申報的合約附件；合約雙方是 GF 與 Soitec）。這是本次蒐證唯一「買方文件具名寫出 Soitec 供應 Silicon Photonics 產品」的一手：2023-12-13 的前一份 addendum 品項含「Silicon Photonics」，附件 Exhibit B 的 2026-2029 addendum 標題也含「Silicon Photonics」。品項清單、量、價、期限都被 [***] 遮蔽；2024-2025 這份本身只涵蓋 300mm RFSOI 與 FD。
+NOTE: 本庫 gfs_20_f_20260227_soi_supplier_risk_excerpt.txt 第 18 行（2025 年度 20-F 正文）只寫「addendum to the 2017 MSA with Soitec S.A. for 300mm RFSOI and FD Products … until 2026 and, subject to certain conditions, until 2030」，沒提光子；光子字樣只在本附件。
+NOTE: 推一步：「Silicon Photonics Products」在晶圓供應合約裡指的應是光子用 SOI 晶圓（Soitec 賣給 GF 的是基板），合約文字本身沒有寫「Photonics-SOI」或「PH-SOI」這個詞（轉錄工具回報兩詞皆未出現）。
+
+【文件標題（第 1 頁頁首；同頁另有「Exhibit 4.13」「CONFIDENTIAL」「Execution Copy」）】
+"2024-2025 Addendum for 300mm RFSOI and FD Products to Materials Supply Agreement dated April 25, 2017"
+
+【開頭段：當事人（第 1 頁；轉錄只回前半句，後半為轉錄工具改寫：生效日 10/9/2024、GlobalFoundries U.S. Inc. 與 SOITEC S.A.）】
+"This 2024-2025 Addendum for 300mm RFSOI and FD Products to GlobalFoundries' contract number 00037735.0"
+
+【Recitals 第一個 WHEREAS：前一份 addendum 的品項（第 1 頁；轉錄只回片段，其後為：日期 December 13, 2023、簡稱「2023-2024 Mixed Product Addendum」、終止日遮蔽）】
+"the Parties previously entered into an Addendum for 300mm RFSOI, PDSOI, Silicon Photonics and FD Products"
+
+【Exhibit B 標題（Exhibit B 第 1 頁）】
+"2026-2029 Addendum for 300mm RFSOI, Silicon Photonics and FD Products to Materials Supply Agreement dated April 25, 2017"
+
+【Exhibit B：年度訂單義務（數量遮蔽）】
+"The GF Parties shall issue [***] for each of CY2026, CY2027, CY2028 and CY2029"
+
+【Exhibit B Section 11：未達量的後果（後果遮蔽）】
+"In the event the GF Parties fail to purchase the [***] Volumes under this 2026-2029 Mixed Product Addendum"
+
+【簽署欄（NOTE: 轉錄工具整理成一行的格式，不是逐字；原頁是簽名欄位）】
+NOTE: GlobalFoundries U.S. Inc. 由 Roger Kao（VP, Procurement）於 10/09/2024 簽署；Soitec S.A. 由 Pierre Barnabe（CEO）於 10/9/2024 簽署；GlobalFoundries Dresden 的簽署欄空白。

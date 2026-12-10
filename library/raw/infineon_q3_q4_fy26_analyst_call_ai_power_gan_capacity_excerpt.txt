@@ -1,0 +1,41 @@
+Source URL: https://www.infineon.com/row/public/documents/corporate/investors/presentations/2026/2026-08-05-q3-fy26-intro-statement-analyst-call-v01-00-en.pdf（src=1）；https://www.infineon.com/row/public/documents/corporate/investors/presentations/2026/2026-11-10-q4-fy26-intro-statement-analyst-call-v01-00-en.pdf（src=2）
+
+Excerpt:
+SOURCE: Infineon Technologies AG — Analyst Call Q3 FY26 Intro Statement（5 August 2026）、Analyst Call Q4 FY26 Intro Statement（10 November 2026）
+PUBLISHED: src=1 2026-08-05；src=2 2026-11-10（文件頁首日期）
+RETRIEVED: 2026-12-10（pdftotext 抽字，不排版模式；逐字摘錄；段名為摘錄者所加）
+STORAGE: repo_excerpt（有限逐字節錄；草稿，主 session 回原檔核對後才存進 library/raw）
+VERIFY: 主 session 2026-12-10 以 verify_excerpts.py 對本機原檔逐句核過（引號內逐字命中）
+NOTE: 對手的一手自述（管理層講稿）。PDF 文字層本身有斷字空白（例如 "c urrent"、"No vember"、"high -voltage"、"-based"），照抄不改；講稿用的破折號在抽字裡是亂碼，下面不收含亂碼的那幾段。
+  幣別：歐元；Infineon 會計年度到 9 月底（FY26＝2025-10 到 2026-09）。用途：對手同一個市場（AI 資料中心電源，含 GaN）的規模、產能與 GaN 300mm 時程——供給時鐘與反向證據。
+
+【src=1 AI 電源配貨｜src=1】
+"Demand for our AI power solutions continues to outstrip available supply, we are in allocation."
+【src=1 FY26 AI 電源營收｜src=1】
+"Successful execution of capacity ramps and conversions from other areas will help us achieve more than 1.6 billion Euros of dedicated AI power revenues in the c urrent fiscal year, ahead of the so -far planned 1.5 billion."
+【src=1 幾乎所有平台｜src=1】
+"We are represented in almost all platforms across all relevant players in the industry."
+【src=1 產能預約協議｜src=1】
+"several leading customers across the AI Data center ecosystem have signed or are in negotiation on multi -year capacity reservation agreements with us. These agreements encompass a total cumulative sales volume of a high single -digit billion Euro amount over multiple years. These agreements also feature certain prepayments, thus further strengthening our customer relationships and sharing investment risks."
+【src=2 PSS 部門利潤率（部門口徑，不是淨利率）｜src=2】
+"PSS achieved revenues of 1 billion 796 million Euros in the September quarter, a full 25 percent up sequentially. Compared to the same quarter one year ago, the growth rate was a staggering 48 percent. Similarly, the margin of PSS expanded significantly: the Segment Result increased to 554 million Euros, leading to a Segment Result Margin of 30.8 percent"
+【src=2 FY27 毛利與部門利潤率指引（集團口徑）｜src=2】
+"around 20 billion Euros of revenue, mid to high 40ies gross and mid 20ies Segment Result Margin"
+【src=2 FY26 AI 電源營收（實際）｜src=2】
+"We achieved 1.7 billion Euros of dedicated AI power revenues in the concluded fiscal year 26, equivalent to a bit above 10 percent of"
+【src=2 資料中心總額｜src=2】
+"Together with power solutions for non AI racks and servers, our overall datacenter business amounted to around 2.2 billion Euros in the last fiscal year, of which around 800 million pertained to the September quarter."
+【src=2 FY27 受產能限制｜src=2】
+"In our just -started 2027 fiscal year, revenue growth will again be supp ly-limited, in other words a function of successfully executing manufacturing capacity expansions."
+【src=2 產能預約破百億歐元｜src=2】
+"The total cumulative sales volume of these agreements, both signed and in negotiation, has surpassed the 10 billion Euro mark. Through volume commitments and prepayments investment risks are being shared. For our 2027 fiscal year we project datacenter revenues of close to 4 billion Euros, adding another year of tremendous growth."
+【src=2 800V 是重點｜src=2】
+"Our key focus is to increase our dollar per kilowatt content by addressing the needs of our customers for even more sophisticated vertical power delivery and other modules, the transition to 800 Volt architectures as well as high -power parts reaching into the grid like solid -state transformers."
+【src=2 與 NVIDIA 的 GaN IBC｜src=2】
+"As a prime example, we are advancing our collaboration with Nvidia to include gallium nitride -based intermediate bus converters. Our GaN offering supports the full range"
+【src=2 GaN IBC 轉換比（接上句，跨頁）｜src=2】
+"of conversion ratios from 800 Volt to 50, 12 and 6 Volt, giving data center operators the flexibility to optimize future rack architectures without compromising power density or efficiency."
+【src=2 收購 C2i（垂直供電，與 Claros 同一層）｜src=2】
+"Accelerating innovation to customer value in AI was also the motive behind our acquisition of C2i Semiconductors, a Bangalore -based technology company specializing in software -defined multiphase controllers and smart power stages for vertical power deliver y including substrate integrated voltage regulators."
+【src=2 300mm GaN 量產廠動工｜src=2】
+"Key projects in the current and coming years will be the ramp of Dresden 4 for power and analog/mixed -signal technologies, expanding Kulim 3 for silicon carbide and starting to build the world's first gallium nitride production on 300 millimeters in Villach, as commented two weeks ago."

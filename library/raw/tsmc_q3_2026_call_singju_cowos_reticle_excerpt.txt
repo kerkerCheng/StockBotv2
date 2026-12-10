@@ -1,0 +1,15 @@
+SOURCE: Taiwan Semiconductor Manufacturing Co.（TSM／2330.TW）2026 年第三季法說會逐字稿——The Singju Post 第三方轉錄（非發行人文件）
+URL: https://singjupost.com/transcript-taiwan-semiconductor-manufacturing-tsm-q3-2026-earnings-call/
+PUBLISHED: 2026-10-15
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（HTML 本機抽字、空白正規化；只取講者原話）
+VERIFY: 2026-12-10 主 session 再核：本機原檔 87 句逐字 84（Reuters 3 句沒中是原頁夾帶 U+2060／U+200C 不可見字元，NOTE 已註明）；標 [未核] 的 22 句用 EDGAR 全文搜尋（精確片語、限 Amkor CIK、取每句前 12 字）全部命中，例外：10-Q 韓國現金支援那句只核到開頭四個字、Rule 10b5-1 那句片語太常見（117 份命中）——這兩句當未核
+NOTE: 第三方轉錄（tier 2）；講者是台積電董事長兼總裁魏哲家——晶圓代工廠自己做 2.5D 封裝（CoWoS），是 Amkor 押的那一站最大的「自己做、不外包」那一方。這一場沒有談到外包給封測廠的比例；分析師問的是客戶先選 Intel EMIB-T 之後要不要台積電接手。
+
+【開場：擴產】
+"We are building 13 leading edge and advanced packaging fab in Taiwan over the next several years and another five to six fabs overseas."
+
+【問答（摩根士丹利 Charlie Chan）：CoWoS 能不能跟上更大的光罩倍數、會不會接 EMIB-T 的客戶（魏哲家）】
+"We are in the real world production of 5x reticle size. I don’t believe that anybody can do that today except the TSMC. And the yield is excellent. So our customer are very satisfied with the result. And then we are working on the 9x reticle size and moving into the 14x reticle size."
+"Of course, we are also working on the CoPoS and to make sure that in the future, we can offer a reasonable cost reduction. But so far, the CoWoS is still the number one choice for our customer."
+"As time goes by, yes, our competitor offer a very competitive solution."

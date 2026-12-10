@@ -1,0 +1,21 @@
+SOURCE: NVIDIA 官網 Silicon Photonics Networking for Agentic AI 產品頁（networking/products/silicon-photonics）
+URL: https://www.nvidia.com/en-us/networking/products/silicon-photonics/
+PUBLISHED: 2026-11-16（頁面 META nv-update-date 2026-11-16T20:24:30.000Z；nv-cre-date 2026-10-21）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（頁面可讀文字逐行；「Technology Partners」區塊是圖片牆，名單取自 HTML 的圖檔檔名與 alt 屬性，依頁面順序逐列）
+VERIFY: 主 session 2026-12-10 以 verify_excerpts.py 對本機原檔逐句核過（引號內逐字命中）
+NOTE: 買方（平台）一手頁面。兩份名單語意不同：①「full production … manufacturing partners」只列 TSMC、SPIL、Lumentum、Foxconn 四家（沒有波若威）；②「Technology Partners / Who We're Working With」圖片牆 11 個標誌，第一個是 browave.svg（alt "Browave Corporation"）。第 10 個標誌檔名是 tfc.svg 但 alt 誤植為 "FoxConn"（頁面自己的標註錯誤；檔名只能確定是 TFC，判讀為天孚通信 300394 是推一步，依據是 StorageReview 2026-08-15 稱 NVIDIA 點名「TFC Communication builds the laser module subassemblies」，以及 Zero One 稱 11 家裡有「one Chinese optical communications supplier」）。所以「NVIDIA 點名 11 家夥伴」的媒體說法對應的是這面技術夥伴圖片牆，不是量產製造夥伴名單。頁面沒有寫任何一家夥伴供應什麼零件。
+
+【頁面標題與更新日（META）】
+"TITLE: Silicon Photonics Networking for Agentic AI | NVIDIA"
+"META nv-update-date: 2026-11-16T20:24:30.000Z"
+
+【量產製造夥伴（頁面可讀文字）】
+"NVIDIA Spectrum-X Ethernet Photonics in Full Production"
+"See NVIDIA Spectrum-X™ Ethernet Photonics in full production built with world-class manufacturing partners across the full supply chain: TSMC, SPIL, Lumentum, and Foxconn."
+"AI factories reach gigawatt scale with NVIDIA Spectrum-X Ethernet Photonics, delivering 4x fewer lasers, 5x lower power consumption, and 10x higher mean time between incidents.  Watch it in full production with world-class manufacturing partners across the full supply chain: TSMC, SPIL, Lumentum, and Foxconn."
+
+【技術夥伴圖片牆（區塊標題＋HTML 圖檔名 | alt，依頁面順序）】
+"Technology Partners"
+"Who We’re Working With"
+NOTE: 以下 11 個標誌是 HTML 屬性、不是頁面可見文字，所以不加引號（不算逐字引文）。依頁面順序列「圖檔名（alt 屬性）」：browave.svg（Browave Corporation）、coherent.svg（Coherent）、corning.svg（Corning）、fabrinet.svg（Fabrinet）、foxconn.svg（FoxConn）、lumentum.svg（Lumentum）、senko.svg（Senko）、spil.svg（SPIL）、sumitomo-electric.svg（Sumitomo Electric）、tfc.svg（FoxConn）、tsmc.svg（tsmc）。主 session 2026-12-10 在原 HTML 逐一核到這 11 個 alt 屬性與 data-title。

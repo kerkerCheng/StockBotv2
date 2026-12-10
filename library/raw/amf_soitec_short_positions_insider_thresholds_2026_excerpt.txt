@@ -1,0 +1,109 @@
+SOURCE: 法國金融市場管理局（AMF）三種法定公開申報——①淨空頭部位登記（règlement VAD，data.gouv.fr 每日匯出 CSV）；②董監與關係人交易申報（DD，BDIF）；③持股門檻申報（franchissement de seuil，BDIF，AMF 編號 226Cxxxx）——SOITEC（ISIN FR0013227113）2026 年節錄
+URL: ① https://amf.s3.sbg.io.cloud.ovh.net/VAD/export_od_vad_20261210111500_20261210123001.csv（data.gouv.fr 資料集「Positions courtes nettes」的當日匯出）／② https://bdif.amf-france.org/back/api/v1/documents/2026/2026DD1109598/A081D24E99BDDBF25A7F5A5098F0230E1F0292F97604D094FDBBB43B8060FA31.pdf、…/2026/2026DD1153051/708D00CD32F1F8AE07F19BDAE9C13D78EEE0C8A9F6CFDE9B005C3EEE8E460892.pdf、…/2026/2026DD1120280/EAD0DDE4EADAFB0C21475D7F3735304D9505A5E8102B1BB470A9ABB9E83B5313.pdf、…/2026/2026DD1117547/71C5B301195558A1162A9E586816CF44B0945087B0CB963FF97994BF000CBA66.pdf／③ https://bdif.amf-france.org/back/api/v1/documents/2026/226C0642/C14713FA0328655F19CFC2DE2C3D6AA4AA1F3342BE382D680BA12523B25EB307.pdf、…/2026/226C0618/90E877CBDD4DABD4F25190DE3A9F23DD8CE8021F5E7C78E90617844247EF43ED.pdf、…/2026/226C0883/B352C5027103B0C8BE8B9EEDCA5C08C7A210DE5E5BD3F6849A42784137A90A04.pdf、…/2026/226C0906/E11E05ED9B870E4211B12F35F3739BD25490ABD01C5D3E3883593CDDBD450F62.pdf（「…」＝https://bdif.amf-france.org/back/api/v1/documents）
+PUBLISHED: ① CSV 匯出 2026-12-10（每列自帶部位起始日與公告起訖日）；② DD：2026-04-23、2026-11-30、2026-06-11、2026-05-29（BDIF 公告日）；③ 門檻：226C0642 2026-05-07、226C0618 2026-05-04、226C0883 2026-06-22、226C0906 2026-06-25
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（法定申報有限逐字節錄；CSV 列照原樣；PDF 用 pypdf 抽字，跨行以單一空格接起、連續空白壓成一格）
+VERIFY: 2026-12-10 主 session 以獨立腳本對本機原檔核引號內 164 句：逐字 149、去空白才中 9（簡報與 PDF 抽字的排版）、沒中 6——都是 GlobalFoundries 20-F 附件 4.13（原檔沒存本機），另用 EDGAR 全文搜尋（限 GF CIK）核 6 句片語全中，命中檔 0001709048-25-000024:exhibit413-gfsoitecaddendu.htm
+NOTE: 第三方／當事人一手（AMF 公告；申報內容由申報人負責，AMF 不核實——門檻申報原文「LA PUBLICATION DE CET AVIS N’IMPLIQUANT PAS LA VÉRIFICATION PAR L’AMF」）。
+NOTE: 淨空頭 CSV 的欄序：持有人；LEI；發行人；比例（%）；ISIN；部位起始日；公告起始日；公告結束日（空白＝仍在公告中，即仍 ≥0.5%）。2026-12-10 匯出裡仍在公告中的只有 Wellington Management International 三列（0.52→0.61→0.71）。2026 年以來出現過 SOITEC 淨空頭的持有人（依列數）：Two Sigma 34、Millennium International 19、CFM 18、AHL 17、Walleye 17、Citadel 15、Marshall Wace 12、Numeric 10、Millennium Capital Partners 8、Bridgewater 6、JPMorgan AM (UK) 6、AQR 5、Connor Clark & Lunn 3、Wellington 3、Algert 2、BNP Paribas 2、BlackRock IM (UK) 1（NOTE: 計數是我們數的，不是 AMF 給的）。這裡只收仍在公告的三列與幾筆最高或時點敏感的列。
+NOTE: 刻意不收：DD 申報的「PRIX UNITAIRE」「PRIX」列（成交單價，價格）。
+NOTE: 2026-09-21 BNP Paribas 0.54% 的部位起始日正好是 ORNANE 發行期間（定價公告 2026-09-18、發行 2026-09-25；定價稿寫明有同步放空配售「in order to facilitate hedging for certain subscribers」）——推一步：可轉債避險放空，不等於看空研究；文件沒說這筆是誰的避險。
+
+【① 淨空頭 CSV 欄位標題（第 1 行）】（抽字檔 vad_export_20261210.csv 第 1–1 行）
+""Detenteur de la position courte nette";"Legal Entity Identifier detenteur";"Emetteur / issuer";"Ratio";"code ISIN";"Date de debut position";"Date de debut de publication position";"Date de fin de publication position""
+
+【① 仍在公告中的 SOITEC 淨空頭（CSV 第 40285–40287 行）】（抽字檔 vad_export_20261210.csv 第 40285–40287 行）
+""WELLINGTON MANAGEMENT INTERNATIONAL LIMITED";"549300G4GEZ3XA3HPV97";"SOITEC";"0.71";"FR0013227113";"2026-12-07";"2026-12-08";"" "WELLINGTON MANAGEMENT INTERNATIONAL LIMITED";"549300G4GEZ3XA3HPV97";"SOITEC";"0.61";"FR0013227113";"2026-11-27";"2026-11-30";"" "WELLINGTON MANAGEMENT INTERNATIONAL LIMITED";"549300G4GEZ3XA3HPV97";"SOITEC";"0.52";"FR0013227113";"2026-11-17";"2026-11-18";"""
+
+【① 2026 年最高一筆：Millennium International 2026-02-06（CSV 第 30441 行）】（抽字檔 vad_export_20261210.csv 第 30441–30441 行）
+""MILLENNIUM INTERNATIONAL MANAGEMENT LP";"Q0HK1ORK3JOMOF7R6K47";"SOITEC";"1.21";"FR0013227113";"2026-02-06";"2026-02-09";"2026-03-05""
+
+【① Marshall Wace 2026-07-31（CSV 第 25969 行）】（抽字檔 vad_export_20261210.csv 第 25969–25969 行）
+""MARSHALL WACE LLP";"6BS8JLEICI3VGJ264L55";"SOITEC";"0.92";"FR0013227113";"2026-07-31";"2026-08-03";"2026-09-17""
+
+【① BNP Paribas 2026-09-21 與 09-22（ORNANE 發行期間；CSV 第 7244–7245 行）】（抽字檔 vad_export_20261210.csv 第 7244–7245 行）
+""BNP PARIBAS SA";"";"SOITEC";"0.05";"FR0013227113";"2026-09-22";"2026-09-23";"2026-09-24" "BNP PARIBAS SA";"";"SOITEC";"0.54";"FR0013227113";"2026-09-21";"2026-09-22";"2026-09-24""
+
+【① CFM 2026-09-25（CSV 第 8577 行）】（抽字檔 vad_export_20261210.csv 第 8577–8577 行）
+""CAPITAL FUND MANAGEMENT";"549300KKLDTNOIW0NU52";"SOITEC";"0.6";"FR0013227113";"2026-09-25";"2026-12-02";"2026-12-03""
+
+【① CFM 2026-11-12（CSV 第 8585 行）】（抽字檔 vad_export_20261210.csv 第 8585–8585 行）
+""CAPITAL FUND MANAGEMENT";"549300KKLDTNOIW0NU52";"SOITEC";"0.62";"FR0013227113";"2026-11-12";"2026-12-02";"2026-12-03""
+
+【② DD 2026DD1109598：申報人與身分】（抽字檔 2026DD1109598.txt 第 11–13 行）
+"NOM /FONCTION DE LA PERSONNE EXERCANT DES RESPONSABILITES DIRIGEANTES OU DE LA PERSONNE ETROITEMENT LIEE : Fonds Stratégique de Participations SAS, ADMINISTRATEUR"
+
+【② DD 2026DD1109598：2026-04-20 出售合計】（抽字檔 2026DD1109598.txt 第 20–22 行）
+"DATE DE LA TRANSACTION : 20 avril 2026 LIEU DE LA TRANSACTION : Euronext Paris NATURE DE LA TRANSACTION : Cession"
+
+【② DD 2026DD1109598：2026-04-20 合計股數】（抽字檔 2026DD1109598.txt 第 32–32 行）
+"INFORMATIONS AGREGEES"
+
+【② DD 2026DD1109598：2026-04-20 合計股數（續）】（抽字檔 2026DD1109598.txt 第 34–34 行）
+"VOLUME : 111 087.0000"
+
+【② DD 2026DD1109598：2026-04-21 交易】（抽字檔 2026DD1109598.txt 第 40–42 行）
+"DATE DE LA TRANSACTION : 21 avril 2026 LIEU DE LA TRANSACTION : Euronext Paris NATURE DE LA TRANSACTION : Cession"
+
+【② DD 2026DD1109598：2026-04-21 合計股數】（抽字檔 2026DD1109598.txt 第 54–54 行）
+"VOLUME : 122 776.0000"
+
+【② DD 2026DD1109598：2026-04-22 交易】（抽字檔 2026DD1109598.txt 第 58–60 行）
+"DATE DE LA TRANSACTION : 22 avril 2026 LIEU DE LA TRANSACTION : Euronext Paris NATURE DE LA TRANSACTION : Cession"
+
+【② DD 2026DD1109598：2026-04-22 合計股數與收件日】（抽字檔 2026DD1109598.txt 第 73–76 行）
+"VOLUME : 66 000.0000 TRANSACTION LIEE A L’EXERCICE DE PROGRAMMES D’OPTIONS SUR ACTIONS OU SUR UNE ATTRIBUTION D’ACTIONS GRATUITES OU DE PERFORMANCES : NON DATE DE RECEPTION DE LA NOTIFICATION : 22 avril 2026"
+
+【② DD 2026DD1153051：申報人與身分】（抽字檔 2026DD1153051.txt 第 11–13 行）
+"NOM /FONCTION DE LA PERSONNE EXERCANT DES RESPONSABILITES DIRIGEANTES OU DE LA PERSONNE ETROITEMENT LIEE : Fonds Stratégique de Participations SAS, ADMINISTRATEUR"
+
+【② DD 2026DD1153051：2026-11-24 買進】（抽字檔 2026DD1153051.txt 第 20–22 行）
+"DATE DE LA TRANSACTION : 24 novembre 2026 LIEU DE LA TRANSACTION : Euronext Paris NATURE DE LA TRANSACTION : Acquisition"
+
+【② DD 2026DD1153051：2026-11-24 合計股數】（抽字檔 2026DD1153051.txt 第 30–30 行）
+"VOLUME : 132 815.0000"
+
+【② DD 2026DD1153051：2026-11-25 買進（PDF p.1）】（抽字檔 2026DD1153051.txt 第 34–35 行）
+"DATE DE LA TRANSACTION : 25 novembre 2026 LIEU DE LA TRANSACTION : Euronext Paris"
+
+【② DD 2026DD1153051：2026-11-25 買進（續，PDF p.2）】（抽字檔 2026DD1153051.txt 第 37–37 行）
+"NATURE DE LA TRANSACTION : Acquisition"
+
+【② DD 2026DD1153051：2026-11-25 合計股數】（抽字檔 2026DD1153051.txt 第 45–45 行）
+"VOLUME : 100 859.0000"
+
+【② DD 2026DD1153051：2026-11-26 買進】（抽字檔 2026DD1153051.txt 第 49–51 行）
+"DATE DE LA TRANSACTION : 26 novembre 2026 LIEU DE LA TRANSACTION : Euronext Paris NATURE DE LA TRANSACTION : Acquisition"
+
+【② DD 2026DD1153051：2026-11-26 合計股數與收件日】（抽字檔 2026DD1153051.txt 第 59–62 行）
+"VOLUME : 62 682.0000 TRANSACTION LIEE A L’EXERCICE DE PROGRAMMES D’OPTIONS SUR ACTIONS OU SUR UNE ATTRIBUTION D’ACTIONS GRATUITES OU DE PERFORMANCES : NON DATE DE RECEPTION DE LA NOTIFICATION : 27 novembre 2026"
+
+【② DD 2026DD1120280：董事長買進】（抽字檔 2026DD1120280.txt 第 11–13 行）
+"NOM /FONCTION DE LA PERSONNE EXERCANT DES RESPONSABILITES DIRIGEANTES OU DE LA PERSONNE ETROITEMENT LIEE : Frédéric Lissalde, Président du Conseil d'administration"
+
+【② DD 2026DD1120280：交易】（抽字檔 2026DD1120280.txt 第 20–22 行）
+"DATE DE LA TRANSACTION : 09 juin 2026 LIEU DE LA TRANSACTION : Euronext Paris NATURE DE LA TRANSACTION : Acquisition"
+
+【② DD 2026DD1120280：合計股數】（抽字檔 2026DD1120280.txt 第 29–29 行）
+"VOLUME : 1 000.0000"
+
+【② DD 2026DD1117547：員工代表董事出售（免費配股）】（抽字檔 2026DD1117547.txt 第 11–13 行）
+"NOM /FONCTION DE LA PERSONNE EXERCANT DES RESPONSABILITES DIRIGEANTES OU DE LA PERSONNE ETROITEMENT LIEE : Didier Landru, Administrateur représentant les salariés"
+
+【② DD 2026DD1117547：交易與說明】（抽字檔 2026DD1117547.txt 第 20–22 行）
+"DATE DE LA TRANSACTION : 29 mai 2026 LIEU DE LA TRANSACTION : Euronext Paris NATURE DE LA TRANSACTION : Cession"
+
+【② DD 2026DD1117547：合計股數、與免費配股有關（OUI）、收件日（COMMENTAIRES 段含成交價，不收）】（抽字檔 2026DD1117547.txt 第 31–34 行）
+"VOLUME : 967.0000 TRANSACTION LIEE A L’EXERCICE DE PROGRAMMES D’OPTIONS SUR ACTIONS OU SUR UNE ATTRIBUTION D’ACTIONS GRATUITES OU DE PERFORMANCES : OUI DATE DE RECEPTION DE LA NOTIFICATION : 29 mai 2026"
+
+【③ 226C0642：NSIG Sunrise 跌破 5%】（抽字檔 spde/226C0642.txt 第 12–16 行）
+"Par courrier reçu le 7 mai 2026, la société de droit luxembourgeois NSIG Sunrise S.à r.l1 (9, rue de Bitbourg, L-1273 Luxembourg, Grand-Duché de Luxembourg) a déclaré avoir franchi en baisse, le 30 avril 2026, le seuil de 5% du capital de la société SOITEC et détenir, 1 643 120 actions SOITEC représentant 3 286 240 droits de vote, soit 4,59% du capital et 7,25% des droits de vote de cette société2. Ce franchissement de seuil résulte d’une cession d’actions SOITEC sur le marché."
+
+【③ 226C0618：The Capital Group 跌破 5%】（抽字檔 spde/226C0618.txt 第 12–16 行）
+"Par courrier reçu le 4 mai 2026, la société The Capital Group Companies, Inc.1 (333 South Hope Street, 55th Floor, Los Angeles, CA 90071-1406, Etats-Unis) a déclaré avoir franchi en baisse, le 30 avril 2026, le seuil de 5% du capital de la société SOITEC et détenir 1 529 147 actions SOITEC2 représentant autant de droits de vote, soit 4,27% du capital et 3,34% des droits de vote de cette société3. Ce franchissement de seuil résulte d’une cession d’actions SOITEC sur le marché."
+
+【③ 226C0883：CDC 間接持股（含 Bpifrance Participations）因收回擔保品升破 15%】（抽字檔 spde/226C0883.txt 第 14–26 行）
+"1. Par courrier reçu le 22 juin 2026, la Caisse des dépôts et consignations (CDC) (56 rue de Lille, 75356 Paris) a déclaré avoir franchi indirectement en hausse, le 18 juin 2026, indirectement par l’intermédiaire de CDC Croissance1, Bpifrance Participations SA2 et CNP Assurances3, les seuils de 15% du capital et 20% des droits de vote de la société SOITEC et détenir, indirectement, 5 466 298 actions SOITEC4 représentant 9 102 305 droits de vote, soit 15,28% du capital et 20,33% des droits de vote de cette société5, répartis comme suit : Actions % capital Droits de vote % droits de vote CDC (en direct) 0 0 0 0 CDC Croissance1 527 093 1,47 527 093 1,18 Bpifrance Participations SA2 4 094 700 11,45 7 730 707 17,26 CNP Assurances3 844 505 2,36 844 505 1,89 Total CDC 5 466 298 15,28 9 102 305 20,33 Ce franchissement de seuils résulte de la réception d’actions SOITEC détenues à titre de collatéral, par CNP Assurances."
+
+【③ 226C0906：CDC 間接持股跌回 15% 以下（Bpifrance Participations 股數不變）】（抽字檔 spde/226C0906.txt 第 12–24 行）
+"Par courrier reçu le 23 juin 2026, la Caisse des dépôts et consignations (CDC) (56 rue de Lille, 75356 Paris) a déclaré avoir franchi indirectement en baisse, le 19 juin 2026, indirectement par l’intermédiaire de CDC Croissance1, Bpifrance Participations SA2 et CNP Assurances3, les seuils de 20% des droits de vote et de 15% du capital de la société SOITEC et détenir, indirectement, 4 351 590 actions SOITEC représentant 7 987 597 droits de vote, soit 12,16% du capital et 17,84% des droits de vote de cette société4, répartis comme suit : Actions % capital Droits de vote % droits de vote CDC (en direct) 0 0 0 0 CDC Croissance1 256 890 0,72 256 890 0,57 Bpifrance Participations SA2 4 094 700 11,45 7 730 707 17,26 CNP Assurances3 0 0 0 0 Total CDC 4 351 590 12,16 7 987 597 17,84 Ce franchissement de seuils résulte d’une cession d’actions SOITEC sur le marché et de la restitution d’actions SOITEC détenues à titre de collatéral, par CNP Assurances."

@@ -1,0 +1,18 @@
+SOURCE: Bloomberg News〈Oracle moves gas by trucks to avoid data center power delays〉，Transport Topics（ttnews.com）轉載
+URL: https://www.ttnews.com/articles/oracle-moves-gas-trucks
+PUBLISHED: 2026-10-09 08:47 AM EDT（頁面標示）
+RETRIEVED: 2026-12-10（urllib 直接取頁 HTTP 200，UA research-reader/1.0；HTML 轉文字、空白攤平後逐字照抄）
+STORAGE: repo_excerpt（第三方媒體有限節錄）
+NOTE: **第三方媒體（Bloomberg，轉載）；Oracle 的用法來自「people familiar」，不是 Oracle 一手**。全文沒有出現 Stabilis，也沒有出現 LNG（只講 CNG）。用途是「成立了、卻不是它」：資料中心用卡車運氣過渡確實在發生，但點名的供應商是 Superior Plus 的 Certarus 與 VoltaGrid（CNG），交付成本約為管線氣四倍（East Daley 分析師）。原文有一句 Oracle 股價收盤變動，依規不收。
+
+【Oracle 用卡車運 CNG】
+"Oracle is trucking compressed natural gas to data centers in Utah and Texas and is considering the strategy for its delayed Project Jupiter site in New Mexico."
+"The truck deliveries kept a data center on the outskirts of Salt Lake City moving forward for more than a year as Oracle waited for a gas pipeline to be built and integrated with its machinery, according to people familiar with the work. The company also is using this approach to get initial work done at one of its campuses being built for OpenAI in Shackelford County, Texas, one of the people said."
+
+【點名的供應商】
+"Given the challenges to quickly ensure a supply of gas, a cluster of companies that specialize in compressing gas and transporting it via truck have seized on the frenzy by data center developers to start generating computing power as quickly as possible. These firms, including Superior Plus Corp.’s Certarus and VoltaGrid, are pitching their so-called virtual pipeline services as a transitional power solution while waiting for a pipeline to come online."
+"Certarus declined to comment on specific deals, but said the extended timelines for data centers to secure connections with pipelines and the grid “have created a growing need for rapidly deployable and scalable energy solutions.”"
+
+【成本與規模上限】
+"Delivering compressed natural gas via truck is not easy nor cheap. When including the cost of labor, specialized equipment and fuel to move the trucks themselves, the delivered cost is roughly four times the price of gas sent through a major pipeline hub, according to Jack Weixel, senior director of energy analysis at East Daley Analytics."
+"If Oracle powered just 100 megawatts — about 4% of its ultimate 2.45-gigawatt footprint — with CNG deliveries, each large trailer would only provide about 40 minutes of electricity, said Ellie Holbrook, an energy analyst at SemiAnalysis."

@@ -1,0 +1,22 @@
+SOURCE: Zhongji Innolight Co., Ltd.（中际旭创，A 股 300308；港股代號 03308）H 股上市招股章程（Prospectus，476 頁 PDF，香港交易所披露易）——五大供應商、每類關鍵原料合格供應商家數、矽光整合光電探測器與滲透率
+URL: https://www1.hkexnews.hk/listedco/listconews/sehk/2026/0722/2026072200013.pdf
+PUBLISHED: 2026-07-22（披露易檔名日期）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（港股招股章程有限逐字節錄；PDF 本機 pypdf 抽字；跨行以一個空白接回；頁碼是 PDF 第幾頁）
+VERIFY: 2026-12-10 主 session 以獨立腳本對本機原檔核引號內 178 句：逐字 166、去空白才中 7（表格列）、沒中 5——旭創招股書供應商表 3 列是原檔跨行表格加 /H1100 字型殘字（人工對過第 9036–9090 行，數字與文字相同）、富果 2 句是網頁讀取工具轉錄、本機沒存原檔（STORAGE 已註明）
+NOTE: 買方（模組廠）一手文件。全文 grep：「GCS」0 次、「Global Communication」0 次、「環宇／环宇」0 次；photodetector 3 次、photodiode 2 次（名詞定義、TO-CAN 定義與下面的矽光段落，沒有一處講向誰買 PD）；供應商一律匿名（Supplier A–F）。2025 年五大供應商第 5 名採購額 RMB772.3 million；環宇 2025 全年營收新台幣 2,195,155 仟元（約人民幣 5 億元上下，我們換算、推一步），全部賣給旭創也進不了五大，所以「旭創五大供應商沒有環宇」不能當成「旭創不買環宇」的證據。行業概覽段落出自招股章程引用的第三方顧問（CIC）報告。
+
+【Business — Top Five Suppliers（第 187 頁）】
+"In 2023, 2024, 2025 and the three months ended March 31, 2026, the aggregate purchase amounts from our five largest suppliers in each year/period during the Track Record Period were RMB3,439.8 million, RMB8,763.5 million, RMB12,796.8 million and RMB6,638.6 million, representing 52.0%, 53.6%, 51.5% and 52.4% of our total purchase amount, respectively."
+"We maintain a diversified supply base comprising no fewer than three qualified suppliers for each category of key raw materials, with comparable commercial terms available to mitigate concentration risk."
+"During the Track Record Period, we procured certain raw materials, such as electrical and optical chips, from U.S.-based suppliers, representing approximately 5.4%, 3.8%, 5.5% and 9.8% of our total purchase amounts for the years ended 31 December 2023, 2024, 2025 and the three months ended March 31, 2026, respectively."
+
+【Business — five largest suppliers, For the year ended December 31, 2025（第 188 頁；欄位 Rank、Supplier、Type of Purchase、Supplier Background、Credit Terms、Year of Commencing Business Relationship、Purchase Amount（RMB million）、% of Total Purchase）】
+"1 Supplier A Electrical and optical chips A company listed on Taiwan Stock Exchange, providing electronic components, headquartered in Taiwan region. 30 to 90 days 2008 8,885.9 35.8"
+"4 Supplier B Electrical and optical chips A dual-listed company, providing electronic components, headquartered in Japan. 30 to 45 days 2011 789.7 3.2"
+"5 Supplier E Passive optical components A private company engaging in R&D and manufacturing of optical products for optical transmission, headquartered in PRC. 90 days 2012 772.3 3.1"
+NOTE: 表格每格抽字時分多行，這裡把同一列接成一行；表內字元間的版面符號（/H1100）已去掉。
+
+【Industry Overview — Silicon Photonics (SiPh) Technology（第 116 頁）】
+"Silicon photonics optical transceivers utilize CMOS-compatible processes to integrate a large number of photonic functions, such as waveguides, modulators, monitoring photodiodes, and photodetectors, onto photonic integrated circuits (PICs)."
+"The penetration rate of silicon photonics in the global datacom optical interconnects market is expected to increase from approximately 38% in 2025 to approximately 73% in 2030."

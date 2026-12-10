@@ -1,0 +1,68 @@
+Source URL: https://ir.navitassemi.com/sec-filings/sec-filing/schedule-13da/0000921895-26-001067（src=1）；https://ir.navitassemi.com/sec-filings/sec-filing/schedule-13da/0000921895-26-001504（src=2）；https://ir.navitassemi.com/sec-filings/sec-filing/8-k/0001104659-26-071850（src=3）；https://ir.navitassemi.com/sec-filings/sec-filing/4/0001104659-26-068285（src=4）；https://ir.navitassemi.com/sec-filings/sec-filing/4/0001104659-26-068287（src=5）；https://ir.navitassemi.com/sec-filings/sec-filing/4/0001104659-26-068277（src=6）；Form 4 0001104659-26-089813（src=7）、0001104659-26-101514（src=8）；Schedule 13G/A 0001595888-26-000147（src=9）
+
+Excerpt:
+SOURCE: EDGAR 申報的 IR 站鏡像（www.sec.gov 對通用 UA 回 403）。src=1 Schedule 13D/A Amendment No. 2（Ranbir Singh），EDGAR 申報日 2026-04-23；src=2 Schedule 13D/A（Singh）申報日 2026-05-29；src=3 Form 8-K Item 5.02 申報日 2026-06-09；src=4 Form 4（Singh）；src=5 Form 4（Allexandre，PRESIDENT AND CEO）；src=6 Form 4（Hendrix，Live Oak Sponsor）；src=7 Form 4（Saluja）；src=8 Form 4（Long，Atlantic Bridge）；src=9 Schedule 13G/A（Jane Street）申報日 2026-11-06
+RETRIEVED: 2026-12-10（HTML 轉文字；逐字摘錄；段名為摘錄者所加）
+STORAGE: repo_excerpt（有限逐字節錄；草稿，主 session 回原檔核對後才存進 library/raw）
+VERIFY: 主 session 2026-12-10 以 verify_excerpts.py 對本機原檔逐句核過（引號內逐字命中）
+NOTE: Form 4 與 13D/A 的表格每一格在轉文字後各占一行，下面逐格照抄、在段名寫出是哪一欄；價格欄一律不抄（不看價格）。申報日取自 data.sec.gov submissions。
+  Singh 是 GeneSiC（Navitas 的 SiC 事業來源）創辦人——推一步，出處是公司過去的併購揭露，本輪沒有逐字核。
+
+【src=1 Singh 致董事會（2026-04-23）｜src=1】
+"On April 23, 2026, Dr. Singh sent an email to the Chairman of the Board, Richard Hendrix, expressing his concerns with (i) the excessively long tenures of certain members of the Board, (ii) a general lack of alignment by such Board members who have sold most of their shares of the Issuer, (iii) the lack of relevant expertise and experience of certain members of the Board in the Issuer's core business, and (iv) the unnecessary and dilutive capital raises undertaken by the Board."
+【src=1 Singh 當時持股｜src=1】
+"18,645,603.00"
+【src=1 Singh 當時持股比例｜src=1】
+"8.1 %"
+【src=1 合作協議到期｜src=1】
+"Dr. Singh has served as a member of the Board of Directors of the Issuer (the "Board") since November 2024 and previously entered into a Cooperation Agreement (as defined in Amendment No. 1 to the Scheduled 13D) with the Issuer, the substantive provisions of which generally expired on April 9, 2026."
+【src=2 Singh 賣後持股｜src=2】
+"As of the date hereof, Dr. Singh beneficially owned directly 14,943,475 Shares, constituting approximately 6.4% of the Shares outstanding, which is based upon 233,713,166 Shares outstanding, as of May 8, 2026"
+【src=2 Exhibit 1 賣出股數（05/27/2026）｜src=2】
+"(3,060,118)"
+【src=2 Exhibit 1 賣出股數（05/28/2026）｜src=2】
+"(664,058)"
+【src=2 對董事會解除分級的態度｜src=2】
+"Dr. Singh is pleased by the Board's decision to seek to declassify itself through the inclusion of a declassification proposal for stockholder approval in the Issuer's recently filed proxy statement."
+【src=3 Singh 辭任董事｜src=3】
+"On June 9, 2026, Dr. Ranbir Singh resigned as a member of the board"
+【src=3 公司的說明｜src=3】
+"Dr. Singh’s resignation did not provide any reason for his resignation, the Company references Dr. Singh’s prior filings on"
+【src=3 辭任時職務｜src=3】
+"his resignation, Dr. Singh served as Chair of the Executive Steering Committee of the Board."
+【src=4 Form 4 Singh：交易碼 S、股數、交易後持股（兩列）｜src=4】
+"3,060,118"
+【src=4 交易後持股（第一列）｜src=4】
+"15,607,533"
+【src=4 第二列股數｜src=4】
+"664,058"
+【src=4 交易後持股（第二列）｜src=4】
+"14,943,475"
+【src=5 Form 4 CEO：職稱｜src=5】
+"PRESIDENT AND CEO"
+【src=5 Form 4 CEO：交易日｜src=5】
+"05/27/2026"
+【src=5 Form 4 CEO：賣出股數｜src=5】
+"13,323"
+【src=5 Form 4 CEO：交易後直接持股｜src=5】
+"1,072,633"
+【src=6 Form 4 Hendrix：Live Oak Sponsor 賣出（05/28/2026）｜src=6】
+"35,165"
+【src=6 Form 4 Hendrix：Live Oak Sponsor 賣後持股｜src=6】
+"2,375,060"
+【src=6 Form 4 Hendrix：個人賣出（05/27/2026）｜src=6】
+"33,649"
+【src=6 Form 4 Hendrix：RJH Management 賣出（05/28/2026）｜src=6】
+"75,000"
+【src=7 Form 4 Saluja：間接持股（Technology Impact Fund）｜src=7】
+"3,237,161"
+【src=7 Form 4 Saluja：間接持股（Capricorn-Libra）｜src=7】
+"4,755,536"
+【src=8 Form 4 Long：間接持股（Atlantic Bridge III）｜src=8】
+"5,910,991"
+【src=9 13G/A Jane Street：事件日｜src=9】
+"09/30/2026"
+【src=9 13G/A Jane Street：持股｜src=9】
+"6,546,756.00"
+【src=9 13G/A Jane Street：比例｜src=9】
+"2.5 %"

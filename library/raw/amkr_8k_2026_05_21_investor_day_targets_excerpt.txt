@@ -1,0 +1,31 @@
+SOURCE: Amkor Technology, Inc.（AMKR）Form 8-K（Item 7.01，2026-05-21，accession 0001047127-26-000036）附件 EX-99.1「2026 Investor Day」簡報
+URL: https://www.sec.gov/Archives/edgar/data/1047127/000104712726000036/ex-991amkorinvestorprese.htm
+PUBLISHED: 2026-05-21（EDGAR 申報日）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（發行人簡報的有限逐字節錄）
+VERIFY: 2026-12-10 主 session 再核：本機原檔 87 句逐字 84（Reuters 3 句沒中是原頁夾帶 U+2060／U+200C 不可見字元，NOTE 已註明）；標 [未核] 的 22 句用 EDGAR 全文搜尋（精確片語、限 Amkor CIK、取每句前 12 字）全部命中，例外：10-Q 韓國現金支援那句只核到開頭四個字、Rule 10b5-1 那句片語太常見（117 份命中）——這兩句當未核
+NOTE: 簡報是投影片轉 HTML，版面破碎；www.sec.gov 對通用 UA 回 403，經網頁讀取代理讀取（讀取代理自己也說第 9、35、59 頁的數字對應關係看不清）。每一行標出 efts（EDGAR 全文搜尋，限 CIK 0001047127）核到的片段；整句沒核到的照讀取代理的轉述列、標 [片段核]。入庫前主 session 必須回原文逐頁核——這份是這一檔「公司給的長期財測」與亞利桑那做滿營收的唯一一手。
+NOTE: 發行人自述（L8）；是目標不是財測。推一步（不是原文）：2028 年 EPS 2.50 美元 × 約 2.49 億股＝淨利約 6.2 億美元、除以營收 90 億＝約 6.9%；2030 年 EPS 5.00 美元 × 2.49 億股≈12.5 億美元、除以 110 億＝約 11%。
+
+【第 11 頁（第 55 頁重複）「Long-Term Financial Targets」】 [efts OK：「Long-Term Financial Targets」]
+2028："Revenue $9.0B +/- $500M"；"Gross Margin 17.5% +/- 100bps"；"EPS $2.50 +/- $0.25" [片段核：「$9.0B」「100bps」「$2.50」各自 efts OK；整串因 +/- 符號查不到]
+2030："Revenue ~$11B+"；"Gross Margin ~22%+"；"EPS ~$5.00+" [片段核：「$11B」「$5.00」efts OK；「Gross Margin ~22%」MISS]
+
+【第 12 頁「Amkor End Market Model」】 [efts OK：「Estimated End Market CAGRs」]
+"Estimated End Market CAGRs (2025–2030)"：Computing "~24%"、Automotive & Industrial "~10%"、Communications "~4%"、Consumer "~3%" [各百分比未核；「~24%」efts 命中太多無法定位]
+
+【第 61 頁「Revenue Growth Arizona Facility Accelerates Growth in 2029–2030」】
+"~10% CAGR 2025–2028"；"~11% CAGR 2028–2030" [未核]
+
+【第 9 頁「Advanced Packaging Content Per End System is Structurally Increasing」】
+"Advanced packaging ~$0.5B TAM Per gigawatt install" [efts OK]；"~3x TAM in OSAT server" [未核（efts 回 500）]
+
+【第 35 頁「Advanced Packaging Pipeline」】
+"4 in production in 2026" [efts OK]；"Active Engagements" [efts OK]；讀取代理轉述各封裝類型客戶數：2.5D（11）、HDFO RDL（5）、HDFO Bridge（1）、CPO（3），同頁出現「10 Active Engagements」與「18 Active Engagements」兩種寫法 [未核]
+
+【第 48、59 頁「Arizona Overview」】
+"Production start 2028" [片段核：「Production start」efts OK]；"On schedule for 2027 build completion" [未核]；"Revenue Contribution ~$1B" [片段核：「Revenue Contribution」efts OK；對應哪一期讀取代理看不清]；"Gross Margin >30%" [efts OK]；"Included in financial targets"（第一期）[efts OK]；"Not yet included in financial targets"（第二期）[efts OK]；"Total investment across 2 phases" "$7B" [未核；九月已上調到約 120 億美元，見 amkor_arizona_phase2_pr_2026_09_08_excerpt.txt]
+"Amkor is the only scaled Advanced packaging OSAT building in the U.S." [efts OK]
+
+【第 57–58 頁：資本結構與回饋】
+"Long-term debt to EBITDA* target of 1.5x or below" [片段核：「Long-term debt to EBITDA」efts OK]；"Return 40-50% of Free cash flow* over time" [efts OK：「Return 40-50% of Free cash flow」]

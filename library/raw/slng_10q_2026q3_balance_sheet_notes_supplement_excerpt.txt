@@ -1,0 +1,82 @@
+SOURCE: Stabilis Solutions, Inc.（Nasdaq: SLNG）Form 10-Q（quarter ended 2026-09-30）——補充節錄（資產負債表逐列、附註 1／2／4／6／8／9／12、MD&A 流動性與資本支出）
+URL: https://www.sec.gov/Archives/edgar/data/1043186/000143774926034978/slng20260930_10q.htm
+MIRROR: https://www.stocktitan.net/sec-filings/SLNG/10-q-stabilis-solutions-inc-quarterly-earnings-report-e1b28e02aadc.html（www.sec.gov 對不帶信箱的 urllib 回 403；全文取自此鏡像，抽 6 句以 efts.sec.gov 全文搜尋逐句核對同一份 10-Q（accession 0001437749-26-034978）皆命中）
+PUBLISHED: 2026-11-04（EDGAR 申報日）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（美國法定公開申報有限節錄；HTML 抽字、空白攤平後逐字照抄；表格每格在原檔各自一格，本檔以單一空白串成一列，欄位順序＝2026-09-30、2025-12-31，單位千美元）
+NOTE: 發行人自述。補 library/raw/slng_10q_2026q3_dc_contract_liquidity_covenants_excerpt.txt 沒收的格子：資產負債表逐列（現金、受限現金、遞延收入流動／非流動、應付票據流動／非流動、租賃另列）、受限現金用途與預付款抵扣方式、合約期間「generally one to 24 months」、take-or-pay 認列方式、在建工程、Huntington 第二次修約（FCCR 1.20、現金質押至少 500 萬）、AmeriState 契約只在 12/31 年度測試、Chart 被 Baker Hughes 收購、稀釋（只有 331,931 份已既得選擇權、無其他稀釋證券）、流動性一句、Galveston 已資本化 970 萬與減損條件、未完成採購承諾約 670 萬。股價相關字句不收。
+
+【資產負債表（Condensed Consolidated Balance Sheets）】
+"Condensed Consolidated Balance Sheets (Unaudited, in thousands, except share and per share data) September 30, December 31, 2026 2025"
+"Cash and cash equivalents $ 1,535 $ 7,459"
+"Restricted cash and cash equivalents 16,839 —"
+"Total current assets 27,193 12,907"
+"Investments in foreign joint ventures 11,830 11,946"
+"Current portion of long-term notes payable 2,446 1,931"
+"Deferred revenue, current 3,793 1"
+"Current portion of finance and operating lease obligations 302 417"
+"Total current liabilities 16,242 9,957"
+"Long-term notes payable, net of current portion and debt issuance costs 5,727 5,755"
+"Deferred revenue, noncurrent 21,218 —"
+"Long-term portion of operating lease obligations 434 726"
+"Total liabilities 43,621 16,438"
+"Preferred stock; $0.001 par value, 1,000,000 shares authorized, no shares issued and outstanding at September 30, 2026 and December 31, 2025 — —"
+"Common stock; $0.001 par value, 37,500,000 shares authorized, 18,596,301 and 18,596,301 shares issued and outstanding at September 30, 2026 and December 31, 2025, respectively 19 19"
+
+【封面股數】
+"As of November 2, 2026, there were 18,596,301 outstanding shares of our common stock, par value $.001 per share."
+
+【附註 1：受限現金】
+"Our restricted cash relates to $25.0 million of advance payments, received from a customer, related to a customer project scheduled to commence during the first quarter of 2027 and continuing through the first quarter of 2029. The use of the advance payments is restricted to the purchase of equipment, securing LNG supply and commissioning expenses incurred by the Company specific to the customer project. The advance payments will offset a percentage of each future invoice over the term of the contract until fully offset at which time the credit will cease."
+
+【附註 2：收入認列與合約期間】
+"Some of our contracts contain minimum take-or-pay amounts where a customer has agreed to source a minimum volume of LNG under the contract. Take or pay revenues are only recognized when the customer has failed to take the minimum contracted volumes upon completion of the time period specified within the contract, and the Company has the unconditional right to receive payment for the take or pay amount."
+"Our LNG contracts are generally one to 24 months in duration."
+
+【附註 4：在建工程】
+"Construction in progress of $24.0 million and $14.9 million at September 30, 2026 and December 31, 2025, respectively, primarily relate to the deployment and build-out of liquefaction assets, the purchase of additional liquefaction assets for the Company’s contracts for power generation at data centers to begin first quarter of 2027, and its proposed Galveston LNG liquefaction facility and related LNG bunkering vessel."
+
+【附註 6：遞延收入】
+"The Company's deferred revenue at September 30, 2026 and December 31, 2025 was $25.0 million and $0.0 million, respectively, with $3.8 million classified as current and $21.2 million classified as non-current at September 30, 2026."
+
+【附註 8：債務（Huntington 第二次修約、AmeriState、保費融資）】
+"(i) revise the financial covenant under the Loan Agreement to require the Borrowers to maintain a minimum Fixed Charge Coverage Ratio of 1.20 to 1.00, tested as of the last day of each fiscal quarter on a trailing twelve-month basis, commencing with the fiscal quarter ending March 31, 2027; and (ii) establish a segregated, blocked deposit account maintained with and under the control of the Bank (the “Cash Collateral Account”), funded with at least $5,000,000, as collateral security for the obligations under the Loan Agreement. Until the Borrowers demonstrate compliance with the minimum Fixed Charge Coverage Ratio for two consecutive fiscal quarters, commencing with the fiscal quarter ending March 31, 2027, availability under the revolving credit facility is limited to the amount on deposit in the Cash Collateral Account (subject to a cap of $10.0 million), after which availability will be determined by the borrowing base, up to a maximum of $10.0 million, and the Cash Collateral Account will be terminated and released to the Borrowers."
+"The AmeriState Loan is a term loan facility, matures on April 8, 2031 and bears interest at the U.S. prime lending rate plus 2.5% per annum, 9.5% at September 30, 2026."
+"As of September 30, 2026, all available amounts had been drawn under the AmeriState loan with $7.3 million remaining outstanding."
+"The AmeriState Loan Agreement requires the Company to meet certain financial covenants which include a debt-to-net-worth ratio of not more than 9.1 to 1.0 and a debt service coverage ratio of not less than 1.2 to 1.0 as of the last day of each calendar year. During the three months ended June 30, 2026, the Company amended its AmeriState Loan Agreement to clarify that compliance with its financial covenants is measured and calculated only on an annual basis at December 31, of each year."
+"The outstanding principal on the note at September 30, 2026, was $1.0 million."
+
+【附註 9：關係人（Chart）】
+"Chart Energy and Chemicals, Inc. ("Chart"), acquired by Baker Hughes Company in the third quarter 2026 and now a subsidiary of Baker Hughes Company, beneficially owns 7.9% of our outstanding common stock at September 30, 2026."
+"For the nine months ended September 30, 2026 and 2025, the Company had purchases of $2.0 million and $0.1 million, respectively, from Chart."
+
+【附註 12：每股盈餘（稀釋）】
+"For all periods presented, there were no dilutive securities outstanding."
+"Outstanding stock options of 331,931 that were vested and unexercised were excluded for all periods"
+
+【MD&A：自有液化產能與外購】
+"We currently own and operate a liquefier that can produce up to 100,000 LNG gallons per day in George West, Texas and a liquefier that can produce up to 30,000 LNG gallons per day in Port Allen, Louisiana."
+"We also purchase LNG from third-party production sources which allows us to support customers in markets where we do not own liquefiers. We make the determination of LNG supply sources based on the cost of LNG, the transportation cost to deliver to customer locations, and the reliability of the supply source."
+
+【MD&A：長約客戶描述】
+"In February 2026, the Company was awarded a multi-year take-or-pay contract to supply LNG for behind-the-meter power generation for a world-leading provider of remote and temporary power generation at a data center."
+"Advance payments will offset a percentage of each future invoice over the term of the contract, until fully offset, at which time the credit will cease."
+
+【MD&A：第三季營收變動】
+"Decreased gallons of LNG delivered in the Current Quarter, due to the conclusion of two contracts, compared to the Prior Year Quarter resulting in a decrease in revenues of $6.6 million; and"
+"Increase in take-or-pay revenues in the Current Quarter compared to the Prior Year Quarter resulting in an increase in revenues of $0.3 million."
+
+【MD&A：流動性】
+"As of September 30, 2026, we had $1.5 million in unrestricted cash and cash equivalents on hand and $16.8 million in restricted cash, $8.9 million in outstanding debt (net of debt issuance costs) and operating lease obligations (of which $2.7 million is due in the next twelve months). The Company has availability under its debt agreements of $5.0 million."
+
+【MD&A：資本支出與承諾】
+"At September 30, 2026, the Company had open purchase orders and commitments related to capital expenditures of approximately $6.7 million"
+"The supply agreement will require investment of up to $25.0 million in capital additions and working capital needed to secure LNG supply and fund the commissioning of the project. The Company received advance payments totaling $25.0 million during the nine months ended September 30, 2026."
+"At September 30, 2026, the Company has capitalized $9.7 million of costs related to the proposed new Galveston LNG liquefaction facility and related LNG marine bunkering vessel. In the event the Company determines that it is not probable that it will secure financing to advance the proposed Galveston liquefaction facility, the Company will need to asses the capitalized costs for impairment. However, such impairment, if any, would not result in any future cash requirement to the Company."
+
+【Part II：10b5-1】
+"None of the Company's officers or directors adopted, modified or terminated a Rule 10b5-1 trading arrangement or a non-Rule 10b5-1 trading arrangement during the Company's fiscal quarter ended September 30, 2026, as such terms are defined under Item 408(a) of Regulation S-K."
+
+【資產負債表（權益段，續；本表權益段只有普通股、資本公積、其他綜合損益、累積虧損四列，沒有 noncontrolling interest 列）】
+"Accumulated deficit (45,525 ) (37,001 )"
+"Total stockholders’ equity 58,747 66,672"

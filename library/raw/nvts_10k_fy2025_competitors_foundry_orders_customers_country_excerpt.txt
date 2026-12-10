@@ -1,0 +1,67 @@
+Source URL: https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001821769&type=10-K（accession 0001821769-26-000007）
+
+Excerpt:
+SOURCE: Navitas Semiconductor Corporation — Form 10-K for the fiscal year ended December 31, 2025
+URL: EDGAR accession 0001821769-26-000007；全文取自 IR 站鏡像 https://ir.navitassemi.com/node/11451/html（www.sec.gov 對通用 UA 回 403；HTML 轉文字）
+PUBLISHED: 2026-02-27（EDGAR 申報日，companyfacts 各列 filed 欄同日）
+RETRIEVED: 2026-12-10（逐字摘錄；段名為摘錄者所加）
+STORAGE: repo_excerpt（有限逐字節錄；草稿，主 session 回原檔核對後才存進 library/raw）
+VERIFY: 主 session 2026-12-10 以 verify_excerpts.py 對本機原檔逐句核過（引號內逐字命中）
+NOTE: 發行人自述（年報；財報附會計師查核，敘述段未查核）。給三條線卡的「訂單可否取消」「客戶集中度」「供給時鐘（晶圓代工）」與競爭者名單。
+  自家庫 nvts_10k_fy2025_10q_2026q2_short_check_excerpt.txt 已收客戶集中度表（第 23 行）與 hyperscalers 句、800V 風險句；本檔補競爭者、晶圓代工、可取消、國別營收、應收集中度附註。
+
+【Item 1 主要 GaN／SiC 競爭者】
+"Our primary GaN competitors include Infineon Technologies AG, Power Integrations, Inc., Texas Instruments Incorporated, Innoscience (Suzhou) Semiconductor Co., Ltd., Renesas Electronics Corp., and Efficient Power Conversion Corporation (EPC). Our primary SiC competitors include Infineon, Wolfspeed, Inc., ON Semiconductor Corporation, ROHM Co., Ltd., Qorvo, Inc., and STMicroelectronics International N.V."
+【Item 1 競爭者財力】
+"Many of our competitors have significantly greater financial resources than we do, meaning they are better positioned to weather adverse market conditions or make opportunistic acquisitions."
+【Item 1 自述差異化（供應商自述）】
+"Most suppliers of GaN-based devices today offer discrete (i.e., non-integrated) GaN solutions, which require silicon-based and other components for drive, control and protection."
+【Item 1 晶圓代工】
+"For GaN products, our existing wafer fabrication partner is TSMC located in Taiwan. Our US based GaN fabrication partner is GlobalFoundries. We have two additional wafer fabs supporting GaN and CMOS technologies in Asia."
+【Item 1 美國代工】
+"we consider our collaboration with United States based foundry partners, specifically GlobalFoundries for GaN and X-Fabs for SiC, to be a competitive advantage"
+【Item 1 專利交叉授權】
+"The competitive value of our patent portfolio was validated in October 2024 when we entered into a broad patent cross-license with Infineon Technologies AG."
+
+【Risk Factors 訂單可取消】
+"We sell our products primarily pursuant to purchase orders for current delivery or to forecast, rather than pursuant to long-term supply contracts. As a result, we may produce, or commit resources to producing, products without binding purchase commitments from customers. Even in cases where our standard terms and conditions of sale or other contractual arrangements do not permit a customer to cancel an order without penalty, we may accept cancellations to maintain customer relationships or because of industry practice, custom or other factors."
+【Risk Factors TSMC 退出 GaN】
+"For example, historically, we have relied on TSMC as our sole supplier of GaN wafers, a key component in our product offerings. On July 1, 2025, TSMC announced its intention to cease GaN production in July 2027."
+【Risk Factors 替代產能風險】
+"Any delays or disruptions in qualifying or ramping production with Powerchip or GlobalFoundries, or other alternative suppliers, could negatively impact our ability to fulfill customer orders, lead to increased costs, or cause a loss of revenue and market share."
+【Risk Factors 緩衝庫存風險】
+"We may not be able to purchase a sufficient quantity of buffer inventory from TSMC, or we may incur substantial costs in doing so and end with excess inventory that must be scrapped."
+
+【Note 12 客戶集中度表頭】
+"Customer 2025 2024"
+【Note 12 Distributor A】
+"Distributor A * 56 %"
+【Note 12 Distributor B】
+"Distributor B 46 % *"
+【Note 12 Distributor C】
+"Distributor C 11 % *"
+【Note 12 應收集中度附註】
+"¹At the end of 2024, the Company terminated its distribution agreement with Distributor A."
+【Note 12 單一代工】
+"The Company has historically relied on a single foundry to produce wafers for GaN power ICs and a separate single foundry to produce SiC Metal Oxide Semiconductor Field Effect Transistors (“MOSFETs”)."
+
+【MD&A 國別營收表頭】
+"Country 2025 2024"
+【MD&A 國別 China】
+"China 47 % 60 %"
+【MD&A 國別 United States】
+"United States 28 % 16 %"
+【MD&A 國別 Asia excl. China】
+"Asia excluding China 11 % 15 %"
+【MD&A 國別 Europe】
+"Europe* 14 % 8 %"
+【MD&A 營收（千美元）】
+"$ 45,916 $ 83,302 $ (37,386) (45) %"
+【MD&A 營業虧損（千美元）】
+"Loss from operations (107,764) (130,675) 22,911 (18) %"
+【MD&A Earnout 公允價值變動】
+"(Loss) Gain from change in fair value of earnout liabilities (12,424) 36,644 (49,068) (134) %"
+【MD&A 淨損（千美元）】
+"Net loss $ (116,953) $ (84,599) $ (32,354) 38 %"
+【MD&A 營收下滑原因】
+"The decrease in sales was mainly due to the decline in the mobile and consumer markets in China."

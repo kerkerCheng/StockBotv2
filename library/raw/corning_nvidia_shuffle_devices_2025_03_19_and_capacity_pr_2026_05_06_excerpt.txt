@@ -1,0 +1,19 @@
+SOURCE: ①Cabling Installation & Maintenance，"Corning's Technology Collaboration with Nvidia Brings Fiber to the Photonic Chip"（引述 Corning 部落格）；②NVIDIA Newsroom 新聞稿 "NVIDIA and Corning Announce Long-Term Partnership to Strengthen US Manufacturing for AI Infrastructure"
+URL: https://www.cablinginstall.com/（本機下載 cablinginstall_corning.html）；https://nvidianews.nvidia.com/（本機下載 nvda_corning_pr_20260507.html）
+PUBLISHED: ① 2025-03-19；② 2026-05-06
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（文章可讀文字逐段）
+VERIFY: 主 session 2026-12-10 以 verify_excerpts.py 對本機原檔逐句核過（引號內逐字命中）
+NOTE: 對手（同一平台、同類產品）。①Corning 自述有「shuffle devices for port breakout rail optimization」並與 Spectrum-X／Quantum-X Photonics 相容——是供應商自述（弱主張），而且是「機櫃配線」用的 shuffle，是否與波若威的 CPO shuffle box 同一個插槽，一手沒寫。②是平台方（NVIDIA）與 Corning 的聯名新聞稿：美國光連接產能 10 倍、三座新廠，沒有寫時程與產品細項。Corning 原部落格頁 403 未取得。
+
+【① 2025-03-19】
+"META date-pub: 2025-03-19"
+"During Nvidia’s recent GTC AI Conference, Corning described the technological collaboration through which Corning’s fiber-optic connectivity mounts directly to Nvidia’s photonic chips."
+", “Corning is one of Nvidia’s technology innovation partners for its silicon photonics ecosystem, which enables AI factories to link GPUs [graphics processing units] while saving energy and operational expenses."
+"He further explained, “There has also been a dynamic evolution of high-density connectivity required to interconnect these devices within the data center environment, which has introduced new complexities. Corning addresses these challenges with a suite of advanced solutions, including high-density rack optical cabling solutions and shuffle devices for port breakout rail optimization. These innovations feature high-fiber-count with low-outer-diameter cables that are factory-terminated with MMC connectors and optimized for next-generation GPU configurations.”"
+
+【② 2026-05-06】
+"Corning Will Expand US Optical Connectivity Capacity 10x, Build Three New Manufacturing Plants and Create More Than 3,000 High-Paying American Jobs"
+"May 6, 2026"
+"Corning will increase its U.S.-based optical connectivity manufacturing capacity by 10x and expand its U.S. fiber production capacity by more than 50% to meet the accelerating demand driven by AI factory buildouts. The expansion includes the construction of three new advanced manufacturing facilities in North Carolina and Texas and the creation of more than 3,000 new, high-paying American jobs."
+"Corning’s expanded capacity will supply the optical connectivity hyperscale data centers use to deploy NVIDIA-accelerated computing at scale. Modern AI workloads require thousands of NVIDIA GPUs — requiring unprecedented volumes of high-performance optical fiber, connectivity and photonics to move data at extraordinary speed and scale. As AI factories grow larger and more numerous, optical connectivity becomes an important component of the AI infrastructure."

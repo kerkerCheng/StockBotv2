@@ -1,0 +1,22 @@
+SOURCE: Soitec 新聞稿〈SOITEC REPORTS FIRST QUARTER REVENUE OF FISCAL YEAR 2027〉（Q1 FY2027＝2026-04-01 至 2026-06-30；8 頁）
+URL: https://www.soitec.com/docs/default-source/financial-documents/2026-2027/en/soitec---cp-q1%2727---en.pdf
+PUBLISHED: 2026-07-22（稿頭「Bernin (Grenoble), France, July 22nd, 2026」）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（新聞稿有限逐字節錄；pypdf 抽字，跨行以單一空格接起，連續空白壓成一格；抽字斷開的「Photonics -SOI」「est ablished」「furth er」照原樣，不修）
+VERIFY: 2026-12-10 主 session 以獨立腳本對本機原檔核引號內 164 句：逐字 149、去空白才中 9（簡報與 PDF 抽字的排版）、沒中 6——都是 GlobalFoundries 20-F 附件 4.13（原檔沒存本機），另用 EDGAR 全文搜尋（限 GF CIK）核 6 句片語全中，命中檔 0001709048-25-000024:exhibit413-gfsoitecaddendu.htm
+NOTE: 供應商一手（自述）。這是本公司「新加坡 300mm 廠通過光子 SOI 量產驗證」的日期出處（供給時鐘：本公司何時通過驗證或投產）；「first customers」沒有具名。URD（2026-06-10）當時還寫「currently undergoing qualiﬁcation」。
+
+【重點摘要：Q1 營收（PDF p.1）】（抽字檔 soitec_q1fy27_pr_en.txt 第 14–15 行）
+"● Q1’27 revenue reached €113m, up 23% year-on-year at constant currency and scope, above guidance of around 15%"
+
+【重點摘要：新加坡 300mm 廠通過光子 SOI 量產驗證（PDF p.1）】（抽字檔 soitec_q1fy27_pr_en.txt 第 19–22 行）
+"● 300mm SOI fab in Singapore is now qualified for high volume manufacturing of Photonics -SOI with first customers, enabling the Group’s ability to capture acceleration in demand. Soitec is working on qualifying more customers"
+
+【重點摘要：FY27 光子 SOI 營收指引（當時）與資本支出（PDF p.1）】（抽字檔 soitec_q1fy27_pr_en.txt 第 26–30 行）
+"● Soitec’s visibility on Photonics-SOI end demand and its ability to execute are improving. Assuming no material disruption in the AI market, Photonics-SOI FY27 revenue is expected to more than double the slightly above $100m generated in FY26 ● Projected FY27 CAPEX cash-out is confirmed around €100m"
+
+【Edge & Cloud AI：多年承諾與現金押金（PDF p.3）】（抽字檔 soitec_q1fy27_pr_en.txt 第 104–110 行）
+"Soitec continues to strengthen its medium -term visibility in Photonics-SOI through multi-year commitments from a growing number of customers, and associated cash deposits. These commitments extend beyond FY27, while the Group remains focused on scaling its Photonics -SOI production capacity to support accelerating demand. In this context, the qualification of its Singapore fab for 300mm Photonics-SOI production with initial customers marks an important milestone, supporting confidence in the ramp-up path as the Group continues to progress additional customer qualifications."
+
+【Key events of Q1’27：新加坡廠驗證（PDF p.5）】（抽字檔 soitec_q1fy27_pr_en.txt 第 181–194 行）
+"Soitec qualifies its Singapore 300mm SOI fab for high volume manufacturing of Photonics-SOI substrates Soitec qualified its 300mm SOI fabrication facility in Singapore with its first customers for high-volume Photonics-SOI manufacturing. This milestone enhances the Group's capacity to meet surging demand for Photonics -SOI driven by AI data center architectures. Supported by growing visibility on demand, secured by customer downpayments, Soitec is scaling its industrial footprint through a disciplined, controlled investment strategy. The Singapore site is central to this effort; its strategic location and est ablished 300mm manufacturing capabilities allow Soitec to serve the Photonics-SOI market with increased agility and scale. Combined with the Group's facilities in Bernin, this dual-site manufacturing footprint provides robust supply chain resilience, furth er solidifying Soitec’s position as a partner of choice for the rapidly evolving photonics ecosystem."

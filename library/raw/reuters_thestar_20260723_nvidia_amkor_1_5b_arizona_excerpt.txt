@@ -1,0 +1,15 @@
+SOURCE: Reuters「Nvidia, Amkor strike $1.5 billion chip packaging deal」（The Star 馬來西亞轉載，2026-07-24 刊）
+URL: https://www.thestar.com.my/tech/tech-news/2026/07/24/nvidia-amkor-strike-15-billion-chip-packaging-deal
+PUBLISHED: 2026-07-23（Reuters 電訊日）；轉載頁 2026-07-24
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（HTML 本機抽字、空白正規化，逐字）
+VERIFY: 2026-12-10 主 session 再核：本機原檔 87 句逐字 84（Reuters 3 句沒中是原頁夾帶 U+2060／U+200C 不可見字元，NOTE 已註明）；標 [未核] 的 22 句用 EDGAR 全文搜尋（精確片語、限 Amkor CIK、取每句前 12 字）全部命中，例外：10-Q 韓國現金支援那句只核到開頭四個字、Rule 10b5-1 那句片語太常見（117 份命中）——這兩句當未核
+NOTE: 通訊社轉述（tier 2–3）。原頁文字夾帶不可見的 U+2060（word joiner）與 U+200C 字元（「Amkor ⁠Technology」「entered ⁠a」「$1.5 billion ‌to」等處）；下面的引文把這些不可見字元拿掉，其餘逐字——核對時先去掉原頁的 U+2060／U+200C。
+NOTE: 7 月這一份的金額 15 億美元只在 Reuters 轉述裡；發行人 7-23 新聞稿原文（Business Wire 20260723873230）對本機與讀取代理都 403，iConnect007 的轉載（amkor_nvidia_us_partnership_pr_2026_07_23_iconnect007_excerpt.txt）沒有金額。Amkor 10-21 新聞稿寫兩份合計 30 億、南韓 13 億（庫裡 amkor_nvidia_korea_expansion_pr_2026_10_21.txt:10、13），NVIDIA 11-17 新聞稿寫「totaling nearly $3 billion」（庫裡 nvda_supply_chain_commitments_20261117_kinsus_spil_excerpt.txt:22）——推一步，亞利桑那那一份約 15–17 億美元。
+
+【導言】
+"July 23 (Reuters) - Amkor Technology said on Thursday it had entered a multi-year agreement with Nvidia worth $1.5 billion to expand advanced semiconductor packaging and test capacity in the U.S., as the chip industry races to build out AI infrastructure."
+
+【重點列】
+"Under the agreement, Nvidia will make a prepayment to support the expansion of Amkor's U.S. advanced packaging operations, including capacity in Arizona."
+"Amkor already supplies advanced packaging for Nvidia's product portfolio, including data center processors, and the expanded deal aims to bring new packaging technologies to market as AI infrastructure demand grows."

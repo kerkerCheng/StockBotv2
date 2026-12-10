@@ -1,0 +1,45 @@
+Source URL (1): https://www.fool.com/earnings/call-transcripts/2026/05/14/usa-rare-earth-usar-q1-2026-earnings-transcript/
+Source URL (2): https://www.fool.com/earnings/call-transcripts/2026/11/10/usa-rare-earth-usar-q3-2026-earnings-call-transcript/
+
+Excerpt:
+[EXCERPT — 有限逐字引文] USA Rare Earth（USAR）法說逐字（Motley Fool 轉錄）——(1) 2026Q1 法說（2026-05-13 美東 17:00）：出貨時程、採購單時程、安全庫存需求、國防 2027-01-01 期限；(2) 2026Q3 法說（2026-11-09）：Serra Verde 售價籃子（地板價 vs 實收）、第四季銷量、Line B 時程（CEO 與 CFO 說法不同）、意向書與 MOU
+PUBLISHED: (1) 2026-05-14（Motley Fool 刊出）；(2) 2026-11-10
+RETRIEVED: 2026-12-10（本機抓 HTML、去標籤；HTML 實體還原成標點，其餘逐字；通用 UA）
+STORAGE: repo_excerpt（第三方轉錄的有限逐字節錄；不是公司公布的逐字稿）
+VERIFY: 主 session 2026-12-10 以 verify_excerpts.py 對本機原檔逐句核過（引號內逐字命中）
+NOTE: 發言者都是 USAR 管理層（L8：發行人自述，磁材買方一個都沒具名）。(1) Barbara Humpton 時任 CEO（2026-10 起換 Thrasyvoulos Moraitis）；William Steele 是 CFO。
+  (2) 第 285 行 CFO 說 Stage 1「4,000 tons of TREO per month」，同一份法說 CEO 與 2026-11-09 8-K 都寫 per annum／tpa——推一步：轉錄或口誤，以 8-K 為準。
+  (2) 「$97 per kilogram」是 Serra Verde 賣給包銷 SPV 的實收稀土籃子價（商品價格，不是股價）；地板價籃子約 $43/kg。
+
+【(1) Humpton（CEO）：Q2 開始生產、下半年才履行銷售】
+"This transition from developer to operational manufacturer will allow us to initiate customer-ready production of sintered NdFeB magnets in the second quarter, followed by fulfilling sales to customers in the second half of 2026."
+
+【(1) 管理層：近期需求多是安全庫存】
+"As Barbara mentioned, much of the near-term demand we see in magnets is from customers looking to build safety or insurance stock of semi-finished block magnets, which we are currently producing at Stillwater."
+
+【(1) Humpton：國防客戶的 2027-01-01 期限】
+"We are being approached by aerospace and defense customers who have a January 1, 2027 deadline for being able to source materials from -- sources outside of China."
+
+【(1) Humpton：原型→驗證→採購單，預期下半年】
+"Now we're capable of producing the prototype material that customers need in order to do their own independent validation of the quality of our magnets. That process is going on right now. That ultimately leads to purchase orders, and we expect those to start flowing in the second half of the year."
+
+【(2) 摘要欄：意向書與 MOU 2,500 噸】
+"Magnet Sales Backlog -- 2,500 tonnes of magnets covered by signed letters of intent and memorandums of understanding across the mobility and defense sectors."
+
+【(2) Moraitis（CEO）：Serra Verde 出貨與 Stage 2】
+"Delivery of MREC to our offtake partner commenced in October with sales recorded in November. Once Stage 1 is fully ramped up in 2027, we are targeting an annual production rate of approximately 4,000 tonnes of rare earth oxides."
+
+【(2) Moraitis：Line B 在「明年第一季」】
+"Installation of Line B, which will double capacity is now underway and is expected to be commissioned in quarter 1 of next year."
+
+【(2) Steele（CFO）：Line 1B 在 Q2】
+"Fourth, in Q2, we expect to commission Magnet Line 1B, adding an incremental 600 tons of NdFeB magnets, bringing the Stillwater capacity to 1,200 tons per annum."
+
+【(2) Steele：第四季至少 325 噸】
+"In the fourth quarter, we expect to sell at least 325 tons"
+
+【(2) Steele：地板價籃子 vs 實收籃子】
+"As you can see on Slide 9, Serra Verde's basket value at the floor prices we receive has averaged around $43 a kilogram quarter-to-date. However, the actual basket price for the products we have been selling is around $97 per kilogram quarter-to-date, more than double the basket floor price. This has been entirely driven by the record prices for dysprosium and terbium outside of China."
+
+【(2) Steele：$97 是淨額】
+"So the $97 is basically what we receive. That's the net. And that's after the subtraction of an imputed separation cost and also the share that the SPV gets above the floor price."

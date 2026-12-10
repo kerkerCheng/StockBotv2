@@ -1,0 +1,54 @@
+SOURCE: Soitec 新聞稿〈Soitec announces the success of its offering of bonds settled in cash and/or convertible into new shares and/or exchangeable for existing shares (“ORNANEs”) due September 2033 for a nominal amount of €500 million〉（定價公告，9 頁）
+URL: https://soitec.com/docs/default-source/financial-reports/2026-2027/2026-09-18---soitec---project-signal-pricing---en.pdf
+PUBLISHED: 2026-09-18（稿頭「Bernin (Grenoble), France, on September 18, 2026」）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（新聞稿有限逐字節錄；pypdf 抽字，跨行以單一空格接起，連續空白壓成一格；PDF 抽字斷開的字（「Photonics -SOI」「issuan ce」「S oitec」「2 5」「par ity」）照原樣留著，不修）
+VERIFY: 2026-12-10 主 session 以獨立腳本對本機原檔核引號內 164 句：逐字 149、去空白才中 9（簡報與 PDF 抽字的排版）、沒中 6——都是 GlobalFoundries 20-F 附件 4.13（原檔沒存本機），另用 EDGAR 全文搜尋（限 GF CIK）核 6 句片語全中，命中檔 0001709048-25-000024:exhibit413-gfsoitecaddendu.htm
+NOTE: 供應商一手（發行人自己的公告）。發行條款的法律原文是 terms and conditions，本檔是摘要稿；半年報附註 18 有入帳後的數字（債務成分 320,520、衍生性成分 197,644，千歐元）。
+NOTE: 刻意不收：參考股價、轉換價、同步放空的配售價、稀釋情境表（第 185–214 行，以股價情境列示）——都是價格。
+NOTE: 推一步：初始轉換比例 484.3553 股／每張 €100,000 × 5,000 張（€500m ÷ €100,000）＝最多約 2,421,777 股；公告自己給的上限是「up to 6.3% of the outstanding share capital」，腳註分母 35,814,320 股。2,421,777 ÷（35,814,320＋2,421,777）≈ 6.33%，對得上 6.3%——推一步：6.3% 是新股占「發行後」股本；若對發行前股本則約 6.76%。卡上照原字填 6.3% 與 2,421,777 的推算要分開標。
+
+【標題與發行公告（PDF p.1）】（抽字檔 soitec_20260918_project_signal_pricing.txt 第 15–26 行）
+"Soitec announces the success of its offering of bonds settled in cash and/or convertible into new shares and/or exchangeable for existing shares (“ORNANEs”) due September 2033 for a nominal amount of €500 million Bernin (Grenoble), France, on September 18, 2026 – Soitec (the “Company”), a world leader in the design and manufacturing of innovative semiconductor materials, announces today the success of its offering of bonds settled in cash and/or convertible into new shares and/or exchangeable for existing shares of the Company (“ORNANEs”) due September 2033 (the “Bonds”), by way of a placement to qualified investors (within the meaning of the Prospectus Regulation (as defined below)) only in accordance with Article L. 411 -2, 1° of the French Code monétaire et financier, for a nominal amount of €500 million (the “Offering”)."
+
+【資金用途（PDF p.1）】（抽字檔 soitec_20260918_project_signal_pricing.txt 第 28–30 行）
+"Soitec will use the net proceeds from the Offering for general corporate purposes, which may include refinancing of existing indebtedness and investments to support the organic growth of the Company."
+
+【Main terms of the Bonds：面額與票息（PDF p.1）】（抽字檔 soitec_20260918_project_signal_pricing.txt 第 44–47 行）
+"The Bonds will be issued with a denomination of €100,000 each (the “Principal Amount”) and will bear a coupon at a fixed rate of 0.5% per annum from the Issue Date (as defined below), payable annually in arrear on September 25 of each year (or if such date is not a business day, the following business day), and for the first time on September 25, 2027."
+
+【到期贖回（PDF p.2）】（抽字檔 soitec_20260918_project_signal_pricing.txt 第 68–70 行）
+"Unless previously converted, exchanged, redeemed or purchased and cancelled in accordance with the terms and conditions of the Bonds, the Bonds will be redeemed at par on September 25, 2033 (the “Maturity Date”) (or on the following business day if this date is not a business day)."
+
+【持有人第 5 年賣回權（PDF p.2）】（抽字檔 soitec_20260918_project_signal_pricing.txt 第 72–73 行）
+"Bondholders will be entitled to require an early redemption of their Bonds on the 5 th anniversary of the Issue Date of the Bonds, at their Principal Amount plus accrued interest."
+
+【轉換／交換權與初始轉換比例（PDF p.2）】（抽字檔 soitec_20260918_project_signal_pricing.txt 第 75–83 行）
+"Bondholders will be granted a conversion/exchange right of the Bonds into new and/or existing shares (the “Conversion/Exchange Right”) which they may exercise (a) from and including the Issue Date (i.e. September 2 5, 2026) until and including March 2 5, 2033 only under certain conditions described in the terms and conditions of the Bonds (including, in the event that the Company exercises its right to early redeem the Bonds, in the event of default, in the event of delisting, in the event of a public offer resulting in, or likely to result in, a change of control, or in the event of a par ity event), and (b) at any time from and including March 26, 2033 until and including the 30th business day preceding the Maturity Date, or the relevant early redemption date, as the case may be. The initial conversion/exchange ratio has been set at 484.3553,"
+
+【ORNANE 交割方式由公司選（PDF p.2）】（抽字檔 soitec_20260918_project_signal_pricing.txt 第 87–95 行）
+"The ORNANE structure would allow to limit dilution for existing shareholders upon conversion, at the Company’s option. Upon exercise of their Conversion /Exchange Right, Bondholders will receive, at the option of the Company exclusively, an amount payable in cash or an amount payable in cash and in new and/or existing shares of S oitec. The Company will retain the option to deliver new and/or existing shares only. The cash amount that the Company may decide to pay will be calculated based on the average of volume-weighted average prices of the share over a 20-trading-day period beginning 2 trading days following the Company’s decision to deliver a cash amount to Bondholders, under the conditions described in the terms and conditions of the Bonds."
+
+【公司提前贖回權（PDF p.2）】（抽字檔 soitec_20260918_project_signal_pricing.txt 第 101–102 行）
+"The Bonds may be redeemed prior to the Maturity Date at the discretion of the Company, under certain conditions. In particular, the Bonds may be fully redeemed early at par plus accrued"
+
+【公司提前贖回權（續；PDF p.3）】（抽字檔 soitec_20260918_project_signal_pricing.txt 第 115–120 行）
+"interest at Soitec’s option as from October 16, 2030 until the Maturity Date, if the arithmetic mean of daily products of the VWAP of Soitec’s share price on Euronext Paris and the prevailing conversion/exchange ratio, over a 20 -consecutive trading day period chosen by the Company among 40 consecutive trading days preceding the publication of the early redemption notice , exceeds 130% of the Principal Amount of the Bonds. Bondholders will retain the ability to exercise their Conversion/Exchange Right under the conditions set out above."
+
+【控制權變更或下市時持有人賣回權（PDF p.3）】（抽字檔 soitec_20260918_project_signal_pricing.txt 第 122–126 行）
+"Upon a Change of Control of the Company or a Delisting of the shares of the Company (as these terms are defined in the terms and conditions of the Bonds) , all Bondholders will have an option to request the redemption of the Bonds before the Maturity Date at their Principal Amount plus accrued interest, as set out in the terms and conditions of the Bonds. Bondholders will retain the ability to exercise their Conversion/Exchange Right under the conditions set out above."
+
+【同步放空配售（避險）（PDF p.3；配售價刻意截掉）】（抽字檔 soitec_20260918_project_signal_pricing.txt 第 131–134 行）
+"Concurrently with the Offering , and in order to facilitate hedging for certain subscribers of the Bonds, certain members of the bank syndicate acting as joint bookrunners of the Offering organized a simultaneous placement of existing shares in Soitec in short sales on behalf of those subscribers,"
+
+【同步放空配售：公司不收款（PDF p.3）】（抽字檔 soitec_20260918_project_signal_pricing.txt 第 135–136 行）
+"Soitec will not receive any proceeds from any sale of shares pursuant to the Concurrent Accelerated Bookbuilding."
+
+【Lock-up（PDF p.3）】（抽字檔 soitec_20260918_project_signal_pricing.txt 第 140–142 行）
+"In the context of the Offering, the Company has agreed to a lock -up undertaking for a period starting from today and ending 90 calendar days after the Issue Date, subject to certain customary exceptions."
+
+【Dilution：最多稀釋比例（PDF p.4）】（抽字檔 soitec_20260918_project_signal_pricing.txt 第 180–183 行）
+"For illustrative purposes, as a result of the Offering and its final conditions, the potential dilution from the Offering would represent up to 6.3% of the outstanding share capital 1, should the Company decide to exclusively deliver new shares upon exercise of the Conversion/Exchange Right."
+
+【Dilution 腳註 1：分母股數（PDF p.4）】（抽字檔 soitec_20260918_project_signal_pricing.txt 第 218–218 行）
+"1 Based on 35,814,320 shares in Soitec’s share capital"

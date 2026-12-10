@@ -1,0 +1,51 @@
+Source URL: https://ir.navitassemi.com/node/12156/html（Form 8-K 2026-11-03，accession 0001628280-26-069489，含 Exhibit 99.1 新聞稿與 Exhibit 99.2 法說簡報）；https://ir.navitassemi.com/node/11901/html（Form 8-K 2026-07-27，accession 0001628280-26-049795，含 Exhibit 99.1 與 99.2）
+
+Excerpt:
+SOURCE: Navitas Semiconductor Corporation — Form 8-K 第三季（2026-11-03）與第二季（2026-07-27）財報新聞稿與法說簡報
+URL: 同上（EDGAR 原檔在 www.sec.gov 對通用 UA 回 403；改取 IR 站鏡像，HTML 轉文字；簡報每頁轉成一列，頁碼在列首）
+PUBLISHED: 2026-11-03（src=1）；2026-07-27（src=2）
+RETRIEVED: 2026-12-10（逐字摘錄；段名為摘錄者所加）
+STORAGE: repo_excerpt（有限逐字節錄；草稿，主 session 回原檔核對後才存進 library/raw）
+VERIFY: 主 session 2026-12-10 以 verify_excerpts.py 對本機原檔逐句核過（引號內逐字命中）
+NOTE: 發行人自述，未經查核；財測與時程是管理層預期。簡報頁首的「~$3B MARKET CAP」那一頁（Q3 第 8 頁）刻意不收（價格類）。
+  自家庫已有：nvts_8k_ex991_q3_2026_q4_guidance_ai_infra_excerpt.txt（Q4 營收 $16.0M±0.5M、AI Infrastructure >40%）、nvts_8k_ex991_q3_2026_gross_margin_excerpt.txt（毛利率）、nvts_8k_ex991_q3_2026_results_2026_11_03.txt（GF Gen5、NVIDIA 800V-12V）。本檔補全年財測、營業費用、四個 inflection 的時程、代工與緩衝庫存、SAM 自估。
+
+【Q3 簡報第 3 頁：全年財測｜src=1】
+"Revenue $10.5M $14.0M $16.0M +/- $0.5M $49.1M +/- $0.5M"
+【Q3 簡報第 3 頁：表頭｜src=1】
+"Non-GAAP Financial Highlights 2026 Q2 Q3 Q4(1) FY(1) Actual Guidance"
+【Q3 簡報第 3 頁：毛利率｜src=1】
+"Gross Margin 39.5% 40.0% 40.5% +/- 1.0% ~39.9%"
+【Q3 簡報第 3 頁：營業費用與現金｜src=1】
+"OpEx $15.5M $16.5M With Claros $25M +/- $1M $72M +/- $1M Cash $557M $531M"
+【Q3 簡報第 3 頁：組合｜src=1】
+"Q4 2026(1) sales expected to be 40%+ AI Infrastructure • FY26(1) YoY : High power markets expected to grow 125% YoY vs FY-25 • Exiting mobile in Q4 <5% of mix"
+【Q3 簡報第 3 頁：註｜src=1】
+"(1) Bolded numbers, growth rates and expansion %s are assuming midpoint of Q4 2026E guide as of Nov 3, 2026"
+【Q3 新聞稿 Q4 營業費用｜src=1】
+"Non-GAAP operating expenses are expected to be $25.0 million, plus or minus $1.0 million, which includes the operational expenses associated with the acquired Claros business."
+【Q3 簡報第 6 頁：AI Infra 占比｜src=1】
+"Complete reallocation of resources from mobile & low-end consumer to high-power, particularly AI Infra (85%+ of SAM), expected to be 40%+ of total sales by Q4 and the key driver of multi-year secular growth"
+【Q3 簡報第 6 頁：NVIDIA MGX（供應商自述）｜src=1】
+"NVIDIA MGX Ecosystem partner, announcing cutting edge 800V-12V DC/DC conversion boards, complimenting existing portfolio of 800V-6V and 800V-50V power delivery boards"
+【Q3 簡報第 9 頁：SAM 自估（引 McKinsey）｜src=1】
+"1 AI Datacenters GaN / SiC / IVR $5.3 B 2030 SAM 2 Grid & Energy Infrastructure HV / UHV SiC $1.6 B 3 High Performance Computing GaN $0.4 B 4 Industrial Electrification GaN / SiC $0.7 B Source: McKinsey & Company, Navitas"
+【Q3 簡報第 10 頁：四個 inflection｜src=1】
+"SiC in AC/DC PSUs 800V Power Sidecar New AI Factory Power Architecture SST / Grid-to-Core"
+【Q3 簡報第 10 頁：Inflection 3 說明｜src=1】
+"Native 800V in compute trays via busbar. GaN enables high- density DC/DC conversion closer to GPU/xPU loads."
+
+【Q2 簡報第 6 頁：四個 inflection 的時程｜src=2】
+"1 2H26 ramp → 1H27 acceleration SiC in AC/DC PSUs Higher rack power drives silicon-to- SiC replacement in high-density PSUs, even at 50V output SiC content: immediate growth 2 Mid-2027 ramp 800V Power sidecar Power shelves and BBUs move to sidecar racks; 800V output adds SiC + GaN/SiC in DC/DC and BBU SiC + GaN content expands 3 Mid/late-2027 → 2028 acceleration Native 800V to compute trays 800V enters server trays; GaN enables high-density DC/DC conversion closer to GPU/xPU loads GaN content accelerates 4 2028+ SST / grid-to-core"
+【Q2 簡報第 5 頁：GF 8 吋 GaN｜src=2】
+"Technical partnership with GlobalFoundries U.S. to ramp 8” GaN in 2027-28 – customer sampling and qualification expected before 2026 year-end"
+【Q2 簡報第 5 頁：TSMC 緩衝庫存｜src=2】
+"Secured TSMC buffer inventory for customers through 2029+ to ensure smooth foundry transition and prepare for AI ramp"
+【Q2 簡報第 5 頁：NVIDIA MGX（供應商自述）｜src=2】
+"Deepened collaboration with NVIDIA MGX Ecosystem, accelerating 800V DC rack architectures for next-gen AI DC’s"
+【Q2 簡報第 5 頁：backlog｜src=2】
+"Expanding backlog and record book- to-bill, shipping volume production samples for multiple new program ramps, including 800V AI data centers"
+【Q2 簡報第 5 頁：AI Infra 占比（當時）｜src=2】
+"particularly AI Infrastructure (80% of SAM), expected to be 1/3+ of total quarterly sales by year-end"
+【Q2 新聞稿：淨損含 earnout 一次性重估｜src=2】
+"Net Results: GAAP net loss was $228.2 million in the second quarter of 2026, which included a non-cash charge of $203.1 million from the final remeasurement of earnout liabilities, compared to a net loss of $33.8 million in the first quarter of 2026 and a net loss of $49.1 million in the second quarter of 2025."

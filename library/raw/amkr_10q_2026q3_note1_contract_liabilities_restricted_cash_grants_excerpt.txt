@@ -1,0 +1,24 @@
+SOURCE: Amkor Technology, Inc.（AMKR）Form 10-Q（quarter ended 2026-09-30，accession 0001047127-26-000052）Note 1「Interim Financial Statements」——Restricted Cash、Contract Liabilities、Grant Accounting 三段
+URL: https://www.sec.gov/Archives/edgar/data/1047127/000104712726000052/R9.htm（同一申報主文件 https://www.sec.gov/Archives/edgar/data/1047127/000104712726000052/amkr-20260930.htm）
+PUBLISHED: 2026-10-27（EDGAR 申報日）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（發行人申報的有限逐字節錄）
+VERIFY: 2026-12-10 主 session 再核：本機原檔 87 句逐字 84（Reuters 3 句沒中是原頁夾帶 U+2060／U+200C 不可見字元，NOTE 已註明）；標 [未核] 的 22 句用 EDGAR 全文搜尋（精確片語、限 Amkor CIK、取每句前 12 字）全部命中，例外：10-Q 韓國現金支援那句只核到開頭四個字、Rule 10b5-1 那句片語太常見（117 份命中）——這兩句當未核
+NOTE: www.sec.gov/Archives 對不帶聯絡資訊的通用 UA 回 403，原文經網頁讀取代理讀 R9.htm（Note 1）取得；每一行後面標 [efts OK] 的，已用 EDGAR 全文搜尋（efts.sec.gov，精確片語、限 CIK 0001047127）核對該片語出現在 amkr-20260930.htm；標 [未核] 的只有讀取代理的轉述，主 session 入庫前要回原文核一次。
+NOTE: 發行人自述（L8）。合約負債的「流動那一份」是 127.5（百萬美元），XBRL 的 ContractWithCustomerLiabilityCurrent＝127,452,000；非流動＝總額 547.6 減流動 127.5＝420.1（推一步），與「1-5 年 406.3＋5-10 年 13.9＝420.2」相差四捨五入。客戶預付款的退還、沖抵條款：Note 1 這三段沒有寫；efts 以「refund」「required to repay」「credited against」「applied against」查這份 10-Q 與 2025 年 10-K 都沒有命中（2026-12-10）。
+
+【Note 1：Restricted Cash】
+"Restricted cash mainly consists of collateral to fulfill construction requirements and funds to be used for labor costs." [efts OK]
+
+【Note 1：Contract Liabilities】
+"Contract liabilities were $547.6 million and $390.8 million as of September 30, 2026 and December 31, 2025, respectively." [未核；同數在 XBRL 節錄 amkr_xbrl_q3_2026_three_lines.txt]
+"As of September 30, 2026 and December 31, 2025, the short-term portions of the liabilities were $127.5 million and $69.6 million, respectively." [efts OK：「the short-term portions of the liabilities were $127.5 million and $69.6 million, respectively」]
+"Of the remaining contract liability balance as of September 30, 2026, $406.3 million is expected to be recognized in revenue over the next 1-5 years, and $13.9 million over the next 5-10 years." [efts OK：「$406.3 million is expected」「$13.9 million over the next 5-10 years」]
+"Revenue recognized during the nine months ended September 30, 2026 and 2025 that was included in the contract liabilities balance at the beginning of the period was $46.3 million and $48.7 million, respectively." [efts OK：「was $46.3 million and $48.7 million, respectively」]
+"As of September 30, 2026, $200.0 million of standby letters of credit were issued and outstanding related to customer advance payments received." [庫裡 library/raw/amkr_10q_2026q3_end_markets_advances_capex_excerpt.txt:27 已有同句]
+
+【Note 1：Grant Accounting（南韓外人直接投資現金補助）】
+"In July 2026, certain of our subsidiaries entered into a Foreign Direct Investment Cash Support Agreement with governmental authorities in the Republic of Korea pursuant to applicable foreign investment promotion laws." [未核]
+"The agreement provides for potential cash grants of up to approximately ₩150 billion (approximately $110 million), subject to the subsidiaries’ achievement of specified investment, employment and other performance conditions over a multi‑year period." [efts OK：「potential cash grants of up to approximately」]
+"Certain real property associated with the investment is pledged as collateral to secure potential repayment under the agreement." [efts OK：「to secure potential repayment under the agreement」]
+"As of September 30, 2026, ₩15 billion (approximately $11 million) has been received related to this agreement, which is included in restricted cash and other non-current liabilities in our Consolidated Balance Sheets." [efts MISS（後半句的精確片語查無；措辭可能不同）——未核]

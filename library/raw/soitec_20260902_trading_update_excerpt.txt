@@ -1,0 +1,19 @@
+SOURCE: Soitec 新聞稿〈Soitec Trading Update〉（Q2 FY2027 營收指引上調與光子 SOI 展望；2 頁）
+URL: https://soitec.com/docs/default-source/financial-reports/2026-2027/2026-09-02-soitec-trading-update-en.pdf
+PUBLISHED: 2026-09-02（稿頭「Bernin (Grenoble), France, September 2nd, 2026」）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（新聞稿有限逐字節錄；pypdf 抽字時第 1 頁大段文字一字一行，這裡跨行以單一空格接起、連續空白壓成一格；字本身不修）
+VERIFY: 2026-12-10 主 session 以獨立腳本對本機原檔核引號內 164 句：逐字 149、去空白才中 9（簡報與 PDF 抽字的排版）、沒中 6——都是 GlobalFoundries 20-F 附件 4.13（原檔沒存本機），另用 EDGAR 全文搜尋（限 GF CIK）核 6 句片語全中，命中檔 0001709048-25-000024:exhibit413-gfsoitecaddendu.htm
+NOTE: 供應商一手（自述）。「eight of around ten major Photonics-SOI customers」是 Soitec 自己對光子 SOI 主要客戶數的說法，客戶沒具名；後來的半年報（2026-11-18）改寫成「now signed with the majority of its Photonics-SOI customers」。FY27 光子 SOI 指引在 2026-11-18 又上調為「in excess of $300 million」（見半年報節錄）。
+
+【稿頭與 Q2 營收指引上調（PDF p.1）】（抽字檔 soitec_20260902_trading_update.txt 第 5–150 行）
+"Soitec Trading Update Bernin (Grenoble), France, September 2nd, 2026 - Soitec (Euronext Paris), a world leader in the design and manufacturing of innovative semiconductor materials, today updated its Q2’27 revenue guidance and its outlook for Photonics-SOI revenue due to accelerating demand for Photonics-SOI, greater visibility on near-term customer requirements, and the Group’s ability to adjust capacity to meet that demand. Q2’27 revenue is now expected to grow around 50% year-on-year, compared with Q2’26, at constant currency and scope, versus the more than 30% growth guidance provided in Soitec’s Q1’27 revenue press release on July 22nd, 2026. Soitec now expects:"
+
+【光子 SOI 營收指引：Q2、H1、FY27（PDF p.1）】（抽字檔 soitec_20260902_trading_update.txt 第 151–168 行）
+"● Photonics-SOI revenue in Q2’27 to be around 3 times the Q2’26 level of around $25m. ● Photonics-SOI revenue in H1’27 to be around 2.3 times the H1’26 level of around $50m. ● Photonics-SOI revenue in FY27 to be between 2.5 and 3 times the FY26 level of slightly above $100m."
+
+【產能保留協議：十家主要光子 SOI 客戶中的八家（PDF p.1）】（抽字檔 soitec_20260902_trading_update.txt 第 171–224 行）
+"As indicated in its Q1’27 revenue press release, Soitec continues to sign multi-year Capacity Reservation Agreements with multiple Photonics-SOI customers. The Group expects agreements to be in place with eight of around ten major Photonics-SOI customers in the coming weeks."
+
+【其餘業務展望（PDF p.1）】（抽字檔 soitec_20260902_trading_update.txt 第 226–233 行）
+"While Photonics-SOI activity accelerates, Soitec’s expectations for the rest of the business remain broadly unchanged."

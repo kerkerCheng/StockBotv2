@@ -1,0 +1,40 @@
+Source URL: https://www.fool.com/earnings/call-transcripts/2026/11/04/navitas-nvts-q3-2026-earnings-call-transcript/
+
+Excerpt:
+Navitas (NVTS) Q3 2026 Earnings Call Transcript（補充節錄）
+Publisher: The Motley Fool（第三方轉錄，不是公司發布的逐字稿；公司 IR 沒有公開逐字稿）
+Call date: 2026-11-03；RETRIEVED: 2026-12-10（逐字摘錄，說話人照轉錄稿；段名為摘錄者所加）
+VERIFY: 主 session 2026-12-10 以 verify_excerpts.py 對本機原檔逐句核過（引號內逐字命中）
+NOTE: 管理層口頭陳述＝供應商自述（弱證據）；轉錄稿可能有聽寫錯（例如原文 "Infelction"、"BSS"、"ultra-high voltage SC" 照抄）。
+  自家庫 nvts_q3_2026_call_transcript_fool_excerpt.txt 已收：backlog 到 mid-2027、book-to-bill 2、1 million units、Native 800V before end of 2027、sole source 那句前半。本檔補：GF 首批晶圓、hyperscaler 客戶大單、預估現金與無負債、2027 三倍、損益兩平模型、份額 30%～40%。
+
+【CEO prepared：GF 首批晶圓】
+"Following shipments of the first wafers in September for the initial product family, including 650-volt GaNFast, we expect to have strategic customers sample very soon."
+【CEO prepared：800V 進度】
+"Today, we are sampling and progressing with customers on more than a dozen programs and are currently in final stage with certain leading OEM ODM for 800-volt power DC-DC conversion board."
+【CEO prepared：hyperscaler 客戶大單（未具名）】
+"One existing customer targeting hyperscalers has already placed a large order for significant system test, which reinforce Navitas's strong market position."
+【CEO prepared：SST 時程】
+"We are continuing to work to secure initial design wins with our ultra-high-voltage modules in solid-state transformers, which is really more of a 2028 and beyond growth driver."
+【CFO prepared：現金與無負債】
+"The decrease in cash and cash equivalents primarily reflects our ongoing build of TSMC buffer inventory. Also note, the quarter end cash balance was prior to the payment of the cash portion of the Claros transaction, which closed on October 5. Our effective pro forma cash balance adjusted for approximately $126 million payment for Claros subsequent to the quarter end would have been approximately $405 million. As a reminder, the company continues to have no debt."
+【CFO prepared：Q3 未用 ATM】
+"Also of note, I want to briefly highlight that we did not utilize any of our ATM facility during the third quarter and are comfortable with our current cash position following the Claros acquisition."
+【CFO prepared：行動業務】
+"We continue to expect revenue contribution from mobile to become insignificant as in low single digits by year-end."
+【Q&A CEO：book-to-bill 與 2027】
+"As a matter of fact, the book-to-bill last quarter or Q3 was actually two and has been consistently way above one for the last two quarters, right? So the way we see '27 with the inflection point unfolding on top of each other is the path for us to be a double-digit growth quarter-over-quarter fueled by the acceleration of AI infrastructure, which we mentioned in the earlier remarks that will triple from the baseline in '26."
+【Q&A CEO：2027 AI infra 三倍、其餘持平】
+"we are clearly seeing a potential for that business to more than triple next year, right?"
+【Q&A CEO：2027 假設】
+"Next year is really the growth is coming from AI infrastructure, and we assume the rest being flat."
+【Q&A CEO（答 Craig-Hallum 的 Richard Shannon）：損益兩平模型；單位轉錄稿沒說，推一步：百萬美元季度】
+"if you take our OpEx in Q4 of this year, kind of multiply by four annualize it and increase -- apply a yearly increase, which is less than revenue, you're basically getting OpEx in the low 30s, right, which at 50% gross margin would basically make the breakeven point around the low 60s."
+【Q&A CEO：Inflection 1 供應商數與份額】
+"And usually, you have two to three vendors, right? So, some program, we are first source, some program we are second source. And when you have 3 vendors, right, one gets 40, the other one gets 30, the last one gets 30."
+【Q&A CEO：長期份額】
+"So, I would say, over time, it trends to a good 30% to 40% share of the market -- of the PSU we participate in."
+【Q&A CEO：Inflection 2 sole source（全句）】
+"So, the beauty of Inflection 2 is not just a SiC play. It's also a GaN play, right? And here, we've seen, in some cases, we're sole source. In some cases, we are gain sharing, right?"
+【Q&A CEO：Claros 要跟處理器／hyperscaler 合作】
+"So the answer to your question is the technology stack is the same, but you have to work with the processor company, which are becoming rack company or even hyperscaler company to basically deliver the power delivery."

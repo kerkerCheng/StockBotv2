@@ -1,0 +1,191 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/1970622/000197062226000072/usar-20260930.htm
+Source URL (mirror used for text): https://www.stocktitan.net/sec-filings/USAR/10-q-usa-rare-earth-inc-quarterly-earnings-report-e5a23cf114f7.html
+
+Excerpt:
+[EXCERPT — 有限逐字引文] USA Rare Earth, Inc.（USAR）Form 10-Q，截至 2026-09-30 的季度（2026-11-12 申報，accession 0001970622-26-000072）——資產負債表各列、受限現金的原因、合約負債、Note 4 負債（DFC 貸款條件、還款時程、權利金協議）、稀釋與反稀釋股數、單一分部、主要客戶、CHIPS 資金協議的增資義務、商務部持股鎖定、磁材沒有正式合約、中國出口管制、Serra Verde 內控重大缺失
+PUBLISHED: 2026-11-12（EDGAR 申報日）
+RETRIEVED: 2026-12-10（www.sec.gov 對通用 UA 回 403；全文取自 StockTitan 的申報鏡像頁，只取申報本文、去標籤、空白正規化；數字與 XBRL companyfacts 對過一致：現金 1,090,877、受限現金 72,722、合約負債 11,442、DFC 305,559、負債合計 667,788）
+STORAGE: repo_excerpt（發行人申報的有限逐字節錄）
+VERIFY: 主 session 2026-12-10 以 verify_excerpts.py 對本機原檔逐句核過（引號內逐字命中）
+NOTE: 發行人申報（自述；季度未經查核）。表格金額單位千美元（In thousands），股數表「Shares in thousands」。每段【】後面是原文一列或一句，未改字；表格列在原檔把列名與數字斷在不同行（儲存格換行），這裡以一個空白接成一列。
+  本檔刻意不收任何每股價格（認股權證履約價、特別股轉換價、公允價值每股數字都在原文 Note 12／Note 14 附近，三條線卡用不到）。
+  Blacksburg 在南卡羅來納州（South Carolina），不是維吉尼亞州。
+
+【資產負債表：現金與約當現金（2026-09-30 對 2025-12-31）】
+"Cash and cash equivalents $ 1,090,877 $ 359,925"
+
+【資產負債表：存貨】
+"Inventories 88,836 18,535"
+
+【資產負債表：遞延安排成本（CHIPS 資金協議取得成本）】
+"Deferred arrangement costs 930,844 —"
+
+【資產負債表：其他非流動資產（含受限現金）】
+"Other assets, non-current 100,367 176"
+
+【資產負債表：合約負債，流動】
+"Contract liabilities, current 1,848 10,500"
+
+【資產負債表：應付票據，流動】
+"Notes payable, current — 1,849"
+
+【資產負債表：權利金義務，流動】
+"Royalty obligation, current 31,518 —"
+
+【資產負債表：遞延補助收入】
+"Deferred grant income 8,434 8,200"
+
+【資產負債表：earnout 負債】
+"Earnout liabilities — 108,671"
+
+【資產負債表：認股權證負債】
+"Warrant liabilities 227,324 19,534"
+
+【資產負債表：應付票據，非流動（DFC）】
+"Notes payable, non-current 305,559 —"
+
+【資產負債表：權利金義務，非流動】
+"Royalty obligation, non-current 330,711 —"
+
+【資產負債表：遞延所得稅負債】
+"Deferred tax liability 1,055,846 16,715"
+
+【資產負債表：合約負債，非流動】
+"Contract liabilities, non-current 9,594 —"
+
+【資產負債表：負債合計】
+"Total liabilities 2,126,340 191,808"
+
+【資產負債表：非控制權益】
+"Non-controlling interest — 1,653"
+
+【Note 3 其他非流動資產：受限現金】
+"Restricted cash, non-current (1) $ 72,722 $ —"
+
+【Note 3 受限現金的原因】
+"(1)Restricted cash represents funds held in escrow and legally restricted pursuant to the terms of the escrow agreement, which requires the amounts to be reserved for the development of the Blacksburg, South Carolina property."
+
+【Note 3 合約負債的內容】
+"The Company’s contract liabilities consist of customer deposits and deferred revenue for cash payments received in advance of the Company’s performance."
+
+【Note 3 合約負債合計】
+"Total contract liabilities $ 11,442 $ 10,500"
+
+【Note 3 現金、約當現金與受限現金調節（2026-09-30）】
+"Restricted cash, (included in Other assets, non-current) 72,722 — —"
+"Cash, cash equivalents and restricted cash $ 1,163,599 $ 257,609 $ 359,925"
+
+【Note 4 負債：DFC】
+"U.S. International Development Finance Corporation (included in Notes payable, non-current) 305,559 —"
+
+【Note 4 負債：權利金協議】
+"Royalty Agreement (included in Royalty obligation, current and Royalty obligation, non-current) 362,229 —"
+
+【Note 4 負債合計】
+"Total debt $ 667,788 $ 1,849"
+
+【Note 4 Barclays 貿易融資已清償】
+"(1)The Barclays Trade Loan was repaid in full on February 13, 2026."
+
+【Note 4 DFC 融資額度與餘額】
+"In connection with the Company’s acquisition of Serra Verde on September 3, 2026 (“SV Acquisition Date”), the Company assumed a finance agreement with the United States International Development Finance Corporation (“U.S. DFC”) providing for a senior secured term loan facility in an aggregate principal amount not to exceed $565.0 million (the “Facility”), of which $325.0 million (the “U.S. DFC Loan Agreement”) remained outstanding at the SV Acquisition Date and remains outstanding at September 30, 2026."
+
+【Note 4 DFC 利率、費用與還款】
+"Annual interest accrues at a floating rate based on Term Secured Overnight Financing Rate (“SOFR”) plus a 4.0% spread, and the Facility includes, among other items, an annual commitment fee of 0.5% on undisbursed amounts paid quarterly, a facility fee of 3.5% based upon the tranche value drawn, and an annual maintenance fee."
+"The term of the Facility is 15 years from the initial disbursement date. The Facility is repayable in up to forty-eight (48) quarterly sculpted installments commencing 37 months following the initial disbursement date."
+
+【Note 4 DFC 擔保】
+"The obligations under the Facility are secured by a first priority lien on 100% of the shares in Middlebury and substantially all assets of Middlebury and its subsidiaries."
+
+【Note 4 DFC 還款時程（千美元）】
+"2026 (remaining three months) $ —"
+"2027 —"
+"2028 —"
+"2029 22,586"
+"2030 15,763"
+"Thereafter 286,651"
+"Total future payments on outstanding U.S. DFC loan agreement $ 325,000"
+
+【Note 4 權利金協議的條件】
+"The Royalty Agreement grants a perpetual royalty over future cash flows from the sale or other disposal of products extracted from the Pela Ema mine at an aggregate rate of 5.25%."
+
+【Note 4 權利金協議的會計處理】
+"The Company accounts for the Royalty Agreement as a debt instrument under ASC 470, Debt, because the Company retains significant continuing involvement in generating the cash flows that serve as the basis for the royalty payments to the royalty holder."
+
+【Note 4 權利金義務合計】
+"Total royalty obligation $ 362,229 $ —"
+
+【損益表：第三季與前三季營收、毛損（千美元）】
+"Revenue $ 3,002 $ — $ 14,521 $ —"
+"Gross loss (19,882) — (21,359) —"
+
+【損益表：金融工具公允價值變動（第三季淨利轉正的來源）】
+"Gain (loss) on fair market value of financial instruments, net 136,567 (142,426) 115,432 (216,788)"
+
+【損益表：歸屬母公司淨利】
+"Net (loss) income attributable to USA Rare Earth, Inc. $ 11,706 $ (156,680) $ (65,616) $ (247,354)"
+
+【Note 10 稀釋加權股數（千股；第三季、去年同季、前三季、去年前三季）】
+"Weighted average shares outstanding – Basic 284,921 102,589 237,526 95,609"
+"Series A Warrants 1,422 — — —"
+"Weighted-average shares outstanding – Diluted 286,343 102,589 237,964 95,609"
+
+【Note 10 反稀釋排除的潛在股數（千股）】
+"12% Series A Cumulative Convertible Preferred Stock (1) 2,517 3,402 2,517 3,402"
+"Series A Warrants (2) — 3,206 2,408 3,206"
+"Government Grant Warrants 17,601 — — —"
+"Total 20,118 45,064 4,925 45,064"
+
+【Note 11 單一分部】
+"The Company operates in a single reportable operating segment encompassing its vertically integrated rare earth element magnet production and supply chain."
+
+【Note 12 主要客戶（第三季｜前三季）】
+"Customer 1 16% 33%"
+"Customer 2 28% 24%"
+"Customer 3 27% 20%"
+"Customer 4 17% 17%"
+
+【Note 14 CHIPS 資金協議的增資義務】
+"•On or prior to March 31, 2027, the Company is required to raise an additional aggregate amount of equity equal to $375.0 million, plus the total cash acquisition costs for the acquisition of Serra Verde."
+"•On or prior to December 31, 2027, the Company is required to raise an additional aggregate amount of equity equal to $875.0 million."
+
+【Note 14 循環信用額度義務】
+"Under the Funding Agreements, the Company is also required to establish a revolving credit facility in an aggregate principal amount not to exceed $250.0 million by June 30, 2027."
+
+【Note 14 DFA 尚未撥款】
+"The DFA provides for up to $277.0 million in direct funding from the Dept. of Commerce to support the construction and development of domestic rare earth and critical minerals projects (the “Projects”)."
+"As of September 30, 2026, the Company had not received any direct funding award disbursements, nor had it received formal approval for any disbursement requests."
+
+【Note 14 商務部持股鎖定一年】
+"The common stock issued to the Dept. of Commerce is subject to a one-year lock-up period from the Award Date."
+
+【封面：流通股數（2026-11-06）】
+"As of November 6, 2026, there were 375,319,930 shares of the registrant’s Common Stock outstanding, $0.0001 par value, and 1,224,351 shares of 12% Series A Cumulative Convertible Preferred Stock, $0.0001 par value."
+
+【風險因素：磁材沒有正式合約】
+"We do not currently have any definitive offtake or sales agreements with customers in place in our magnet business or for the Round Top Project."
+
+【風險因素：Pela Ema 一期產量 100% 已包銷、磁材原料要外購】
+"In addition, 100% of the products from Phase I production from the Pela Ema mine have been allocated pursuant to the Offtake Agreement."
+
+【風險因素：被列入中國出口管制名單】
+"In addition to the general control measures China has enacted, on June 22, 2026, we were added to China’s export control list, along with several other U.S. companies."
+
+【風險因素：中國 2025 年 10 月的措施暫停到 2027-01-10】
+"China suspended certain of the export control measures it announced in October 2025 until January 10, 2027, including measures that would require a Chinese export license for certain products manufactured outside of China that contain rare earth materials of Chinese origin or are produced using Chinese rare earth technology, and measures restricting the export of rare earth mining, separation, metal production, magnet manufacturing and recycling technologies."
+
+【MD&A 包銷協議：地板價（每公斤氧化物當量；商品合約價，不是股價）與 take-or-pay】
+"The payable rare earth elements are terbium, dysprosium, neodymium and praseodymium, and the floor prices (stated per kilogram of oxide equivalent) currently are $2,050 for terbium, $575 for dysprosium, $110 for neodymium and $110 for praseodymium."
+"SVMS is required to sell, and US SIIE is required to purchase and take delivery of (or pay for if not taken), 100% of the production of products from Phase 1 of the Pela Ema mine,"
+
+【MD&A 包銷協議：MREC 計價扣固定分離成本】
+"For products delivered as mixed rare earth carbonate ("MREC"), the purchase price for each payable element equals the applicable floor price less a fixed separation cost, multiplied by the contained oxide-equivalent quantity and a fixed recovery yield."
+
+【MD&A 包銷協議：超過地板價的 70% 歸賣方、出貨前先開 80% 發票】
+"US SIIE also pays SVMS 70% of the amount, if any, by which the value of the delivered payable elements calculated using a market index price exceeds their value calculated at the floor price. SVMS invoices US SIIE for 80% of the estimated purchase price and index-based amount for each shipment before the scheduled loading date, and the balance is settled in the month following delivery once final quality results are determined."
+
+【風險因素：西方鏑價 2026 年漲逾 90%（引 Benchmark）】
+"Western prices for dysprosium oxide, for example, are up over 90% in 2026 alone as measured by Benchmark Minerals intelligence."
+
+【風險因素：Serra Verde 內控重大缺失（2025 與 2024）】
+"In connection with the preparation of its financial statements for the years ended December 31, 2025 and 2024, Serra Verde and its independent auditor identified deficiencies in the design and operating effectiveness of internal controls over financial reporting."

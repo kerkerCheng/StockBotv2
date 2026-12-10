@@ -1,0 +1,35 @@
+SOURCE: Amkor Technology, Inc.（AMKR）內部人與大股東申報四種：①424B7 招股說明書補充（賣方股東減持，2026-02-12 申報，accession 0001193125-26-051642）；②Schedule 13D/A Amendment No. 21（Kim 家族，事件日 2026-05-01，申報 2026-05-05，accession 0001193125-26-206351）；③Form 4（James J. Kim、2024 Grantor Retained Annuity Trust of James J. Kim，2026-11-20／11-25 交易）；④Form 4（執行長 Kevin K. Engel，2026-11-09、2026-12-01 交易）
+URL: https://www.sec.gov/Archives/edgar/data/1047127/000119312526051642/d110269d424b7.htm
+URL: https://www.sec.gov/Archives/edgar/data/1047127/000119312526206351/xslSCHEDULE_13D_X02/primary_doc.xml
+URL: https://www.sec.gov/Archives/edgar/data/1047127/000115883926000003/xslF345X06/wk-form4_1795561046.xml
+URL: https://www.sec.gov/Archives/edgar/data/1047127/000203410326000002/xslF345X06/wk-form4_1795561113.xml
+URL: https://www.sec.gov/Archives/edgar/data/1047127/000115883926000005/xslF345X06/wk-form4_1796081106.xml
+URL: https://www.sec.gov/Archives/edgar/data/1047127/000162828026072758/xslF345X06/wk-form4_1794345636.xml
+URL: https://www.sec.gov/Archives/edgar/data/1047127/000162828026077140/xslF345X06/wk-form4_1796334089.xml
+PUBLISHED: 2026-02-12（424B7）；2026-05-05（13D/A）；2026-11-24、2026-11-30（Kim 家族 Form 4）；2026-11-10、2026-12-03（Engel Form 4）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（申報的有限逐字節錄；不抄任何每股價格）
+VERIFY: 2026-12-10 主 session 再核：本機原檔 87 句逐字 84（Reuters 3 句沒中是原頁夾帶 U+2060／U+200C 不可見字元，NOTE 已註明）；標 [未核] 的 22 句用 EDGAR 全文搜尋（精確片語、限 Amkor CIK、取每句前 12 字）全部命中，例外：10-Q 韓國現金支援那句只核到開頭四個字、Rule 10b5-1 那句片語太常見（117 份命中）——這兩句當未核
+NOTE: www.sec.gov/Archives 對通用 UA 回 403，經網頁讀取代理讀取；[efts OK] 的已用 EDGAR 全文搜尋精確片語核過在該申報。Form 4 與 13D 是表格，讀取代理回的是欄位值，不是一句話——下面的表格行是我們照欄位重排的，標 NOTE。
+NOTE: 申報清單（data.sec.gov submissions，2025-06-01 到 2026-12-10）：Kim 家族成員與其信託在 2026-11-20、11-24、11-30 各有一批 Form 4；抽看的三份都是代碼 G（GRAT 把股票分配給家族另一個信託），不是市場賣出。執行長兩份都是 10b5-1 計畫賣 1,000 股。2026-07 到 2026-12 另有約十份 Form 144（擬出售通知），沒有逐份讀。
+
+【①424B7：賣方股東】
+"the shares offered in this offering are held by 915 Investments, LP;" [efts OK]
+"We will not receive any proceeds from the sale of shares of Common Stock to be offered by the Selling Stockholder." [efts OK]
+"the Kim family will continue to own approximately 49.5% of the outstanding voting shares of our Common Stock" [efts OK：「the Kim family will continue to own approximately 49.5% of the outstanding voting shares」]
+NOTE: 同一份（讀取代理轉述，「132,666,110」efts OK）：發行前 Kim 家族直接持有 132,666,110 股、約 53.5%；本次 10,000,000 股（承銷商全額行使超額配售則 11,500,000 股）；以 2026-02-10 流通 247,309,063 股計；Kim 家族除本次外 180 天鎖定。
+
+【②13D/A Amendment No. 21（事件日 2026-05-01）】
+NOTE: 讀取代理轉述（「16,710,668」efts OK）：群體合計實益持有 122,666,110 股、約 49.38%（含 60 天內可行使的 550,000 股選擇權）；以 2026-04-21 流通 247,872,518 股計；Item 6：Kim Capital Partners - KCP, LLC 以 16,710,668 股設質擔保一筆最高 2.5 億美元的保證金借款（New Note，2028-05-01 到期），原本 915 Investments, LP 對 JPMorgan 的借據於 2026-05-01 清償終止；Item 5(c) 寫 N/A（沒有申報買賣）。
+"secured by a pledge of an aggregate of 16,710,668 shares of the Issuer held by the New Borrower" [未核整句；數字 efts OK]
+
+【③Form 4：2024 Grantor Retained Annuity Trust of James J. Kim（2026-11-20）】
+"On November 20, 2026, the Reporting Person distributed 1,185,000 shares of common stock of Amkor Technology, Inc. to the James J. Kim 2018-1 Qualified Annuity Trust U/A dated 8/30/18." [未核]
+NOTE: 表格欄位：Common Stock｜11/20/2026｜代碼 G｜1,185,000｜(D)｜交易後 50,000｜D。James J. Kim 同日的 Form 4 以 (A) 列同一筆 1,185,000 股（間接，經 2018-1 Qualified Annuity Trust）。
+
+【③Form 4：James J. Kim（2026-11-25）】
+NOTE: 表格欄位：Common Stock｜11/25/2026｜代碼 G｜42,000｜(A)｜交易後 767,000｜I（By Susan Y. Kim 2023 Family Distribution Trust）；附註：2024 Grantor Retained Annuity Trust of Susan Y. Kim 分配 42,000 股。
+
+【④Form 4：Kevin K. Engel（執行長）】
+"effected pursuant to a Rule 10b5-1 trading plan adopted by the Reporting Person on August 6, 2026." [未核]
+NOTE: 表格欄位：2026-11-09 代碼 S 1,000 股 (D)，交易後 8,666 股；2026-12-01 代碼 S 1,000 股 (D)，交易後 7,666 股；皆直接持有。

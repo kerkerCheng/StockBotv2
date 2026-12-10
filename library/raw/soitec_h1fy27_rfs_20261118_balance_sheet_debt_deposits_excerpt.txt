@@ -1,0 +1,88 @@
+SOURCE: Soitec 2026-2027 Half-year Financial Report（November 2026；英文版；含 2026-09-30 期中合併財報與附註、經營檢討、展望）——資產負債表、現金、股數、金融負債、ORNANE、客戶押金、營收、展望有限節錄
+URL: https://www.soitec.com/docs/default-source/financial-reports/2026-2027/soitec_2026_rfs_en.pdf
+PUBLISHED: 2026-11-18（PDF 第 4 頁 1.1 負責人聲明署名日「November 18, 2026」；封面「November 2026」）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（法定半年報有限逐字節錄；pypdf 逐頁抽字，跨行以單一空格接起；合字、不換行空格、PDF 斷行留下的空格照抽字原樣，不修）
+VERIFY: 2026-12-10 主 session 以獨立腳本對本機原檔核引號內 164 句：逐字 149、去空白才中 9（簡報與 PDF 抽字的排版）、沒中 6——都是 GlobalFoundries 20-F 附件 4.13（原檔沒存本機），另用 EDGAR 全文搜尋（限 GF CIK）核 6 句片語全中，命中檔 0001709048-25-000024:exhibit413-gfsoitecaddendu.htm
+NOTE: 供應商一手（公司自己的財報；附註經會計師核閱，不是查核）。頁碼寫 PDF 頁＋印刷頁。單位照原文：附註是 (in € thousands)，經營檢討是 (in € millions)。
+NOTE: 刻意不收：ORNANE 的轉換價與參考價、稀釋假設表（以股價情境列示）、衍生性商品對股價的敏感度表——三者都是價格，卡上不用。
+NOTE: 2026-03-31 比較欄的 Deferred income／Contract liabilities 標籤和 URD 附註 8.14 對調（URD：Deferred income 50,225、Contract liabilities 50,288；本檔附註 19：Deferred income 50,288、Contract liabilities 50,225）。URD 內部對得上（Contract liabilities 50,288＝客戶預收 9,958＋合約遞延收入 40,330），推一步：本檔比較欄標籤印反；2026-09-30 欄哪一列是哪一種，文件本身無法再核。
+NOTE: Customer down payments 帳上 85,700＋20,500（非流動＋流動），經營檢討的現金流段寫「receipt of customer advances of €86 million」；差額 20.5m 文件沒說明（推一步：可能是已開票未收的部分），兩個數不要互相替代。
+
+【4.3 Consolidated statement of financial position 欄位標題（PDF p.20／印刷頁 18）】（抽字檔 soitec_h1fy27_rfs_en.txt 第 791–791 行）
+"(in € thousands) Notes September 30, 2026 March 31, 2026"
+
+【4.3 流動資產：Current financial assets、Cash and cash equivalents（PDF p.20／印刷頁 18）】（抽字檔 soitec_h1fy27_rfs_en.txt 第 803–804 行）
+"Current financial assets 10,624 2,679 Cash and cash equivalents 14 1,243,183 562,029"
+
+【4.3 權益與非流動負債（PDF p.20／印刷頁 18）】（抽字檔 soitec_h1fy27_rfs_en.txt 第 809–816 行）
+"Share capital 71,629 71,544 Share premium 228,285 228,370 Reserves and retained earnings 1,027,325 1,059,054 Other reserves (23,502) (31,773) Equity – Group share 1,303,737 1,327,195 Total equity 15 1,303,737 1,327,195 NON-CURRENT LIABILITIES Non-current financial debt 18 1,014,881 517,309"
+
+【4.3 流動負債：Current financial debt（PDF p.20／印刷頁 18）】（抽字檔 soitec_h1fy27_rfs_en.txt 第 820–820 行）
+"Current financial debt 18 82,384 102,847"
+
+【Note 14 Cash and cash equivalents（PDF p.32／印刷頁 30）】（抽字檔 soitec_h1fy27_rfs_en.txt 第 1505–1510 行）
+"Note 14 Cash and cash equivalents (in € thousands) September 30, 2026 March 31, 2026 Cash 1,151,620 481,273 Cash equivalents 91,562 80,755 CASH AND CASH EQUIVALENTS 1,243,183 562,029 At September 30, 2026, cash and cash equivalents included €500 million from the ORNANE convertible bonds, issued on September 25, 2026."
+
+【Note 15.1 Changes in share capital（PDF p.32／印刷頁 30）】（抽字檔 soitec_h1fy27_rfs_en.txt 第 1513–1515 行）
+"At September 30, 2026, the share capital comprised 35,814,320 ordinary shares with a par value of €2.00 per share, compared to 35,772,015 shares at March 31, 2026."
+
+【Note 16 Treasury shares（PDF p.32／印刷頁 30）】（抽字檔 soitec_h1fy27_rfs_en.txt 第 1527–1529 行）
+"September 30, 2026 March 31, 2026 Number of treasury shares 20,763 79,673 of which held under the liquidity agreement 16,941 75,851"
+
+【Note 17.2 Agate 2029 and Onyx 2029 free share plans（PDF p.32／印刷頁 30）】（抽字檔 soitec_h1fy27_rfs_en.txt 第 1549–1551 行）
+"The Agate 2029 plan allocates 144,141 shares to all Group employees, while the Onyx 2029 plan allocates 111,291 shares to certain Group employees."
+
+【Note 17.2（續）占股本比例（PDF p.32／印刷頁 30）】（抽字檔 soitec_h1fy27_rfs_en.txt 第 1557–1559 行）
+"The shares allocated for each of these plans represent approximately 0.4% of the Company’s share capital at July 29, 2026."
+
+【Note 18 Financial debt — MATURITIES OF FINANCIAL DEBT（PDF p.33／印刷頁 31；NOTE: 表中 Lease liabilities 三列卡上不算有息負債，照原表一併收錄以便核對合計）】（抽字檔 soitec_h1fy27_rfs_en.txt 第 1565–1582 行）
+"Note 18 Financial debt MATURITIES OF FINANCIAL DEBT (in € thousands) September 30, 2026 Total March 31, 2026Less than 1 year 1 to 5 years More than 5 years Loans ORNANE 34 - 518,130 518,164 - Bank loans 45,229 319,837 11,755 376,821 409,209 Lease liabilities Real estate lease liabilities 9,823 50,025 49,417 109,265 105,792 Equipment lease liabilities 17,656 56,279 1,941 75,876 85,454 Other 169 117 - 286 541 Other borrowings and financial debt Repayable advances 1,657 2,480 - 4,137 4,534 Derivative instruments 7,790 1,657 - 9,447 8,124 Credit lines - 3,243 - 3,243 6,307 Other 26 - - 26 194 FINANCIAL DEBT 82,384 433,638 581,243 1,097,265 620,156"
+
+【Note 18 Issue of ORNANE bonds — 金額、到期、面額、票息（PDF p.33／印刷頁 31）】（抽字檔 soitec_h1fy27_rfs_en.txt 第 1585–1588 行）
+"On September 25, 2026, the Group issued bonds redeemable in cash and in new and/or existing shares (ORNANE) for an amount of €500  million, maturing on September 25, 2033. These convertible bonds have a nominal value of €100,000 and bear interest at an annual rate of 0.5%."
+
+【Note 18 Potential dilution — 現金或股份交割尚未決定（PDF p.33／印刷頁 31）】（抽字檔 soitec_h1fy27_rfs_en.txt 第 1593–1599 行）
+"The option chosen between redemption in cash or in shares in the event of a conversion request from the holders remains to be decided by the Group. However, if the right to allocate shares is exercised by all bondholders and if Soitec decides to redeem: (i) an amount in cash corresponding to the principal amount of the bonds; (ii) in shares, the difference between the conversion/exchange value and the principal amount of the bonds"
+
+【Note 18 split accounting：債務成分與衍生性成分（PDF p.34／印刷頁 32）】（抽字檔 soitec_h1fy27_rfs_en.txt 第 1619–1623 行）
+"In accordance with the split accounting method, the principal amount was allocated to financial debt as follows: (in € thousands) September 30, 2026 September 25, 2026 ORNANE debt component 320,520 323,500 ORNANE derivative component 197,644 176,500 TOTAL 518,164 500,000"
+
+【Note 18 債務成分有效利率（PDF p.34／印刷頁 32）】（抽字檔 soitec_h1fy27_rfs_en.txt 第 1640–1642 行）
+"At amortized cost, the effective interest rate of the debt component is set at 7.23%, representing the total financing cost of a bond of the same maturity, without a conversion option."
+
+【Note 19 Provisions and other non-current liabilities（PDF p.35／印刷頁 33）】（抽字檔 soitec_h1fy27_rfs_en.txt 第 1676–1685 行）
+"Note 19 Provisions and other non-current liabilities (in € thousands) September 30, 2026 March 31, 2026 Customer down payments 85,700 - Deferred income 42,136 50,288 Contract liabilities 37,800 50,225 Deferred tax liabilities 1,510 1,745 Other non-current liabilities 167,146 102,258 Provisions 10,855 19,517 PROVISIONS AND OTHER NON-CURRENT LIABILITIES 178,001 121,776 Customer down payments correspond to the receipt of advances for multi-year sales agreements for Photonics-SOI products."
+
+【Note 20 Provisions and other current liabilities（PDF p.35／印刷頁 33）】（抽字檔 soitec_h1fy27_rfs_en.txt 第 1697–1709 行）
+"Note 20 Provisions and other current liabilities (in € thousands) September 30, 2026 March 31, 2026 Tax and social security payables 142,153 91,781 Payable to fixed asset suppliers 18,428 14,929 Contract liabilities 19,400 15,251 Customer down payments 20,500 - Other liabilities 4,758 6,173 Deferred income 239 12,372 Other current liabilities 205,478 140,505 Provisions 12,085 19,472 PROVISIONS AND OTHER CURRENT LIABILITIES 217,563 159,978 The increase in tax and social security liabilities is mainly due to the increase in tax liabilities following the agreement reached on July 28, 2026 with the French tax authorities. This agreement put a definitive end to the tax audit for the period from April 1, 2019 to March 31, 2022."
+
+【Note 1 Revenue（依事業別）與客戶集中度（PDF p.27／印刷頁 25）】（抽字檔 soitec_h1fy27_rfs_en.txt 第 1222–1233 行）
+"Note 1 Revenue (in € thousands) 6 months ended Sept. 30, 2026 6 months ended Sept. 30, 2025 Mobile communications 120,318 119,311 Edge & Cloud AI 171,701 96,327 Automotive & Industrial 24,676 15,102 REVENUE 316,694 230,740 During the first half of the 2026-2027 fiscal year, two customers each accounted for more than 10% of the Group's consolidated revenue, compared to three customers in the first half of the 2025-2026 fiscal year."
+
+【3.1.3 First-half 2026-2027 financial performance（PDF p.9／印刷頁 07；Current net profit 是公司自訂口徑，定義在腳註）】（抽字檔 soitec_h1fy27_rfs_en.txt 第 206–230 行）
+"3.1.3 First-half 2026-2027 financial performance (in € millions) First-half 2026-2027 First-half 2025-2026 Revenue 317 231 Gross profit 106 58 as a % of revenue 33.3% 25.1% Current operating income 35 11 as a % of revenue 11.0% 4.7% Other operating expenses (15) (46) Operating income/(expense) 20 (35) as a % of revenue 6.3% -15.3% EBITDA 103 79 as a % of revenue 32.5% 34.1% Net financial expense (33) (22) Income tax (32) (9) NET PROFIT/(LOSS) – GROUP SHARE (45) (67) as a % of revenue -14.1% -28.9% Current net profit/(loss)(1) 30 (2) Basic earnings/(loss) per share (in euros) (1.25) (1.87) Basic current earnings/(loss) per share (in euros) 0.83 (0.05) (1) Current net profit/(loss) reflects net profit/(loss) - Group share, excluding significant one-off events during the period that could skew analysis of the Group's recurring performance. Basic current earnings/(loss) per share corresponds to current net profit/(loss) divided by the weighted average number of ordinary shares."
+
+【3.1.3.x Photonics-SOI 上半年銷售倍數（PDF p.10）】（抽字檔 soitec_h1fy27_rfs_en.txt 第 315–317 行）
+"Sales of Photonics-SOI substrates reached approximately 2.6 times their level for the first half of the 2025-2026 fiscal year, at constant exchange rates, thus exceeding the communicated target of around 2.3  times."
+
+【4.6.3 Significant events — Bernin 4 改做光子（PDF p.24）】（抽字檔 soitec_h1fy27_rfs_en.txt 第 1027–1029 行）
+"During the first half of the 2026-2027 fiscal year, the Group undertook the repurposing of its "Bernin 4" industrial building in order to increase the production capacities dedicated to its Photonics activities."
+
+【4.6.3 Significant events — 與法國稅局和解（PDF p.24）】（抽字檔 soitec_h1fy27_rfs_en.txt 第 1100–1115 行）
+"Settlement on the dispute with the French tax authorities Following the tax audit conducted in respect of the 2019-2020 to 2021- 2022 fiscal years, the Company received an adjustment proposal in December 2024. The Company and the French tax authorities then debated, in writing and orally, the various proposed adjustments. On July 28, 2026, the Company reached an agreement with the French tax authorities on the main terms for the resolution of its ongoing dispute. This agreement was signed on August 7, 2026 by the two parties and resulted in additional tax of €42 million (including an impact of €35 million over the period), and the calling into question of €320 million of tax losses carried forward. Moreover, the Company carried out a retroactive calculation of employee profit-sharing, leading to additional profit-sharing of €9 million. This agreement thus definitively ends the tax audit for the period from April 1, 2019 to March 31, 2022. The payment of the amounts due by the Company in this respect will take place in the second half of the 2026-2027 fiscal year."
+
+【4.6.3 Significant events — 新一輪稅務查核進行中（PDF p.24）】（抽字檔 soitec_h1fy27_rfs_en.txt 第 1116–1119 行）
+"Tax audit in progress An audit procedure was initiated with regard to the Company in September 2026 for the 2022-2023 to 2025-2026 fiscal years. The audits were in progress at the closing date of the financial statements."
+
+【3.2 Cash flows — 光子 SOI 客戶押金入帳（PDF p.13）】（抽字檔 soitec_h1fy27_rfs_en.txt 第 522–525 行）
+"• a favorable change in net trade receivables of €126 million, compared to €132  million for the comparable period. This change is reflected, in particular, in the receipt of customer advances of €86  million under multi-year contracts for the sale of Photonics-SOI products;"
+
+【3.3 Statement of financial position — 淨現金（PDF p.16／印刷頁 14；(in € millions)）】（抽字檔 soitec_h1fy27_rfs_en.txt 第 652–656 行）
+"(in € millions) September 30, 2026 March 31, 2026 Financial debt (1,097) (620) Derivative financial instruments(1) 23 2 Cash and cash equivalents 1,243 562 NET CASH/(DEBT) POSITION 169 (56)"
+
+【3.4 Trends and objectives — Q3 與 FY2026-2027 全年展望（PDF p.17／印刷頁 15）】（抽字檔 soitec_h1fy27_rfs_en.txt 第 685–703 行）
+"For the third quarter of fiscal year 2026-2027, Soitec expects revenue to be up around 40% year-on-year at constant currency and scope, compared with the third quarter of fiscal year 2025-2026. Photonics-SOI revenue is expected to reach around $90 million, compared to around $25 million in the third quarter of the previous fiscal year. The high visibility that the Group benefits from for the remainder of fiscal year 2026-2027 exceptionally enables it to extend its financial outlook to the full year, beyond its usual quarterly guidance. For fiscal year 2026-2027, Soitec expects revenue to be up around 40% year-on-year at constant currency and scope. Photonics-SOI revenue is expected to reach in excess of $300 million, i.e., more than 3 times its fiscal year 2025-2026 level. Gross profit is expected slightly above 30%. Capex cash-out is expected around €130  million, up from the previous indicative guidance of around €100 million, as the Group starts to equip Bernin 4 for Photonics-SOI in the second half of the fiscal year. Finally, Free Cash Flow is expected to be around €25  million, reflecting Capex phasing over fiscal year 2026-2027, the Photonics-SOI ramp-up in the second half of the fiscal year and beyond, and an approximately €40 million outflow from the settlement of a tax dispute."
+
+【3.4 Trends and objectives — 產能保留協議與擴產三步（PDF p.17／印刷頁 15）】（抽字檔 soitec_h1fy27_rfs_en.txt 第 704–718 行）
+"Strong Photonics-SOI demand continues to accelerate, supported by the AI  data centers’ transition to optical interconnects, a market in which Soitec is well positioned across all architectures (pluggable transceivers, NPO and CPO), with the scale-up expected as a new growth driver from the 2027-2028 fiscal year. Soitec continues to secure this demand through capacity reservation agreements guaranteed by cash deposits, now signed with the majority of its Photonics-SOI customers. These contracts represent customer commitments of approximately $1.2 billion for the coming years, with additional volumes beyond the 2028 calendar year under discussion. To serve this demand, Soitec is now expanding its capacity in three areas: firstly, increasing Photonics-SOI output within existing fabs in fiscal year 2026-2027, then repurposing the Bernin 4 cleanroom, and lastly, equipping its Singapore extension in modular steps in line with the expansion of Capacity Reservation Agreements. The €500  million ORNANE issuance provides the Group with the means to finance these investments."

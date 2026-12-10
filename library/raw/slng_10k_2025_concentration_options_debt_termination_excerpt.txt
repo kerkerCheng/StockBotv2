@@ -1,0 +1,79 @@
+SOURCE: Stabilis Solutions, Inc.（Nasdaq: SLNG）Form 10-K（fiscal year ended 2025-12-31）——補充節錄（客戶集中表逐列、Galveston 舊合約結束原因、長約預付款不退、客戶終止權、競爭、選擇權表、AmeriState 與到期表、流動性、2019 反向合併）
+URL: https://www.sec.gov/Archives/edgar/data/1043186/000143774926007090/slng20251231_10k.htm
+MIRROR: https://www.stocktitan.net/sec-filings/SLNG/10-k-stabilis-solutions-inc-files-annual-report-e0e282999daa.html（www.sec.gov 對不帶信箱的 urllib 回 403；全文取自此鏡像，accession 0001437749-26-007090）
+PUBLISHED: 2026-03-05（EDGAR 申報日）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（美國法定公開申報有限節錄；HTML 抽字、空白攤平後逐字照抄；表格每格在原檔各自一格，本檔以單一空白串成一列；集中表單位千美元、欄位順序＝2025、%、2024、%）
+NOTE: 發行人自述。補 library/raw/slng_10k_2025_customers_competition_excerpt.txt：①集中表在原檔是標籤與數字分行，本檔串成一列（Customer 1 32.9%、前三大合計 66.8%，2025 全年）；合計列原檔沒有列名；②Galveston 舊卡車到船合約約占 2025 營收 32%、因找不到合規船而未續約；③資料中心長約的預付款「not be required to repay」；④客戶合約終止權清單含「for no cause by giving notice」；⑤選擇權 331,931 份全數既得、無 RSU、無未既得獎酬；⑥債務到期表（千美元）。選擇權表的履約價欄照錄（合約條件，不是市價）；與市價比較的句子不收。
+
+【客戶（Item 1）】
+"We currently serve approximately 20 customers. For the year ended December 31, 2025, Carnival Corporation, Aggreko Plc and Space Exploration Technologies Corp each accounted for more than 10% of our revenues. During such period, no other purchaser accounted for 10% or more of our revenue."
+"During the fourth quarter of 2025, the Company concluded a multi-year customer LNG supply bunkering contract in accordance with its terms. The completed contract was for truck-to-vessel LNG marine bunkering services in Galveston, Texas. The marine customer did not extend the agreement due to the unavailability of a suitable Jones Act-compliant LNG bunkering vessel during the contemplated extension period. The contract accounted for approximately 32% of 2025 revenues."
+"The Company is working to replace this contract and has executed two, ten-year LNG supply bunkering agreements with cruise vessel operators to supply LNG beginning in 2027 and to anchor development of a proposed new 350,000 gallon-per-day, waterfront LNG liquefaction facility in Galveston, Texas (the "Galveston LNG liquefaction facility"). Conditions precedent to the LNG supply bunkering agreements include the Company successfully finalizing project financing by the first quarter 2026 and completing construction of the above proposed Galveston LNG liquefaction facility by the second quarter 2028."
+"The Company has secured customer commitments for approximately 56% of the project’s proposed 350,000 gallons-per-day capacity and is engaged in late-stage discussions with multiple potential customers to secure the remaining available offtake."
+
+【附註 3：客戶集中（營收）】
+"A material part of the Company’s business is dependent on a few customers, the loss of which could have a material adverse effect on the Company. The tables below present customers representing greater than 10% of total revenues and/or outstanding accounts receivable as of and for the years ended December 31, 2025 and 2024 (in thousands):"
+"For the Year Ended December 31, Revenue 2025 % 2024 %"
+"Customer 1 $ 22,425 32.9 % $ 24,599 33.6 %"
+"Customer 2 13,248 19.4 % 14,115 19.3 %"
+"Customer 3 9,896 14.5 % 6,082 8.3 %"
+"$ 45,569 66.8 % $ 44,796 61.1 %"
+
+【附註 3：客戶集中（應收帳款）】
+"At December 31, Accounts Receivable 2025 % 2024 %"
+"Customer 1 $ 479 15.3 % $ 238 3.8 %"
+"Customer 2 426 13.6 % 1,077 17.3 %"
+"Customer 3 399 12.7 % 846 13.6 %"
+"Customer 4 117 3.7 % 1,278 20.5 %"
+
+【資料中心長約（附註／MD&A）】
+"In February 2026, the Company executed a multi-year take-or-pay contract to supply LNG for behind-the-meter power generation for a world-leading provider of remote and temporary power generation and energy services at a data center. LNG deliveries are expected to commence during the first quarter of 2027 and continue through the first quarter of 2029. Total revenue under the initial multi-year term of the contract is estimated to be approximately $200 million. This contract represents the Company’s first contract in support of data center behind-the-meter power generation, consistent with its strategic focus on growing, high-value vertical markets. The supply agreement will require investment of approximately $25.0 million in capital additions and near term working capital needed to fund the start-up of the project which is to be funded by payments from the customer. The Company received a prepayment of $15.0 million during February 2026, and expects an additional $10.0 million during the next six months. The prepayment received is restricted as to use for equipment and working capital requirements for this project; however the Company will not be required to repay any of the prepayments at conclusion of the contract."
+
+【風險因子：客戶集中與終止權】
+"We currently depend upon a limited number of customers. Our near term ability to generate cash is both dependent on the small number of customers’ continued willingness and ability to perform their obligations under their respective contracts. In the event one of our significant customer fails to perform its obligations under their contracts, our operating results, cash flow and liquidity could be materially and adversely affected, even if we were ultimately successful in seeking damages from any of these customers in the event of a breach of the contract."
+"Finally, our customer contracts may contain various termination rights, including, without limitation:"
+"for no cause by giving notice as agreed in the contract;"
+"if we fail to secure financing for the construction of our proposed Galveston LNG liquefaction facility."
+"if we fail to commence commercial operations within the agreed timeframes."
+"upon the occurrence of certain events of force majeure;"
+"if we fail to make available specified scheduled cargo quantities;"
+"upon the occurrence of certain uncured payment defaults;"
+"upon the occurrence of an insolvency event; and"
+"upon the occurrence of certain uncured, material breaches;"
+
+【風險因子：債務契約】
+"The Company believes it will continue to maintain compliance with its debt covenants, however, in the event the Company is unable to maintain minimum profitability in accordance with its forecast and historical trends, it is reasonably possible that the Company could fail to maintain compliance with its consolidated debt service ratio covenant, which, if not cured or waived, would give AmeriState Bank the right to accelerate repayment of outstanding borrowings under the AmeriSate Secured Term Loan Facility, which totaled $7.2 million as of December 31, 2025. Such acceleration could adversely effect our liquidity, our ability to continue expansion efforts and continue normal operations."
+
+【競爭（Item 1）】
+"We believe we own one of the largest fleets of small-scale cryogenic transportation, storage, and vaporization equipment in North America."
+"The market for LNG is highly competitive and we have multiple competitors for fuel. Stabilis believes the biggest competition for LNG in many applications is distillate fuels, such as diesel and marine gas oil, and propane as they power the majority of engines and generators in our target markets. We also compete with other fuel sources including pipeline natural gas and compressed natural gas ("CNG")."
+"Location is often a primary competitive factor as transportation costs limit the distance LNG can be transported at competitive prices."
+"We plan to operate in the highly competitive area of LNG production and face intense competition from independent, technology-driven companies as well as from both major and other independent oil and natural gas companies. Some of these competitors have longer operating histories, have secured access to, or are pursuing development or acquisition of LNG facilities in North America, have more development experience, greater name recognition, larger staffs and substantially greater financial, technical and marketing resources than we currently possess. We also face competition for the contractors needed to build our facilities. The superior resources that some of these competitors have available for deployment could allow them to compete successfully against us, which could have a material adverse effect on our business, ability to realize benefits from future projects, results of operations, financial condition, liquidity and ability to execute our strategy."
+
+【選擇權（附註：股份基礎給付）】
+"On December 31, 2025, in accordance with Mr. Ballard's release and consulting agreement, Mr. Ballard's 1,742,574 stock options expired unexercised."
+"Number of Options Weighted Average Exercise Price per Share Weighted Average Grant Date Value per Option Weighted Average Remaining Contractual Term (in years)"
+"Expired (1,742,574 ) 8.98 2.14 —"
+"Outstanding at December 31, 2025 331,931 6.00 1.95 6.1"
+"Options vested and exercisable at December 31, 2025 331,931 $ 6.00 $ 1.95 6.1"
+"As of December 31, 2025, the Company had no unrecognized compensation costs. The Company has no remaining unvested equity awards."
+"At December 31, 2025, the number of shares of common stock available for issuance under the Amended and Restated Plan is 3,872,379 shares."
+
+【債務：AmeriState 與到期表】
+"On April 8, 2021, the Company entered into a loan agreement (the “Loan Agreement”) with AmeriState Bank (“Lender”), as lender, pursuant to the United States Department of Agriculture, Business & Industry Loan Program, to provide for an advancing loan facility in the aggregate principal amount of up to $10.0 million (the “AmeriState Loan”). As of December 31, 2025 and 2024, the amount drawn totaled $9.0 million and the amount outstanding at December 31, 2025 and 2024 was $7.2 million and $8.3 million, respectively."
+"We had total indebtedness, excluding debt issuance costs, and excluding leases of $7.9 million as of December 31, 2025. Expected maturities at December 31, 2025 are as follows (in thousands)."
+"2026 1,847"
+"2027 1,188"
+"2028 1,303"
+"2029 1,429"
+"2030 1,567"
+"Thereafter 555"
+"Total long-term debt, including current maturities $ 7,889"
+
+【流動性（2025-12-31）】
+"As of December 31, 2025, we had $7.5 million in cash and cash equivalents on hand and $8.8 million in outstanding debt (net of debt issuance costs) and lease obligations (of which $2.3 million is due in 2026). The Company has total availability under the Revolving Credit Facility and the AmeriState Secured Term Loan Facility of $2.7 million at December 31, 2025."
+
+【持股結構：BOMAY 與 2019 反向合併】
+"The Company also builds power and control systems for the energy industry in China through its 40% owned Chinese joint venture, BOMAY Electric Industries, Inc (“BOMAY”). BOMAY is accounted for under the equity method of accounting."
+"On July 26, 2019 the Company completed a share exchange (the "Share Exchange") whereby the Company acquired directly 100% of the outstanding limited liability company membership interests of Stabilis Energy, LLC (“Stabilis LLC”) from LNG Investment Company, LLC (“LNG Investment”) and 20% of the outstanding limited liability membership interests of PEG Partners, LLC (“PEG”) from AEGIS NG LLC (“AEGIS”). AEGIS owned a 20% noncontrolling interest of PEG. The remaining 80% of the outstanding limited liability company interests of PEG were owned directly by Stabilis LLC. As a result, Stabilis LLC became a direct 100% owned subsidiary of American Electric and PEG became an indirectly-owned 100% subsidiary of American Electric."

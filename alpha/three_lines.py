@@ -583,10 +583,19 @@ def _whole_number(needle: str) -> str:
     return r"(?<![\d.,])" + re.escape(needle) + r"(?![\d]|[.,]\d)"
 
 
+#: 括號裡貼在數字前的幣別符號：台灣財報抽字把負數印成「( $ 236,986 )」（2026-12-10 環宇 2025 年度損益表）——比對數字時拿掉
+#: 符號、括號與空白照留，否則只抄數字擋不住（被當成正數）、連括號抄又對不上引文
+_BRACKET_CURRENCY = re.compile(r"\((\s*)[$€£¥₩]\s*")
+
+
+def _drop_bracket_currency(text: str) -> str:
+    return _BRACKET_CURRENCY.sub(r"(\1", text)
+
+
 def number_in_quote(text: str, quote: str) -> bool:
     """`text` 是不是以**完整的一個數**出現在引文裡（"17.5" 不算出現在 "117.5" 或 "17.52" 裡）。"""
     needle = _spaced(text)
-    return bool(needle) and re.search(_whole_number(needle), _spaced(quote)) is not None
+    return bool(needle) and re.search(_whole_number(needle), _drop_bracket_currency(_spaced(quote))) is not None
 
 
 def bracketed_in_quote(text: Any, quote: Any) -> bool:
@@ -597,7 +606,7 @@ def bracketed_in_quote(text: Any, quote: Any) -> bool:
     needle = _spaced(text) if isinstance(text, str) else ""
     if not needle or not isinstance(quote, str) or needle.startswith(("(", *_MINUS)):
         return False
-    body = _spaced(quote)
+    body = _drop_bracket_currency(_spaced(quote))
     hits = [(hit.start(), hit.end()) for hit in re.finditer(_whole_number(needle), body)]
     return bool(hits) and all(re.search(r"\(\s*$", body[:start]) and re.match(r"\s*\)", body[end:]) for start, end in hits)
 
@@ -662,8 +671,8 @@ def number_in_document(text: str, quote: str, document: str) -> bool:
     needle = _spaced(text)
     if not needle:
         return False
-    body, whole = _plain(document), _whole_number(needle)
-    for segment in _ELLIPSIS.split(_plain(quote)):
+    body, whole = _drop_bracket_currency(_plain(document)), _whole_number(needle)
+    for segment in _ELLIPSIS.split(_drop_bracket_currency(_plain(quote))):
         for found in re.finditer(whole, segment):
             before, after = segment[:found.start()], segment[found.end():]
             if _context_letters(before + after) < QUOTE_CONTEXT_MIN:

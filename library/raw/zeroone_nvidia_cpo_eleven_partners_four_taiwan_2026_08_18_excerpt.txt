@@ -1,0 +1,11 @@
+SOURCE: Zero One Investment Research（Substack 電子報 The Blade），"Four Taiwan firms build NVIDIA's first volume optical switch as Groq turns GPU buyer"
+URL: （Substack 公開頁；本機下載 zeroone_four_taiwan.html）
+PUBLISHED: 2026-08-18
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（文章可讀文字逐段）
+VERIFY: 主 session 2026-12-10 以 verify_excerpts.py 對本機原檔逐句核過（引號內逐字命中）
+NOTE: 二手的二手（轉述經濟日報對 NVIDIA 社群貼文的解讀）。「eleven supply partners」與 NVIDIA 官網技術夥伴圖片牆的 11 個標誌吻合（見 nvidia_sipho_page_partners_2026_11_16_excerpt.txt）；「one Chinese optical communications supplier」對應圖片牆的 tfc.svg。「Browave supplies the fiber connection parts」是經濟日報的描述，NVIDIA 頁面本身沒有寫各家供應什麼。NVIDIA 原始社群貼文未取得。
+
+【Today's Signals: Taiwan builds four links of NVIDIA's optical switch】
+"NVIDIA (NVDA US) said its Spectrum-X Ethernet Photonics switch, which packages the optical engine together with the switch silicon, has entered full volume production. Of the eleven supply partners NVIDIA named, four are Taiwanese: TSMC (2330 TT), Foxconn (2317 TT), ASE Technology's SPIL unit (3711 TT) and Browave."
+"The other seven are Corning, Coherent, Fabrinet and Lumentum in the United States, Senko Advance and Sumitomo Electric in Japan, and one Chinese optical communications supplier. Economic Daily News describes the Taiwanese four as consecutive stages of one line rather than four separate niches: TSMC produces the photonic engine on its COUPE platform, ASE's SPIL packages it, Browave supplies the fiber connection parts, and Foxconn assembles the finished switch."

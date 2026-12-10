@@ -1,0 +1,57 @@
+SOURCE: Amkor Technology, Inc.（AMKR）2026 年第三季財報法說會逐字稿——Motley Fool Transcribing 第三方轉錄（非發行人文件）
+URL: https://www.fool.com/earnings/call-transcripts/2026/10/26/amkor-amkr-q3-2026-earnings-call-transcript/
+PUBLISHED: 2026-10-26（法說日）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（HTML 本機抽字、空白正規化；只取講者原話，不取 Motley Fool 編輯的摘要框；段名為摘錄者所加）
+VERIFY: 2026-12-10 主 session 再核：本機原檔 87 句逐字 84（Reuters 3 句沒中是原頁夾帶 U+2060／U+200C 不可見字元，NOTE 已註明）；標 [未核] 的 22 句用 EDGAR 全文搜尋（精確片語、限 Amkor CIK、取每句前 12 字）全部命中，例外：10-Q 韓國現金支援那句只核到開頭四個字、Rule 10b5-1 那句片語太常見（117 份命中）——這兩句當未核
+NOTE: 第三方轉錄（tier 2）；講者是 Amkor 執行長 Kevin Engel、財務長 Megan Faust——發行人自述（L8）。本檔補庫裡 library/raw/amkr_q3_2026_call_fool_hdfo_korea_prepay_excerpt.txt 沒收的段落（亞利桑那兩期 120 億、松島與光州完工時程、橋接扇出、HDFO 製程三百多步、定價、2027 資本支出、預付已含在長期目標裡、資本支出占營收比）。
+
+【執行長開場：亞利桑那兩期】
+"In September, we announced Phase 2 of our Arizona advanced packaging and test campus, which is expected to break ground in late 2027 as Phase 1 construction nears completion."
+"Together, both phases are planned to be over 90,000 square meters of clean room space and represent an estimated investment of $12 billion."
+
+【執行長開場：松島新廠與南韓面積】
+"On our Songdo campus, the new assembly and test building remains on schedule for completion by year-end."
+"Following completion of these expansions in 2028, our Korea footprint is expected to increase by 40% from 2025."
+
+【財務長：流動性與借款】
+"As of September 30, we held $2.4 billion in cash and short-term investments and total liquidity was $3.4 billion. Total debt was $2.5 billion, and our debt-to-EBITDA ratio was 1.7x."
+
+【財務長：第四季淨利指引】
+"Net income is forecasted to be between $160 million and $185 million, resulting in earnings per share between $0.65 and $0.75."
+
+【問答（美銀）：南韓的時程（執行長）】
+"Then when we get to midterm, we have the new building on the Songdo campus that will be opening at the end of this year that will start to ramp to continue that acceleration. And then that announcement is also contemplating these K4 or that's our Gwangju location, where we have 2 new buildings where we recently broke ground, and those will drive the acceleration into late '27 into '28. Those buildings will be completed for construction in late '27."
+
+【同上：預付協議的條款（執行長）】
+"When we think about risk, the CAP agreements really help us from a risk profile."
+"There's obviously multiple terms in those agreements that build confidence for us in getting that profile built."
+
+【問答（摩根士丹利）：運算沒到季增三成的原因（執行長）】
+"This is over 300 steps in the process."
+"So I'd say we were -- it took a little bit longer to really load the line to the level we wanted to. I wouldn't say anything related to supply constraints."
+
+【問答（Melius）：運算 2026 年成長的組成（執行長）】
+"Again, keep in mind, that encompasses PC as well as data center. PC is relatively soft, but data center has offset that, and that's really what's driving this over 30% growth."
+
+【問答（瑞銀）：扇出橋接（執行長）】
+"So when we think about the bridge opportunity, I'd say that's progressing as expected. We talked about that being a late 2027 opportunity into '28."
+
+【問答（瑞銀）：定價與同業（執行長）】
+"And again, you think about the number of players that support these types of products or these types of packages, it's relatively limited."
+"So that creates an environment where I think all of the players in this field are able to really drive an attractive cost structure and price structure just because of the overall constraints in the capacity in general."
+
+【問答（Fox Advisors）：長約的定價（執行長）】
+"They are more focused on making sure they secure the capacity. So at this point, we feel very optimistic around the pricing environment related to these multiyear agreements."
+
+【問答（Fox Advisors）：亞利桑那 2027 年支出與折舊（財務長）】
+"So as it relates to margin impact, just as a reminder, the Arizona facility will not yet be completed until the end of '27."
+"We're going to see probably around a mid-teens percent increase in depreciation in '26."
+
+【問答（KeyBanc）：預付已在長期目標裡（執行長）】
+"Some of these opportunities that we've talked about in advance payments were already contemplated in those long-term targets."
+
+【問答（Needham）：資本支出強度（分析師問、財務長答）】
+"So more recently, CapEx has come up to over 30% of sales, while historically, it has been in the low to mid-teens."
+"We've also at least shared a framework that our Arizona build-out will peak in '28 and '29. That's because we will be constructing Phase 2 at the same time that we're bringing on equipment for Phase 1."
+"As far as a long-term kind of normalized, we have not provided that level of detail."

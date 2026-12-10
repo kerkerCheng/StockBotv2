@@ -1,0 +1,64 @@
+SOURCE: Stabilis Solutions（SLNG）法說會逐字稿（The Motley Fool Transcribing）——2025 年第四季（法說 2026-03-05）、2026 年第一季（2026-05-07）、2026 年第二季（2026-08-12）、2026 年第三季（2026-11-05）
+URL: https://www.fool.com/earnings/call-transcripts/2026/03/05/stabilis-slng-q4-2025-earnings-call-transcript/（2025Q4）；https://www.fool.com/earnings/call-transcripts/2026/05/07/stabilis-slng-q1-2026-earnings-transcript/（2026Q1）；https://www.fool.com/earnings/call-transcripts/2026/08/18/stabilis-solutions-slng-q2-2026-earnings-call-transcript/（2026Q2）；https://www.fool.com/earnings/call-transcripts/2026/11/07/stabilis-slng-q3-2026-earnings-call-transcript/（2026Q3）
+PUBLISHED: 2026-03-05、2026-05-07、2026-08-12、2026-11-05（法說日；頁面刊出 2026-03-05、2026-05-07、2026-08-18、2026-11-07）
+RETRIEVED: 2026-12-10（urllib 直接取頁 HTTP 200，UA research-reader/1.0；HTML 轉文字、空白攤平後逐字照抄；只收講者原話段落，不收 Motley Fool 編輯摘要框）
+STORAGE: repo_excerpt（第三方逐字稿有限節錄）
+NOTE: **第三方轉錄、公司自述（L8）**。補 library/raw/slng_q3_2026_call_fool_transcript_excerpt.txt 與 slng_calls_2025q2_2026q2_third_party_lng_transcript.txt 沒收的句子：①資料中心三／四種案子與各自的價格敏感度（試運轉最不敏感、永久備援最敏感）；②董事長自己說電網與管線氣「normally cheaper than an LNG turnkey solution」；③2 億元是客戶給的兩年預期用量、不含延長；④客戶以 credit enhancing 承擔資本支出與鎖定氣源；⑤長約地點不在墨西哥灣岸、靠第三方液化；⑥三個卡關項：氣源、運輸設備、現場儲槽與再氣化；⑦CFO（2026-08-12）：小型 LNG 市場過去「ample supply」，資料中心上線後「may」變緊——這是對 c3 的反面證據（截至 2026-08 公司自己說供給一向充裕）；⑧客戶身分以保密為由不講；⑨航太客戶有「vertically integrate」的說法。講者以逐字稿標示為準；無講者前綴的行是上一位講者的續段。
+
+【2026-03-05（2025Q4），J. Casey Crenshaw：資料中心三類案子】
+"The first is around the commissioning of these facilities, where it could be 50 to 100 megawatt volume and could last anywhere from three to nine months, where they are working to commission blocks of these data centers, and these are one range of activity."
+"The second, which is similar to this other project, is what we call a bridge solution where we are providing last mile LNG solution to a power generation company and they are providing either a two- to five-year bridging while they are waiting on the natural gas pipeline or the power lines to be brought into the facility."
+"And so there is a chance that things do not work out on perfect scheduling and there are extensions to those contracts. And the last is there is a growing volume of permanent gas power generation for data centers, and LNG becomes a backup solution on those. So they have a pipeline connected in, they have natural gas, they have natural generators that are running off natural gas, but they bring in LNG as a backup solution in case there is any outage or issues with the pipeline."
+
+【2026-03-05（2025Q4），J. Casey Crenshaw：毛利問題的回答（客戶 credit enhancing）】
+"So we have structured the contract to give the most solution around very strong results for the client and protecting the downside for Stabilis Solutions, Inc. if there is any delay or gap in service. And so we have done that through customers supporting us with credit enhancing features to support us on the CapEx and the OpEx related to locking down the supply to support them."
+
+【2026-03-05（2025Q4），J. Casey Crenshaw：2 億元怎麼來】
+"That is based on expectation of the cost of the LNG and all the additional costs associated with delivering it, and that is based on their expected demand that they have given us over that two-year period. Not any extensions or none of that."
+
+【2026-03-05（2025Q4），J. Casey Crenshaw：價格敏感度與替代】
+"That is probably the least price sensitive area. Bridging is more price sensitive. And then that final area is the most price sensitive, if you are permanent installed power base, you know, are competitive projects and they are looking at what their kilowatt per hour and everything is."
+"And so, you know, we are always comfortable competing with diesel. But if you look at kind of, you know, grid cost power or you are looking at pipeline cost, those are normally cheaper than an LNG turnkey solution."
+
+【2026-03-05（2025Q4），J. Casey Crenshaw：長約怎麼供氣、在哪】
+"This project is not in a region that is going to be supported by our own liquefaction facilities. So we are using our third-party network."
+"So we are using third-party liquefaction offtake agreements, and we are providing the turnkey LNG solution providing the logistics and then the on-site storage and regasification of the molecule back to the gaseous state to hit the generator. So that is, you know, the way we are doing it. And there is LNG available in these regions in these markets."
+"It is not in the Gulf Coast region, and due to some confidentiality protections, we do not talk about where it is in the United States or in North America."
+
+【2026-03-05（2025Q4），J. Casey Crenshaw：卡關項（回答 William Dezellem）】
+"So it is the molecule availability, and it is the logistics equipment, and then it is on-site storage and regasification equipment. All three of those are gating items and are really determined by the volume needed at the site and the distance."
+"And so we have the largest cryogenic fleet and regasification storage fleet in the United States."
+"As we continue to have growth in this space beyond what our logistics and on-site storage equipment and even liquefaction is, these customers are working with us to support and enhance the credit of the contracts to allow this solution, which we saw in this project where they were supportive of that on how they handled the contracting."
+"So in this contract that we have discussed, we are adding logistics equipment. We are adding, you know, n+3 kind of protection around on-site storage and regasification."
+
+【2026-03-05（2025Q4），J. Casey Crenshaw：能不能接幾百個（回答 William Dezellem）】
+"It is not limited by our liquefiers, but there is some limit to the total available LNG out in the different regions and how far we can move it via truck. So what happens is it becomes more price sensitive."
+
+【2026-05-07（2026Q1），J. Casey Crenshaw】
+"A key advantage of our model is that we are not limited solely by the capacity of our own liquefaction facilities. Our multi-source LNG supply model allows us to serve customers across regions of the United States by combining our own production assets with third-party supply arrangements, logistics capabilities, and mobile infrastructure."
+"On all of these projects, we work with both the end user and the provider, and we are normally engaged with both."
+"All of these have minimum periods of time with potential extensions related to what is happening on their time schedule, etc."
+"J. Casey Crenshaw: We work with numerous power providers and numerous data center end users. Due to confidentiality and competitive information, we would prefer not to share that level of detail."
+
+【2026-05-07（2026Q1），Andrew Lewis Puhala：預付款與資本支出】
+"Looking ahead, we expect to invest an additional $10 million to $12 million in capital for equipment and securing guaranteed supply for this project."
+
+【2026-08-12（2026Q2），Andrew Puhala：小型 LNG 供給】
+"There has been a tendency for them not to commit to long-term fixed volumes historically, and that's probably had a lot to do with the fact that there has been ample supply in the small-scale domestic LNG market. But as these data centers come online and that existing supply tightens, we may be able to see some change in some of the behavior there to where they're willing to lock up some longer term -- make some longer-term commitments to guarantee that they actually have access to that supply."
+
+【2026-08-12（2026Q2），J. Crenshaw：資料中心備援現況】
+"J. Crenshaw: It's developing opportunity. Most of the data centers have their backup with diesel power generation today."
+"Well, a lot of the data center or hyperscalers are starting to use natural gas as either prime power or their secondary power to be able to toggle depending on grid connectivity and grid pricing. So what's happened is the natural gas infrastructure to create the power is being loaded into the facilities. So we're just providing the bridge fueling solution when that's an issue."
+
+【2026-11-05（2026Q3），J. Casey Crenshaw 開場】
+"The investment required for the readiness is fully funded by customer advanced payments under the contract."
+"Our commercial team is bidding on additional work across multiple phases of data center demand."
+"These customers have demanding purity and delivery requirements and the operating track record we have built with them is difficult to replicate. We are currently in discussions with multiple space customers for long-term offtake agreements."
+
+【2026-11-05（2026Q3），Andrew Puhala】
+"First, our fixed cost base is largely in place, and we do not expect those costs to grow in proportion to revenue as the 2027 contract comes online, which should drive meaningful operating leverage."
+
+【2026-11-05（2026Q3），J. Crenshaw 問答（航太、Galveston、營收組成）】
+"but we're starting to see clients ask for multiyear offtake arrangements, and we're having multiple customers that were involved with that. At the same time, there's conversations out there about some of the clients wanting to vertically integrate."
+"We have one contract in hand with a long-term customer relationship."
+"So we've already disclosed that we're assuming -- we have one contract that's a $200 million contract, plus or minus, think about $100 million in revenue a year. We have other behind-the-meter power opportunities that we are bidding and actively working on and intend to execute on."

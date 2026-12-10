@@ -1,0 +1,19 @@
+SOURCE: ASE Technology Holding Co., Ltd.（ASX／3711.TW）2026 年第二季法說會逐字稿——Motley Fool Transcribing 第三方轉錄（非發行人文件）
+URL: https://www.fool.com/earnings/call-transcripts/2026/08/07/ase-asx-q2-2026-earnings-call-transcript/
+PUBLISHED: 2026-07-30（法說日；轉錄稿 2026-08-07 刊出）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（HTML 本機抽字、空白正規化；只取講者原話）
+VERIFY: 2026-12-10 主 session 再核：本機原檔 87 句逐字 84（Reuters 3 句沒中是原頁夾帶 U+2060／U+200C 不可見字元，NOTE 已註明）；標 [未核] 的 22 句用 EDGAR 全文搜尋（精確片語、限 Amkor CIK、取每句前 12 字）全部命中，例外：10-Q 韓國現金支援那句只核到開頭四個字、Rule 10b5-1 那句片語太常見（117 份命中）——這兩句當未核
+NOTE: 第三方轉錄（tier 2）；講者是日月光投控營運長吳田玉（Tien Wu）、財務長 Joseph Tung——對手自述。用途：2.5D 封裝那一站對手怎麼看 CoWoS 與 Intel EMIB 的岔路、對手 full process 的進度。
+
+【營運長簡報：封裝是新的瓶頸】
+"All in all, I call all of this to be hardware infrastructure, and that is the new bottleneck. We have not experienced this for the last 40 years."
+
+【問答：EMIB 會不會威脅 CoWoS（營運長）】
+"Right now, it's really capacity constrained. If there's any other alternative technology that can offer the same yield to resolve the bottleneck that we have for the AI infrastructure, we welcome to see that. For ASE, we're also collaborating with the other customers also along the same line, including EMIB."
+"But our focus is to support the CoWoS. We're trying to ramp up the CoWoS scale efficiency as fast as we can."
+
+【問答（Rick Hsu）：自有 CoWoS 類（full process）進度（財務長）】
+"I think basically, we are on track with our full process business development. But this year, we said that we're going to have about TWD 300 million worth of revenue coming from that space, and things are on track. We are aggressively expanding that capacity."
+
+NOTE: 上面財務長那句轉錄稿寫「TWD 300 million」，第三季法說同一位財務長說「USD 300 million」（ase_q3_2026_call_fool_full_process_cowos_leap_excerpt.txt）；轉錄稿的幣別有一處是錯的，不改原文。

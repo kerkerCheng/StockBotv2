@@ -1,0 +1,84 @@
+SOURCE: Soitec 2025-2026 Universal Registration Document（法定年度註冊文件，AMF 申報編號 D.26-0417；英文版是法文版的譯本）——客戶集中度、年度損益、現金、金融負債、表外承諾與產能保留協議、合約負債、產能、競爭與授權、股東結構、免費配股有限節錄
+URL: https://soitec.com/docs/default-source/agm-documents/2026/en/soitec---2025-2026-urd---va.pdf（本庫已有同一份 PDF：library/raw/soitec_urd_fy2026_en.pdf）
+PUBLISHED: 2026-06-10（向 AMF 申報日；期末 2026-03-31）
+RETRIEVED: 2026-12-10（抽字自本庫 PDF，pypdf 逐頁）
+STORAGE: repo_excerpt（法定文件有限逐字節錄；跨行以單一空格接起；合字 ﬁ／ﬂ／ﬀ 與 PDF 斷行空格照抽字原樣，不修）
+VERIFY: 2026-12-10 主 session 以獨立腳本對本機原檔核引號內 164 句：逐字 149、去空白才中 9（簡報與 PDF 抽字的排版）、沒中 6——都是 GlobalFoundries 20-F 附件 4.13（原檔沒存本機），另用 EDGAR 全文搜尋（限 GF CIK）核 6 句片語全中，命中檔 0001709048-25-000024:exhibit413-gfsoitecaddendu.htm
+NOTE: 供應商一手（公司自己的法定文件）。頁碼寫 PDF 頁；印刷頁＝PDF 頁−2。和本庫 soitec_urd_fy2026_photonics_competition_excerpt.txt 重疊的段（1.6.1 Bernin、1.9 SEH 授權、2.1.5.1.2 風險）這裡收得更長，取需要的那段即可。
+NOTE: 刻意不收：TSR 表、免費配股表的「Share price at grant date」與「Fair value per share」兩列（價格）。
+NOTE: 客戶集中度三處寫法不同但不矛盾：5.1.1.3 是前五大／六到十名（FY2025-2026 全年）、附註 9.3 信用風險是「兩家各超過 10%、合計 40%」（同一年度）、風險因素 2.1.5.1.5 重述前五大 61%。最大一家的單獨占比與前三大合計全文沒有揭露（查了 5.1.1.3、9.3、2.1.5.1.5 三處，也 grep 過「largest customer」「top three」「three customers」；唯一命中的「three customers」在 6.3 母公司單體財報，收在下面，不是集團口徑）。
+
+【5.1.1.3 Revenue by customer（PDF p.233）】（抽字檔 soitec_urd_fy2026_en.txt 第 19459–19465 行）
+"REVENUE BY CUSTOMER 2025-2026 2024-2025 2023-2024 Top 5 customers 61% 65% 68% Next 5 customers 22% 22% 20% Other customers/royalties 17% 13% 12% In ﬁscal year 2025-2026, two customers each accounted for more than 10% of the Group’s consolidated revenue, as was already the case in the previous ﬁscal year."
+
+【Note 9.3 Financial risk management — Credit risk：兩大客戶合計占比（PDF p.286）】（抽字檔 soitec_urd_fy2026_en.txt 第 23051–23056 行）
+"The Group sells its products to customers within the semiconductor industry, located mainly in the US, Asia and Europe. At March 31, 2026, two customers individually represented more than 10% of Group revenue and together accounted for 40% of revenue. At March 31, 2025, two customers individually represented more than 10% of Group revenue and together accounted for 41% of revenue."
+
+【6.3 Statutory ﬁnancial statements（母公司 Soitec SA 單體，不是集團）— Credit risk（PDF p.311；NOTE: 單體營收的「customers」可能含集團內銷售子公司，文件沒說，推一步；卡上集中度用集團數）】（抽字檔 soitec_urd_fy2026_en.txt 第 24611–24617 行）
+"The Company sells its products to customers within the semiconductor industry, located mainly in the US, Asia and Europe. At March 31, 2026, three customers individually represented more than 5% of the Company’s revenue and together accounted for 81% of revenue. At March 31, 2025, four customers individually represented more than 5% of the Company’s revenue and together accounted for 86% of revenue."
+
+【2.1.5.1.5 Market forecasts and volatility（風險因素）：客戶組合集中（PDF p.44）】（抽字檔 soitec_urd_fy2026_en.txt 第 2727–2731 行）
+"The structure of our customer portfolio may accentuate this risk. In ﬁscal year 2025-2026, the top ﬁve customers represented 61% of Group revenue (two customers each representing more than 10% of consolidated Group revenue). The customers ranked six to ten accounted for 22% of total revenue in the ﬁscal year ended March 31, 2026 (see Chapter 5, section 5.1.1.3 Revenue by customer)."
+
+【5.1.1.2 Income statement for ﬁscal year 2025-2026（(in € millions)；PDF p.231；Current net profit 是公司自訂口徑，定義在腳註 (1)）】（抽字檔 soitec_urd_fy2026_en.txt 第 19243–19261 行）
+"(in € millions) 2025-2026 2024-2025 Revenue 592 891 Gross proﬁt 96 286 as a % of revenue 16.3% 32.1% Current operating income/(expense) (8) 136 as a % of revenue -1.3% 15.2% Other operating expenses (123) (16) Operating income/(expense) (131) 119 as a % of revenue -22.1% 13.4% EBITDA 151 298 as a % of revenue 25.4% 33.5% Net ﬁnancial expense (31) (9) Income tax (61) (19) NET PROFIT/(LOSS) – GROUP SHARE (220) 92 as a % of revenue -37.1% 10.3% Current net proﬁt/(loss)(1) (14) 109 Basic earnings/(loss) per share (in €) (6.17) 2.57 Basic current earnings/(loss) per share (in €)(2) (0.38) 3.07 (1) Current net proﬁt/(loss) reﬂects net proﬁt/(loss) (Group share), excluding signiﬁcant one-oﬀ events during the period that could skew analysis of the Group’s recurring performance."
+
+【6 合併損益表（(in € thousands)；PDF p.243）】（抽字檔 soitec_urd_fy2026_en.txt 第 20054–20075 行）
+"Revenue 7.1 592,319 890,851 Cost of sales (495,904) (605,141) Gross proﬁt 96,415 285,710 R&D costs 7.3 (45,090) (84,829) Selling, general and administrative expenses (59,061) (65,280) Current operating income/(expense) (7,735) 135,600 Other operating income 7.5 - 11 Other operating expenses 7.5 (122,881) (16,133) Operating income/(expense) (130,617) 119,478 Financial income 7.6 12,766 19,277 Financial expenses 7.7 (43,446) (28,258) Net ﬁnancial expense (30,680) (8,981) Proﬁt/(loss) before tax 7.8 (161,297) 110,497 Income tax 7.8 (60,808) (19,258) Net proﬁt/(loss) from continuing operations (222,104) 91,239 Net proﬁt from discontinued operations 7.9 2,081 597 CONSOLIDATED NET PROFIT/(LOSS) (220,023) 91,836 NET PROFIT/(LOSS) – GROUP SHARE (220,023) 91,836 Weighted average number of ordinary shares 35,674,488 35,670,651 Basic earnings/(loss) per share (in €) 7.10 (6.17) 2.57 Weighted average number of diluted ordinary shares 35,674,488 35,868,688 Diluted earnings/(loss) per share (in €) 7.10 (6.17) 2.56"
+
+【五年財務表現（營收）（PDF p.216）】（抽字檔 soitec_urd_fy2026_en.txt 第 18124–18127 行）
+"2025-2026 2024-2025 2023-2024 2022-2023 2021-2022 EBITDA (in € millions) 150.6 298 332.5 391.4 308.8 Change compared to the previous ﬁscal year (Y/Y-1) (as a %) -49% -10% -15% +27% +73% Revenue (in € millions) 592.3 890.85 977.9 1,088.7 862.7"
+
+【Note 8.10 Cash and cash equivalents（PDF p.270）】（抽字檔 soitec_urd_fy2026_en.txt 第 21789–21794 行）
+"8.10 Cash and cash equivalents (in € thousands) March 31, 2026 March 31, 2025 Cash 481,273 417,356 Cash equivalents 80,755 270,314 CASH AND CASH EQUIVALENTS 562,029 687,670 Cash at bank is principally denominated in euros (61% of the total) and US dollars (37% of the total)."
+
+【Note 8.13 金融負債合計與 OCEANE 2025 已還本（PDF p.274）】（抽字檔 soitec_urd_fy2026_en.txt 第 22217–22229 行）
+"CURRENT FINANCIAL DEBT 102,847 406,226 FINANCIAL DEBT 620,156 781,581 (1) The maturities indicated correspond to the ﬁnancing conditions. OCEANE 2025 convertible bonds On October 1, 2020, the Company issued bonds convertible into and/or exchangeable for new and/or existing shares (OCEANE convertible bonds) maturing on October 1, 2025, for an amount of €325 million. After initially measuring the debt component at €289,713 thousand, an amount of €35,287 thousand (gross, before deduction of issue costs) was recognized in equity in ﬁscal year 2020-2021 and interest expenses in the amount of €4,095 thousand relating to the unwinding of the discount on debt and deferral of issuance costs in ﬁscal year 2025-2026. The bonds were repaid in full at maturity."
+
+【Note 8.13 新加坡聯貸金額、擔保與正淨值條款（PDF p.275）】（抽字檔 soitec_urd_fy2026_en.txt 第 22250–22264 行）
+"The Group arranged ﬁve ﬁve-year syndicated loans (falling due at diﬀerent times between 2025 and 2030) with four Asia-based banks to fund new production equipment for its Singapore site, representing an amount of €206 million. The loans bear interest at 3-month Euribor plus an average spread of 1.67%. These loans are partially hedged (interest rate cap; see note 9.3  Financial risk management) and are guaranteed by the equipment ﬁnanced. The outstanding balance at March 31, 2026 amounted to €66,887 thousand. These loans include a clause requiring the Singapore-based subsidiary, and the Company, as guarantor, to maintain positive equity. Failure to comply with this clause constitutes a default event liable to result in the loans becoming due and payable ahead of term. At March 31, 2026, the equity of Soitec Microelectronics Singapore Pte Ltd. and of the Company stood at €520,322 thousand and €1,110,537 thousand, respectively."
+
+【Note 8.14 Provisions, other non-current liabilities：合約負債與客戶預收（PDF p.277）】（抽字檔 soitec_urd_fy2026_en.txt 第 22444–22464 行）
+"8.14 Provisions, other non-current liabilities and contingent liabilities (in € thousands) March 31, 2026 March 31, 2025 Deferred income 50,225 61,929 Contract liabilities 50,288 11,200 Deferred tax liabilities 1,745 2,245 Other non-current liabilities 102,258 75,374 Provisions 19,517 18,504 PROVISIONS AND OTHER NON-CURRENT LIABILITIES 121,776 93,878 At March 31, 2026, deferred income mainly comprises: • subsidies to be recognized in the income statement for €46,294  thousand (versus €55,370 thousand at March 31, 2025), of which €32,404 thousand for the Pasir Ris site in Singapore; • research tax credits/subsidies relating to capitalized development costs for €3,358 thousand (€5,033 thousand at March 31, 2025). Contract liabilities include: • customer advances obtained under multi-year sales contracts amounting to €9,958 thousand (versus €11,200 thousand in the previous ﬁscal year); and • deferred income of €40,330 thousand relating to contract liabilities under multi-year sales contracts, recognized as and when control of the goods and services concerned is transferred."
+
+【Note 9.1 Contractual obligations and commitments：表外承諾與未動用額度（PDF p.281）】（抽字檔 soitec_urd_fy2026_en.txt 第 22660–22662 行）
+"Guarantees given 1,752 76,996 - 78,748 123,571 OFF-BALANCE SHEET COMMITMENTS (1,430) 61,274 (41,647) 18,197 123,571 UNDRAWN COMMITTED CREDIT LINES 150,000 20,000 100,000 270,000 120,000"
+
+【Note 9.1 Other trade obligations：產能保留協議（PDF p.281）】（抽字檔 soitec_urd_fy2026_en.txt 第 22681–22686 行）
+"The Group has also signed various multi-year capacity reservation and volume commitment agreements with certain customers. These agreements represent a commitment for customers to purchase, and for the Group to supply, the allocated volumes as planned, which could represent up to €1.1 billion in future sales, based on the prices set out in these agreements."
+
+【Note 8.12 免費配股計畫：計畫名、到期與 2026-03-31 在外股數（PDF p.273；不收 Share price at grant date 與 Fair value per share 兩列）】（抽字檔 soitec_urd_fy2026_en.txt 第 22147–22152 行）
+"Plan Agate 2026 Onyx 2026 Onyx 2026 bis Agate 2027 Onyx 2027 Onyx 2027 bis Agate 2028 Onyx 2028 Date of Board of Directors’ meeting July 25, 2023 July 25, 2023 March 27, 2024 July 23, 2024 July 23, 2024 March 26, 2025 July 22, 2025 July 22, 2025 Number of shares allocated by the Board of Directors 84,927 86,745 5,429 141,673 139,073 1,842 347,507 324,069 End of vesting period August 1, 2026 August 1, 2026 August 1, 2026 August 1, 2027 August 1, 2027 August 1, 2027 August 1, 2028 August 1, 2028 Number of initial beneﬁciaries 2,068 153 3 2,171 174 3 2,148 165"
+
+【Note 8.12（續）2026-03-31 在外股數（PDF p.273）】（抽字檔 soitec_urd_fy2026_en.txt 第 22155–22156 行）
+"Number of shares at March 31, 2026(1) 64,668 72,108 5,429 111,614 114,186 1,842 324,625 262,671 (1) Number of shares allocated to beneﬁciaries whose presence condition had been fulﬁlled at March 31, 2026, before determining whether performance conditions had been met."
+
+【1.6.1 Production sites in France（PDF p.32）】（抽字檔 soitec_urd_fy2026_en.txt 第 2014–2016 行）
+"The Bernin 1 (200  mm wafer production) and Bernin 2 (300  mm wafer production) plants have an annual production capacity of 750,000 and 800,000 wafers respectively."
+
+【1.6.2 Production site in Singapore（PDF p.32）】（抽字檔 soitec_urd_fy2026_en.txt 第 2041–2053 行）
+"Since the launch of the pilot line in September 2017, Pasir Ris has continued its ramp-up, achieving a production capacity of around 800,000 300 mm wafers per year at the end of ﬁscal year 2025-2026, and is qualiﬁed for both RF-SOI and FD-SOI products. The fab is currently undergoing qualiﬁcation for the production of Photonics-SOI and Power- SOI substrates. In the long term, the Pasir Ris site will reach an annual capacity of 1,000,000 wafers per year, to match customer demand for 300  mm SOI wafers. In line with the strategy of expanding capacity to meet the growing demand for its products, Soitec initiated the expansion of its production capacity at Pasir Ris, and began construction in December  2022. When completed, the expansion will double the production capacity of the Pasir Ris site to 2,000,000 wafers per year. Production capacities will be adjusted in line with customer demand."
+
+【1.6.3 Production partnership in China（PDF p.32）】（抽字檔 soitec_urd_fy2026_en.txt 第 2057–2060 行）
+"The installed capacity is now 450,000 wafers per year. On March 13, 2026, Soitec and National Silicon Industry Group Co., Ltd. (NSIG) agreed to continue their partnership through a 10-year extension to their licensing framework,"
+
+【1.9 Competitive landscape：替代技術（PDF p.34）】（抽字檔 soitec_urd_fy2026_en.txt 第 2136–2138 行）
+"among others. Bulk silicon, other bulk compound materials and bonded SOI technology remain alternatives to Soitec’s engineered substrates for certain applications or customers."
+
+【1.9 Competitive landscape：Simgui 授權與 GlobalWafers 終止授權後和解（PDF p.34）】（抽字檔 soitec_urd_fy2026_en.txt 第 2154–2163 行）
+"Soitec also extended its license granted to Simgui for the manufacture, exclusively in China, and sale, exclusively to the Group, of certain 150 mm and 200 mm SOI products using Smart Cut™ technology. 300 mm SOI was included in this license without any further technology transfer, alongside the right for Simgui to manufacture and sell products exclusively in China. GlobalWafers was previously licensed under Soitec SOI patents. The Group terminated this license agreement with GlobalWafers on October 31, 2023. GlobalWafers contested this termination in court. In July 2025, the parties reached an agreement and agreed to terminate supply and cross-licensing agreements dating back to 2013."
+
+【2.1.5.1.2 Competitive market（風險因素；PDF p.42）】（抽字檔 soitec_urd_fy2026_en.txt 第 2593–2594 行）
+"There is a risk of substrate producers developing integrated models enabling them to make SOI, POI, Photonics, etc., or oﬀer alternatives to Soitec products."
+
+【CFO 的話（PDF p.17）】（抽字檔 soitec_urd_fy2026_en.txt 第 962–966 行）
+"infrastructure is creating structural demand for photonic substrates, and Soitec is a global leader in this segment with high-growth potential. Photonics-SOI began to make a meaningful contribution to revenue this ﬁscal year, and ongoing discussions with new customers underline"
+
+【7.2.2 股東結構三年變化：欄位標題（PDF p.333）】（抽字檔 soitec_urd_fy2026_en.txt 第 25830–25830 行）
+"Situation at March 31, 2026 Situation at March 31, 2025 Situation at March 31, 2024"
+
+【7.2.2 股東結構三年變化：各列（PDF p.333；欄序＝2026-03-31 股數、%、理論表決權、%、可行使表決權、%；2025-03-31 股數、%、%；2024-03-31 股數、%、%）】（抽字檔 soitec_urd_fy2026_en.txt 第 25867–25880 行）
+"Free ﬂoat 21,803,959 60.95% 22,178,518 48.44% 22,178,518 48.53% 21,523,334 60.24% 48.05% 20,406,726 57.14% 45.59% Bpifrance Participations 4,094,700 11.45% 7,730,707 16.89% 7,730,707 16.91% 4,094,700 11.46% 16.97% 4,094,700 11.47% 16.98% NSIG Sunrise S.à.r.l. 2,086,008(3) 5.83% 4,172,016 9.11% 4,172,016 9.13% 2,086,008 5.84% 9.16% 2,904,008 8.13% 12.75% CEA Investissement 2,571,007 7.19% 5,142,014 11.23% 5,142,014 11.25% 2,571,007 7.20% 11.28% 2,571,007 7.20% 11.29% Baillie Giﬀord & Co. 1,554,600(4) 4.35% 1,554,600 3.40% 1,554,600 3.40% 4,021,337 11.26% 8.82% 2,405,448 6.74% 5.28% The Capital Group Companies, Inc. 2,189,298(5) 6.12% 2,189,298 4.78% 2,189,298 4.79% - - - - - - BlackRock, Inc. -(6) - - - - - - - - 1,778,590 4.98% 3.91% Fonds Stratégique de Participations 886,507(7) 2.48% 1,773,014 3.87% 1,773,014 3.88% 886,507 2.48% 3.82% 886,507 2.48% 1.95% Employees 283,984 0.79% 520,266 1.14% 520,266 1.14% 246,707 0.69% 0.92% 408,565 1.14% 1.27% Shin-Etsu Handotai Co., Ltd. 222,629 0.62% 445,258 0.97% 445,258 0.97% 222,629 0.62% 0.98% 222,629 0.62% 0.98%"
+
+【7.2.1 腳註：NSIG Sunrise 降到 4.15%、FSP 賣出（PDF p.333）】（抽字檔 soitec_urd_fy2026_en.txt 第 25806–25812 行）
+"(1) By email on May 7, 2026, NSIG Sunrise S.à.r.l. declared to the Company that it held, as at May 4, 2026, 1,486,008 shares representing 2,972,016 voting rights, i.e., 4.15% of the share capital and 6.58% of the voting rights of the Company. (2) Data as of February 26, 2026, provided by S&P Global Market Intelligence. (3) Declaration of a threshold crossing on April 7, 2026 made by The Capital Group Companies, Inc. to the AMF on April 9, 2026. Since that date, The Capital Group Companies, Inc. has notiﬁed other threshold crossings (see section 7.2.3.1 of this Universal Registration Document). (4) On April 22, 2026, Fonds Stratégique de Participations, in its capacity as a director of the Company, declared to the French ﬁnancial markets authority (Autorité des marchés ﬁnanciers – AMF) that it had sold 111,087 of the Company’s shares on April 20, 2026, 122,776 shares on April 21, 2026 and 66,000 shares on April 22, 2026, i.e., a total of 299,863 shares."

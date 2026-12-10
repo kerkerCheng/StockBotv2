@@ -1,0 +1,20 @@
+SOURCE: Certarus（Superior Plus Corp. 子公司）資料中心 CNG 合約與 Hexagon Agility 運輸模組訂單——三篇業界媒體轉述：Baxtel〈Certarus lands 135MW onsite gas supply deal for US data center〉；BlackRidge Research〈Certarus Opens Utah CNG Hub, Wins 60 MW Hyperscale Data Center Contract in US〉；Pipeline & Gas Journal〈Hexagon Agility Lands $100 Million Certarus Order for Mobile Pipeline Modules〉
+URL: https://baxtel.com/news/certarus-lands-135mw-onsite-gas-supply-deal-for-us-data-center；https://blackridgeresearch.com/news-releases/certarus-opens-utah-cng-hub-wins-60-mw-hyperscale-data-center-contract-in-us；https://pgjonline.com/news/2026/july/hexagon-agility-lands-100-million-certarus-order-for-mobile-pipeline-modules
+PUBLISHED: 2026-04-23（Baxtel）、2026-05-15（BlackRidge）、2026-07-06（PGJ）（頁面標示）
+RETRIEVED: 2026-12-10（urllib 直接取頁 HTTP 200，UA research-reader/1.0；HTML 轉文字、空白攤平後逐字照抄）
+STORAGE: repo_excerpt（第三方媒體有限節錄）
+NOTE: **二手轉述**：一手是 Superior Plus 與 Hexagon Composites 的新聞稿（Business Wire 逾時／403、Euronext 公告頁要過驗證碼，本次沒拿到原稿）；三篇都沒有出現 Stabilis。CNG 是替代品、不是同一個產品（LNG）——這一份屬於「成立了、卻不是它」與替代路徑，不是 Stabilis 的供給時鐘。Certarus 的「largest CNG transport trailer fleet in North America」是供應商自述（L8）。
+
+【Baxtel 2026-04-23：135MW、2.5 年、逾 3 億美元】
+"US natural gas firm Superior Plus Corp, through its subsidiary Certarus, has secured a supply contract with an undisclosed data center customer in the US. The agreement covers a two-and-a-half-year term to provide compressed natural gas (CNG) to a hyperscale data center currently under development at an undisclosed location. According to the company, the deal will support approximately 135MW of on-site power generation, with operations expected to begin in mid-2027."
+"The contract is expected to generate more than $300 million in revenue for the company. As part of the agreement, Certarus plans to deploy around 200 CNG transport trailers, along with mobile compression and pressure reduction systems, to ensure a continuous fuel supply for on-site power generation without relying on pipeline infrastructure."
+
+【BlackRidge 2026-05-15：猶他 CNG 樞紐與 60 MW 合約】
+"Certarus, the mobile compressed natural gas subsidiary of Superior Plus Corp., announced that it is commissioning a new CNG supply hub southeast of Salt Lake City, Utah, and has been awarded a contract to serve as the primary natural gas supplier for a 60 MW hyperscale data center project in the region. The hub is scheduled to come online this month, with the data center expected to begin operations in early summer 2026."
+"Certarus describes itself as operating the largest portable compression fleet in the industry and the largest CNG transport trailer fleet in North America."
+"Certarus noted that its services can function as backup and supplemental supply alongside future pipeline connections, positioning the platform as compatible with, rather than a replacement for, permanent infrastructure as it is eventually built out."
+
+【PGJ 2026-07-06：Hexagon Agility 1 億美元訂單與交期】
+"Hexagon Agility has secured a record $100 million order from Certarus for Mobile Pipeline CNG transport modules, with an option for an additional $25 million, as demand grows for flexible natural gas supply to hyperscale data centers and industrial markets."
+"Certarus, a North American provider of mobile CNG solutions, will use the modules to expand its fleet in support of recently awarded contracts, including supplying natural gas to hyperscale data centers and other industrial markets."
+"Hexagon said deliveries are scheduled to begin in the third quarter of 2026, with most of the order expected to be delivered over the following 12 months and the remainder completed by 2028."

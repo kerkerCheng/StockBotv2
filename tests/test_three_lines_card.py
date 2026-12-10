@@ -343,6 +343,11 @@ def test_bracketed_number_is_copied_with_its_brackets() -> None:
     assert not core.bracketed_in_quote("259", "issued (259 thousand shares)")         # 只有左邊貼著括號
     assert not core.bracketed_in_quote("259", "Net loss (259) … restated 259")  # 有一次沒被包住：不替模稜兩可的引文下判斷
     assert not core.bracketed_in_quote("", LOSS_ROW) and not core.bracketed_in_quote("651,195", None)
+    # 括號裡夾幣別符號（環宇 2025 年度損益表 2024 欄）：只抄數字照樣要擋；連括號抄要對得上引文與全文；沒被包住的 $ 17,469 不動
+    usd_row = "8610 母公司業主    $ 17,469   1  ( $ 236,986 ) ( 14 )"
+    assert core.bracketed_in_quote("236,986", usd_row) and not core.bracketed_in_quote("17,469", usd_row)
+    assert core.number_in_quote("( 236,986 )", usd_row) and core.number_in_quote("17,469", usd_row)
+    assert core.number_in_document("( 236,986 )", usd_row, "綜合損益表\n" + usd_row + "\n9750 基本每股盈餘")
     assert not core.bracketed_in_quote("999", LOSS_ROW)  # 引文裡根本沒有這個數：那是另一條規則的事，這裡不說它被包住
 
 

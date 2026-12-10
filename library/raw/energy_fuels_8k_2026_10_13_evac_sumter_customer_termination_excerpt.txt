@@ -1,0 +1,39 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/1385849/000106299326005306/form8k.htm
+Source URL (mirror used for text): https://www.stocktitan.net/sec-filings/UUUU/8-k-energy-fuels-inc-reports-material-event-a236cc88543b.html
+
+Excerpt:
+[EXCERPT — 有限逐字引文] Energy Fuels Inc.（UUUU）Form 8-K（Date of Report 2026-10-13，accession 0001062993-26-005306）——併購 VAC（Vacuumschmelze）揭露：e-VAC 南卡 Sumter 燒結釹鐵硼磁鐵廠的產能、投產時間、唯一長約客戶發出終止通知與仲裁、產能閒置補償爭議、空出的產能可接新客戶
+PUBLISHED: 2026-10-13（Date of Report）
+RETRIEVED: 2026-12-10（www.sec.gov 對通用 UA 回 403；全文取自 StockTitan 申報鏡像頁、去標籤；2026-12-10 另以網頁讀取工具讀 sec.gov 原檔前 100,000 字元，下列 2,000 tpa、終止通知、仲裁等句子兩邊一致）
+STORAGE: repo_excerpt（第三方申報的有限逐字節錄）
+VERIFY: 主 session 2026-12-10 以 verify_excerpts.py 對本機原檔逐句核過（引號內逐字命中）
+NOTE: 這是 USAR 的對手（同產品：燒結 NdFeB 磁鐵、同在美國）由「收購方」Energy Fuels 申報的一手文件，不是 USAR 自述。
+  申報沒寫客戶名；媒體（electrive 2026-10-26、engineeringnews 2026-10-23 等）報導是 GM——那是二手，本檔不收。
+  用途：反證 #1（中國以外的磁材產能追上買方：閒置、找不到買方）的一手證據；也是「成立了、卻不是它」的反面——美國已有 2,000 tpa 燒結廠在 2026 年失去唯一長約、正在找新客戶。
+
+【Date of Report】
+"October 13, 2026"
+
+【VAC Sumter 產能】
+"The facility, operated through wholly owned subsidiary e-VAC Magnetics LLC, has current capacity to produce 2,000 tonnes per annum of permanent magnets, scalable to 12,000 tonnes per annum."
+
+【Sumter 投產時間】
+"Initial production commenced in the fourth quarter of 2025."
+
+【Sumter 擴產條件】
+"The facility can increase capacity to 4,000 tonnes per annum and does not require any additional infrastructure to accommodate this expanded capacity. To expand to 12,000 tonnes per annum, VAC would be required to invest additional capital, which would only be invested if additional contracts for increased magnet offtakes by third parties were secured to justify the expansion."
+
+【Sumter 為長約而建、長約有爭議】
+"The Sumter facility was constructed in connection with an offtake agreement that is currently the subject of a contractual dispute"
+
+【空出的產能可接新客戶】
+"The Sumter facility currently has available production capacity to support the existing offtake agreement in full; to the extent such offtake agreement does not remain in place on its existing terms, the Sumter facility will have capacity to onboard new customer contracts."
+
+【MD&A：爭議時間軸（2026-04 起、07-01 終止通知、07-07 仲裁）】
+"The dispute first arose in April 2026. The customer purported to provide official notice of termination of the commercial supply agreement on July 1, 2026. On July 7, 2026, e-VAC Magnetics LLC commenced arbitration proceedings, seeking a declaration that the termination was wrongful under the express terms of the commercial supply agreement,"
+
+【財報附註：爭議起因是「產能未充分利用的補償」】
+"The dispute primarily relates to the calculation of compensation for underutilized production capacity under different contractual frameworks."
+
+【財報附註：這份合約是 e-VAC 未來營收的主要部分】
+"e-VAC Magnetics LLC, a subsidiary of the Group, became involved in a dispute with a customer regarding a commercial supply agreement that represents a substantial component of e-VAC Magnetics LLC's expected future revenues and operating plans."

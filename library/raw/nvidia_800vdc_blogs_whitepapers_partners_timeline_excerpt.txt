@@ -1,0 +1,47 @@
+Source URL: https://developer.nvidia.com/blog/building-the-800-vdc-ecosystem-for-efficient-scalable-ai-factories/（src=1）；https://developer.nvidia.com/blog/?p=100571（src=2，"NVIDIA 800 VDC Architecture Will Power the Next Generation of AI Factories"）；https://dam-cdn.nvd.orangelogic.com/AssetLink/7rj0u54stc41tk6s57dbs2p0qdte5874.pdf（src=3，白皮書 "800 VDC Architecture: Industry Alignment & Execution"）；https://dam-cdn.nvd.orangelogic.com/AssetLink/qq0vy0u48xfr0c81i2m1781pwea64n8v.pdf（src=4，白皮書 "800 VDC Architecture for Next-Generation AI Infrastructure"）；https://blogs.nvidia.com/blog/800-vdc-power-architecture-ai-factory/（src=5）
+
+Excerpt:
+SOURCE: NVIDIA 技術部落格兩篇、白皮書兩份、官方部落格一篇（買方／平台方一手）
+PUBLISHED: src=1 2025-10-13（頁上日期 "Oct 13, 2025"）；src=2 2025-05-20（頁上日期 "May 20, 2025"）；src=3 2026（文中提「2026 GTC Taipei」與「The initial 800 VDC white paper, published in October 2025」；PDF 無日期欄，NVIDIA 官方部落格 src=5 說 NVIDIA、Google、Microsoft "published a joint white paper March 2026"——推一步：src=3 可能就是那一份或其後續版，未核）；src=4 PDF 建立日 2025-10-10（pdfinfo CreationDate）；src=5 2026-08-11（頁上 "August 11, 2026 by Harry Petty"）
+RETRIEVED: 2026-12-10（HTML 轉文字／pdftotext 抽字；逐字摘錄；段名為摘錄者所加）
+STORAGE: repo_excerpt（有限逐字節錄；草稿，主 session 回原檔核對後才存進 library/raw）
+VERIFY: 主 session 2026-12-10 以 verify_excerpts.py 對本機原檔逐句核過（引號內逐字命中）
+NOTE: 這些是 NVIDIA 的夥伴名單與架構時程，不是採購文件：名單裡有 Navitas 只證明「被列為 800 VDC 生態系 silicon provider 之一」，不證明供貨量、不證明 sole source、也不證明 Navitas 的料進了哪一顆電源。
+  搜過這五份原文的 "Navitas"：src=1 第 74 行一次、src=2 第 37 行與第 79 行各一次、src=3／src=4／src=5 零次（PDF 抽字與 HTML 轉文字後全文搜尋）。但兩份白皮書的抽字裡連 Infineon、Delta、Vertiv、Texas Instruments、Innoscience、Eaton 也都是零次——白皮書本來就不點名供應商（若有 logo 圖不在抽字範圍），所以「白皮書沒提 Navitas」不是反證。
+
+【src=1 夥伴名單（14 家 silicon providers）｜src=1】
+"Silicon providers: AOS, Analog Devices, Efficient Power Conversion, Infineon Technologies, Innoscience, MPS, Navitas, onsemi, Power Integrations, Renesas, Richtek, ROHM, STMicroelectronics, Texas Instruments."
+【src=1 Kyber 單級轉換｜src=1】
+"The NVIDIA Kyber rack architecture uses a 64:1 LLC converter to step 800 VDC down to 12 VDC adjacent to the GPU, achieving higher efficiency in 26% less area than multi-stage approaches."
+【src=2 時程｜src=2】
+"NVIDIA is leading the transition to 800 VDC data center power infrastructure to support 1 MW IT racks starting in 2027, collaborating with silicon providers, power system component vendors, and data center power system companies."
+【src=2 量產時點｜src=2】
+"Full-scale production of 800 VDC data centers will coincide with NVIDIA Kyber rack-scale systems in 2027, targeting up to 30% total cost of ownership reduction through efficiency, reliability, and architecture gains."
+【src=2 夥伴名單（10 家 silicon providers）｜src=2】
+"Silicon providers: Analog Devices, Infineon, Innoscience, MPS, Navitas, OnSemi, Renesas, ROHM, STMicroelectronics, Texas Instruments"
+【src=2 COMPUTEX 展出名單（電源系統廠在內）｜src=2】
+"Featured companies include Delta, Eaton, Flex Power, Infineon, LiteOn, Lead Wealth, Megmeet, MPS, Navitas, Rohm, Schneider Electric, STMicroelectronics, Texas Instruments, and Vertiv."
+【src=3 近期世代仍用 54 VDC｜src=3】
+"near-term generations will continue leveraging the proven 54 VDC distribution plane while adopting fully liquid-cooled power delivery components (Gen 3), including power shelves, busbars, and connectors, to support increasing current requirements."
+【src=3 native 800 VDC 是 Gen 4｜src=3】
+"the future native 800 VDC rack architecture (Gen 4) is expected to provide a more scalable path forward by significantly reducing current, simplifying power delivery, and enabling continued compute density growth beyond the capabilities of traditional 54 VDC designs."
+【src=3 Gen 1–4 功率｜src=3】
+"Gen 2 newly released power architecture with Vera Rubin NVL72 increases the rack power capability to 330 kW per rack with both AC input and DC input options. Gen 3 introduces 100% liquid-cooled power shelves which can support up to 570kW in a single rack position. Gen 4 is the planned transition to 800 VDC in rack distribution taking power directly from the facility and down converting it as close as possible to the point of load."
+【src=3 Power Rack 投產｜src=3】
+"The Power Rack is entering production in Q3 2026."
+【src=3 整流架構（SiC）｜src=3】
+"Aggregated modular power shelf architectures, Silicon-Carbide (SiC) based,"
+【src=3 機櫃內 800→54 VDC｜src=3】
+"Internal to the compute rack is an 800 VDC to 54 VDC power shelf with 6x15 kW PSUs."
+【src=3 Option B 時程｜src=3】
+"The expected Option B deployment will be as soon as Q3 2027."
+【src=4 SiC 與 GaN 成熟｜src=4】
+"It benefits from the growing maturity of Silicon Carbide (SiC) and Gallium Nitride (GaN) power conversion devices and the widespread adoption of 800 VDC systems in the electric vehicle (EV) industry."
+【src=5 power rack 2026 下半年、row power center 2027｜src=5】
+"The NVIDIA MGX-compatible 800 VDC power rack, arriving in the second half of 2026, creates a hybrid architecture that brings next-generation rack-scale compute performance to fac"
+【src=5 row power center｜src=5】
+"uses an overhead 800 VDC busway to scale power distribution across multiple rack rows, supporting up to 2 megawatts per row, with availability expected in 2027."
+【src=5 80+ 家生態系｜src=5】
+"With 80+ companies building to the specifications, the supply chain is forming around an open standard."
+【src=5 聯合白皮書｜src=5】
+"NVIDIA, Google and Microsoft have been developing the 800 VDC architecture together through the Open Compute Project (OCP), and published a joint white paper March 2026 and the LVDC Solid-State Transformer Specification v0.3 July 2026."

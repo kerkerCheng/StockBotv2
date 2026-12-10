@@ -1,0 +1,40 @@
+Source URL (1): https://www.news.cn/20260622/8e01841af4e6442c9b1dfcd23d686432/c.html
+Source URL (2): https://www.acquisition.gov/dfars/252.225-7052-restriction-acquisition-certain-magnets-tantalum-and-tungsten.
+
+Excerpt:
+[EXCERPT — 有限逐字引文] (1) 中國商務部公告 2026 年第 23 號（新華網全文轉載）：把 10 家美國實體（含 MP Materials Corp. 與 USA Rare Earth, Inc.）列入出口管制管控名單；(2) 美國國防採購法規 DFARS 252.225-7052：2027-01-01 起燒結釹鐵硼磁鐵的限制擴大到整條供應鏈（從採礦起）
+PUBLISHED: (1) 2026-06-22（公告自公布之日起實施）；(2) 條款版本 MAY 2024（acquisition.gov 頁面標 DFARS Change 2026-05-07）
+RETRIEVED: 2026-12-10（本機抓 HTML、去標籤；通用 UA）
+STORAGE: repo_excerpt（政府公告與法規的有限逐字節錄）
+VERIFY: 主 session 2026-12-10 以 verify_excerpts.py 對本機原檔逐句核過（引號內逐字命中）
+NOTE: (1) 是官方媒體全文轉載商務部公告（商務部網站原頁未另抓；新華網為國務院新聞辦指定轉載）。USAR 10-Q 也自述「on June 22, 2026, we were added to China’s export control list」，兩邊一致。
+  (1) 管制的是「兩用物項」，不是全面禁止稀土出口；USAR 10-Q 自述對原料與設備取得已有不利影響。
+  (2) 是買方（美國國防承包商）一側的法規需求，不是 USAR 自述；Q1 2026 法說 CEO 提到的「January 1, 2027 deadline」對得上這一條。
+  NOTE: 中國 2025 年 10 月措施（商務部公告 2025 年第 55–58、61、62 號）的暫停期限：一手只找到 USAR 10-Q 自述「until January 10, 2027」；
+  商務部延期公告原文沒找到（只有 Thomson Reuters 2026-11 二手），列在缺口。
+
+【(1) 公告標題】
+"商务部公告2026年第23号 公布将10家美国实体列入出口管制管控名单决定"
+
+【(1) 依據與決定】
+"根据《中华人民共和国出口管制法》和《中华人民共和国两用物项出口管制条例》等法律法规有关规定，为维护国家安全和利益，履行防扩散等国际义务，决定将艾维奥克斯公司等10家美国实体列入出口管制管控名单（见附件），并采取以下措施："
+
+【(1) 措施一】
+"一、禁止出口经营者对上述10家实体出口两用物项，禁止任何国家和地区的组织和个人将原产于中国的两用物项转移或提供给上述实体；正在开展的相关出口活动应当立即停止。"
+
+【(1) 生效】
+"本公告自公布之日起正式实施。"
+
+【(1) 附件名單第 9、10 家】
+"9. 芒廷帕斯材料公司（MP Materials Corp.）"
+"10. 美国稀土公司（USA Rare Earth, Inc.）"
+
+【(2) 條款名稱與版本】
+"Restriction on the Acquisition of Certain Magnets, Tantalum, and Tungsten (MAY 2024)"
+
+【(2) 受管國家含中國】
+"(2) The People’s Republic of China;"
+
+【(2) 2027-01-01 起：從採礦到成品】
+"(ii) Effective January 1, 2027, the Contractor shall not deliver under this contract any covered material mined, refined, separated, melted, or produced in any covered country, or any end item, manufactured in any covered country, that contains a covered material"
+"(3) Effective January 1, 2027, for neodymium-iron-boron magnets, this restriction includes the entire supply chain from mining of neodymium, iron, and boron through production of finished magnets."

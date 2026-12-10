@@ -1,0 +1,20 @@
+SOURCE: BigGo Finance, "NVIDIA's Optical Communications Partners Push Back on Delay Rumors, CPO Mass Production Timeline Unchanged with Revenue Recognition Starting Next Year"
+URL: https://finance.biggo.com/（本機下載 biggo_cpo_delay.html）
+PUBLISHED: 2026-08-14（META article:published_time 2026-08-14T15:35:38.000Z）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（文章可讀文字逐段；供應鏈表格逐格成行，節錄時以「 | 」串接同一列）
+VERIFY: 主 session 2026-12-10 以 verify_excerpts.py 對本機原檔逐句核過（引號內逐字命中）
+NOTE: 二手（轉述 Lumentum、Coherent 法說）。它給的是時程脈絡：scale-out CPO 2026 下半年開始認列、scale-up 2027 起；表格裡波若威的角色只寫「Fiber passive components and high-speed optical connectivity solutions」，沒有寫 CPO 產品已出貨；FOCI 一列寫「3.2T products shipping from Q3 2026」。表格註明「compiled from market research reports and company public disclosures」。
+
+【時程】
+"Market rumors recently suggested that co-packaged optics (CPO) adoption timelines could be delayed by several years. However, NVIDIA's two major optical communications partners, Lumentum and Coherent, made clear during their earnings calls this week that CPO mass production remains on track, directly dispelling market speculation. The two companies separately disclosed production and revenue recognition timelines for scale-up and scale-out products. Combined with NVIDIA's multi-billion-dollar investments to accelerate capacity expansion, CPO is poised to deliver critical support for next-generation AI factories on schedule."
+"Lumentum stated during its earnings call that demand for ultra-high-power CPO lasers continues to rise, and multiple near-packaged optics (NPO) collaboration projects are "moving forward." The company expects scale-up products to enter volume production in the second half of 2027, with first customer deployments anticipated in 2028."
+"Coherent also held an investor meeting this week, explicitly stating that scale-out CPO, primarily used for rack-to-rack connectivity, will begin generating revenue in the second half of 2026. Scale-up CPO is expected to start contributing revenue from 2027 onward. Coherent also emphasized that it is currently working with multiple customers to advance CPO and NPO products."
+
+【CPO Supply Chain Role 表（三列）】
+"NVIDIA's two major optical communications partners, Lumentum and Coherent, made clear during their earnings calls that co-packaged optics (CPO) mass production remains on schedule, directly dispelling market rumors about delayed adoption timelines. Coherent's scale-out CPO will begin contributing revenue in the second half of 2026, with scale-up products adding to revenue starting in 2027. Lumentum's scale-up products will enter volume production in the second half of 2027, with first customer deployments expected in 2028. NVIDIA has invested $2 billion in each company to accelerate capacity expansion and R&D. Lumentum's latest quarterly results showed revenue surpassing $1 billion, up 109.3% year-over-year, with gross margin improving to 50.4%, confirming robust optical communications demand. Coherent posted record quarterly revenue of $2.05 billion, up 34% year-over-year, and confirmed CPO revenue will be formally recognized starting from the quarter ending December 2026. NVIDIA's investment footprint also extends to Corning, with a partnership to expand U.S. optical connectivity capacity tenfold. Taiwan-based supply chain players including TSMC, Foxconn, ASE Technology, LandMark Optoelectronics, and FOCI have positioned themselves across all CPO segments, while AMD will also partner with GlobalFoundries to integrate CPO technology into next-generation AI servers."
+NOTE: 表格列「FOCI | 3363.TW」那一格的角色欄：
+"FAU and CPO optical packaging, 3.2T products shipping from Q3 2026"
+NOTE: 表格列「Browave | 3163.TW」那一格的角色欄：
+"Fiber passive components and high-speed optical connectivity solutions"
+"Note: Supply chain roles compiled from market research reports and company public disclosures."

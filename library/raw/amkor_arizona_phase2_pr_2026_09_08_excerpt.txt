@@ -1,0 +1,19 @@
+SOURCE: Amkor Technology, Inc. 新聞稿「Amkor Technology Announces Phase 2 of Arizona Advanced Packaging and Test Campus; Expands Investment to $12 Billion」（Business Wire，2026-09-08 5:00 PM ET）
+URL: https://finviz.com/news/389913/amkor-technology-announces-phase-2-of-arizona-advanced-packaging-and-test-campus-expands-investment-to-12-billion（Business Wire 全文轉載；發行人 IR 頁 https://ir.amkor.com/node/24686 對本機 403）
+PUBLISHED: 2026-09-08
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（HTML 本機抽字、空白正規化，逐字）
+VERIFY: 2026-12-10 主 session 再核：本機原檔 87 句逐字 84（Reuters 3 句沒中是原頁夾帶 U+2060／U+200C 不可見字元，NOTE 已註明）；標 [未核] 的 22 句用 EDGAR 全文搜尋（精確片語、限 Amkor CIK、取每句前 12 字）全部命中，例外：10-Q 韓國現金支援那句只核到開頭四個字、Rule 10b5-1 那句片語太常見（117 份命中）——這兩句當未核
+NOTE: 發行人自述（L8）；沒有點名任何客戶，只寫「strong customer commitments」。第一期 33,000 平方公尺無塵室、第二期加 60,000、合計約 93,000；投資由 7 billion 上調到約 12 billion（7 billion 出自 2026-05-21 Investor Day 簡報）。同一份轉載頁的頁首有一個漲跌百分比，沒有使用。
+
+【副標題】
+"Strong customer commitments support 60,000 square meter expansion of U.S. advanced packaging capacity"
+
+【導言】
+"Driven by strong customer commitments that have surpassed the 33,000 square meters of cleanroom capacity planned for phase 1, the phase 2 expansion is expected to add 60,000 square meters and bring the campus to approximately 93,000 square meters of cleanroom space. The expansion increases the project’s planned investment to approximately $12 billion."
+
+【本文第 2 段】
+"Designed from the outset as a multi-phase project, Amkor’s Arizona campus, which includes wafer bump, probe, assembly and test capabilities, is being developed to support long-term demand for advanced semiconductor packaging and test services in the U.S."
+
+【本文第 4 段：時程】
+"Construction of phase 2 is anticipated to begin late 2027, with completion expected by the end of 2029."

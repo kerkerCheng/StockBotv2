@@ -1,0 +1,16 @@
+SOURCE: SEC EDGAR——MKS Inc.（原 MKS Instruments；Atotech／安美特的母公司）Form 10-K, fiscal year ended 2025-12-31
+URL: https://www.sec.gov/Archives/edgar/data/1049502/000119312526066820/mksi-20251231.htm （accession 0001193125-26-066820）
+PUBLISHED: 2026 年（EDGAR 申報；accession 0001193125-26-066820）
+RETRIEVED: 2026-12-10（sec.gov 對無宣告工具的直接下載回 403；全文經網頁讀取代理讀取，以下每一段再用 EDGAR 全文檢索 efts.sec.gov 以雙引號片語比對 ciks=0001049502、forms=10-K、2026-01-01～2026-12-10，各回 1 筆＝該 10-K）
+STORAGE: repo_excerpt（安美特母公司年報之有限逐字片語節錄）
+VERIFY: 2026-12-10 主 session 以獨立腳本對本機原檔核引號內 262 句：逐字 257、沒中 5——都是 MKS 10-K 那份（原檔沒存本機），主 session 另用 EDGAR 全文搜尋（限 MKS CIK）核 5 句片語全中（MKS 2026 年報 ARS 與 2022 年 8-K 附件）
+NOTE: 天承最大的對手母公司的一手文件。以下只收經 efts 片語比對命中的「片語」，不是完整句子——主 session 要整句請自己開原檔補上下文。10-K 競爭段列的特用化學品對手全是美日公司，沒有點名任何中國配方商（efts 片語「Chinese competitors」0 筆）；但風險因子承認亞洲客戶偏好在地供應商、中美貿易爭端強化這種偏好、亞洲低成本對手。這是「國產替代」趨勢的對手端承認，但不是天承的名字、也沒有份額數字。
+
+【Item 1. Business — Competition（Specialty Industrial / 化學品）】
+"Element Solutions Inc., Qnity Electronics, Inc., Uyemura, JCU International, Inc. and Okuno Chemical Industries Co., Ltd."
+
+【Item 1A. Risk Factors】
+"potential customers in certain countries, particularly in Asia, have a strong preference for, and are increasingly legally required to procure"
+"The trade dispute between the U.S. government and the Chinese government has reinforced and broadened this preference"
+"Competitors, particularly in Asia, that are able to develop low-cost competitive products"
+"customer- or government-supported efforts to promote the development and growth of local competitors"

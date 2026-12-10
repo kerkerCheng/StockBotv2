@@ -1,0 +1,66 @@
+SOURCE: Soitec 歷年全年業績新聞稿（FY2014–FY2025；會計年度 4 月 1 日至隔年 3 月 31 日）——合併損益表的營收（Revenue／Sales）與歸屬母公司淨利（Net profit, Group share）逐年節錄
+URL: FY2025 https://soitec.com/docs/default-source/financial-documents/2024-2025/en/en---q4-revenue-full-year-results---2024-2025---2025-05-27.pdf ／ FY2024 https://www.soitec.com/docs/default-source/financial-reports/2023-2024/soitec-pr-fy-24-results-va-vbod_22052024_disclosed_2024-05-22-135003_ohvd.pdf ／ FY2022 https://echanges.dila.gouv.fr/OPENDATA/AMF/MKW/2022/06/FCMKW117998_20220608.pdf ／ FY2021 https://echanges.dila.gouv.fr/OPENDATA/AMF/MKW/2021/06/FCMKW119955_20210609.pdf ／ FY2019 https://soitec.com/docs/default-source/financial-reports/2018-2019/en/pr---soitec_pr_fy_19_results_va.pdf ／ FY2018 https://www.soitec.com/docs/default-source/financial-reports/2017-2018/en/en---soitec_fy_18_va.pdf ／ FY2017 https://www.soitec.com/docs/default-source/financial-reports/2016-2017/en/pr---cp_fy_17_va.pdf ／ FY2016 https://echanges.dila.gouv.fr/OPENDATA/AMF/CNS/2016/06/FCCNS145762_20160616.pdf ／ FY2015 https://echanges.dila.gouv.fr/OPENDATA/AMF/CNS/2015/05/FCCNS135444_20150528.pdf（echanges.dila.gouv.fr 是 DILA 轉存的 AMF 法定資訊公開檔）
+PUBLISHED: FY2025 2025-05-27；FY2024 2024-05-22；FY2022 2022-06-08；FY2021 2021-06-09；FY2019 2019-06-12；FY2018 2018-06-13；FY2017 2017-06-14；FY2016 2016-06-16；FY2015 2015-05-28（各稿稿頭日期）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（新聞稿有限逐字節錄；pypdf 抽字，跨行以單一空格接起，連續空白壓成一格；字本身不修）
+VERIFY: 2026-12-10 主 session 以獨立腳本對本機原檔核引號內 164 句：逐字 149、去空白才中 9（簡報與 PDF 抽字的排版）、沒中 6——都是 GlobalFoundries 20-F 附件 4.13（原檔沒存本機），另用 EDGAR 全文搜尋（限 GF CIK）核 6 句片語全中，命中檔 0001709048-25-000024:exhibit413-gfsoitecaddendu.htm
+NOTE: 供應商一手（公司自己的業績稿；附的合併財報是經查核的年度財報摘要）。每份稿各給當年＋前一年兩欄，所以 FY2023、FY2020 取自下一年稿的比較欄。FY2026（592,319／(220,023) 千歐元）在 URD 節錄，不在本檔。
+NOTE: 同一年有兩個數的：FY2016 歸屬母公司淨損，FY2016 稿寫 (71.7)、FY2017 稿的「FY’16 restated」欄寫 (72.2)；FY2015 營收，FY2015 稿寫 222 876（千歐元）、FY2016 稿的「March 31, 2015 restated」欄寫 171.6（百萬；重編後剔除太陽能等停業部門）；FY2015 淨損 FY2015 稿 (259 240) 千歐元、FY2016 稿重編欄 (258.7)。卡上請照用哪一份就引哪一份，不要混用。
+NOTE: 單位逐份不同：FY2015 稿附表是 (in thousand Euros)，其餘是百萬歐元（(Euros millions)／(Euro Millions)／(in €m)）。FY2014 有少數股權（Non-controlling interests (331)），其餘年度少數股權為「-」或很小。
+
+【FY2025 稿 Consolidated income statement (part 1)（PDF p.6）】（抽字檔 soitec_fy25_pr_en.txt 第 254–256 行）
+"(Euros millions) FY’25 FY’24 % change Revenue 891 978 -9%"
+
+【FY2025 稿 Consolidated income statement (part 2) 欄位標題（PDF p.8）】（抽字檔 soitec_fy25_pr_en.txt 第 326–326 行）
+"(Euros millions) FY’25 FY’24 % change"
+
+【FY2025 稿 歸屬母公司淨利（PDF p.8）】（抽字檔 soitec_fy25_pr_en.txt 第 348–348 行）
+"Net profit, Group share 92 178 -48%"
+
+【FY2024 稿 Consolidated income statement (part 1)（PDF p.5）】（抽字檔 soitec_fy24_pr_en.txt 第 217–219 行）
+"(Euros millions) FY’24 FY’23 % change Revenue 978 1,089 -10%"
+
+【FY2024 稿 歸屬母公司淨利（PDF p.7；欄序同上 FY’24 FY’23）】（抽字檔 soitec_fy24_pr_en.txt 第 299–299 行）
+"Net profit, Group share 178 233 -23%"
+
+【FY2022 稿 Consolidated income statement 欄位與營收（PDF p.12）】（抽字檔 dila_FCMKW117998_20220608.txt 第 540–548 行）
+"FY’22 FY’21 (Euro millions) (ended March 31, 2022) (ended March 31, 2021) Revenue 863 584"
+
+【FY2022 稿 歸屬母公司淨利（PDF p.12）】（抽字檔 dila_FCMKW117998_20220608.txt 第 589–589 行）
+"Net profit, Group share 202 73"
+
+【FY2021 稿 Consolidated income statement 欄位與營收（PDF p.12）】（抽字檔 dila_FCMKW119955_20210609.txt 第 531–539 行）
+"FY’21 FY’20 (Euro Millions) (ended March 31, 2021) (ended March 31, 2020) Sales 583.8 597.5"
+
+【FY2021 稿 歸屬母公司淨利（PDF p.12）】（抽字檔 dila_FCMKW119955_20210609.txt 第 580–580 行）
+"Net profit, Group share 72.7 109.7"
+
+【FY2019 稿 Consolidated income statement 欄位與營收（PDF p.12）】（抽字檔 soitec_fy19_pr_en.txt 第 546–554 行）
+"FY’19 FY’18 (Euro Millions) (ended March 31, 2019) (ended March 31, 2018) Sales 443.9 310.6"
+
+【FY2019 稿 歸屬母公司淨利（PDF p.12）】（抽字檔 soitec_fy19_pr_en.txt 第 595–595 行）
+"Net profit, Group share 90.2 86.5"
+
+【FY2018 稿 Consolidated income statement 欄位與營收（PDF p.10）】（抽字檔 soitec_fy18_pr_en.txt 第 447–454 行）
+"FY’18 FY’17 (Euro Millions) (ended March 31, 2018) (ended March 31, 2017) Sales 310.6 245.7"
+
+【FY2018 稿 歸屬母公司淨利（PDF p.10）】（抽字檔 soitec_fy18_pr_en.txt 第 496–496 行）
+"Net profit, Group share 86.5 8.4"
+
+【FY2017 稿 Consolidated income statement 欄位與營收（PDF p.11；FY’16 欄標 restated）】（抽字檔 soitec_fy17_pr_en.txt 第 505–515 行）
+"FY’17 FY’16 restated (Euros millions) (ended March 31, 2017) (ended March 31, 2016) Sales 245.7 233.2"
+
+【FY2017 稿 歸屬母公司淨利（PDF p.11）】（抽字檔 soitec_fy17_pr_en.txt 第 557–557 行）
+"Net profit / (loss), Group share 8.4 (72.2)"
+
+【FY2016 稿 Consolidated income statement 欄位與營收（PDF p.8；2015 欄標 restated）】（抽字檔 dila_FCCNS145762_20160616.txt 第 365–373 行）
+"(in €m) Year ended March 31, 2016 Year ended March 31, 2015 restated Sales 233.2 171.6"
+
+【FY2016 稿 歸屬母公司淨損（PDF p.8）】（抽字檔 dila_FCCNS145762_20160616.txt 第 396–396 行）
+"Net loss (Group share) (71.7) (258.7)"
+
+【FY2015 稿 Consolidated income statement 欄位與營收（PDF p.8；(in thousand Euros)）】（抽字檔 dila_FCCNS135444_20150528.txt 第 302–303 行）
+"(in thousand Euros) March 31, 2015 March 31, 2014 Revenue 222 876 247 135"
+
+【FY2015 稿 少數股權與歸屬母公司淨損（PDF p.8）】（抽字檔 dila_FCCNS135444_20150528.txt 第 322–323 行）
+"Non-controlling interests - (331) Net income (Group share) (259 240) (236 673)"

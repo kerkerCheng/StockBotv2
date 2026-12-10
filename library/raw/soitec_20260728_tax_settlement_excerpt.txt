@@ -1,0 +1,13 @@
+SOURCE: Soitec 新聞稿〈Soitec and the French tax authorities agree on the main terms of a settlement〉（2 頁）
+URL: https://soitec.com/docs/default-source/financial-reports/2026-2027/2026-07-28---soitec-and-the-french-tax-authorities-agree-on-the-main-terms-of-a-settlement.pdf
+PUBLISHED: 2026-07-28（稿頭「July 28 th , 2026」）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（新聞稿有限逐字節錄；pypdf 抽字一字一行，跨行以單一空格接起、連續空白壓成一格）
+VERIFY: 2026-12-10 主 session 以獨立腳本對本機原檔核引號內 164 句：逐字 149、去空白才中 9（簡報與 PDF 抽字的排版）、沒中 6——都是 GlobalFoundries 20-F 附件 4.13（原檔沒存本機），另用 EDGAR 全文搜尋（限 GF CIK）核 6 句片語全中，命中檔 0001709048-25-000024:exhibit413-gfsoitecaddendu.htm
+NOTE: 供應商一手（自述）。訴訟／稅務爭議這一格的出處：法國稅局對 2019-04-01 至 2022-03-31 的稅務查核以和解結案（半年報附註 20 寫「agreement reached on July 28, 2026 … put a definitive end to the tax audit for the period from April 1, 2019 to March 31, 2022」）。現金流出：本稿寫「will not exceed €60m in Q3’27」，半年報展望寫「approximately €40 million outflow from the settlement of a tax dispute」，半年報附註 4.6.3 寫和解 2026-08-07 簽署、「additional tax of €42 million (including an impact of €35 million over the period)」、另有員工分紅追補 €9m、款項於 FY2026-2027 下半年支付；同一節另寫 2026 年 9 月起對 FY2022-23 至 FY2025-26 的新一輪稅務查核進行中（見半年報節錄）。推一步：€60m 上限、€40m 自由現金流影響、€42m 帳列三個數口徑不同，不要混用。
+
+【標題（PDF p.1）】（抽字檔 soitec_20260728_tax_settlement.txt 第 4–13 行）
+"Soitec and the French tax authorities agree on the main terms of a settlement"
+
+【和解內容：放棄虧損扣抵與現金流出上限（PDF p.1）】（抽字檔 soitec_20260728_tax_settlement.txt 第 15–156 行）
+"Bernin (Grenoble), France, July 28 th , 2026 – Soitec (Euronext Paris), a world leader in the design and manufacturing of innovative semiconductor materials, today announces it has agreed on the main terms of a resolution of its ongoing dispute with the French Tax authorities. This settlement is expected to result in a forfeiture of approximately €320m in tax loss carry-forward and a cash outflow which will not exceed €60m in Q3’27. The contemplated settlement, expected to be signed in the coming weeks, will close the ongoing tax dispute."

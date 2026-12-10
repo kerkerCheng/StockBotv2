@@ -1,0 +1,171 @@
+Source URL: https://data.sec.gov/api/xbrl/companyfacts/CIK0001047127.json
+
+Excerpt:
+[EXCERPT — XBRL 逐字列] Amkor Technology, Inc.（AMKR）Form 10-Q（quarter ended 2026-09-30，accession 0001047127-26-000052）與歷年 Form 10-K 的 XBRL 數值：現金、短期投資、受限現金、合約負債（總額與流動）、借款（流動、非流動、本金合計、擔保）、租賃負債、非控制權益、封面與資產負債表股數、加權股數與稀釋增量、2008–2025 逐年營收與歸屬 Amkor 淨利、2026 第三季與前三季營收與淨利
+PUBLISHED: 2026-10-27（最新一份 10-Q 的 EDGAR 申報日；每一列的 filed 欄是那一列所屬申報的日期）
+RETRIEVED: 2026-12-10（data.sec.gov companyfacts API，CIK0001047127；通用 UA；下列每一行都是 JSON 原文的連續片段，存檔前逐行核對過在原檔裡）
+VERIFY: 2026-12-10 主 session 再核：本機原檔 87 句逐字 84（Reuters 3 句沒中是原頁夾帶 U+2060／U+200C 不可見字元，NOTE 已註明）；標 [未核] 的 22 句用 EDGAR 全文搜尋（精確片語、限 Amkor CIK、取每句前 12 字）全部命中，例外：10-Q 韓國現金支援那句只核到開頭四個字、Rule 10b5-1 那句片語太常見（117 份命中）——這兩句當未核
+NOTE: 發行人的申報（自述；年度數字附會計師查核，季度數字未經查核）。單位美元、股數為股。每個 concept 先列它在 JSON 裡的名稱與標籤那一段，再列用到的幾列。
+  會計年度＝曆年。NetIncomeLoss 是歸屬 Amkor 的淨利（不含非控制權益那一份）。每個年度取最晚一份 10-K 的那一列（後來的 10-K 重述過的照後來的）。
+  營收的 concept 換過：2008–2017 年是 SalesRevenueNet、2018 年起是 RevenueFromContractWithCustomerExcludingAssessedTax；2016、2017 年另有 Revenues 一列（3,927,849,000、4,207,031,000），和 SalesRevenueNet 不同（差 3,421 萬、2,053 萬美元），兩列都收，用哪一列寫明。
+  合約負債：companyfacts 只有總額與流動兩列，沒有非流動那一列（非流動＝總額減流動，是推一步）。companyfacts 沒有 2031 年可轉債的轉換條件（轉換比例與轉換價在 2026-05-05 的 8-K）。
+  給三條線賠率卡的現金三項、有息負債、股數與逐年營收／淨利用。
+
+【us-gaap:CashAndCashEquivalentsAtCarryingValue——現金與約當現金（2026-09-30）】
+"CashAndCashEquivalentsAtCarryingValue":{"label":"Cash and Cash Equivalents, at Carrying Value"
+{"end":"2026-09-30","val":1603015000,"accn":"0001047127-26-000052","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-10-27","frame":"CY2026Q3I"}
+
+【us-gaap:ShortTermInvestments——短期投資（2026-09-30）】
+"ShortTermInvestments":{"label":"Short-term Investments"
+{"end":"2026-09-30","val":773181000,"accn":"0001047127-26-000052","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-10-27","frame":"CY2026Q3I"}
+
+【us-gaap:RestrictedCashAndCashEquivalentsAtCarryingValue——受限現金，流動（2026-09-30）】
+"RestrictedCashAndCashEquivalentsAtCarryingValue":{"label":"Restricted Cash and Cash Equivalents, Current"
+{"end":"2026-09-30","val":3611000,"accn":"0001047127-26-000052","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-10-27","frame":"CY2026Q3I"}
+
+【us-gaap:RestrictedCashAndCashEquivalentsNoncurrent——受限現金，非流動（2026-09-30）】
+"RestrictedCashAndCashEquivalentsNoncurrent":{"label":"Restricted Cash and Cash Equivalents, Noncurrent"
+{"end":"2026-09-30","val":198118000,"accn":"0001047127-26-000052","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-10-27","frame":"CY2026Q3I"}
+
+【us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents——現金、約當現金與受限現金合計（2026-09-30；對帳用）】
+"CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents":{"label":"Cash, Cash Equivalents, Restricted Cash and Restricted Cash Equivalents"
+{"end":"2026-09-30","val":1804744000,"accn":"0001047127-26-000052","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-10-27","frame":"CY2026Q3I"}
+
+【us-gaap:ContractWithCustomerLiability——合約負債總額（2026-09-30、2025-12-31）】
+"ContractWithCustomerLiability":{"label":"Contract with Customer, Liability"
+{"end":"2026-09-30","val":547600000,"accn":"0001047127-26-000052","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-10-27","frame":"CY2026Q3I"}
+{"end":"2025-12-31","val":390800000,"accn":"0001047127-26-000052","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-10-27","frame":"CY2025Q4I"}
+
+【us-gaap:ContractWithCustomerLiabilityCurrent——合約負債，流動（2026-09-30）】
+"ContractWithCustomerLiabilityCurrent":{"label":"Contract with Customer, Liability, Current"
+{"end":"2026-09-30","val":127452000,"accn":"0001047127-26-000052","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-10-27","frame":"CY2026Q3I"}
+
+【us-gaap:DebtCurrent——短期借款與一年內到期的長期借款（2026-09-30）】
+"DebtCurrent":{"label":"Debt, Current"
+{"end":"2026-09-30","val":149502000,"accn":"0001047127-26-000052","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-10-27","frame":"CY2026Q3I"}
+
+【us-gaap:LongTermDebtNoncurrent——長期借款，不含一年內到期（2026-09-30）】
+"LongTermDebtNoncurrent":{"label":"Long-term Debt, Excluding Current Maturities"
+{"end":"2026-09-30","val":2317733000,"accn":"0001047127-26-000052","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-10-27","frame":"CY2026Q3I"}
+
+【us-gaap:DebtLongtermAndShorttermCombinedAmount——借款本金合計（未扣折價與發行成本；2026-09-30）】
+"DebtLongtermAndShorttermCombinedAmount":{"label":"Debt, Long-term and Short-term, Combined Amount"
+{"end":"2026-09-30","val":2495821000,"accn":"0001047127-26-000052","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-10-27","frame":"CY2026Q3I"}
+
+【us-gaap:DebtInstrumentUnamortizedDiscountPremiumAndDebtIssuanceCostsNet——未攤銷折價與發行成本（2026-09-30）】
+"DebtInstrumentUnamortizedDiscountPremiumAndDebtIssuanceCostsNet":{"label":"Debt Instrument, Unamortized Discount (Premium) and Debt Issuance Costs, Net"
+{"end":"2026-09-30","val":-28586000,"accn":"0001047127-26-000052","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-10-27","frame":"CY2026Q3I"}
+
+【us-gaap:DebtInstrumentCollateralAmount——有擔保的借款（2026-09-30）】
+"DebtInstrumentCollateralAmount":{"label":"Debt Instrument, Collateral Amount"
+{"end":"2026-09-30","val":845800000,"accn":"0001047127-26-000052","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-10-27","frame":"CY2026Q3I"}
+
+【us-gaap:FinanceLeaseLiabilityCurrent——融資租賃負債，流動（2026-09-30；不算有息負債那一格）】
+"FinanceLeaseLiabilityCurrent":{"label":"Finance Lease, Liability, Current"
+{"end":"2026-09-30","val":43841000,"accn":"0001047127-26-000052","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-10-27","frame":"CY2026Q3I"}
+
+【us-gaap:FinanceLeaseLiabilityNoncurrent——融資租賃負債，非流動（2026-09-30；不算有息負債那一格）】
+"FinanceLeaseLiabilityNoncurrent":{"label":"Finance Lease, Liability, Noncurrent"
+{"end":"2026-09-30","val":117700000,"accn":"0001047127-26-000052","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-10-27","frame":"CY2026Q3I"}
+
+【us-gaap:OperatingLeaseLiabilityCurrent——營業租賃負債，流動（2026-09-30）】
+"OperatingLeaseLiabilityCurrent":{"label":"Operating Lease, Liability, Current"
+{"end":"2026-09-30","val":21279000,"accn":"0001047127-26-000052","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-10-27","frame":"CY2026Q3I"}
+
+【us-gaap:OperatingLeaseLiabilityNoncurrent——營業租賃負債，非流動（2026-09-30）】
+"OperatingLeaseLiabilityNoncurrent":{"label":"Operating Lease, Liability, Noncurrent"
+{"end":"2026-09-30","val":62221000,"accn":"0001047127-26-000052","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-10-27","frame":"CY2026Q3I"}
+
+【us-gaap:MinorityInterest——非控制權益（2026-09-30）】
+"MinorityInterest":{"label":"Stockholders' Equity Attributable to Noncontrolling Interest"
+{"end":"2026-09-30","val":36526000,"accn":"0001047127-26-000052","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-10-27","frame":"CY2026Q3I"}
+
+【us-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest——權益合計，含非控制權益（2026-09-30）】
+"StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest":{"label":"Stockholders' Equity, Including Portion Attributable to Noncontrolling Interest"
+{"end":"2026-09-30","val":4836192000,"accn":"0001047127-26-000052","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-10-27","frame":"CY2026Q3I"}
+
+【us-gaap:PreferredStockSharesIssued——特別股已發行股數（2026-09-30）】
+"PreferredStockSharesIssued":{"label":"Preferred Stock, Shares Issued"
+{"end":"2026-09-30","val":0,"accn":"0001047127-26-000052","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-10-27","frame":"CY2026Q3I"}
+
+【dei:EntityCommonStockSharesOutstanding——封面流通股數（2026-10-20）】
+"EntityCommonStockSharesOutstanding":{"label":"Entity Common Stock, Shares Outstanding"
+{"end":"2026-10-20","val":247810189,"accn":"0001047127-26-000052","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-10-27","frame":"CY2026Q3I"}
+
+【us-gaap:CommonStockSharesOutstanding——資產負債表流通股數（2026-09-30）】
+"CommonStockSharesOutstanding":{"label":"Common Stock, Shares, Outstanding"
+{"end":"2026-09-30","val":247804000,"accn":"0001047127-26-000052","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-10-27","frame":"CY2026Q3I"}
+
+【us-gaap:WeightedAverageNumberOfSharesOutstandingBasic——基本加權股數（2026-07-01 到 2026-09-30）】
+"WeightedAverageNumberOfSharesOutstandingBasic":{"label":"Weighted Average Number of Shares Outstanding, Basic"
+{"start":"2026-07-01","end":"2026-09-30","val":248015000,"accn":"0001047127-26-000052","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-10-27","frame":"CY2026Q3"}
+
+【us-gaap:WeightedAverageNumberOfDilutedSharesOutstanding——稀釋加權股數（2026-07-01 到 2026-09-30）】
+"WeightedAverageNumberOfDilutedSharesOutstanding":{"label":"Weighted Average Number of Shares Outstanding, Diluted"
+{"start":"2026-07-01","end":"2026-09-30","val":249526000,"accn":"0001047127-26-000052","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-10-27","frame":"CY2026Q3"}
+
+【us-gaap:IncrementalCommonSharesAttributableToShareBasedPaymentArrangements——股權獎酬帶來的稀釋增量（2026-07-01 到 2026-09-30）】
+"IncrementalCommonSharesAttributableToShareBasedPaymentArrangements":{"label":"Incremental Common Shares Attributable to Dilutive Effect of Share-based Payment Arrangements"
+{"start":"2026-07-01","end":"2026-09-30","val":1511000,"accn":"0001047127-26-000052","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-10-27","frame":"CY2026Q3"}
+
+【us-gaap:IncrementalCommonSharesAttributableToConversionOfDebtSecurities——可轉債轉換帶來的稀釋增量（2026-07-01 到 2026-09-30）】
+"IncrementalCommonSharesAttributableToConversionOfDebtSecurities":{"label":"Incremental Common Shares Attributable to Dilutive Effect of Conversion of Debt Securities"
+{"start":"2026-07-01","end":"2026-09-30","val":0,"accn":"0001047127-26-000052","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-10-27","frame":"CY2026Q3"}
+
+【us-gaap:ShareBasedCompensationArrangementByShareBasedPaymentAwardOptionsOutstandingNumber——流通在外的員工選擇權（2025-12-31）】
+"ShareBasedCompensationArrangementByShareBasedPaymentAwardOptionsOutstandingNumber":{"label":"Share-based Compensation Arrangement by Share-based Payment Award, Options, Outstanding, Number"
+{"end":"2025-12-31","val":1395000,"accn":"0001047127-26-000014","fy":2025,"fp":"FY","form":"10-K","filed":"2026-02-20","frame":"CY2025Q4I"}
+
+【us-gaap:SalesRevenueNet——營收（2008–2017；舊 concept）】
+"SalesRevenueNet":{"label":"Revenue, Net (Deprecated 2018-01-31)"
+{"start":"2008-01-01","end":"2008-12-31","val":2658602000,"accn":"0000950123-11-017901","fy":2010,"fp":"FY","form":"10-K","filed":"2011-02-24","frame":"CY2008"}
+{"start":"2009-01-01","end":"2009-12-31","val":2179109000,"accn":"0001445305-12-000428","fy":2011,"fp":"FY","form":"10-K","filed":"2012-02-24","frame":"CY2009"}
+{"start":"2010-01-01","end":"2010-12-31","val":2939483000,"accn":"0001047127-13-000007","fy":2012,"fp":"FY","form":"10-K","filed":"2013-03-08","frame":"CY2010"}
+{"start":"2011-01-01","end":"2011-12-31","val":2776359000,"accn":"0001047127-14-000006","fy":2013,"fp":"FY","form":"10-K","filed":"2014-02-28","frame":"CY2011"}
+{"start":"2012-01-01","end":"2012-12-31","val":2759546000,"accn":"0001047127-15-000010","fy":2014,"fp":"FY","form":"10-K","filed":"2015-02-19","frame":"CY2012"}
+{"start":"2013-01-01","end":"2013-12-31","val":2956450000,"accn":"0001047127-16-000049","fy":2015,"fp":"FY","form":"10-K","filed":"2016-02-22","frame":"CY2013"}
+{"start":"2014-01-01","end":"2014-12-31","val":3129440000,"accn":"0001047127-17-000011","fy":2016,"fp":"FY","form":"10-K","filed":"2017-02-24","frame":"CY2014"}
+{"start":"2015-01-01","end":"2015-12-31","val":2884603000,"accn":"0001047127-18-000009","fy":2017,"fp":"FY","form":"10-K","filed":"2018-02-23","frame":"CY2015"}
+{"start":"2016-01-01","end":"2016-12-31","val":3893635000,"accn":"0001047127-18-000009","fy":2017,"fp":"FY","form":"10-K","filed":"2018-02-23","frame":"CY2016"}
+{"start":"2017-01-01","end":"2017-12-31","val":4186497000,"accn":"0001047127-18-000009","fy":2017,"fp":"FY","form":"10-K","filed":"2018-02-23","frame":"CY2017"}
+
+【us-gaap:Revenues——營收（2016–2017；另一個 concept，數字和上面不同）】
+"Revenues":{"label":"Revenues"
+{"start":"2016-01-01","end":"2016-12-31","val":3927849000,"accn":"0001047127-19-000007","fy":2018,"fp":"FY","form":"10-K","filed":"2019-02-22","frame":"CY2016"}
+{"start":"2017-01-01","end":"2017-12-31","val":4207031000,"accn":"0001047127-20-000006","fy":2019,"fp":"FY","form":"10-K","filed":"2020-02-19","frame":"CY2017"}
+
+【us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax——營收（2018–2025 年度；2026 第三季與前三季）】
+"RevenueFromContractWithCustomerExcludingAssessedTax":{"label":"Revenue from Contract with Customer, Excluding Assessed Tax"
+{"start":"2018-01-01","end":"2018-12-31","val":4316466000,"accn":"0001047127-21-000010","fy":2020,"fp":"FY","form":"10-K","filed":"2021-02-19","frame":"CY2018"}
+{"start":"2019-01-01","end":"2019-12-31","val":4052650000,"accn":"0001047127-22-000006","fy":2021,"fp":"FY","form":"10-K","filed":"2022-02-18","frame":"CY2019"}
+{"start":"2020-01-01","end":"2020-12-31","val":5050589000,"accn":"0001047127-23-000009","fy":2022,"fp":"FY","form":"10-K","filed":"2023-02-22","frame":"CY2020"}
+{"start":"2021-01-01","end":"2021-12-31","val":6138329000,"accn":"0001047127-24-000019","fy":2023,"fp":"FY","form":"10-K","filed":"2024-02-16","frame":"CY2021"}
+{"start":"2022-01-01","end":"2022-12-31","val":7091585000,"accn":"0001047127-25-000030","fy":2024,"fp":"FY","form":"10-K","filed":"2025-02-21","frame":"CY2022"}
+{"start":"2023-01-01","end":"2023-12-31","val":6503065000,"accn":"0001047127-26-000014","fy":2025,"fp":"FY","form":"10-K","filed":"2026-02-20","frame":"CY2023"}
+{"start":"2024-01-01","end":"2024-12-31","val":6317692000,"accn":"0001047127-26-000014","fy":2025,"fp":"FY","form":"10-K","filed":"2026-02-20","frame":"CY2024"}
+{"start":"2025-01-01","end":"2025-12-31","val":6707981000,"accn":"0001047127-26-000014","fy":2025,"fp":"FY","form":"10-K","filed":"2026-02-20","frame":"CY2025"}
+{"start":"2026-07-01","end":"2026-09-30","val":1990557000,"accn":"0001047127-26-000052","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-10-27","frame":"CY2026Q3"}
+{"start":"2026-01-01","end":"2026-09-30","val":5573223000,"accn":"0001047127-26-000052","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-10-27"}
+
+【us-gaap:NetIncomeLoss——歸屬 Amkor 的淨利（2008–2025 年度；2026 第三季與前三季）】
+"NetIncomeLoss":{"label":"Net Income (Loss) Attributable to Parent"
+{"start":"2008-01-01","end":"2008-12-31","val":-456695000,"accn":"0000950123-11-017901","fy":2010,"fp":"FY","form":"10-K","filed":"2011-02-24","frame":"CY2008"}
+{"start":"2009-01-01","end":"2009-12-31","val":155980000,"accn":"0001445305-12-000428","fy":2011,"fp":"FY","form":"10-K","filed":"2012-02-24","frame":"CY2009"}
+{"start":"2010-01-01","end":"2010-12-31","val":231971000,"accn":"0001047127-13-000007","fy":2012,"fp":"FY","form":"10-K","filed":"2013-03-08","frame":"CY2010"}
+{"start":"2011-01-01","end":"2011-12-31","val":91808000,"accn":"0001047127-14-000006","fy":2013,"fp":"FY","form":"10-K","filed":"2014-02-28","frame":"CY2011"}
+{"start":"2012-01-01","end":"2012-12-31","val":41818000,"accn":"0001047127-15-000010","fy":2014,"fp":"FY","form":"10-K","filed":"2015-02-19","frame":"CY2012"}
+{"start":"2013-01-01","end":"2013-12-31","val":109296000,"accn":"0001047127-16-000049","fy":2015,"fp":"FY","form":"10-K","filed":"2016-02-22","frame":"CY2013"}
+{"start":"2014-01-01","end":"2014-12-31","val":129739000,"accn":"0001047127-17-000011","fy":2016,"fp":"FY","form":"10-K","filed":"2017-02-24","frame":"CY2014"}
+{"start":"2015-01-01","end":"2015-12-31","val":51098000,"accn":"0001047127-18-000009","fy":2017,"fp":"FY","form":"10-K","filed":"2018-02-23","frame":"CY2015"}
+{"start":"2016-01-01","end":"2016-12-31","val":175530000,"accn":"0001047127-19-000007","fy":2018,"fp":"FY","form":"10-K","filed":"2019-02-22","frame":"CY2016"}
+{"start":"2017-01-01","end":"2017-12-31","val":263550000,"accn":"0001047127-20-000006","fy":2019,"fp":"FY","form":"10-K","filed":"2020-02-19","frame":"CY2017"}
+{"start":"2018-01-01","end":"2018-12-31","val":127092000,"accn":"0001047127-21-000010","fy":2020,"fp":"FY","form":"10-K","filed":"2021-02-19","frame":"CY2018"}
+{"start":"2019-01-01","end":"2019-12-31","val":120888000,"accn":"0001047127-22-000006","fy":2021,"fp":"FY","form":"10-K","filed":"2022-02-18","frame":"CY2019"}
+{"start":"2020-01-01","end":"2020-12-31","val":338138000,"accn":"0001047127-23-000009","fy":2022,"fp":"FY","form":"10-K","filed":"2023-02-22","frame":"CY2020"}
+{"start":"2021-01-01","end":"2021-12-31","val":642995000,"accn":"0001047127-24-000019","fy":2023,"fp":"FY","form":"10-K","filed":"2024-02-16","frame":"CY2021"}
+{"start":"2022-01-01","end":"2022-12-31","val":765823000,"accn":"0001047127-25-000030","fy":2024,"fp":"FY","form":"10-K","filed":"2025-02-21","frame":"CY2022"}
+{"start":"2023-01-01","end":"2023-12-31","val":359813000,"accn":"0001047127-26-000014","fy":2025,"fp":"FY","form":"10-K","filed":"2026-02-20","frame":"CY2023"}
+{"start":"2024-01-01","end":"2024-12-31","val":354012000,"accn":"0001047127-26-000014","fy":2025,"fp":"FY","form":"10-K","filed":"2026-02-20","frame":"CY2024"}
+{"start":"2025-01-01","end":"2025-12-31","val":373895000,"accn":"0001047127-26-000014","fy":2025,"fp":"FY","form":"10-K","filed":"2026-02-20","frame":"CY2025"}
+{"start":"2026-07-01","end":"2026-09-30","val":190613000,"accn":"0001047127-26-000052","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-10-27","frame":"CY2026Q3"}
+{"start":"2026-01-01","end":"2026-09-30","val":447717000,"accn":"0001047127-26-000052","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-10-27"}

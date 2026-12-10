@@ -1,0 +1,88 @@
+Source URL: https://data.sec.gov/api/xbrl/companyfacts/CIK0001043186.json
+
+Excerpt:
+[EXCERPT — XBRL 逐字列] Stabilis Solutions, Inc.（SLNG）的 XBRL 數值：2026-09-30 資產負債表的現金、受限現金、合約負債（遞延收入）、應付票據；股數；2017–2025 逐年營收與淨利；2026 第三季與前九月
+PUBLISHED: 2026-11-04（2026 第三季 10-Q 的 EDGAR 申報日，accession 0001437749-26-034978）；每一列的 filed 欄是那一列所屬申報的日期
+RETRIEVED: 2026-12-10（data.sec.gov companyfacts API，CIK0001043186；通用 UA research-reader/1.0；下列每一行都是 JSON 原文的連續片段，存檔前逐行核對過在原檔裡）
+NOTE: 發行人的申報（自述；年度數字附會計師查核）。單位美元、股數為股。每個 concept 先列它在 JSON 裡的名稱與標籤那一段，再列用到的幾列。
+  CIK 1043186 在 2019-07 反向併購前是 American Electric Technologies（AETI）；2018 年以前以 10-K 申報的數字是 AETI 的，不是 Stabilis——下面 2017、2018 年的列取自 2019-10-07 的 8-K/A（accession 0001193125-19-262962，附件 99.1＝Stabilis Energy, LLC 經查核的 2018、2017 年合併財報），2019 年起取自 Stabilis 自己的 10-K。
+  2017 年淨利含 bargain purchase gain 27,067,000 美元（同一份 8-K/A），是一次性的；2021 年營收有兩個值：FY2021 10-K 原列 77,165,000，FY2022 10-K 把處分的業務改列停業單位後重編為 69,171,000；2021、2022 年淨利含停業單位損益（列在最後一塊）。
+  給三條線賠率卡的現金三項、有息負債、股數與逐年營收／淨利用。
+
+【us-gaap:CashAndCashEquivalentsAtCarryingValue——現金與約當現金（2026-09-30）】
+"CashAndCashEquivalentsAtCarryingValue":{"label":"Cash and Cash Equivalents, at Carrying Value"
+{"end":"2026-09-30","val":1535000,"accn":"0001437749-26-034978","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-04","frame":"CY2026Q3I"}
+
+【us-gaap:RestrictedCashAndCashEquivalentsAtCarryingValue——受限現金與約當現金（2026-09-30）】
+"RestrictedCashAndCashEquivalentsAtCarryingValue":{"label":"Restricted Cash and Cash Equivalents, Current"
+{"end":"2026-09-30","val":16839000,"accn":"0001437749-26-034978","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-04","frame":"CY2026Q3I"}
+
+【us-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations——現金＋受限現金合計（2026-09-30）】
+"CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations":{"label":"Cash, Cash Equivalents, Restricted Cash and Restricted Cash Equivalents, Including Disposal Group and Discontinued Operations"
+{"end":"2026-09-30","val":18374000,"accn":"0001437749-26-034978","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-04","frame":"CY2026Q3I"}
+
+【us-gaap:ContractWithCustomerLiabilityCurrent——遞延收入，流動（客戶預付；2026-09-30）】
+"ContractWithCustomerLiabilityCurrent":{"label":"Contract with Customer, Liability, Current"
+{"end":"2026-09-30","val":3793000,"accn":"0001437749-26-034978","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-04","frame":"CY2026Q3I"}
+
+【us-gaap:ContractWithCustomerLiabilityNoncurrent——遞延收入，非流動（客戶預付；2026-09-30）】
+"ContractWithCustomerLiabilityNoncurrent":{"label":"Contract with Customer, Liability, Noncurrent"
+{"end":"2026-09-30","val":21218000,"accn":"0001437749-26-034978","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-04","frame":"CY2026Q3I"}
+
+【us-gaap:ContractWithCustomerLiability——遞延收入合計（附註 6 的 $25.0 million；2026-09-30）】
+"ContractWithCustomerLiability":{"label":"Contract with Customer, Liability"
+{"end":"2026-09-30","val":25000000,"accn":"0001437749-26-034978","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-04","frame":"CY2026Q3I"}
+
+【us-gaap:NotesPayableCurrent——一年內到期的長期應付票據（2026-09-30）】
+"NotesPayableCurrent":{"label":"Notes Payable, Current"
+{"end":"2026-09-30","val":2446000,"accn":"0001437749-26-034978","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-04","frame":"CY2026Q3I"}
+
+【us-gaap:LongTermNotesPayable——長期應付票據，扣一年內到期與發行成本（2026-09-30）】
+"LongTermNotesPayable":{"label":"Notes Payable, Noncurrent"
+{"end":"2026-09-30","val":5727000,"accn":"0001437749-26-034978","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-04","frame":"CY2026Q3I"}
+
+【us-gaap:CommonStockSharesOutstanding——流通股數（資產負債表；2026-09-30）】
+"CommonStockSharesOutstanding":{"label":"Common Stock, Shares, Outstanding"
+{"end":"2026-09-30","val":18596301,"accn":"0001437749-26-034978","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-04","frame":"CY2026Q3I"}
+
+【dei:EntityCommonStockSharesOutstanding——封面流通股數（2026-11-02）】
+"EntityCommonStockSharesOutstanding":{"label":"Entity Common Stock, Shares Outstanding"
+{"end":"2026-11-02","val":18596301,"accn":"0001437749-26-034978","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-04","frame":"CY2026Q3I"}
+
+【us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax——營收（2017–2025 年；2026 第三季與前九月）】
+"RevenueFromContractWithCustomerExcludingAssessedTax":{"label":"Revenue from Contract with Customer, Excluding Assessed Tax"
+{"start":"2017-01-01","end":"2017-12-31","val":20447000,"accn":"0001193125-19-262962","fy":null,"fp":null,"form":"8-K/A","filed":"2019-10-07","frame":"CY2017"}
+{"start":"2018-01-01","end":"2018-12-31","val":37342000,"accn":"0001043186-20-000012","fy":2019,"fp":"FY","form":"10-K","filed":"2020-03-16","frame":"CY2018"}
+{"start":"2019-01-01","end":"2019-12-31","val":47071000,"accn":"0001043186-21-000010","fy":2020,"fp":"FY","form":"10-K","filed":"2021-03-16","frame":"CY2019"}
+{"start":"2020-01-01","end":"2020-12-31","val":41550000,"accn":"0001628280-22-005738","fy":2021,"fp":"FY","form":"10-K","filed":"2022-03-10","frame":"CY2020"}
+{"start":"2021-01-01","end":"2021-12-31","val":77165000,"accn":"0001628280-22-005738","fy":2021,"fp":"FY","form":"10-K","filed":"2022-03-10"}
+{"start":"2021-01-01","end":"2021-12-31","val":69171000,"accn":"0001628280-23-007304","fy":2022,"fp":"FY","form":"10-K","filed":"2023-03-09","frame":"CY2021"}
+{"start":"2022-01-01","end":"2022-12-31","val":98823000,"accn":"0001437749-24-006870","fy":2023,"fp":"FY","form":"10-K","filed":"2024-03-07","frame":"CY2022"}
+{"start":"2023-01-01","end":"2023-12-31","val":73114000,"accn":"0001437749-25-005086","fy":2024,"fp":"FY","form":"10-K","filed":"2025-02-25","frame":"CY2023"}
+{"start":"2024-01-01","end":"2024-12-31","val":73293000,"accn":"0001437749-26-007090","fy":2025,"fp":"FY","form":"10-K","filed":"2026-03-05","frame":"CY2024"}
+{"start":"2025-01-01","end":"2025-12-31","val":68245000,"accn":"0001437749-26-007090","fy":2025,"fp":"FY","form":"10-K","filed":"2026-03-05","frame":"CY2025"}
+{"start":"2026-07-01","end":"2026-09-30","val":14839000,"accn":"0001437749-26-034978","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-04","frame":"CY2026Q3"}
+{"start":"2026-01-01","end":"2026-09-30","val":37134000,"accn":"0001437749-26-034978","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-04"}
+
+【us-gaap:NetIncomeLoss——歸屬母公司淨利（2017–2025 年；2026 第三季與前九月）】
+"NetIncomeLoss":{"label":"Net Income (Loss) Attributable to Parent"
+{"start":"2017-01-01","end":"2017-12-31","val":12784000,"accn":"0001193125-19-262962","fy":null,"fp":null,"form":"8-K/A","filed":"2019-10-07","frame":"CY2017"}
+{"start":"2018-01-01","end":"2018-12-31","val":-11044000,"accn":"0001043186-20-000012","fy":2019,"fp":"FY","form":"10-K","filed":"2020-03-16","frame":"CY2018"}
+{"start":"2019-01-01","end":"2019-12-31","val":-5715000,"accn":"0001043186-21-000010","fy":2020,"fp":"FY","form":"10-K","filed":"2021-03-16","frame":"CY2019"}
+{"start":"2020-01-01","end":"2020-12-31","val":-6756000,"accn":"0001628280-22-005738","fy":2021,"fp":"FY","form":"10-K","filed":"2022-03-10","frame":"CY2020"}
+{"start":"2021-01-01","end":"2021-12-31","val":-7798000,"accn":"0001628280-23-007304","fy":2022,"fp":"FY","form":"10-K","filed":"2023-03-09","frame":"CY2021"}
+{"start":"2022-01-01","end":"2022-12-31","val":-3186000,"accn":"0001437749-24-006870","fy":2023,"fp":"FY","form":"10-K","filed":"2024-03-07","frame":"CY2022"}
+{"start":"2023-01-01","end":"2023-12-31","val":125000,"accn":"0001437749-25-005086","fy":2024,"fp":"FY","form":"10-K","filed":"2025-02-25"}
+{"start":"2024-01-01","end":"2024-12-31","val":4599000,"accn":"0001437749-26-007090","fy":2025,"fp":"FY","form":"10-K","filed":"2026-03-05"}
+{"start":"2025-01-01","end":"2025-12-31","val":-1354000,"accn":"0001437749-26-007090","fy":2025,"fp":"FY","form":"10-K","filed":"2026-03-05"}
+{"start":"2026-07-01","end":"2026-09-30","val":189000,"accn":"0001437749-26-034978","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-04","frame":"CY2026Q3"}
+{"start":"2026-01-01","end":"2026-09-30","val":-8524000,"accn":"0001437749-26-034978","fy":2026,"fp":"Q3","form":"10-Q","filed":"2026-11-04"}
+
+【us-gaap:BusinessCombinationBargainPurchaseGainRecognizedAmount——2017 年的 bargain purchase gain（一次性）】
+"BusinessCombinationBargainPurchaseGainRecognizedAmount":{"label":"Business Combination, Bargain Purchase, Gain Recognized, Amount"
+{"start":"2017-01-01","end":"2017-12-31","val":27067000,"accn":"0001193125-19-262962","fy":null,"fp":null,"form":"8-K/A","filed":"2019-10-07","frame":"CY2017"}
+
+【us-gaap:IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity——停業單位損益（2021、2022 年；含在上面的淨利裡）】
+"IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity":{"label":"Income (Loss) from Discontinued Operations, Net of Tax, Attributable to Parent"
+{"start":"2021-01-01","end":"2021-12-31","val":-168000,"accn":"0001628280-23-007304","fy":2022,"fp":"FY","form":"10-K","filed":"2023-03-09","frame":"CY2021"}
+{"start":"2022-01-01","end":"2022-12-31","val":-1994000,"accn":"0001437749-24-006870","fy":2023,"fp":"FY","form":"10-K","filed":"2024-03-07","frame":"CY2022"}

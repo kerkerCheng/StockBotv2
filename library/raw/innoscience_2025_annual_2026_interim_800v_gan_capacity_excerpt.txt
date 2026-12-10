@@ -1,0 +1,36 @@
+Source URL: https://www1.hkexnews.hk/listedco/listconews/sehk/2026/0327/2026032704478.pdf（src=1，2025 年度業績公告）；https://www1.hkexnews.hk/listedco/listconews/sehk/2026/0828/2026082803672.pdf（src=2，2026 中期業績公告）
+
+Excerpt:
+SOURCE: InnoScience (Suzhou) Technology Holding Co., Ltd.（英諾賽科，HKEX 上市）——2025 年度業績公告、2026 中期業績公告（英文版）
+PUBLISHED: src=1 2026-03-27（HKEXnews 路徑日期）；src=2 2026-08-28（HKEXnews 路徑日期）
+RETRIEVED: 2026-12-10（pdftotext 抽字；中文字型集 Adobe-CNS1 報錯，英文內容照抽；逐字摘錄；段名為摘錄者所加）
+STORAGE: repo_excerpt（有限逐字節錄；草稿，主 session 回原檔核對後才存進 library/raw）
+VERIFY: 主 session 2026-12-10 以 verify_excerpts.py 對本機原檔逐句核過（引號內逐字命中）
+NOTE: 對手的一手自述（對 Navitas 而言是對手自稱，弱證據；「占市場一半以上」是英諾賽科自稱、沒有給市場定義與出處）。用途：供給時鐘（對手同一種產品＝8 吋矽基 GaN 晶圓的產能）與反向證據（對手在 NVIDIA 800V HVDC 的位置）。
+  幣別：RMB（人民幣）；HK$ 為募資用途表。8 吋＝8-inch silicon-based GaN wafer。
+
+【src=1 NVIDIA 800V HVDC 供應體系｜src=1】
+"the Company successfully entered the high- voltage direct current (800V HVDC) solution supply system of multiple domestic and international leading customers including NVIDIA, becoming a core supplier for AI infrastructure construction and high-density computing centers."
+【src=1 AI 與資料中心 GaN 營收｜src=1】
+"During the Reporting Period, the Company realized a sales revenue of RMB63.19 million for GaN chips in the AI and data center fields, representing a year-on-year increase of 50.20%,"
+【src=1 自稱占 800VDC 一半以上｜src=1】
+"through deep cooperation with NVIDIA, the Group became the only Chinese chip supplier in its 800V HVDC power architecture, moreover, 800VDC power supply solutions that are built around InnoScience's GaN devices now account for more than half of the market, making them the mainstream choice."
+【src=1 2025 年底產能｜src=1】
+"By the end of 2025, the Group's wafer production capacity had steadily increased to 20,000 wafers per month, continuously meeting vigorous market demand."
+【src=2 出貨成長｜src=2】
+"During the Reporting Period, shipments of the Group's chips for AI and data center applications rose by 183% year-on-year,"
+【src=2 800V HVDC design-in｜src=2】
+"Over 100 high-voltage chip products for 800V HVDC and 100V medium-voltage chip products for 48V/12V applications have secured design-ins from more than 20 leading global CSP vendors;"
+【src=2 GPU 6V/1V｜src=2】
+"DrGaN products for 6V/1V GPU power supply in 800V HVDC scenarios have been successfully launched and sample testing completed at leading customers."
+【src=2 擴產目標（募資用途表）｜src=2】
+"of the 8-inch GaN wafer"
+【src=2 擴產目標（續）｜src=2】
+"as of 30 June 2024 to 70,000"
+【src=2 擴產目標（續）｜src=2】
+"wafers per month over the"
+【src=2 擴產期限｜src=2】
+"By the end of 2029"
+【src=2 擴產方向｜src=2】
+"The Group will press ahead with construction and ramp-up of 8-inch silicon-based GaN wafer production capacity, optimising capacity allocation and enhancing large-scale manufacturing capabilities in response to shifting market demand"
+NOTE: 募資用途表是多欄排版，抽字後一列被拆成幾段（"Expand our production capacity … of the 8-inch GaN wafer … from 12,500 wafers per month … as of 30 June 2024 to 70,000 … wafers per month over the next five years"），上面分段照抄；src=1 第 1545–1548 行是同一張表的年報版。

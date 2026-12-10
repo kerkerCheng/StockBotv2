@@ -1,0 +1,37 @@
+SOURCE: 環球晶圓（GlobalWafers，6488）法說會簡報兩份：2026-08-04「Q2 2026 Earnings Call」與 2026-11-03「Q3 2026 Earnings Call」（MOPS 法人說明會檔，英文版 E001、中文版 M001）——12 吋 SOI、矽光子 SOI、Missouri 廠節錄
+URL: https://mopsov.twse.com.tw/nas/STR/648820260804E001.pdf ／ https://mopsov.twse.com.tw/nas/STR/648820260804M001.pdf ／ https://mopsov.twse.com.tw/nas/STR/648820261103E001.pdf ／ https://mopsov.twse.com.tw/nas/STR/648820261103M001.pdf
+PUBLISHED: 2026-08-04（封面「2026/08/04」）；2026-11-03（封面「2026/11/03」）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（法說簡報有限逐字節錄；pypdf 抽字；英文跨行以單一空格接起、連續空白壓成一格；中文跨行直接接起不加空格；字本身不修）
+VERIFY: 2026-12-10 主 session 以獨立腳本對本機原檔核引號內 164 句：逐字 149、去空白才中 9（簡報與 PDF 抽字的排版）、沒中 6——都是 GlobalFoundries 20-F 附件 4.13（原檔沒存本機），另用 EDGAR 全文搜尋（限 GF CIK）核 6 句片語全中，命中檔 0001709048-25-000024:exhibit413-gfsoitecaddendu.htm
+NOTE: 對手一手（光子 SOI 的另一家供應商自己的簡報；它說自己的產能與出貨，也是自述）。用途：供給時鐘（同一種產品＝矽光子 SOI 的對手量產進度）與反證「信越／環球晶一手寫出光子 SOI 量產或拿到代工廠認證」。原文寫的是「small-volume production／小量生產」，不是量產；沒有點名任何代工廠或客戶的認證。
+NOTE: 2026-08-04 第 15 頁的「12-inch SOI … demand exceeding supply」「Capacity remains fully utilized」講的是環球晶自己的 12 吋 SOI 整體（文中把成長歸因於矽光子），沒有拆出光子 SOI 的片數；2026-11-03 第 9 頁把 12 吋 SOI 需求歸因於「silicon photonics, RF-SOI and Power SOI」三種一起。
+NOTE: 本庫已有 mops_6488_annual_report_2025_photonics_soi_excerpt.txt（2025 年報：矽光子 SOI 晶圓列在「計畫開發之新商品」）；本檔是之後兩次法說的進度。
+NOTE: 2026-08-04 第 13 頁「CAGR of over 35%」那張圖的出處列是「Source: Yole Group (Oct 2025 and Jun 2026); Kaiso Research (Jun 2026)」（第 375 行），是第三方市場研究經環球晶轉引。
+
+【2026-08-04 英文版 p.13 產業趨勢：矽光子基板需求（Photonics-SOI CAGR）】（抽字檔 6488_20260804E001.txt 第 354–361 行）
+"◼ AI clusters increasingly rely on high-speed optical interconnects, driving structural demand for silicon photonics. ◼ Demand for silicon photonics substrates (Photonics-SOI) is growing rapidly, with a CAGR of over 35%."
+
+【2026-08-04 英文版 p.13 圖表出處列】（抽字檔 6488_20260804E001.txt 第 375–375 行）
+"Source: Yole Group (Oct 2025 and Jun 2026); Kaiso Research (Jun 2026)"
+
+【2026-08-04 英文版 p.14 全球據點：St. Peters, Missouri】（抽字檔 6488_20260804E001.txt 第 409–415 行）
+"St. Peters, Missouri, US ◼ Customer sampling activities are ongoing. ◼ RF-SOI and silicon photonics products have entered small- volume production."
+
+【2026-08-04 中文版 p.14 全球據點：美國密蘇里州聖彼得斯市】（抽字檔 6488_20260804M001.txt 第 341–348 行）
+"美國密蘇里州聖彼得斯市（St. Peters,Missouri）◼ 客戶送樣與驗證持續進行◼ 射頻絕緣體上矽（RF-SOI ）和矽光子（Silicon Photonics）產品已進入小量生產"
+
+【2026-08-04 英文版 p.15 技術組合：12-inch SOI】（抽字檔 6488_20260804E001.txt 第 506–514 行）
+"◼ Driven by continued growth in silicon photonics demand, SOI production continues to ramp up, with demand exceeding supply. 12-inch SOI ◼ Capacity remains fully utilized with expansion progressing (~30% completed, ~20% underway)."
+
+【2026-08-04 中文版 p.15 技術組合：12吋SOI】（抽字檔 6488_20260804M001.txt 第 413–419 行）
+"◼ 在矽光子需求持續成長帶動下，SOI 產能持續放量，供不應求12吋SOI◼ 產能利用率維持滿載，擴產持續推進（約 30% 已完成、約 20% 正在進行中）"
+
+【2026-11-03 英文版 p.9 經營團隊重點：12 吋 SOI 需求與 Missouri 去瓶頸、LTA 與預付款洽談】（抽字檔 6488_20261103E001.txt 第 185–190 行）
+"✓ Strong 12-inch SOI Demand Supports the Next Phase of Growth: 12-inch SOI demand is rising, driven by the 8-inch to 12-inch transition and silicon photonics, RF-SOI and Power SOI, already exceeding our expansion plan. Our Missouri facility, the only U.S. site with 12-inch SOI manufacturing capability, is ramping through debottlenecking. Further expansion is under evaluation, supported by ongoing LTA and prepayment discussions with multiple customers. By leveraging existing fab infrastructure, GlobalWafers can improve capital efficiency while pursuing the next phase of growth with disciplined investment."
+
+【2026-11-03 中文版 p.9 經營團隊重點報告：12吋SOI需求強勁】（抽字檔 6488_20261103M001.txt 第 170–173 行）
+"✓ 12吋SOI需求強勁，支撐下一階段成長——受惠市場由8吋轉向12吋，以及矽光子、RF-SOI與Power SOI需求成長，12吋SOI需求已超過既有擴產規劃。密蘇里州廠為美國唯一具備 12吋SOI製造能力的生產基地，目前正透過去瓶頸化加速產能爬坡。環球晶圓亦正評估進一步擴產，並與多家客戶洽談長期供貨協議（LTA）及預付款安排，結合既有廠房與基礎設施優勢，提升資本效率，以審慎且具紀律的方式推動下一階段成長。"
+
+【2026-11-03 英文版 p.15 全球據點：St. Peters, Missouri】（抽字檔 6488_20261103E001.txt 第 401–402 行）
+"• St. Peters, Missouri, US Record-high Q3 12-inch SOI output"

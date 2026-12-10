@@ -1,0 +1,15 @@
+SOURCE: StorageReview.com, Brian Beeler, "NVIDIA Spectrum-X Ethernet Photonics Enters Full Production With 4x Fewer Lasers and a Five-Vendor CPO Supply Chain"
+URL: https://www.storagereview.com/news/nvidia-spectrum-x-ethernet-photonics-enters-full-production-with-4x-fewer-lasers-and-a-five-vendor-cpo-supply-chain
+PUBLISHED: 2026-08-15
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（文章可讀文字逐段）
+VERIFY: 主 session 2026-12-10 以 verify_excerpts.py 對本機原檔逐句核過（引號內逐字命中）
+NOTE: 二手（產業媒體轉述 NVIDIA 公告）。它列的「stage by stage」五家製造鏈是 TSMC、SPIL、Lumentum、TFC Communication、Foxconn——沒有波若威；與 NVIDIA 官網「full production」那一行（四家，無 TFC）不完全相同。URL 為依標題推得的文章網址，存檔以本機下載為準。
+
+【全文首段】
+"NVIDIA has moved Spectrum-X Ethernet Photonics, its co-packaged optics (CPO) Ethernet switch platform, into full production. The company puts the gains at 4x fewer lasers, 5x lower power consumption, and 10x higher mean time between incidents, and it named the five manufacturing partners building the switch at each stage of the supply chain. The milestone lands as the Vera Rubin compute platform it is designed to network moves toward its own production shipments this fall."
+
+【製造鏈逐段點名】
+"The CPO Supply Chain, Named Stage by Stage"
+"The more unusual disclosure is the manufacturing chain itself, which NVIDIA broke out by stage. TSMC handles silicon photonics fabrication. SPIL performs chip-scale packaging and testing. Lumentum fabricates the laser chips, and TFC Communication builds the laser module subassemblies. Foxconn does the final switch system assembly. Co-packaged optics has spent years as a technology that looked good in demonstrations and proved difficult to yield at volume, so a named, five-vendor chain running in production is a concrete signal of maturity."
+"Cloud providers, including CoreWeave, Lambda, Oracle Cloud Infrastructure, Microsoft Azure, IBM Cloud, and Nebius, are among the early adopters integrating the CPO fabric."

@@ -1,0 +1,23 @@
+SOURCE: Stabilis Solutions, Inc. Schedule 14A（DEF 14A，2026 年股東會委託書）——持股表全列與註腳（補充節錄）
+URL: https://www.sec.gov/Archives/edgar/data/1043186/000143774926022089/slng20260512_def14a.htm
+MIRROR: https://www.stocktitan.net/sec-filings/SLNG/def-14a-stabilis-solutions-inc-definitive-proxy-statement-15a174c4704c.html（www.sec.gov 對不帶信箱的 urllib 回 403；全文取自此鏡像）
+PUBLISHED: 2026-06-30（EDGAR 申報日；持股表基準日 2026-06-08，accession 0001437749-26-022089）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（SEC 申報有限節錄；HTML 抽字、空白攤平後逐字照抄；表格每格在原檔各自一格，本檔以單一空白串成一列）
+NOTE: 補 library/raw/slng_def14a_2026_ownership_excerpt.txt：Crenshaw 的 13,249,730 股由三個名下組成（LNG Investment Company 12,580,808＋JCH Crenshaw Holdings 657,922＋本人 11,000），配偶 Stacey 同列同數（是同一批股票，不可相加）；CFO 持股含 88,515 份既得未行使選擇權；前 CEO Ballard 2.2%（依 2026-01-20 的 13D/A）。
+
+【持股表（as of June 8, 2026）】
+"J. Casey Crenshaw (1) (3) 13,249,730 71.2 %"
+"Stacey B. Crenshaw (1) (3) 13,249,730 71.2 %"
+"LNG Investment Company, LLC (3) 12,580,808 67.7 %"
+"Chart Energy & Chemicals, Inc. (2) 1,470,807 7.9 %"
+"Westervelt T. Ballard, Jr. (3), (5) 413,740 2.2 %"
+"Andrew L. Puhala (3) (4) 131,109 *"
+"Edward L. Kuntz (3) 69,839 *"
+"All directors and officers as a group of (7) persons 13,494,678 72.2 %"
+
+【註腳】
+"Consists of (i) 12,580,808 shares owned by LNG Investment Company, LLC; (ii) 657,922 shares owned by JCH Crenshaw Holdings, LLC (“JCH”); (iii) 11,000 shares of Common Stock currently held by Mr. Crenshaw. Mr. Crenshaw may be deemed to have voting and dispositive power over the securities held by each of LNG Investment Company, LLC and JCH by virtue of being the sole manager of LNG Investment Company, LLC and the sole managing member of JCH;"
+"Mrs. Crenshaw, as the spouse of Mr. Crenshaw, may be deemed to share voting and dispositive power over the securities held by each Mr. Crenshaw, JCH and LNG Investment Company, LLC."
+"Shareholdings include 88,515 shares of vested, but unexercised stock options."
+"Pursuant to a Schedule 13D/A filed January 20, 2026. Mr. Ballard is the former Chief Executive Officer of the Company."

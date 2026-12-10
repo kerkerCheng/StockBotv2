@@ -1,0 +1,53 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/1970622/000197062226000021/
+Source URL (mirror used for text): https://www.stocktitan.net/sec-filings/USAR/10-k-usa-rare-earth-inc-files-annual-report-dcd5df6dde2f.html
+
+Excerpt:
+[EXCERPT — 有限逐字引文] USA Rare Earth, Inc.（USAR）Form 10-K，fiscal year ended 2025-12-31（2026-03-30 申報，accession 0001970622-26-000021）——2025 年營收只來自 Less Common Metals（2025-11-18 起）、主要客戶與主要供應商集中度、單一分部、反稀釋股數、RSU 流通數、Stillwater Phase 1a／1b 產能、2029 年 10,000 MTPA 計畫
+PUBLISHED: 2026-03-30（EDGAR 申報日）
+RETRIEVED: 2026-12-10（www.sec.gov 對通用 UA 回 403；全文取自 StockTitan 申報鏡像頁，只取申報本文、去標籤、空白正規化；FY2025 營收 1,643 千、淨利 (297,559) 千與 XBRL companyfacts 對過一致）
+STORAGE: repo_excerpt（發行人申報的有限逐字節錄）
+VERIFY: 主 session 2026-12-10 以 verify_excerpts.py 對本機原檔逐句核過（引號內逐字命中）
+NOTE: 發行人申報（自述；年度附會計師查核）。表格單位千美元、股數千股。「Customer 1／2」「Vendor 1」是 10-K 自己的代號，沒寫是誰（L8：買方沒具名）。
+  2025 年只有兩家客戶超過 10%，前三大合計算不出（第三家以下合併成 All other customers 9%）。
+  2025 年營收全是 LCM（金屬與合金），不是磁材；磁材 2026-09 才第一次出貨。
+  表格列在原檔把列名與數字斷在不同行，這裡以一個空白接成一列（未改字）。
+
+【MD&A 2025 年營收只來自 LCM】
+"Our operating revenues and gross margins have been derived solely from our ownership of Less Common Metals subsidiary for the period of November 18, 2025 through December 31, 2025, following the acquisition of IORM. We had no operating revenues or gross margins prior to November 18, 2025."
+
+【Note 13 主要客戶（2025 全年）】
+"Customer 1 73 %"
+"Customer 2 18 %"
+"All other customers 9 %"
+
+【Note 13 主要原料供應商（2025 全年）】
+"Vendor 1 81 %"
+"All other supply vendors 19 %"
+
+【Note 13 單一分部】
+"The Company operates in a single reportable operating segment; that segment being the vertically integrated, domestic rare earth element magnet production supply chain."
+
+【Note 反稀釋排除股數（2025｜2024，千股）】
+"12% Series A Cumulative Convertible Preferred Stock (1) 2,301 2,739"
+"Series A warrants 2,446 3,000"
+"Earnout shares 10,100 —"
+"Total 14,847 15,844"
+
+【Item 12 權益報酬計畫：RSU 流通數（2025-12-31）】
+"Equity compensation plans approved by security holders 2,169,865 (1)"
+"(1)Represents shares of our common stock issuable upon the settlement of restricted stock units outstanding under the following equity compensation plans: the 2024 Incentive Plan."
+
+【Item 1 業務：2029 年 10,000 MTPA 目標】
+"By 2029, we plan to build facilities in the U.S. capable of producing an aggregate of 10,000 MTPA of sintered NdFeB permanent magnet, beginning at our Stillwater Facility."
+
+【Item 1 業務：Stillwater Phase 1a／1b】
+"We commissioned Phase 1a of our Stillwater Facility in the first quarter of 2026. At full production capacity, we expect this line will produce approximately 600 MTPA of sintered NdFeB permanent magnet blocks. We are currently procuring equipment and completing engineering for commissioning of Phase 1b at the same facility. At full production capacity, we expect Phase 1b will produce approximately 600 MTPA of sintered NdFeB permanent magnet blocks."
+
+【Item 9A 內控評估排除 LCM】
+"We completed the acquisition of Less Common Metals Ltd. on November 18, 2025, and we are currently integrating Less Common Metals Ltd. into our internal control system."
+
+【Note 股東權益：12% Series A 可轉換特別股的持有人賣回權】
+"Put Rights. Unless prohibited by applicable law governing distributions to stockholders, the Series A Preferred Stock is redeemable at the option of the holder commencing any time after the 5th anniversary of the Closing at a price equal to the Accrued Value."
+
+【Note 股東權益：夾層分類】
+"In accordance with ASC 480-10-S99, the Company classified the Series A Preferred Stock subject to redemption in mezzanine equity as the redemption provisions are not solely within the control of the Company."

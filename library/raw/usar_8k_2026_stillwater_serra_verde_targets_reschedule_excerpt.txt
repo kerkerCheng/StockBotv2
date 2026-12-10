@@ -1,0 +1,48 @@
+Source URL (1): https://www.stocktitan.net/sec-filings/USAR/8-k-usa-rare-earth-inc-reports-material-event-fa242a1dd656.html
+Source URL (2): https://www.stocktitan.net/sec-filings/USAR/8-k-usa-rare-earth-inc-reports-material-event-93171784a9a5.html
+Source URL (3): https://www.stocktitan.net/sec-filings/USAR/8-k-usa-rare-earth-inc-reports-material-event-1844ef720d41.html
+Source URL (4): https://www.stocktitan.net/sec-filings/USAR/8-k-usa-rare-earth-inc-reports-material-event-e3a8a2669934.html
+
+Excerpt:
+[EXCERPT — 有限逐字引文] USA Rare Earth, Inc.（USAR）四份季度業績 8-K（Exhibit 99.1 新聞稿）裡同一組目標的原文與改期軌跡——Stillwater 開始出貨、600 MTPA run-rate、Phase／Line 1b（1,200 MTPA）、第二條加工線、Serra Verde Stage 1 4,000 tpa 與 Stage 2 6,400 tpa、Blacksburg
+PUBLISHED: (1) Date of Report 2026-03-30（FY2025 業績）；(2) 2026-05-13（2026Q1）；(3) 2026-08-10（2026Q2）；(4) 2026-11-09（2026Q3）
+RETRIEVED: 2026-12-10（www.sec.gov 對通用 UA 回 403；8-K 全文取自 StockTitan 申報鏡像頁，只取申報本文、去標籤；Date of Report 逐份核過）
+STORAGE: repo_excerpt（發行人申報的有限逐字節錄）
+VERIFY: 主 session 2026-12-10 以 verify_excerpts.py 對本機原檔逐句核過（引號內逐字命中）
+NOTE: 發行人自述的目標（forward-looking），不是已發生的事實。同一個目標在不同日期的寫法並列，用來量「改期」。
+  NOTE: 讀法：(1)(2) 寫 Q2 2026 開始履行客戶訂單、Q4 2026 達 600 MTPA run-rate、Phase 1b 在 Q1 2027 達 1,200 MTPA；(3) 仍寫 Q4 2026 600 MTPA；
+  (4) 實際第一筆磁材銷售在 2026-09，Line 1b 改成 Q2 2027；(4) 的 2027 目標清單不再列「Q4 2026 600 MTPA run-rate」。
+  NOTE: (4) 自己前後不一致：本文說第二條加工線「by the end of 2026」，同一份的目標清單寫「Q1 2027」。另 Q3 法說 CEO 說 Line B「quarter 1 of next year」、CFO 說「in Q2」（見 Q3 法說節錄）。
+
+【(1) 2026-03-30：Stillwater 開始履行訂單、600 MTPA、1,200 MTPA】
+"This should enable the Company to begin fulfilling customer orders for sintered neodymium-iron-boron (NdFeB) permanent magnets in the second quarter of 2026. Phase 1a is expected to ramp to a run rate capacity of 600 metric tons per year (MTPA) by the end of Q4 2026. Phase 1b is expected to bring capacity at the Stillwater Facility to a total of 1,200 MTPA in Q1 2027."
+
+【(1) 2026-03-30：2026 年目標】
+"•Reach 600 MTPA of run-rate magnet manufacturing capacity at the Stillwater Facility in Q4 2026."
+
+【(2) 2026-05-13：同一段改寫成 Q2 2026】
+"This should enable the Company to begin fulfilling customer orders for sintered neodymium-iron-boron (NdFeB) permanent magnets in Q2 2026. Phase 1a is expected to ramp to a run rate capacity of 600 metric tons per year (MTPA) by the end of Q4 2026. Phase 1b is expected to bring capacity at the Stillwater Facility to a total of 1,200 MTPA in Q1 2027."
+
+【(3) 2026-08-10：600 MTPA 目標仍在】
+"•Reach 600 MTPA of run-rate magnet manufacturing capacity at the Stillwater Facility in Q4 2026: This manufacturing capacity build out is expected to support the Company’s growing pipeline of magnet customers across the aerospace, defense, semiconductor, industrial motor, heavy equipment, mobility, healthcare, and energy"
+
+【(3) 2026-08-10：Blacksburg 選址（南卡）】
+"In June 2026, the Company announced the selection of Blacksburg, South Carolina, as the site of a new magnet manufacturing and refined metals operation. The facility is targeting production capacity of 6,400 metric tons per annum (tpa) of NdFeB rare earth magnets and 5,000 tpa of strip-cast, metal and alloy."
+
+【(4) 2026-11-09：第一筆磁材銷售（2026-09）】
+"In September 2026, the Company sold the first NdFeb magnets produced at its 600 tpa magnet manufacturing facility in Stillwater, OK. The initial sales comprised sintered NdFeB block magnets, sold to a high-performance materials manufacturing company."
+
+【(4) 2026-11-09：第二條加工線（本文寫 2026 年底）】
+"The Company has installed the first magnet finishing line at Stillwater, with a second finishing line expected to be installed by the end of 2026, which will broaden the Company’s product offering."
+
+【(4) 2026-11-09：Blacksburg 動土與規模】
+"In September 2026, the Company broke ground on its new rare earth metal and magnet manufacturing facility in Blacksburg, South Carolina, marking a major step forward in the Company’s effort to build a secure, integrated rare earth supply chain for the United States and its allies."
+"Once operational, the facility is targeting production capacity of 6,400 tpa of strip cast metal and alloy feeding 6,400 tpa of sintered NdFeB permanent magnets."
+
+【(4) 2026-11-09：目標清單】
+"•By end of 2026: Finished magnet prototype sales to multiple customers from Stillwater"
+"•Q1 2027: Install second magnet finishing line at Stillwater, broadening product offering"
+"•Q1 2027: Publish Serra Verde SK-1300 report"
+"•Q2 2027: Commission Line 1b at Stillwater, adding an additional 600 tpa of magnet manufacturing capacity for a total of 1,200 tpa"
+"•Q2 2027: Serra Verde Stage 1 ramp complete, 4,000 tpa TREO run rate"
+"•By end of 2027: Serra Verde Stage 2 ramp complete, 6,400 tpa TREO run rate"

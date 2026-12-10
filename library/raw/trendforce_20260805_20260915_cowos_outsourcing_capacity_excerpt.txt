@@ -1,0 +1,20 @@
+SOURCE: TrendForce News 兩篇（產業媒體，轉述韓國 ETNews、Mydrivers、台灣中央社、經濟日報引述的法人估計）
+URL: https://www.trendforce.com/news/2026/08/05/news-tsmc-reportedly-expands-outsourcing-of-key-cowos-front-end-step-to-osats-amid-rising-nvidia-asic-demand/
+URL: https://www.trendforce.com/news/2026/09/15/news-ases-spil-reportedly-nears-arizona-expansion-as-tsmc-amkor-step-up-u-s-advanced-packaging-push/
+PUBLISHED: 2026-08-05；2026-09-15
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（HTML 本機抽字、空白正規化，逐字）
+VERIFY: 2026-12-10 主 session 再核：本機原檔 87 句逐字 84（Reuters 3 句沒中是原頁夾帶 U+2060／U+200C 不可見字元，NOTE 已註明）；標 [未核] 的 22 句用 EDGAR 全文搜尋（精確片語、限 Amkor CIK、取每句前 12 字）全部命中，例外：10-Q 韓國現金支援那句只核到開頭四個字、Rule 10b5-1 那句片語太常見（117 份命中）——這兩句當未核
+NOTE: 產業媒體轉述（tier 3）；數字都是「reportedly」或法人估計，不是台積電、日月光、Amkor 的一手。用途：2.5D 封裝那一站各家新產能的時間線（供給時鐘的旁證）與「成立了卻不是它」——外包的 CoW 先給了日月光，Amkor 在這兩篇裡只是 WoS 的長期授權廠之一。
+
+【2026-08-05：台積電擴大 CoW 外包】
+"According to ETNews, sources say the company has decided to expand outsourcing of CoW (Chip-on-Wafer), a key step in its CoWoS packaging technology for AI chips, to OSAT companies including ASE."
+"OSAT companies including ASE, Amkor, and SPIL have long manufactured WoS packages under technology licenses from TSMC. Although the company has also outsourced some CoW production, the outsourced volumes have reportedly remained limited."
+"Meanwhile, the report notes that TSMC’s monthly CoWoS capacity is projected to increase from approximately 70,000 wafers in 2025 to 130,000–140,000 wafers by the end of 2026. Even so, the report estimates that the CoWoS supply-demand gap will remain at approximately 20% in 2026."
+"Under this model, chipmakers would continue outsourcing wafer fabrication to TSMC before shipping completed wafers directly to ASE or SPIL for end-to-end CoWoS packaging."
+
+【2026-09-15：矽品亞利桑那、斗六 CoWoS 新廠；台積電與非台積電產能估計】
+"Construction began in mid-August on a new plant in Douliu, which is expected to introduce CoWoS advanced packaging."
+"According to Economic Daily News, institutional investors say TSMC’s CoWoS capacity is expected to double from 130,000 wafers per month by the end of 2026 to 260,000 by the end of 2028, with expansion focused on its AP9/10 sites in Arizona and AP7 in Taiwan."
+"As Economic Daily News notes, institutional investors estimate that non-TSMC players, including ASE and Amkor, will expand capacity equivalent to 110,000 CoWoS wafers per month by the end of 2028. For Intel’s EMIB-T, institutional investors estimate that 12-inch CoWoS-equivalent capacity could reach 15,000–20,000 wafers per month in 2027 and 40,000–45,000 in 2028."
+"According to Central News Agency, its first advanced packaging facility in the state is planned to come online before 2029."

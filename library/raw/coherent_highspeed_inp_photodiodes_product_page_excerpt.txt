@@ -1,0 +1,20 @@
+SOURCE: Coherent Corp.（COHR）產品頁「High-Speed InP Photodiodes」
+URL: https://www.coherent.com/highspeed-inp-photodiodes.html
+PUBLISHED: 產品頁，頁面未印日期（不得當成發布日）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（公司公開產品頁有限逐字節錄；HTML 去標籤後照抄）
+VERIFY: 2026-12-10 主 session 以獨立腳本對本機原檔核引號內 178 句：逐字 166、去空白才中 7（表格列）、沒中 5——旭創招股書供應商表 3 列是原檔跨行表格加 /H1100 字型殘字（人工對過第 9036–9090 行，數字與文字相同）、富果 2 句是網頁讀取工具轉錄、本機沒存原檔（STORAGE 已註明）
+NOTE: 對手（同時也是模組廠）自述：Coherent 有自家 200 Gb/s PAM4 lane 的 InP PD 對外產品。它的新聞稿（ir.coherent.com）抓取被拒（Access Denied），新聞稿的日期與「量產時間」只看到搜尋摘要、沒有原文，所以這裡不收日期。Coherent 6 吋線生產高速 PD 的法說原話已在 library/raw/cohr_q1fy27_earnings_call_substrates_excerpt.txt 第 10 行。
+
+【Description】
+"High-speed photodiodes engineered to meet the demanding requirements of longwave fiber-optic communications systems.Designed for use in the next generation of 800G and 1.6T transceivers with 200 Gb/s PAM4 optical lanes, the high-speed photodiodes provide major advancements in reliability and performance for data center applications."
+
+【Key Feature】
+"Available in singlet configuration and 1x4 arrays with integrated lenses"
+"3 dB bandwidth greater than 50 GHz"
+"Low capacitance of 50 femtofarads (fF)"
+
+【Specifications】
+"Data Rate (Gb/s)"
+"200"
+NOTE: 規格表欄名與值在頁面上是相鄰兩格，去標籤後分兩行。

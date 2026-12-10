@@ -1,0 +1,21 @@
+SOURCE: ASE Technology Holding Co., Ltd.（ASX／3711.TW）2026 年第三季法說會逐字稿——Motley Fool 第三方轉錄，Webull 新聞頁轉載（非發行人文件）
+URL: https://www.webull.com/news/15832172535903232
+PUBLISHED: 2026-10-29（法說日；轉載頁標「The Motley Fool · 10/29」）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（HTML 本機抽字、空白正規化；只取講者原話，不取編輯摘要框）
+VERIFY: 2026-12-10 主 session 再核：本機原檔 87 句逐字 84（Reuters 3 句沒中是原頁夾帶 U+2060／U+200C 不可見字元，NOTE 已註明）；標 [未核] 的 22 句用 EDGAR 全文搜尋（精確片語、限 Amkor CIK、取每句前 12 字）全部命中，例外：10-Q 韓國現金支援那句只核到開頭四個字、Rule 10b5-1 那句片語太常見（117 份命中）——這兩句當未核
+NOTE: 第三方轉錄（tier 2）；講者是日月光投控投資人關係主管 Kenneth Hsiang、財務長 Joseph Tung——對手（同一站的封測廠）自述。用途：Amkor 押的 2.5D／中介層封裝那一站，對手自己的量與產能吃緊程度（供給時鐘、「成立了卻不是它」）。full process＝日月光自己做完整的 CoWoS 類流程（含 CoW），不只做 oS。
+
+【投資人關係主管開場：產能利用率】
+"During the third quarter, our ATM capacities ran at or near full utilization rates. Demand for our services continues to outpace our ability to supply such services within our LEAP and much of our non-LEAP capacities."
+
+【同上：資本支出與廠房】
+"We believe the ability to accelerate CapEx at this point to be beneficial to the company as it allows us to bring in new manufacturing capacity at a time when we are running full."
+"We currently have 22 ongoing building projects in Taiwan."
+
+【問答（Sunny Lin）：2027 年 LEAP（財務長）】
+"For 2027, we're expecting to remain as we last projected to double our LEAP revenue for the year."
+"As I said, we are upping our 2026 LEAP revenue from originally USD 3.7 billion that we mentioned last quarter to over USD 4 billion for this year."
+
+【問答（Sunny Lin）：full process CoWoS（財務長）】
+"I think for 2026, our full process revenue is on track, and we're keeping a USD 300 million revenue for the year. And I think the -- everything else is going on as planned. And for next year, we are expecting over USD 1 billion revenue coming from full process. And of course, the yield is at the level that we can get into mass production and major shipments."

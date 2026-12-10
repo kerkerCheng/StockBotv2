@@ -1,0 +1,154 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/1821769/000162828026069551/nvts-20260930.htm
+
+Excerpt:
+SOURCE: Navitas Semiconductor Corporation — Form 10-Q for the quarterly period ended September 30, 2026（補充節錄）
+URL: https://www.sec.gov/Archives/edgar/data/1821769/000162828026069551/nvts-20260930.htm（同一份申報的 IR 站鏡像：https://ir.navitassemi.com/node/12161/html；www.sec.gov 對通用 UA 回 403，全文改從 IR 鏡像取，HTML 轉文字）
+PUBLISHED: 2026-11-03（EDGAR 申報日，accession 0001628280-26-069551）
+RETRIEVED: 2026-12-10（逐字摘錄；段名為摘錄者所加；表格列是 HTML 轉文字後的一列，欄位以空白隔開）
+STORAGE: repo_excerpt（有限逐字節錄；草稿，主 session 回原檔核對後才存進 library/raw）
+VERIFY: 主 session 2026-12-10 以 verify_excerpts.py 對本機原檔逐句核過（引號內逐字命中）
+NOTE: 補自家庫 nvts_10q_2026q3_excerpt.txt 沒收的段：資產負債表全部負債列、Distributor C、存貨非流動、稀釋性證券、選擇權與 RSU 流通數（只抄股數那一段，履約價不抄）、2026 年獎金以股票結算、Claros 或有對價股數、設備分期、晶圓代工模式、依終端客戶國別營收。發行人自述，未經查核（季報）。
+  單位：資產負債表與國別營收為千美元；百分比照原文。經銷商字母代號每一份申報各自編，跨期不能對號。
+
+【資產負債表表頭】
+"(In thousands, except shares and par value) September 30, 2026 December 31, 2025"
+【現金】
+"Cash and cash equivalents $ 531,479 $ 236,857"
+【存貨，流動】
+"Inventories 21,151 13,283"
+【受限現金】
+"Restricted cash 363 1,745"
+【流動資產合計】
+"Total current assets 575,310 259,905"
+【存貨，非流動】
+"Inventories, noncurrent 11,237 —"
+【其他資產】
+"Other assets 8,078 8,380"
+【總資產】
+"Total assets $ 810,059 $ 500,469"
+【應付與應計】
+"Accounts payable and other accrued expenses $ 24,260 $ 22,350"
+【應計薪酬】
+"Accrued compensation expenses 7,298 4,949"
+【營業租賃，流動】
+"Operating lease liabilities, current 2,179 1,866"
+【融資租賃，流動】
+"335 323"
+【Earnout 負債】
+"Earnout liability — 22,632"
+【流動負債合計】
+"Total current liabilities 34,072 52,120"
+【營業租賃，非流動】
+"Operating lease liabilities noncurrent 3,886 3,827"
+【融資租賃，非流動】
+"Finance lease liabilities noncurrent 203 456"
+【遞延所得稅負債】
+"Deferred tax liabilities 274 405"
+【負債合計】
+"Total liabilities 38,435 56,808"
+【股數（資產負債表日）】
+"Class A common stock, $0.0001 par value, 740,000,000 shares authorized as of September 30, 2026 and December 31, 2025, and 262,162,970 and 230,525,464 shares issued and outstanding at September 30, 2026 and December 31, 2025, respectively"
+【累積虧損】
+"Accumulated deficit (800,850) (501,739)"
+【權益合計】
+"Total stockholders’ equity 771,624 443,661"
+
+【現金流量表：設備分期還款】
+"Payments on equipment financing obligation (2,599) —"
+【Note 14 設備分期】
+"In December 2024, the Company entered into an agreement with a vendor for the purchase of equipment wherein the Company will make quarterly installment payments of $0.9 million during 2026. As of September 30, 2026 and December 31, 2025, $0.9 million and $3.2 million were recorded within accounts payable and other accrued expenses, respectively."
+【Note 6 現金中的貨幣市場基金】
+"Money market funds $ 492,550 $ — $ — $ 492,550 $ 185,050 $ — $ — $ 185,050"
+【Note 1 ATM（2026Q2 賣股；Q3 未動用）】
+"During the three months ended June 30, 2026, the Company sold approximately 17.4 million shares of Class A common stock in at-the-market offerings, for gross proceeds of approximately $380.7 million and offering-related costs of approximately $7.6 million. The sales were made under two Sales Agreements: the first, entered into on May 11, 2026, terminated on May 12, 2026 upon completion of its $125.0 million offering, and the second, entered into on June 8, 2026, provides for sales of up to $500.0 million. No shares were sold under either agreement during the three months ended September 30, 2026, and approximately $244.3 million remained available under the second agreement as of September 30, 2026."
+
+【Note 3 加權股數表頭】
+"2026 2025 2026 2025"
+【Note 3 基本加權股數】
+"Weighted-average common shares - basic common stock 261,529 212,681 243,865 199,931"
+【Note 3 稀釋增量】
+"Stock options and other dilutive awards — — — —"
+【Note 3 未計入稀釋的潛在股數】
+"Dilutive shares excluded ¹ 3,688 4,268 4,748 2,572"
+【Note 3 附註】
+"¹ The Company’s potentially dilutive securities, which include unexercised stock options, unvested restricted stock units, and 2022 ESPP (as defined below) shares have been excluded from the computation of diluted net loss per share as the effect would be to reduce the net loss per share for the three and nine months ended September 30, 2026 and 2025."
+【Note 3 earnout 已清】
+"As of September 30, 2026, there were no earnout shares or sponsor earnout shares excluded from diluted weighted-average common shares based on performance, market or forfeiture conditions. The Company’s earnout obligations were settled during the three months ended June 30, 2026, and no earnout liability remained outstanding as of September 30, 2026."
+【Earnout 結清股數】
+"The earnout obligations were settled primarily through the issuance of an aggregate of 9.8 million shares of Class A common stock across Triggering Event I, Triggering Event II, and Triggering Event III. As of June 30, 2026, all earnout obligations had been settled and no earnout liability remained outstanding."
+【選擇權流通（只抄股數，千股）】
+"Outstanding at September 30, 2026 1,337"
+【RSU 流通（只抄股數，千股；表在選擇權表之後）】
+"Outstanding at September 30, 2026 6,975"
+【2026 年獎金以股票結算】
+"As of September 30, 2026, the Company accrued $5.6 million for its 2026 annual bonus, which is expected to be settled in the first quarter of 2027 through the issuance of shares. The actual number of shares will be based on the share price at the date of settlement."
+【Note 16 Claros 發行股數（只抄到股數）】
+"and 6,912,669 shares of Class A common stock"
+【Note 16 Claros 或有對價股數】
+"Consideration transferred also included contingent consideration of up to 1,289,869 additional shares of Class A common stock"
+【Note 16 Claros 或有對價條件】
+"are payable to eligible former Claros security holders upon achievement of specified business milestones during the period from closing through the day immediately preceding the second anniversary of closing."
+【Note 16 Claros 現金】
+"Consideration transferred consisted of approximately $126 million in cash, net of approximately $9.4 million of cash acquired, subject to customary post-closing adjustments"
+
+【Note 4 客戶集中度說明】
+"A majority of the Company’s revenues are attributable to sales of the Company’s products to distributors of electronic components. These distributors sell the Company’s products to a range of end users, including original equipment manufacturers and merchant power supply manufacturers."
+【Note 4 表頭】
+"Customer 2026 2025 2026 2025"
+【Note 4 Distributor A】
+"Distributor A 55 % * 63 % *"
+【Note 4 Distributor B】
+"* 51 % * 51 %"
+【Note 4 Distributor C】
+"21 % * 12 % *"
+【Note 4 Distributor D】
+"* 14 % * 11 %"
+【Note 4 地區（帳單地）表頭】
+"Region 2026 2025 2026 2025"
+【Note 4 Hong Kong】
+"Hong Kong 65 % 54 % 72 % 57 %"
+【Note 4 United States】
+"United States 25 7 18 9"
+【Note 4 應收集中度 A】
+"Distributor A $ 1,875 33 % $ 860 26 %"
+【Note 4 應收集中度 C】
+"1,692 29 % * *"
+【Note 4 星號】
+"* Customer revenues or accounts receivable represented less than 10% of total revenues or accounts receivable."
+
+【存貨非流動是什麼】
+"Inventories not expected to be sold or consumed within twelve months of the balance sheet date are classified as Inventories, noncurrent. As of September 30, 2026, Inventories, noncurrent consisted primarily of GaN wafers purchased as buffer inventory to support the transition of GaN wafer supply to a new foundry partner."
+【MD&A 晶圓代工模式】
+"We operate as a fabless semiconductor design company and outsource wafer fabrication, assembly, and testing to qualified third-party manufacturing partners. This business model allows us to operate with relatively low capital expenditure requirements; however, our results depend on the capacity, cost structure, yield performance, and operational execution of our manufacturing partners."
+
+【MD&A 營收依終端客戶國別：說明】
+"We consider the domicile of our end customers, rather than the distributors we sell to directly, to be the basis of attributing revenues from external customers to individual countries."
+【MD&A 國別 Q3 表頭】
+"Country 2026 2025"
+【MD&A 國別 Q3 China】
+"China $ 4,063 29 % $ 5,258 52 %"
+【MD&A 國別 Q3 United States】
+"United States 7,383 53 2,124 21"
+【MD&A 國別 Q3 Asia excl. China】
+"Asia excluding China 1,108 8 1,011 10"
+【MD&A 國別 Q3 Europe】
+"Europe 1,437 10 1,719 17"
+【MD&A 國別 Q3 Total】
+"Total $ 13,991 100 % $ 10,112 100 %"
+【MD&A 國別前九月 China】
+"China $ 10,809 33 % $ 20,082 52 %"
+【MD&A 國別前九月 United States】
+"United States 14,915 45 9,269 24"
+【MD&A 國別前九月 Total】
+"Total $ 33,118 100 % $ 38,620 100 %"
+【MD&A 營收變動原因】
+"The increase in sales of $3.9 million, or 38%, for the three months ended September 30, 2026, was primarily due to growth in U.S. data center related revenue. For the nine months ended September 30, 2026, there was a decrease of $5.5 million, or 14%, primarily due to a decline in sales of mobile products in the Asia region, primarily China, and consumer markets, partially offset by an increase in U.S. data center related revenue."
+
+【Note 14 Wolfspeed 專利訴訟】
+"On or about July 7, 2026, Wolfspeed filed a patent infringement lawsuit in the United States District Court for the District of Delaware against the Company and several of its affiliates. The lawsuit alleges that certain Navitas GaN and SiC products infringe multiple Wolfspeed patents, including U.S. Patent Nos. 8,169,005, 10,998,418, 10,886,396, 10,749,443, and 11,888,392 and seeks monetary damages, injunctive relief and other relief."
+【Note 14 Wolfspeed 被訴產品】
+"The products against which Wolfspeed is asserting one or more of its patents include the Company’s GaNFast® products (e.g., models NV6115 and NV6512C), GaNSlim™ products, GaNSafe® products, and GaN field-effect transistor (“FET”) products, as well as its GeneSiC™ Metal Oxide Semiconductor Field Effect Transistor (“MOSFET”) products and SiCPAK™ Module products."
+【Note 14 Renesas 營業秘密訴訟】
+"On or about September 23, 2026, Renesas filed an amended complaint that added a third employee who is a former employee of Renesas as a defendant and asserted additional similar claims."
+【Note 14 Renesas 未估損失】
+"The Company has not recorded a liability for this matter. Given the preliminary stage of the proceeding, the Company is unable to estimate reasonably the possible loss or range of loss, if any."

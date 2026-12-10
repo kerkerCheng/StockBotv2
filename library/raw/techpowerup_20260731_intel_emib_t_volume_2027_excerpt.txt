@@ -1,0 +1,12 @@
+SOURCE: TechPowerUp 新聞「Intel's EMIB-T to Rival TSMC's CoWoS with 50% Cost Advantage, Volume Production in 2027」（產業媒體，轉述欣興電子的說法）
+URL: https://www.techpowerup.com/351274/intels-emib-t-to-rival-tsmcs-cowos-with-50-cost-advantage-volume-production-in-2027
+PUBLISHED: 2026-07-31
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（HTML 本機抽字、空白正規化，逐字）
+VERIFY: 2026-12-10 主 session 再核：本機原檔 87 句逐字 84（Reuters 3 句沒中是原頁夾帶 U+2060／U+200C 不可見字元，NOTE 已註明）；標 [未核] 的 22 句用 EDGAR 全文搜尋（精確片語、限 Amkor CIK、取每句前 12 字）全部命中，例外：10-Q 韓國現金支援那句只核到開頭四個字、Rule 10b5-1 那句片語太常見（117 份命中）——這兩句當未核
+NOTE: 產業媒體（tier 3），消息來源是基板廠欣興（賣 EMIB 基板、賺 EMIB 放量的錢）；Broadcom、Meta 考慮改用 EMIB 是轉述，沒有買方一手。用途：2.5D 中介層路線的岔路——不用矽中介層的橋接方案若成立，Amkor 的中介層產能（NVIDIA 付錢擴的那一塊）受害、Amkor 自己的 HDFO bridge 路線則可能受益（推一步）。
+
+【本文第 2 段】
+"According to Taiwan's Unimicron, which manufactures PCBs and silicon substrates, Intel's EMIB-T will reach high-volume production in 2027. The company also notes that customers, including ASIC designers like Broadcom and Meta, are considering switching from TSMC's CoWoS packaging to EMIB to reduce costs while maintaining the same benef"
+
+NOTE: 上一句抽字在「benef」被截斷（原頁那一段較長）；入庫前回原頁抄完整句。

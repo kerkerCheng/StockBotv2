@@ -1,0 +1,22 @@
+SOURCE: Amkor Technology 新聞稿「Amkor Technology Announces Strategic Partnership with NVIDIA to Expand Advanced Packaging and Test for Next-Generation AI Infrastructure」（Business Wire，2026-07-23）——iConnect007 轉載（「Amkor, NVIDIA Partner to Expand AI Packaging and Test」，2026-07-29）
+URL: https://iconnect007.com/article/150973/amkor-nvidia-partner-to-expand-ai-packaging-and-test/150970/ein（頁面 canonical：…/150970/aep，同一篇）
+PUBLISHED: 2026-07-23（新聞稿）；轉載 2026-07-29
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（HTML 本機抽字、空白正規化，逐字）
+VERIFY: 2026-12-10 主 session 再核：本機原檔 87 句逐字 84（Reuters 3 句沒中是原頁夾帶 U+2060／U+200C 不可見字元，NOTE 已註明）；標 [未核] 的 22 句用 EDGAR 全文搜尋（精確片語、限 Amkor CIK、取每句前 12 字）全部命中，例外：10-Q 韓國現金支援那句只核到開頭四個字、Rule 10b5-1 那句片語太常見（117 份命中）——這兩句當未核
+NOTE: 供應商發布、內含 NVIDIA 營運執行副總裁 Debora Shoquist 具名引述（買方的話在供應商的稿裡）。轉載版沒有金額；Business Wire 原文對本機 403。Amkor 自己說它已供應 NVIDIA 的資料中心處理器、網通晶片與下一代加速運算系統的先進封裝——沒有寫是 2.5D、HDFO 還是哪一種（L8：供應商自述）。
+
+【第 1 段】
+"Amkor Technology, Inc. announced a multi-year strategic partnership with NVIDIA to develop advanced semiconductor packaging and test technologies for next-generation AI and accelerated computing platforms. Under the agreement, NVIDIA will provide a prepayment to support the expansion of Amkor’s U.S. advanced packaging capacity."
+
+【第 2 段】
+"NVIDIA and Amkor will align their long-term roadmaps to advance technologies including high-density interconnects and next-generation heterogeneous integration."
+
+【第 3 段】
+"Amkor has delivered advanced packaging solutions that support the performance and reliability of NVIDIA platforms across a broad product portfolio, including data center processors, networking chipsets and next generation accelerated computing systems."
+
+【第 4 段】
+"NVIDIA’s capacity agreement supports Amkor’s expansion of U.S. capacity in Arizona, complementing the company’s established manufacturing footprint across Asia, to create a geographically diverse and resilient global supply chain."
+
+【NVIDIA 營運執行副總裁引述】
+"“Amkor’s global capabilities, combined with their committed investment in the United States, are critical components of building resilient AI infrastructure and accelerating next-generation technologies.”"

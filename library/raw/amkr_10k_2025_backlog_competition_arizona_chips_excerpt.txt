@@ -1,0 +1,52 @@
+SOURCE: Amkor Technology, Inc.（AMKR）Form 10-K（fiscal year ended 2025-12-31，accession 0001047127-26-000014）——Item 1 客戶／技術／競爭、Item 1A 訂單與客戶風險、CHIPS 補助、Item 2 亞利桑那、Item 7 預付與資本支出
+URL: https://www.sec.gov/Archives/edgar/data/1047127/000104712726000014/amkr-20251231.htm
+PUBLISHED: 2026-02-20（EDGAR 申報日）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（發行人申報的有限逐字節錄）
+VERIFY: 2026-12-10 主 session 再核：本機原檔 87 句逐字 84（Reuters 3 句沒中是原頁夾帶 U+2060／U+200C 不可見字元，NOTE 已註明）；標 [未核] 的 22 句用 EDGAR 全文搜尋（精確片語、限 Amkor CIK、取每句前 12 字）全部命中，例外：10-Q 韓國現金支援那句只核到開頭四個字、Rule 10b5-1 那句片語太常見（117 份命中）——這兩句當未核
+NOTE: www.sec.gov/Archives 對通用 UA 回 403，原文經網頁讀取代理分三段讀（字元 0–269,329；讀取代理讀到財報本表為止，附註讀不到）；標 [efts OK] 的已用 EDGAR 全文搜尋精確片語核過出現在 amkr-20251231.htm；[未核] 的入庫前回原文核。客戶占比那一句庫裡已有：library/raw/amkr_10k_2025_customers_end_markets_excerpt.txt:10。
+NOTE: 發行人自述（L8）。這份 10-K 用 efts 查「refund」「required to repay」「credited against」「applied against」都沒有命中（預付款的退還／沖抵條款沒有寫在 10-K 主文；2026-12-10）。
+
+【Item 1：Customers】
+"Our ten largest customers accounted for 72% of our net sales in 2025." [efts OK]
+"Direct sales to Apple and Qualcomm accounted for 29.8% and 11.1% of our net sales, respectively, for the year ended December 31, 2025." [efts OK：「Direct sales to Apple and Qualcomm accounted for 29.8% and 11.1% of our net sales」]
+
+【Item 1：Products——FCBGA／技術】
+"Some FCBGA products incorporate 2.5D technology, which utilizes high density silicon interposers" [efts OK]
+"Our advanced packages may incorporate Through Silicon Via (TSV) interconnects and silicon interposers," [未核]
+
+【Item 1：Competition】
+"We face competition from established packaging and test service providers primarily located in Asia, including ASE Technology, JCET Group and Powertech Technology." [efts OK：「including ASE Technology, JCET Group and Powertech Technology」]
+"Our IDM customers also evaluate our services and scale against their own in-house capabilities." [efts OK]
+
+【Item 1A：Risk Factors——foundries】
+"We face competition from foundries, which offer full turnkey services from silicon wafer fabrication through packaging and final test." [efts OK：「We face competition from foundries, which offer full turnkey services from silicon wafer fabrication」]
+
+【Item 1A：Risk Factors——The lack of contractually committed customer demand】
+"Our packaging and test business does not typically operate with any material backlog." [efts OK（限 2026 年 10-K 查得 1 筆即本檔）]
+"Generally, our customers do not commit to purchase any significant amount of packaging or test services" [efts OK]
+"our customers often reduce, cancel or delay their purchases of packaging and test services for a variety of reasons," [efts OK]
+
+【Item 1A：Risk Factors——The loss of certain customers】
+"Our ten largest customers accounted for, in the aggregate, 72% of our net sales for the year ended December 31, 2025." [庫裡 amkr_10q_2026q3_end_markets_advances_capex_excerpt.txt:40 的 10-Q 有同句]
+
+【Item 1A：Risk Factors——CHIPS Act】
+"In December 2024, the Commerce Department awarded us up to $407 million in direct funding pursuant to the CHIPS Act for the Arizona Facility." [efts OK：「the Commerce Department awarded us up to $407 million in direct funding pursuant to the CHIPS Act」]
+"This award requires us to achieve construction and production milestones and restricts us from undertaking certain activities." [efts OK：「This award requires us to achieve construction and production milestones」]
+"Any awards or incentives we receive could be subject to reduction, termination, or clawback," [efts OK：「Any awards or incentives we receive could be subject to reduction」]
+
+【Item 2：Properties——Arizona】
+"During 2025, we began construction of the first phase of the Arizona Facility, which will have approximately 1.8 million square feet of space." [efts OK：「which will have approximately 1.8 million square feet of space」]
+"Manufacturing is expected to begin in the first half of 2028." [efts OK]
+
+【Item 7：Liquidity——Customer advance payments】
+"We enter into customer advance payment agreements from time to time, some of which require standby letters of credit." [未核；10-Q 有同句]
+"As of December 31, 2025, we expect to receive approximately $300 million of advance payments over a two-year period, all of which will require standby letters of credit upon receipt." [efts OK：「approximately $300 million of advance payments over a two-year period」]
+
+【Item 7：CHIPS 補助與投資抵減】
+"In December 2024, we signed a Direct Funding Agreement with the Commerce Department for the award of up to $407 million in government incentives pursuant to the CHIPS Act, and no funds have been received to date." [efts OK：「and no funds have been received to date」]
+"In July 2025, the enactment of OBBBA increased the investment tax credit rate from 25% to 35% for qualified property placed in service after 2025." [未核]
+
+【Item 7：Capital expenditures】
+"In 2025, our capital expenditures totaled $904.6 million, or 13.5% of net sales, compared to $743.8 million, or 11.8% of net sales in 2024." [efts OK：「In 2025, our capital expenditures totaled $904.6 million, or 13.5% of net sales」]
+"We expect that our 2026 capital expenditures will be approximately $2.5 billion to $3.0 billion." [未核]

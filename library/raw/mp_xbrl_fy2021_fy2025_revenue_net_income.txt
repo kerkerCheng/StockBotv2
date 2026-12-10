@@ -1,0 +1,26 @@
+Source URL: https://data.sec.gov/api/xbrl/companyfacts/CIK0001801368.json
+
+Excerpt:
+[EXCERPT — XBRL 逐字列] MP Materials Corp.（MP）Form 10-K 的 XBRL 逐年營收與歸屬母公司淨利（FY2021–FY2025）——給 USAR 三條線卡「常態淨利率」與「週期」對照用（同業：美國稀土礦＋分離＋磁材）
+PUBLISHED: 2026-02-26（FY2025 10-K 申報；每一列的 filed 欄是那一列所屬申報的日期）
+RETRIEVED: 2026-12-10（data.sec.gov companyfacts API，CIK0001801368；通用 UA；下列每一行都是 JSON 原文的連續片段，存檔前逐行核對過在原檔裡）
+VERIFY: 主 session 2026-12-10 以 verify_excerpts.py 對本機原檔逐句核過（引號內逐字命中）
+NOTE: 第三方（同業 MP Materials 自己的申報；年度附會計師查核）。單位美元。是 USAR 的對手，不是 USAR 的數字。
+  推一步：淨利率 FY2021 約 40.7%、FY2022 約 54.8%、FY2023 約 9.6%、FY2024 約 −32.1%、FY2025 約 −38.3%（NetIncomeLoss ÷ RevenueFromContractWithCustomerExcludingAssessedTax，我們自己算的）。
+    MP 的營收在 FY2021–FY2023 以精礦（賣給中國盛和）為主、FY2025 起才有磁材前驅物與磁材；高峰兩年是 NdPr 價格高點，不是磁材製造的常態。
+
+【us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax——營收（FY2021–FY2025）】
+"RevenueFromContractWithCustomerExcludingAssessedTax":{"label":"Revenue from Contract with Customer, Excluding Assessed Tax"
+{"start":"2021-01-01","end":"2021-12-31","val":331952000,"accn":"0001801368-24-000014","fy":2023,"fp":"FY","form":"10-K","filed":"2024-02-28","frame":"CY2021"}
+{"start":"2022-01-01","end":"2022-12-31","val":527510000,"accn":"0001801368-25-000009","fy":2024,"fp":"FY","form":"10-K","filed":"2025-02-28","frame":"CY2022"}
+{"start":"2023-01-01","end":"2023-12-31","val":253445000,"accn":"0001801368-26-000008","fy":2025,"fp":"FY","form":"10-K","filed":"2026-02-26","frame":"CY2023"}
+{"start":"2024-01-01","end":"2024-12-31","val":203855000,"accn":"0001801368-26-000008","fy":2025,"fp":"FY","form":"10-K","filed":"2026-02-26","frame":"CY2024"}
+{"start":"2025-01-01","end":"2025-12-31","val":224441000,"accn":"0001801368-26-000008","fy":2025,"fp":"FY","form":"10-K","filed":"2026-02-26","frame":"CY2025"}
+
+【us-gaap:NetIncomeLoss——歸屬 MP Materials 的淨利（FY2021–FY2025）】
+"NetIncomeLoss":{"label":"Net Income (Loss) Attributable to Parent"
+{"start":"2021-01-01","end":"2021-12-31","val":135037000,"accn":"0001801368-24-000014","fy":2023,"fp":"FY","form":"10-K","filed":"2024-02-28"}
+{"start":"2022-01-01","end":"2022-12-31","val":289004000,"accn":"0001801368-25-000009","fy":2024,"fp":"FY","form":"10-K","filed":"2025-02-28"}
+{"start":"2023-01-01","end":"2023-12-31","val":24307000,"accn":"0001801368-26-000008","fy":2025,"fp":"FY","form":"10-K","filed":"2026-02-26"}
+{"start":"2024-01-01","end":"2024-12-31","val":-65424000,"accn":"0001801368-26-000008","fy":2025,"fp":"FY","form":"10-K","filed":"2026-02-26"}
+{"start":"2025-01-01","end":"2025-12-31","val":-85874000,"accn":"0001801368-26-000008","fy":2025,"fp":"FY","form":"10-K","filed":"2026-02-26"}
