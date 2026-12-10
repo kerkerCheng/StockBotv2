@@ -182,6 +182,16 @@ schtasks /Query /TN StockBotv2-BriefDeadline /FO LIST /V            # Status=Rea
 改時間：`config/daily_routine.json` 的 `drain.wrap_up_local`／`brief_deadline_local`（收工必須早於照寄）→
 `python scripts\register_drain_task.py`（dry-run）→ `--apply`。回滾：`drain.enabled=false`（⑲ 當場寄，回到 12-10 前）。
 
+#### Sandbox impact review 五步（2026-12-10 午：拆層的第三種決定「拆」＋短版 ③ 一行等你說的層）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | ⑱ 心跳組短版時多讀一本帳：`library/private/research/missing_layer_decisions.jsonl`（唯讀；`materialize --daily` 本來就讀它）＋ lead 登記（本來就讀）。寫入端只有互動 session 的 `python -m engine_b.missing_layers split／decline／undo`；`split` 另唯讀 lead 登記查研究題在不在。沒有新的排程、argv、主機、LLM 呼叫；不鑄號、不寫 authority |
+| **2 skill／prompt／本檔** | `skills/research-drain` 停放段（拆的命令、做那一題、排程喚醒輪可以做使用者點過的題）、`skills/daily-brief` ③（那一行）、ARCHITECTURE §6.9、CONCEPTS「圖上還沒有的層」；轉接檔由 `sync_agent_skills.py` 同步。排程 prompt 一字沒改 |
+| **3 最窄 rule** | 不新增 `.codex/rules`、不改 `.claude/settings*.json`、不加放行。排程喚醒輪照舊不記拆／不拆（使用者的判斷），只會做已登記、triaged_go 的研究題——這原本就是 drain 會做的 |
+| **4 permission contract test** | `tests/test_daily_page_layers_9c5.py` 加 6 條：拆收進已排研究且不再問、研究題不在登記照印、四種處境與等你說的次序、拆必指回研究題（寫入與讀回都拒）、CLI 拒收不存在的研究題、③ 那一行有／沒有／截斷／讀不到、③ 只有拆層時不印「沒有」。兩條變異——拆當成等你說、③ 不接那一行——全紅 |
+| **5 端到端 smoke** | 2026-12-10 真資料：第 1 堆 17 層各登記一題（`decompose:missing_layer_2026-12-10`，triaged_go tier 4）並記拆，第 2、3 堆 12 層記不拆；選題收據 `library/private/research_notes/decompose/missing_layer_2026-12-10.md`。心跳寫暫存檔（不寄、不寫快照）：真帳 ③ 不印那一行（0 層等你說）；同一份資料換空帳試組，印「圖上還沒有的層 29 層等你說拆不拆：…等 29 層」、標題「＋拆層 29」。`materialize --daily`：圖上還沒有的層 0；重啟 8790、health `code.stale=false`；headless Edge dump 每日頁有「目前沒有等你說的」「已排研究 17 層」（17 個「排隊中」）「已說不拆 12 層」、沒有 Error／undefined |
+
 #### Sandbox impact review 五步（2026-12-10：Phase 9C Step 9C.5 讀②修正——短版跟著 drain 走、daily 05:10、待你選只算做完、拆層的「不拆」、Drive 先清再傳、雷達排前面）
 
 | 步 | 結論 |

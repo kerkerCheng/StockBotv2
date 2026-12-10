@@ -4150,8 +4150,24 @@ function renderMissingLayers(m) {
   // 已說不拆、之後沒有新線索的層（讀②修正 C）：收起來，只留一句檔數——新線索點名就列回來
   const declined = m.declined || [];
   const declinedLine = declined.length ? `已說不拆 ${declined.length} 層（之後有新線索點名同一層才列回來）` : null;
+  // 已說拆的層（排進研究）：不再等你說，只留名字和研究題走到哪
+  const queued = m.queued || [];
+  const leadWord = { pending: '待判斷', triaged_go: '排隊中', researching: '研究中', action_prepared: '等入圖核准',
+    applied: '已入圖', parked: '停放', triaged_no_go: '判不做', '不在登記': '不在登記' };
+  const queuedBlock = () => {
+    if (!queued.length) return null;
+    const box = el('div', 'missing-layer-queued');
+    box.appendChild(el('div', 'note', `已排研究 ${queued.length} 層：`));
+    for (const q of queued) {
+      const st = (q.leads || []).map((l) => leadWord[l.status] || l.status).join('、') || '—';
+      box.appendChild(el('div', 'touch-lead', `${q.name}｜${st}`));
+    }
+    return box;
+  };
   if (!(m.groups || []).length) {
-    sec.appendChild(el('p', null, '目前沒有'));
+    sec.appendChild(el('p', null, '目前沒有等你說的'));
+    const qb = queuedBlock();
+    if (qb) sec.appendChild(qb);
     if (declinedLine) sec.appendChild(el('p', 'note', declinedLine));
     return sec;
   }
@@ -4167,6 +4183,8 @@ function renderMissingLayers(m) {
     for (const t of g.titles || []) row.appendChild(el('div', 'touch-lead', `${t.text}（${t.short}）`));
     sec.appendChild(row);
   }
+  const qb = queuedBlock();
+  if (qb) sec.appendChild(qb);
   if (declinedLine) sec.appendChild(el('p', 'note', declinedLine));
   sec.appendChild(el('p', 'note', m.note || '要不要拆由你點名；系統不鑄號'));
   return sec;

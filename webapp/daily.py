@@ -18,7 +18,7 @@ from typing import Any, Iterable, Mapping, Sequence
 
 from .contracts import STATE_SCHEMA_VERSIONS, canonical_digest, state_freshness_identity
 
-DAILY_MATERIALIZER_VERSION = "webapp-materialize-daily/3"
+DAILY_MATERIALIZER_VERSION = "webapp-materialize-daily/4"
 
 DAILY_THIS_IS_NOT: tuple[str, ...] = (
     "不是新的判讀：短版是 daily ⑱ 當下寫的檔，本頁照抄；TL;DR 那兩段是 LLM 寫的提議（每句指得回當天的 lead），"
@@ -91,32 +91,30 @@ def missing_layer_block(leads: Mapping[str, Mapping[str, Any]] | None, *,
 
     不拆（2026-12-10 讀②修正 C；`engine_b.missing_layers`）：`decisions`＝每一層最後一次的決定（鍵是 `layer_key`）。
     最後一次是「不拆」、而且之後沒有新線索點名它 → 收起來，只進 `declined`（一句「已說不拆 N 層」）；之後又有新線索 →
-    列回來重問，`reask` 帶上次不拆的日子、理由與之後來了幾則。`decisions_problem`＝不拆紀錄讀不到：全部照列並說一句。"""
-    from engine_b.missing_layers import layer_key, new_since
+    列回來重問，`reask` 帶上次不拆的日子、理由與之後來了幾則。`decisions_problem`＝不拆紀錄讀不到：全部照列並說一句。
+    同日加「拆」（已排研究）：那一層不再等你說，收進 `queued`（名字、日子、研究題與它現在的狀態）。分組與處境判定是
+    `engine_b.missing_layers.parked_groups`／`standing` 一份，短版 ③ 同一支（L16）。"""
+    from engine_b.missing_layers import parked_groups, standing
 
     if leads is None:
         return {"absence": {"kind": "upstream_unavailable", "reason": "lead 登記讀不到"}, "groups": [], "tagged": 0,
-                "declined": []}
-    buckets: dict[str, dict[str, Any]] = {}
-    for lead_id, lead in leads.items():
-        refs = lead.get("refs") or {}
-        name = str(refs.get("missing_layer_name") or "").strip()
-        if lead.get("status") != "parked" or not name:
-            continue
-        group = buckets.setdefault(layer_key(name), {"name": name, "parents": [], "rows": []})
-        parent = str(refs.get("missing_layer_parent") or "").strip()
-        if parent and parent not in group["parents"]:
-            group["parents"].append(parent)
-        group["rows"].append((str(lead.get("first_seen") or "")[:10], str(lead_id), lead))
+                "declined": [], "queued": []}
     out = []
     declined = []
-    for key, group in buckets.items():
-        rows = sorted(group["rows"], key=lambda r: (r[0], r[1]), reverse=True)
+    queued = []
+    for key, group in parked_groups(leads).items():
+        rows = group["rows"]
         decision = (decisions or {}).get(key)
-        fresh = new_since(decision, [r[2].get("first_seen") for r in rows])
-        if fresh == 0:
+        kind, fresh = standing(decision, rows)
+        if kind == "declined":
             declined.append({"name": group["name"], "count": len(rows), "at": str(decision.get("at"))[:10],
                              "why": decision.get("why")})
+            continue
+        if kind == "queued":
+            queued.append({"name": group["name"], "count": len(rows), "at": str(decision.get("at"))[:10],
+                           "why": decision.get("why"),
+                           "leads": [{"short": str(x)[:13], "status": (leads.get(x) or {}).get("status") or "不在登記"}
+                                     for x in decision.get("leads") or []]})
             continue
         out.append({
             "name": group["name"],
@@ -129,11 +127,13 @@ def missing_layer_block(leads: Mapping[str, Mapping[str, Any]] | None, *,
         })
     out.sort(key=lambda g: (g["latest"] or "", g["name"]), reverse=True)
     declined.sort(key=lambda g: g["name"])
-    note = "要不要拆由你點名；系統不鑄號。不拆的一句話回我，記下後收起來，之後有新線索點名同一層才列回來"
+    queued.sort(key=lambda g: g["name"])
+    note = ("要不要拆由你點名；系統不鑄號。回「拆 X」排進研究（登記「誰供應這一層」的研究題）、回「X 不拆」收起來"
+            "（之後有新線索點名同一層才列回來）")
     if decisions_problem:
-        note += f"（⚠ 不拆的紀錄讀不到：{decisions_problem}——這一次全部照列）"
+        note += f"（⚠ 拆／不拆的紀錄讀不到：{decisions_problem}——這一次全部照列）"
     return {"absence": None, "groups": out, "tagged": sum(g["count"] for g in out), "declined": declined,
-            "note": note}
+            "queued": queued, "note": note}
 
 
 def layer_names_from(layers: Iterable[Mapping[str, Any]]) -> tuple[dict[str, str], list[str]]:

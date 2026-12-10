@@ -453,6 +453,12 @@ watch 等的就是這句點名的已登記公司（2026-10-08）；沒點名任�
 要不要拆由使用者點名、系統不鑄號——只是點名圖上已有的層缺讀圖或缺座位的，不算缺層、不填。
 使用者說某一層**不拆**（2026-12-10 讀②修正 C）：互動 session 照他的話記 `python -m engine_b.missing_layers decline --name "<層名>" --why "<他的話>"`
 （記錯了用 `undo`；`list` 看現況）——只能追加；那一層從每日頁收起來，之後停放的新線索又點名它才列回來重問。排程喚醒輪不記（那是使用者的判斷）。
+使用者說某一層**拆**（2026-12-10「第一堆直接先排拆吧」）：先照 `skills/system-decompose` Step 5 登記一題「誰供應〈層名〉？幾家能做、換掉要多久、
+有沒有客戶資本承諾？」（`register --source decompose:<slug>` ＋ `triage --go --tier 4 … --classified-by interactive:directed`，理由列出點名那一層的停放線索），
+再記 `python -m engine_b.missing_layers split --name "<層名>" --why "<他的話>" --lead <研究題 lead_id>`（研究題不在 lead 登記就拒收）；
+那一層從「等你說」移到「已排研究」，每日頁印研究題走到哪。選題收據寫進 `library/private/research_notes/decompose/`。
+**做那一題**（`decompose:` 來源的 triaged_go；排程喚醒輪也可以做——題是使用者點的，做的只是研究）：照 system-decompose Step 2–4 由一手規格拆，
+產出照常是研究地圖與 pq1 題、不入圖；那一層的節點日後入圖了，點名它的停放線索要重新處理（離開停放才會從每日頁消失）。
 **處理或停放一條 lead 之前先跑影響對照**（2026-10-21 雷達精進 C4）：`python -m engine_b.impact --lead <lead_id>`——它列出這則碰到的
 敘事（哪一格）、讀圖、在盯條件。`parked_reason` 要**逐條處置對照列出的在盯條件**：寫出 watch id（`ew_0762` 簡寫可）與
 「不相關（為什麼）／等一手（等誰）／已處理（改了哪份讀圖或敘事）」。沒寫到的會出現在心跳段 3「停放未處置對照 N 筆」，處置完才歸零。

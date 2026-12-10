@@ -213,3 +213,122 @@ def test_daily_page_renders_both_blocks_with_their_empty_and_absent_forms() -> N
     assert "今天沒有" in touched and "t.absence.reason" in touched and "'#/graph/'" in touched
     missing = js[js.index("function renderMissingLayers"):js.index("async function renderDaily")]
     assert "目前沒有" in missing and "系統不鑄號" in missing
+    assert "m.queued" in missing and "已排研究" in missing       # 已說拆的層：只留名字與研究題走到哪
+
+
+# ---------------------------------------------------------------------------
+# 2026-12-10 使用者：「我要手動去翻 app 的每日頁自己去看嗎？」「第一堆直接先排拆吧 2，3先不用」——
+# 第三種決定「拆」（排進研究，必指回研究題）＋短版 ③ 一行等你說的層；每日頁與 ③ 同一支判定（L16）
+# ---------------------------------------------------------------------------
+
+def _store(tmp_path):
+    from datetime import datetime, timezone
+
+    from engine_b import missing_layers as ml
+
+    ledger = tmp_path / "decisions.jsonl"
+    at = datetime(2026, 12, 10, 1, 0, tzinfo=timezone.utc)
+    ml.record("CPO 光引擎", "拆", "使用者 12-10「第一堆直接先排拆吧」", path=ledger, now=at,
+              leads=["lead_q00000000001"])
+    ml.record("玻璃基板", "不拆", "使用者 12-10「2，3先不用」", path=ledger, now=at)
+    leads = {
+        "lead_111111111111": _parked("CPO 光引擎", first_seen="2026-12-01T00:00:00Z"),
+        "lead_222222222222": _parked("cpo光引擎", first_seen="2026-12-12T00:00:00Z"),    # 拆之後才來：不重問
+        "lead_444444444444": _parked("玻璃基板", first_seen="2026-12-03T00:00:00Z"),
+        "lead_555555555555": _parked("混合鍵合", first_seen="2026-12-05T00:00:00Z"),
+        "lead_q00000000001": {"status": "triaged_go", "first_seen": "2026-12-10T01:00:00Z", "refs": {}},
+    }
+    return ml, ledger, leads
+
+
+def test_split_layer_is_queued_not_asked_and_shows_its_research_question(tmp_path) -> None:
+    ml, ledger, leads = _store(tmp_path)
+    decisions = ml.latest_by_key(ml.load(ledger)[0])
+    block = missing_layer_block(leads, layer_names={}, decisions=decisions)
+    assert [g["name"] for g in block["groups"]] == ["混合鍵合"] and block["tagged"] == 1
+    assert block["queued"] == [{"name": "CPO 光引擎", "count": 2, "at": "2026-12-10",
+                                "why": "使用者 12-10「第一堆直接先排拆吧」",
+                                "leads": [{"short": "lead_q0000000", "status": "triaged_go"}]}]
+    assert [d["name"] for d in block["declined"]] == ["玻璃基板"]
+    # 研究題不在登記（被刪或打錯）：照印「不在登記」，不靜默變成「沒有研究題」
+    del leads["lead_q00000000001"]
+    gone = missing_layer_block(leads, layer_names={}, decisions=decisions)
+    assert gone["queued"][0]["leads"] == [{"short": "lead_q0000000", "status": "不在登記"}]
+    # 同一支判定：③ 等你說的層＝每日頁的 groups
+    assert [g["name"] for g in ml.awaiting(leads, decisions)] == [g["name"] for g in gone["groups"]]
+
+
+def test_standing_states_and_awaiting_order(tmp_path) -> None:
+    ml, ledger, leads = _store(tmp_path)
+    rows = [("2026-12-01", "l", {"first_seen": "2026-12-01T00:00:00Z"})]
+    assert ml.standing(None, rows) == ("ask", None)
+    assert ml.standing({"decision": "撤回", "at": "2026-12-10T00:00:00+00:00"}, rows) == ("ask", None)
+    assert ml.standing({"decision": "拆", "leads": ["x"]}, rows) == ("queued", None)
+    assert ml.standing({"decision": "不拆", "at": "2026-12-10T00:00:00+00:00"}, rows) == ("declined", 0)
+    later = [("2026-12-12", "m", {"first_seen": "2026-12-12T00:00:00Z"}), *rows]
+    assert ml.standing({"decision": "不拆", "at": "2026-12-10T00:00:00+00:00"}, later) == ("reask", 1)
+    # 帳讀不到（None）＝每一層都當沒說過，新的先
+    assert [g["name"] for g in ml.awaiting(leads, None)] == ["CPO 光引擎", "混合鍵合", "玻璃基板"]
+    leads["lead_666666666666"] = _parked("玻璃基板", first_seen="2026-12-11T00:00:00Z")
+    out = ml.awaiting(leads, ml.latest_by_key(ml.load(ledger)[0]))
+    assert out == [{"name": "玻璃基板", "count": 2, "latest": "2026-12-11", "reask": 1},
+                   {"name": "混合鍵合", "count": 1, "latest": "2026-12-05", "reask": None}]
+
+
+def test_split_must_point_at_a_research_question(tmp_path) -> None:
+    from engine_b import missing_layers as ml
+
+    ledger = tmp_path / "d.jsonl"
+    with pytest.raises(ValueError):
+        ml.record("層", "拆", "使用者說拆", path=ledger)                     # 沒指回研究題＝說排了其實沒排
+    with pytest.raises(ValueError):
+        ml.record("層", "不拆", "x", path=ledger, leads=["lead_x"])          # 只有拆帶研究題
+    assert not ledger.exists()
+    ledger.write_text(json.dumps({"name": "層", "decision": "拆", "why": "x"}, ensure_ascii=False) + "\n",
+                      encoding="utf-8")
+    rows, problems = ml.load(ledger)
+    assert rows == [] and problems == ["第 1 行是「拆」卻沒指回研究題"]
+
+
+def test_split_cli_refuses_an_unknown_lead(tmp_path, monkeypatch) -> None:
+    from engine_b import leads as leads_mod
+    from engine_b import missing_layers as ml
+
+    ledger = tmp_path / "d.jsonl"
+    monkeypatch.setattr(ml, "DECISIONS_PATH", ledger)
+    monkeypatch.setattr(leads_mod, "load", lambda *a, **k: {"leads": {"lead_known000001": {"status": "triaged_go"}}})
+    argv = ["split", "--name", "混合鍵合", "--why", "使用者 12-10"]
+    assert ml.main([*argv, "--lead", "lead_nope00000001"]) == 2 and not ledger.exists()
+    assert ml.main([*argv, "--lead", "lead_known000001"]) == 0
+    assert ml.load(ledger)[0][0]["leads"] == ["lead_known000001"]
+
+
+def test_brief_layer_line_present_absent_truncated_and_unreadable() -> None:
+    from crons.daily_brief import MISSING_LAYER_NAMES, missing_layer_lines
+
+    assert missing_layer_lines([]) == []
+    assert missing_layer_lines(None, problem="OSError") == ["- 圖上還沒有的層：讀不到（OSError）"]
+    one = missing_layer_lines([{"name": "混合鍵合", "count": 3, "latest": "2026-12-05", "reask": None},
+                               {"name": "玻璃基板", "count": 2, "latest": "2026-12-03", "reask": 1}])
+    assert len(one) == 1 and "2 層等你說拆不拆" in one[0]
+    assert "混合鍵合（3 則）、玻璃基板（重問，新 1 則）" in one[0] and "回「拆 X」" in one[0] and "APP 每日頁" in one[0]
+    many = [{"name": f"層{i}", "count": 1, "latest": None, "reask": None} for i in range(MISSING_LAYER_NAMES + 2)]
+    line = missing_layer_lines(many, decisions_problem="OSError")[0]
+    assert f"…等 {MISSING_LAYER_NAMES + 2} 層" in line and f"層{MISSING_LAYER_NAMES}（" not in line
+    assert "帳讀不到：OSError" in line
+
+
+def test_brief_section_three_counts_layers_and_is_not_empty_with_only_layers() -> None:
+    from types import SimpleNamespace
+
+    from crons.daily_brief import decisions_block
+
+    layer = ["- **圖上還沒有的層 2 層等你說拆不拆**：…"]
+    lines, batch = decisions_block(actionable=[], problem=None, todo_mod=SimpleNamespace(), open_choice=[],
+                                   layers=layer, layer_count=2)
+    assert lines == ["### ③ 待你決定（0＋拆層 2）", *layer] and batch is None
+    empty, _ = decisions_block(actionable=[], problem=None, todo_mod=SimpleNamespace(), open_choice=[])
+    assert empty == ["### ③ 待你決定（0）", "- 沒有"]
+    broken, _ = decisions_block(actionable=None, problem="OSError", todo_mod=SimpleNamespace(), open_choice=[],
+                                layers=layer, layer_count=2)
+    assert broken == ["### ③ 待你決定（讀不到：OSError）", *layer]

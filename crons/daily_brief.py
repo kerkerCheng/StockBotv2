@@ -621,6 +621,28 @@ def _open_choice_block(lines: Sequence[str] | None, problem: str | None, waiting
             *lines, *([waiting] if waiting else []), OPEN_CHOICE_ANSWER_LINE]
 
 
+#: 等你說拆不拆的層最多列幾個名字（其餘只報層數；細節在 APP 每日頁）。
+MISSING_LAYER_NAMES = 5
+
+
+def missing_layer_lines(rows: Sequence[Mapping[str, Any]] | None, *, problem: str | None = None,
+                        decisions_problem: str | None = None) -> list[str]:
+    """③ 的「圖上還沒有的層等你說拆不拆」（2026-12-10 使用者：「我要手動去翻 app 的每日頁自己去看嗎？」）：
+    `rows` 是 `engine_b.missing_layers.awaiting` 的輸出（每日頁同一支判定，L16）——已說拆（排進研究）、已說不拆而之後
+    沒有新線索的層都不在裡面。0 層不印；None＝lead 登記讀不到，說讀不到（INV-3）。`decisions_problem`＝拆／不拆的帳讀不到：
+    全部照列並說一句（不當成沒人說過，也不當成說過）。不鑄號、不排名：名字照最新一則的首見日（新的先）。"""
+    if rows is None:
+        return [f"- 圖上還沒有的層：讀不到（{problem}）"]
+    if not rows:
+        return []
+    names = [f"{g['name']}（{'重問，新 ' + str(g['reask']) if g.get('reask') else g['count']} 則）"
+             for g in rows[:MISSING_LAYER_NAMES]]
+    more = f"…等 {len(rows)} 層" if len(rows) > MISSING_LAYER_NAMES else ""
+    warn = f"（⚠ 拆／不拆的帳讀不到：{decisions_problem}，這一次全部照列）" if decisions_problem else ""
+    return [f"- **圖上還沒有的層 {len(rows)} 層等你說拆不拆**：{'、'.join(names)}{more}"
+            f"——回「拆 X」（排進研究）或「X 不拆」；細節在 APP 每日頁{warn}"]
+
+
 #: 回法那一行（兩種印法共用）。
 OPEN_CHOICE_ANSWER_LINE = (
     "- 回法：進＝下單後照成交記；不要／等到條件＝看了沒買 `python scripts/record_trade.py looked --symbol <代號> "
@@ -633,21 +655,24 @@ def decisions_block(*, actionable: Sequence[Mapping[str, Any]] | None, problem: 
                     open_problem: str | None = None, open_waiting: str | None = None,
                     open_stale: bool = False, open_no_card: int = 0, open_total: int | None = None,
                     open_departed: Sequence[str] | None = None, open_since: str | None = None,
-                    open_full_reason: str | None = None, open_not_done: int = 0) -> tuple[list[str], str | None]:
+                    open_full_reason: str | None = None, open_not_done: int = 0,
+                    layers: Sequence[str] = (), layer_count: int = 0) -> tuple[list[str], str | None]:
     """③ 待你決定：一條一塊——**[編號] 主詞**、細節一行、go＝、不含、圖會變、建議（2026-10-28 使用者核可的排版）。
     清單與批次指令跟心跳段 3 同一份（`todo.actionable_items`、`heartbeat.recommended_batch`）；go／不含的白話取自
     `todo.GO_PLAIN`（與 `GO_AUTHORIZATION` 同鍵，L16）。回（這一塊的行, 建議的批次指令或 None）——批次指令由
     `compose_brief` 單獨放最後一則。2026-10-07 起不含向你要文件（③b）。可開待你選（`open_choice_block`，傳進來的是
-    `open_choice_lines` 組好的行；None＝讀不到；`open_waiting`＝等到條件在等的那一句）排在編號前面。"""
+    `open_choice_lines` 組好的行；None＝讀不到；`open_waiting`＝等到條件在等的那一句）排在編號前面；等你說拆不拆的層
+    （`missing_layer_lines` 組好的行、`layer_count` 層）接在它後面——不占編號、不進批次指令。"""
     from crons.heartbeat import PQ2_LIST_LIMIT, recommended_batch
 
     choice = open_choice_block(open_choice, open_problem, open_waiting, stale=open_stale, no_card=open_no_card,
                                total=open_total, departed=open_departed, since=open_since,
                                full_reason=open_full_reason, not_done=open_not_done)
+    choice = [*choice, *layers]
     if actionable is None:
         return [f"### ③ 待你決定（讀不到：{problem}）", *choice], None
     count = (len(open_choice) if open_total is None else open_total) if open_choice is not None else 0
-    extra = f"＋可開待你選 {count}" if count else ""
+    extra = (f"＋可開待你選 {count}" if count else "") + (f"＋拆層 {layer_count}" if layer_count else "")
     lines = [f"### ③ 待你決定（{len(actionable)}{extra}）", *choice]
     if not actionable:
         if not choice:
@@ -978,9 +1003,10 @@ def copy_line(batch: str | None) -> list[str]:
 def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], run_record_path: Path | None,
                   leads_path: Path | None = None, heartbeat_dir: Path = HEARTBEAT_DIR,
                   diff_lines: Sequence[str] = (), state_dir: Path | None = None,
-                  ledger: Sequence[Any] | None = None) -> str:
+                  ledger: Sequence[Any] | None = None, layer_decisions_path: Path | None = None) -> str:
     """組 Discord 那一則（markdown）。每一塊各自降級：組不出來就印一行理由，不讓整則消失（L13）；
-    ④ 的每一行也各自降級（候選板 artifact 讀不到不帶走 watch 那一行）。`diff_lines`（較昨變動）只在完整心跳印。"""
+    ④ 的每一行也各自降級（候選板 artifact 讀不到不帶走 watch 那一行）。`diff_lines`（較昨變動）只在完整心跳印。
+    `layer_decisions_path`＝拆／不拆的帳（None＝`engine_b.missing_layers.DECISIONS_PATH`）。"""
     from crons import heartbeat as hb
     from engine_b import digest as digest_mod
 
@@ -1081,12 +1107,27 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
                 diff["open_not_done"] = len(hb.open_not_done(state_dir)[0] or [])
         except Exception as exc:  # noqa: BLE001 — 候選板讀不到不帶走 pq2 那幾塊
             choice, open_problem = None, type(exc).__name__
+        # 等你說拆不拆的層（2026-12-10）：每日頁同一支判定（`engine_b.missing_layers.awaiting`）；帳讀不到全部照列
+        from engine_b import missing_layers as ml
+
+        layer_problem = decided_problem = None
+        try:
+            parked = load_store().get("leads") or {}
+        except Exception as exc:  # noqa: BLE001 — 讀不到說讀不到，不帶走 ③
+            layer_rows, layer_problem = None, type(exc).__name__
+        else:
+            try:
+                decided = ml.latest_by_key(ml.load(layer_decisions_path or ml.DECISIONS_PATH)[0])
+            except (OSError, UnicodeDecodeError) as exc:
+                decided, decided_problem = None, type(exc).__name__
+            layer_rows = ml.awaiting(parked, decided)
+        layers = missing_layer_lines(layer_rows, problem=layer_problem, decisions_problem=decided_problem)
         # 板子比事件舊：與摘要行、④ 同一個快照計數（`heartbeat.candidate_board_staleness`）
         lines, batch[0] = decisions_block(actionable=actionable, problem=problem, todo_mod=todo_mod,
                                           open_choice=choice, open_problem=open_problem, open_waiting=waiting,
                                           open_stale=bool(snapshot.get("candidate.board_stale_events")),
                                           open_no_card=open_choice_no_card(shown) if choice is not None else 0,
-                                          **diff)
+                                          layers=layers, layer_count=len(layer_rows or ()), **diff)
         return [*lines, "", *documents_block(asking=asking, problem=problem, todo_mod=todo_mod, today=today)]
 
     def line(build: Any, label: str) -> list[str]:

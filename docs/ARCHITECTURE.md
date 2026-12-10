@@ -734,9 +734,17 @@ Cloudflare Tunnel（既有那條）→ Cloudflare Access → iPhone Safari／桌
     （`library/private/research/missing_layer_decisions.jsonl`；`python -m engine_b.missing_layers decline --name … --why …`／`undo`／`list`）。
     說了不拆的層不列、區塊尾數「已說不拆 N 層」；**之後有新線索點名同一層**（停放線索首見晚於那一筆）就列回來、標「重問」——
     不是永久隱藏。帳讀不到＝全部照列並說一句。它是研究判斷（A3）的標籤，不是 authority、不鑄號、不排名；`daily` 升 `daily/3`。
+  - **拆＋短版 ③ 一行**（同日；「我要手動去翻 app 的每日頁自己去看嗎？」「第一堆直接先排拆吧 2，3先不用」）：同一本帳加第三種決定
+    「拆」——**必指回研究題**（`split --lead <lead_id>`；`record` 與 `load` 都拒收沒指回的「拆」，CLI 另查 lead 登記裡有沒有），研究題是
+    system-decompose Step 5 的 pq1 lead（不占 pq2 編號）。分組與處境判定只有一份：`missing_layers.parked_groups`／`standing`
+    （ask／reask／declined／queued），每日頁（`webapp/daily.py::missing_layer_block` 的 `groups`／`declined`／新的 `queued`）與短版
+    ③（`crons/daily_brief.py::missing_layer_lines` ← `missing_layers.awaiting`）同一支（L16）。③ 那一行只在有層等你說時印、每天印到你回為止
+    （「要你決定的住 Daily」），最多 5 個名字、③ 標題「＋拆層 N」，不占編號、不進批次指令；帳讀不到全部照列並說一句、lead 登記讀不到說讀不到。
+    契約形狀只加不改（`daily/3` 不動），物化版本升 `webapp-materialize-daily/4`。
 - 測試：`tests/test_daily_open_choice_9c5.py`（③ 有變動、沒變動、昨天讀不到、快照存名單；只問做完的、沒做完的一句、頂端 drain 那一行）、
   `tests/test_daily_page_layers_9c5.py`（分組與分格加總、缺席與今天沒有、離開停放就消失、契約升版、物化端到端、字彙登記、兩個 skill、
-  前端兩種空的形；不拆隱藏與重問、帳讀不到、寫入驗證）。
+  前端兩種空的形；不拆隱藏與重問、帳讀不到、寫入驗證；拆收進已排研究、研究題不在登記照印、四種處境、拆必指回研究題、
+  CLI 拒收不存在的研究題、③ 那一行有／沒有／截斷／讀不到、③ 只有拆層時不印「沒有」）。
 
 **四種互相獨立的證明**（`tests/test_webapp_request_path.py`，25 條）：
 ①**import 靜態掃描**（serve 端三個模組的 import 是 allowlist）；
