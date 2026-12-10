@@ -36,7 +36,7 @@
 | 9A 憲法校準與止血退役 | [2026-12-06-001](2026-12-06-001-refactor-phase9a-foundation-cleanup-plan.md) | completed（2026-12-07；closeout `docs/reports/2026-12-07-phase9a-closeout.md`；結案 R2 C1–C5 修畢覆核 GO） |
 | 9B 三條線賠率卡引擎與跨模型防呆 | [2026-12-07-001](2026-12-07-001-feat-phase9b-three-lines-card-plan.md) | completed（2026-12-08；closeout `docs/reports/2026-12-08-phase9b-closeout.md`；結案 R2 CONDITIONAL_GO → 條件修正 → 窄範圍覆核 GO） |
 | 9C APP 去蕪存菁大改版 | [2026-12-09-001](2026-12-09-001-feat-phase9c-app-declutter-plan.md) | active（2026-12-09 入庫；使用者 12-08 定走勢圖進 9C、12-09 八題「都照你推薦」；會停兩次等使用者讀真實頁面） |
-| 9E daily 機械步驟＋drain 自動化 | [2026-12-10-001](2026-12-10-001-feat-phase9e-daily-drain-automation-plan.md)（2026-12-10 入庫、**等 9C 結案**：9C.7 結案的那個 commit 把右邊那一格由 `—` 改成 `active（…）`——對照表同時只能有一份 active；使用者 12-10 開 plan 前八題一次答完，同日下午補「一輪要有終點」——修訂 A14，9E.1–9E.3 排最前；還有 Q-A、Q-B 兩題等他回一個字，沒答照現行；建置做完會停在 9E.8 進影子等待，9E.10 必停一次等使用者看量測數字與 `AGENTS.md` 改字） | — |
+| 9E daily 機械步驟＋drain 自動化 | [2026-12-10-001](2026-12-10-001-feat-phase9e-daily-drain-automation-plan.md)（2026-12-10 入庫、**等 9C 結案**：9C.7 結案的那個 commit 把右邊那一格由 `—` 改成 `active（…）`——對照表同時只能有一份 active；使用者 12-10 開 plan 前八題一次答完，同日下午補「一輪要有終點」——修訂 A14，9E.1–9E.3 排最前；做深移出一輪、終點那一句進 `AGENTS.md` 他都答了「可以照你建議」；建置做完會停在 9E.8 進影子等待，9E.10 必停一次等使用者看量測數字與 `AGENTS.md` 改字） | — |
 
 ---
 
