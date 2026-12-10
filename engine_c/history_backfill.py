@@ -600,13 +600,17 @@ def settle_last_session(bars: Sequence[Mapping[str, Any]], metadata: Mapping[str
        2330 不會；12-09 那一輪 74 檔停在 12-07）→ 用同一個回應的 `history_metadata`（`regularMarketTime`／`regularMarketPrice`）
        補那一根：報價的交易所當地日期晚於最後一根、而且那一段已收盤（同一個 `bar_state`）才補；收盤與還原收盤都用報價
        （最後一根之後沒有除權息，還原收盤就是收盤）。還沒收盤或說不出收盤了沒 → 不補。
-    `note`：`{"last_bar": 狀態, "dropped": 拿掉的日期或 None, "filled": 補的日期或 None}`——進報告（INV-3）。"""
+       「最後一根」只算**有值的**列（收盤與還原收盤不全是空值，和 `build_price_rows` 寫不寫同一個判法）：12-10 真排程（Phase 9C Step 9C.7）
+       韓股 9 檔補到、台股上市 20／25 與上櫃 13／19 仍停在前前一天——清晨那一列在、收盤是空的，舊判法看到「最後一根已是那天」就不補，
+       寫入時空列又被跳過。空列那一天由報價取代（分割欄照留）。
+    `note`：`{"last_bar": 狀態, "dropped": 拿掉的日期或 None, "filled": 補的日期或 None, "quote": 報價那一段的結果}`——
+    `quote` ∈ {`no_quote`, `bar_present`, `not_closed`, `filled`, `filled_over_empty_row`}，進報告與 02b summary（INV-3）。"""
     from zoneinfo import ZoneInfo
 
     from alpha.providers.close_series import bar_state
 
     out = [dict(b) for b in bars]
-    note: dict[str, Any] = {"last_bar": None, "dropped": None, "filled": None}
+    note: dict[str, Any] = {"last_bar": None, "dropped": None, "filled": None, "quote": None}
     meta = metadata or {}
     tz_name = meta.get("exchangeTimezoneName")
     try:
@@ -620,14 +624,22 @@ def settle_last_session(bars: Sequence[Mapping[str, Any]], metadata: Mapping[str
             note["dropped"] = out.pop()["date"].isoformat()
     when, price = meta.get("regularMarketTime"), meta.get("regularMarketPrice")
     if tz is None or not isinstance(when, (int, float)) or not isinstance(price, (int, float)) or price <= 0:
+        note["quote"] = "no_quote"
         return out, note
     quote_day = datetime.fromtimestamp(when, tz).date()
-    if out and quote_day <= out[-1]["date"]:
+    valued = [b["date"] for b in out if b.get("close") is not None or b.get("adj_close") is not None]
+    if valued and quote_day <= valued[-1]:
+        note["quote"] = "bar_present"
         return out, note
     if bar_state(datetime.combine(quote_day, datetime.min.time(), tzinfo=tz), meta, now=now) != "closed":
+        note["quote"] = "not_closed"
         return out, note
-    out.append({"date": quote_day, "close": float(price), "adj_close": float(price), "split": 0.0, "from_quote": True})
+    empty = next((b for b in out if b["date"] == quote_day), None)
+    out = sorted([b for b in out if b["date"] != quote_day]
+                 + [{"date": quote_day, "close": float(price), "adj_close": float(price),
+                     "split": (empty or {}).get("split") or 0.0, "from_quote": True}], key=lambda b: b["date"])
     note["filled"] = quote_day.isoformat()
+    note["quote"] = "filled_over_empty_row" if empty is not None else "filled"
     return out, note
 
 
@@ -970,7 +982,8 @@ def run(conn: Any, *, tickers: Sequence[str] | None = None, incremental: bool = 
                                    "latest": rows[-1]["bar_date"] if rows else None,
                                    "quote_unit": quote_unit, "settlement_currency": settlement,
                                    # #206：最後一段拿掉了哪一根（進行中）、用報價補了哪一根（日線還沒有）
-                                   "unfinished_dropped": last.get("dropped"), "filled_from_quote": last.get("filled")}
+                                   "unfinished_dropped": last.get("dropped"), "filled_from_quote": last.get("filled"),
+                                   "quote_check": last.get("quote")}
             except Exception as exc:  # noqa: BLE001
                 entry["prices"] = {"outcome": "unavailable", "absence": f"{type(exc).__name__}: {exc}"[:300]}
         if edgar:
@@ -1017,6 +1030,9 @@ def summarize(report: Mapping[str, Any]) -> dict[str, Any]:
         # #206（Phase 9C 修訂 A9）：日線少了最後一個已收盤交易日、用報價補的檔數；進行中那一根拿掉的檔數——daily 的 summary 看得到
         "prices_filled_from_quote": sum(1 for e in tickers.values() if (e.get("prices") or {}).get("filled_from_quote")),
         "prices_unfinished_dropped": sum(1 for e in tickers.values() if (e.get("prices") or {}).get("unfinished_dropped")),
+        # 報價那一段每檔的結果（`settle_last_session` 的 `quote`；2026-12-10 9C.7）：補了沒、沒補是哪一種——落後的檔看得出原因
+        "prices_quote_check": dict(Counter((e.get("prices") or {}).get("quote_check") or "—" for e in tickers.values()
+                                           if (e.get("prices") or {}).get("outcome") == "written")),
         "filer_class": dict(Counter((e.get("edgar") or {}).get("filer_class", "—") for e in tickers.values())),
         "rejected_groups": sum(1 for e in tickers.values() for r in (e.get("edgar") or {}).get("rejected") or ()
                                if r.get("kind") != "irregular_period"),

@@ -1505,8 +1505,13 @@ card_view(ticker)：現行那一版＋當下的現價與共識 → compute_card�
   歷史中位數三個數並排——是不是高峰，由故事「夢醒」那一節判斷，不設門檻。
 - **設定** `config/three_lines.json`：泛用換算尺（使用者定的錨、附重看日）、對帳容忍、逐年淨利率至少幾年、舊價幾天、高峰那一塊的模式。
 
-**還沒做的（Phase 9C）：** 卡接進 APP 個股頁四節、快篩與卡進每日物化（用當天價重算）、卡過期要不要進待做清單、大買家健康度條。
-示範卡與截圖在 `docs/reports/phase9b/cards/`；結案報告 `docs/reports/2026-12-08-phase9b-closeout.md`。
+**Phase 9C 接上的（2026-12-09～10）：** ①卡與快篩進每日 ⑬ 物化、每天用當天價重算（`webapp.materialize._page_card`／`_screen_home`；帳上照舊不存價、不存算好的線），
+⑬ 的結果印「三條線卡：有卡／還沒有卡／讀不到／這一輪沒算」；②卡的四塊照 `CARD_BLOCK_PLACES` 接進個股頁長版的四節、頂端一列照印 `card_summary`（§6.12）；
+③假設檔多兩條寫了說明才收的核對——做滿情境的營收對最新完整年度的倍率落在設定的區間外（`W-REVMULT`）、低谷比做滿還多（`W-REVORDER`）——兩條合起來仍擋不住所有錯一級，
+宣稱照實寫在 `alpha/providers/three_lines.py` 開頭；④待做清單 ⑤ 一格「三條線卡該改版」（`todo.three_lines_card`：Engine C 已經有更新一期的財報）；
+⑤「已定價嗎」系統只剩卡的 ② 一個來源（修訂 A9，§6.9「已定價那一題對得上三條線卡的 ②」）。大買家健康度條是另一個 kind `buyer_health`（§6.9），不讀卡。
+**還沒做的：** 有卡的只有做完的 6 檔——沒卡的 124 檔是研究項（做深時寫），不是開發項；卡在 `view` 之外另佔 artifact 的 `three_lines`（6 檔約 0.13 MB）。
+示範卡與截圖在 `docs/reports/phase9b/cards/`；結案報告 `docs/reports/2026-12-08-phase9b-closeout.md`、`docs/reports/2026-12-10-phase9c-closeout.md`。
 
 ## 7. Engine D（Decision Lab）——frozen 2026-09-22（G12）
 

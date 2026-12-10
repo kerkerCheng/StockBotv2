@@ -435,13 +435,39 @@ def test_missing_last_closed_session_is_filled_from_the_same_responses_quote() -
     now = datetime(2026, 12, 9, 5, 40, tzinfo=tz)
     got, note = hb.settle_last_session(bars, meta, now=now)
     assert [b["date"] for b in got][-1] == date(2026, 12, 8) and got[-1]["close"] == 632.0
-    assert note == {"last_bar": "closed", "dropped": None, "filled": "2026-12-08"}
+    assert note == {"last_bar": "closed", "dropped": None, "filled": "2026-12-08", "quote": "filled"}
     rows, _ = hb.build_price_rows(got, ticker="3167.TW", quote_unit="TWD", settlement_currency="TWD", fetched_at=FETCHED)
     assert rows[-1]["source"] == hb.SOURCE_QUOTE and rows[-2]["source"] == hb.SOURCE_PRICES
     # 日線已經有那一天：不補、不動
     same, note2 = hb.settle_last_session(bars + [{"date": date(2026, 12, 8), "close": 632.0, "adj_close": 632.0,
                                                   "split": 0.0}], meta, now=now)
-    assert len(same) == 3 and note2["filled"] is None
+    assert len(same) == 3 and note2["filled"] is None and note2["quote"] == "bar_present"
+
+
+def test_an_empty_row_for_the_last_closed_session_is_replaced_by_the_quote() -> None:
+    """#206 第 2 次（2026-12-10 真排程，Phase 9C Step 9C.7）：韓股那一列不在、補得到；台股上市 20／25、上櫃 13／19 那一列**在、收盤是空的**——
+    舊判法看到「最後一根已是 12-09」就不補，寫入時空列又被跳過，結果停在 12-08。最後一根只算有值的列；空列那一天換成報價、分割欄照留。"""
+    from zoneinfo import ZoneInfo
+
+    tz = ZoneInfo("Asia/Taipei")
+    bars = [{"date": date(2026, 12, 5), "close": 711.0, "adj_close": 711.0, "split": 0.0},
+            {"date": date(2026, 12, 8), "close": 632.0, "adj_close": 632.0, "split": 0.0},
+            {"date": date(2026, 12, 9), "close": None, "adj_close": None, "split": 0.0}]
+    meta = _taipei_meta(quote_at=datetime(2026, 12, 9, 13, 30, tzinfo=tz), price=618.0,
+                        period=(datetime(2026, 12, 10, 9, 0, tzinfo=tz), datetime(2026, 12, 10, 13, 30, tzinfo=tz)))
+    got, note = hb.settle_last_session(bars, meta, now=datetime(2026, 12, 10, 5, 40, tzinfo=tz))
+    assert [b["date"] for b in got] == [date(2026, 12, 5), date(2026, 12, 8), date(2026, 12, 9)]
+    assert got[-1]["close"] == 618.0 and got[-1]["from_quote"] is True
+    assert note["filled"] == "2026-12-09" and note["quote"] == "filled_over_empty_row"
+    rows, _ = hb.build_price_rows(got, ticker="1815.TWO", quote_unit="TWD", settlement_currency="TWD", fetched_at=FETCHED)
+    assert [r["bar_date"] for r in rows][-1] == "2026-12-09" and rows[-1]["source"] == hb.SOURCE_QUOTE
+    # 後面還跟一列今天（還沒開盤）的空列：今天那列先拿掉、昨天的空列換成報價，分割欄照留，不疊兩列同一天
+    tail_gap = bars[:2] + [{"date": date(2026, 12, 9), "close": None, "adj_close": None, "split": 2.0},
+                           {"date": date(2026, 12, 10), "close": None, "adj_close": None, "split": 0.0}]
+    got2, note2 = hb.settle_last_session(tail_gap, meta, now=datetime(2026, 12, 10, 5, 40, tzinfo=tz))
+    assert [b["date"] for b in got2] == [date(2026, 12, 5), date(2026, 12, 8), date(2026, 12, 9)]
+    assert got2[-1]["close"] == 618.0 and got2[-1]["split"] == 2.0
+    assert note2["dropped"] == "2026-12-10" and note2["quote"] == "filled_over_empty_row"
 
 
 def test_unfinished_session_is_never_written() -> None:
@@ -455,7 +481,7 @@ def test_unfinished_session_is_never_written() -> None:
     meta = _taipei_meta(quote_at=datetime(2026, 12, 9, 10, 0, tzinfo=tz), price=625.0, period=period)
     got, note = hb.settle_last_session(bars, meta, now=datetime(2026, 12, 9, 10, 0, tzinfo=tz))
     assert [b["date"] for b in got] == [date(2026, 12, 8)]
-    assert note == {"last_bar": "dropped_unfinished", "dropped": "2026-12-09", "filled": None}
+    assert note == {"last_bar": "dropped_unfinished", "dropped": "2026-12-09", "filled": None, "quote": "not_closed"}
     # 日線裡沒有今天那一根、報價是今天盤中：也不補
     got2, note2 = hb.settle_last_session(bars[:1], meta, now=datetime(2026, 12, 9, 10, 0, tzinfo=tz))
     assert [b["date"] for b in got2] == [date(2026, 12, 8)] and note2["filled"] is None
@@ -467,13 +493,17 @@ def test_unfinished_session_is_never_written() -> None:
 def test_the_daily_summary_counts_filled_and_dropped_bars() -> None:
     """#206 的驗收讀 02b summary：補了幾檔、拿掉幾檔——daily 印的那一份看得到（INV-3）。"""
     report = {"tickers": {"3167.TW": {"prices": {"outcome": "written", "filled_from_quote": "2026-12-08",
-                                                  "unfinished_dropped": None}},
+                                                  "unfinished_dropped": None, "quote_check": "filled_over_empty_row"}},
                           "2330.TW": {"prices": {"outcome": "written", "filled_from_quote": None,
-                                                  "unfinished_dropped": "2026-12-09"}},
-                          "COHR": {"prices": {"outcome": "written", "filled_from_quote": None, "unfinished_dropped": None}},
+                                                  "unfinished_dropped": "2026-12-09", "quote_check": "not_closed"}},
+                          "COHR": {"prices": {"outcome": "written", "filled_from_quote": None, "unfinished_dropped": None,
+                                              "quote_check": "bar_present"}},
+                          "OLD": {"prices": {"outcome": "written", "filled_from_quote": None, "unfinished_dropped": None}},
                           "XXX": {"prices": {"outcome": "unavailable"}}}}
     out = hb.summarize(report)
     assert out["prices_filled_from_quote"] == 1 and out["prices_unfinished_dropped"] == 1
+    # 沒補是哪一種也看得到（2026-12-10 9C.7：12-10 只看得到「補了 9」，看不出台股為什麼沒補）；沒寫入的不算
+    assert out["prices_quote_check"] == {"filled_over_empty_row": 1, "not_closed": 1, "bar_present": 1, "—": 1}
 
 
 def test_quote_without_timezone_or_price_changes_nothing() -> None:

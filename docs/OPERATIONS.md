@@ -73,6 +73,15 @@ Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json    # 每步 st
 | 保險檢查觸發（LLM 步驟前後指紋變了） | **沒有心跳也沒有 Discord**（心跳會 import 被改的檔）；開 session 時 `crons/routine_hint.py` 第一句說出來 |
 | daily 根本沒跑 | 開 session 時 `crons/routine_hint.py`：「今天沒有 daily 執行紀錄」 |
 
+**⑬ 物化結果裡「價格來源」那一行怎麼讀**（2026-12-09 Phase 9C Step 9C.1 起；在 `daily_run_<日期>.json` 的 `13_materialize` stdout，手動跑 `python -m webapp materialize` 也印）：
+`價格來源：本機 N 檔／連外 M 檔（列名）／都沒有 K 檔（列名）`——個股頁頂端走勢圖與現價從哪來，一頁一個（封閉字彙 `webapp.materialize.PRICE_SOURCES`）。
+**本機**＝Engine C `price_history`（daily ②b 每天整段重抓）；**連外**＝本機一列都沒有、退回 yfinance 唯讀抓（不是錯，但每多一檔就多一次連外）；
+**都沒有**＝本機沒有、連外也沒抓到，那一頁頂端印缺席。正常長相是連外 0、都沒有 0、本機＝做完的頁數（9C.3g 起只產做完的頁；12-10 是 6）。
+連外突然出現＝有做完的檔不在 Engine C 日線的宇宙（宇宙＝名冊 `config/company_identity.json` 有 ticker 的公司，`engine_c.history_backfill.universe`）——
+剛進名冊的，隔天 daily 的日線那一步會補上；不在名冊的，照 INV-1 先進名冊，不在這裡另做對照；都沒有突然非 0＝連外也抓不到（下市、代號錯、被限流——
+限流是靜默缺值，先查 `yfinance.shared._ERRORS`）。stderr 若有 `$CCXI: possibly delisted` 那一類，不是這一行的事：是成績單（`--positions`）抓追蹤表與主題等權組的價（9C.6 查到，交 9D）。
+同一份 stdout 下一行「三條線卡：有卡 N 張／還沒有卡／讀不到／這一輪沒算」是 9C.2 的卡（每天用當天價重算），讀法見「三條線賠率卡」。
+
 手動跑（這就是正常的每日動作，**會真的發一則 Discord**；⚠ 當下不得持有 interactive 鎖，否則寫入步驟全跳過）：
 ```powershell
 & '.venv\Scripts\python.exe' crons\daily_task.py
@@ -181,6 +190,20 @@ schtasks /Query /TN StockBotv2-BriefDeadline /FO LIST /V            # Status=Rea
 ```
 改時間：`config/daily_routine.json` 的 `drain.wrap_up_local`／`brief_deadline_local`（收工必須早於照寄）→
 `python scripts\register_drain_task.py`（dry-run）→ `--apply`。回滾：`drain.enabled=false`（⑲ 當場寄，回到 12-10 前）。
+
+#### Sandbox impact review 五步（2026-12-10：Phase 9C Step 9C.7 補記——9C.3、修訂 A8、9C.3f、failure log #208 四處排程會跑的改動當時沒寫；＋#206 第 2 次當下修）
+
+9C.7 對 9C 期間每個 commit 逐一對照「排程會跑的檔」時，這四處改到 ⑬ 物化或寫入端（排程 drain 也會走），當時的 commit 沒附五步——補在這裡。
+同一節也收 9C.7 自己的改動：⑤ #206 第 2 次當下修（`02b_history_incremental` 的 `settle_last_session`：「最後一根」只算有值的列、空列那一天換成報價；
+summary 多 `prices_quote_check`）——同一條命令、同一個請求、同一張表，不多打任何主機；改的只有「哪一列算最後一根」與報告多一格。
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | **daily 每一步的命令字串一個字沒改，沒有新增讀寫的檔、沒有新增連網主機。**①9C.3（`033a1543`）：`alpha/structure_reading` 兩處只改顯示字（賭注種類拿掉「A：」「B：」字頭，鍵、定義、帳上存的不動）、`alpha/three_lines_page.py` 多排一種片段——⑬ 照舊產字、多一點字串處理；其餘是 `webapp/static`（serve 照抄，不在排程）。②修訂 A8（`8895a457`）：⑬ 的卡格多一個 `summary`（`alpha.three_lines_page.card_summary`，純函式，只比大小與四捨五入，讀的是同一個 `card_view`）；燈多短名（`alpha.wipeout.LANE_SHORT_NAMES`，常數）；敘事題目 `priced_in` 改字（寫入端照題目驗，不多讀）。③9C.3f（`a65a8db1`）：短故事寫入端多一條拒收（帶退役舊尺記號，和敘事寫入端同一張表 `RETIRED_RULE_MARKS`）——只會多擋、不會多寫。④#208（`0aa519e1`）：敘事寫入端（`alpha brief --add`，互動與排程 drain 都會走）宣告 B 軌時多讀一次會死嗎四盞燈——串接點和候選板、`python -m alpha lights` 同一個（`alpha.providers.candidates._wipeout_and_three_questions`：本機 Engine C 唯讀，`three_questions`／`wipeout` 兩個 provider 沒有任何連外），讀不到＝fail closed（拒收）；只在 B 軌時讀，其餘宣告不多讀 |
+| **2 skill／prompt／本檔** | 本節；A8 同 commit 改了 `skills/stock-story`、`skills/investment-research`、AGENTS「個股頁每一檔同一個骨架」（使用者核准）；排程 drain 的 prompt 沒改。#208 只改寫入端行為，research-drain skill 不必改（它本來就要求 B 軌附依據） |
+| **3 最窄 rule** | 不新增 `.codex/rules`、不改 `.claude/settings*.json`、不加放行 |
+| **4 permission contract test** | `tests/test_three_lines_page.py::test_the_top_row_says_which_year_the_price_pays_for_and_what_the_ceiling_needs_beyond_consensus`／`::test_the_top_row_says_why_when_a_line_cannot_be_computed`（A8 那一列）、`tests/test_wipeout_debt_leases.py::test_no_lamp_short_repeats_another_lamps_words`（短名不撞字）、`tests/test_stories.py::test_retired_marks_are_refused_in_a_story_too`（9C.3f）、`tests/test_track_gate_a11.py::test_the_real_writer_reads_the_lamps_when_a_b_track_is_declared`（#208：正式寫入端、不是注入）；`tests/test_engine_c_history.py::test_an_empty_row_for_the_last_closed_session_is_replaced_by_the_quote`＋summary 那一條（#206 第 2 次；變異 5 組全紅）；三個模組仍在 request path 禁用清單（`tests/test_webapp_request_path.py`） |
+| **5 端到端 smoke** | ①9C.3、A8、9C.3f 都在 12-10 05:30 那一次真排程之前落地：`daily_run_2026-12-10.json` 的 `13_materialize` exit 0、**219.6 秒**、完成 14/14、「價格來源：本機 6 檔／連外 0 檔／都沒有 0 檔」、「三條線卡：有卡 6 張／還沒有卡 0 檔／讀不到 0 檔／這一輪沒算 0 檔」——也就是 9C.1、9C.2 留下的「隔天真排程」核對（L13）一起過了；同一天的心跳快照多了 `三條線卡該改版` 那一格（較昨變動的「首日」）。②#208：12-10 排程 drain 那一輪補分軌時當下修，之後 B 軌 7 檔照常寫入（研究日誌七十三）。③9C.7 無頭 Edge 390 寬讀做完的 6 頁＋首頁、每日、圖、成績單，頂端一列與燈短名都印出、沒有 undefined／NaN／[object。④#206 第 2 次：12-10 傍晚在真實工作樹用 02b 同一支命令只跑兩檔（`--incremental --tickers 1815.TWO 3167.TW --no-edgar --no-fx`）：exit 0、兩檔最後一根 12-10、`prices_quote_check` `{"bar_present": 2}`（傍晚日線已有、本來就不該補）。⚠ 真的端到端要等 **12-11 05:1x 真排程**：`daily_run_2026-12-11.json` 的 `02b_history_incremental` summary 有 `prices_quote_check`、台股最後一根＝12-10（L13） |
 
 #### Sandbox impact review 五步（2026-12-10 午：Phase 9C Step 9C.6 拆舊——個股 artifact 九個鍵、前端死函式、5 條 API 路由）
 
