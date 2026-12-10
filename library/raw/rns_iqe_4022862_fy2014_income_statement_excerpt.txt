@@ -1,0 +1,15 @@
+SOURCE: IQE plc RNS——Full Year Results（會計年度至 2014-12-31，含 2013 比較欄）
+URL: https://www.investegate.co.uk/announcement/rns/iqe--iqe/iqe-plc-full-year-results/4022862
+PUBLISHED: 2015-03-24（推一步：公告內執行長署名日期）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（發行人 RNS 公告，有限逐字節錄）
+VERIFY: VERIFY: 2026-12-11 主 session 以 verify_excerpts.py 對下載原檔逐字比對（空白正規化），本檔全數命中
+NOTE: 給三條線卡 margin_history 的更早一段（2013、2014；上一個週期）。investegate 把表格各格以「 | 」分隔，照原樣保留。
+
+【Consolidated income statement for the year ended 31 December 2014】
+"| Note | 2014£'000 | 2013£'000 |"
+"Revenue | 3 | 112,011 | 126,774 |"
+"Profit for the year | 1,996 | 6,126 |"
+"Profit attributable to: | | |"
+"Equity shareholders | 1,632 | 5,955 |"
+"Non-controlling interest | 364 | 171 |"

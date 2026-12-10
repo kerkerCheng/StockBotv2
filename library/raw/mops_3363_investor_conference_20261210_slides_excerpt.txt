@@ -1,0 +1,67 @@
+SOURCE: 上詮光纖通信（3363）法人說明會簡報，115/12/10 14:30，台北晶華酒店 4 樓（永豐金證券 2026Q4 產業投資論壇），19 頁
+URL: https://mopsov.twse.com.tw/nas/STR/336320261209M001.pdf （中文版）；https://mopsov.twse.com.tw/nas/STR/336320261209E001.pdf （英文版）；MOPS 法說會清單 ajax_t100sb07_1（co_id=3363、year=115）
+PUBLISHED: 2026-12-10（MOPS 清單：「召開法人說明會日期： 115/12/10 時間： 14 點 30 分 (24小時制)」；影音連結 https://www.youtube.com/watch?v=LwGex5Ge9T0 ，未轉錄）
+RETRIEVED: 2026-12-10（PDF 本機 pypdf 抽字；頁碼為 PDF 頁序）
+STORAGE: repo_excerpt（有限逐字節錄）
+VERIFY: VERIFY: 2026-12-11 主 session 以 verify_excerpts.py 對下載原檔逐字比對（空白正規化），本檔全數命中
+NOTE: 第 5（綜合損益表）、7（現金流量表）、8（營收分析－產品別＆區域別）頁是圖片、抽不到字；這三頁的數字由本次蒐證用 PDF 頁面影像人工轉錄，只寫在 NOTE 行、不是可機械核對的引文——要用就回原 PDF 第 8 頁核。投影片是發行人自述（L8：「>5 customers」「Design in (NDA)」都沒具名）。
+
+【MOPS 法說會清單（ajax_t100sb07_1）】
+"法人說明會擇要訊息： 本公司受邀參加永豐金證券2026Q4產業投資論壇，會中說明本公司營運概況及經營績效。"
+
+【英文版第 11 頁 FAU Product Positioning】
+"⚫ Product Positioning: Design and manufacture Design-in FAU for direct coupling with"
+"FA (supplied by FOCI, partners, or customer-designated contract suppliers)"
+"Optical Engine／COUPE"
+
+【英文版第 13 頁 Optical co-packaging (CPO)】
+" >5 different MCM CPO packages delivered"
+" >5 additional Customers to design-in"
+
+【英文版第 15 頁 Ecosystem Collaboration and FOCI's Competitive Positioning】
+"⚫ Customer end：＞5 customers"
+" （IC makers, IC designers, Laser "
+"Design in (NDA)"
+"33 Patents Issued"
+"44 under review"
+"⚫ Scale out：MCM CPO"
+"(Small volume shipments of 40+, 80+"
+"⚫ CPO：packaging of FAU & PIC/COUPE"
+"  (Small volume starting from Dec 2026)"
+"⚫ System end applications：Small volume shipments "
+"based on customer progress"
+"⚫ FA：Supplied in-house by FOCI, by partners, or "
+"by customer-designated suppliers"
+"⚫ 2026 Q3 ： Engineering machines transition to "
+"mass production machines"
+"⚫ 2026 Q4 ： Equipment pull-in on a monthly"
+"2026 unexecuted NTD 1.14 billion plus 2027 "
+"additional NTD 2.19 billion, totaling NTD 3.33 "
+
+【中文版第 15 頁 生態系合作及上詮競爭定位】
+"(已開始微量交貨40+、80+channels  FAU)"
+"⚫ CPO : 晶片端至FAU assembling"
+"(2026/12月起微量)"
+"⚫ 系統端應用：依客戶進程已微量交貨"
+"⚫ FA：上詮自製、合作伙伴供應、"
+"⚫ 2026/3Q：工程機轉量產機"
+"2026尚未執行11.4億元加計2027追加21.9   "
+
+【中文版第 17 頁 上詮FAU產能規劃】
+"上詮FAU產能規劃(配合客戶要求達交數量進行產能規劃)"
+"⚫ 新竹廠：工程機已轉量產機(產能提升)"
+"⚫ 新竹廠：2026/Q4機器Pull in(產能提升)"
+"⚫ 2027/Q1～Q2 新竹廠機器持續Pull in(產能持續提升)"
+"⚫ 2027/Q1～Q2 新竹廠6樓無塵室新增擴建(尚無產能貢獻)"
+"⚫ 新生產廠區取得(尚無產能貢獻)"
+"⚫ 2027/Q3～2028/Q2 新竹廠6樓機器Pull in(產能增建)"
+"⚫ 新生產廠區無塵室完成建置(尚無產能貢獻)"
+"⚫ 新生產廠區預計2028～2029年分階段量產(產能擴增)"
+
+【英文版第 18 頁 Product Roadmap】
+"⚫ 3.2T、6.4T(Majority) FAU"
+"⚫ 6.4T、12.8T+ FAU "
+
+NOTE（圖片轉錄，非引文）第 8 頁「營收分析- 產品別 & 區域別」：產品別四欄（2025／3Q/25／2Q/26／3Q/26，總額 NT$M 1,892／508／429／600）——Patch cord 64%／68%／78%／78%；Optical Com 17%／8%／12%／13%；SiPh/CPO packaging 5%／4%／9%／8%；Others 14%／20%／1%／1%。下表 SiPh/CPO packaging QoQ 21%、YoY 119%；Patch cord QoQ 39%、YoY 35%。區域別（同四欄）America 80%／82%／52%／56%；Asia 10%／11%／15%／18%；China 7%／3%／30%／24%；Euro 3%／4%／3%／3%；下表 America YoY -20%、China YoY 1000%。
+NOTE（圖片轉錄，非引文）第 5 頁「綜合損益表」（NT$ M）：營業毛利率 Q3/26 11%、Q2/26 0%、Q3/25 24%、Q1-Q3 2026 5%、Q1~Q3 2025 20%；營業利益(損失) Q3/26 (26)、Q2/26 (92)。
+NOTE（圖片轉錄，非引文）第 7 頁「現金流量表」：Q3/26 與 Q2/26 兩欄的「期初現金」都是 1,412，即兩欄為年初至該季累計（1–9 月、1–6 月）；資本支出*（*含無形資產）(186)／(138)；營運活動之現金流入 (281)／(152)；自由現金流量 (467)／(290)。

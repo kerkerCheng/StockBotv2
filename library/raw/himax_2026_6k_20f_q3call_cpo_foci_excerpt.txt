@@ -1,0 +1,43 @@
+SOURCE: Himax Technologies（HIMX）2026 年三份季度新聞稿（6-K）、FY2025 年報（20-F）與 2026-11-05 第三季法說會問答——講 FOCI 與 CPO 的段落
+URL: - 6-K 2026-02-12 附件 99.1：https://www.sec.gov/Archives/edgar/data/1342338/000117184326000763/exh_991.htm
+- 6-K 2026-05-07 附件 99.1：https://www.sec.gov/Archives/edgar/data/1342338/000117184326003108/exh_991.htm
+- 6-K 2026-08-06 附件 99.1：https://www.sec.gov/Archives/edgar/data/1342338/000117184326005288/exh_991.htm
+- 20-F（FY2025）：https://www.sec.gov/Archives/edgar/data/1342338/000110465926035507/himx-20251231x20f.htm
+- Q3 2026 法說逐字稿（第三方轉錄，TradingKey）：https://www.tradingkey.com/news/transcripts/262285217-
+PUBLISHED: 2026-02-12、2026-05-07、2026-08-06（6-K）；20-F 於 2026 年申報（adsh 0001104659-26-035507）；法說 2026-11-05
+RETRIEVED: 2026-12-10（EDGAR 以通用 UA 抓取；TradingKey 網頁）
+STORAGE: repo_excerpt（有限逐字節錄）
+VERIFY: VERIFY: 2026-12-11 主 session 以 verify_excerpts.py 對下載原檔逐字比對（空白正規化），本檔全數命中
+NOTE: 奇景是上詮的股東與光學元件供應夥伴（上詮公開說明書主要供應商「Siph元件 奇景光電、Senko」），不是 CPO 平台、也不是終端客戶——它對 FOCI 的描述是夥伴一手、不是買方一手（L8）。法說逐字稿是第三方轉錄（nasdaq.com 的 Motley Fool 版回 403），不是奇景官方逐字稿。2026-11-05 的 6-K 已在 repo：himax_6k_q3_2026_cpo_foci_excerpt.txt，本檔不重收。含奇景持股市值的句子依規則不收。
+
+【6-K 2026-02-12】
+"Company’s main goal for 2026 is to complete mass-production readiness with just small quantity shipment for the year."
+"Specifically, in collaboration with the leading global customer and partner, Himax and FOCI are finalizing the manufacturing process of a state-of-the-art design supporting 6.4T transmission bandwidth, a spec  positioned for the AI data center market with the biggest volume potential while demanding the highest transmission bandwidth."
+"Recently, FOCI successfully completed an equity rights issue of NT$3.16 billion to fund equipment purchases and prepare for CPO mass production. Himax participated in the share subscription"
+
+【6-K 2026-05-07】
+"The Gen 1 solution, supporting 1.6T and 3.2T transmission bandwidth, is now ready with small quantity shipments expected to commence in the second half of this year."
+"Meanwhile, the Gen 2 solution, targeting 6.4T bandwidth with significant volume potential, is nearing completion of customer product validation for AI data center applications."
+"Building on this momentum, Himax and FOCI’s main goal for 2026 is to achieve mass-production readiness, with only limited shipments expected during the year, followed by an accelerating volume ramp starting 2027."
+"Himax, already a shareholder through two earlier tranches of share offerings in 2023 and 2024, participated in the rights issue"
+"Himax’s FOCI investment has been booked as a “financial asset measured at fair value through other comprehensive income” on the balance sheet since day one of investment."
+
+【6-K 2026-08-06】
+"In the field of Co-Packaged Optics (CPO), customer development timelines remain aggressive with demand showing no sign of slowing."
+"including customized designs tailored specifically for customers’ needs as well as a standardized technology platform developed in collaboration with a leading foundry partner."
+NOTE: 「a leading foundry partner」沒有具名；是不是台積電 COUPE 是推一步。
+
+【20-F FY2025（Item 4 業務概述）】
+"In June 2024, Himax, in partnership with FOCI Fiber Optic Communications, Inc. (FOCI), a world leader in silicon photonics connector, unveiled an industry-leading co-packaged optics (CPO) technology, leveraging Himax state-of-the-art WLO technology."
+"Himax continues to make solid progress in collaboration with our strategic partner, FOCI. In addition, we are actively advancing multiple future generations of high-speed optical transmission technologies and advanced CPO architectures in collaboration with the leading global customer and partner to meet the explosive bandwidth demands of HPC and AI applications."
+"Collaborated with FOCI to offer FAU, enabling silicon photonic-to-fiber connections for high-speed optical links"
+
+【Q3 2026 法說（2026-11-05；TradingKey 轉錄）】
+"Engineering ramps are already underway, with shipments expected to expand quarter-by-quarter from this point onward. While the timing of mass production is ultimately a call to be made by our end customers, we remain confident that our CPO business will begin making a meaningful contribution to both our top and bottom lines, starting in 2027."
+"But because CPO is a new business, we still don't have a good grasp of how the business ramp-up will look like in its first year of mass production."
+"with products already in pretty advanced stage of engineering validation by some of the largest and leading end customers, okay?"
+"And we certainly don't intend to enter the field of mechanical components inside FAU, right? We don't do mechanical components."
+"Having said that though, there are some other competitors who are, in fact, competing head-on with us on the optical components that we chose to develop."
+"Although we are -- again, we are -- we haven't really officially entered mass production stage, we are in hopefully last stages of engineering validation."
+"Are we still exclusively for FOCI for now? Yes, we still are, although we've been approached by others."
+"So I think it is a good idea that we focus on our strategic partner and nail it down and start mass production before we think of anything else."

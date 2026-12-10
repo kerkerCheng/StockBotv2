@@ -1,0 +1,18 @@
+SOURCE: IQE plc RNS——Trading Update（2026-01-12；含策略檢討進度）
+URL: https://www.investegate.co.uk/announcement/rns/iqe--iqe/iqe-plc-trading-update/9346310
+PUBLISHED: 2026-01-12
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（發行人 RNS 公告，有限逐字節錄）
+VERIFY: VERIFY: 2026-12-11 主 session 以 verify_excerpts.py 對下載原檔逐字比對（空白正規化），本檔全數命中
+NOTE: 策略檢討中段的狀態：全集團非約束性報價＋部分資產另案出價。三個多月後（2026-04-27，rns_iqe_9540220）全集團出售的討論全部終止、台灣也沒賣。
+
+【Trading Update（標題下條列）】
+"- Strong Q1 2026 order book with improved visibility"
+
+【正文】
+"Additionally, good progress has been made with stakeholders including customers and suppliers to improve near-term liquidity and working capital, resulting in a cash position of £15.6m as at 31 December 2025."
+"The Group's banking facilities provided by HSBC Bank plc are subject to certain covenant tests. IQE has received a waiver from HSBC in relation to Q4 2025 EBITDA covenant testing, a reflection of the established and supportive relationship with the bank."
+NOTE: 「good progress ... with stakeholders including customers and suppliers to improve near-term liquidity and working capital」——推一步：2025 年底現金部分靠客戶與供應商的付款條件撐住；年報的合約負債（客戶預收款）2025-12-31 為 £2,745,000（見 AR2025 節錄）。
+
+【Strategic Review】
+"The Board is negotiating non-binding offers for the Group as a whole in addition to separate bids for certain other Group assets with a view to maximising shareholder value. The Board is encouraged by the level of interest received and the recognition of the intrinsic value of the Group and its component parts."

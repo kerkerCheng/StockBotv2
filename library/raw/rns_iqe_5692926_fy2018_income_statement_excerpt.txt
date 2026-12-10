@@ -1,0 +1,19 @@
+SOURCE: IQE plc RNS——2018 Full Year Results（會計年度至 2018-12-31，含 2017 重編比較欄）
+URL: https://www.investegate.co.uk/announcement/rns/iqe--iqe/2018-full-year-results/5692926
+PUBLISHED: 2019-03-20
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（發行人 RNS 公告，有限逐字節錄）
+VERIFY: VERIFY: 2026-12-11 主 session 以 verify_excerpts.py 對下載原檔逐字比對（空白正規化），本檔全數命中
+NOTE: 給三條線卡 margin_history（2017、2018）。investegate 把表格各格以「 | 」分隔、括號負數被拆成「(118,840 | )」，照原樣保留。2017 比較欄因 IFRS 15 重編。
+
+【Consolidated income statement for the year ended 31 December 2018】
+"2018 £’000 | Restated 2017 £’000 |"
+"Revenue | | 156,291 | | 154,553 | |"
+"Profit for the year | 1,189 | | 14,660 | |"
+"Profit attributable to: | | |"
+"Equity shareholders | 966 | | 14,560 | |"
+"Non-controlling interest | 223 | | 100 | |"
+
+【財務摘要註腳】
+"*** The comparative financial contained in the financial statements for the year ended 31 December 2017 has been restated following the introduction of IFRS 15 “Revenue from contracts with customers”."
+NOTE: 第一列表頭原文跨三行（「2018」「£’000 | Restated」「2017」「£’000 |」），此處以空白接起。

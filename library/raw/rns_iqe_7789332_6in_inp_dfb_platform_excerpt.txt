@@ -1,0 +1,13 @@
+SOURCE: IQE plc RNS——Industry first 6" InP DFB Laser Platform
+URL: https://www.investegate.co.uk/announcement/rns/iqe--iqe/iqe-plc-industry-first-6-inp-dfb-laser-platform/7789332
+PUBLISHED: 2023-10-02
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（發行人 RNS 公告，有限逐字節錄）
+VERIFY: VERIFY: 2026-12-11 主 session 以 verify_excerpts.py 對下載原檔逐字比對（空白正規化），本檔全數命中
+NOTE: 供應商自述（L8 弱主張）：「industry first」是 IQE 自己的說法，沒有客戶端或第三方印證；合作方 Kelvin Nanotechnology 的引言是合作夥伴，不是客戶。沒有產能或片數。
+
+【正文】
+"IQE launches industry first 6" InP DFB Laser Platform for AI and data centre applications"
+"In collaboration with Kelvin Nanotechnology and the James Watt Nanofabrication Centre, IQE has developed a process-ready 6" Distributed Feedback (DFB) InP laser wafer platform, enabling customers to deliver high-volume laser solutions supporting the rapid growth in high-speed optical data links."
+"''We are pleased to be able to offer our data infrastructure customers an industry first, laser epitaxy on a 6" InP wafer platform. Scaling our current laser materials technology to deliver a fab-ready service at this size provides an immediate competitive advantage and faster time to market.""
+"Kelvin Nanotechnology is a leading supplier of nanofabrication services for prototyping and production and is the commercial arm of the James Watt Nanofabrication Centre at the University of Glasgow."

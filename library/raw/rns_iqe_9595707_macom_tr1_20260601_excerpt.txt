@@ -1,0 +1,27 @@
+SOURCE: IQE plc RNS——Holding(s) in Company（TR-1；通知義務人 MACOM Technology Solutions Inc.）
+URL: https://www.investegate.co.uk/announcement/rns/iqe--iqe/holding-s-in-company/9595707
+PUBLISHED: 2026-06-01
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（發行人 RNS 轉載的股東持股通知，有限逐字節錄）
+VERIFY: VERIFY: 2026-12-11 主 session 以 verify_excerpts.py 對下載原檔逐字比對（空白正規化），本檔全數命中
+NOTE: investegate 把 TR-1 表格轉成每格一行；以下每段引號內是同一表格區塊的連續各格，以空白接起，未改字。
+NOTE: 股數 151,515,151 與期中報告 Note 14「151,515,152 shares」差 1 股，照兩份原文各自抄，不改。
+
+【3. Details of person subject to the notification obligation】
+"Name MACOM Technology Solutions Inc."
+
+【5. Date on which the threshold was crossed or reached】
+"28.05.2026"
+
+【7. Total positions — Resulting situation on the date on which threshold was crossed or reached】
+"11.5% 3.2% 14.7% 227,272,726"
+NOTE: 四格依序為 % of voting rights attached to shares｜% of voting rights through financial instruments｜Total of both in %｜Total number of voting rights held in issuer。
+
+【8. A: Voting rights attached to shares】
+"151,515,151 11.5% SUBTOTAL 8. A 151,515,151 11.5%"
+
+【8. B 1: Financial Instruments according to DTR5.3.1R (1) (a)】
+"Secured Convertible Loan Notes 28 May 2031 20 Business Days following receipt of a Company Redemption Notice or Noteholder Redemption Notice 75,757,575 3.2%"
+"Warrants to subscribe for Ordinary Shares 28 May 2031 Exercisable following Company redemption of the Convertible Loan Notes during the 60 month Subscription Period 75,757,575 3.2%"
+"SUBTOTAL 8. B 1 75,757,575 3.2%"
+NOTE: 可轉債與認股權各 75,757,575 股，但小計只算一次——認股權只在公司贖回可轉債、MACOM 又不轉換時才可行使，兩者互斥（條款見 rns_iqe_9540220 節錄）。

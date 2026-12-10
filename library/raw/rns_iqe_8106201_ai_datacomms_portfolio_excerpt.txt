@@ -1,0 +1,11 @@
+SOURCE: IQE plc RNS——AI for Datacomms Portfolio Expansion
+URL: https://www.investegate.co.uk/announcement/rns/iqe--iqe/iqe-plc-ai-for-datacomms-portfolio-expansion/8106201
+PUBLISHED: 2024-03-26
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（發行人 RNS 公告，有限逐字節錄）
+VERIFY: VERIFY: 2026-12-11 主 session 以 verify_excerpts.py 對下載原檔逐字比對（空白正規化），本檔全數命中
+NOTE: 供應商自述（L8 弱主張），沒有客戶名、量或產能。和敘事騎的 prod:quantum_dot_laser_epiwafer 直接相關（1310 nm 量子點雷射磊晶代工）。
+
+【正文（條列）】
+"· The industry's first foundry epitaxy service for 1310 nm Quantum Dot Lasers (QDL), available on both GaAs and Si, with PIC and CMOS platform compatibility to enable customers to develop next generation high data payload optical transceivers for greater performance and energy efficiency within data centres"
+"· Release of a 6" InP based PIN photodetector platform, complementing our 6" InP FP, DFB and EML signal laser offering, for customers prototyping photonics devices at disruptive larger wafer diameters, enabling the industry to scale and meet the future demands of datacom whilst driving economies of scale"

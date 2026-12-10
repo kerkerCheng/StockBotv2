@@ -1,0 +1,21 @@
+SOURCE: IQE plc RNS——2020 Full Year Results（會計年度至 2020-12-31，含 2019 比較欄）
+URL: https://www.investegate.co.uk/announcement/rns/iqe--iqe/iqe-plc-2020-full-year-results/6318311
+PUBLISHED: 2021-03-25（推一步：公告本文第 8 行日期）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（發行人 RNS 公告，有限逐字節錄）
+VERIFY: VERIFY: 2026-12-11 主 session 以 verify_excerpts.py 對下載原檔逐字比對（空白正規化），本檔全數命中
+NOTE: 給三條線卡 margin_history（2019、2020）。investegate 把表格每格拆成一行，以下每段引號內是同一列的連續各格，以空白接起，未改字。
+
+【Consolidated income statement for the year ended 31 December 2020】
+"2020 £’000 | 2019 £’000 |"
+"Revenue 178,016 140,015"
+"Loss for the year (2,893) (35,128)"
+"Loss attributable to: Equity shareholders (3,271) (35,473)"
+"Non-controlling interest 378 345"
+
+【Strategic and Operational Highlights】
+"Acquisition of the 10% minority interest in IQE’s Taiwanese subsidiary, subject to an ongoing statutory Court process regarding valuation"
+NOTE: 推一步——2020-10-05 買下台灣子公司 10% 少數股權後，2021 年起歸屬母公司淨利＝稅後損益（2022、2023 年結果的「Loss attributable to: Equity shareholders」與「Loss for the year」同數）。
+
+【Consolidated income statement — 表下註】
+"Non-controlling interest relates to minority shareholder interests in the Group’s subsidiary, IQE Taiwan ROC, prior to the acquisition of the minority shareholding on 5 October 2020."

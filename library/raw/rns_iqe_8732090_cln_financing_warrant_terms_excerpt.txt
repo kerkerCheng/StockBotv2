@@ -1,0 +1,11 @@
+SOURCE: IQE plc RNS——Convertible Loan Note Financing（2025 年可轉債；贖回時發給持有人的認股權條款）
+URL: https://www.investegate.co.uk/announcement/rns/iqe--iqe/iqe-plc-convertible-loan-note-financing/8732090
+PUBLISHED: 2025-02-12
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（發行人 RNS 公告，有限逐字節錄）
+VERIFY: VERIFY: 2026-12-11 主 session 以 verify_excerpts.py 對下載原檔逐字比對（空白正規化），本檔全數命中
+NOTE: 這份可轉債於 2025-03-13 發行（見 rns_iqe_9757485 期中報告 Note 12「On 13 March 2025, the Group issued £21,176,000 of convertible loan notes」），2026-05-28 以現金贖回並依本條發出認股權 153,882,343 股（見 rns_iqe_9540220 節錄）。行使價之後依條款調整為 13.5p（見 rns_iqe_9620517 節錄）。
+
+【Conversion】
+"In the event that the Company redeems the Loan Notes without the Noteholders electing for Conversion or for cash settlement as above, the Company shall issue the Warrants to the Noteholders. The Warrants will allow the Noteholders to subscribe at a price of 15 pence per ordinary share for such number of the Company's shares as would, based on a subscription price of 15 pence, be equal in value to the amount that the Noteholders would have received on redemption of the Loan Notes. The Warrants will lapse and cease to be exercisable if they are not exercised prior to the third anniversary of the date on which the Loan Notes are issued."
+NOTE: 推一步——發行日 2025-03-13 的三週年＝2028-03-13，認股權在此之前未行使即失效。

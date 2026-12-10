@@ -1,0 +1,12 @@
+Source URL: http://static.cninfo.com.cn/finalpage/2026-09-04/1225549333.PDF
+
+Excerpt:
+[EXCERPT — 有限逐字引文] 湖北菲利华石英玻璃（300395.SZ）董事长商春利减持计划实施公告：减持前后持股
+DATE: 2026-09-04
+RETRIEVED: 2026-12-10（本機抽字；PDF 換行處以一個空白相接、頁碼標記略去，其餘逐字；被斷行的數字原樣保留斷點）
+STORAGE: <W>\dl\red_20260904.txt
+VERIFY: VERIFY: 2026-12-11 主 session 以 verify_excerpts.py 對下載原檔逐字比對（空白正規化），本檔全數命中
+NOTE: 只節錄減持前後持股；減持均價欄刻意不節錄。
+
+【减持前后持股：商春利（txt 行 62–63，p.2）】
+"商春利 合计持有股份 3,346,474 0.6411 2,766,474 0.5265"

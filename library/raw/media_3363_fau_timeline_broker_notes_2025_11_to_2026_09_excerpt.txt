@@ -1,0 +1,27 @@
+SOURCE: 上詮 FAU 時程的媒體與券商轉述：2025-11 櫃買法說（總經理胡頂達）、2026-03 外資（摩根士丹利）報告轉述、2026-09 統一投顧與中信投顧報告轉述
+URL: - 優分析 2025-11-24（櫃買法說）：https://uanalyze.com.tw/articles/7027639885
+- DIGITIMES 2026-03-13：https://www.digitimes.com/news/a20260312PD211/2026-foci-cpo-production-revenue-optics.html
+- 旺得富 2026-03-13：https://wantrich.chinatimes.com/news/20260313900002-420101
+- 旺得富 2026-09-09：https://wantrich.chinatimes.com/news/20260909900236-420101
+PUBLISHED: 2025-11-24、2026-03-13、2026-09-09（各段標明）
+RETRIEVED: 2026-12-10（網頁抽字）
+STORAGE: repo_excerpt（有限逐字節錄）
+VERIFY: VERIFY: 2026-12-11 主 session 以 verify_excerpts.py 對下載原檔逐字比對（空白正規化），本檔全數命中
+NOTE: 法說轉述（公司自述經記者轉寫，L8 弱）與券商報告轉述（二手）；券商原文沒拿到。依規則不收目標價、股價、評價句；券商 EPS／營收預估屬共識軌跡（A2），照收。
+
+【優分析 2025-11-24（櫃買中心法說會轉述）】
+"胡頂達表示，公司今年研發重心放在將 FAU 直接整合到封裝上，客戶在應用上以 1.6T 層級為主，並於今年第 4 季至明年進行量產送樣驗證。FAU 目前主要可以分為三種產品，LPO、CPO Switch 及 CPO XPU，LPO 將會最快發酵，CPO 則是未來產品發展主軸。"
+
+【DIGITIMES 2026-03-13】
+"Fiber Optic Communications Inc. (FOCI) is deploying high-precision automated production lines for fiber array units to accelerate the production of co-packaged optics products and plans to mass-produce 1.6T and 3.2T FAUs in the second half of 2026."
+
+【旺得富 2026-03-13（外資＝摩根士丹利報告轉述）】
+"該外資指出，上詮1.6T至6.4T FAU產品研發已於去年完成，目前2D FAU組裝產線也進入試產階段，同時持續建置自動化產線，以支援未來量產需求。"
+"據其產業調查顯示，輝達將成2026~2027年CPO的最大導入者，其他客戶則可能自2027年第4季起採用，而上詮1.6T與3.2T FAU預計於2026年第3季開始出貨，在手的潛在客戶超過5家。"
+"由於台灣、泰國兩地產能仍處於爬坡階段，大摩認為，上詮上半年仍處於營運過渡期，第1季可能為全年營運低點"
+
+【旺得富 2026-09-09（統一投顧、中信投顧報告轉述）】
+"7月FAU(光纖陣列)工程機已轉入24小時量產，8月營收亦明顯回升，顯示營運動能已開始改善，預期第3季營收及毛利率均可望較第2季回升。"
+"統一預估上詮2026/2027年營收分別為20.97億元/76.54億元，分別年增10.8%/265%，EPS分別為-1.4元/8.38元。"
+"中信投顧表示，上詮目前已交付超過5種不同MCM CPO封裝方案(多晶片模組+共同封裝光學)，另有逾5家客戶進行Design-in(新產品開發案)，逐步由單一產品驗證，擴展至不同客戶及封裝架構，並已完成20、36、40及80通道FAU開發，後續將朝100通道以上及WDM產品(光被動元件)推進。"
+"中信認為，隨著客戶CPO產品逐步導入，上詮FAU產品預期於第4季開始放量，並於2027年逐季成長"

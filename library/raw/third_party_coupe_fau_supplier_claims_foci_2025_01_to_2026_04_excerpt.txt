@@ -1,0 +1,30 @@
+SOURCE: 第三方說「上詮是台積電 COUPE／輝達 CPO 的 FAU 供應商」的原文與它的依據；台積電本身講 FAU 時沒有點名
+URL: - DIGITIMES 2025-01-23（Jerry Yang）：https://www.digitimes.com/news/a20250123PD220.html
+- Hunterbrook 2026-03-12「Himax: Stealth Supplier for NVIDIA's Optics Revolution」：https://newsletter.hntrbrk.com/p/himax-stealth-supplier-for-nvidias
+- TrendForce 2026-04-01：https://www.trendforce.com/news/2026/04/01/news-silicon-photonics-race-intensifies-as-tsmc-targets-2026-coupe-production-samsung-eyes-2029-cpo-turnkey/
+- 優分析 2026-03-19：https://uanalyze.com.tw/articles/9030549200
+PUBLISHED: 2025-01-23、2026-03-12、2026-03-19、2026-04-01（各段標明）
+RETRIEVED: 2026-12-10／2026-12-11（網頁抽字）
+STORAGE: repo_excerpt（有限逐字節錄）
+VERIFY: VERIFY: 2026-12-11 主 session 以 verify_excerpts.py 對下載原檔逐字比對（空白正規化），本檔全數命中
+NOTE: 這一檔回答 c1 的反面：「上詮在 COUPE／輝達鏈」的說法，追到底是分析師（天風國際）的轉述、專利比對與券商「checks」，沒有一份是台積電、輝達或博通自己具名上詮的文件。Hunterbrook 自己揭露其關係企業 Hunterbrook Capital 可能依報導建立部位（利益揭露），且文中含股價與估值句，依規則不收。repo 既有 hntrbrk_himax_coupe_2026_03_12.txt 只收一句，本檔補依據段。
+
+【DIGITIMES 2025-01-23（引天風證券分析師）】
+"Tianfeng Securities analysts noted heightened visibility for TSMC's COUPE development, with Himax confirmed as the sole micro-lens array supplier for COUPE's first and second generations. FOCI will exclusively supply FAUs (ReLFACon) for both generations."
+"The first-generation COUPE is set for mass production in the second half of 2026, with AMD poised as the initial adopter."
+
+【Hunterbrook 2026-03-12】
+"fiber array unit (FAU) by a Taiwanese manufacturer Fiber Optic Communications (TPEX: 3363), according to a FOCI patent Hunterbrook reviewed. FOCI also engineers the intricate connection between the FAU and the optical engine."
+"Four patents — two filed by Himax, one by FOCI, one by TSMC — describe what appears to be the same FAU design and manufacturing process for CPO application. The documents were first unearthed by Latent Value."
+"The patent describes the schematic of the part being tested — without naming any supplier."
+"The former Lumentum engineer interviewed by Hunterbrook reviewed the patents — and came away with the conclusion that “there is a high probability that Himax and FOCI are part of the FAU supply chain.”"
+"Himax responded that same evening with a"
+"confirming that “all ongoing collaborations between the two parties continue to progress actively, and there has been no change.” In a note, Morgan Stanley said: “Our checks suggest Himax remains FOCI’s sole FAU supplier for both scale-out and scale-out CPO solutions. We do not rule out a second source in the long run given significant CPO demand, but mass-production experience and yield rate are still the priorities.”"
+NOTE: 「Himax responded…」前文是 2026 年 1 月經濟日報報導大立光與台積電合作 CPO 光學元件、送樣 AMD 專案；Hunterbrook 寫奇景當晚發新聞稿回應。
+
+【優分析 2026-03-19（看多評論）】
+"隨著 NVIDIA (NVDA-US)執行長黃仁勳在 GTC 大會上高調宣布 Spectrum-X 與 COUPE 技術進入量產，市場目光瞬間鎖定在台積電矽光子生態系的關鍵夥伴——上詮(3363-TW)。"
+
+【TrendForce 2026-04-01（引工商時報、台積電先進封裝整合處長侯上勇）】
+"He also highlighted three key challenges for scaling CPO: wafer-level testing, fiber array unit integration, and high-speed optical packaging assembly."
+NOTE: 台積電這段講 FAU 整合是挑戰，沒有點名任何 FAU 供應商。

@@ -1,0 +1,19 @@
+SOURCE: IQE plc RNS——Director/PDMR Shareholding（董事長 Mark Cubitt 行使選擇權並賣出）
+URL: https://www.investegate.co.uk/announcement/rns/iqe--iqe/iqe-plc-director-pdmr-shareholding/9919909
+PUBLISHED: 2026-12-10
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（發行人 RNS 公告，有限逐字節錄）
+VERIFY: VERIFY: 2026-12-11 主 session 以 verify_excerpts.py 對下載原檔逐字比對（空白正規化），本檔全數命中
+NOTE: 賣出價格與該句句尾的價格部分屬價格資訊，刻意不節錄；第一句引到「Ordinary Shares」為止，後面未抄。表格欄位 investegate 每格一行，以空白接起，未改字。
+
+【正文】
+"IQE plc (AIM: IQE) (“IQE” or the “Company”), the leading global supplier of advanced compound semiconductor wafers and materials solutions, announces that on 8 December 2026 Mark Cubitt, Chair of the Company, exercised vested share options and awards over 1,089,876 ordinary shares of 1 pence each in the Company (“Ordinary Shares”), granted between June 2025 and March 2026, and sold 462,630 of the resulting Ordinary Shares"
+"Following the exercise and sale, Mr Cubitt’s beneficial holding increased at 3,632,354 Ordinary Shares, representing 0.27 per cent. of the Company’s voting rights."
+
+【Notification table】
+"Name Mr Mark Cubitt"
+"Position / status Chair"
+"Nature of the transaction Exercise of Options and Sale of Ordinary Shares"
+"Exercise: Price(s): 1 pence; Volume(s): 1,089,876 Ordinary Shares"
+"Date of the transaction(s) 8 December 2026"
+NOTE: 「1 pence」是選擇權行使價（面額），不是市價；賣出那一列含成交價，不節錄。

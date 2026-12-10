@@ -1,0 +1,28 @@
+SOURCE: IQE plc RNS——Conclusion of Strategic Review（策略檢討結束、MACOM 策略投資與長約、舊可轉債贖回）
+URL: https://www.investegate.co.uk/announcement/rns/iqe--iqe/iqe-plc-conclusion-of-strategic-review/9540220
+PUBLISHED: 2026-04-27
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（發行人 RNS 公告，有限逐字節錄）
+VERIFY: VERIFY: 2026-12-11 主 session 以 verify_excerpts.py 對下載原檔逐字比對（空白正規化），本檔全數命中
+NOTE: 透過 investegate 鏡像取得。同一份公告另有發行價相對收盤價／VWAP 的比較段落，屬價格資訊，刻意不節錄。「the Investor」在本公告指 MACOM Technology Solutions Holdings, Inc.。
+
+【Additional Information】
+"On 18 November 2024 the Group announced its intention to undertake a Strategic Review to unlock unrealised value within the Group. At that stage, the Strategic Review was focused on its Taiwan operations covering all strategic options, including an IPO or a full sale of IQE Taiwan. On 12 February 2025 the Group announced that it had secured convertible loan note financing from certain of its existing shareholders for an initial term of 12 months (extendable by a further 6 months) to provide the Group with additional short-term liquidity while it undertook the Strategic Review to ensure the best possible outcome for shareholders. The Strategic Review was subsequently expanded on 8 September 2025 to include all options including a full sale of the Group."
+"In the course of the Strategic Review the Board had discussions with a number of potential bidders for all and parts of the Group. All discussions with third parties for the whole of the Group have now been terminated."
+
+【MACOM Strategic Investment】
+"The Investor's proposed investment in IQE will total £45 million, in the form of a £30 million equity investment for the Investor Subscription Shares and a £15 million investment for the Investor Convertible Loan Notes, in each case, pursuant to the terms of a subscription agreement entered into between the Investor and IQE (the "Investor Subscription Agreement"). The Investor equity investment is at the Issue Price. The Investor Convertible Loan Notes have a term of 60 months and are not interest bearing. The Investor will also receive warrants over 75,757,575 Ordinary Shares ("Investor Warrants"), which will become exercisable should the Investor Convertible Loan Notes be redeemed by the Company prior to the maturity date without the Investor electing for conversion on redemption."
+"The Investor Convertible Loan Notes will be secured against specific assets of the Company used for the production of products and processes supplied under the LTSAs. The security package agreed between IQE and the Investor also comprises an escrow arrangement pursuant to which IQE will deposit certain related intellectual property with an escrow agent, which, upon the occurrence of certain triggers (principally, the Company's insolvency or the Investor's exercise of its step-in right under the LTSAs), will be made available to the Investor subject to a royalty-bearing licensing agreement."
+
+【Existing Loan Note Redemption and Existing Noteholder Subscription】
+"IQE has given notice to the Existing Noteholders that their Existing Loan Notes will be redeemed in cash. After application of the 9% redemption premium, the total cost of redemption is £23,082,352.94. In accordance with the terms of the Existing Loan Notes, on redemption, the Existing Noteholders will be issued warrants over a total of 153,882,343 Ordinary Shares."
+"· The funds or accounts managed on a discretionary basis by Lombard Odier's beneficial interest in the Company will be 206,359,042 Ordinary Shares, representing approximately 15.7% of the total voting rights of the Company, and they will hold warrants entitling them to a further 85,940,194 Ordinary Shares; and"
+"· The beneficial interest of certain discretionary investment management client accounts managed by Artisan Partners' in the Company will be 184,016,701 Ordinary Shares, representing approximately 14.0% of the total voting rights of the Company, and they will hold warrants entitling them to a further 59,877,332 Ordinary Shares."
+NOTE: 以上兩句前有一行「Following completion of the Fundraising:」。認股權行使價原為 15p、之後依條款調整為 13.5p（見 rns_iqe_9620517 節錄）；到期見 rns_iqe_8732090 節錄（三週年）。
+
+【APPENDIX I — Investor Convertible Loan Notes and Investor Warrants — Events of Default and Interest】
+"The Investor Convertible Loan Notes shall not be interest bearing, other than where there has been an event of default pursuant to the terms of the Investor Convertible Loan Note Instrument, after which default interest shall be payable on any outstanding Investor Convertible Loan Notes at a rate of 18% per annum."
+"The Convertible Loan Note Instrument provides for certain events of default including, but not limited to, suspension or cancellation of trading of the Ordinary Shares on AIM, a material breach of the terms of a transaction document (including the Investor Convertible Loan Note Instrument, the security documentation, the escrow agreement, the IP licence agreement or the Board Appointment Agreement) which, if capable of remedy, remains unremedied after 30 days, a Material Adverse Change (as defined in the Investor Convertible Loan Note Instrument), insolvency, a breach of the general undertakings given by the Company in the Investor Convertible Loan Note Instrument and a change of control of the Company."
+
+【APPENDIX I — The Investor Warrants】
+"The Investor Warrants will lapse and cease to be exercisable if they are not exercised prior to the fifth anniversary of the date on which the Investor Convertible Loan Notes are issued."

@@ -1,0 +1,17 @@
+SOURCE: IQE plc RNS——Final Results（會計年度至 2016-12-31，含 2015 比較欄）
+URL: https://www.investegate.co.uk/announcement/rns/iqe--iqe/iqe-plc-final-results/4621617
+PUBLISHED: 2017-03-21
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（發行人 RNS 公告，有限逐字節錄）
+VERIFY: VERIFY: 2026-12-11 主 session 以 verify_excerpts.py 對下載原檔逐字比對（空白正規化），本檔全數命中
+NOTE: 給三條線卡 margin_history（2015、2016）。investegate 把表格各格以「 | 」分隔，照原樣保留。2015 年營業利益含處分不動產廠房設備利益 5,187（£'000），一次性。
+
+【Consolidated income statement for the year ended 31 December 2016】
+"Consolidated income statement for the year ended 31 December 2016 | 2016 | 2015 |"
+"| £'000 | £'000 |"
+"Revenue | 132,707 | 114,024 |"
+"(Loss) / profit on disposal of property, plant and equipment | (47) | 5,187 |"
+"Profit for the year | 19,440 | 20,149 |"
+"Profit attributable to: |"
+"Equity shareholders | 19,276 | 19,864 |"
+"Non-controlling interest | 164 | 285 |"

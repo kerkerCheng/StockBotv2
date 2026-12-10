@@ -1,0 +1,15 @@
+SOURCE: IQE plc RNS——Trading Update（2026-07-21；上半年交易更新、上修全年財測）
+URL: https://www.investegate.co.uk/announcement/rns/iqe--iqe/iqe-plc-trading-update/9678424
+PUBLISHED: 2026-07-21
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（發行人 RNS 公告，有限逐字節錄）
+VERIFY: VERIFY: 2026-12-11 主 session 以 verify_excerpts.py 對下載原檔逐字比對（空白正規化），本檔全數命中
+NOTE: 財測路徑：7 月「in excess of 30%」＋「low-teens £m adjusted EBITDA」→ 11 月（rns_iqe_9878181）「in excess of 40%」＋「mid-teens (£m)」。
+
+【Trading Update（標題下條列）】
+"- H1 performance ahead of expectations, driven by InP demand for AI and data centre applications"
+"- Uplift in FY 2026 revenue guidance to in excess of 30% growth year-on-year"
+
+【正文】
+"Demand for IQE's Indium Phosphide (InP) solutions is continuing to accelerate due to their critical role in enabling optical photonics products for data centres and AI infrastructure. Revenue growth was also supported by ongoing strength in aerospace and defence segments, as well as robust demand for both 3D sensing and wireless products."
+"This momentum is expected to continue throughout 2026, and as a result IQE now expects FY 2026 revenue growth in excess of 30% year-on-year, resulting in low-teens £m adjusted EBITDA."

@@ -1,0 +1,32 @@
+SOURCE: IQE plc（IQE.L，AIM）Annual Report and Accounts 2025（會計年度至 2025-12-31；查核報告提到 2026-05-28 完成募資）
+URL: https://www.iqep.com/media/ceqnt5tt/iqe-2025-annual-report.pdf
+PUBLISHED: 2026-05-28（推一步：與 FY2025 結果 RNS 9588930 同日；PDF 本身未逐頁標發布日）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（發行人年報，有限逐字節錄）
+VERIFY: VERIFY: 2026-12-11 主 session 以 verify_excerpts.py 對下載原檔逐字比對（空白正規化），本檔全數命中
+NOTE: 以 pypdf 逐頁抽字，頁碼是 PDF 頁（=== PDF PAGE n ===），不是印刷頁碼。補庫內 iqe_annual_report_2025_financials.txt 沒有的三塊：合約負債（客戶預收款）、員工選擇權餘額、查核人員對繼續經營的原話。表格列以空白接起各格、連續空白正規化成一格，未改字。
+NOTE: 同一節的選擇權表下一列有「行使日加權平均股價」，屬價格資訊，刻意不節錄。
+
+【Note 20 Trade and other payables — 合約負債（PDF 第 71 頁）】
+"Accruals and deferred income include contract liabilities of £2,745,000 (2024: £2,088,000). Contract liabilities relate to advance payments received from customers for services or products expected to be delivered in the next 12 months. All contract liabilities from 2024 have been recognised as revenue during 2025."
+
+【Note 4 Segmental analysis continued — 客戶集中度（PDF 第 61 頁）】
+"Revenues of approximately £17,668,000 (2024: £37,752,000) are derived from one customer (2024: two) who accounts for greater than 10% of the Group’s total revenues:"
+"Customer 1 Wireless 17,668 18% 22,169 19%"
+"Customer 2 Photonics & Wireless N/A N/A 15,583 13%"
+"Included within bespoke customer product revenue is revenue of £32,222,000 (2024: £45,379,000) that relates to supplier managed inventory arrangements where billing occurs from the earlier of a specified contractual backstop date following delivery, or when the product is drawn from inventory by the customer."
+
+【Note 25 Share-based payments — 選擇權變動（PDF 第 76 頁）】
+"At 1 January 30,586,785 1.76 38,669,816 2.33"
+"Granted 33,840,618 0.92 19,377,226 1.00"
+"Exercised (11,012,499) 1.00 (5,697,425) 3.17"
+"Cancelled/lapsed (4,030,252) 2.19 (21,762,832) 1.74"
+"At 31 December 49,384,652 1.45 30,586,785 1.76"
+"At 31 December 2025, the total number of long-term incentive awards and share options held by employees was 49,384,652 (2024: 30,586,785) as follows:"
+NOTE: 欄位順序為 2025 Number of options｜2025 Average exercise price (pence)｜2024 Number of options｜2024 Average exercise price (pence)。行使價是契約條款，不是市價。
+
+【Independent auditor's report — Key audit matter: Going concern（PDF 第 46 頁）】
+"The directors have concluded that it is appropriate to adopt the going concern basis of preparation and that no material uncertainty exists for the Group and parent Company for the reasons set out in note 2.2."
+"During planning and the course of our audit, we considered that the requirement to raise financing to repay existing loan notes and facilities was a condition that could have given rise to a material uncertainty."
+"As described in note 2.2, the Group completed their fundraising on 28 May 2026. In conducting our final audit work, we reassessed the level of risk relating to the directors’ conclusion. As a result, we reassessed the risk to our audit and agree with the directors that the assessment of the going concern is not a significant judgement in these financial statements."
+NOTE: 抽字原文每句被 PDF 斷行切開，此處把同一句的斷行接回、字未改；撇號照原文用彎引號（’）。

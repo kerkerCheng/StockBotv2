@@ -1,0 +1,21 @@
+SOURCE: IQE plc RNS——Full Year 2012 Results（會計年度至 2012-12-31，含 2011 比較欄）
+URL: https://www.investegate.co.uk/announcement/rns/iqe--iqe/iqe-plc-full-year-2012-results/3358876
+PUBLISHED: 2013-03-20（推一步：公告內執行長署名日期）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（發行人 RNS 公告，有限逐字節錄）
+VERIFY: VERIFY: 2026-12-11 主 session 以 verify_excerpts.py 對下載原檔逐字比對（空白正規化），本檔全數命中
+NOTE: 給三條線卡 margin_history 的更早一段（2011、2012）。investegate 把表格各格以「 | 」分隔，照原樣保留。2011、2012 年損益表的稅後淨利整筆歸屬權益股東（表上那一列就叫「Profit for the year attributable to equity shareholders」）。
+
+【Consolidated income statement for the year ended 31 December 2012】
+"Note | H2 2012£'000unaudited | H2 2011£'000unaudited | 2012£'000audited | 2011£'000audited |"
+"Revenue | 2 | 53,685 | 37,014 | 87,961 | 75,318 |"
+"Profit for the year attributable to equity shareholders | 6,529 | 5,342 | 6,631 | 8,443 |"
+
+【EBITDA reconciliation】
+"Profit attributable to equity shareholders | 6,631 | 8,443 |"
+
+【Revenues by business segment】
+"Revenues by business segment : | 2012£'000audited | 2011£'000audited |"
+"Wireless | 68,962 | 55,156 |"
+"Photonics | 18,049 | 18,551 |"
+"Total revenue | 87,961 | 75,318 |"

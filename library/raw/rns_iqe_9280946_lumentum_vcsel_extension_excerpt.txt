@@ -1,0 +1,12 @@
+SOURCE: IQE plc RNS——Strategic Supply Agreement with Lumentum
+URL: https://www.investegate.co.uk/announcement/rns/iqe--iqe/iqe-plc-strategic-supply-agreement-with-lumentum/9280946
+PUBLISHED: 2025-12-08
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（發行人 RNS 公告，有限逐字節錄）
+VERIFY: VERIFY: 2026-12-11 主 session 以 verify_excerpts.py 對下載原檔逐字比對（空白正規化），本檔全數命中
+NOTE: 這份延長合約是 VCSEL／3D 感測（GaAs 系），不是資料中心 InP 雷射；沒有金額、量或年限數字。SEC efts 全文搜尋 2024–2026 年 Lumentum 申報沒有點名 IQE（我找不到 ≠ 不存在：只搜了 efts 的「IQE」字串）。
+
+【正文】
+"IQE extends multi-year strategic supply agreement with Lumentum"
+"IQE plc (AIM: IQE, "IQE" or the "Group"), the leading global supplier of compound semiconductor wafer products and advanced material solutions, is pleased to announce it has signed a multi-year extension to its strategic agreement with Lumentum Holdings Inc., (NASDAQ: LITE, "Lumentum"), a global leader in photonic technology, for the supply of epiwafers supporting advanced sensing technologies."
+"The extended agreement will build upon the longstanding relationship between the two companies, where IQE's VCSEL expertise has advanced 3D Sensing technologies across Lumentum's broad photonics product portfolio. These technologies are key enablers in consumer, automotive LiDAR and in-cabin sensing applications."

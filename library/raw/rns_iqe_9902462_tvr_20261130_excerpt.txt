@@ -1,0 +1,10 @@
+SOURCE: IQE plc RNS——Total Voting Rights
+URL: https://www.investegate.co.uk/announcement/rns/iqe--iqe/iqe-plc-total-voting-rights/9902462
+PUBLISHED: 2026-12-01
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（發行人 RNS 公告，有限逐字節錄）
+VERIFY: VERIFY: 2026-12-11 主 session 以 verify_excerpts.py 對下載原檔逐字比對（空白正規化），本檔全數命中
+NOTE: 截至 2026-12-10 抓取時，investegate 公司頁上 2026-06-30 之後最新一份股數公告。
+
+【Total Voting Rights】
+"As at 30 November 2026, the Company's issued share capital consisted of 1,333,132,004 ordinary shares of 1 pence each ("Ordinary Shares"). The Company holds 4,115 Ordinary Shares in treasury. Therefore, the total number Ordinary Shares with voting rights in the Company is 1,333,127,889."
