@@ -1,0 +1,57 @@
+鴻勁精密（7769.TW，Hon. Precision, Inc.）「2026 Q3 法人說明會簡報」（封面印 2026/10）節錄
+來源：MOPS 法說會資料（POST https://mopsov.twse.com.tw/mops/web/ajax_t100sb07_1，co_id=7769，民國 115 年；該列為 2026-12-04 中國信託證券「2026年第四季前瞻論壇」），簡報檔 https://mopsov.twse.com.tw/nas/STR/776920261113M001.pdf（中文版，17 頁）；公司 IR 頁 https://www.honprec.com/stock/#conference
+抓取：2026-12-11（排程喚醒輪；lead_0e575c8a7eed5b01dbcff112c089e269「鴻勁賣給測試廠的是什麼、AI 占比與客戶集中」）；以 pypdf 抽文字，逐字取第 5、6、8、11、12、13 頁，換行保留原樣、頁碼與頁尾導覽列略去。
+NOTE：供應商自述（一手，但是賣方自己的簡報）。簡報**不寫客戶名、不寫客戶集中度**；「訂單應用別分布」是訂單口徑、不是營收口徑。第 13 頁只寫「Implemented with Taiwan OSAT」，沒寫哪一家。
+
+== 第 5 頁：獲利趨勢
+EPS (元)毛利率營業收入 (仟元)
+2026
+Q1~Q3
+ 40,713,157
+ 56.46%
+ 93.47
+2025 30,270,625 56.54% 75.71
+2024 13,992,344 55.02% 32.95
+
+== 第 6 頁：財務報表（TWD；仟元）
+26Q3 %  26Q1~Q3  %
+16,194,191 100.0 40,713,157 100.0
+9,220,033 56.9 22,988,337 56.5
+1,178,581 7.3 2,900,629 7.1
+8,041,452 49.7 20,087,708 49.3
+6,716,581 41.5 16,817,098 41.3
+25Q3 % 26Q2 %
+營業收入 8,197,806 100.0 13,793,769 100.0
+營業毛利 4,730,231 57.7 7,736,594 56.1
+營業費用 564,718 6.9 1,050,389 7.6
+營業淨利 4,165,513 50.8 6,686,205 48.5
+年度淨利 3,616,875 44.1 5,476,251 39.7
+
+== 第 8 頁：訂單應用別分布
+► AI Computing
+► Server
+► Networking
+► APU/GPU/CPU/FPGA
+78%
+2026 Q1~Q3
+from 72% (2025)
+AI / HPC /ASIC
+（其餘四類——pypdf 抽出的順序交錯，下列配對是依版面推的、不是逐字：Automotive 9% from 11% (2025)；Mobile AP / Communication 7% from 10% (2025)；3C Consumer 4% from 5% (2025)；Memory / MEMS 2% from 2% (2025)）
+
+== 第 11 頁
+Key Update: Mega Tray Solution - FT (HP-9050、HP-1050)
+Large Package (>120x150mm)
+• The latest ATC System (ATC3.7/8.5)
+• Full Automation Option, Support OHT/ AMR/ Lot cascade
+
+== 第 12 頁
+Key Update: Mega Tray Solution - SLT (HP-3036)
+Large Package (>120x150mm)
+• Support up to 36 sites
+可支援36個測板
+
+== 第 13 頁
+Mega Tray FT/SLT ATC Handler with Automation Solution
+• Implemented with Taiwan OSAT
+• Manpower saving
+Handler+AMR
