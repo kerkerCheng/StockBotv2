@@ -7,8 +7,7 @@ derived_from: docs/ROADMAP.md（Phase 9E，A7、A12 修訂）、docs/brainstorms
 
 # Phase 9E：daily 機械步驟＋drain 自動化（給執行模型的完整 plan）
 
-> **登記狀態：等 9C 結案。** `docs/plans/README.md` 對照表同時只能有一份 active；本 plan 那一列的狀態先寫 `—`，9C.7 結案的那個 commit 才把它改成 `active（…）`。
-> 在那之前 `/phase-run` 不會接到這一份，也不要指名跑它（9C 也動每日物化與短版，同一棵樹只讓一個 writer）。frontmatter 的 `status: active` 指的是「仍是有效工作依據」，不是「現在開跑」。
+> **登記狀態：active（2026-12-11 9C.7 結案的那個 commit 轉 active）。** 原文「等 9C 結案：對照表先寫 `—`、9C.7 結案的 commit 才改 `active（…）`」已照做；9E.1 的第 1–4、7、8 點是 12-10 使用者選 B 時在 9C 結案前先做的（見 §0.5 進度表）。
 >
 > **執行者：便宜模型即可，全程走 `skills/development-flow/SKILL.md`（Z1 以上預設 R1）。**
 > **開工前必讀（順序）：** `AGENTS.md` 全文（特別是「等你決定與等事件必須分離」「等待與心跳」「協作與邊界」三節）→ `docs/ROADMAP.md` Phase 9E 列
