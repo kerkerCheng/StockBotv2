@@ -89,5 +89,6 @@
 
 **目前 active：Phase 9C（APP 去蕪存菁）**——plan `2026-12-09-001-feat-phase9c-app-declutter-plan.md`（2026-12-09 入庫），貼 `/phase-run` 從 Step 9C.1 開始；
 9B 交給 9C 的清單在 closeout `docs/reports/2026-12-08-phase9b-closeout.md` §5。Phase 9 分 9A ✅ 止血退役 → 9B ✅ 三條線引擎與跨模型防呆 →
-9C ▶ APP 去蕪存菁 → 9D ○ SNS 主張對帳與大掃除；另有 9E ○ daily 機械步驟＋drain 自動化（2026-12-09 使用者指示加列、還沒有 plan，和 9D 的先後待使用者定；
-方向來源 `docs/brainstorms/2026-12-09-drain-automation-fanout-trial.md`）。排程現況住 [`OPERATIONS.md`](../OPERATIONS.md)「Daily」：Windows 工作排程跑 `crons/daily_task.py`（並觸發 `StockBotv2-Drain` B 試跑），weekly 2026-09-24 退役。
+9C ▶ APP 去蕪存菁 → **9E ○ daily 機械步驟＋drain 自動化**（2026-12-10 使用者定排在 9D 之前；還沒有 plan——開 plan 前的判斷點已全部答完，住
+方向來源 `docs/brainstorms/2026-12-09-drain-automation-fanout-trial.md` §3「使用者定了的（2026-12-10）」，`/phase-plan` 照它寫、不再問；
+寫好先登記成「等 9C 結案」，9C.7 結案後才轉 active）→ 9D ○ SNS 主張對帳與大掃除。排程現況住 [`OPERATIONS.md`](../OPERATIONS.md)「Daily」：Windows 工作排程跑 `crons/daily_task.py`（並觸發 `StockBotv2-Drain` B 試跑），weekly 2026-09-24 退役。
