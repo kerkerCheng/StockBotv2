@@ -1,0 +1,43 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/1045810/000104581026000101/nvda-20261025.htm
+
+Excerpt:
+[EXCERPT — 有限逐字引文] NVIDIA Corporation Form 10-Q，For the quarterly period ended October 25, 2026（FY2027 第三季）
+PUBLISHED: 2026-12-09（EDGAR 申報日；12-04 交過 12b-25 遲交通知，見 nvda_nt10q_q3fy27_20261204_excerpt.txt）
+RETRIEVED: 2026-12-11（daily harvest 存的全文 library/private/semantic_text/lead_2473528e97407eecaf3616eb1fc0baff.txt；本機照抄）
+NOTE: 一手（tier 1，公司自己的申報）。2026-12-11 research-drain（排程喚醒）：lead_2473528e97407eecaf3616eb1fc0baff。
+  全文 0 次 HBM／high-bandwidth、0 次 CPO／光子／雷射／光學、0 次冷卻、0 次 Ibiden／Unimicron／Kinsus（景碩）／Samsung／Amkor。
+
+【供應承諾與預付（Note 10，In billions）】
+"Supply and capacity $ 69 $ 203 $ 92 $ 10 $ 8 $ 8 $ 390"
+"Supply and capacity – We have partnered with our extensive supplier network to secure the necessary supply and critical components needed to meet demand for the next several years, increasing supply commitments to $390 billion and had $8 billion of prepaid assets with certain suppliers as of October 25, 2026."
+"These supply commitments are for our data center infrastructure systems, primarily memory and manufacturing facilities, to produce our products for long-term demand across current and future product architectures."
+"We continue to experience certain supply constraints."
+"With demand continuing to outpace supply, we are working closely with our partners to accelerate capacity expansion across critical components, including wafers, substrates, and advanced packaging."
+
+【Neocloud 雲端服務協議（Note 10，In billions）】
+"Neocloud cloud service agreements (1) $ — $ 6 $ 7 $ 6 $ 5 $ 8 $ 32"
+"(1) Formerly referred to as “AI cloud agreements.”"
+"Our commitments take effect only if the neoclouds secure financing to purchase the data center infrastructure products and the related compute capacity is deployed, made operational, and accepted by us. The substantial majority of these commitments have not yet taken effect."
+MD&A："Our commitments, which are typically six years in duration, totaled $32 billion as of October 25, 2026, and decrease as capacity is used by third-party customers or by us for our research and development efforts."
+MD&A："Recently, these challenges have elevated, and neoclouds in particular have experienced, and may continue to experience, delays or changes in planned capital raising and challenges securing land and power or completing data center infrastructure on schedule."
+
+【擔保】
+"Land, power, and shell guarantees for neoclouds $ 3.5"
+"In addition, partners for land, power, and shell guarantees for neoclouds have placed $712 million in escrow to partially mitigate our potential exposure."
+"SB Energy Corp. credit support guarantees – In the third quarter of fiscal year 2027, we entered into guarantees with SB Energy Corp., or SB Energy, capped at a total of $105 billion, to provide credit support on a land, power, and shell buildout with subsidiaries of SB Energy that are deemed to be VIEs, on behalf of a customer, an affiliate of OpenAI Group PBC, or OpenAI, related to leases for approximately 4.25 gigawatts of IT load in the aggregate at SB Energy’s PORTS Technology Campus in Pike County, Ohio."
+"Guarantee amounts increase as each of the nine phases of data center construction is completed, the first of which is originally scheduled for fiscal year 2029."
+
+【出口合規重審】
+"We continue to review certain Taiwan deliveries of controlled products involving one customer to ensure compliance with U.S. export rules and regulations. If we have violated applicable export control rules and regulations with respect to these deliveries, we will self-report and could be subject to fines and penalties. We believe potential fines and penalties related to this export control compliance matter are reasonably possible and could be material."
+"Government entities, including the SEC, the U.S. Departments of Justice and Commerce, and multiple state authorities, are investigating matters related to Megaspeed, or other former or current NVIDIA customers, export control compliance, ..."
+"In November 2026, we announced that we are no longer shipping H200 into the China market. At present, we are not pursuing licenses to ship a successor to the H200 into the China market."
+"Data Center Hopper products revenue to China during the quarter was $2.4 billion."
+
+【Rubin】
+"Demand for Blackwell drove our growth, and, in our third quarter of fiscal year 2027, we commenced production shipments to customers of our next-generation Rubin systems"
+"Gross margin decreased slightly sequentially, reflecting the initial Rubin ramp"
+
+【營收依客戶總部地（In millions；本季、去年同季、前九月、去年前九月）】
+"Taiwan (3) 30,295 13,751 69,286 30,301"
+"(3) Taiwan is comprised of large ODMs and OEMs that build NVIDIA GPUs and networking products into complete server systems, laptops, and gaming systems. Our top five direct Taiwan-headquartered customers represented 91% and 92% of our Taiwan revenue in the third quarter of fiscal years 2027 and 2026, respectively, ..."
+"Total revenue $ 115,844 $ 57,006 $ 293,681 $ 147,811"
