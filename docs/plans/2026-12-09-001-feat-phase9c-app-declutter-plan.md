@@ -540,7 +540,8 @@ COHR、SIVE.ST、AEHR、AXTI、POWL、1815.TWO、3167.TW、1802.TW、420770.KQ�
 `docs/ARCHITECTURE.md` 更新 §6.12（個股頁的新排法、頂端價格格）、§6.16「還沒做的」、APP 一節的路由與 kind 清單；`docs/OPERATIONS.md` 補齊各 Step 的
 sandbox impact review 與「價格來源」那一行怎麼讀；寫 `docs/reports/2026-12-XX-phase9c-closeout.md`，其中必含：
 前後對照表（長度、體積、秒數）、使用者兩次讀後定的事、沒刪成的鍵與原因、`view` 面板的量測（交 9D）、「圖上還沒有的層」回填清單（交 9D 的閉環）、
-K 線沒做的原因與做的前提（本機要先有開高低）。更新 `plans/README.md` 與 ROADMAP。**結案後停，不開 9D。**
+K 線沒做的原因與做的前提（本機要先有開高低）。更新 `plans/README.md` 與 ROADMAP——**同一個 commit 把對照表 9E 那一列的狀態由 `—` 改成 `active（…）`、第二張表那一列的「等 9C 結案」也改掉**
+（9E 的 plan 2026-12-10 已入庫；對照表同時只能有一份 active，所以要等 9C 這一列改成 completed 的同時才轉）。**結案後停，不開 9E、不開 9D**——印「切便宜模型，貼 `/phase-run`」。
 
 ---
 
