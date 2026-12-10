@@ -1,0 +1,27 @@
+SOURCE: Sivers Semiconductors AB, Annual Report 2022（英文版 PDF，官網 Investors → Annual Reports）
+URL: https://www.sivers-semiconductors.com/wp-content/uploads/2023/07/Sivers-Semiconductors_AR2022_ENG.pdf
+PUBLISHED: 2023-04-25（董事會簽署 Kista, Sweden, April 25, 2023；查核報告 Stockholm 25 April 2023；年度截至 2022-12-31）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（上市公司公開年報有限逐字節錄；PDF 本機 pypdf 抽字，每行前後空白去掉、連續空白併成一個；表格一列一行，散文把斷行接成一段；段名的 p. 是 PDF 檔的頁序，不一定等於印刷頁碼）
+NOTE: 給三條線卡逐年營收與歸屬母公司淨利（margin_history）。2022 年起併入 MixComm（2022 年收購，今 Sivers Semiconductors Inc.，無線分部）；2021 年以前沒有這一塊。 L8：發行人自述。
+
+【p.42 Consolidated Statement of Comprehensive Income（SEK 000；欄＝2022｜2021）】
+"SEK 000 Note 2022 2021"
+"Net sales 4 132,607 90,652"
+"Operating profit/loss -185,096 -140,941"
+"Profit before tax -103,628 -139,012"
+"Profit/loss for the year -86,384 -133,704"
+"Attributable to:"
+"Parent Company shareholders -86,384 -133,704"
+
+【p.51 Note 4 Revenue type（SEK 000；欄＝Jan-Dec 2022 Wireless｜Photonics｜Total｜Jan-Dec 2021 Wireless｜Photonics｜Total）】
+"Revenue type"
+"Jan-Dec 2022 Jan-Dec 2021"
+"Wireless Photonics Total Wireless Photonics Total"
+"Hardware 21,732 11,463 33,194 17,849 17,479 35,328"
+"NRE/Development projects 36,351 61,612 97,963 2,527 51,032 53,559"
+"Support & other 1,450 - 1,450 1,765 - 1,765"
+"Total 59,533 73,074 132,607 22,141 68,511 90,652"
+
+【Information about major customers】
+"Of Photonics’ revenue, approximately SEK 34.656 M (27.611) was derived from sales to the largest customer in the segment and SEK 35.728 M (-) was attributable to the largest customer in Wireless. No other individual customers contributed 10 percent or more to Group revenue in 2022 or 2021."

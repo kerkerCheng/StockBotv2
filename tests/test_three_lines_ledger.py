@@ -1089,6 +1089,14 @@ def test_supply_clock_dates_must_be_registered_waits(tmp_path, conn) -> None:
     report = check(spec, tmp_path, conn, watch_loader=lambda: {"watches": [{"watch_id": "w_fixture_own"}]})
     assert len(found(report, "E-WATCH")) == 1 and "w_fixture_rival" in found(report, "E-WATCH")[0]
     assert "w_fixture_own" not in found(report, "E-WATCH")[0]
+    # 找得到不等於還在等（2026-12-10 SILEX.ST：喚醒敘事的日期 watch 被換版收掉，卡還指著它）
+    for status in ("consumed", "expired"):
+        report = check(spec, tmp_path, conn, watch_loader=lambda status=status: {"watches": [
+            {"watch_id": "w_fixture_rival", "status": "active"}, {"watch_id": "w_fixture_own", "status": status}]})
+        assert len(found(report, "E-WATCH")) == 1 and f"w_fixture_own（{status}）" in found(report, "E-WATCH")[0]
+    report = check(spec, tmp_path, conn, watch_loader=lambda: {"watches": [
+        {"watch_id": "w_fixture_rival", "status": "fired"}, {"watch_id": "w_fixture_own", "status": "active"}]})
+    assert found(report, "E-WATCH") == []
 
     def broken():
         raise OSError("event_watches.json 被鎖住")

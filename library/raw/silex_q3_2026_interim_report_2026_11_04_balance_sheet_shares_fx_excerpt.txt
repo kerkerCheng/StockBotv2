@@ -1,0 +1,83 @@
+SOURCE: Silex Microsystems AB (publ)（Nasdaq Stockholm: SILEX）——Interim report January-September 2026（PDF，24 頁）
+URL: https://storage.mfn.se/b94f2722-95c2-42ca-baf5-c90dd6c9b7d0/silex-q3-2026-interim-report.pdf（發布頁：https://www.silexmicrosystems.com/en/silex-microsystems-interim-report-for-the-third-quarter-2026-strong-sales-and-profitability/）
+PUBLISHED: 2026-11-04 07:30 CET（Regulatory；EU MAR 公告）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（發行人法定季報有限逐字節錄；pypdf 本機抽字、空白正規化；表格抽字時列名與數字黏在一起、附註編號黏在數字前，照抽字原樣抄）
+NOTE: 發行人自述（L8 弱）。補 2026-11-04 舊節錄（silex_q3_2026_interim_report_2026_11_04_excerpt.txt）沒抄的資產負債表、股數、選擇權（C 股）、匯兌那幾列，給三條線卡用。表頭欄序：資產負債表＝2026-09-30｜2025-09-30｜2025-12-31；損益與附註 4＝Jul–Sep 2026｜2025｜Jan–Sep 2026｜2025｜R12（Oct–Sep）｜Jan–Dec 2025。合併資產負債表的「Liabilities to credit institutions」出現兩次：先非流動、後流動；數字前黏著的「6」是附註編號（Note 6）。單位 SEKm。本份 PDF 的第 9 頁（Silex’s share）與第 10 頁季度總覽表印有期末股價列，本節錄刻意不收。
+
+【Condensed consolidated balance sheet（第 13 頁）表頭】
+"SEKmNote2026-09-30 2025-09-30 2025-12-31"
+
+【同表：現金（流動資產）】
+"Cash and cash equivalents1,269 110 266"
+
+【同表：非流動負債——租賃（不算有息負債，列出供核對）】
+"Non-current lease liabilities 71 119 106"
+
+【同表：非流動負債——對信用機構借款（Note 6）】
+"Liabilities to credit institutions6 165 184 179"
+
+【同表：流動負債——租賃（不算有息負債，列出供核對）】
+"Current lease liabilities53 65 64"
+
+【同表：流動負債——對信用機構借款（Note 6）】
+"Liabilities to credit institutions6 18 18 18"
+
+【同表：客戶預收款（流動負債）】
+"Advances from customers172 136 104"
+
+【同表：權益】
+"Total equity 2,711 1,302 1,433"
+
+【Financial position（第 7 頁）：有息負債合計（含租賃）與客戶預收款】
+"Interest-bearing loans and lease liabilities decreased to SEKm 307 (367) as a result of repayments during the period, while no new loans were raised."
+"The increase in total liabilities was primarily attributable to higher advance payments from customers, which amounted to SEKm 172 (104), partially offset by the decrease in interest- bearing liabilities."
+
+【Financial position（第 7 頁）：現金】
+"cash and cash equivalents of SEKm 1,269 (266)."
+
+【Financial position（第 7 頁）：未動用的循環信用額度】
+"In connection with the IPO in May, the Company entered into a revolving credit facility (RCF) agreement of SEKm 750 to finance its continued expansion plans. The facility remained undrawn as of the balance sheet date."
+
+【Note 6. Financial instruments（第 20 頁）：對信用機構借款帳面值】
+"As of 30 September 2026, the fair value of these liabilities amounted to SEKm 184 (198), compared with a carrying amount of SEKm 184 (197)."
+
+【Financial position（第 7 頁）：普通股股數】
+"The total number of ordinary shares in Silex Microsystems AB (publ) at the end of the period was 109,832,429."
+
+【Other information（第 9 頁）：總股數（普通股＋C 股）】
+"The total number of shares at the end of the period amounted to 119,575,879, of which 109,832,429 were ordinary shares and 9,743,450 were Class C shares."
+
+【Note 7. Incentive programs（第 20 頁）：C 股（LTIP 2025/2028）最大稀釋】
+"Upon full conversion of all Class C shares, a maximum of 9,743,450 new ordinary shares may be issued, corresponding to a maximum potential dilution of 8.1%."
+
+【Note 7（第 20 頁）：C 股轉換條件與未轉換的處理（契約條款，不是市價）】
+"Class C shares will carry one-tenth (0.1) of a vote per share, do not entitle holders to dividends and may, following a decision by the Board of Directors, be converted into ordinary shares provided that the share price of the Company’s ordinary shares reaches at least SEK 71.851 at a point in time occurring no later than the fourth quarter of 2028. Class C shares that are not converted will be redeemed without consideration."
+
+【Note 7（第 20 頁）：舊認股權證已全數買回】
+"Upon completion of the repurchase, the programme was terminated and, accordingly, no warrant remains outstanding."
+
+【Condensed consolidated statement of changes in equity 註 3（第 14 頁）：歸屬母公司】
+"3 Equity is attributable to the shareholders of the parent company."
+
+【Key figures（第 2 頁；Net profit 同列也在第 12 頁損益表）：營收與淨利（欄序見檔頭）】
+"Net sales413 339 1,181 982 1,584 1,385"
+"Net profit 130 81 337 179 427 269"
+
+【Quarterly overview – Group（第 10 頁）：稀釋後加權股數（千股；欄序 Q3 2026｜Q2 2026｜Q1 2026｜Q4 2025…）】
+"Average number of shares after dilution, thousands115,769 111,498 97,487"
+
+【Other operating income（第 4 頁，第三季）：未實現匯兌利益計入營業利益】
+"The remaining SEKm 30 (1) was related to unrealized foreign exchange gains from the revaluation of balance sheet items, primarily due to the strengthening of the USD against the SEK. The positive effect is explained by the fact that approximately 60– 70% of Silex’s net sales are invoiced in USD."
+
+【Other operating income（第 6 頁，一到九月）】
+"The remaining SEKm 53 (3) related to unrealized foreign exchange gains arising from the revaluation of balance sheet items, primarily due to the strengthening of the USD against the SEK."
+
+【Note 4. Net sales by end market（第 19 頁）：電信終端市場（欄序見檔頭）】
+"Telecom183 109 422 308 536 423"
+
+【Group performance（第 4 頁）：第三季電信成長來源】
+"Continued strong demand for AI and optical circuit switches drove an increase in net sales of SEKm 74, or 68.3%, in the Telecom end market."
+
+【Risks and uncertainties（第 17 頁）：營收幣別】
+"Revenues are primarily generated in USD and EUR, while costs mainly arise in SEK; accordingly, the Group continuously monitors currency flows and, when necessary, enters into hedging arrangements."

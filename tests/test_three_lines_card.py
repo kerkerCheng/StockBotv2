@@ -304,6 +304,10 @@ def test_parse_number_reads_what_filings_print_and_nothing_else() -> None:
     # 台灣財報的抽字：括號和數字之間有空白（富喬 2023 年「本年度淨（損）利 ( 651,195 )」）——照原字收、是負數
     assert core.parse_number("( 651,195 )") == -651_195 and core.parse_number("（ 12.3 ）") == -12.3
     assert core.parse_number("( -5 )") == core.parse_number("(-5)") == -5  # 括號裡再帶負號：不負負得正
+    # 瑞典年報的負號是 en dash（SIVE.ST 2020 年報「Profit/loss for the year –195,782 –75,661」）——是負數，也找得到原字
+    assert core.parse_number("–195,782") == -195_782
+    assert core.number_in_quote("–195,782", "Profit/loss for the year –195,782 –75,661")
+    assert not core.bracketed_in_quote("–195,782", "Profit/loss for the year –195,782 –75,661")
     # 半邊括號（結案 R2 F3）：「( 55」原本讀成 +55——正負號讀不出來就拒收
     for bad in ("$5", "5%", "1.2bn", "about 5", "", "1,5 5", None, 5, "十二", "1e6", "1.2.3", "()", "( )", "( 1 2 )", "(1,5 5)",
                 "( 55", "55 )", "(55", "55)", "（ 12.3", "12.3 ）"):
@@ -386,6 +390,13 @@ def test_number_must_stand_whole_in_the_document_with_its_label() -> None:
     # 列名不在原文裡
     assert not core.number_in_document("4,350", "Total borrowings | 4,350", document)
     assert core.number_in_document("3,317", "Revenues 3,317", document)
+    # 全形字一個字就是一個詞：韓文年報的「매출액」（三個音節）、中文的「營收」指得出是哪一列（2026-12-10 GIGAVIS 原本被擋）；
+    # 只抄一個字＋數字照樣擋，英文仍照字母數算
+    cjk = "요약 재무정보\n매출액 52,434,995,936 26,133,336,219\n營收 1,234\n計 5,678\nNet 9,012"
+    assert core.number_in_document("26,133,336,219", "매출액 52,434,995,936 26,133,336,219", cjk)
+    assert core.number_in_document("1,234", "營收 1,234", cjk)
+    assert not core.number_in_document("5,678", "計 5,678", cjk)
+    assert not core.number_in_document("9,012", "Net 9,012", cjk)
 
 
 def test_unit_word_right_after_the_number_gives_its_scale() -> None:

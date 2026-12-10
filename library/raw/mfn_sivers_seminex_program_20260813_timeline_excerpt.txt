@@ -1,0 +1,15 @@
+SOURCE: Sivers Semiconductors AB, "Sivers Semiconductors Announces $3.4M Program With SemiNex for Next-Generation InP Light Sources Used to Power AI Data Centers"（MFN／Cision 新聞稿）
+URL: https://mfn.se/cis/a/sivers-semiconductors/sivers-semiconductors-announces-3-4m-program-with-seminex-for-next-generation-inp-light-sources-used-to-power-ai-data-centers-ce8d8eec
+PUBLISHED: 2026-08-13（MFN 08:00）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（MFN 公告 HTML 本機去標籤、空白攤平後逐字照抄；一段一行）
+NOTE: 給供給時鐘：SemiNex 案（初始約 340 萬美元）的產品範圍（CPO 外部光源、多通道 DFB 陣列、SOA）與時程逐字句「Customer sampling and early production ramps are targeted for 2H 2027.」——library/raw/sivers_seminex_inp_program_2026_08_13.txt 第 12 行是改寫，這份是逐字。雙方聯合新聞稿，客戶端也是署名方但仍是當事人自述。 發行人自述（L8 弱主張）。
+
+【標題與副標】
+"Sivers Semiconductors Announces $3.4M Program With SemiNex for Next-Generation InP Light Sources Used to Power AI Data Centers"
+"Program targets the high-power, multi-wavelength light sources required by co-packaged optics and emerging scale-up and scale-out architectures"
+
+【本文（節錄）】
+"Kista, Sweden and Danvers, Massachusetts - August 13, 2026 - Sivers Semiconductors AB (STO:SIVE), a global leader in photonics and wireless technologies and SemiNex Corporation , a developer of high-power indium phosphide (InP) laser diodes, DFB lasers, semiconductor optical amplifiers (SOAs) and external cavity lasers, today announced a program for next-generation InP light sources for AI data center interconnects. The program is initially valued at approximately $3.4 million."
+"The program targets high-power external laser sources for co-packaged optics (CPO), high-channel-count DFB arrays for wavelength-multiplexed links, and SOA gain stages that extend optical reach as channel counts scale. As optics move from the faceplate into the package, power per wavelength, wall-plug efficiency, and thermal stability increasingly determine how far an architecture can scale making the light source a system-level design problem rather than a component selection."
+"Customer sampling and early production ramps are targeted for 2H 2027."

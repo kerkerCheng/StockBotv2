@@ -492,6 +492,10 @@ def _check_quotes(inputs: Sequence[Mapping[str, Any]], root: Path) -> tuple[list
     return findings, checked
 
 
+#: 等待 registry 裡已經關掉的狀態（`engine_b.event_watch.WATCH_STATUSES` 的後兩個）：卡指著它＝那個日期沒人等了。
+CLOSED_WATCH_STATUSES: tuple[str, ...] = ("consumed", "expired")
+
+
 def _check_watches(inputs: Sequence[Mapping[str, Any]], watch_loader: WatchLoader | None) -> list[Finding]:
     """供給時鐘的每個日期都要對得到等待 registry 的一筆——日期寫下的那一刻就登記（AGENTS：等待不得消失）。"""
     wanted = sorted({str(entry["watch_id"]).strip() for entry in inputs
@@ -502,12 +506,19 @@ def _check_watches(inputs: Sequence[Mapping[str, Any]], watch_loader: WatchLoade
         data = (watch_loader or _default_watches)()
     except Exception as exc:  # noqa: BLE001 — registry 讀不到是「沒核」，不是「不存在」
         return [Finding("W-WATCH", f"等待 registry 讀不到（{type(exc).__name__}）——watch_id 沒核，不是通過", tuple(wanted))]
-    known = {str(row.get("watch_id")) for row in data.get("watches") or () if isinstance(row, Mapping)}
-    missing = [watch for watch in wanted if watch not in known]
-    if not missing:
-        return []
-    return [Finding("E-WATCH", "supply_clock 的 watch_id 在等待 registry 找不到：" + "、".join(missing)
-                    + "——先登記等待，再把編號填進來")]
+    rows = {str(row.get("watch_id")): row for row in data.get("watches") or () if isinstance(row, Mapping)}
+    missing = [watch for watch in wanted if watch not in rows]
+    closed = [f"{watch}（{rows[watch].get('status')}）" for watch in wanted
+              if watch in rows and rows[watch].get("status") in CLOSED_WATCH_STATUSES]
+    findings = []
+    if missing:
+        findings.append(Finding("E-WATCH", "supply_clock 的 watch_id 在等待 registry 找不到：" + "、".join(missing)
+                                + "——先登記等待，再把編號填進來"))
+    if closed:  # 找得到不等於還在等（2026-12-10 SILEX.ST：喚醒敘事的日期 watch 一換版就被收掉，卡還指著它）
+        findings.append(Finding("E-WATCH", "supply_clock 的 watch_id 已經收掉：" + "、".join(closed)
+                                + "——日期不再有人等。重登；可開／不要的敘事別用喚醒敘事的日期 watch（那是缺 X 在等的事，"
+                                  "敘事一換版就收掉），寫成敘事的反證或加碼條件、卡指向它的 watch"))
+    return findings
 
 
 def _relative_gap(left: float, right: float) -> float:

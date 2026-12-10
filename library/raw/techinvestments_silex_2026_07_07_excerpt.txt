@@ -1,0 +1,15 @@
+SOURCE: Tech Investments（Substack，作者署名「Tech Fund」）〈Silex Microsystems: The MEMS Foundry Behind Google's Optical Switches〉（付費文，公開前半段）
+URL: https://www.techinvestments.io/p/silex-microsystems-the-mems-foundry
+PUBLISHED: 2026-07-07
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（網路投資電子報公開段落有限逐字節錄；HTML 本機去標籤、空白正規化）
+NOTE: 來源等級：第三方投資電子報，非一手、未附出處（同文其他段落引用「a Japanese source」也未給連結），付費牆以後的部分沒讀（要訂閱，未抓）。用途只當 c1 的線索，不當證據：它是目前找到唯一「點名 Silex 為 Google OCS 鏡片代工」的非 Silex 文件，但本身沒有說資訊從哪來。注意「75% to Silex and 25% to a secondary foundry」前面是「e.g.」——作者舉例說明大客戶會分單，不是宣稱 Google 實際分單比例。
+
+【Silex Microsystems & MEMS Manufacturing 段】
+"The company manufactures the optical MEMS for Google’s OCS."
+
+【同段——大客戶分單（舉例）】
+"However, huge customers such as Google do split their orders, e.g. 75% to Silex and 25% to a secondary foundry. Dual sourcing is common practice across the semi supply chain, with few exceptions."
+
+【文末付費牆】
+"This post is for paid subscribers"

@@ -1,0 +1,14 @@
+SOURCE: Marvell Technology, Inc.——Form S-4 Registration Statement（與 Lumentum Holdings Inc. 合併的聯合委託書／公開說明書），SEC accession 0001104659-26-133358
+URL: https://www.sec.gov/Archives/edgar/data/1835632/000110465926133358/tm2630233-1_s4.htm
+PUBLISHED: 2026-12-01
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（SEC 法定文件有限逐字節錄；HTML 本機去標籤、空白正規化）
+NOTE: 買方（Lumentum，OCS 系統商）與收購方的法定文件，是 c1「Lumentum 量產鏡片在哪做」最可能寫的地方之一。結果：全文（約 158 萬字元）本機 grep「MEMS」「mirror」「foundr」「Silex」「OCS」（大寫縮寫）「single source」皆 0 筆；SEC 全文搜尋（efts）對同一 accession 查「MEMS」「mirror」「foundry」「Silex」「OCS」「Google」「Teledyne」亦 0 筆。「optical circuit switch」共 5 處，全在合併理由段，沒有一處講製造、供應商或代工。「sole source」2 處都是合併協議對「重大合約」的定義條款，不是揭露某個供應關係。「contract manufacturers」1 處在勞動事項陳述。這份文件對 c1 是「查了、沒寫」，不是「不存在」。
+
+【The Merger——Lumentum’s Reasons for the Merger（合併理由；OCS 只以策略字眼出現）】
+"Lumentum’s expertise in high-performance lasers, optical transceivers, optical circuit switching and specialized manufacturing, would position the Combined Company to accelerate the industry transition toward optical technologies,"
+"as evidenced by Lumentum’s strong backlog and the significant expansion in recent months of demand visibility for optical circuit switching,"
+"expanding adoption of optical circuit switching by pairing Lumentum’s optical circuit switches with Marvell’s optimized DSPs,"
+
+【Merger Agreement——Lumentum 重大合約定義（「sole source」只出現在條款定義、且排除產能保留安排）】
+"providing for a “sole source” or similar relationship, other than capacity reserve arrangements in the ordinary course of business"

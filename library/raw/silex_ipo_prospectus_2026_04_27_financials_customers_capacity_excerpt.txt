@@ -1,0 +1,118 @@
+SOURCE: Silex Microsystems AB (publ)——Invitation to acquire ordinary shares（IPO 公開說明書，Finansinspektionen 2026-04-27 核准；230 頁 PDF）
+URL: https://nyemissioner.se/wp-content/uploads/silex-ipo-prospekt.pdf
+PUBLISHED: 2026-04-27
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（法定公開說明書有限逐字節錄；pypdf 本機抽字、空白正規化；行尾斷字的連字號「approxi- mately」照抽字原樣；頁碼寫「印刷頁（PDF 第 N 頁）」）
+NOTE: 發行人自述（L8 弱）。補庫裡既有五份公開說明書節錄（silex_ipo_prospectus_2026_04_27*.txt）沒抄的：歷年損益、季營收、資產負債表歷史、最大客戶的合約、前十大客戶圖、產能與利用率、擴產資本支出、財務目標、競爭段、鎖定期、經營層持股、訴訟段。客戶集中度那一句（最大客戶 2025 全年 25%、前十大約 77%）庫裡已有（silex_ipo_prospectus_2026_04_27.txt 第 11 行），不重抄。表格欄序：損益與資產負債表＝Q1 2026｜Q1 2025｜2025｜2024｜2023（單位 MSEK）。
+
+【p.103（PDF 第 105 頁）Selected historical financial information——Consolidated statement of profit or loss（欄序見檔頭；2025、2024、2023 為經查核財報）】
+"Net sales 375 334 1,385 1,226 1,095"
+"Profit for the period 103 61 269 273 214"
+
+【p.104（PDF 第 106 頁）Consolidated statement of comprehensive income 註：全數歸屬母公司】
+"1) Total comprehensive income for the year is entirely attributable to the shareholders of the parent company."
+
+【p.109（PDF 第 111 頁）Reconciliation tables——Total growth（「previous period」最後一欄＝2023 的前一年，即 2022 全年營收）】
+"Net sales previous period 334 297 1,226 1,095 938"
+
+【p.108（PDF 第 110 頁）Selected quarterly data（欄序：Q1 2026｜Q4 2025｜Q3 2025｜Q2 2025｜Q1 2025｜Q4 2024｜Q3 2024｜Q2 2024｜Q1 2024｜Q4 2023｜Q3 2023｜Q2 2023｜Q1 2023；未經查核）】
+"Net sales1) 375 403 339 309 334 377 253 299 297 297 273 254 271"
+
+【p.106（PDF 第 108 頁）Consolidated balance sheet——負債（欄序見檔頭；第一列為非流動、第二列為流動的對信用機構借款）】
+"Liabilities to credit institutions 175 193 179 197 216"
+"Liabilities to credit institutions 18 18 18 18 18"
+"Advances from customers 160 110 104 161 144"
+
+【p.107（PDF 第 109 頁）Consolidated statement of cash flows——期末現金】
+"Cash and cash equivalents at the end of the period 334 463 266 434 311"
+
+【PDF 第 206 頁 財報附註（借款）——Pledged assets（擔保品是不動產抵押與機器，不是現金）】
+"Property loan Mortgage deed 209"
+"Business loan Machinery Subject to Retention of Title 34"
+
+【p.74（PDF 第 76 頁）Business overview——依產業別營收（欄序見檔頭）】
+"Telecom 104 99 423 255 165"
+
+【p.74（PDF 第 76 頁）註 4：舊中國股東的服務合約收入】
+"4) For the years ended 31 December 2025, 31 December 2024 and 31 December 2023, Silex derived SEK 0 million, SEK 8 million and SEK 7 million, respectively, of its net sales from its previous service agreement with its Chinese owners, as discussed below."
+
+【p.78（PDF 第 80 頁）圖〈Top 10 customers: Share of net sales and years with Silex〉——圖標題與圖上百分比（抽字順序與圖上客戶排序不同，見 NOTE）】
+"Top 10 customers: Share of net sales and years with Silex"
+"25% 19% 5% 7% 4% 5% 4% 4% 3% 3%"
+NOTE: 本機把 PDF 第 80 頁轉成圖片目視（不是抽字）：圖上由上而下 Customer #1 25%（美國旗，關係約自 2007 年）、#2 19%（美國旗，約自 2022–2023 年）、#3 7%（荷蘭或盧森堡旗）、#4 5%（中美兩旗）、#5 5%（美）、#6 4%（美）、#7 4%（中國，自 2003 年）、#8 4%（美）、#9 3%（英）、#10 3%（美）；標的是「Share of net sales 2025」。前三大合計 51%（25＋19＋7）是我們讀圖加的，抽字無法把百分比對到名次，第一道引文核對只能核到「25%」「19%」「7%」三個字串存在。
+
+【p.78（PDF 第 80 頁）毛利（Gross profit 1，公司自訂 KPI）】
+"Silex’s gross profit6) increased from SEK 869 million for the year ended 31 December 2023 to SEK 1,000 million for the year ended 31 December 2024 and to SEK 1,195 million for the year ended 31 December 2025, while its gross profit margin7) increased from 79 percent for the year ended 31 December 2023 to 82 percent for the year ended 31 December 2024 and to 86 percent for the year ended 31 December 2025."
+
+【p.78（PDF 第 80 頁）成長紀錄】
+"Silex has achieved organic growth in 11 out of the past 12 years.2)"
+
+【p.90（PDF 第 92 頁）前十大客戶（2025 年名單）的歷年營收】
+"The ten largest customers in 2025 generated net sales of SEK 285 million in 2019, SEK 382 million in 2020, SEK 558 million in 2021, SEK 604 million in 2022, SEK 838 million in 2023, SEK 940 million in 2024, SEK 1,073 million in 2025, SEK 274 million for the three months ended 31 March 2025 and SEK 277 million for the three months ended 31 March 2026."
+
+【p.90（PDF 第 92 頁）開發期與量產期營收】
+"For the years ended 31 December 2025, 2024 and 2023, Silex generated net sales of SEK 614 million, SEK 422 million and SEK 404 million, respec- tively, from customers in the development phase and SEK 771 million, SEK 804 million and SEK 691 million, respectively, from customers in the volume production"
+
+【p.90（PDF 第 92 頁）開發期長度】
+"The MEMS development phase typically spans two to five years, with each development cycle lasting around six months and involving between 200 and 700 process steps."
+
+【p.164（PDF 第 166 頁）Material agreements——最大客戶是誰（未具名）】
+"Silex’s largest customer is a service company that designs, develops, and manufactures optoelectronic products for customers in various markets."
+
+【p.164（PDF 第 166 頁）Material agreements——最大客戶的合約與可否取消】
+"The customer agreement with Silex’s largest customer is governed by several agreements, the latest of which a continuous supply agreement which was entered into on 12 June 2023."
+"The continuous supply agreement is valid until three years after the commencement date, unless terminated earlier under one of the specified contractual conditions for termination. Either party may terminate the contract by written notice at any time during the term of the contract, without incurring any liabilities or obligations under the agreement upon such termination."
+
+【p.164（PDF 第 166 頁）Material customer agreements——部分長約不可取消】
+"Under some of the long-term agreements, customers provide Silex with rolling forecasts and commit to non-cancellable purchase orders based on these forecasts."
+
+【p.17（PDF 第 19 頁）Risk factors——客戶集中與季節性】
+"Correspondingly, revenue and order intake are typically higher for the last quarter of any given calendar year and lower for the first quarter of any given calendar year."
+"For example, Silex serves an outsourcing business for professional inkjet printheads that is currently experiencing slower demand and has requested reduced volumes over the next 12 to 24 months."
+
+【p.21（PDF 第 23 頁）Risk factors——AI 需求修正】
+"Based on customer feedback, Silex estimates that up to 30 percent of its customers’ business could be impacted by reduced demand from clients serving the data centre and hyperscale segments."
+
+【p.22–23（PDF 第 24–25 頁）Risk factors——競爭：客戶換代工、IDM 自製】
+"some elect to diversify their supplier base by selecting a different foundry for subsequent MEMS programmes, which may result in Silex losing customers to competing MEMS foundries."
+"a shift by Silex’s customers toward building their own MEMS fabrication facilities and producing MEMS in-house, in an effort to reduce costs, could reduce Silex’s customer base"
+
+【p.20（PDF 第 22 頁）Risk factors——對手的 300 mm】
+"In addition, certain competitors, while not pure-play MEMS foundries, have announced plans to construct 300 mm fabs, and others have produced 12-inch MEMS but do not currently possess fully dedicated 12-inch MEMS processing capabilities."
+
+【p.69（PDF 第 71 頁）Industry overview——MARKET POSITION 表標題】
+"Silex competes with other pure-play MEMS foundries, as well as large global IC foundries and also IDMs with a lower degree of MEMS focus."
+NOTE: 表內對手是商標圖、不是文字，本機轉成圖片目視：Foundry specialists＝Silex、Atomica、Xiver、X-FAB、TSMC、UNT（中國）；IDMs w. foundry services＝Teledyne、VIS、Bosch；IDMs＝Sony、Broadcom、Qorvo。來源標「Company Data Analysis」（供應商自己的分析）。表上 Teledyne 的 Focus sectors 寫 Defence／Industrial，Telecom 只標在 Silex、TSMC、Broadcom、Qorvo 等欄。表內沒有任何一格寫 OCS。
+
+【p.31（PDF 第 33 頁）Risk factors——Silex Beijing（舊母公司旗下北京廠）】
+"Silex does not have visibility into Silex Beijing’s customer base or market strategy, but it is understood that Silex Beijing has established a significant manufacturing footprint and may become a competitor in Western markets within the next five to ten years."
+
+【p.25（PDF 第 27 頁）Risk factors——利用率與現有廠的營收空間】
+"Silex currently operates at a medium utilisation level of approximately 60 percent and oper- ates with constant manufacturing 24/7 through rotating shift work."
+"Currently, utilisation remains well below maximum capacity, providing signi- ficant headroom to scale production within the existing facility, and Silex believes there is potential to achieve approximately 100 percent additional revenue, depending on product mix."
+"However, while there is potential to raise utilisation, pushing levels beyond approximately 80 percent introduces significant operational risks."
+
+【p.44（PDF 第 46 頁）Background and reasons——瑞典潔淨室擴產】
+"Silex continues to invest in innovation and capacity expansion at the Järfälla site, with plans to increase cleanroom capacity by approximately 35 percent and increasing the cleanroom from 4,000 to 5,500 square metres."
+"The estimated capital expenditure for the cleanroom expansion is approximately SEK 150 million, expected to be incurred in 2026, followed by approximately SEK 500 million expected to be phased over the period from 2027 to 2029."
+
+【p.44（PDF 第 46 頁）Background and reasons——美國廠時程（公開說明書當時）】
+"The Company’s targeted timeline for signing a definitive agreement is during the second or third quarter of 2026 and completion of the transaction is anticipated in late 2027 subject to approval from CFIUS."
+
+【p.81（PDF 第 83 頁）300 mm 新廠（中期選項）】
+"Once at full production, Silex expects the new 300 mm Fab to increase Silex’s current manufacturing produc- tion area by 5,000 square metres and triple Silex’s wafer capacity as compared to its current manufacturing capacity."
+
+【p.82（PDF 第 84 頁）Financial targets（董事會採納）】
+"to grow organically to reach net sales of SEK 2.5 billion by 20301);"
+"EBIT margin above 30 percent in the medium term;"
+
+【p.166（PDF 第 168 頁）Placing agreement——鎖定期】
+"The lock-up period will be 360 days for Creades AB (publ) and the members of the Board of Directors and Group Management, and 180 days for the Selling Shareholder,"
+"The lock-up period for Bure will be 360 days, and in relation to the IPO Transfer Shares representing 19.1 percent of the Company’s outstanding ordinary shares, 180 days shall apply."
+
+【p.141（PDF 第 143 頁）Group Management——CEO 持股（含關係人）】
+"Edvard Kälvesten 2000 20001) Chief Executive Officer 1,959,360 ordinary shares and 2,036,880 C-shares"
+"2) Own holdings and holdings of related parties after the Offering."
+
+【p.167（PDF 第 169 頁）Legal proceedings】
+"Silex is not, and has not been, part of any governmental, legal or arbitration proceedings (including any such proceedings which are pending or threatened of which Silex is aware) during the last twelve months which may have, or have had in the recent past, significant effects on the Group’s financial position or profitability."

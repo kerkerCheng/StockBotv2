@@ -1,0 +1,19 @@
+SOURCE: Lumentum（Amjad Haddad, PLM, Switching BU）簡報「An Overview of OCS Technology and Applications」，ITU-T 研討會 2026-07（ITU 公開投影片）
+URL: https://www.itu.int/en/ITU-T/Workshops-and-Seminars/2026/0705/Documents/05-Session1-Amjad.pdf
+PUBLISHED: 2026-07（投影片封面印「July 2026」）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（公開研討會投影片有限逐字節錄；pdftotext 本機抽字、空白正規化；投影片頁腳的版權符號被抽成亂碼，引文避開）
+NOTE: 買方側（OCS 系統商 Lumentum 產品經理）一手投影片。用途：①OCS 的技術路線有哪幾條（MEMS 之外：壓電、機械手臂、液晶、波導矽光），各由誰當代表；②Lumentum 怎麼描述自己的 MEMS。結果：全文「wafer」「foundr」「in-house」「manufactur」「Silex」「Google」皆 0 筆；「fab」1 筆是「fabric」。投影片沒有任何一句講鏡片在哪裡製造。第 5 頁技術比較表被抽字打散（欄名順序與數值對不上），只抄表頭字串，不解讀表內格值。
+
+【第 5 頁 OCS Technology 比較表——列出的技術路線（表頭）】
+"OCS Technology Waveguide MEMS Piezo-electric Robotic Liquid Crystal (SiP)"
+
+【第 5 頁 註腳——各技術路線的代表廠商（圖片來源）】
+"Image references: Lumentum [MEMS], Huber+Suhner Polatis [piezo-electric], Eaton [robotic], Coherent [liquid crystal]"
+
+【第 6 頁 Lumentum MEMS technology advantages】
+"Lumentum MEMS technology advantages Single-crystal silicon MEMS design"
+"~150K MEMS-based wavelength switches deployed in telecom >1 trillion mirror operating hours"
+
+【第 7 頁 Lumentum OCS R300】
+"Lumentum OCS R300 FRUs 300x300 Radix"

@@ -1,0 +1,25 @@
+SOURCE: Sivers Semiconductors AB, Annual Report 2019（英文版 PDF，官網 Investors → Annual Reports）
+URL: https://www.sivers-semiconductors.com/wp-content/uploads/2020/04/sivers-ima-ar19_eng_indexerad.pdf
+PUBLISHED: 2020-04-23（查核報告 Stockholm April 23, 2020；董事會 Kista, April 22, 2020；年度截至 2019-12-31；當時公司名 Sivers IMA）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（上市公司公開年報有限逐字節錄；PDF 本機 pypdf 抽字，每行前後空白去掉、連續空白併成一個；表格一列一行，散文把斷行接成一段；段名的 p. 是 PDF 檔的頁序，不一定等於印刷頁碼）
+NOTE: 給三條線卡逐年營收與歸屬母公司淨利（margin_history）。這份年報自己的五年摘要「Profit before tax」那一列 2019 年寫 -75,661（等於損益表的稅後淨損；損益表的稅前是 -87,014）——同一份年報內不一致，照原文抄。2017 年收購 CST Global（今 Sivers Photonics），2017 年以前沒有光子分部。 L8：發行人自述。
+
+【p.33 Consolidated Statement of Comprehensive Income（SEK thousand；欄＝2019｜2018）】
+"SEK thousand Note 2019 2018"
+"Revenue 4 96,355 71,485"
+"Operating profit/loss -78,024 -69,845"
+"Profit/loss before tax -87,014 -79,497"
+"Profit/loss for the year -75,661 -71,880"
+"Attributable to:"
+"Parent Company shareholders -75,661 -71,880"
+
+【Five-year summary, Group（SEK 000；欄＝2019｜2018｜2017 1)｜2016 1)｜2015 1)）】
+"SEK 000 2019 2018 20171) 20161) 20151)"
+"Revenue 96,355 71,485 65,493 18,224 21,067"
+"Operating profit -78,024 -69,845 -51,346 -25,937 -15,554"
+"Profit before tax -75,661 -79,497 -52,061 -25,913 -15,834"
+
+【五年摘要註 1】
+"1) The comparative years 2017, 2016 and 2015 have been presented in accordance with BFNAR 2012:1 (“K3”) and the Annual Accounts Act."
+"Figures have not been restated to correspond to IFRS."

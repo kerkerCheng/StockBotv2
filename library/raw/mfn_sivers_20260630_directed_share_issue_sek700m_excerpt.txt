@@ -1,0 +1,17 @@
+SOURCE: Sivers Semiconductors AB, "Sivers Semiconductors has resolved on a directed share issue of shares amounting to approximately SEK 700 million"（MFN／Cision）
+URL: https://mfn.se/cis/a/sivers-semiconductors/sivers-semiconductors-has-resolved-on-a-directed-share-issue-of-shares-amounting-to-approximately-sek-700-million-a4130eba
+PUBLISHED: 2026-06-30（RSS pubDate Tue, 30 Jun 2026 23:15:00 +0000）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（MFN 公告 HTML 本機去標籤、空白攤平後逐字照抄；一段一行）
+NOTE: 給股權格與稀釋：增資前的註冊股數、庫藏股 15,695,035、全稀釋基礎的稀釋率、募資用途（InP 擴產）、增資後 120 天不發新股的承諾（7-31 交割 → 推一步約到 2026-11-28）。 發行人自述（L8 弱主張）。
+
+【The Directed Share Issue】
+"The Directed Share Issue of 12,280,701 new ordinary shares will, on a fully diluted basis, including all outstanding stock options, convertibles and warrants, result in a dilution of approximately 3.3 percent of the total number of shares and votes in the Company."
+"As per the date hereof, there are 319,953,572 registered shares in the Company. All shares are ordinary shares. The Company holds 15,695,035 ordinary shares in treasury, resulting in 304,258,537 ordinary shares outstanding (all ordinary shares). Each ordinary share carries one (1) vote. As a result of the Directed Share Issue, the total number of ordinary shares and votes in the Company will increase by 12,280,701 from 319,953,572 to 332,234,273. The share capital will increase by SEK 6,140,350.50, from SEK 159,976,786 to SEK 166,117,136.50."
+
+【Background and rationale】
+"The proceeds from the Directed Share Issue are for expanding manufacturing capacity for InP lasers and optical amplifiers to support the growing opportunity pipeline in AI datacenters and the Automotive LIDAR segment, expanding field resources to support our customers and expansion of R&D resources for accelerating the Company's technology roadmap and new product releases."
+
+【Lock-up undertakings】
+"On April 16, 2026, the Company carried out a directed share issue, in connection with which the Company undertook, towards Pareto Securities, not to issue additional shares for a period of 180 calendar days following the announcement of the outcome of the directed share issue, subject to customary exceptions. Pareto Securities has granted Sivers Semiconductors an exemption to proceed with the Directed Share Issue."
+"The Company has undertaken a lock-up undertaking, with certain exceptions, not to issue additional shares for a period of 120 calendar days after completion of the Directed Share Issue."

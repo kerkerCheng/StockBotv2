@@ -1,0 +1,13 @@
+SOURCE: Sivers Semiconductors AB, "Bulletin from Sivers Semiconductors AB (publ)'s Annual General Meeting on 15 June 2026"（MFN／Cision）
+URL: https://mfn.se/cis/a/sivers-semiconductors/bulletin-from-sivers-semiconductors-ab-publ-s-annual-general-meeting-on-15-june-2026-cf1d358b
+PUBLISHED: 2026-06-15（RSS pubDate Mon, 15 Jun 2026 14:15:00 +0000）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（MFN 公告 HTML 本機去標籤、空白攤平後逐字照抄；一段一行）
+NOTE: 給稀釋：董事會到下一次年度股東會前可發行最多 53,844,956 股（6-30 的 SEK 700m 增資 12,280,701 股就是用這個授權）；可轉債補發 622,719 張的批准（7-03 已全數轉股）。 發行人自述（L8 弱主張）。
+
+【Resolution on authorisation for the Board of Directors to resolve on issues of shares, warrants and/or convertible bonds】
+"The Annual General Meeting resolved to authorise the Board of Directors to, on one or several occasions during the period until the next Annual General Meeting, with or without deviation from the shareholder's preferential rights, resolve on share issues, issues of warrants and/or issues of convertible bonds that involve the issue of or conversion to a maximum of 53,844,956 ordinary shares, corresponding to a dilution of approximately 15.0 per cent of the share capital after dilution, based on the current number of ordinary shares in the Company. Payment for subscribed shares, warrants and/or convertible bonds shall be made in cash, in kind or by way of set-off."
+"The issuance of shares, warrants and/or convertible bonds under this authorisation shall be made at a subscription price according to the prevailing market conditions at the time of the issuance of the shares, warrants and/or convertible bonds."
+
+【Approval of the Board of Directors' resolution on an issue of convertibles】
+"The Annual General Meeting resolved to approve the Board of Directors' resolution from 3 March 2026, to raise USD 327,071.98 secured convertible loan by issuing 622,719 convertibles each with a nominal amount of SEK 4.77. The convertibles have, with deviation from the shareholders' preemptive right, been subscribed for by Bootstrap Europe 4.0 S.à r.l. The convertible loan carries a fixed interest rate of 10.85 percent per annum. The loan falls due on 31 December 2029 to the extent conversion has not taken place before such date."

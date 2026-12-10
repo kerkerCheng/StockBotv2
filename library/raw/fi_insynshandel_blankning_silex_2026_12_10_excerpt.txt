@@ -1,0 +1,19 @@
+SOURCE: Finansinspektionen（瑞典金融監理局）——①Insynshandel（MAR 第 19 條經理人交易）登記，發行人「Silex Microsystems」，2026-01-01 至 2026-12-10 匯出；②Blankningsregistret（重大淨空頭部位登記）現行檔與歷史檔
+URL: ① https://marknadssok.fi.se/Publiceringsklient/en-GB/Search/Search?SearchFunctionType=Insyn&Utgivare=Silex+Microsystems&button=export （CSV、UTF-16）｜② https://www.fi.se/sv/vara-register/blankningsregistret/GetAktuellFile/ 、https://www.fi.se/sv/vara-register/blankningsregistret/GetHistFile/ （ODS）
+PUBLISHED: 監理機關登記，逐筆有 Publication date；空頭檔現行部位最新日期 2026-12-09
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（監理登記有限節錄；CSV 以本機腳本去掉價格欄後逐列抄出，欄序為 Publication date｜Person discharging managerial responsibilities｜Notifier｜Position｜Closely associated｜Nature of transaction｜Transaction date｜Volume｜Unit｜Trading venue｜Status｜Linked to share option programme）
+NOTE: 第三方（監理機關）登記，一手。刻意不抄價格欄（Price）。2026-05-07 是 IPO 掛牌日，當天所有「Acquisition」都是 IPO 配售取得，不是市場上加碼。Status 為「Cancelled」的列是被更正撤回的申報，不計。① 共 22 列，扣掉 Cancelled 後只有一筆 Disposal（董事會其他成員 Joakim Pedersen 的關係人 Anna Juhlin，292 股，2026-05-08）。新任 CFO 2026-12-03 在市場上買 2,000 股。至查詢日沒有任何經理人或大股東在市場上的實質賣出。
+
+【① Insynshandel——2026 年非撤回列（去價格欄）】
+"04/12/2026 09:14:54 | Karin Mari Bohlin Rosenthal | Karin Mari Bohlin Rosenthal | Chief Financial Officer (CFO) | | Acquisition | 03/12/2026 00:00:00 | 2000.0 | Quantity | NASDAQ STOCKHOLM AB | Current |"
+"25/05/2026 15:59:01 | John Hedberg | Creades AB (publ) | Member of the Board of Directors | Yes | Acquisition | 22/05/2026 00:00:00 | 6314.0 | Quantity | Outside a trading venue | Current |"
+"11/05/2026 16:37:22 | Joakim Pedersen | Anna Juhlin | Other member of the company's administrative, management or supervisory body | Yes | Disposal | 08/05/2026 00:00:00 | 292.0 | Quantity | NASDAQ STOCKHOLM AB | Current |"
+"11/05/2026 16:15:56 | Edvard Kälvesten | Anna Kälvesten Löfvendal | Chief Executive Officer (CEO)/Managing Directory | Yes | Acquisition | 07/05/2026 00:00:00 | 4900.0 | Quantity | Outside a trading venue | Current |"
+"10/05/2026 11:55:25 | John Hedberg | Creades AB (publ) | Member of the Board of Directors | Yes | Acquisition | 07/05/2026 00:00:00 | 1239916.0 | Quantity | Outside a trading venue | Current |"
+"08/05/2026 14:21:33 | Edvard Kälvesten | Edvard Kälvesten | Chief Executive Officer (CEO)/Managing Directory | | Acquisition | 07/05/2026 00:00:00 | 30864.0 | Quantity | Outside a trading venue | Current |"
+"07/05/2026 00:51:27 | Patrik Tigerschiöld | Bure Equity AB | Chairman of the Board of Directors | Yes | Acquisition | 07/05/2026 00:00:00 | 20977994.0 | Quantity | Outside a trading venue | Current |"
+NOTE: 其餘 Current 列為董事與高管 IPO 配售（各約 12,300–12,715 股；前 CFO Maria Engström 2,839 股；Joakim Pedersen 370 股、其關係人 1,234 股），同日、場外、Acquisition。Bure 的 20,977,994 股即公開說明書所稱占 19.1% 的「IPO Transfer Shares」。
+
+【② Blankningsregistret——現行檔（256 列，最新部位日 2026-12-09）與歷史檔（40,093 列）】
+NOTE: 兩檔以發行人名「Silex」與 ISIN「SE0028000190」搜尋，0 列。FI 只公開 ≥0.5% 的淨空頭部位，0 列＝沒有任何機構揭露到門檻以上的空頭，不等於沒有人放空。同一工具搜「2026-12」在現行檔命中 92 列（工具可用的正向對照）。

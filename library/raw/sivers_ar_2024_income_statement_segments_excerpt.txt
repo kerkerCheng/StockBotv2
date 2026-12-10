@@ -1,0 +1,27 @@
+SOURCE: Sivers Semiconductors AB, Annual Report 2024（英文版 PDF，官網 Investors → Annual Reports）
+URL: https://www.sivers-semiconductors.com/wp-content/uploads/2025/04/Sivers_AnnualReport_2024.pdf
+PUBLISHED: 2025-04-24（董事會簽署 Kista, Sweden, April 24, 2025；年度截至 2024-12-31）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（上市公司公開年報有限逐字節錄；PDF 本機 pypdf 抽字，每行前後空白去掉、連續空白併成一個；表格一列一行，散文把斷行接成一段；段名的 p. 是 PDF 檔的頁序，不一定等於印刷頁碼）
+NOTE: 給三條線卡逐年營收與歸屬母公司淨利（margin_history）。2024 年是原始申報數；2025 年報 Note 32 把 2024 年重編成營收 219,207、淨損 -183,877 千克朗（見 sivers_ar_2025_income_options_segments_excerpt.txt）。 L8：發行人自述。
+
+【p.36 Consolidated Statement of Comprehensive Income（SEK 000；欄＝2024｜2023）】
+"SEK 000 Note 2024 2023"
+"Net sales 4 243,730 236,334"
+"Operating profit/loss -127,085 -158,623"
+"Profit/loss before tax -136,028 -175,783"
+"Profit/loss for the year -116,287 -157,384"
+"Attributable to:"
+"Parent Company shareholders -116,287 -157,384"
+
+【p.45 Note 4 Revenue type（SEK 000；欄＝Jan-Dec 2024 Wireless｜Photonics｜Total｜Jan-Dec 2023 Wireless｜Photonics｜Total）】
+"Revenue type (SEK 000)"
+"Jan-Dec 2024 Jan-Dec 2023"
+"Wireless Photonics Total Wireless Photonics Total"
+"Product sales 53,505 25,696 79,201 24,534 22,593 47,126"
+"NRE/Development projects 104,186 59,687 163,873 126,372 61,559 187,931"
+"Support & other 656 - 656 1,277 - 1,277"
+"Total 158,347 85,383 243,730 152,182 84,152 236,334"
+
+【Information about major customers】
+"Of Photonics’ revenue, approximately SEK 0.609 M (25.762) was derived from sales to the largest customer in the segment, and SEK 131.370 M (125.649) was attributable to the three largest customers in Wireless. No other individual customers contributed 10% or more to Group revenue in 2024 or 2023."

@@ -1,0 +1,19 @@
+SOURCE: Sivers Semiconductors AB, "Notice to attend an Extraordinary General Meeting of Sivers Semiconductors AB"（MFN／Cision 監管公告）
+URL: https://mfn.se/cis/a/sivers-semiconductors/notice-to-attend-an-extraordinary-general-meeting-of-sivers-semiconductors-ab-535ec0a1
+PUBLISHED: 2026-09-29（RSS pubDate Tue, 29 Sep 2026 16:51:51 +0000）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（MFN 公告 HTML 本機去標籤、空白攤平後逐字照抄；一段一行）
+NOTE: 給股權格：2026-09-29 的總股數、公司自持股數、既有員工選擇權流通數、P11 最多 7,280,000 股（10-22 臨時股東會通過，見 library/raw/sive_egm_2026_10_22_bulletin_excerpt.txt）。換會計師那一段已在 library/raw/sivers_egm_notice_us_dual_listing_2026_09_29.txt。 發行人自述（L8 弱主張）。
+
+【Shares and votes】
+"As per 29 September 2026, there are a total of 356,740,332 ordinary shares in the Company, corresponding to 356,740,332 votes. No shares of series C are outstanding. The Company owns 12,872,916 ordinary shares which may not be represented at the Extraordinary General Meeting."
+
+【P11：Dilution effects】
+"The Board of Directors proposes that the P11 shall consist of a maximum of 7,280,000 new Stock Options entitling to purchase of the same number of shares in the Company, corresponding to approximately 2.0 per cent of the shares and votes in the Company after dilution, based on the 356,740,332 ordinary shares outstanding in the Company as per 29 September 2026. Including the 15,929,025 stock options outstanding under the Company's existing incentive programs, P11 and the outstanding incentive programs together correspond to a dilution of not more than approximately 6.1 per cent of the shares and votes in the Company after dilution. The Company's current share-based incentive programs for employees of the Group are described in the Annual Report for 2025, Note 26."
+
+【P11：exercise price premium／no performance conditions】
+"The Stock Options shall not be subject to any performance conditions. The same terms and conditions shall apply to all participants irrespective of the country in which they are employed. The Board of Directors is of the opinion that the exercise price premium of 110 per cent, combined with the three-year vesting period set out below, provides a sufficient share price hurdle and ensures that value can only be realised if the Company's share price appreciates over time, and thereby that the interests of the participants are aligned with those of the shareholders."
+
+【Series C 發行授權（交付選擇權用）】
+"The Board of Directors proposes that the Extraordinary General Meeting authorises the Board of Directors, on one or more occasions until the next Annual General Meeting, to resolve on a new issue of no more than 7,280,000 Series C shares, each with a quota value of SEK 0.50, corresponding to approximately 2.0 per cent of the shares and votes in the Company after dilution, based on the 356,740,332 ordinary shares outstanding in the Company as per 29 September 2026. With the deviation from the shareholders' preferential rights, the new shares may be subscribed for by a bank or securities company at a subscription price corresponding to the quota value."
+"The purpose of the authorisation and the reason for the deviation from the shareholders' preferential rights in the event of implementation of the share issue is to ensure delivery of shares to participants under the Company's outstanding incentive programs and in order to on terms of liquidity to secure social security charges. Prior to the transfer of shares to participants exercising stock options, the Board of Directors will resolve to reclassify Series C shares into ordinary shares."

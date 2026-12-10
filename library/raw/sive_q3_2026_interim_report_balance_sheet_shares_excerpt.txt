@@ -1,0 +1,85 @@
+SOURCE: Sivers Semiconductors AB (publ), "Interim Report Q3 2026"（27 頁 PDF，MFN／Cision 公告附件；官網同檔 https://www.sivers-semiconductors.com/wp-content/uploads/2026/11/Sivers-Interim-report-Q326-261130.pdf）
+URL: https://mb.cision.com/Main/11695/4431239/4398076.pdf
+PUBLISHED: 2026-11-30（MFN 18:00 CET；報告簽署 Kista, November 30, 2026, The Board；EY 核閱報告同日簽）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（上市公司公開中期報告有限逐字節錄；PDF 本機 pypdf 抽字，每行前後空白去掉、連續空白併成一個，抽字造成的斷詞照原樣保留（例：「202 6」「liquid ity」）；表格一列一行，散文段落把 PDF 的斷行接成一段）
+NOTE: 給三條線卡的現金那一塊（資產負債表 2026-09-30）、有息負債（兩列都是 -）、股數（含庫藏股 12,872,916 股）、財測（不給）。發行人自述（L8 弱主張）；中期報告未經查核、附 EY 核閱報告（ISRE 2410）。同一份報告的其他段落見 library/raw/sive_q3_2026_interim_report_excerpt.txt（那一份的抽字斷詞已還原，這一份沒有）。單位：表格是 SEK m。
+
+【p2 第三季與前九月摘要（Profit/loss after tax）】
+"➔ Profit/loss after tax amounted to -52.0 m (-57.4)"
+"➔ Profit/loss after tax amounted to SEK -237.7 m (-146.6)"
+
+【p2 關鍵指標表（SEK m；欄＝Jul-Sep 2026｜Jul-Sep 2025 restated｜Jan-Sep 2026｜Jan-Sep 2025 restated｜Jan-Dec 2025 restated）】
+"SEK m 2026 2025 restated 2026 2025 restated 2025 restated"
+"Revenue 30.8 93.0 140.3 230.3 270.3"
+"Profit/loss for the period -52.0 -57.4 -237.7 -146.6 -244.1"
+
+【p3 CEO's statement（現金與負債一句）】
+"inflection in Q4 2026, and strong step -up in 2027 product revenues. With SEK 631 m in cash and no debt, our transformation is well funded."
+
+【p5 Liquidity and cash flow】
+"As at September 30, 2026, the Group’s total available cash position was SEK 631.1 m (73.6)."
+
+【p5–6 Bootstrap 貸款條件與可轉債轉換上限】
+"On February 24, 2026, Sivers Semiconductors AB entered into a loan facility totaling USD 17.0 million with Bootstrap Europe 4.0 S.à r.l (“Bootstrap”). The facility comprised a USD 5.0 million secured term loan bearing fixed interest of 12% per annum and a USD 12.0 million secured convertible loan bearing fixed interest of 10.85% per annum. The term loan matures 36 months from the agreement date and includes an initial six -month interest-only period and a maturity fee of USD 0.35 million. The convertible loa n matures on December 31, 2029, and includes an initial 12-month interest-only period. The facility is secured by first-priority security interests granted by the Company and certain Group companies."
+"Under the terms of the convertible loan, the lender may convert all or part of the outstanding principal into ordinary shares at a conversion price of SEK 4.77 per share, subject to adjustment under the terms of the agreement, with a maximum of 22,847,044 new ordinary shares available for issuance."
+
+【p6 受限現金在 2026 第一季解除質押】
+"The proceeds of the loans shall be applied towards general corporate purposes and to refinance existing indebtedness of SEK 102.8 million as of December 31, 2025. The restricted cash of SEK 13.8 million was accordingly released from the executed pledge account in Q1 2026 as part of the refinancing and was reclassified as cash and cash equivalents."
+
+【p6 2026 年三筆增資與轉換、認股權（逐筆）】
+"On April 15, 2026, the Company’s Board of Directors approved a directed share issue of 8,620,000 ordinary shares at a subscription price of SEK 14.50 per share, for aggregate gross proceeds of approximately SEK 125 million before transaction costs. The transaction costs relating to the directed share issue were approximately SEK 8.1 million. The directed share issue was approved by an Extraordinary General Meeting on May 11, 2026, and closed on May 29, 2026."
+"On June 30, 2026, the Company’s Board of Directors, pursuant to the authorization granted by the Annual General Meeting on June 15, 2026, approved a directed share issue of 12,280,701 ordinary shares at a subscription price of SEK 57 per share for aggregate gross proceeds of approximately SEK 700 million before transaction costs. The transaction costs relating to the directed share issue were approximately SEK 33.7 million. The directed share issue closed on July 31, 2026."
+"On July 3, 2026, Bootstrap exercised its right to convert the full outstanding principal of the USD 12.0 million convertible loan into 22,847,044 new ordinary shares at the conversion price of SEK 4.77 per share. Payment for the ordinary shares was made th rough set-off of Bootstrap's convertible loan. Following the conversion, the total number of the Company’s issued, and outstanding ordinary shares increased from 332,234,273 to 355,081,317."
+"On August 13, 2026, Bootstrap exercised all 1,659,015 outstanding warrants held by it and subscribed for an equivalent number of ordinary shares at SEK 4.53 per share, providing approximately SEK 7.5 million in proceeds to the Company. The warrants had been issued in connection with the Company's 2025 debt financing. Following the exercise, the total number of shares increased from 355,081,317 to 356,740,332."
+"On August 25, 2026, the Company completed the repayment of its secured term loan from Bootstrap, paying a total amount of USD 5.4 million. The repayment comprised USD 5.0 million of principal and USD 0.4 million of accrued interest. Consequently, the term loan of USD 5.0 million was fully repaid."
+
+【p6 Equity】
+"As of September 30, 2026, Group equity amounted to SEK 1,679.2 m (1,019.4). The share capital totaled SEK 178.4 m (155.7)."
+
+【p6 Shares（含庫藏股）】
+"Sivers Semiconductors’ share capital was divided over 356,740,332 (311,333,572) shares with a quotient value of SEK 0.50 as of September 30, 202 6. These shares comprise 356,740,332 ordinary shares with voting rights 1.0 and 0 ( 14,798,821) C-shares with voting right 0.1. 12,872,916 ordinary shares are held by the Group to cover incentive programs and related social security costs. Since June 10, 2021, the share trades on Nasdaq Stockholm under the ticker SIVE, ISIN code SE0003917798 and LEI code 254900UBKNY2EJ588J53."
+
+【p6 Outlook】
+"The Board does not publish forward-looking financial forecasts."
+
+【p9 Consolidated statement of profit or loss（SEK m；欄＝Jul-Sep 2026｜Jul-Sep 2025 restated｜Jan-Sep 2026｜Jan-Sep 2025 restated｜Jan-Dec 2025 restated）】
+"SEK m 2026 2025 restated 2026 2025 restated 2025 restated"
+"Revenue 30.8 93.0 140.3 230.3 270.3"
+"Cost of sales -37.1 -92.6 -165.6 -217.7 -253.4"
+"Gross profit -6.3 0.4 -25.4 12.6 16.9"
+"Profit/loss for the period -52.0 -57.4 -237.7 -146.6 -244.1"
+"Profit for the year attributable to"
+"Parent Company shareholders -52.0 -57.4 -237.7 -146.6 -244.1"
+"Average number of shares, before and after dilution (thousands) 339,831 273,466 311,833 267,932 274,860"
+
+【p10 Consolidated statement of financial position（SEK m；欄＝9/30/2026｜9/30/2025 restated｜12/31/2025 restated）】
+"SEK m 9/30/2026 9/30/2025 restated 12/31/2025 restated"
+"Restricted cash - 14.1 13.8"
+"Cash and cash equivalents 631.1 73.6 29.7"
+"Equity attributable to Parent Company shareholders 1,679.2 1,019.4 912.3"
+"Total equity 1,679.2 1,019.4 912.3"
+"Non-current lease liabilities 11.3 12.5 13.5"
+"Liabilities to credit institutions - 13.1 12.1"
+"Liabilities to credit institutions - 88.8 90.6"
+"Current lease liabilities 6.4 4.9 5.9"
+"Contract liabilities 27.2 27.6 31.0"
+
+【p15 Note 1 Going concern（管理層判斷）】
+"Following the financing transactions completed during 2026, including a directed share issue and the refinancing, conversion and repayment of borrowings outstanding as at 31 December 2025, management has reassessed the Group's financial position and liquid ity outlook. Based on this assessment, management considers that the Group has adequate resources to continue its operations for the foreseeable future and that the going concern basis of accounting remains appropriate. Accordingly, management concludes th at no material uncertainty exists that may cast significant doubt on the Group's ability to continue as a going concern."
+"The going concern assessment involved significant management judgements and estimates, particularly in relation to projected future cash flows, anticipated revenue growth and liquidity requirements. The assessment covered a period of at least twelve months from the date of approval of the Q3 interim report and incorporated downside scenarios reflecting higher operating cash outflows than anticipated. Under these downside scenarios, the Group's liquidity over the twelve- month period following approval of the Q3 interim report would depend on management's ability to defer discretionary capital expenditure and/or secure additional financing."
+
+【p18 分部表註 2（美國上市費用）】
+"2. Non- recurring costs related to U.S. Initial public offering represents third-party legal, accounting and advisory costs incurred in connection with the proposed IPO of American Depositary Shares in the"
+"United States, including preparation of the registration statement, that were not eligible for deduction from equity under IAS 32. These costs are not expected to recur following completion of the offering."
+
+【p19 Note 3 Financial instruments（借款餘額）】
+"On July 3, 2026, the full outstanding principal of the USD 12.0 million convertible loan was converted into 22,847,044 ordinary shares at the contractual conversion price of SEK 4.77 per share. Settlement was made through set -off of the lender’s receivable under the convertible loan."
+"As of 30 September 2026, no principal remained outstanding under either facility following the conversion of the convertible loan and repayment of the secured term loan."
+
+【p19 Note 4 Commitments in property, plant and equipment】
+"During the current interim reporting period, the Group entered into contractual commitments of GBP 3.9 million for the acquisition of property, plant and equipment as part of a strategic investment to significantly expand its Indium Phosphide (InP) manufacturing facility in Glasgow, Scotland."
+
+【p26 Data per share（欄＝Jan-Sep 2026｜Jan-Sep 2025 restated｜Jan-Dec 2025 restated）】
+"Number of shares 356,740,332 311,333,572 311,333,572"
+"Average number of shares before and after dilution 311,832,532 267,932,197 274,860,260"

@@ -1,0 +1,10 @@
+SOURCE: Sivers Semiconductors AB, "Change in the Total Number of Shares and Votes in Sivers Semiconductors AB"（MFN／Cision）
+URL: https://mfn.se/cis/a/sivers-semiconductors/change-in-the-total-number-of-shares-and-votes-in-sivers-semiconductors-ab-b249e12d
+PUBLISHED: 2026-08-31（RSS pubDate Mon, 31 Aug 2026 16:00:00 +0000）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（MFN 公告 HTML 本機去標籤、空白攤平後逐字照抄；一段一行）
+NOTE: 給基本股數的日期：MFN 2026-09-01 到 2026-12-10 沒有再一則「Change in the Total Number of Shares and Votes」（RSS 清單 12-10 讀），推一步：到 11 月底總股數沒變。同系列較早兩則：6-30（https://mfn.se/cis/a/sivers-semiconductors/change-in-the-total-number-of-shares-and-votes-in-sivers-semiconductors-ab-c4480cb7，14,798,821 股 C 股改為普通股、總數 319,953,572）、7-31（…-39de956e，總數 355,081,317）。 發行人自述（L8 弱主張）。
+
+【2026-08-31】
+"The number of shares in Sivers Semiconductors AB (the "Company") as of 31 August 2026 amounts to a total of 356,740,332 ordinary shares. The total number of votes in the Company as of 31 August 2026 amounts to 356,740,332."
+"The change in the number of shares and votes in the Company is due to the exercise of warrants by Bootstrap Europe IV SCSp, through which 1,659,015 new ordinary shares were subscribed for. The warrants were issued in connection with the Company's debt financing pursuant to a resolution by the Board of Directors on 15 May 2025, which was approved by the Extraordinary General Meeting on 9 June 2025, and entitled the holder to subscribe for one (1) new ordinary share at a subscription price of SEK 4.53 per share. The exercise was announced by the Company in a press release on 13 August 2026. Following the exercise, the total number of shares and votes in the Company has increased by 1,659,015, from 355,081,317 to 356,740,332."

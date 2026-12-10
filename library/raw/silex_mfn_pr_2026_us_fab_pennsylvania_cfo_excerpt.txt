@@ -1,0 +1,33 @@
+SOURCE: Silex Microsystems AB (publ) 新聞稿三份（MFN）：①2026-07-07「Silex establishes U.S. manufacturing capacity – acquires semiconductor fab in Pennsylvania」（MAR 內線資訊）②2026-11-17「Silex Microsystems receives support from Pennsylvania for its U.S. establishment」③2026-10-09「Silex Microsystems appoints Karin Rosenthal as new CFO」
+URL: ① https://storage.mfn.se/55abd9f6-a42a-4eae-b236-5c9ded3e1ea5/silex-establishes-u-s-manufacturing-capacity-acquires-semiconductor-fab-in-pennsylvania.pdf ｜② https://storage.mfn.se/965ac648-706e-47de-a34e-7bd7faeab4c4/silex-microsystems-receives-support-from-pennsylvania-for-its-u-s-establishment.pdf ｜③ https://storage.mfn.se/4c9bfddf-3a19-4238-96d3-1dcaf4849564/silex-microsystems-appoints-karin-rosenthal-as-new-cfo.pdf
+PUBLISHED: ① 2026-07-07 07:05 CEST ｜② 2026-11-17 08:00 CET ｜③ 2026-10-09 08:30 CEST
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（新聞稿有限逐字節錄；pdftotext 本機抽字、空白正規化；抽字把 en dash 與 ä、ö 變成亂碼，引文避開這些字）
+NOTE: 發行人自述（L8 弱）。美國廠＝供給時鐘的 Silex 自己那一格：成交要等 CFIUS、約 2027 年底；EBIT 損益兩平目標 2029–2030；營收與獲利追上瑞典 2025 年水準的目標是 2034。三份都沒有提到 OCS 或任何客戶名。
+
+【① 導言——美國廠交易與資本支出】
+"The purchase consideration amounts to USD 40 million."
+"The facility will be converted into a MEMS fab ("Silex U.S. Fab"), with estimated capital expenditure, including the purchase consideration and investments required for conversion into MEMS capacity, expected to amount to approximately SEK 1,600 million, of which SEK 1,000 million between 2026 and 2027 and approximately SEK 200 million per year in 2028 through 2030."
+"The objective is for the facility to reach break-even at EBIT level between 2029 and 2030, and achieve revenue and profitability levels comparable to the 2025 levels of Silex's Swedish 200 mm fab by 2034."
+"Closing is expected around year-end 2027, subject to customary conditions, including approval from the Committee on Foreign Investment in the United States ("CFIUS")."
+
+【① Background and rationale——美國客戶】
+"Many of Silex's largest customers are located in the United States, and local manufacturing capacity enables faster response times, closer customer integration and reduced geopolitical exposure."
+
+【① Transaction overview——廠房面積、付款、CFIUS 失敗條款】
+"The facility comprises approximately 3,000 square metres of existing cleanroom space, with an additional approximately 12,000 square metres available for future expansion."
+"The purchase consideration amounts to USD 40 million, of which USD 10 million is payable as deposit at signing, and the remaining USD 30 million is payable at closing."
+"Closing is subject to customary conditions, including CFIUS clearance. If clearance is not obtained, the transaction may be terminated, in which case the Seller would retain USD 2.5 million of the deposit."
+
+【① Timeline and financial impact——2026–2027 先做產品認證】
+"During 2026 and 2027, Silex intends to progressively establish MEMS operations at Silex U.S. Fab through product qualifications, knowledge transfer and implementation of the Company's operating model."
+"Silex will not assume Onsemi's existing revenue from integrated circuit production."
+
+【① Investments and financing——資金來源】
+"approximately SEK 200 million per year in 2028 through 2030 based on customer demand. The investments will be financed through a combination of existing cash and funds available under current debt financing agreements."
+
+【② 賓州補助】
+"announced that the state supports Silex's establishment by providing a USD 5 million loan, a USD 490,000 grant and tax credits of up to USD 265,000."
+
+【③ 財務長更換】
+"Karin Rosenthal will assume her position on 11 November 2026,"

@@ -1,0 +1,15 @@
+SOURCE: Teledyne Technologies Incorporated——Form 10-K for the fiscal year ended December 28, 2025
+URL: https://www.sec.gov/Archives/edgar/data/1094285/000109428526000017/tdy-20251228.htm
+PUBLISHED: 2026-02-20
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（SEC 法定文件有限逐字節錄；HTML 本機去標籤、空白正規化）
+NOTE: 對手方（Silex 公開說明書競爭表列的「IDMs w. foundry services」之一；Teledyne DALSA 的 MEMS 代工在加拿大 Bromont）的一手文件。目的：查對手是否已在資料中心光學 MEMS／OCS 鏡陣列供貨（「成立了、卻不是它」那一版）。結果：全文本機搜尋「MEMS」3 處，都是部門業務概述（Digital Imaging 部門「produce and provide manufacturing services for MEMS」），沒有寫應用、客戶或 OCS；「optical circuit」「Bromont」「foundry」「hyperscal」「optical switch」皆 0 筆。SEC 全文搜尋 Teledyne 2026 年 10-Q 查「MEMS」0 筆。法說逐字稿未取得（見回報第 4 節）。「查了、沒寫」，不等於 Teledyne 沒有做。
+
+【Item 1. Business——Digital Imaging Segment】
+"We also produce and provide manufacturing services for micro electromechanical systems (“MEMS”) and high-performance, high-reliability semiconductors, including analog-to-digital and digital-to-analog converters, as well as unmanned aerial and ground systems."
+
+【Item 7. MD&A——Digital Imaging 部門描述】
+"Our Digital Imaging segment includes high-performance sensors, cameras and systems, within the visible, infrared and X-ray spectra for use in industrial, government and medical applications, as well as MEMS and high-performance, high-reliability semiconductors including analog-to-digital and digital-to-analog converters."
+
+【Item 1A. Risk Factors——AI／資料中心（未指明哪一項產品）】
+"Some of our product sales are tied to artificial intelligence (“AI”)-related capital expenditures and data center infrastructure."

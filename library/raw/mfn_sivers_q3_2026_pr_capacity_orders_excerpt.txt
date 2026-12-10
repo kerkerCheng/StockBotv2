@@ -1,0 +1,23 @@
+SOURCE: Sivers Semiconductors AB, "Sivers Semiconductors Reports Q3 2026 Results and reaffirms Q4 2026 revenue inflection"（MFN／Cision 新聞稿）
+URL: https://mfn.se/cis/a/sivers-semiconductors/sivers-semiconductors-reports-q3-2026-results-and-reaffirms-q4-2026-revenue-inflection-7fbd5a21
+PUBLISHED: 2026-11-30（MFN 18:00 CET）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（MFN 公告 HTML 本機去標籤、空白攤平後逐字照抄；一段一行）
+NOTE: 給訂單與做滿天花板：公司口徑已揭露量產單合計 1,640 萬美元（四案）、產品／硬體營收、自稱自有＋代工總產能做滿可支撐每年最多 20 億美元（發行人自述，L8 弱）。新聞稿的 EBITDA 寫 -61.8M，報告本文寫 -62.3——同一天兩份不一致。pipeline 那一段已在 library/raw/sive_q3_2026_interim_report_excerpt.txt。 發行人自述（L8 弱主張）。
+
+【副標】
+"Focus shifts to conversion of strong USD1.6B pipeline. USD 175M (11%) of pipeline moved to product and ramp start status with USD 16.4M in disclosed orders"
+
+【Financial Highlights（節錄）】
+"Product/HW revenue SEK 21.0M (29.2). Product/HW revenue represented 68% of net sales"
+"Profit/loss before depreciation and amortization (EBITDA) amounted to SEK -61.8M (-33.4)"
+"Cash and cash equivalents amounted to SEK 631.1M at the end of the period, with no bank debt."
+
+【Strategic and Operational Highlights After the Period（節錄）】
+"Announced a roughly USD 30M strategic investment to expand photonics manufacturing capacity in Glasgow, Scotland, supporting anticipated AI data center demand and future production ramps."
+"Production execution: Advanced four customer programs, LiDAR, SemiNex, Tachyon Networks, and ALL.SPACE, supported by a combined USD 16.4M in previously disclosed production orders. Manufacturing activities are underway, with product deliveries scheduled across Q4 2026 and 2027."
+"LiDAR: Received a USD 1.8M production order from a strategic LiDAR customer, with manufacturing underway and deliveries starting Q4 2026."
+"Jabil: Continued progress with Jabil on next-generation 1.6T optical connectivity, with beta builds on track for December 2026 and customer qualification activities expected to begin in Q1 2027."
+
+【CEO quote】
+""But winning customer programs is only the beginning. The real opportunity is building a business that can deliver at scale. As AI infrastructure drives growing demand for advanced optical technologies, we are investing in the capacity to meet that demand. Our expansion of photonics manufacturing in Glasgow is an important step in that direction. Our total production capacity (in-house and foundry partners) can support up to USD 2B annually at full output, representing a significant fraction of global demand in that time frame."

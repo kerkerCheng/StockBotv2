@@ -1,0 +1,82 @@
+SOURCE: Sivers Semiconductors AB, Annual Report 2025（英文版 86 頁 PDF；合併損益表 p.28、Note 5 分部 p.38–39、Note 6 收入 p.40、Note 26 股份基礎給付 p.52–53、五年摘要 p.79；董事會報告 p.17–18；Photonics p.10）
+URL: https://www.sivers-semiconductors.com/wp-content/uploads/2026/05/Sivers_annualreport_2025_2.pdf
+PUBLISHED: 2026-05-13（查核報告簽署日；年度截至 2025-12-31）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（上市公司公開年報有限逐字節錄；PDF 本機 pypdf 抽字，每行前後空白去掉、連續空白併成一個，抽字斷詞照原樣；表格一列一行）
+NOTE: 2025 年數字之後被改了兩次——2026 第二季報告重編成 302.8、第三季報告再重編成 270.3 百萬克朗（library/raw/sive_q3_2026_interim_report_excerpt.txt），這份是年報原數。年報自己的五年摘要 2024 年寫 219,729（損益表與附註寫 219,207）、營業損失 -193,324（損益表 -194,324）——同一份年報內不一致，照原文抄；Note 26 內文寫流通選擇權 16,445,000、同一附註的變動表寫 16,475,000，也是同一份年報內不一致（較新的數見 2026-09-29 臨時股東會通知：15,929,025）。2021–2023 年沒有重編（五年摘要註 1）。單位：SEK thousand。L8：發行人自述。
+
+【p.10 Photonics（O-Net、POET 外部光源與量產就緒時程；CW 雷射短缺）】
+"critical. In April 2025, Sivers announced a strategic partnership with O-Net Technologies to produce high-perform- ance external laser sources, a crit- ical component for next-generation Co-Packaged Optics (CPO) in switches, network interface cards, delivering significantly lower power consumption compared with traditional pluggable transceivers. Furthermore, in November 2025, Sivers announced a strategic partnership with POET Technologies Inc., combining Sivers’ DFB laser arrays with POET’s Optical Interposer™ to deliver scalable, energy-efficient external light sources. The collaboration posi- tions both companies to address the rapidly growing AI optical connectivity market, with prototypes will be demon- strated to customers in the first half of 2026 and production readiness targeted by year-end 2026. There is additional strong interest in our DWDM laser arrays with parts being evaluated in multiple labs."
+"Scale-out creates enormous volume demand for optical modules, lasers, and fiber infrastructure. Even small effi- ciency gains per link translate into large cost savings at the hyperscale. Discus- sions with hyperscalers and pluggable transceiver vendors suggest a CW laser supply shortage in the next few years as the industry transitions from 800G to 1.6T and eventually to 3.2T bandwidths."
+
+【p.17 Dependence on customers】
+"Dependence on customers More than 50 percent of the Group’s revenue during the 2025 finan- cial year was derived from three customers. These customers are within the Wireless business area. If these customers were to reduce"
+
+【p.18 Outlook for 2026】
+"and execution risks. The Board of Directors has chosen not to provide a forecast for 2026."
+
+【p.28 Consolidated Income Statement（SEK thousand；欄＝2025｜2024, restated）】
+"SEK thousand Note 2025 2024, restated1)"
+"Net sales 5,6 306,558 219,207"
+"Cost of sales 8 -308,636 -215,015"
+"Gross profit -2,079 4,192"
+"Operating profit -177,788 -194,324"
+"Profit before tax -237,201 -203,618"
+"Income tax 11 14,632 19,741"
+"Profit for the year -222,569 -183,877"
+"Profit for the year attributable to"
+"Parent Company shareholders -222,569 -183,877"
+
+【p.38 Note 5 Operating segments：External net sales（SEK thousand；欄＝Dec 31, 2025｜Dec 31, 2024）】
+"SEK thousand Dec 31, 2025 Dec 31, 20241)"
+"External net sales"
+"Wireless 213,137 139,154"
+"Photonics 93,420 80,053"
+"Net sales for"
+"reportable segments 306,558 219,207"
+
+【p.40 Note 6 Revenue type（SEK thousand；欄＝2025 Wireless｜Photonics｜Total｜2024 Wireless｜Photonics｜Total）】
+"Hardware revenue 33,760 93,420 127,180 51,242 80,053 131,295"
+"Revenue from NRE contracts 178,706 - 178,706 87,256 - 87,256"
+"Support & other 671 - 671 656 - 656"
+"Total 213,137 93,420 306,558 139,154 80,053 219,207"
+
+【p.40 Contract liabilities】
+"Contract liabilities primarily relate to advance payments received from customers for NRE contracts and support services. NRE contracts are invoiced in accordance with milestones specified in customer contracts, and when invoiced amounts exceed recognized revenue, a contract liability is recognized. Such contract liabilities are recognized as revenue when the related performance obligations are satisfied in accordance with the terms of the customer contracts."
+
+【p.40 Contract liabilities 表（SEK thousand；欄＝Dec 31, 2025｜Dec 31, 2024）】
+"SEK thousand Dec 31, 2025 Dec 31, 20241)"
+"Revenue from NRE contracts 6,294 25,113"
+"Hardware revenue 5,309 7,168"
+"Total 11,603 32,281"
+
+【p.52 Note 26 Employee stock option programs】
+"Employee stock option programs Sivers Semiconductors had six employee stock option programs outstanding at year-end."
+"The option programs outstanding at the end of the period have the following terms: 1) 2017–2026, 2) 2020–2027, 3) 2021–2026, 4) 2023–2028, 5) 2024–2029, and 6) 2025–2031."
+"Upon full conversion of outstanding employee stock options, the total number of shares would amount to 327,808,572. As of December 31, 2025, the total number of outstanding employee stock options amounted to 16,445,000, of which 1,090,000 options had vested. All options were granted free of charge to employees."
+
+【p.53 Note 26 選擇權變動表（欄＝Dec 31, 2025 數量｜加權平均履約價｜Dec 31, 2024 數量｜加權平均履約價）】
+"Outstanding at"
+"beginning of year 12,685,000 5.90 7,083,821 8.78"
+"Granted during year 11,152,500 4.32 6,170,000 2.84"
+"Forfeited during year -7,362,500 6.13 -245,000 8.78"
+"Exercised during year - - - -"
+"Expired during year - - -323,821 4.46"
+"Outstanding at end of"
+"year 16,475,000 4.75 12,685,000 5.90"
+"Exercisable at"
+"end of year 1,090,000 11.82 1,615,000 9.29"
+
+【p.79 Five-Year Summary – Group：Income statement（SEK thousand；欄＝2025｜2024｜2023 1)｜2022 1)｜2021 1)）】
+"Income statement"
+"SEK thousand 2025 2024 20231) 20221) 20211)"
+"Net sales 306,558 219,729 236,334 132,607 90,652"
+"Operating expenses -484,346 -413,053 -441,950 -385,274 -295,236"
+"Operating profit/loss -177,788 -193,324 -158,623 -185,096 -140,941"
+"Net financial items -59,413 -9,294 -17,160 81,468 1,929"
+"Profit/loss before tax -237,201 -203,618 -175,783 -103,628 -139,012"
+"Income tax 14,632 19,741 18,399 17,244 5,308"
+"Profit/loss after tax -222,569 -183,877 -157,384 -86,384 -133,704"
+
+【p.79 五年摘要註 1】
+"1) As a result of changes in accounting policies, the information presented in the five-year summary is not fully comparable between periods. Comparative figures for the previous financial years 2021–2023 have not been restated, as it was not considered practicable to reliably determine the effects."

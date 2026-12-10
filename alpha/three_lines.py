@@ -551,14 +551,17 @@ CARD_LABELS: Mapping[str, str] = {
     "consensus_net_margin": "明年共識淨利率", "versus": "現價要求的營收是它的幾倍", "ceiling": "做滿天花板（約現價幾倍）",
 }
 
-_NUMBER = re.compile(r"^\(?\s*[-−]?\d[\d,]*(?:\.\d+)?\s*\)?$")
+#: 負號的三種寫法：連字號、數學負號（U+2212）、en dash（U+2013）——瑞典年報的損益表把虧損印成「–195,782」
+#: （2026-12-10 SIVE.ST 2020、2021 年報；只認前兩種時那兩年的虧損抄不進來）。
+_MINUS = "-−–"
+_NUMBER = re.compile(r"^\(?\s*[" + _MINUS + r"]?\d[\d,]*(?:\.\d+)?\s*\)?$")
 
 
 def parse_number(text: Any) -> float:
     """文件上的數字原字 → 數。認得千分位與括號負數；其餘（單位、幣別符號、文字）一律拒絕——單位寫在 `scale`，不猜。
 
     括號裡貼著括號的空白照收：台灣財報的抽字把負數印成「( 651,195 )」（2026-12-08 富喬 2023 年的虧損抄不進來——
-    當時只收得進不帶括號的 "651,195"，會把虧損年記成獲利；對稱的那一面是 `bracketed_in_quote`）。
+    當時只收得進不帶括號的 "651,195"，會把虧損年記成獲利；對稱的那一面是 `bracketed_in_quote`）。負號三種寫法見 `_MINUS`。
     """
     raw = unicodedata.normalize("NFKC", text).strip() if isinstance(text, str) else ""  # 日文、中文財報的全形數字照收
     if not _NUMBER.match(raw):
@@ -566,8 +569,8 @@ def parse_number(text: Any) -> float:
     if raw.startswith("(") != raw.endswith(")"):  # 只抄半邊括號＝正負號讀不出來（結案 R2 F3：「( 55」原本讀成 +55）
         raise ThreeLinesInputError(f"text 的括號要成對（負數連兩邊括號照原文抄：\"( 651,195 )\"），收到 {text!r}")
     inner = raw.strip("()").strip()
-    negative = (raw.startswith("(") and raw.endswith(")")) or inner.startswith(("-", "−"))
-    return (-1.0 if negative else 1.0) * float(inner.lstrip("-−").replace(",", ""))
+    negative = (raw.startswith("(") and raw.endswith(")")) or inner.startswith(tuple(_MINUS))
+    return (-1.0 if negative else 1.0) * float(inner.lstrip(_MINUS).replace(",", ""))
 
 
 def _spaced(text: str) -> str:
@@ -592,7 +595,7 @@ def bracketed_in_quote(text: Any, quote: Any) -> bool:
     `text` 自己帶括號或負號時不問（它已經是負數）；同一個數在引文裡有一次沒被包住就不算——寧可少擋，不替模稜兩可的引文下判斷。
     """
     needle = _spaced(text) if isinstance(text, str) else ""
-    if not needle or not isinstance(quote, str) or needle.startswith(("(", "-", "−")):
+    if not needle or not isinstance(quote, str) or needle.startswith(("(", *_MINUS)):
         return False
     body = _spaced(quote)
     hits = [(hit.start(), hit.end()) for hit in re.finditer(_whole_number(needle), body)]
@@ -626,7 +629,9 @@ def unit_word_scale(text: str, quote: str) -> float | None:
     return next(iter(found)) if len(found) == 1 else None
 
 
-#: 帶數字的那一段引文，數字以外至少要有這麼多個字母（或漢字）——只抄一格數字，指不出它是哪一列。
+#: 帶數字的那一段引文，數字以外至少要有這麼多個字母——只抄一格數字，指不出它是哪一列。漢字、韓文、日文假名這類全形字
+#: 一個算兩個（`_context_letters`）：一個字就是一個詞素或音節，「營收」「매출액」已經指得出是哪一列
+#: （2026-12-10 GIGAVIS 年報的「매출액」三個音節被擋——當初只照英文列名定這個數）。
 QUOTE_CONTEXT_MIN = 4
 _ELLIPSIS = re.compile(r"…|\.\.\.|⋯")
 
@@ -640,6 +645,11 @@ def _plain(text: str) -> str:
 def _flexible(text: str) -> str:
     """一段文字 → 逐字相符、字與字之間空白可有可無的 regex（原文斷行、表格對齊的空白不算差異）。"""
     return r"\s*".join(re.escape(ch) for ch in text if not ch.isspace())
+
+
+def _context_letters(text: str) -> int:
+    """引文裡數字以外的字母數：全形（East Asian Wide）的字一個算兩個，其餘字母一個算一個。"""
+    return sum(2 if unicodedata.east_asian_width(ch) == "W" else 1 for ch in text if ch.isalpha())
 
 
 def number_in_document(text: str, quote: str, document: str) -> bool:
@@ -656,7 +666,7 @@ def number_in_document(text: str, quote: str, document: str) -> bool:
     for segment in _ELLIPSIS.split(_plain(quote)):
         for found in re.finditer(whole, segment):
             before, after = segment[:found.start()], segment[found.end():]
-            if sum(ch.isalpha() for ch in before + after) < QUOTE_CONTEXT_MIN:
+            if _context_letters(before + after) < QUOTE_CONTEXT_MIN:
                 continue
             pattern = ((_flexible(before) + r"\s*") if before.strip() else "") + whole + (
                 (r"\s*" + _flexible(after)) if after.strip() else "")

@@ -1,0 +1,25 @@
+SOURCE: Sivers Semiconductors AB, Annual Report 2020（英文版 PDF，官網 Investors → Annual Reports）
+URL: https://www.sivers-semiconductors.com/wp-content/uploads/2021/04/Sivers-Semiconductors-annual-report-2020-ENG_final.pdf
+PUBLISHED: 2021-04-23（查核報告 Stockholm, Sweden, April 23, 2021；董事會 April 22, 2021；年度截至 2020-12-31）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（上市公司公開年報有限逐字節錄；PDF 本機 pypdf 抽字，每行前後空白去掉、連續空白併成一個；表格一列一行，散文把斷行接成一段；段名的 p. 是 PDF 檔的頁序，不一定等於印刷頁碼）
+NOTE: 給三條線卡逐年營收與歸屬母公司淨利（margin_history）。負號是 U+2013（–），照原文抄。2017、2016 年照瑞典 K3 準則、沒有換成 IFRS（註 2）。2020 年淨損含財務費用 –119,744 千克朗。 L8：發行人自述。
+
+【p.38 Consolidated Statement of Comprehensive Income（SEK thousand；欄＝2020｜2019）】
+"SEK thousand Note 2020 2019"
+"Revenue 4 96,170 96,355"
+"Operating profit/loss –85,710 –78,024"
+"Profit/loss before tax –201,351 –87,014"
+"Profit/loss for the year –195,782 –75,661"
+"Attributable to:"
+"Parent Company shareholders –195,782 –75,661"
+
+【p.34 Five-year summary, Group（SEK thousand；欄＝2020｜2019｜2018｜2017 2)｜2016 2)）】
+"SEK thousand 2020 2019 2018 20172) 20162)"
+"Revenue 96,170 96,355 71,485 65,493 18,224"
+"Operating profit/loss –85,710 –78,024 –69,845 –51,346 –25,937"
+"Profit before tax –201,351 –87,014 –79,497 –52,061 –25,913"
+
+【五年摘要註 2】
+"2) The comparative years 2017 and 2016 have been presented in accordance with BFNAR 2012:1 (“K3”) and the Annual Accounts Act."
+"No translation has been made to IFRS."
