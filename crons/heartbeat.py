@@ -1851,6 +1851,8 @@ def build_queue(*, state_dir: Path | None = None, now: datetime | None = None,
     leads_store = leads_mod.load()
     leads = leads_store.get("leads") or {}
     watches = event_watch.load_watches().get("watches") or []
+    if ledger is not None:
+        section.lines.append(_round_flow_line(now=now, leads_store=leads_store, watches=watches))
     pool = todo_mod.load()
     todo_items = pool.get("items") or []
     # 走圖那一段（Phase 2 Step 2.6：取代 coverage／重複節點／讀圖待重讀三段）的 authority 是已 materialize 的
@@ -1931,11 +1933,11 @@ def build_queue(*, state_dir: Path | None = None, now: datetime | None = None,
         section.lines.append(_radar_line(now=moment, record_path=run_record_path))
     except Exception as exc:  # noqa: BLE001
         section.lines.append(f"外部雷達：盤點失敗（{type(exc).__name__}；upstream_unavailable）")
-    # 停放未處置對照（雷達精進 C4，2026-10-21）：停放理由沒寫到對照列出的在盯條件——NVHBM 那則就是這樣漏掉 HBM 讀圖的反證
+    # 停放沒交代碰到的等待（雷達精進 C4，2026-10-21）：停放理由沒寫到對照列出的在盯條件——NVHBM 那則就是這樣漏掉 HBM 讀圖的反證
     try:
         section.lines.append(_undisposed_line(leads=leads))
     except Exception as exc:  # noqa: BLE001
-        section.lines.append(f"停放未處置對照：盤點失敗（{type(exc).__name__}；upstream_unavailable）")
+        section.lines.append(f"停放沒交代碰到的等待：盤點失敗（{type(exc).__name__}；upstream_unavailable）")
     # 今天的影響對照完整表（雷達精進 C2）：短版只印雷達那幾則的「↳ 碰到」與總數，這裡落檔全部碰到的
     try:
         section.lines.extend(_impact_lines(now=moment))
@@ -1955,9 +1957,11 @@ def build_queue(*, state_dir: Path | None = None, now: datetime | None = None,
     unread = [key for key in pq1_keys if counts.get(key) is None]
     line = f"pq1 可做 {pq1}｜機械段待清 {observation['mechanical_total']}"
     # 研究 lead 裡有幾則是互動 session 從走圖起的（Phase 4 Step 4.5b；0 也印）——與分類層的分開計。
+    # 研究輪替 daily 補分的（`interactive:backfill`，9E.1 第 9 點）是 daily 進來的 lead、不是 session 起的研究：另列，不併進前者（L12）
     by_classifier = observation.get("triaged_go_by_classifier") or {}
     line += "｜其中互動起的研究 lead " + str(sum(n for who, n in by_classifier.items()
-                                                 if who.startswith("interactive:")))
+                                                 if who.startswith("interactive:") and who != leads_mod.BACKFILL_CLASSIFIER))
+    line += f"｜研究輪補分的 {by_classifier.get(leads_mod.BACKFILL_CLASSIFIER, 0)}"
     if unread:
         line += f"｜⚠ 未讀到 {len(unread)} 段：" + "、".join(unread)
     section.lines.append(line)
@@ -2369,18 +2373,34 @@ def radar_rejected(summary: Mapping[str, Any]) -> int:
     return sum(int(summary.get(k) or 0) for k in ("invalid", "url_not_in_search", "over_cap"))
 
 
+def _round_flow_line(*, now: datetime | None, leads_store: Mapping[str, Any] | None,
+                     watches: Sequence[Mapping[str, Any]] | None, out_dir: Path | None = None) -> str:
+    """段 3 待做清單下面一行「一輪流量」（Phase 9E Step 9E.1 第 6 點；只在完整版、不進短版）：最近兩次收尾之間
+    各格流進幾件、到終局幾件、沒清完幾件——9E.4–9E.6 的基準。讀不到的照實說（INV-3）。"""
+    from engine_b import todo_ledger as tl
+
+    try:
+        today = (now or datetime.now(timezone.utc)).astimezone().date()
+        records, problem = tl.recent_rounds(today=today, **({"out_dir": out_dir} if out_dir else {}))
+        if not records:
+            return f"一輪流量：{problem}"
+        return tl.flow_line(records, leads_store=leads_store, watches=watches)
+    except Exception as exc:  # noqa: BLE001 — 這一行組不出來不帶走段 3
+        return f"一輪流量：組不出來（{type(exc).__name__}）"
+
+
 def _undisposed_line(*, leads: Mapping[str, Any] | None, ctx: Any = None) -> str:
-    """段 3「停放未處置對照 N 筆（lead×在盯條件）」——自 C4 上線日起停放的 lead，停放理由沒寫到對照列出的 watch id。
+    """段 3「停放沒交代碰到的等待 N 筆（lead×在盯條件）」——自 C4 上線日起停放的 lead，停放理由沒寫到對照列出的 watch id。
     會歸零的計數器（處置完就降），不是「碰到 N」那種每天必然 >0 的恆亮數字。"""
     from engine_b import impact as im
 
     if leads is None:
-        return "停放未處置對照：lead registry 未讀到"
+        return "停放沒交代碰到的等待：lead registry 未讀到"
     rows = im.undisposed(leads, ctx)
     if not rows:
-        return f"停放未處置對照 0 筆（自 {im.DISPOSITION_SINCE} 起停放的 lead，對照列出的在盯條件都寫進了停放理由）"
+        return f"停放沒交代碰到的等待 0 筆（自 {im.DISPOSITION_SINCE} 起停放的 lead，對照列出的在盯條件都寫進了停放理由）"
     sample = "、".join(f"{r['lead_id'][:13]}×{r['watch_id']}" for r in rows[:3])
-    return (f"**停放未處置對照 {len(rows)} 筆**（lead×在盯條件；停放理由沒寫到對照列出的 watch id）：{sample}"
+    return (f"**停放沒交代碰到的等待 {len(rows)} 筆**（lead×在盯條件；停放理由沒寫到對照列出的 watch id）：{sample}"
             + (f"；另 {len(rows) - 3} 筆" if len(rows) > 3 else "") + "｜處置：`python -m engine_b.impact --lead <id>` 後補停放理由")
 
 
@@ -2565,11 +2585,12 @@ def _classification_line(*, leads: Mapping[str, Any], now: datetime, record_path
             result = (f"**本輪失敗**（提議 {status}／套用 {apply.get('status')}"
                       + (f"：{detail}" if detail else "") + "）")
     from engine_b.event_watch import _triage_written_by_requeue
-    from engine_b.leads import SEMANTIC_CLASSIFIER
+    from engine_b.leads import BACKFILL_CLASSIFIER, SEMANTIC_CLASSIFIER
     from engine_b.queue_segments import classifier_of
 
     stamps = []
     interactive = 0
+    backfill = 0
     for lead in leads.values():
         triage = (lead or {}).get("triage") or {}
         # 三種寫 triage 時間、卻不是分類層跑過的寫入者（L12：一個欄位兩種語意）：
@@ -2580,6 +2601,7 @@ def _classification_line(*, leads: Mapping[str, Any], now: datetime, record_path
             continue
         if classifier_of(lead or {}) not in (SEMANTIC_CLASSIFIER, "unclassified"):
             interactive += 1
+            backfill += classifier_of(lead or {}) == BACKFILL_CLASSIFIER
             continue
         raw = str(triage.get("decided_at") or "")
         stamp = _harvest_newest_at(raw) if raw else None
@@ -2592,7 +2614,7 @@ def _classification_line(*, leads: Mapping[str, Any], now: datetime, record_path
     else:
         tail = "｜上次成功：沒有任何 triage 紀錄"
     # 互動 triage 另計（0 也印——它不印，就分不出「分類層有在出貨」與「是 session 自己在鑄」）。
-    tail += f"｜互動 triage {interactive} 則（不算分類層）"
+    tail += f"｜互動 triage {interactive} 則（其中研究輪替 daily 補分 {backfill}；都不算分類層）"
     return f"分類層：{result}{tail}"
 
 
@@ -2979,7 +3001,7 @@ SNAPSHOT_KEYS: dict[str, str] = {
     "semantic.active": "語意 watch 在盯", "semantic.pending_check": "語意 watch 未檢",
     "semantic.flagged": "語意 watch 標旗",
     # T2 主動輪詢（2026-10-06）：該查幾條（輪詢跑過那天降）、命中待檢幾則（判定做了那天降）——較昨 diff 看得到兩邊有沒有在動。
-    "t2.due": "T2 該查", "t2.hits_pending": "T2 命中待檢",
+    "t2.due": "主動搜尋該查", "t2.hits_pending": "主動搜尋命中待判",
     "pq2.open": "pq2 未結案", "pq2.actionable": "pq2 球在你",
     # 等你提供的文件（2026-10-06 使用者指示；Phase 7 failure log #29）：拿不到的來源要開口、不 park，
     # 開了口的住 pq2 `source_trace_review`——第一次有人開口的那天，較昨 diff 看得到。
@@ -3002,7 +3024,7 @@ SNAPSHOT_KEYS: dict[str, str] = {
     "radar.new": "外部雷達新 lead", "radar.duplicate": "外部雷達重複", "radar.rejected": "外部雷達拒收",
     "radar.related": "外部雷達提到在盯的條件",
     # 雷達精進 C4（2026-10-21）：停放理由沒寫到影響對照列出的在盯條件——會歸零的計數器
-    "impact.undisposed": "停放未處置對照",
+    "impact.undisposed": "停放沒交代碰到的等待",
     "health.red": "健康紅燈", "invariants.fail": "invariants FAIL",
     # ⚠ 2026-12-06（Phase 9A Step 9A.3）：舊 account_scorecard 退役，不再由計分表 artifact 讀 tier.*。
     # 候選板（Phase 3 Step 3.6）：每一組一鍵——由候選推導的封閉字彙導出，不抄一份（L16）。
@@ -3350,7 +3372,7 @@ class Heartbeat:
 def compose_heartbeat(**kwargs: Any) -> Heartbeat:
     """固定五段，順序固定，**任何情況下都回五個 Section**；另組快照、橫幅與摘要行（各自降級）。
 
-    快照、⑤ 待做清單、段 3 都要「停放未處置對照」——一次心跳之內只算一次（`engine_b.impact.shared_undisposed`；
+    快照、⑤ 待做清單、段 3 都要「停放沒交代碰到的等待」——一次心跳之內只算一次（`engine_b.impact.shared_undisposed`；
     2026-11-03 當下修：原本算三次，占整份心跳九成時間，daily ⑱ 12 天從 22 秒漲到 100 秒）。參數見 `_compose_heartbeat`。"""
     from engine_b import impact as im
 

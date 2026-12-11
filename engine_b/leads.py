@@ -1256,8 +1256,12 @@ _PRIORITY_FLAG_KEYS = (
 #: plan 指定的題目起研究、自己鑄自己 triage 的 lead——**不是走圖命中**（Phase 5 Step 5.1，#34：cw_dfb 那則來源是
 #: `directed:`，卻只能標成 graph_walk，量測時會把它算成走圖的產出）。心跳的「分類層上次成功」與佇列段把
 #: `interactive:*` 分開計：互動 session 下的判斷不是分類層跑過（L12：一個欄位兩種語意）。
+#: `interactive:backfill`（Phase 9E Step 9E.1 第 9 點，2026-12-11）＝研究的一輪替 daily 補分（每日上限截掉、無內文、LLM 失敗
+#: 留下的「未 triage」，9E.3 起排程輪與互動輪都做）——lead 是 daily 進來的、不是 session 起的研究，所以**不算進「互動起的研究
+#: lead」**、也不算分類層跑過；**不得借用 `interactive:directed`**（那會把補分的算成使用者點名的，9E.6「點名的永不由程式停放」跟著錯）。
 SEMANTIC_CLASSIFIER = "triage_semantic_v1"
-CLASSIFIED_BY = frozenset({SEMANTIC_CLASSIFIER, "interactive:graph_walk", "interactive:directed"})
+BACKFILL_CLASSIFIER = "interactive:backfill"
+CLASSIFIED_BY = frozenset({SEMANTIC_CLASSIFIER, "interactive:graph_walk", "interactive:directed", BACKFILL_CLASSIFIER})
 
 
 def correct_classified_by(store: dict[str, Any], lead_id: str, value: str, *, pq2: int, reason: str,

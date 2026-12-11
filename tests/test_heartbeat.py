@@ -445,6 +445,22 @@ def test_snapshot_candidate_keys_are_read_from_the_artifact(tmp_path: Path) -> N
     assert all(empty[k] is None for k in empty if k.startswith("candidate."))   # 讀不到＝沒讀到，不是 0
 
 
+def test_queue_section_keeps_backfill_out_of_session_started_leads(monkeypatch: pytest.MonkeyPatch) -> None:
+    """9E.1 第 9 點：研究輪替 daily 補分的 lead 是 daily 進來的，不算「互動起的研究 lead」，另列一個數（L12）。"""
+    from engine_b import queue_segments as qs
+
+    real_observe = qs.observe
+
+    def fake(**kwargs):
+        out = real_observe(**{**kwargs, "leads": {}, "watches": [], "todo_items": []})
+        return {**out, "triaged_go_by_classifier": {"interactive:graph_walk": 2, "interactive:backfill": 3,
+                                                    "triage_semantic_v1": 5}}
+
+    monkeypatch.setattr(qs, "observe", fake)
+    line = next(text for text in hb.build_queue().lines if text.startswith("pq1 可做"))
+    assert "其中互動起的研究 lead 2｜研究輪補分的 3" in line, line
+
+
 def test_queue_section_injects_link_breaks_and_prints_the_rewrite_count(monkeypatch: pytest.MonkeyPatch) -> None:
     """段 3：連結斷了由 `link_breaks` 注入 observe，「敘事該重寫 N（其中連結斷 M）」**0 也印**（3.6 審查 c12／s2）。"""
     import engine_b.disproof as disproof
@@ -668,12 +684,17 @@ def test_classification_line_reports_this_run_and_the_last_success(tmp_path: Pat
     walked = {**leads, "L5": {"triage": {"decided_at": "2026-09-24T06:00:00+00:00",
                                          "classification": {"classified_by": "interactive:graph_walk"}}}}
     line = hb._classification_line(leads=walked, now=now, record_path=_record(tmp_path))
-    assert "（2 天前）" in line and "互動 triage 1 則（不算分類層）" in line
+    assert "（2 天前）" in line and "互動 triage 1 則（其中研究輪替 daily 補分 0；都不算分類層）" in line
     # 點名起的互動研究（Phase 5 Step 5.1，#34）同樣不是分類層跑過
     directed = {**walked, "L6": {"triage": {"decided_at": "2026-09-30T06:00:00+00:00",
                                             "classification": {"classified_by": "interactive:directed"}}}}
     line = hb._classification_line(leads=directed, now=now, record_path=_record(tmp_path))
-    assert "（2 天前）" in line and "互動 triage 2 則（不算分類層）" in line
+    assert "（2 天前）" in line and "互動 triage 2 則（其中研究輪替 daily 補分 0；都不算分類層）" in line
+    # 研究輪替 daily 補分（9E.1 第 9 點）：不算分類層跑過，另列一個數（不是點名、不是走圖）
+    backfilled = {**directed, "L7": {"triage": {"decided_at": "2026-09-24T06:30:00+00:00",
+                                                "classification": {"classified_by": "interactive:backfill"}}}}
+    line = hb._classification_line(leads=backfilled, now=now, record_path=_record(tmp_path))
+    assert "（2 天前）" in line and "互動 triage 3 則（其中研究輪替 daily 補分 1；都不算分類層）" in line
     assert "互動 triage 0 則" in hb._classification_line(leads=leads, now=now, record_path=_record(tmp_path))
 
 

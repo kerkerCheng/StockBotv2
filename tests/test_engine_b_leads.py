@@ -1132,6 +1132,12 @@ def test_classified_by_is_a_closed_vocabulary_and_needs_a_classification() -> No
     with pytest.raises(ValueError, match="classification"):
         leads.triage(store, lead_id, go=False, tier=4, reason="r", classified_by="interactive:graph_walk")
     assert store["leads"][lead_id]["status"] == "pending"
+    # 9E.1 第 9 點：研究輪替 daily 補分有自己的值；同義詞照樣拒收（L16），不借 directed
+    for synonym in ("interactive:back_fill", "interactive:backfilled", "backfill"):
+        with pytest.raises(ValueError, match="未登記"):
+            leads.triage(store, lead_id, go=True, tier=4, reason="r", classification=_PASS, classified_by=synonym)
+    leads.triage(store, lead_id, go=True, tier=4, reason="r", classification=_PASS, classified_by="interactive:backfill")
+    assert store["leads"][lead_id]["triage"]["classification"]["classified_by"] == leads.BACKFILL_CLASSIFIER
 
 
 def test_correct_classified_by_changes_only_that_field_and_keeps_the_old_value() -> None:

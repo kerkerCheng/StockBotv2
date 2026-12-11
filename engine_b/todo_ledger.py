@@ -40,23 +40,25 @@ LEDGER: tuple[LedgerRow, ...] = (
               "讀全文後 `python -m engine_b.cli triage`（無內文的列在 `engine_b.cli drain` 段 0）"),
     LedgerRow("todo.unclassified", "缺分類", "則",
               "依 skills/signal-triage 產分類 → `python scripts/backfill_lead_classification.py --from-json … --apply`"),
-    LedgerRow("todo.leads", "待深挖 lead", "則", "`/research-drain`（`python -m engine_b.cli drain`）做到入圖包、停放或已入圖"),
+    # 人看得到的格名（Phase 9E Step 9E.1 第 5 點）：要懂內部機制才看得懂的換白話，key 不改；新舊對照住 CONCEPTS「待做清單的格名」。
+    # 「深」只留給做深某一檔——這一格原名「待深挖 lead」（退役詞，`scripts/retired_mechanism_grep.py` J 組守著）
+    LedgerRow("todo.leads", "待查線索", "則","`/research-drain`（`python -m engine_b.cli drain`）做到入圖包、停放或已入圖"),
     LedgerRow("todo.semantic", "未檢", "條", "`python -m engine_b.event_watch semantic-queue` → `judge`（一組判一次）"),
-    LedgerRow("todo.wake_hold", "叫醒擋下待確認", "條",
+    LedgerRow("todo.wake_hold", "新文件叫醒待判", "條",
               "`python -m engine_b.event_watch wake-queue` → `wake-judge`（一份文件判一次；daily 預篩標觸及的自己放行）"),
     LedgerRow("todo.narrative", "敘事該重寫", "檔", "research-drain「敘事該重寫」段 → `python -m alpha brief <T> --add spec.json`"),
     LedgerRow("todo.reading", "讀圖該重讀", "份", "`python -m alpha structure-reading <node> --check` → 重讀，或判無關 `event_watch reactivate`"),
     LedgerRow("todo.layer_note", "層說明該重讀", "份", "`python -m alpha layer-note <node> --add`（換版）"),
-    LedgerRow("todo.t2", "T2 命中待檢", "則", "`python -m engine_b.watch_poll queue` → judge"),
+    LedgerRow("todo.t2", "主動搜尋命中待判", "則", "`python -m engine_b.watch_poll queue` → judge"),
     LedgerRow("todo.hypothesis", "假設對照", "筆", "research-drain 段 0b：對照一手 → `engine_b.hypotheses verify` → `event_watch consume`"),
     LedgerRow("todo.disproof_touched", "反證觸及待處置", "條", "48 小時內：照該條的 action_48h 處置（重讀／重寫／thesis 複查）"),
     LedgerRow("todo.confirm_touched", "加碼條件觸及待處置", "條", "重寫該檔敘事（acknowledged_touched 逐條處置）"),
     LedgerRow("todo.expired", "到期沒人處置", "條", "依到期類型：重讀、重寫、thesis 複查，或 `todo sync` 鑄 watch_decision"),
-    LedgerRow("todo.undisposed", "停放未處置對照", "組", "`python -m engine_b.impact --lead <id>` → 補停放理由逐條處置"),
+    LedgerRow("todo.undisposed", "停放沒交代碰到的等待", "組", "`python -m engine_b.impact --lead <id>` → 補停放理由逐條處置"),
     LedgerRow("todo.broken_waits", "接不上的等待", "筆", "補 watch（有到期）或鑄 pq2；敘事已撤回的喚醒 watch 收掉"),
     LedgerRow("todo.registry_rescan", "名冊變動未重算", "則", "`python -m engine_b.cli registry-rescan`"),
-    LedgerRow("todo.thesis_due", "thesis 該核查未進 pq2", "條", "`python -m engine_b.todo sync`（鑄 thesis_lifecycle）"),
-    LedgerRow("todo.gated", "工單收尾", "筆", "`python -m engine_b.todo gated`"),
+    LedgerRow("todo.thesis_due", "thesis 該複查、還沒排給你", "條", "`python -m engine_b.todo sync`（鑄 thesis_lifecycle）"),
+    LedgerRow("todo.gated", "卡在等核准的工單", "筆", "`python -m engine_b.todo gated`"),
     # 盲點修法第 20 條③（2026-11-03；使用者 11-02「隨機抽查 開subagent這件事 其實你就當成我是開綠燈吧」）
     LedgerRow("todo.admission_audit", "入圖包抽中待核", "包",
               "`python -m engine_b.admission_audit status` → 抽中的包交乾淨 context 唯讀 reviewer 從頭核"
@@ -77,7 +79,7 @@ LEDGER: tuple[LedgerRow, ...] = (
               "`python -m alpha stories --hero-gaps` → 逐檔 `python -m alpha stories <T>` 讀現行故事、敘事與引用 → 照 stock-story"
               "「淺寫頁首」段寫 `[{ticker, hero: {title, paragraphs}}]` → `python -m alpha stories --hero-only --check spec.json` → `--add`"),
     # 做深每週幾檔（2026-12-04 使用者「改，每週 2 檔好了 但有token的情況我也會主動」；AGENTS：沒點名的週由研究 session 代點）：
-    # 開了就算——做完沒有看那一則 lead 自己的終局（它在「待深挖 lead」那一格）。不在進展格：開一檔不讓任何一檔離決定更近
+    # 開了就算——做完沒有看那一則 lead 自己的終局（它在「待查線索」那一格）。歸 deep：開一檔不讓任何一檔離決定更近
     LedgerRow("todo.deep_dive", "做深本週還沒開", "檔",
               "research-drain「做深挑選」段：可開與已持有、還沒有故事頁的檔裡照「做深能回答什麼」挑（不照會不會漲）→ "
               "`python -m engine_b.cli register --source directed:deep_dive …` 登一則、triage 理由寫那一句 → 照 skills/detective 做深",
@@ -422,7 +424,7 @@ def collect(*, today: date, leads_store: Mapping[str, Any], watches: Sequence[Ma
             candidates: Mapping[str, Any] | None, thesis_due: Sequence[str] | None,
             loaders: Mapping[str, Callable[[], Any]] | None = None) -> list[LedgerCount]:
     """⑤ 每一格的計數。注入的值是呼叫端讀過的 authority（心跳讀 artifact 與 ledger）；None＝那個 authority 沒讀到。
-    `loaders`：要另外讀檔才算得出的格（停放未處置對照、名冊重算、缺分類、故事頁該對版、頁首還沒寫與會計師意見母體
+    `loaders`：要另外讀檔才算得出的格（停放沒交代碰到的等待、名冊重算、缺分類、故事頁該對版、頁首還沒寫與會計師意見母體
     〔`current_stories`、`story_page_companies`〕、入圖包抽查帳、待核會計師意見、三條線卡的清單〔`three_line_cards`〕）——測試可換掉。"""
     from engine_b import event_watch as ew
     from engine_b import queue_segments as qs
@@ -913,6 +915,12 @@ _STATUS_STOP: Mapping[str, str | None] = {"ok": None, "timeout": "time", "failed
 def latest_round(*, today: date, out_dir: Path = ROUND_DIR, lookback: int = 7) -> tuple[dict[str, Any] | None, str | None]:
     """最近一輪（排程的 `drain_run_<日>.json`、互動的 `round_close_<日>.json`，取 `finished_at` 最晚的）。
     回（紀錄, 讀不到的理由）。跳過與還在跑的不算一輪（整輪沒跑由呼叫端另說）。舊格式的排程紀錄 `round_left` 是 None＝沒記。"""
+    found, problem = recent_rounds(today=today, out_dir=out_dir, lookback=lookback)
+    return (found[0], None) if found else (None, problem)
+
+
+def recent_rounds(*, today: date, out_dir: Path = ROUND_DIR, lookback: int = 7) -> tuple[list[dict[str, Any]], str | None]:
+    """近 `lookback` 天每一輪的收尾紀錄，由新到舊（`latest_round` 與一輪流量共用）。回（紀錄們, 一筆都沒有時的理由）。"""
     import json
 
     found: list[dict[str, Any]] = []
@@ -938,8 +946,96 @@ def latest_round(*, today: date, out_dir: Path = ROUND_DIR, lookback: int = 7) -
             found.append({"finished_at": str(rec["finished_at"]), "by": rec.get("by") or by,
                           "stopped_why": why, "round_left": left, "source": path.name})
     if not found:
-        return None, ("、".join(problems) if problems else f"近 {lookback} 天沒有任何一輪的收尾紀錄")
-    return max(found, key=lambda r: _moment(r["finished_at"])), None
+        return [], ("、".join(problems) if problems else f"近 {lookback} 天沒有任何一輪的收尾紀錄")
+    return sorted(found, key=lambda r: _moment(r["finished_at"]), reverse=True), None
+
+
+# ---------------------------------------------------------------------------
+# 一輪流量（Phase 9E Step 9E.1 第 6 點）：上一輪收尾到這一輪收尾之間，各格流進幾件、到終局幾件、沒清完幾件——
+# 9E.4–9E.6 自動化的基準（先有常駐的數，才答得出自動化讓哪個數變了）。心跳完整版一行、不進短版。
+# ---------------------------------------------------------------------------
+
+#: 「到終局幾件」逐件數得出來的格（帳上每一件帶時刻）與怎麼數的。其餘格只印兩次收尾的數（淨變化）——
+#: general 到資料支持的那一格為止（L17）。新進不逐件歸屬：＝這一輪收尾 − 上一輪收尾 ＋ 到終局（算術）。
+FLOW_TERMINAL_HOW: Mapping[str, str] = {
+    "todo.pending_triage": "分類時刻（`triage.decided_at`，同一則重分只算最後一次）",
+    "todo.leads": "轉移紀錄離開 triaged_go／researching（已 go 的工單不在內）",
+    "todo.semantic": "語意判定（觸及與無關都算）",
+    "todo.wake_hold": "叫醒判定（觸及與無關都算；預篩自己放行的不在內）",
+}
+_LEAD_WORK_STATES = ("triaged_go", "researching")
+
+
+def terminal_counts(*, since: datetime, until: datetime, leads_store: Mapping[str, Any],
+                    watches: Sequence[Mapping[str, Any]]) -> dict[str, int]:
+    """(since, until] 之間 `FLOW_TERMINAL_HOW` 各格到終局的件數（純函式；只讀帳上逐件的時刻）。"""
+    from engine_b.event_watch import SEMANTIC_KIND
+
+    def inside(raw: Any) -> bool:
+        return bool(raw) and since < _moment(raw) <= until
+
+    leads = leads_store.get("leads") or {}
+    return {
+        "todo.pending_triage": sum(1 for lead in leads.values() if inside((lead.get("triage") or {}).get("decided_at"))),
+        "todo.leads": sum(1 for lead in leads.values() for t in lead.get("transitions") or ()
+                          if isinstance(t, Mapping) and t.get("from") in _LEAD_WORK_STATES
+                          and t.get("to") not in _LEAD_WORK_STATES and inside(t.get("at"))),
+        "todo.semantic": sum(1 for w in watches if w.get("kind") == SEMANTIC_KIND
+                             for j in (w.get("judgment"), *(w.get("judgments") or ()))
+                             if isinstance(j, Mapping) and inside(j.get("at"))),
+        "todo.wake_hold": sum(1 for w in watches for j in w.get("wake_judgments") or ()
+                              if isinstance(j, Mapping) and inside(j.get("at"))),
+    }
+
+
+def _left_map(record: Mapping[str, Any] | None) -> dict[str, int | None] | None:
+    """一筆收尾紀錄的逐格剩幾件（沒列的格＝0；`round_left` 不是清單＝那一輪沒有逐格數 → None）。"""
+    left = (record or {}).get("round_left")
+    if not isinstance(left, list):
+        return None
+    return {str(c.get("key")): c.get("count") for c in left if isinstance(c, Mapping)}
+
+
+def flow_line(records: Sequence[Mapping[str, Any]], *, leads_store: Mapping[str, Any] | None,
+              watches: Sequence[Mapping[str, Any]] | None) -> str:
+    """心跳完整版那一行（`records`：`recent_rounds` 的輸出，由新到舊）。窗＝最近兩次收尾之間，不是「到現在」——
+    不管心跳在 drain 前或後跑，印的都是最後一段完整的窗。讀不到的照實說（INV-3），不印成 0。"""
+    if not records:
+        return "一輪流量：近 7 天沒有收尾紀錄"
+    end = records[0]
+    start = records[1] if len(records) > 1 else None
+    end_left, start_left = _left_map(end), _left_map(start)
+    head = (f"一輪流量（{_mdhm(start['finished_at']) if start else '更早沒紀錄'} → {_mdhm(end['finished_at'])}"
+            f" {ROUND_BY.get(str(end.get('by')), end.get('by'))}那一輪收尾）")
+    terminal: dict[str, int] | None = None
+    if start is not None and leads_store is not None and watches is not None:
+        try:
+            terminal = terminal_counts(since=_moment(start["finished_at"]), until=_moment(end["finished_at"]),
+                                       leads_store=leads_store, watches=watches)
+        except Exception:  # noqa: BLE001 — 數不出來＝不印到終局，不是 0
+            terminal = None
+    # 收尾紀錄只列 >0 與讀不到（None）的格——列了就印（讀不到也要現形，INV-3），沒列的格＝0、只有四格量得到終局的照印
+    keys = [k for k in ROUND_KEYS if k in FLOW_TERMINAL_HOW or k in (end_left or {}) or k in (start_left or {})]
+    cells = []
+    for key in keys:
+        a = None if start_left is None else start_left.get(key, 0)      # None：沒有逐格數，或那一格當時讀不到
+        b = None if end_left is None else end_left.get(key, 0)
+        a_text = "?" if start_left is None else ("未讀到" if a is None else a)
+        b_text = "?" if end_left is None else ("未讀到" if b is None else b)
+        text = f"{LEDGER_BY_KEY[key].label} {a_text}→{b_text}"
+        done = None if terminal is None else terminal.get(key)
+        if done is not None:
+            text += f"（到終局 {done}" + (f"、新進 {b - a + done}" if isinstance(a, int) and isinstance(b, int) else "") + "）"
+        cells.append(text)
+    notes = []
+    if start is not None and start_left is None:
+        notes.append(f"上一輪（{start.get('source')}）沒有逐格數——9E.1 之前的紀錄，新進算不出")
+    if end_left is None:
+        notes.append(f"這一輪（{end.get('source')}）沒有逐格數")
+    if terminal is None and start is not None:
+        notes.append("到終局數不出來（線索帳或等待帳沒讀到）")
+    return head + "：" + "｜".join(cells) + ("；" + "；".join(notes) if notes else "") + \
+        "｜到終局只數逐件帶時刻的四格（未 triage、待查線索、未檢、新文件叫醒待判）"
 
 
 def _moment(raw: Any) -> datetime:
@@ -979,8 +1075,14 @@ def render_cells(counts: Sequence[LedgerCount]) -> list[str]:
     return lines
 
 
+def _cell_label(cell: Mapping[str, Any]) -> str:
+    """格名照 key 取現行的（紀錄裡存的是收尾當時的字——改名後舊紀錄會印舊名；9E.1 第 5 點改名當天撞到）。"""
+    row = LEDGER_BY_KEY.get(str(cell.get("key")))
+    return row.label if row is not None else str(cell.get("label") or cell.get("key"))
+
+
 def _cells_text(cells: Sequence[Mapping[str, Any]]) -> str:
-    return "、".join(f"{c.get('label')} {'未讀到' if c.get('count') is None else c.get('count')}" for c in cells)
+    return "、".join(f"{_cell_label(c)} {'未讀到' if c.get('count') is None else c.get('count')}" for c in cells)
 
 
 def next_prompt(counts: Sequence[LedgerCount] | Mapping[str, int | None] | None, *,

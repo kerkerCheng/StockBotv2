@@ -25,6 +25,9 @@ GROUPS={
  'G decision_lab 鑄號／reassess':r'decision_lab|decision_review|reassess|DecisionContext|assessment_gap',
  # 2026-12-06 Phase 9A Step 9A.1：鬆綁 `pe_forward`（三條線賠率卡前瞻反推使用 Engine C 遠期本益比；續鎖單點目標價估值模型）
  'H 估值模型 valuation/fundamental':r'alpha\.valuation|from \.valuation|alpha\.fundamental|from \.fundamental|FundamentalsSnapshot|ValuationMethod',
+ # 2026-12-11 Phase 9E Step 9E.1 第 5 點：「下一步貼」改由一輪的收尾紀錄導出，四個人讀的舊詞退役（plan「在人讀的輸出裡 grep 0」）；
+ # 範圍與 A～H 相同（code／static／skills／tests／config），CONCEPTS 的 *Avoid* 是禁止句、住 livedocs 不計
+ 'J 9E.1 退役的人讀用詞':r'只剩維護|每週 2–3 次清|待深挖 lead|進展格',
 }
 skip=re.compile(r'(\.venv|__pycache__|\.pytest_cache|\.pytest_tmp|node_modules|docs[\/]archive|library[\/]|retired_mechanism_grep\.py|lessons-incidents\.md)')
 def files():
@@ -320,6 +323,13 @@ KEEP: dict[tuple[str,str],str] = {
     ('tests/test_overlay_scope_gate.py','H'): 'kept_file: overlay scope 閘門測試讀 alpha.fundamental.assumptions／contracts',
     ('tests/test_refresh_engine.py','H'): 'kept_file: refresh 測試讀 alpha.fundamental.assumptions（ledger 邏輯留）',
     ('tests/test_webapp_request_path.py','H'): 'guard_assertion: request path 不得 import alpha.valuation.model／alpha.fundamental.model',
+    # ---- J 9E.1 退役的人讀用詞（2026-12-11）：剩下的都是退役註記，人讀的輸出 0 ----
+    ('crons/heartbeat.py','J'): 'retirement_note: 快照只存不比的鍵那段註記寫明 todo.progress 給「只剩維護」用、12-10 進展格退役後清單為空',
+    ('engine_b/todo_ledger.py','J'): 'retirement_note: todo.leads 格名註記寫明原名「待深挖 lead」退役；LedgerCount 註記寫明 progress（進展格）退役',
+    ('tests/test_daily_digest.py','J'): 'retirement_note: prompt_focus 測試 docstring 引 12-10 前短版同一件事印三次的原句（「待深挖 lead 17」）',
+    ('tests/test_open_two_gates.py','J'): 'retirement_note: 檔頭列 2026-11-03 當時加的「進展格」、格的 owner 測試註記寫明進展格 12-10 退役',
+    ('tests/test_todo_ledger.py','J'): 'guard_assertion: 改名前寫下的收尾紀錄存「待深挖 lead」，斷言提示照 key 印現行格名、不把舊名印回來',
+    ('tests/test_todo_going_concern_cohort.py','J'):'retirement_note: owner 斷言旁註記寫明 12-10 進展格退役、改標歸誰',
 }
 ACCEPT_AREAS=("code","static","skills","tests","config")
 

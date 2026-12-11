@@ -254,7 +254,7 @@ fetchers/{edgar,mops,mfn,rns}.py ↑      engine_c/etl_yfinance.py → SQLite
 > 比 company_id；組帳那一版以寫進 ledger 的時刻與生效日為準），不讀正文；「寫下那一刻」與何時格同一支 `slot_text_since`（照抄的換版不重算）；
 > 組帳讀不到＝板上 `cohort_check` 宣告沒算。寫的當下就寫錯（組帳前後一樣）它抓不到。
 > **做深本週還沒開**（2026-12-04，使用者「改，每週 2 檔」）＝本週（排程時區週一起）登記的 `directed:deep_dive` lead 不到
-> `DEEP_DIVES_PER_WEEK`（使用者點的一起算）——數的是開了沒；開了的那一則在「待深挖 lead」做到故事頁、照蒐證等級停放。
+> `DEEP_DIVES_PER_WEEK`（使用者點的一起算）——數的是開了沒；開了的那一則在「待查線索」（9E.1 前叫「待深挖 lead」）做到故事頁、照蒐證等級停放。
 > **涵蓋登記表 `COVERAGE`**：lead、佇列段、watch、到期類型、pq2 派工、假說、thesis、
 > 候選組、讀圖狀態的每一個值都登記去處（⑤ 的格，或 ③／等事件／機械段／終局／研究題庫／Phase plan），測試從各字彙 SSOT 列舉
 > 比對——新狀態沒登記就紅。SessionStart 提示的「研究面」那一句與 ⑤ 第一行「下一步貼」是同一個函式（`next_prompt`）。

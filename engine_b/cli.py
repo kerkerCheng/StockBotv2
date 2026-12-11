@@ -241,7 +241,9 @@ def _print_segment_counters(pending_count: int, fired: dict[str, list[dict]]) ->
         f"反證待檢 {len(fired.get('disproof') or [])}（→ `engine_b.event_watch semantic-queue` → `judge`）／"
         f"讀圖該重讀 {len(fired.get('reading') or [])}（→ `alpha structure-reading <node> --add`）／"
         f"叫醒擋下待確認 {len(fired.get('wake_hold') or [])}（→ `engine_b.event_watch wake-queue` → `wake-judge`）／"
-        f"敘事該重寫 {len(fired.get('narrative') or [])}（→ research-drain 敘事段；連結斷的另見心跳段 3）"
+        # failure log #215（L17 對稱面）：心跳段 3 早已標成子集，這裡沒跟上——兩輪排程 drain 收尾都把這裡的 0 和 ⑤ 的 7 並排
+        f"敘事該重寫 {len(fired.get('narrative') or [])}（只數叫醒的等待；裁決點過了、連結斷、騎舊讀圖、起始門失效住 ⑤"
+        f"「敘事該重寫」，收尾以 ⑤ 為準 → research-drain 敘事段）"
     )
     for watch in fired["hypothesis"]:
         fact = str(watch.get("fact") or "")[:70]
@@ -1102,7 +1104,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_tri.add_argument(
         "--classified-by", choices=sorted(leads.CLASSIFIED_BY), default=None,
         help="PASS 分類是誰下的（預設 triage_semantic_v1）；研究 session 從走圖起研究時用 interactive:graph_walk，"
-             "照使用者點名或 plan 指定的題目起研究時用 interactive:directed——心跳的分類層計數與佇列段會把它們分開計",
+             "照使用者點名或 plan 指定的題目起研究時用 interactive:directed，研究的一輪替 daily 補分「未 triage」時用 "
+             "interactive:backfill（不得借 directed）——心跳的分類層計數與佇列段會把它們分開計",
     )
     p_tri.set_defaults(func=_cmd_triage)
 

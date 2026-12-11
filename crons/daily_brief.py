@@ -7,7 +7,7 @@ Websearch 大事件 TL;DR、幾件事待我決定、健康度等等」。
 
 ① lead 抓了什麼：⑪c LLM 寫的 TL;DR（每句都指得回今天的 lead）；沒產生時退回程式組的來源計數與分流 go 的標題。
    上面是**我們做了哪些處理**（同日使用者：「我們做了哪些處理的數字也要印」）：分類幾則（go／no-go、LLM／互動）、
-   還沒分類（其中無內文）、研究到終局幾條（入圖包／已入圖／停放；lead 的轉移紀錄 10-07 起才有）、待深挖。
+   還沒分類（其中無內文）、研究到終局幾條（入圖包／已入圖／停放；lead 的轉移紀錄 10-07 起才有）、待查（9E.1 前叫「待深挖」）。
 ② 市場大事：雷達收據收下的每一則（事實首句 → 現在的處置）；收據不在才退回 LLM 摘要。
 ③ 待你決定：pq2 要你決定的每一條，一條一塊（主詞、go 是什麼、不含什麼、圖會變什麼、建議）；前面是「可開待你選」——
    起始門都過、這一版敘事你還沒選的檔（進／不要／等到條件；2026-11-03 盲點修法第 18＋16 條），沒有編號、不進批次指令。
@@ -197,7 +197,7 @@ def processing_lines(store: Mapping[str, Any], *, now: datetime, hours: int | No
 
     同一個時間窗（`engine_b.digest.WINDOW_HOURS`）：分類（`triage.decided_at` 在窗內；go／no-go、LLM／互動分開）、
     研究到終局（`transitions` 在窗內轉到入圖包／已入圖／停放——10-07 起才有轉移紀錄）、還沒分類（其中無內文——
-    failure log #105：daily 不送分類、要互動 session 讀全文；10-28 使用者在短版找不到這個數）與待深挖的總數。
+    failure log #105：daily 不送分類、要互動 session 讀全文；10-28 使用者在短版找不到這個數）與待查的總數。
     `held` 不給就就地盤點（`engine_b.lead_text.held_pending`，不連網）。"""
     from engine_b.digest import WINDOW_HOURS
 
@@ -243,7 +243,7 @@ def processing_lines(store: Mapping[str, Any], *, now: datetime, hours: int | No
             f"- 還沒分類 {pending}{held_text}",
             f"- 研究到終局 {sum(finished.values())}：入圖包 {finished['action_prepared']}｜已入圖 {finished['applied']}"
             f"｜停放 {finished['parked']}",
-            f"- 待深挖 {queued}"]
+            f"- 待查 {queued}"]
 
 
 def impact_total_line(impact: Mapping[str, Any] | None, digest: Mapping[str, Any] | None) -> str:
@@ -370,8 +370,8 @@ LEAD_STATE_WORDS: Mapping[str, str] = {
     "triaged_go": "go", "triaged_no_go": "篩掉", "pending": "還沒分類", "researching": "研究中", "parked": "停放",
     "action_prepared": "入圖包等核准", "applied": "已入圖",
 }
-#: 短版改用 ⑤ 的格名（「go」在手機上讀不出下一步是什麼；10-28 使用者核可的排版寫「→ 待深挖」）。
-SHORT_STATE_WORDS: Mapping[str, str] = {**LEAD_STATE_WORDS, "triaged_go": "待深挖"}
+#: 短版改用 ⑤ 的格名（「go」在手機上讀不出下一步是什麼；10-28 使用者核可的排版寫「→ 待深挖」，9E.1 第 5 點改「待查」——「深」只留給做深某一檔）。
+SHORT_STATE_WORDS: Mapping[str, str] = {**LEAD_STATE_WORDS, "triaged_go": "待查"}
 
 
 def _target_label(target: Any) -> str:

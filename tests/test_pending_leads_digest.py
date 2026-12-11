@@ -18,7 +18,7 @@ def test_dual_channel_output_when_pending(monkeypatch, capsys) -> None:
     payload = json.loads(capsys.readouterr().out.strip())
     # systemMessage 給終端；additionalContext 進 context 讓手機／雲端也能轉述。
     assert "5 條待判斷" in payload["systemMessage"]
-    assert "2 條 triaged_go" in payload["systemMessage"]
+    assert "2 條待查線索（triaged_go）" in payload["systemMessage"]
     assert "轉述" in payload["hookSpecificOutput"]["additionalContext"]
     assert payload["hookSpecificOutput"]["hookEventName"] == "SessionStart"
 

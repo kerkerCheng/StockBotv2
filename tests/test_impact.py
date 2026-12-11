@@ -210,8 +210,8 @@ def test_the_heartbeat_line_prints_zero_or_the_pairs_with_a_way_to_fix_them(monk
     ctx = _ctx(BRIEFS)
     store = {"L_new": _parked("L_new", "2026-10-21T03:00:00+00:00", "MTAR 自述")}
     line = _undisposed_line(leads=store, ctx=ctx)
-    assert line.startswith("**停放未處置對照 1 筆**") and "L_new×ew_1" in line and "engine_b.impact --lead" in line
-    assert _undisposed_line(leads={}, ctx=ctx).startswith("停放未處置對照 0 筆")
+    assert line.startswith("**停放沒交代碰到的等待 1 筆**") and "L_new×ew_1" in line and "engine_b.impact --lead" in line
+    assert _undisposed_line(leads={}, ctx=ctx).startswith("停放沒交代碰到的等待 0 筆")
 
 
 def test_render_caps_each_list_and_says_how_many_more(monkeypatch) -> None:

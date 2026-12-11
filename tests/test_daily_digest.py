@@ -240,9 +240,9 @@ def test_the_brief_prints_one_line_per_radar_item_with_what_happened_after() -> 
         "summary": {"impact": {"kept": 2, "candidates": 4, "truncated": 0, "unknown_pair": 1}}}
     lines = events_block(digest=saved, receipt=receipt, digest_problem=None, radar_problem=None, impact=impact,
                          lead_states={"lead_r": "triaged_go", "lead_q": "triaged_no_go"})
-    # 2026-10-28 排版：一則一項「事實 → 處置」（go 寫成 ⑤ 的格名「待深挖」），下一行小字是 LLM 看過的結果
+    # 2026-10-28 排版：一則一項「事實 → 處置」（go 寫成 ⑤ 的格名；9E.1 第 5 點起「待查」），下一行小字是 LLM 看過的結果
     assert lines[0] == "### ② 市場大事"
-    assert lines[2] == "- LG 簽冷水機長約 → 待深挖"
+    assert lines[2] == "- LG 簽冷水機長約 → 待查"
     assert lines[3] == "-# LLM 提議：可能碰到 在盯條件 ew_1；無關 1 格；判定在研究時做"
     assert lines[4] == "- 沒碰到的一則 → 篩掉" and lines[5] == "-# 沒碰到我們"
     assert not any("↳" in x or "go 的已算進" in x for x in lines)           # 細節在完整心跳段 3，不在短版
@@ -745,7 +745,7 @@ def test_processing_line_counts_what_we_did_in_the_window() -> None:
     assert lines == ["- 分類 3：go 1｜no-go 2（LLM 1／互動 1／機械或舊資料 1）",
                      "- 還沒分類 2（其中**無內文 1**：daily 不送分類，互動 session 讀全文後分類）",
                      "- 研究到終局 2：入圖包 1｜已入圖 0｜停放 1",
-                     "- 待深挖 1"]
+                     "- 待查 1"]
     assert processing_lines(store, now=NOW, held=0)[1] == "- 還沒分類 2（其中無內文 0）"
     # 不給 held 就就地盤點（`lead_text.held_pending`，不連網）：g 什麼內文都沒有、h 有原文 → 1
     assert processing_lines(store, now=NOW)[1].startswith("- 還沒分類 2（其中**無內文 1**")

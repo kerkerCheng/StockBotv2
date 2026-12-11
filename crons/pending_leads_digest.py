@@ -39,7 +39,7 @@ def main() -> int:
     if pending:
         parts.append(f"{pending} 條待判斷")
     if triaged_go:
-        parts.append(f"{triaged_go} 條 triaged_go 待深挖／入庫")
+        parts.append(f"{triaged_go} 條待查線索（triaged_go）")
     msg = "🗞 pending leads：" + "、".join(parts) + "（說「daily brief」看完整今日摘要）"
     print(json.dumps({
         "systemMessage": msg,

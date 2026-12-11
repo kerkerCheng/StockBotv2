@@ -452,6 +452,10 @@ def test_a_round_that_stopped_early_names_the_cells_and_the_reason() -> None:
     assert "這一輪沒清完：未檢 3（收工時刻到）——明早排程自己接；要現在補才貼 `/research-drain`" in text
     assert "之後新進" not in text                                          # 現值沒比收尾那一刻多
     assert "原因沒記到" in tl.next_prompt(_ledger(semantic=(3, 1)), record={**rec, "stopped_why": None}, yours=NO_ONE)
+    # 格名照 key 取現行的：改名前寫下的紀錄（12-11 那一筆存「待深挖 lead」）不得把舊名印回來（9E.1 第 5 點）
+    old = {**rec, "round_left": [{"key": "todo.leads", "label": "待深挖 lead", "count": 76, "oldest_days": 0}]}
+    text = tl.next_prompt(_ledger(leads=(76, 0)), record=old, yours=NO_ONE)
+    assert "待查線索 76" in text and "待深挖" not in text
 
 
 def test_a_skipped_scheduled_round_says_it_did_not_run_and_where_research_stands() -> None:
@@ -539,6 +543,56 @@ def test_latest_round_picks_the_last_finished_round_of_either_kind(tmp_path) -> 
     (tmp_path / "drain_run_2026-12-12.json").write_text("{half", encoding="utf-8")
     assert tl.latest_round(today=date(2026, 12, 12), out_dir=tmp_path)[0]["finished_at"].startswith("2026-12-11")
     assert tl.latest_round(today=date(2027, 1, 30), out_dir=tmp_path) == (None, "近 7 天沒有任何一輪的收尾紀錄")
+
+
+# --- 一輪流量（9E.1 第 6 點）：最近兩次收尾之間各格流進幾件、到終局幾件、沒清完幾件 ---
+
+_W0, _W1 = "2026-12-10T07:26:00+08:00", "2026-12-11T06:57:00+08:00"
+
+
+def _flow_store():
+    """窗內：2 則分類、1 則離開待查（停放）；窗外各 1 則（不得算進來）；待查轉研究中不算到終局。"""
+    return {"leads": {
+        "a": {"triage": {"decided_at": "2026-12-10T10:00:00+08:00"},
+              "transitions": [{"at": "2026-12-10T11:00:00+08:00", "from": "triaged_go", "to": "researching"},
+                              {"at": "2026-12-10T12:00:00+08:00", "from": "researching", "to": "parked"}]},
+        "b": {"triage": {"decided_at": "2026-12-11T06:00:00+08:00"}},
+        "c": {"triage": {"decided_at": "2026-12-10T07:00:00+08:00"},
+              "transitions": [{"at": "2026-12-11T07:00:00+08:00", "from": "triaged_go", "to": "parked"}]}}}
+
+
+def _flow_watches():
+    return [{"kind": "semantic_condition", "judgment": {"at": "2026-12-10T09:00:00+08:00"},
+             "judgments": [{"at": "2026-12-10T08:00:00+08:00"}, {"at": "2026-12-09T08:00:00+08:00"}]},
+            {"kind": "trace", "judgment": {"at": "2026-12-10T09:00:00+08:00"},          # 不是語意 watch：不算未檢
+             "wake_judgments": [{"at": "2026-12-10T20:00:00+08:00"}, {"at": "2026-12-11T08:00:00+08:00"}]}]
+
+
+def test_terminal_counts_only_count_things_that_left_inside_the_window() -> None:
+    since, until = tl._moment(_W0), tl._moment(_W1)
+    assert tl.terminal_counts(since=since, until=until, leads_store=_flow_store(), watches=_flow_watches()) == {
+        "todo.pending_triage": 2, "todo.leads": 1, "todo.semantic": 2, "todo.wake_hold": 1}
+
+
+def test_flow_line_derives_new_arrivals_from_two_closes_and_says_when_it_cannot() -> None:
+    start = {"finished_at": _W0, "by": "scheduled", "round_left": [
+        {"key": "todo.leads", "count": 5}, {"key": "todo.narrative", "count": 3}], "source": "drain_run_2026-12-10.json"}
+    end = {"finished_at": _W1, "by": "scheduled", "round_left": [
+        {"key": "todo.pending_triage", "count": 1}, {"key": "todo.leads", "count": 7},
+        {"key": "todo.undisposed", "count": None}], "source": "drain_run_2026-12-11.json"}
+    line = tl.flow_line([end, start], leads_store=_flow_store(), watches=_flow_watches())
+    assert line.startswith("一輪流量（12-10 07:26 → 12-11 06:57 排程那一輪收尾）：")
+    # 新進＝這一輪收尾 − 上一輪收尾 ＋ 到終局（待查線索 7 − 5 ＋ 1）；沒列的格＝0；讀不到的格不是 0
+    assert "待查線索 5→7（到終局 1、新進 3）" in line and "未 triage 0→1（到終局 2、新進 3）" in line
+    assert "敘事該重寫 3→0" in line and "（到終局" not in line.split("敘事該重寫")[1].split("｜")[0]
+    assert f"{tl.LEDGER_BY_KEY['todo.undisposed'].label} 0→未讀到" in line
+    # 上一輪是 9E.1 之前的舊格式：沒有逐格數 → 只印到終局，新進照實說算不出（不印成 0）
+    old = {**start, "round_left": None}
+    line = tl.flow_line([end, old], leads_store=_flow_store(), watches=_flow_watches())
+    assert "待查線索 ?→7（到終局 1）" in line and "新進算不出" in line and "新進 " not in line
+    # 帳讀不到：不印到終局（不是 0）
+    assert "到終局數不出來" in tl.flow_line([end, start], leads_store=None, watches=None)
+    assert tl.flow_line([], leads_store={}, watches=[]) == "一輪流量：近 7 天沒有收尾紀錄"
 
 
 def test_close_round_writes_the_record_and_refuses_leftovers_without_a_reason(tmp_path, monkeypatch, capsys) -> None:
