@@ -1,0 +1,154 @@
+{
+  "claims": [
+    {
+      "confidence": 0.7,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "條件：羅博特科之後的季報／年報寫出光電子及半導體在手訂單較本期少三成以上、合同負債回落到本期一半以下，或寫出主要客戶取消或延後耦合設備訂單。核查頻率：每季（定期報告）。觸發後 48 小時：更正這條 claim，重讀耦合設備層與 300757.SZ 敘事。",
+      "id": "rbtk_300757_q3_2026_report_excerpt_cl1",
+      "source_ids": [
+        "rbtk_300757_q3_2026_report_excerpt_s1",
+        "rbtk_300757_q3_2026_report_excerpt_s2",
+        "rbtk_300757_q3_2026_report_excerpt_s3",
+        "rbtk_300757_q3_2026_report_excerpt_s4"
+      ],
+      "statement": "Supplier filing (RoboTechnik Intelligent Technology 2026 Q3 report, published by SZSE 2026-10-28, unaudited): driven by AI demand for optical interconnect, silicon photonics, CPO, NPO, OCS and OIO are industrialising faster and orders for high-precision coupling and test equipment keep being recognised as revenue; unrecognised optoelectronics and semiconductor order backlog about RMB 2.359 billion at the report date; contract liabilities RMB 777.6 million vs RMB 157.4 million (+393.95%), which the company attributes to customer prepayments as its silicon photonics business scaled; Q3 revenue RMB 392.8 million (+134.13%), year-to-date RMB 1.001 billion (+140.51%). The report does not split backlog or prepayments between coupling and test equipment and names no customer.",
+      "subject_id": "e1"
+    },
+    {
+      "confidence": 0.5,
+      "demand_proof_level": "inferred",
+      "disproof_condition": "條件：CPO 封裝廠或客戶的一手寫出 CPO 量產不需要獨立的耦合／對準設備（例如改用被動對準、晶圓級一次完成），或羅博特科之後的定期報告不再把 CPO 列為耦合設備訂單來源。核查頻率：每季。觸發後 48 小時：把這條依賴邊降為弱或撤回，重讀 CPO 封裝組裝層。",
+      "id": "rbtk_300757_q3_2026_report_excerpt_cl2",
+      "source_ids": [
+        "rbtk_300757_q3_2026_report_excerpt_s1"
+      ],
+      "statement": "Inferred dependency: the supplier lists CPO among the optical-interconnect technologies whose industrialisation drives its high-precision coupling equipment orders, so CPO packaging and assembly needs fibre/optical coupling and alignment equipment. The report does not say which CPO assemblers buy it or whether every CPO line uses this supplier.",
+      "subject_id": "e2"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.75,
+      "dst_id": "tech:photonics_coupling_alignment_equipment",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "rbtk_300757_q3_2026_report_excerpt_s5",
+        "rbtk_300757_q3_2026_report_excerpt_s1",
+        "rbtk_300757_q3_2026_report_excerpt_s2",
+        "rbtk_300757_q3_2026_report_excerpt_s3"
+      ],
+      "src_id": "co:robotechnik_intelligent"
+    },
+    {
+      "attributes": {},
+      "confidence": 0.5,
+      "dst_id": "tech:photonics_coupling_alignment_equipment",
+      "id": "e2",
+      "relation": "depends_on",
+      "source_ids": [
+        "rbtk_300757_q3_2026_report_excerpt_s1"
+      ],
+      "src_id": "tech:cpo_packaging_assembly"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "test_yield",
+      "aliases": [
+        "罗博特科智能科技股份有限公司",
+        "罗博特科",
+        "羅博特科",
+        "300757.SZ",
+        "ficonTEC"
+      ],
+      "attributes": {
+        "ticker": "300757.SZ"
+      },
+      "confidence": 0.9,
+      "id": "co:robotechnik_intelligent",
+      "name": "RoboTechnik Intelligent Technology",
+      "role": "test",
+      "source_ids": [
+        "rbtk_300757_q3_2026_report_excerpt_s5"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "equipment_epitaxy",
+      "aliases": [
+        "high-precision coupling equipment",
+        "photonics coupling and alignment equipment",
+        "active alignment",
+        "高精度耦合设备",
+        "高精度耦合",
+        "耦合設備",
+        "CPO 耦合／對準設備"
+      ],
+      "attributes": {},
+      "confidence": 0.75,
+      "id": "tech:photonics_coupling_alignment_equipment",
+      "name": "光互連高精度耦合／對準設備（矽光、CPO、NPO）",
+      "role": null,
+      "source_ids": [
+        "rbtk_300757_q3_2026_report_excerpt_s1"
+      ],
+      "type": "TechNode"
+    },
+    {
+      "abstraction_level": "foundry_packaging",
+      "aliases": [],
+      "attributes": {},
+      "confidence": 0.85,
+      "id": "tech:cpo_packaging_assembly",
+      "name": "CPO 封裝與系統組裝（MCM packaging + system assembly）",
+      "role": null,
+      "source_ids": [
+        "rbtk_300757_q3_2026_report_excerpt_s1"
+      ],
+      "type": "TechNode"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "rbtk_300757_q3_2026_report_excerpt",
+    "evidence_tier": 1,
+    "origin_entity": "罗博特科智能科技股份有限公司",
+    "permission_basis": "深圳證券交易所披露的發行人季報原檔（公開）；只保留研究必要的有限逐字節錄（2026-11-05 本機 pypdf 抽字、逐字截取，2026-11-12 補主要會計數據一行）。published_at 取深交所刊登日 2026-10-28。",
+    "published_at": "2026-10-28",
+    "publisher": "深圳证券交易所",
+    "retrieved_at": "2026-11-05",
+    "source_type": "filing",
+    "storage_permission": "repo_excerpt",
+    "title": "罗博特科 2026 年第三季度报告（深交所 2026-10-28 刊登，未經審計）：AI 光互連需求帶動，高精度耦合、測試設備訂單持續確認收入；光電子及半導體在手訂單約 23.59 億元；合同負債 7.78 億元、年增 393.95%（矽光業務擴大、預收客戶貨款增加）",
+    "url": "https://disc.static.szse.cn/download/disc/disk03/finalpage/2026-10-28/4ca4620c-3262-48dc-a17b-8764d66aba76.PDF"
+  },
+  "sources": [
+    {
+      "id": "rbtk_300757_q3_2026_report_excerpt_s1",
+      "locator": "三、其他重要事项",
+      "quote": "在 AI 对光互连爆发式需求的驱动下，硅光、CPO、NPO、OCS、OIO 等光互连技术产业化提速，高精度耦合、测试设备订单持续确认收入，光电子及半导体设备业务已成为公司核心增长引擎。"
+    },
+    {
+      "id": "rbtk_300757_q3_2026_report_excerpt_s2",
+      "locator": "三、其他重要事项",
+      "quote": "截至本报告披露日，公司尚未确认收入的光电子及半导体业务在手订单金额约 23.59 亿元，在手订单充足，为未来业绩增长提供了基础。"
+    },
+    {
+      "id": "rbtk_300757_q3_2026_report_excerpt_s3",
+      "locator": "一、（二）资产负债表项目重大变动情况",
+      "quote": "合同负债 777,622,607.72 157,428,103.76 393.95% 主要系本期硅光业务规模扩大，相应预收客户货款增加所致"
+    },
+    {
+      "id": "rbtk_300757_q3_2026_report_excerpt_s4",
+      "locator": "一、主要财务数据（一）主要会计数据和财务指标",
+      "quote": "营业收入（元） 392,819,258.72 134.13% 1,001,299,370.48 140.51%"
+    },
+    {
+      "id": "rbtk_300757_q3_2026_report_excerpt_s5",
+      "locator": "报告封面（公司名称与报告名称）",
+      "quote": "罗博特科智能科技股份有限公司 2026 年第三季度报告"
+    }
+  ]
+}
