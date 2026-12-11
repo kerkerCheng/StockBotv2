@@ -1,0 +1,20 @@
+Semtech Corporation Form 10-Q for the quarter ended 2026-10-25 (Q3 FY2027), filed 2026-11-24
+Source: https://www.sec.gov/Archives/edgar/data/88941/000008894126000048/smtc-20261025.htm
+Excerpted 2026-12-12 (scheduled research-drain, lead_80307af2a08dff24880e3b910494a6dc — X post claiming Semtech "enforced price hikes on December 1, 2026, citing constrained supply across all product lines") — verbatim quotes.
+
+[Net sales by segment, three months, in thousands; Signal Integrity current-quarter figure derived as Total minus the other two segments]
+"Analog Mixed Signal and Wireless 133,801 97,037 38 % 351,908 279,702 26 % IoT Systems and Connectivity 106,746 88,320 21 % 293,352 264,025 11 % Total $ 422,965 $ 266,971 58 % $ 1,055,854 $ 775,620 36 %"
+Signal Integrity: prior-year quarter 81,614; growth "124 %" (current quarter = 422,965 − 133,801 − 106,746 = 182,418, derived).
+
+[MD&A — net sales drivers]
+"Net sales in the third quarter of fiscal year 2027, as compared to the third quarter of fiscal year 2026, benefited from stronger demand and increased sales volumes or pricing in all the reportable segments. Net sales from Signal Integrity increased $100.8 million in the third quarter of fiscal year 2027 compared to the third quarter of fiscal year 2026, primarily driven by an approximately $88.7 million increase in data center sales, approximately $5.4 million increase in broadcast sales and approximately $4.7 million increase in telecommunications sales."
+"Net sales from IoT Systems and Connectivity increased $18.4 million in the third quarter of fiscal year 2027 compared to the third quarter of fiscal year 2026, primarily driven by an approximately $19.1 million increase in IoT Hardware sales resulting from price increases."
+
+[MD&A — gross margin]
+"Our gross margin was 58.6% in the third quarter of fiscal year 2027, compared to 51.9% in the third quarter of fiscal year 2026. Gross margin for our Signal Integrity segment was 69.8% in the third quarter of fiscal year 2027, compared to 65.1% in the third quarter of fiscal year 2026, primarily due to favorable product mix."
+
+[Supply — forward-looking statements / concentration note (boilerplate)]
+"interruption or loss of supplies or services from the limited number of suppliers and subcontractors the Company relies upon; suppliers’ manufacturing capacity constraints or other supply chain disruptions"
+"Although we generally deal with our suppliers on a purchase order basis rather than on a long-term contract basis, we generally attempt to obtain firm pricing for volumes consistent with planned production."
+
+[Not found in the full text: "lead time", "allocation", "SiGe", "foundry capacity" — 0 occurrences each. "price increase" appears only for IoT Hardware (and in a cost-pass-through risk sentence). The December 1, 2026 price-increase letter is after the quarter and is not in this filing.]
