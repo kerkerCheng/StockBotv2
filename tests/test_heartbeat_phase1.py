@@ -369,8 +369,11 @@ def test_expiry_line_parts_add_up_to_the_cumulative_total() -> None:
 def test_prescreen_line_and_quota_come_from_the_run_record(tmp_path: Path) -> None:
     record = {"steps": [
         {"key": "10a_prescreen_prepare", "status": "ok"},
+        {"key": "10b_prescreen_propose", "status": "ok", "max_in_flight": 3, "elapsed_seconds": 41.5,
+         "dropped_items": 2, "not_run_items": 7, "stopped": "time_limit"},
         {"key": "10c_prescreen_apply", "status": "ok", "summary": {
-            "batch": 4, "flagged": 3, "rejected": 1, "no_text": 2, "no_fetcher": 5, "truncated": 0,
+            "batch": 4, "flagged": 3, "rejected": 1, "no_text": 2, "no_fetcher": 5, "segmented": 1,
+            "not_answered": 0, "unsent": 9,
             "by_verdict": {"likely_touches": 1, "likely_unrelated": 1, "cannot_tell": 1}}},
         {"key": "07a_triage_propose", "status": "ok",
          "calls": [{"rate_limit": {"status": "allowed_warning", "rateLimitType": "five_hour", "resetsAt": 1}}]},
@@ -379,6 +382,9 @@ def test_prescreen_line_and_quota_come_from_the_run_record(tmp_path: Path) -> No
     path.write_text(json.dumps(record), encoding="utf-8")
     lines = hb._prescreen_and_quota_lines(now=NOW, record_path=path)
     assert lines[0].startswith("預篩 4｜標旗 3（可能觸及 1／無關 1／看不出 1）｜無全文 2｜無 fetcher 5")
+    # 9E.4：分段份數取代截斷；沒送出（丟掉的批／時限到了沒跑）與模型沒回分開印
+    assert "｜分段 1 份" in lines[0] and "截斷" not in lines[0]
+    assert "沒送出 9（丟掉的批 2、沒跑到 7：總時限到）｜同時 3 個、41.5 秒" in lines[0]
     assert "LLM 額度接近上限**（allowed_warning）" in lines[1] and "5 小時" in lines[1]
     missing = hb._prescreen_and_quota_lines(now=NOW, record_path=tmp_path / "nope.json")
     assert "執行紀錄" in missing[0]

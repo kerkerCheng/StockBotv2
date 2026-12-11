@@ -25,7 +25,8 @@ def test_real_daily_routine_keeps_opus_xhigh_for_every_llm_task() -> None:
     llm = load_llm()
     assert llm["claude_model"] == "opus"
     assert llm["claude_effort"] == "xhigh"
-    assert llm["step_models"] == {}
+    # Phase 9E Step 9E.4 第 7 點：預篩明寫 opus＋xhigh（日後頂層降級時它不跟著降）；其餘照舊繼承頂層
+    assert llm["step_models"] == {"prescreen": {"claude_model": "opus", "claude_effort": "xhigh"}}
     for task in LLM_STEP_TASKS:
         assert llm_step.resolve_step_model(llm, task) == ("opus", "xhigh")
 

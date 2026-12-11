@@ -149,10 +149,7 @@ def test_reading_reread_reasons_wait_for_the_screen() -> None:
     assert len(reread_reasons("mat:inp_substrate", [_reading_watch("unfetchable")])) == 1
 
 
-def test_prepare_screens_held_wakes_once_per_document(tmp_path, monkeypatch) -> None:
-    base = ew.load_config()
-    monkeypatch.setattr(ew, "load_config", lambda: {**base, "semantic_screen_daily_limit": 1,
-                                                    "prescreen_text_max_chars": 1000})
+def test_prepare_screens_held_wakes_once_per_document(tmp_path) -> None:
     watches = []
     for i in range(3):                               # 同一份文件叫醒三條
         watch = _reading_watch("pending")
@@ -164,18 +161,16 @@ def test_prepare_screens_held_wakes_once_per_document(tmp_path, monkeypatch) -> 
     leads_store = {"L1": {"source": "mops:3105.TWO", "raw_text": "全文一"},
                    "L2": {"source": "mops:3105.TWO", "raw_text": "全文二"}}
     batch = sp.prepare(data, leads_store, run_id="r", text_dir=tmp_path)
-    assert [i["watch_id"] for i in batch["items"]] == ["ew_0", "ew_1", "ew_2"]     # 名額 1 份文件，三條都進
-    assert batch["counts"]["documents"] == 1 and batch["counts"]["not_in_batch"] == 1
+    # 9E.4：沒有份數上限——兩份文件都進；同一份文件叫醒的三條排在一起（daily 照 doc_key 分批，全文只放一次）
+    assert [i["watch_id"] for i in batch["items"]] == ["ew_0", "ew_1", "ew_2", "ew_9"]
+    assert batch["counts"]["documents"] == 2 and "not_in_batch" not in batch["counts"]
     assert "mat:inp_substrate" in batch["items"][0]["condition"]
 
-    prompt = llm_step.compose_prescreen_prompt(batch["items"], max_chars=1000)
+    prompt = llm_step.compose_prescreen_prompt(batch["items"][:3])
     assert prompt.count("全文一") == 1 and prompt.count("watch_id: ew_") == 3
 
 
-def test_same_document_stays_together_even_when_woken_at_different_times(tmp_path, monkeypatch) -> None:
-    base = ew.load_config()
-    monkeypatch.setattr(ew, "load_config", lambda: {**base, "semantic_screen_daily_limit": 5,
-                                                    "prescreen_text_max_chars": 1000})
+def test_same_document_stays_together_even_when_woken_at_different_times(tmp_path) -> None:
     early, mid, late = _reading_watch("pending"), _reading_watch("pending"), _reading_watch("pending")
     early["watch_id"], early["woken_by"] = "ew_a", {**early["woken_by"], "at": "1"}
     mid["watch_id"], mid["woken_by"] = "ew_b", {**mid["woken_by"], "lead_id": "L2", "at": "2"}
@@ -183,6 +178,33 @@ def test_same_document_stays_together_even_when_woken_at_different_times(tmp_pat
     leads_store = {"L1": {"source": "mops:3105.TWO", "raw_text": "一"}, "L2": {"source": "mops:3105.TWO", "raw_text": "二"}}
     batch = sp.prepare({"watches": [early, mid, late]}, leads_store, run_id="r", text_dir=tmp_path)
     assert [i["watch_id"] for i in batch["items"]] == ["ew_a", "ew_c", "ew_b"]
+
+
+def test_same_moment_documents_of_a_held_wake_are_judged_one_by_one() -> None:
+    """9E.4：擋下的叫醒同一刻比中好幾份——判完叫醒它的那一則（無關）照舊擋著、輪到下一份；
+    下一份抓不到全文就照舊放行（不把「抓不到照舊放行」改成擋住，L11-6 第④問 ②）。"""
+    watch = _reading_watch("pending", "likely_unrelated")
+    watch["woken_by"] = {**watch["woken_by"], "matched": ["L1", "L2", "L3"], "unfetchable": ["L3"]}
+    data = {"watches": [watch]}
+    assert ew.wake_screen(watch) == "held_unrelated" and ew.pending_leads(watch) == ["L1", "L2", "L3"]
+    assert [p["lead_id"] for p in sp.screen_pairs(data, {})] == ["L2"]           # L1 已標、L3 抓不到不篩
+    ew.judge_wake(data, "ew_r", touches=False, note="L1 無關")
+    assert watch["status"] == "fired" and ew.current_lead(watch) == "L2"
+    assert ew.wake_screen(watch) == "held_unscreened"                             # L2 還沒標過
+    ew.flag(data, "ew_r", lead_id="L2", verdict="likely_unrelated")
+    assert ew.wake_screen(watch) == "held_unrelated"
+    ew.judge_wake(data, "ew_r", touches=False, note="L2 無關")
+    assert ew.current_lead(watch) == "L3" and ew.wake_screen(watch) == "pass" and ew.wake_released(watch)
+    assert [j["lead_id"] for j in watch["wake_judgments"]] == ["L1", "L2"]
+
+
+def test_legacy_wake_without_matched_keeps_its_old_screen_states() -> None:
+    """約束①②：9E.4 之前醒的（沒有 matched）各狀態照舊。"""
+    assert ew.wake_screen(_reading_watch("pending")) == "held_unscreened"
+    assert ew.wake_screen(_reading_watch("pending", "likely_unrelated")) == "held_unrelated"
+    assert ew.wake_screen(_reading_watch("pending", "cannot_tell")) == "pass"
+    assert ew.wake_screen(_reading_watch("unfetchable")) == "pass"
+    assert ew.wake_screen(_reading_watch("judged")) == "pass"
 
 
 def test_wake_condition_reads_the_parked_trigger() -> None:

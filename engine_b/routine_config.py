@@ -122,7 +122,9 @@ _STEP_MODEL_KEYS = frozenset({"claude_model", "claude_effort"})
 #: 每次 1 條是刻意的（R2 條件 1）：⑩g 只認負責這條的那一次呼叫搜過的東西，一次多條就驗不出同一次呼叫裡的照抄。
 POLL_LLM_DEFAULTS: dict[str, Any] = {"poll_timeout_minutes": 3, "poll_chunk_size": 1,
                                      # 每日摘要（2026-10-07）：一輪一次、零工具；沒寫就用 5 分鐘
-                                     "digest_timeout_minutes": 5}
+                                     "digest_timeout_minutes": 5,
+                                     # 預篩平行與總時限（Phase 9E Step 9E.4）：每日硬上限的單位由份數改成分鐘
+                                     "prescreen_parallel": 4, "prescreen_total_minutes": 25}
 
 
 def load_llm(path: Path = DEFAULT_CONFIG, *, repo_root: Path = ROOT) -> dict[str, Any]:
@@ -151,9 +153,10 @@ def load_llm(path: Path = DEFAULT_CONFIG, *, repo_root: Path = ROOT) -> dict[str
     # 寫了就照下面同一套驗——打錯的數字比沒有更危險。
     for key, default in POLL_LLM_DEFAULTS.items():
         llm.setdefault(key, default)
-    for key in ("triage_timeout_minutes", "prescreen_timeout_minutes", "poll_timeout_minutes", "digest_timeout_minutes"):
+    for key in ("triage_timeout_minutes", "prescreen_timeout_minutes", "poll_timeout_minutes", "digest_timeout_minutes",
+                "prescreen_total_minutes"):
         _positive_number(llm, key, "llm")
-    for key in ("triage_chunk_size", "prescreen_chunk_size", "poll_chunk_size"):
+    for key in ("triage_chunk_size", "prescreen_chunk_size", "poll_chunk_size", "prescreen_parallel"):
         chunk = llm.get(key)
         if isinstance(chunk, bool) or not isinstance(chunk, int) or chunk < 1:
             raise ValueError(f"llm.{key} 必須是 ≥1 的整數")

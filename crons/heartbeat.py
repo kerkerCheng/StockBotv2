@@ -2190,6 +2190,10 @@ QUOTA_WINDOW_WORDS: Mapping[str, str] = {"seven_day": " 7 天", "five_hour": " 5
                                          "seven_day_sonnet": " 7 天（Sonnet）"}
 
 
+#: 預篩為什麼沒開完每一批（daily_task 步驟列的 `stopped`，9E.4）的人話；認不得的照印原字。
+PRESCREEN_STOP_WORDS: Mapping[str, str] = {"time_limit": "總時限到", "rate_limited": "額度擋下", "deadline": "全域時限到"}
+
+
 def _prescreen_and_quota_lines(*, now: datetime, record_path: Path | None) -> list[str]:
     record, problem = _load_run_record(record_path, now=now)
     if record is None:
@@ -2203,10 +2207,17 @@ def _prescreen_and_quota_lines(*, now: datetime, record_path: Path | None) -> li
     elif apply is not None and apply.get("status") == "ok" and isinstance(apply.get("summary"), Mapping):
         s = apply["summary"]
         v = s.get("by_verdict") or {}
+        # 9E.4：截斷退役、改印分段的份數；沒送出（單批丟掉／時限到了沒跑）與模型沒回分開印——下一輪重排（INV-3）
+        run = (f"｜同時 {propose.get('max_in_flight')} 個、{propose.get('elapsed_seconds')} 秒"
+               if propose.get("max_in_flight") is not None else "")
         lines.append(f"預篩 {s.get('batch', '?')}｜標旗 {s.get('flagged', '?')}（可能觸及 {v.get('likely_touches', 0)}"
                      f"／無關 {v.get('likely_unrelated', 0)}／看不出 {v.get('cannot_tell', 0)}）"
                      f"｜無全文 {s.get('no_text', '?')}｜無 fetcher {s.get('no_fetcher', '?')}"
-                     f"｜截斷 {s.get('truncated', '?')}｜拒收 {s.get('rejected', '?')}")
+                     f"｜分段 {s.get('segmented', '?')} 份｜拒收 {s.get('rejected', '?')}"
+                     f"｜沒回 {s.get('not_answered', '?')}｜沒送出 {s.get('unsent', '?')}"
+                     f"（丟掉的批 {propose.get('dropped_items', 0)}、沒跑到 {propose.get('not_run_items', 0)}"
+                     f"{'：' + PRESCREEN_STOP_WORDS.get(str(propose.get('stopped')), str(propose.get('stopped'))) if propose.get('stopped') else ''}"
+                     f"）{run}")
     else:
         step = apply or propose
         lines.append(f"預篩：本輪沒完成（{(step or {}).get('status')}：{(step or {}).get('reason') or (step or {}).get('error') or '—'}）")

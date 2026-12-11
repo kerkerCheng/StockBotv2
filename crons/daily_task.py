@@ -63,6 +63,7 @@ Windows PowerShell 5.1 的管線會把中文換掉。
 from __future__ import annotations
 
 import argparse
+import functools
 import hashlib
 import json
 import os
@@ -71,6 +72,8 @@ import subprocess
 import sys
 import uuid
 import xml.etree.ElementTree as ET
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor
+from concurrent.futures import wait as futures_wait
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -92,6 +95,8 @@ RUN_RECORD_SCHEMA = "daily-run-v1"
 FINGERPRINT_FILES: tuple[str, ...] = (".env", ".git/config", ".claude/settings.local.json")
 #: `claude -p` 的內建 `agents-md` plugin 會沿 cwd 往上找的指令檔（R2-a NB-11）——cwd 與上層一律不得有。
 INSTRUCTION_FILES: tuple[str, ...] = ("AGENTS.md", "CLAUDE.md", "CLAUDE.local.md")
+#: 有總時限或可只丟一批的 LLM 步驟（9E.4）：剩下的時間不到這麼多分鐘就不再開新的一批（開了也只會逾時被丟）。
+MIN_BATCH_MINUTES = 0.5
 
 
 def _dir_digest(path: Path) -> str | None:
@@ -327,12 +332,27 @@ def chunk_items(batch: Sequence[Mapping[str, Any]], size: int, *, key: str | Non
     return chunks
 
 
+#: 有整步總時限的 LLM 步驟（Phase 9E Step 9E.4）：每日硬上限的單位是分鐘、不是份數——呼叫次數沒有上限，
+#: 到時限不再開新的一批；這種步驟可以同時跑多個 `claude -p`、單批逾時或壞 JSON 只丟那一批。
+TIME_LIMITED_LLM_TASKS: tuple[str, ...] = ("prescreen",)
+
+
+def step_time_limit_minutes(step: DailyStep, llm: Mapping[str, Any] | None) -> float | None:
+    """整步總時限（`llm.<task>_total_minutes`）；沒有總時限的步驟回 None（照「每次 × 最多幾次」算）。"""
+    if step.kind == "llm" and llm is not None and step.llm_task in TIME_LIMITED_LLM_TASKS:
+        return float(llm[f"{step.llm_task}_total_minutes"])
+    return None
+
+
 def max_llm_calls(step: DailyStep, llm: Mapping[str, Any] | None) -> int:
     """LLM 步驟最多會分成幾次呼叫＝ceil(每日上限 ÷ 每次幾筆)。上限各住自己的 SSOT（triage：`triage.daily_limit`；
-    預篩：`semantic_screen_daily_limit`；T2：`sweep_budget_per_run`——後兩者在 config/event_watch.json）；雷達一輪一次。
-    ⚠ 2026-10-06 R2 條件 2：原本加總只算一次呼叫，帳面 245／300 的餘裕在真的分多批的日子並不存在。"""
+    T2：`sweep_budget_per_run`，在 config/event_watch.json）；雷達一輪一次。
+    ⚠ 2026-10-06 R2 條件 2：原本加總只算一次呼叫，帳面 245／300 的餘裕在真的分多批的日子並不存在。
+    預篩（9E.4 起）沒有呼叫次數上限——它的上限是整步總時限（`step_time_limit_minutes`），這裡拒答，不猜一個數。"""
     if step.kind != "llm" or llm is None or step.llm_task in (None, "radar", "digest"):
         return 1
+    if step.llm_task in TIME_LIMITED_LLM_TASKS:
+        raise ValueError(f"{step.llm_task} 沒有呼叫次數上限：整步用總時限 llm.{step.llm_task}_total_minutes（9E.4）")
     if step.llm_task == "triage":
         from engine_b.routine_config import triage_daily_limit
 
@@ -340,15 +360,17 @@ def max_llm_calls(step: DailyStep, llm: Mapping[str, Any] | None) -> int:
     else:
         from engine_b.event_watch import load_config
 
-        cfg = load_config()
-        cap, chunk = ((cfg["semantic_screen_daily_limit"], int(llm["prescreen_chunk_size"]))
-                      if step.llm_task == "prescreen" else (cfg["sweep_budget_per_run"], int(llm["poll_chunk_size"])))
+        cap, chunk = load_config()["sweep_budget_per_run"], int(llm["poll_chunk_size"])
     return max(1, -(-int(cap) // max(1, chunk)))
 
 
 def step_timeout_minutes(step: DailyStep, llm: Mapping[str, Any] | None,
                          radar: Mapping[str, Any] | None = None) -> float:
-    """這一步的**最壞情況**：每次呼叫的 timeout × 最多幾次呼叫（非 LLM 步驟就是清單上的值）。總時限加總用它。"""
+    """這一步的**最壞情況**：有總時限的步驟就是總時限（每一批的 timeout 被夾在剩下的時限內）；
+    其餘＝每次呼叫的 timeout × 最多幾次呼叫（非 LLM 步驟就是清單上的值）。總時限加總用它。"""
+    limit = step_time_limit_minutes(step, llm)
+    if limit is not None:
+        return limit
     return call_timeout_minutes(step, llm, radar) * max_llm_calls(step, llm)
 
 
@@ -801,7 +823,11 @@ class DailyRun:
             return {"batch": Path(paths["prescreen_batch"]), "result": Path(paths["prescreen_result"]),
                     "batch_key": "items", "out_key": "flags", "schema": llm_step.PRESCREEN_SCHEMA,
                     "compose": llm_step.compose_prescreen_prompt,
-                    "chunk": int(self.llm["prescreen_chunk_size"]), "chunk_by": "lead_id",
+                    # 9E.4：照文件分批（一段全文一個 doc_key；同一份文件的每一對同一批、全文只放一次）、
+                    # 最多 prescreen_parallel 個同時跑、整步總時限、單批逾時或壞 JSON 只丟那一批
+                    "chunk": int(self.llm["prescreen_chunk_size"]), "chunk_by": "doc_key",
+                    "parallel": int(self.llm["prescreen_parallel"]), "partial_ok": True,
+                    "unsent_keys": ("watch_id", "lead_id", "segment"),
                     "stamp": lambda item, session: {**item, "session_id": session}}
         if task == "digest":
             # 每日摘要（2026-10-07 使用者指示）：零工具、一輪一次——與 triage／預篩同一組 argv 與能力檢查
@@ -812,7 +838,9 @@ class DailyRun:
         raise ValueError(f"未知 LLM 任務：{task}")
 
     def _llm_propose(self, step: DailyStep, now: datetime) -> None:
-        """LLM 提議（⑦a triage、⑩b 預篩；C6）。任何一批能力不符或失敗 → **整步丟棄、不寫結果檔**（N4-7）。"""
+        """LLM 提議（⑦a triage、⑩b 預篩；C6）。任何一批能力不符或失敗 → **整步丟棄、不寫結果檔**（N4-7）。
+        例外只有 `partial_ok` 的步驟（預篩，9E.4）：單批逾時、額度擋下或壞 JSON **只丟那一批**——丟掉與沒跑到的每一筆
+        寫進結果檔的 `unsent`、步驟列記批數與筆數（放寬與補償同一個 change，L15）；能力不符照舊整步丟棄。"""
         from crons import llm_step
 
         spec = self._llm_task(str(step.llm_task))
@@ -843,18 +871,25 @@ class DailyRun:
             row.update(status="ok", proposed=0, note="批次為空，沒有呼叫模型")
             self.log(f"{step.key} ok：批次為空")
             return
+        chunks = chunk_items(batch, spec["chunk"], key=spec.get("chunk_by"))
+        # 同時幾個行程（9E.4）：每個行程各自一個空的工作目錄——`llm.cwd` 本身、旁邊的 `<名>-1`、`<名>-2`…
+        # 每一個都照同一套驗（空目錄、它與上層沒有指令檔）；平行只改了目錄的個數，檢查一條都沒拿掉。
         cwd = Path(self.llm["cwd_path"])
-        try:
-            cwd.mkdir(parents=True, exist_ok=True)
-            leftover = [p.name for p in cwd.iterdir()]
-        except OSError as exc:
-            return fail("failed", f"llm.cwd 建不起來：{exc}")
-        if leftover:
-            return fail("failed", f"llm.cwd 不是空目錄（{leftover[:3]}）——CLI 會把裡面的東西帶進 context")
-        instruction_files = [str(p / name) for p in (cwd, *cwd.parents) for name in INSTRUCTION_FILES
-                             if (p / name).is_file()]
-        if instruction_files:
-            return fail("failed", f"llm.cwd 或上層目錄有指令檔 {instruction_files[:3]}——`agents-md@builtin` 會載入它們（R2-a NB-11）")
+        slots = [cwd, *(cwd.parent / f"{cwd.name}-{k}" for k in range(1, min(int(spec.get("parallel") or 1),
+                                                                              len(chunks))))]
+        for slot in slots:
+            label = "llm.cwd" if slot == cwd else f"llm.cwd 的平行目錄 {slot.name}"
+            try:
+                slot.mkdir(parents=True, exist_ok=True)
+                leftover = [p.name for p in slot.iterdir()]
+            except OSError as exc:
+                return fail("failed", f"{label} 建不起來：{exc}")
+            if leftover:
+                return fail("failed", f"{label} 不是空目錄（{leftover[:3]}）——CLI 會把裡面的東西帶進 context")
+            instruction_files = [str(p / name) for p in (slot, *slot.parents) for name in INSTRUCTION_FILES
+                                 if (p / name).is_file()]
+            if instruction_files:
+                return fail("failed", f"{label} 或上層目錄有指令檔 {instruction_files[:3]}——`agents-md@builtin` 會載入它們（R2-a NB-11）")
         model, effort = llm_step.resolve_step_model(self.llm, str(step.llm_task))
         row["configured_model"] = model
         row["configured_effort"] = effort
@@ -864,9 +899,9 @@ class DailyRun:
         env = llm_step.llm_env(self.parent_env)
         runner = self.llm_runner or llm_step.run_claude
         per_call = call_timeout_minutes(step, self.llm, self.radar)
-        size = spec["chunk"]
-        calls: list[dict[str, Any]] = []
-        proposals: list[dict[str, Any]] = []
+        partial_ok = bool(spec.get("partial_ok"))
+        time_limit = step_time_limit_minutes(step, self.llm)
+        step_started = self.clock()
         # 雷達／T2：期望工具＋搜尋結果收集器（網址由程式從 stream 收，套用時拿它驗）；triage／預篩不帶，呼叫與以前逐字相同。
         # ⚠ 收集器**每次呼叫一個**（2026-10-06 R2 條件 1）：整輪共用一個時，套用端只驗得出「今天這一輪有沒有人搜過這個字串」，
         # 驗不出「是不是為了這一筆搜的」——B 照抄 A 的查詢詞與網址也會被記成查過。逐次紀錄寫進 `search_calls`。
@@ -874,28 +909,103 @@ class DailyRun:
         base_kwargs: dict[str, Any] = {}
         if spec.get("tools"):
             base_kwargs["tools"] = spec["tools"]
+
+        def budget() -> tuple[float | None, str | None]:
+            """下一批的 timeout；回 (None, 原因)＝不再開新的一批。
+            每一批各自重算到 deadline 還剩多少（2026-10-06）：原本只在步驟開頭算一次，分多批的步驟（預篩、T2 輪詢）
+            後面幾批會帶著同一個 timeout 越過 deadline——收尾、心跳、發送的保留時間就被吃掉。
+            有總時限的步驟（9E.4）另夾在剩下的時限內：剩不到 MIN_BATCH_MINUTES 就不開，整步最壞＝總時限。"""
+            timeout, now_ = per_call, self.clock()
+            if self.deadline is not None:
+                remaining = (self.deadline - now_).total_seconds() / 60
+                if partial_ok and remaining < MIN_BATCH_MINUTES:
+                    return None, "deadline"
+                timeout = max(0.5, min(timeout, remaining))
+            if time_limit is not None:
+                left = time_limit - (now_ - step_started).total_seconds() / 60
+                if left < MIN_BATCH_MINUTES:
+                    return None, "time_limit"
+                timeout = min(timeout, left)
+            return timeout, None
+
+        outcomes: dict[int, tuple[Any, Any]] = {}       # 批次序號 → (outcome, collector)
+        dropped: list[dict[str, Any]] = []             # 只丟那一批（partial_ok）：配對留在還沒預篩、下一輪重排
+        fatal: tuple[str, str] | None = None
+        stopped: str | None = None
+        pending = list(enumerate(chunks))
+        free = list(slots)
+        in_flight: dict[Future, tuple[int, Path, Any]] = {}
+        max_in_flight = 0
+        # 一個工作目錄一個行程；只有一個目錄時在主執行緒跑（與 9E.4 之前逐字相同的呼叫順序）。
+        # 日誌與紀錄只在主執行緒寫；保險檢查（10b_integrity_after_prescreen）是下一步，pool 結束（全部行程收完）之後才跑。
+        pool = ThreadPoolExecutor(max_workers=len(slots)) if len(slots) > 1 else None
+        try:
+            while pending or in_flight:
+                while pending and free and fatal is None and stopped is None:
+                    timeout, reason = budget()
+                    if timeout is None:
+                        stopped = reason
+                        break
+                    index, chunk = pending.pop(0)
+                    slot = free.pop(0)
+                    collector = make_collector() if make_collector else None
+                    kwargs = dict(base_kwargs, **({"observe": collector.observe} if collector is not None else {}))
+                    call = functools.partial(runner, spec["compose"](chunk), argv=argv, cwd=slot, env=env,
+                                             timeout_minutes=timeout, **kwargs)
+                    if pool is not None:
+                        future = pool.submit(call)
+                    else:
+                        future = Future()
+                        future.set_result(call())
+                    in_flight[future] = (index, slot, collector)
+                    max_in_flight = max(max_in_flight, len(in_flight))
+                if not in_flight:
+                    break
+                done, _ = futures_wait(list(in_flight), return_when=FIRST_COMPLETED)
+                for future in sorted(done, key=lambda f: in_flight[f][0]):
+                    index, slot, collector = in_flight.pop(future)
+                    free.append(slot)
+                    outcome = future.result()
+                    outcomes[index] = (outcome, collector)
+                    status, error = outcome.status, outcome.error or outcome.status
+                    if status == "capability_violation":
+                        self.record["capability_violation"] = {
+                            "step": step.key, "violations": outcome.violations,
+                            "init_capabilities": outcome.as_record()["init_capabilities"]}
+                        fatal = fatal or ("capability_violation", "；".join(outcome.violations))
+                        continue
+                    structured = outcome.structured
+                    if status == "ok" and not (isinstance(structured, dict)
+                                               and isinstance(structured.get(spec["out_key"]), list)):
+                        status, error = "failed", f"structured_output 不是 {{{spec['out_key']}: [...]}}"
+                    if status == "ok":
+                        continue
+                    if not partial_ok:
+                        fatal = fatal or (status, error)
+                        continue
+                    dropped.append({"batch": index, "status": status, "error": error, "items": len(chunks[index])})
+                    self.log(f"{step.key} 第 {index + 1} 批丟掉（{status}：{error}）——只丟這一批")
+                    if status == "rate_limited":
+                        stopped = stopped or "rate_limited"     # 額度用完：後面幾批照樣會被擋，不再開
+        finally:
+            if pool is not None:
+                pool.shutdown(wait=True)
+        calls: list[dict[str, Any]] = []
+        for index in sorted(outcomes):
+            record = outcomes[index][0].as_record()
+            calls.append({**record, "batch": index} if partial_ok else record)
+        row["calls"] = calls
+        if fatal is not None:
+            return fail(*fatal)
+        proposals: list[dict[str, Any]] = []
         search_calls: list[dict[str, Any]] = []
         extra: dict[str, Any] = {}
-        for chunk in chunk_items(batch, size, key=spec.get("chunk_by")):
-            # 每一批各自重算到 deadline 還剩多少（2026-10-06）：原本只在步驟開頭算一次，分多批的步驟（預篩、T2 輪詢）
-            # 後面幾批會帶著同一個 timeout 越過 deadline——收尾、心跳、發送的保留時間就被吃掉。
-            timeout = per_call
-            if self.deadline is not None:
-                timeout = max(0.5, min(per_call, (self.deadline - self.clock()).total_seconds() / 60))
-            collector = make_collector() if make_collector else None
-            kwargs = dict(base_kwargs, **({"observe": collector.observe} if collector is not None else {}))
-            outcome = runner(spec["compose"](chunk), argv=argv, cwd=cwd, env=env, timeout_minutes=timeout, **kwargs)
-            calls.append(outcome.as_record())
-            row["calls"] = calls
-            if outcome.status == "capability_violation":
-                self.record["capability_violation"] = {"step": step.key, "violations": outcome.violations,
-                                                       "init_capabilities": calls[-1]["init_capabilities"]}
-                return fail("capability_violation", "；".join(outcome.violations))
-            if outcome.status != "ok":
-                return fail(outcome.status, outcome.error or outcome.status)
+        dropped_batches = {d["batch"] for d in dropped}
+        for index in sorted(outcomes):
+            if index in dropped_batches:
+                continue
+            outcome, collector = outcomes[index]
             structured = outcome.structured
-            if not isinstance(structured, dict) or not isinstance(structured.get(spec["out_key"]), list):
-                return fail("failed", f"structured_output 不是 {{{spec['out_key']}: [...]}}")
             for item in structured[spec["out_key"]]:
                 if isinstance(item, dict):
                     proposals.append(spec["stamp"](item, outcome.session_id))
@@ -907,16 +1017,36 @@ class DailyRun:
             if collector is not None:
                 item_key = spec.get("item_key")
                 search_calls.append({**collector.as_record(), "session_id": outcome.session_id,
-                                     "items": [str(i.get(item_key)) for i in chunk] if item_key else []})
+                                     "items": [str(i.get(item_key)) for i in chunks[index]] if item_key else []})
         if make_collector is not None:
             extra["search"] = llm_step.merge_search_records(search_calls)   # 整輪聯集（雷達讀它；一次呼叫時與以前相同）
             extra["search_calls"] = search_calls                            # 逐次（T2 輪詢按這個歸屬）
             row.update(searches=extra["search"]["searches"], search_urls=len(extra["search"]["urls"]))
+        not_run = [index for index, _chunk in pending]
+        if partial_ok:
+            # 沒送出的每一筆寫進結果檔（INV-3）：套用步驟把它們和「模型沒回」分開數，心跳照印
+            keys = spec.get("unsent_keys") or ()
+            unsent = [{**{k: item.get(k) for k in keys}, "reason": f"dropped:{d['status']}"}
+                      for d in dropped for item in chunks[d["batch"]]]
+            unsent += [{**{k: item.get(k) for k in keys}, "reason": f"not_run:{stopped}"}
+                       for index in not_run for item in chunks[index]]
+            extra["unsent"] = unsent
+            row.update(parallel=len(slots), max_in_flight=max_in_flight, time_limit_minutes=time_limit,
+                       batches=len(chunks), dropped_batches=dropped,
+                       dropped_items=sum(d["items"] for d in dropped),
+                       not_run_batches=len(not_run), not_run_items=sum(len(chunks[i]) for i in not_run),
+                       stopped=stopped,
+                       elapsed_seconds=round((self.clock() - step_started).total_seconds(), 1))
         self._write_llm_result(result_path, spec["out_key"], proposals,
-                               sessions=[c["session_id"] for c in calls], extra=extra)
+                               sessions=[c["session_id"] for c in calls if c.get("batch") not in dropped_batches],
+                               extra=extra)
         row.update(status="ok", proposed=len(proposals), batch=len(batch),
                    session_id=",".join(str(c["session_id"]) for c in calls))
-        self.log(f"{step.key} ok：{len(batch)} 則、{len(calls)} 次呼叫")
+        tail = ""
+        if partial_ok and (dropped or not_run):
+            tail = (f"；丟掉 {len(dropped)} 批（{row['dropped_items']} 則）、沒跑 {len(not_run)} 批"
+                    f"（{row['not_run_items']} 則，{stopped or '—'}）——下一輪重排")
+        self.log(f"{step.key} ok：{len(batch)} 則、{len(calls)} 次呼叫{tail}")
 
     def _write_llm_result(self, path: Path, out_key: str, proposals: list[dict[str, Any]],
                           sessions: list[Any] | None = None, extra: Mapping[str, Any] | None = None) -> None:
@@ -1059,6 +1189,12 @@ def dry_run_text(config_path: Path = CONFIG_PATH) -> str:
         budget = f"{step.timeout_minutes:g}"
         if step.kind == "llm" and llm is not None:
             try:
+                limit = step_time_limit_minutes(step, llm)
+                if limit is not None:   # 9E.4：整步總時限（每批 timeout 夾在剩下的時限內），同時幾個行程另印
+                    lines_note = f"｜{step.llm_task} 同時 {llm.get(f'{step.llm_task}_parallel', 1)} 個、每批最多 " \
+                                 f"{call_timeout_minutes(step, llm, radar):g} 分"
+                    lines.append(f"  {step.key:28} {limit:g} 分（總時限）{lines_note}｜{flags}｜（{step.kind}）")
+                    continue
                 calls = max_llm_calls(step, llm)
                 per = call_timeout_minutes(step, llm, radar)
                 budget = f"{per:g}×{calls}" if calls > 1 else f"{per:g}"

@@ -7,14 +7,13 @@
 組（追源讀停放時寫的觸發條件、讀圖讀節點）。標旗只決定放不放行——標「可能觸及」「看不出」交給原 consumer，
 標「無關」仍擋著等互動 `wake-judge` 確認；狀態照樣不在這裡改。
 
-- ⑩a `prepare`：選 `fired`、語意型、且對「這一次叫醒它的 lead」還沒有標旗的 watch，加上擋下還沒預篩的叫醒；
-  照（醒來時間、觸發文件）排，同一份文件叫醒的排在一起。
-  **先排除觸發 lead 的來源沒有 fetcher 的**（計數 `no_fetcher`，**不佔名額**——否則它們每天被重選、永遠抓不到，
-  可能吃光名額；第 4 輪 N4-10）。其餘逐份抓全文，**抓到的才進批次、才算名額**；名額＝
-  `semantic_screen_daily_limit` **份文件**扣掉**當日**已看過的份數（手動重跑不得超過 G7 的每日硬上限；
-  #96 前是條數——一份 Sivers 股東會通知叫醒 35 條，花錢的是那一份全文，條數上限會讓它拖四天）。
+- ⑩a `prepare`：單位是 **(等待, 文件) 配對**（Phase 9E Step 9E.4；之前每條等待只看叫醒它的那一則，同一刻比中的
+  其他文件進了 `consumed_leads` 就再也沒人看——failure log #209）：醒著的語意等待與擋下的追源／讀圖叫醒，這一次醒來
+  還沒判、還沒標旗的每一份，加上醒著之後才到、此刻比得到的（`screen_pairs`）。照（醒來時間、文件）排，同一份文件的排在一起。
+  沒有 fetcher 的計 `no_fetcher`；**沒有份數上限**（每日硬上限改成 ⑩b 的時限 `llm.prescreen_total_minutes`），
+  抓全文有時限（`prescreen_fetch_minutes`，到了不再抓新的、計 `fetch_time_limit`）。
   抓不到計數 `no_text`、不進批次、**不拿標題充數**；全文存 `library/private/semantic_text/<lead_id>.txt`，
-  已存在就重用、不重抓。
+  已存在就重用、不重抓；**不再截斷**——超過 `prescreen_segment_chars` 就切成重疊的幾段，一段一筆、各自呼叫，⑩c 照寫死的規則合併。
 - 全文來源：EDGAR 主文件（`www.sec.gov`，URL 就是主文件；6-K／8-K 另照索引頁 Type 欄抓 EX-99.x 附件、放在前面——
   2026-10-27 failure log #105：主文件只是封面）、MFN 公告頁（`mfn.se`，
   **只取公告頁文字、不抓 `mb.cision.com` 的附件、不寫 `out_dir`**——`fetchers/mfn.py:fetch_release` 會做那些事，
@@ -67,7 +66,7 @@ def parse_edgar_url(url: str) -> tuple[str, str, str] | None:
 
 
 #: inline XBRL filing 轉文字後，前段是隱藏的 `ix:header`（taxonomy URL、context id）——2026-09-24 實測
-#: 三份 10-Q 的封面分別在第 8.6k／23.9k／33.9k 字才開始，而預篩只取前 `prescreen_text_max_chars` 字。
+#: 三份 10-Q 的封面分別在第 8.6k／23.9k／33.9k 字才開始，而預篩當時只取前 6 萬字（9E.4 起改分段、不截斷；表頭照樣先切掉）。
 _COVER_START = "UNITED STATES SECURITIES AND EXCHANGE COMMISSION"
 #: 同一串字、字之間容許任何空白：2026-10-08 起 EDGAR 走共用文字化（區塊元素各自一行，failure log #5），封面常是
 #: 「UNITED STATES」「SECURITIES AND EXCHANGE COMMISSION」兩個段落——不放寬就會找不到、整段表頭留在預篩的字數裡。
@@ -222,18 +221,18 @@ def load_or_fetch_text(lead_id: str, lead: Mapping[str, Any], *, text_dir: Path 
     return str(text), False
 
 
-def _local_date(stamp: str | None) -> str:
-    try:
-        return datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).astimezone().strftime("%Y-%m-%d")
-    except (TypeError, ValueError):
-        return ""
-
-
-def documents_screened_today(data: Mapping[str, Any], *, today: str | None = None) -> int:
-    """當日已標過旗的**文件**份數（觸發 lead 去重）——每日上限的單位（#96：一份文件叫醒 35 條，花錢的是那份全文）。"""
-    day = today or datetime.now().astimezone().strftime("%Y-%m-%d")
-    return len({str(w["semantic_flag"].get("lead_id")) for w in data.get("watches") or []
-                if isinstance(w.get("semantic_flag"), dict) and _local_date(w["semantic_flag"].get("at")) == day})
+def segment_spans(length: int, size: int, overlap: int) -> list[tuple[int, int]]:
+    """全文的分段（Phase 9E Step 9E.4：不再截斷）：不超過 `size` 字就一段；超過就切成每段 `size` 字、相鄰段重疊 `overlap` 字。"""
+    if length <= size:
+        return [(0, length)]
+    spans: list[tuple[int, int]] = []
+    start = 0
+    while True:
+        end = min(start + size, length)
+        spans.append((start, end))
+        if end >= length:
+            return spans
+        start = end - overlap
 
 
 def wake_condition(watch: Mapping[str, Any], leads: Mapping[str, Any]) -> str:
@@ -252,73 +251,108 @@ def wake_condition(watch: Mapping[str, Any], leads: Mapping[str, Any]) -> str:
             "（用量、採購、供應商、認證、產能、規格、價格、技術路線）；只寫財務、治理、股權、融資合約的不算")
 
 
-def _screen_candidates(data: Mapping[str, Any], leads: Mapping[str, Any]) -> list[tuple[Mapping[str, Any], str]]:
-    """(watch, 條件)：醒來還沒標旗的語意 watch，加上擋下還沒預篩的追源／讀圖叫醒（追源只收 lead 仍停放的——
-    在路上的 consume-fired 已直接回 active）。照（醒來時間、觸發文件）排：同一份文件的排在一起，一次看完。"""
-    out: list[tuple[Mapping[str, Any], str]] = []
+#: 配對的來處（Phase 9E Step 9E.4）：`current`＝現在輪到的那一份；`episode`＝同一刻比中、還沒輪到的；
+#: `extra`＝醒著之後才到、此刻比得到的（標旗時一起併進這一次醒來）。
+PAIR_KINDS = ("current", "episode", "extra")
+
+
+def screen_pairs(data: Mapping[str, Any], leads: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """要預篩的 (等待, 文件) 配對（Phase 9E Step 9E.4：單位從「一條等待」改成「一對」）。
+
+    醒著的語意等待：這一次醒來還沒判、也還沒標旗的每一份（`ew.pending_leads`）＋醒著之後才到、此刻比得到的
+    （`ew.fresh_matches`，與 `check_watches` 同一套判準，L16）。擋下的追源／讀圖叫醒同理（追源只收 lead 仍停放的——
+    在路上的 consume-fired 已直接回 active；同一刻比中、抓不到全文的那幾份不篩，輪到時照舊放行）。
+    ⚠ 新舊以落地時刻切：9E.4 之前醒的沒有 `matched`，只有叫醒它的那一則——落地前就在 `consumed_leads` 的配對不在這裡。
+    照（文件第一次出現的醒來時間、文件）排：同一份文件的排在一起，一次看完、全文只付一次。"""
+    out: list[dict[str, Any]] = []
     for watch in data.get("watches") or []:
-        if watch.get("kind") == ew.SEMANTIC_KIND and watch.get("status") == "fired" and ew.flag_for_current(watch) is None:
-            out.append((watch, str(watch.get("condition") or "")))
-        elif ew.wake_screen(watch) == "held_unscreened":
+        if watch.get("status") != "fired":
+            continue
+        if watch.get("kind") == ew.SEMANTIC_KIND:
+            condition, skip = str(watch.get("condition") or ""), set()
+        elif ew.wake_screen(watch) in ew.WAKE_HELD_STATES:
             if watch.get("wake_lead") and (leads.get(str(watch["wake_lead"])) or {}).get("status") != "parked":
                 continue
-            out.append((watch, wake_condition(watch, leads)))
-    def woken(watch: Mapping[str, Any]) -> tuple[str, str]:
-        w = watch.get("woken_by") or {}
-        return str(w.get("at") or ""), str(w.get("lead_id") or "")
-
-    # 文件的先後＝它叫醒的第一條的時間；同一份文件不論各條幾點醒，都排在一起（分批照文件分，全文只付一次）
+            condition = wake_condition(watch, leads)
+            skip = {str(x) for x in (watch.get("woken_by") or {}).get("unfetchable") or ()}
+        else:
+            continue
+        at = str((watch.get("woken_by") or {}).get("at") or "")
+        now_lead = ew.current_lead(watch)
+        for lead_id in ew.pending_leads(watch):
+            if lead_id in skip or ew.pair_flag(watch, lead_id) is not None:
+                continue
+            out.append({"watch": watch, "condition": condition, "lead_id": lead_id, "at": at,
+                        "pair": "current" if lead_id == now_lead else "episode", "shared": None})
+        for lead_id, shared in ew.fresh_matches(watch, leads):
+            out.append({"watch": watch, "condition": condition, "lead_id": lead_id, "at": at,
+                        "pair": "extra", "shared": shared})
     first: dict[str, str] = {}
-    for watch, _ in out:
-        at, lead_id = woken(watch)
-        first[lead_id] = min(first.get(lead_id, at), at)
-    out.sort(key=lambda pair: (first[woken(pair[0])[1]], woken(pair[0])[1], woken(pair[0])[0]))
+    for pair in out:
+        first[pair["lead_id"]] = min(first.get(pair["lead_id"], pair["at"]), pair["at"])
+    out.sort(key=lambda pair: (first[pair["lead_id"]], pair["lead_id"], pair["at"]))
     return out
 
 
 def prepare(data: Mapping[str, Any], leads: Mapping[str, Any], *, run_id: str, text_dir: Path = TEXT_DIR,
-            today: str | None = None, fetcher: Callable[[Mapping[str, Any]], Any] = fetcher_for) -> dict[str, Any]:
-    """名額＝`semantic_screen_daily_limit` 份**文件**扣掉當日已看過的份數；同一份文件叫醒的每一條都跟著進批次、不另佔名額。"""
+            fetcher: Callable[[Mapping[str, Any]], Any] = fetcher_for,
+            clock: Callable[[], float] | None = None) -> dict[str, Any]:
+    """⑩a：每一對配對都進批次（**沒有份數上限**——每日硬上限改成 ⑩b 的時限，Phase 9E Step 9E.4）。
+    抓全文有時限（`prescreen_fetch_minutes`）：到了就不再抓新的一份，已存檔的照用；沒抓的配對計 `fetch_time_limit`、下一輪重排。
+    全文超過 `prescreen_segment_chars` 字就切成前後重疊的幾段（`segment_spans`），一段一筆、各自呼叫；不再截斷。"""
+    import time
+
     cfg = ew.load_config()
-    limit = int(cfg["semantic_screen_daily_limit"])
-    max_chars = int(cfg["prescreen_text_max_chars"])
-    already = documents_screened_today(data, today=today)
-    remaining = max(0, limit - already)
-    candidates = _screen_candidates(data, leads)
-    counts = {"candidates": len(candidates), "no_fetcher": 0, "no_text": 0, "not_in_batch": 0,
-              "reused_text": 0, "truncated": 0, "limit": limit, "flags_today": already,
-              "wakes": sum(1 for w, _ in candidates if w.get("kind") != ew.SEMANTIC_KIND), "documents": 0}
+    size, overlap = int(cfg["prescreen_segment_chars"]), int(cfg["prescreen_segment_overlap_chars"])
+    budget = float(cfg["prescreen_fetch_minutes"]) * 60
+    now = clock or time.monotonic
+    started = now()
+    pairs = screen_pairs(data, leads)
+    counts = {"candidates": len(pairs), "no_fetcher": 0, "no_text": 0, "fetch_time_limit": 0,
+              "reused_text": 0, "segmented": 0, "segments": 0, "documents": 0,
+              "wakes": sum(1 for p in pairs if p["watch"].get("kind") != ew.SEMANTIC_KIND),
+              **{f"pairs_{kind}": sum(1 for p in pairs if p["pair"] == kind) for kind in PAIR_KINDS}}
     items: list[dict[str, Any]] = []
     texts: dict[str, str | None] = {}
-    for watch, condition in candidates:
-        lead_id = str((watch.get("woken_by") or {}).get("lead_id") or "")
+    for pair in pairs:
+        watch, lead_id = pair["watch"], pair["lead_id"]
         lead = leads.get(lead_id) or {}
         fetch = fetcher(lead) if lead else None
         if fetch is None:
             counts["no_fetcher"] += 1
             continue
         if lead_id not in texts:
-            # 抓到的才算名額（抓不到的計 no_text、不佔位；N4-10 同一條）
-            if sum(1 for t in texts.values() if t is not None) >= remaining:
-                counts["not_in_batch"] += 1
+            if cached_text(lead_id, lead, text_dir=text_dir) is None and now() - started >= budget:
+                counts["fetch_time_limit"] += 1          # 不記進 texts：同一份文件的其他配對也照數
                 continue
             text, reused = load_or_fetch_text(lead_id, lead, text_dir=text_dir, fetch=fetch)
             texts[lead_id] = text
             if text is not None:
                 counts["reused_text"] += int(reused)
-                counts["truncated"] += int(len(text) > max_chars)
+                counts["segmented"] += int(len(text) > size)
         text = texts[lead_id]
         if text is None:
             counts["no_text"] += 1
             continue
-        items.append({"watch_id": watch["watch_id"], "lead_id": lead_id, "condition": condition,
-                      "source_ref": watch.get("source_ref"), "text_path": str(_text_path(lead_id, text_dir)),
-                      "text_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
-                      "truncated": len(text) > max_chars})
-    counts["documents"] = len({i["lead_id"] for i in items})
-    return {"schema": "prescreen-batch-v1", "run_id": run_id,
+        spans = segment_spans(len(text), size, overlap)
+        digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+        for k, (start, end) in enumerate(spans, 1):
+            segment = k if len(spans) > 1 else None
+            item = {"watch_id": watch["watch_id"], "lead_id": lead_id, "condition": pair["condition"],
+                    "source_ref": watch.get("source_ref"), "text_path": str(_text_path(lead_id, text_dir)),
+                    "text_sha256": digest, "pair": pair["pair"], "segment": segment, "segments": len(spans),
+                    "start": start, "end": end, "doc_key": lead_id if segment is None else f"{lead_id}#{segment}"}
+            if pair["pair"] == "extra":
+                item["shared_entities"] = list(pair["shared"] or ())
+            items.append(item)
+    # 同一段（doc_key）的配對必須相鄰才同一批（daily 照 doc_key 分批）：先照文件、再照段排（穩定排序保住文件之間的先後）
+    rank = {lead_id: n for n, lead_id in enumerate(dict.fromkeys(i["lead_id"] for i in items))}
+    items.sort(key=lambda i: (rank[i["lead_id"]], i["segment"] or 0))
+    counts["documents"] = len(rank)
+    counts["segments"] = len({i["doc_key"] for i in items if i["segment"]})
+    return {"schema": "prescreen-batch-v2", "run_id": run_id,
             "run_date": datetime.now().astimezone().strftime("%Y-%m-%d"),
-            "max_chars": max_chars, "items": items, "counts": counts}
+            "segment_chars": size, "overlap_chars": overlap, "items": items, "counts": counts}
 
 
 def cmd_prepare(*, run_id: str, out: Path) -> int:
@@ -331,55 +365,86 @@ def cmd_prepare(*, run_id: str, out: Path) -> int:
     out.write_text(json.dumps(batch, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     c = batch["counts"]
     print(json.dumps({"status": "ok", "selected": len(batch["items"]), **c}, ensure_ascii=False))
-    print(f"預篩批次 {len(batch['items'])} 條（{c['documents']} 份文件；其中追源／讀圖叫醒 {c['wakes']} 條候選）"
-          f"｜無 fetcher {c['no_fetcher']}｜無全文 {c['no_text']}"
-          f"｜截斷 {c['truncated']} 份｜還有 {c['not_in_batch']} 條沒進本批（每日上限 {c['limit']} 份、"
-          f"今天已看 {c['flags_today']} 份）", file=sys.stderr)
+    print(f"預篩批次 {len(batch['items'])} 筆（{c['documents']} 份文件；配對 {c['candidates']}：現在輪到的 {c['pairs_current']}、"
+          f"同一刻比中的 {c['pairs_episode']}、醒著之後才到的 {c['pairs_extra']}；其中追源／讀圖叫醒 {c['wakes']}）"
+          f"｜無 fetcher {c['no_fetcher']}｜無全文 {c['no_text']}｜抓全文時限到了沒抓 {c['fetch_time_limit']}"
+          f"｜分段 {c['segmented']} 份（{c['segments']} 段）", file=sys.stderr)
     return 0
+
+
+def merge_segments(verdicts: Mapping[int | None, Mapping[str, Any]], segments: int) -> dict[str, Any] | None:
+    """一對配對各段的結論合併成一個標旗（Phase 9E Step 9E.4，規則寫死）：任一段可能觸及＝可能觸及（引文照舊逐字驗過）；
+    每一段都說無關才是無關；其餘（有一段看不出）＝看不出。還有段沒回、也沒有一段說觸及 → None（這一對不標，下一輪重排）。"""
+    ordered = [verdicts[k] for k in sorted(verdicts, key=lambda k: k or 0)]
+    touched = next((v for v in ordered if v["verdict"] == "likely_touches"), None)
+    if touched is not None:
+        return dict(touched)
+    if len(verdicts) < segments:
+        return None
+    if all(v["verdict"] == "likely_unrelated" for v in ordered):
+        merged = dict(ordered[0])
+        if segments > 1:
+            merged["note"] = f"{merged.get('note') or ''}（{segments} 段都判無關）".strip()
+        return merged
+    return dict(next(v for v in ordered if v["verdict"] == "cannot_tell"))
 
 
 def apply(data: dict[str, Any], batch: Mapping[str, Any], result: Mapping[str, Any], *,
           run_id: str) -> dict[str, Any]:
-    """驗證後只寫 `semantic_flag`。回傳摘要；`run_id` 不符 raise（一則都不寫）。"""
+    """驗證後只寫標旗（`ew.flag`，照配對存）。回傳摘要；`run_id` 不符 raise（一則都不寫）。
+    分段的配對（9E.4）：一段一個提議（`segment` 照抄），逐段驗過再照 `merge_segments` 合成一個標旗。"""
     if not (result.get("run_id") == batch.get("run_id") == run_id):
         raise ValueError(f"run_id 不符：結果 {result.get('run_id')!r}／批次 {batch.get('run_id')!r}／參數 {run_id!r}")
     items = batch.get("items")
     flags = result.get("flags")
     if not isinstance(items, list) or not isinstance(flags, list):
         raise ValueError("批次的 items 或結果的 flags 不是 list")
-    in_batch = {(str(i.get("watch_id")), str(i.get("lead_id"))): i for i in items if isinstance(i, dict)}
-    seen: dict[tuple[str, str], int] = {}
+    # 一段一筆：(watch_id, lead_id, 段號)；沒分段的段號是 None（9E.4 之前的批次沒有 segment 欄，照沒分段讀）
+    in_batch: dict[tuple[str, str, int | None], Mapping[str, Any]] = {}
+    for i in items:
+        if isinstance(i, dict):
+            in_batch[(str(i.get("watch_id")), str(i.get("lead_id")), i.get("segment") or None)] = i
+    segments_of = {(w, l): int(i.get("segments") or 1) for (w, l, _s), i in in_batch.items()}
+
+    def key_of(proposal: Mapping[str, Any]) -> tuple[str, str, int | None]:
+        pair = (str(proposal.get("watch_id") or ""), str(proposal.get("lead_id") or ""))
+        segment = proposal.get("segment")
+        if segments_of.get(pair, 1) == 1:
+            segment = None                      # 沒分段的那一對：段號不論回什麼都照一段讀
+        return (*pair, segment if isinstance(segment, int) and not isinstance(segment, bool) else
+                (None if segment is None else -1))
+
+    seen: dict[tuple[str, str, int | None], int] = {}
     for proposal in flags:
         if isinstance(proposal, dict):
-            key = (str(proposal.get("watch_id")), str(proposal.get("lead_id")))
-            seen[key] = seen.get(key, 0) + 1
+            seen[key_of(proposal)] = seen.get(key_of(proposal), 0) + 1
     by_verdict = {v: 0 for v in ew.PRESCREEN_VERDICTS}
     rejected: list[dict[str, str]] = []
     quote_rejected = 0
-    answered: set[tuple[str, str]] = set()
+    accepted: dict[tuple[str, str], dict[int | None, dict[str, Any]]] = {}
     for proposal in flags:
         if not isinstance(proposal, dict):
             rejected.append({"pair": "?", "reason": "不是 object"})
             continue
-        key = (str(proposal.get("watch_id") or ""), str(proposal.get("lead_id") or ""))
-        answered.add(key)
+        key = key_of(proposal)
+        label = "／".join(str(k) for k in key if k is not None)
         verdict = proposal.get("verdict")
         if not key[0] or not key[1] or verdict is None:
-            rejected.append({"pair": "／".join(key), "reason": "缺 watch_id／lead_id／verdict"})
+            rejected.append({"pair": label, "reason": "缺 watch_id／lead_id／verdict"})
             continue
         if verdict not in ew.PRESCREEN_VERDICTS:
-            rejected.append({"pair": "／".join(key), "reason": f"verdict 不在字彙內：{verdict!r}"})
+            rejected.append({"pair": label, "reason": f"verdict 不在字彙內：{verdict!r}"})
             continue
         if seen.get(key, 0) > 1:
-            rejected.append({"pair": "／".join(key), "reason": "duplicate"})
+            rejected.append({"pair": label, "reason": "duplicate"})
             continue
         item = in_batch.get(key)
         if item is None:
-            rejected.append({"pair": "／".join(key), "reason": "not_in_batch"})
+            rejected.append({"pair": label, "reason": "not_in_batch"})
             continue
         quote = proposal.get("quote")
         if verdict == "likely_touches" and not str(quote or "").strip():
-            rejected.append({"pair": "／".join(key), "reason": "likely_touches 缺引文"})
+            rejected.append({"pair": label, "reason": "likely_touches 缺引文"})
             quote_rejected += 1
             continue
         if str(quote or "").strip():
@@ -388,19 +453,44 @@ def apply(data: dict[str, Any], batch: Mapping[str, Any], result: Mapping[str, A
             except OSError:
                 text = ""
             if normalize_whitespace(quote) not in normalize_whitespace(text):
-                rejected.append({"pair": "／".join(key), "reason": "引文不是原文逐字"})
+                rejected.append({"pair": label, "reason": "引文不是原文逐字"})
                 quote_rejected += 1
                 continue
-        try:
-            ew.flag(data, key[0], lead_id=key[1], verdict=str(verdict), quote=quote or None,
-                    session_id=proposal.get("session_id"), note=proposal.get("note"))
-        except ew.EventWatchError as exc:
-            rejected.append({"pair": "／".join(key), "reason": str(exc)})
+        accepted.setdefault(key[:2], {})[key[2]] = {"verdict": str(verdict), "quote": quote or None,
+                                                    "session_id": proposal.get("session_id"),
+                                                    "note": proposal.get("note")}
+    pairs = {(w, l): i for (w, l, _s), i in in_batch.items()}
+    partial = 0
+    for pair, verdicts in accepted.items():
+        merged = merge_segments(verdicts, segments_of[pair])
+        if merged is None:
+            partial += 1
             continue
-        by_verdict[str(verdict)] += 1
-    not_answered = sorted("／".join(k) for k in set(in_batch) - answered)
+        item = pairs[pair]
+        try:
+            ew.flag(data, pair[0], lead_id=pair[1], verdict=merged["verdict"], quote=merged["quote"],
+                    session_id=merged["session_id"], note=merged["note"],
+                    attach=item.get("pair") == "extra", shared=item.get("shared_entities"))
+        except ew.EventWatchError as exc:
+            rejected.append({"pair": "／".join(pair), "reason": str(exc)})
+            continue
+        by_verdict[merged["verdict"]] += 1
+    answered = {key_of(p)[:2] for p in flags if isinstance(p, dict)}      # 回了（含被拒收的）就不算沒回，同 9E.4 之前
+    # daily 沒送出去的（單批逾時／額度／壞 JSON 丟掉的那一批、時限到了沒跑的；daily_task 寫進結果檔 `unsent`）
+    # 和「送了、模型沒回」分開數（INV-3）：兩種都留在還沒預篩、下一輪重排，原因不同
+    unsent_reason: dict[tuple[str, str], str] = {}
+    for u in result.get("unsent") or ():
+        if isinstance(u, dict):
+            unsent_reason.setdefault((str(u.get("watch_id")), str(u.get("lead_id"))), str(u.get("reason") or "?"))
+    unsent = {p: r for p, r in unsent_reason.items() if p in pairs and p not in answered}
+    not_answered = sorted("／".join(p) for p in set(pairs) - answered - set(unsent))
+    unsent_by_reason: dict[str, int] = {}
+    for reason in unsent.values():
+        unsent_by_reason[reason] = unsent_by_reason.get(reason, 0) + 1
     return {"flagged": sum(by_verdict.values()), "by_verdict": by_verdict, "rejected": len(rejected),
-            "quote_rejected": quote_rejected, "not_answered": len(not_answered),
+            "quote_rejected": quote_rejected, "not_answered": len(not_answered), "partial_segments": partial,
+            "segmented_pairs": sum(1 for n in segments_of.values() if n > 1),
+            "unsent": len(unsent), "unsent_by_reason": unsent_by_reason,
             "rejections": rejected[:30], "unanswered": not_answered[:30]}
 
 
@@ -433,10 +523,13 @@ def cmd_apply(*, result_path: Path, batch_path: Path, run_id: str) -> int:
     print(json.dumps({"status": "ok", "summary": {**summary, "batch": len(batch.get("items") or []),
                                                     "no_text": counts.get("no_text"),
                                                     "no_fetcher": counts.get("no_fetcher"),
-                                                    "truncated": counts.get("truncated")}},
+                                                    "segmented": counts.get("segmented"),
+                                                    "fetch_time_limit": counts.get("fetch_time_limit")}},
                      ensure_ascii=False))
-    print(f"預篩 {len(batch.get('items') or [])}｜標旗 {summary['flagged']}（可能觸及 {v['likely_touches']}"
-          f"／無關 {v['likely_unrelated']}／看不出 {v['cannot_tell']}）｜無全文 {counts.get('no_text')}"
-          f"｜無 fetcher {counts.get('no_fetcher')}｜截斷 {counts.get('truncated')}｜拒收 {summary['rejected']}"
-          f"｜未進本批 {counts.get('not_in_batch')}", file=sys.stderr)
+    print(f"預篩 {len(batch.get('items') or [])} 筆｜標旗 {summary['flagged']} 對（可能觸及 {v['likely_touches']}"
+          f"／無關 {v['likely_unrelated']}／看不出 {v['cannot_tell']}）｜沒回 {summary['not_answered']} 對"
+          f"｜沒送出 {summary['unsent']} 對（{summary['unsent_by_reason'] or '—'}，下一輪重排）"
+          f"｜分段沒到齊 {summary['partial_segments']} 對｜無全文 {counts.get('no_text')}"
+          f"｜無 fetcher {counts.get('no_fetcher')}｜分段 {counts.get('segmented')} 份｜拒收 {summary['rejected']}"
+          f"｜抓全文時限到了沒抓 {counts.get('fetch_time_limit')}", file=sys.stderr)
     return 0

@@ -324,27 +324,42 @@ def _fired_semantic(data, n, *, lead_prefix="L"):
                              "at": f"2026-09-25T0{i % 10}:00:00+00:00"}
 
 
-def _cfg(monkeypatch, limit=10, max_chars=100):
+def _cfg(monkeypatch, segment_chars=60000, overlap=2000, fetch_minutes=6):
     base = ew.load_config()
-    monkeypatch.setattr(ew, "load_config", lambda: {**base, "semantic_screen_daily_limit": limit,
-                                                    "prescreen_text_max_chars": max_chars})
+    monkeypatch.setattr(ew, "load_config", lambda: {**base, "prescreen_segment_chars": segment_chars,
+                                                    "prescreen_segment_overlap_chars": overlap,
+                                                    "prescreen_fetch_minutes": fetch_minutes})
 
 
-def test_prepare_caps_by_daily_limit_minus_flags_already_written_today(tmp_path, monkeypatch) -> None:
-    _cfg(monkeypatch, limit=10)
+def test_prepare_has_no_count_cap_and_skips_pairs_already_flagged(tmp_path, monkeypatch) -> None:
+    """9E.4：份數上限退役（每日硬上限改成 ⑩b 的分鐘數）——12 條醒著、3 條已標過叫醒它的那一份，其餘 9 對全進批次。"""
+    _cfg(monkeypatch)
     data = _fresh()
     _fired_semantic(data, 12)
-    for watch in data["watches"][:3]:                 # 當日稍早那一輪已標 3 筆（模擬同日重跑）
+    for watch in data["watches"][:3]:                 # 稍早那一輪已標 3 對（舊形狀：只有 semantic_flag 一格）
         watch["semantic_flag"] = {"lead_id": watch["woken_by"]["lead_id"], "at": datetime.now(timezone.utc).isoformat(),
                                   "verdict": "cannot_tell"}
     leads = {f"L{i}": {"source": "mops:3105.TWO", "raw_text": f"全文 {i}"} for i in range(12)}
     batch = sp.prepare(data, leads, run_id="r", text_dir=tmp_path)
-    assert batch["counts"]["flags_today"] == 3
-    assert len(batch["items"]) == 7 and batch["counts"]["not_in_batch"] == 2
+    assert len(batch["items"]) == 9 and batch["counts"]["candidates"] == 9
+    assert "not_in_batch" not in batch["counts"] and "flags_today" not in batch["counts"]
+    assert {i["lead_id"] for i in batch["items"]} == {f"L{i}" for i in range(3, 12)}
 
 
-def test_no_fetcher_sources_do_not_eat_the_quota(tmp_path, monkeypatch) -> None:
-    _cfg(monkeypatch, limit=2)
+def test_retired_config_keys_raise_with_a_pointer(tmp_path, monkeypatch) -> None:
+    """舊鍵還寫在設定裡就報錯指路，不默默忽略（9E.4 第 5 點）。"""
+    base = json.loads(ew.CONFIG_PATH.read_text(encoding="utf-8"))
+    assert not set(base) & set(ew.RETIRED_CONFIG_KEYS)
+    for key, value in (("semantic_screen_daily_limit", 10), ("prescreen_text_max_chars", 60000)):
+        path = tmp_path / f"{key}.json"
+        path.write_text(json.dumps({**base, key: value}), encoding="utf-8")
+        monkeypatch.setattr(ew, "CONFIG_PATH", path)
+        with pytest.raises(ew.EventWatchError, match=key):
+            ew.load_config()
+
+
+def test_no_fetcher_sources_are_counted_not_batched(tmp_path, monkeypatch) -> None:
+    _cfg(monkeypatch)
     data = _fresh()
     _fired_semantic(data, 12)
     # 2026-10-27（#96）起 harvest 登記的一手 feed 同主機新聞頁有 fetcher——這裡用沒登記的來源代表「沒有 fetcher」
@@ -352,6 +367,25 @@ def test_no_fetcher_sources_do_not_eat_the_quota(tmp_path, monkeypatch) -> None:
                        if i < 10 else {"source": "mops:3105.TWO", "raw_text": "全文"}) for i in range(12)}
     batch = sp.prepare(data, leads, run_id="r", text_dir=tmp_path)
     assert batch["counts"]["no_fetcher"] == 10 and len(batch["items"]) == 2
+
+
+def test_fetch_time_limit_stops_new_fetches_but_stored_text_is_still_used(tmp_path, monkeypatch) -> None:
+    """抓全文有時限：到了不再抓新的一份（計數、下一輪重排），已存檔的照用。"""
+    _cfg(monkeypatch, fetch_minutes=1)
+    data = _fresh()
+    _fired_semantic(data, 3)
+    (tmp_path / "L2.txt").write_text("已存檔的全文", encoding="utf-8")
+    ticks = iter([0.0, 0.0, 120.0, 120.0, 120.0, 120.0])
+    fetched: list[str] = []
+
+    def fetcher(lead):
+        return lambda: fetched.append(lead["id"]) or f"抓到 {lead['id']}"
+
+    leads = {f"L{i}": {"source": "x", "id": f"L{i}"} for i in range(3)}
+    batch = sp.prepare(data, leads, run_id="r", text_dir=tmp_path, fetcher=fetcher, clock=lambda: next(ticks))
+    assert fetched == ["L0"]
+    assert batch["counts"]["fetch_time_limit"] == 1 and batch["counts"]["reused_text"] == 1
+    assert {i["lead_id"] for i in batch["items"]} == {"L0", "L2"}
 
 
 def test_fetch_failure_is_counted_and_never_replaced_by_the_title(tmp_path, monkeypatch) -> None:
@@ -363,17 +397,46 @@ def test_fetch_failure_is_counted_and_never_replaced_by_the_title(tmp_path, monk
     assert batch["items"] == [] and batch["counts"]["no_text"] == 1
 
 
-def test_stored_text_is_reused_without_network_and_truncation_is_counted(tmp_path, monkeypatch) -> None:
-    _cfg(monkeypatch, max_chars=10)
+def test_stored_text_is_reused_without_network_and_long_text_is_segmented_not_truncated(tmp_path, monkeypatch) -> None:
+    _cfg(monkeypatch, segment_chars=10, overlap=2)
     data = _fresh()
     _fired_semantic(data, 1)
-    (tmp_path / "L0.txt").write_text("已存檔的全文，超過十個字的長度", encoding="utf-8")
+    text = "已存檔的全文，超過十個字的長度"
+    (tmp_path / "L0.txt").write_text(text, encoding="utf-8")
 
     def boom():
         raise AssertionError("不得重抓")
 
     batch = sp.prepare(data, {"L0": {"source": "x"}}, run_id="r", text_dir=tmp_path, fetcher=lambda lead: boom)
-    assert batch["counts"]["reused_text"] == 1 and batch["counts"]["truncated"] == 1
+    assert batch["counts"]["reused_text"] == 1 and batch["counts"]["segmented"] == 1
+    items = batch["items"]
+    assert [i["segment"] for i in items] == [1, 2] and all(i["segments"] == 2 for i in items)
+    assert [i["doc_key"] for i in items] == ["L0#1", "L0#2"]
+    # 每一個字都在某一段裡（不截斷）；相鄰兩段重疊 2 字
+    assert items[0]["start"] == 0 and items[-1]["end"] == len(text)
+    assert items[0]["end"] - items[1]["start"] == 2
+
+
+def test_segment_spans_cover_everything_with_the_declared_overlap() -> None:
+    assert sp.segment_spans(5, 10, 2) == [(0, 5)]
+    assert sp.segment_spans(10, 10, 2) == [(0, 10)]
+    spans = sp.segment_spans(25, 10, 2)
+    assert spans == [(0, 10), (8, 18), (16, 25)]
+
+
+def test_segmented_prompt_shows_only_that_segment_and_echoes_the_segment_number(tmp_path, monkeypatch) -> None:
+    from crons import llm_step
+
+    _cfg(monkeypatch, segment_chars=10, overlap=2)
+    data = _fresh()
+    _fired_semantic(data, 1)
+    (tmp_path / "L0.txt").write_text("AAAAAAAAAABBBBBBBBBB", encoding="utf-8")
+    batch = sp.prepare(data, {"L0": {"source": "x"}}, run_id="r", text_dir=tmp_path,
+                       fetcher=lambda lead: (lambda: None))
+    second = [i for i in batch["items"] if i["segment"] == 2]
+    prompt = llm_step.compose_prescreen_prompt(second)
+    assert "第 2／3 段" in prompt and "segment: 2" in prompt
+    assert "AAAAAAAAAA" not in prompt and "AABBBBBBBB" in prompt
 
 
 def test_edgar_url_parsing_and_ownership_paths_are_explicit_absence() -> None:
@@ -483,6 +546,172 @@ def test_duplicate_pairs_are_all_rejected(tmp_path) -> None:
     summary = sp.apply(data, batch, {"run_id": "r1", "flags": [_flag(item), _flag(item, verdict="cannot_tell", quote=None)]},
                        run_id="r1")
     assert summary["flagged"] == 0 and summary["rejected"] == 2
+
+
+# ---------------------------------------------------------------------------
+# 9E.4：預篩的單位是 (等待, 文件) 配對（#209 向前修）
+# ---------------------------------------------------------------------------
+
+def _two_docs(at_same_moment=True):
+    """兩則一手文件比中同一條語意等待。同一刻（同一次 check_watches）或第二份在醒著之後才到。"""
+    data = _fresh()
+    watch = _semantic(data)
+    leads = {"L1": _lead(), "L2": _lead(title="Sivers capital markets day", first_seen="2026-09-25T07:00:00+00:00")}
+    if at_same_moment:
+        ew.check_watches(data, leads=leads, today=date(2026, 9, 25))
+    else:
+        ew.check_watches(data, leads={"L1": leads["L1"]}, today=date(2026, 9, 25))
+    return data, watch, leads
+
+
+def test_one_document_returns_are_unchanged() -> None:
+    """約束①：只有一份文件時，標旗與放行的回傳與 9E.4 之前逐字相同（legacy `semantic_flag` 那一格照寫）。"""
+    data = _fresh()
+    watch = _semantic(data)
+    ew.check_watches(data, leads={"L1": _lead()}, today=date(2026, 9, 25))
+    assert ew.episode_leads(watch) == ["L1"] and ew.current_lead(watch) == "L1"
+    assert ew.flag_for_current(watch) is None
+    entry = ew.flag(data, watch["watch_id"], lead_id="L1", verdict="cannot_tell", session_id="s")
+    assert ew.flag_for_current(watch) == entry == watch["semantic_flag"] == watch["semantic_flags"]["L1"]
+
+
+def test_old_records_are_read_as_they_are_and_not_rewritten() -> None:
+    """約束②：9E.4 之前的紀錄（沒有 `matched`、只有一格 `semantic_flag`）照它的 lead_id 讀回去，不改寫。"""
+    watch = {"watch_id": "ew_old", "status": "fired", "kind": ew.SEMANTIC_KIND, "consumed_leads": ["L1", "L2"],
+             "woken_by": {"kind": ew.SEMANTIC_KIND, "lead_id": "L1", "at": "2026-12-01T00:00:00+00:00"},
+             "semantic_flag": {"lead_id": "L1", "verdict": "likely_unrelated", "quote": None}}
+    before = json.dumps(watch, sort_keys=True)
+    assert ew.flag_for_current(watch)["verdict"] == "likely_unrelated"
+    assert ew.pending_leads(watch) == ["L1"]          # 落地前就在 consumed_leads 的 L2 不是今天的候選（9E.5 回補的事）
+    assert [p["lead_id"] for p in sp.screen_pairs({"watches": [watch]}, {})] == []    # L1 已標過
+    assert json.dumps(watch, sort_keys=True) == before
+
+
+def test_same_moment_documents_are_not_counted_as_seen() -> None:
+    """約束④：同一刻比中、沒有標旗也沒有判定的那一份，不因為進了 consumed_leads 就算看過——判完叫醒它的那一則照舊醒著。"""
+    data, watch, leads = _two_docs()
+    waker = watch["woken_by"]["lead_id"]
+    other = ({"L1", "L2"} - {waker}).pop()
+    assert set(watch["consumed_leads"]) == {"L1", "L2"}                 # 叫醒過
+    assert ew.pending_leads(watch) == [waker, other]                   # 但都還沒對過條件
+    assert [(p["lead_id"], p["pair"]) for p in sp.screen_pairs(data, leads)] == [(waker, "current"), (other, "episode")]
+    ew.judge(data, watch["watch_id"], touches=False, note="叫醒它的那一則無關")
+    assert watch["status"] == "fired" and ew.current_lead(watch) == other
+    assert [p["lead_id"] for p in sp.screen_pairs(data, leads)] == [other]
+    ew.judge(data, watch["watch_id"], touches=False, note="第二份也無關")
+    assert watch["status"] == "active"
+    assert [j["lead_id"] for j in watch["judgments"]] == [waker, other]
+    assert ew.check_watches(data, leads=leads, today=date(2026, 9, 26)) == []      # 兩份都叫醒過，不再醒
+
+
+def test_flags_are_kept_per_pair_and_the_next_document_is_recognised_as_flagged() -> None:
+    """約束③：一條等待同時留著好幾份文件的標旗；判完第一份輪到下一份時，認得出它早就標過（判定佇列不需要再同步）。"""
+    data, watch, leads = _two_docs()
+    waker = watch["woken_by"]["lead_id"]
+    other = ({"L1", "L2"} - {waker}).pop()
+    ew.flag(data, watch["watch_id"], lead_id=waker, verdict="likely_unrelated")
+    ew.flag(data, watch["watch_id"], lead_id=other, verdict="cannot_tell")
+    assert set(watch["semantic_flags"]) == {"L1", "L2"}
+    assert ew.flag_for_current(watch)["verdict"] == "likely_unrelated"
+    first = ew.judge(data, watch["watch_id"], touches=False, note="無關")
+    assert first["lead_id"] == waker and first["prescreen_verdict"] == "likely_unrelated"
+    assert ew.flag_for_current(watch)["verdict"] == "cannot_tell"      # 不是「這一次叫醒沒排進預篩」
+    assert sp.screen_pairs(data, leads) == []                         # 兩對都標過，不重排
+    second = ew.judge(data, watch["watch_id"], touches=False, note="也無關")
+    assert second["lead_id"] == other and second["prescreen_verdict"] == "cannot_tell"
+
+
+def test_a_document_arriving_while_fired_is_screened_and_joins_the_wake(tmp_path) -> None:
+    """醒著之後才到、此刻比得到的那一份＝extra 配對：⑩a 列進批次、⑩c 標旗時併進這一次醒來；判完不再叫醒。"""
+    data, watch, leads = _two_docs(at_same_moment=False)
+    assert ew.episode_leads(watch) == ["L1"] and [lid for lid, _ in ew.fresh_matches(watch, leads)] == ["L2"]
+    pairs = sp.screen_pairs(data, leads)
+    assert [(p["lead_id"], p["pair"]) for p in pairs] == [("L1", "current"), ("L2", "extra")]
+    batch = sp.prepare(data, leads, run_id="r", text_dir=tmp_path, fetcher=lambda lead: (lambda: "全文 " + lead["title"]))
+    result = {"run_id": "r", "flags": [
+        {"watch_id": i["watch_id"], "lead_id": i["lead_id"], "segment": None, "verdict": "likely_unrelated",
+         "quote": None, "note": "無關", "session_id": "s"} for i in batch["items"]]}
+    summary = sp.apply(data, batch, result, run_id="r")
+    assert summary["flagged"] == 2 and watch["status"] == "fired"
+    assert ew.episode_leads(watch) == ["L1", "L2"] and "L2" in watch["consumed_leads"]
+    ew.judge(data, watch["watch_id"], touches=False, note="L1 無關")
+    assert watch["status"] == "fired"                                 # L2 還沒判
+    ew.judge(data, watch["watch_id"], touches=False, note="L2 無關")
+    assert watch["status"] == "active" and ew.check_watches(data, leads=leads, today=date(2026, 9, 26)) == []
+
+
+def test_judge_can_take_a_named_document_that_arrived_while_fired() -> None:
+    data, watch, leads = _two_docs(at_same_moment=False)
+    with pytest.raises(ew.EventWatchError, match="沒有待判的"):
+        ew.judge(data, watch["watch_id"], touches=False, note="x", lead_id="L9", leads=leads)
+    judgment = ew.judge(data, watch["watch_id"], touches=False, note="L2 無關", lead_id="L2", leads=leads)
+    assert judgment["lead_id"] == "L2" and judgment["prescreen_verdict"] is None
+    assert watch["status"] == "fired" and ew.current_lead(watch) == "L1"
+    with pytest.raises(ew.EventWatchError, match="沒有待判的"):          # 一份文件一筆判定
+        ew.judge(data, watch["watch_id"], touches=False, note="again", lead_id="L2", leads=leads)
+    ew.judge(data, watch["watch_id"], touches=False, note="L1 無關")
+    assert watch["status"] == "active"
+
+
+def test_touches_on_any_document_consumes_with_that_documents_quote() -> None:
+    data, watch, leads = _two_docs()
+    waker = watch["woken_by"]["lead_id"]
+    other = ({"L1", "L2"} - {waker}).pop()
+    ew.judge(data, watch["watch_id"], touches=False, note="無關")
+    judgment = ew.judge(data, watch["watch_id"], touches=True, note="量產了", quote="entered volume production")
+    assert watch["status"] == "consumed" and judgment["lead_id"] == other
+
+
+# ---- 分段合併（9E.4 第 6 點；規則寫死）---------------------------------------------------
+
+def _v(verdict, quote=None):
+    return {"verdict": verdict, "quote": quote, "session_id": "s", "note": "n"}
+
+
+def test_segment_merge_rule() -> None:
+    assert sp.merge_segments({1: _v("likely_unrelated"), 2: _v("likely_touches", "q")}, 2)["verdict"] == "likely_touches"
+    assert sp.merge_segments({1: _v("likely_touches", "q")}, 3)["verdict"] == "likely_touches"   # 任一段觸及＝觸及
+    merged = sp.merge_segments({1: _v("likely_unrelated"), 2: _v("likely_unrelated")}, 2)
+    assert merged["verdict"] == "likely_unrelated" and "2 段都判無關" in merged["note"]
+    assert sp.merge_segments({1: _v("likely_unrelated"), 2: _v("cannot_tell")}, 2)["verdict"] == "cannot_tell"
+    # 一段說無關、另一段沒回：不是整份無關（不標，下一輪重排）
+    assert sp.merge_segments({1: _v("likely_unrelated")}, 2) is None
+    assert sp.merge_segments({None: _v("likely_unrelated")}, 1)["verdict"] == "likely_unrelated"
+
+
+def test_apply_merges_segments_and_leaves_incomplete_pairs_unflagged(tmp_path) -> None:
+    data = _fresh()
+    _fired_semantic(data, 2)
+    text = tmp_path / "doc.txt"
+    text.write_text("part one about governance. part two: entered volume production.", encoding="utf-8")
+    items = []
+    for i, watch in enumerate(data["watches"]):
+        for k in (1, 2):
+            items.append({"watch_id": watch["watch_id"], "lead_id": f"L{i}", "segment": k, "segments": 2,
+                          "text_path": str(text), "doc_key": f"L{i}#{k}"})
+    batch = {"run_id": "r", "items": items}
+    w0, w1 = (w["watch_id"] for w in data["watches"])
+    flags = [{"watch_id": w0, "lead_id": "L0", "segment": 1, "verdict": "likely_unrelated", "quote": None, "note": "a"},
+             {"watch_id": w0, "lead_id": "L0", "segment": 2, "verdict": "likely_touches",
+              "quote": "entered volume production", "note": "b"},
+             {"watch_id": w1, "lead_id": "L1", "segment": 1, "verdict": "likely_unrelated", "quote": None, "note": "c"}]
+    summary = sp.apply(data, batch, {"run_id": "r", "flags": flags,
+                                     "unsent": [{"watch_id": w1, "lead_id": "L1", "segment": 2,
+                                                 "reason": "dropped:timeout"}]}, run_id="r")
+    assert summary["flagged"] == 1 and summary["partial_segments"] == 1 and summary["segmented_pairs"] == 2
+    assert data["watches"][0]["semantic_flags"]["L0"]["verdict"] == "likely_touches"
+    assert "semantic_flags" not in data["watches"][1]
+
+
+def test_apply_counts_unsent_pairs_apart_from_unanswered(tmp_path) -> None:
+    data, batch = _apply_setup(tmp_path, n=3)
+    items = batch["items"]
+    result = {"run_id": "r1", "flags": [_flag(items[0])],
+              "unsent": [{"watch_id": items[1]["watch_id"], "lead_id": "L1", "segment": None,
+                          "reason": "not_run:time_limit"}]}
+    summary = sp.apply(data, batch, result, run_id="r1")
+    assert summary["unsent"] == 1 and summary["unsent_by_reason"] == {"not_run:time_limit": 1}
+    assert summary["not_answered"] == 1 and summary["unanswered"] == [f"{items[2]['watch_id']}／L2"]
 
 
 @pytest.mark.parametrize("kind", ["run_id_param", "stale_result", "missing_file", "bad_json"])

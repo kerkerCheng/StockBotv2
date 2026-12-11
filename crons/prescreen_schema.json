@@ -13,6 +13,7 @@
         "required": [
           "watch_id",
           "lead_id",
+          "segment",
           "verdict",
           "quote",
           "note"
@@ -23,6 +24,12 @@
           },
           "lead_id": {
             "type": "string"
+          },
+          "segment": {
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "verdict": {
             "type": "string",

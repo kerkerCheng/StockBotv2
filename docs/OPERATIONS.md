@@ -268,6 +268,22 @@ research-drain 收尾摘要第一段貼同一支的輸出，不自己數。排�
 | **4 permission contract test** | `tests/test_scheduled_drain.py`（自報那一行七種寫法、自報優先於推、失敗與逾時不看自報、跑完記 `stop_reported` 並採用、prompt 裡那一句排在最後一行要求之前）、`tests/test_company_onboard_skill.py`（skill 裡每一行 `engine_b.cli` 都拿真 argparse 解析，補分那一行在內——改成逐行收，做深那三行排到走圖後面不再蓋掉它） |
 | **5 端到端 smoke** | 12-11 那一輪的 `result_tail` 寫的是散文「停下的原因：時間到」——新解析不把它當那一行（測試釘住），要等 12-12 真排程照新 prompt 寫。⚠ **L13 真驗收等 12-12**：`drain_run_2026-12-12.json` 的 `stop_reported` 有值、沒清完時 `stopped_why` 不是空的；`done_line` 照舊有值 |
 
+#### Sandbox impact review 五步（2026-12-11：Phase 9E Step 9E.4「等待預篩改版」——配對、平行、時限、全文）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | **daily 每一步的命令字串一個字沒改，沒有新增連網主機、工具或權限。** ①⑩b 預篩照舊是**同一個零工具入口**（`llm_step.llm_argv`，同一組 argv、同一套 init 能力檢查、同一份環境白名單）；新增的只有兩件：最多 `llm.prescreen_parallel`（4）個 `claude -p` **同時**跑，以及工作目錄由一個變成 `llm.cwd` 加旁邊的 `<名>-1`…`<名>-3`（`%LOCALAPPDATA%\StockBotv2\llm_cwd-1` 等，都在 repo 外）——**每一個都照原規則驗空目錄、它與上層沒有指令檔**，平行只改目錄個數、檢查一條沒拿掉。`step_models.prescreen` 明寫 opus＋xhigh（與頂層同值，模型不變）。②**放寬一條、同一個 change 補償（L15）**：單批逾時、額度擋下或壞 JSON **只丟那一批**（之前整步作廢）；丟掉與時限到了沒跑的每一筆寫進結果檔 `unsent`、步驟列記批數與筆數（`dropped_batches`／`not_run_items`／`stopped`），⑩c 把它們和「模型沒回」分開數，心跳那一行必印「沒送出 N」。能力檢查不符**照舊整步丟棄**。③每日硬上限由「10 份文件」改成整步總時限 `llm.prescreen_total_minutes`（25 分）：每一批的 timeout 夾在剩下的時限內，整步最壞由 15 分×4 次＝60 分降到 25 分（各步 timeout 加總少 35 分；`schedule` 兩個時間照舊，等 12-12 實測再調）。④保險檢查 `10b_integrity_after_prescreen` 是下一步，**全部行程收完（thread pool 關掉）之後才跑**——指紋比對的時間點在每一個行程結束之後（測試釘住）。⑤⑩a 同命令、同一組抓全文主機（EDGAR 主文件、MFN、harvest 一手 feed 同主機）；沒有份數上限後一天抓的份數可能變多，抓全文另有 `prescreen_fetch_minutes`（6 分）時限，落在 ⑩a 的 10 分步驟時限內；長文件分段、不再截斷（prompt 多 `segment` 欄與規則 4a、schema 多一個 required 欄）。⑥寫入面同一張 `event_watches.json`：標旗多寫 `semantic_flags[lead]`（`semantic_flag` 照寫最近一筆）、醒來多記 `woken_by.matched`；判定命令多 `--lead`（互動與排程 drain 同一支 CLI） |
+| **2 skill／prompt／本檔** | `crons/prescreen_prompt.md`（規則 2 照抄 `segment`、規則 3 看不出的例子拿掉截斷、新增 4a 分段只就這一段判）、`crons/prescreen_schema.json`、`config/event_watch.json` 與 `config/daily_routine.json` 的 `_doc`、`skills/research-drain/SKILL.md`（一條等待底下多份文件、`--lead`）、決定紀錄 §10.8（G7 每日硬上限的單位）、本節 |
+| **3 最窄 rule** | 不新增 `.codex/rules`、不改 `.claude/settings*.json`、不加放行；平行的 `claude -p` 由 daily 自己起（同一個行程樹），不經任何權限層 |
+| **4 permission contract test** | `tests/test_daily_task.py`（平行且每個行程各自一個空目錄、平行目錄不空就 fail closed、單批逾時或壞 JSON 只丟那一批、任一批能力不符整步丟棄、額度擋下不再開新批、總時限到了計數、每批 timeout 夾在時限內、保險檢查在全部行程收完之後、加總斷言改用時限、設定驗證）、`tests/test_semantic_watch.py`（配對四條約束、舊紀錄讀法、醒著之後才到的併進同一次醒來、`--lead` 一份一筆、分段合併規則、沒送出與沒回分開數、退役鍵報錯）、`tests/test_wake_screen.py`（擋下的叫醒逐份判、抓不到全文的照舊放行、舊紀錄狀態不變）、`tests/test_heartbeat_phase1.py`（心跳那一行）。變異 5 條全紅（判完叫醒它的那一則就回 active、這一次醒來只算叫醒它的那一則、單批失敗丟整步、沒跑的不計數、一段無關當整份無關） |
+| **5 端到端 smoke** | 12-09 06:09 備份（daily 預篩之後、排程 drain 之前）重放：份數上限擠掉的 22 對全進新批次；當天 drain 時段判的、預篩沒看過的 108 對（含原本量的 81 那一類）86 對以「醒著之後才到」、22 對以「現在輪到」進同一批，**沒有一筆缺具名原因**；新程式在快照上選 492 對、19 份文件——落地前的 #209 配對沒有被倒進來。`wake_screen`／`wake_released`／`flag_for_current` 在 12-08、12-09、12-11 早上、現在四份帳上新舊逐筆 0 差異。CLI 在快照副本上跑兩個佇列與 `judge --lead`（同一份重判被拒、全部判完才回 active）。⚠ **L13 真驗收等 12-12 daily**：收工時「比得到而沒有標旗」的配對＝0 或每一筆有具名原因；預篩那一步的同時行程數、秒數、收工時刻（目標：daily 收工比改之前早 15 分鐘以上） |
+
+查證：
+```powershell
+& '.venv\Scripts\python.exe' crons\daily_task.py --dry-run     # 10b 那一行印「25 分（總時限）｜prescreen 同時 4 個、每批最多 15 分」
+Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json   # 10b_prescreen_propose 的 max_in_flight／elapsed_seconds／dropped_batches／not_run_items／stopped
+```
+
 #### Sandbox impact review 五步（2026-12-10：Phase 9C Step 9C.7 補記——9C.3、修訂 A8、9C.3f、failure log #208 四處排程會跑的改動當時沒寫；＋#206 第 2 次當下修）
 
 9C.7 對 9C 期間每個 commit 逐一對照「排程會跑的檔」時，這四處改到 ⑬ 物化或寫入端（排程 drain 也會走），當時的 commit 沒附五步——補在這裡。

@@ -445,27 +445,32 @@ def schema_text(path: Path = TRIAGE_SCHEMA) -> str:
 
 PRESCREEN_PROMPT = ROOT / "crons" / "prescreen_prompt.md"
 PRESCREEN_SCHEMA = ROOT / "crons" / "prescreen_schema.json"
-TRUNCATION_MARK = "……（以下截斷：全文超過上限，後面沒有給你）"
 
 
-def compose_prescreen_prompt(items: Sequence[Mapping[str, Any]], *, max_chars: int | None = None) -> str:
-    """一份文件一段：全文只放一次（超過上限就截斷並明寫），底下列這份文件叫醒的每一條（watch_id、lead_id、條件原文）——
-    #96：一份公告可以叫醒 35 條，逐條重貼全文是同一份錢付 35 次。全文由 ⑩a 存檔、這裡讀檔塞進來。"""
-    if max_chars is None:
-        from engine_b.event_watch import load_config
-
-        max_chars = int(load_config()["prescreen_text_max_chars"])
+def compose_prescreen_prompt(items: Sequence[Mapping[str, Any]]) -> str:
+    """一份文件（或一段）一塊：全文只放一次，底下列這份文件要對照的每一條（watch_id、lead_id、segment、條件原文）——
+    #96：一份公告可以叫醒 35 條，逐條重貼全文是同一份錢付 35 次。全文由 ⑩a 存檔、這裡讀檔塞進來。
+    Phase 9E Step 9E.4 起**不再截斷**：⑩a 把長文件切成重疊的幾段（`start`／`end`），一段一塊、標明第幾段（`segment` 照抄）。"""
     documents: dict[str, list[Mapping[str, Any]]] = {}
     for item in items:
-        documents.setdefault(str(item.get("text_path")), []).append(item)
+        documents.setdefault(str(item.get("doc_key") or item.get("text_path")), []).append(item)
     blocks = []
-    for n, (path, members) in enumerate(documents.items(), 1):
-        text = Path(path).read_text(encoding="utf-8")
-        body = text[:max_chars] + ("\n" + TRUNCATION_MARK if len(text) > max_chars else "")
-        lines = [f"### 文件 {n}｜這份文件要對照 {len(members)} 條條件（每一條各回一個 flag）"]
+    for n, members in enumerate(documents.values(), 1):
+        head = members[0]
+        text = Path(str(head.get("text_path"))).read_text(encoding="utf-8")
+        segments = int(head.get("segments") or 1)
+        segment = head.get("segment")
+        if segments > 1:
+            body = text[int(head.get("start") or 0):int(head.get("end") or len(text))]
+            where = (f"｜這是全文的第 {segment}／{segments} 段（相鄰段前後重疊一小段；只就這一段判，"
+                     "見規則 4a）")
+        else:
+            body, where = text, ""
+        lines = [f"### 文件 {n}{where}｜這份文件要對照 {len(members)} 條條件（每一條各回一個 flag）"]
         for item in members:
-            lines.append(f"- watch_id: {item.get('watch_id')}｜lead_id: {item.get('lead_id')}｜條件：{item.get('condition')}")
-        blocks.append("\n".join([*lines, "文件全文：", body]))
+            lines.append(f"- watch_id: {item.get('watch_id')}｜lead_id: {item.get('lead_id')}"
+                         f"｜segment: {item.get('segment') if item.get('segment') else 'null'}｜條件：{item.get('condition')}")
+        blocks.append("\n".join([*lines, "文件全文：" if segments == 1 else "這一段的原文：", body]))
     data = "\n\n".join(blocks)
     return "\n\n".join([
         PRESCREEN_PROMPT.read_text(encoding="utf-8").strip(),
