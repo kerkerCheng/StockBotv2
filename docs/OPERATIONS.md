@@ -310,6 +310,11 @@ Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json   # 10b_prescr
 （審查者抓到漏網的五個變異 M3／M4／M5／M10／M15＋手動 reactivate、敘事整條收掉兩種處置、回補 tally）、`tests/test_wake_screen.py` 改三處；
 變異 11 條全紅（私有區 `mutate_r2fix.py`）。⑤真帳 `counters`：「歸位影子還沒開始（1 天後）…#209 回補暫停（每天 0 份）、剩 1955 對…
 敘事收尾沒逐份判 0 份（0 條）」——起日改 2026-12-12（12-11 落地當天 daily 已跑完、沒有一格 settle）。
+**同日窄範圍覆核 CONDITIONAL_GO 之後（F1／F3，同一套五步）**：①daily 命令字串不變。②寫入端多一處紀錄、不多拒收：`judge --touches yes`
+整條收掉時，同一次醒來其餘沒判的文件逐份記在 `judgment.unjudged_leads`；敘事收尾判 `thesis_changed` 時合成判定只在剛好剩一份沒判時掛那一份，
+兩份以上不掛、全部記成沒逐份判。計數器改名「整條收掉沒逐份判 N 份（M 條；敘事收尾 a、判觸及 b）」。③不加放行。④新測試 4 條＋參數化 2 組，
+其中兩條讀真的 `config/event_watch.json`（影子起日不早於 12-12、回補每天 0 份——開回 40 要在同一個 commit 改那一條）；變異 6 條全紅
+（私有區 `mutate_f1f3.py`），上一輪 11 條重跑仍全紅。⑤真帳 `counters` 印「整條收掉沒逐份判 0 份（0 條；敘事收尾 0、判觸及 0）」。
 
 #### Sandbox impact review 五步（2026-12-10：Phase 9C Step 9C.7 補記——9C.3、修訂 A8、9C.3f、failure log #208 四處排程會跑的改動當時沒寫；＋#206 第 2 次當下修）
 

@@ -341,7 +341,7 @@ def test_shadow_line_counts_and_says_wait_for_you_after_expiry(tmp_path) -> None
     assert f"改判觸及 1 對〔{data['watches'][0]['watch_id']}〕" in line and "看過預篩不計 1 筆（其中叫醒類 0" in line
     late = ew.settle_shadow_line(data, settle=SHADOW, today=date(2027, 1, 8), backfill_limit=40)
     assert late.startswith("**歸位影子期滿（第 29 天／28），等你看**")
-    assert "#209 回補剩 0 對" in line and "敘事收尾沒逐份判 0 份（0 條）" in line
+    assert "#209 回補剩 0 對" in line and "整條收掉沒逐份判 0 份（0 條；敘事收尾 0、判觸及 0）" in line
     paused = ew.settle_shadow_line(data, settle=SHADOW, today=date(2026, 12, 12), backfill_limit=0)
     assert "#209 回補暫停（每天 0 份）、剩 0 對" in paused       # 關著就說關著，不是每天一樣的「剩 N 對」
 
@@ -408,21 +408,70 @@ def test_manual_reactivate_refuses_a_semantic_wait_with_unjudged_docs() -> None:
     assert data["watches"][1]["status"] == "active"
 
 
-@pytest.mark.parametrize("disposition, unjudged", [("still_holds", ["D2"]), ("thesis_changed", ["D2"])])
-def test_narrative_ack_records_each_doc_it_closes_without_judging(disposition, unjudged) -> None:
+@pytest.mark.parametrize("disposition, judge_d1, unjudged, attributed", [
+    ("still_holds", True, ["D2"], None),
+    ("still_holds", False, ["D1", "D2"], None),
+    ("thesis_changed", False, ["D1", "D2"], None),       # 兩份都沒判：看不出是哪一份讓 thesis 變了，不掛（覆核 F1）
+    ("thesis_changed", True, [], "D2"),                  # D1 判過無關、只剩 D2：掛在 D2，不是叫醒它的 D1
+])
+def test_narrative_ack_records_each_doc_it_closes_without_judging(disposition, judge_d1, unjudged, attributed) -> None:
     """B2：敘事改寫整條收掉醒著的語意等待時，沒逐份判的文件逐份記下（不是判過觸及），計數器數得到。"""
     from engine_b import narrative_watches as nw
 
     data = _queue_data()
     semantic = data["watches"][0]
     semantic["source_ref"] = "brief:SIVE.ST#d1"
-    if disposition == "still_holds":
+    if judge_d1:
         ew.judge(data, "ew_s", touches=False, note="無關", lead_id="D1")          # D1 逐份判過
     assert nw._apply_ack(data, "ew_s", disposition, "敘事照舊", "br_y") == "fired"
     assert semantic["status"] == "consumed" and semantic["closed"]["unjudged_leads"] == unjudged
-    assert ew.ack_unjudged_counts(data) == {"watches": 1, "docs": 1}
-    assert "敘事收尾沒逐份判 1 份（1 條）" in ew.settle_shadow_line(data, settle=SHADOW, today=date(2026, 12, 12),
-                                                                backfill_limit=40)
+    if disposition == "thesis_changed":
+        assert semantic["judgment"]["lead_id"] == attributed
+    n = len(unjudged)
+    assert ew.closed_unjudged_counts(data) == {"watches": int(n > 0), "docs": n, "narrative_ack": n, "judge_touches": 0}
+    assert f"整條收掉沒逐份判 {n} 份（{int(n > 0)} 條；敘事收尾 {n}、判觸及 0）" in ew.settle_shadow_line(
+        data, settle=SHADOW, today=date(2026, 12, 12), backfill_limit=40)
+
+
+def test_judging_one_doc_touched_records_the_rest_it_closes() -> None:
+    """覆核 F1：判一份觸及就整條收掉——同一次醒來其餘沒判的逐份記下、計數器數得到；先把其餘判完就沒有剩。"""
+    data = _queue_data()
+    ew.judge(data, "ew_s", touches=True, note="觸及", quote="entered volume production", lead_id="D1")
+    semantic = data["watches"][0]
+    assert semantic["status"] == "consumed" and semantic["judgment"]["unjudged_leads"] == ["D2"]
+    assert ew.closed_unjudged_counts(data) == {"watches": 1, "docs": 1, "narrative_ack": 0, "judge_touches": 1}
+    assert "敘事收尾 0、判觸及 1" in ew.settle_shadow_line(data, settle=SHADOW, today=date(2026, 12, 12),
+                                                         backfill_limit=40)
+    ordered = _queue_data()
+    ew.judge(ordered, "ew_s", touches=False, note="無關", lead_id="D2")
+    ew.judge(ordered, "ew_s", touches=True, note="觸及", quote="entered volume production", lead_id="D1")
+    assert ordered["watches"][0]["judgment"]["unjudged_leads"] == []
+    assert ew.closed_unjudged_counts(ordered)["docs"] == 0
+
+
+def test_backfill_tally_counts_docs_closed_by_judging_one_touched() -> None:
+    data, leads, a, _b, _ended = _backfill_data()
+    ew.backfill_209(data, leads, today=date(2026, 12, 12), limit=3)
+    first = ew.pending_leads(a)[0]
+    ew.judge(data, a["watch_id"], touches=True, note="觸及", quote="entered volume production", lead_id=first)
+    tally = ew.backfill_tally(data)
+    assert (tally["judged"], tally["touches"]) == (1, 1)
+    assert tally["closed_unjudged"] == len(a["judgment"]["unjudged_leads"]) >= 1
+
+
+def test_real_config_shadow_starts_after_the_day_it_landed() -> None:
+    """覆核 F3：讀真的 config——9E.5 在 12-11 10:10 落地、當天 daily 早已跑完，影子起日不得早於 12-12（R2 N3）；
+    `on` 在 9E.10 之前由 loader 拒載（另有測試），這裡只守起日與天數。"""
+    settle = ew.load_config()["settle"]
+    assert settle["mode"] == "shadow"
+    assert date.fromisoformat(str(settle["shadow_from"])) >= date(2026, 12, 12)
+    assert int(settle["shadow_days"]) == 28
+
+
+def test_real_config_backfill_stays_off_until_the_narrow_review_passes() -> None:
+    """覆核 F3：#209 回補 12-11 R2 NO_GO 之後關著（每天 0 份）。開回 40 要先過 9E.5 修正的窄範圍覆核——
+    改回時在同一個 commit 改這一條，並在 plan 9E.5 那一列寫下覆核結果；不要只改 config。"""
+    assert int(ew.load_config()["backfill_docs_per_day"]) == 0
 
 
 def test_backfill_tally_counts_docs_closed_by_a_narrative_rewrite_apart() -> None:

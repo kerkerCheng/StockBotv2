@@ -270,12 +270,15 @@ def _apply_ack(data: dict[str, Any], watch_id: str, disposition: str, note: str,
         if disposition == "thesis_changed" and watch.get("kind") == ew.SEMANTIC_KIND:
             # ⚠ 不寫 `quote`：`judge` 路徑的 quote 是**文件逐字**（L18），作者 note 不是逐字——同一欄承載兩種語意，
             # 下游印成「引文：」就是把作者的話當成原文（R2-a C5，L12）。處置理由只在 `note` 與 `handled`。
+            # 掛在哪一份（2026-12-11 9E.5 覆核 F1）：只剩一份沒判時才是它；兩份以上看不出是哪一份讓 thesis 變了，
+            # 不掛（`lead_id` 空）、全部記進下面的 `unjudged_leads`——不拿「叫醒它的那一則」充數（同型見 failure log #216）。
+            pending = ew.pending_leads(watch)
             watch["judgment"] = {"at": receipt["at"], "touches": "yes", "note": note, "via": "narrative_ack",
-                                 "lead_id": (watch.get("woken_by") or {}).get("lead_id"),
+                                 "lead_id": pending[0] if len(pending) == 1 else None,
                                  "handled": {"at": receipt["at"], "verb": disposition, "brief_id": brief_id}}
         if watch.get("kind") == ew.SEMANTIC_KIND:
             # 2026-12-11 R2 B2（failure log #209 的對稱面）：這一次醒來比中、還沒有逐份判定的文件，整條收掉時逐份記下——
-            # 敘事改寫是整條處置，**不是**逐份判觸及；沒記就和「有人對過條件」同形（L12、INV-3）。`ew.ack_unjudged_counts` 數它。
+            # 敘事改寫是整條處置，**不是**逐份判觸及；沒記就和「有人對過條件」同形（L12、INV-3）。`ew.closed_unjudged_counts` 數它。
             receipt["unjudged_leads"] = ew.pending_leads(watch)
         watch["status"] = "consumed"
         watch["closed"] = receipt

@@ -1717,6 +1717,9 @@ def judge(data: dict[str, Any], watch_id: str, *, touches: bool, note: str,
         if touches:
             judgment["quote"] = quote
             judgment["handled"] = None
+            # 判一份觸及就整條收掉：同一次醒來其餘還沒判的文件逐份記下（2026-12-11 9E.5 覆核 F1；B2 的對稱面，INV-3）——
+            # 收掉之後就判不到了，沒記就和「有人對過條件」同形。`closed_unjudged_counts` 數它。
+            judgment["unjudged_leads"] = [x for x in pending_leads(watch) if x != lead]
             watch["judgment"] = judgment
             watch["status"] = "consumed"
         else:
@@ -1920,7 +1923,7 @@ def backfill_tally(data: Mapping[str, Any]) -> dict[str, int]:
             continue
         entries = [*(watch.get("judgments") or []), *(watch.get("wake_judgments") or []),
                    *([watch["judgment"]] if isinstance(watch.get("judgment"), Mapping) else [])]
-        unjudged = set(_ack_unjudged(watch))
+        unjudged = {lead for leads in _closed_unjudged(watch).values() for lead in leads}
         for lead in backfilled:
             out["pairs"] += 1
             verdict = (pair_flag(watch, lead) or {}).get("verdict")
@@ -1931,25 +1934,36 @@ def backfill_tally(data: Mapping[str, Any]) -> dict[str, int]:
             if mine:
                 out["judged"] += 1
                 out["touches"] += int(any(e.get("touches") == "yes" for e in mine))
-            elif lead in unjudged:                  # 敘事改寫整條收掉、這一份沒逐份判（R2 B2）：另數，不算已判
+            elif lead in unjudged:                  # 整條收掉、這一份沒逐份判（R2 B2、覆核 F1）：另數，不算已判
                 out["closed_unjudged"] += 1
     out["remaining_pairs"] = sum(len(ids) for ids in backfill_pending(data).values())
     return out
 
 
-def _ack_unjudged(watch: Mapping[str, Any]) -> list[str]:
-    """敘事改寫整條收掉這條語意等待時、逐份記下的沒判文件（`narrative_watches._apply_ack`，2026-12-11 R2 B2）。"""
+def _closed_unjudged(watch: Mapping[str, Any]) -> dict[str, list[str]]:
+    """整條收掉這條語意等待時、逐份記下的沒判文件，照收掉的路徑分：`narrative_ack`＝敘事改寫收尾
+    （`narrative_watches._apply_ack`，2026-12-11 R2 B2）、`judge_touches`＝判一份觸及（`judge`，同日覆核 F1）。"""
+    out: dict[str, list[str]] = {}
     closed = watch.get("closed")
-    if not isinstance(closed, Mapping) or closed.get("kind") != "narrative_ack":
-        return []
-    return [str(lead) for lead in closed.get("unjudged_leads") or ()]
+    if isinstance(closed, Mapping) and closed.get("kind") == "narrative_ack" and closed.get("unjudged_leads"):
+        out["narrative_ack"] = [str(lead) for lead in closed["unjudged_leads"]]
+    judgment = watch.get("judgment")
+    if isinstance(judgment, Mapping) and judgment.get("unjudged_leads"):
+        out["judge_touches"] = [str(lead) for lead in judgment["unjudged_leads"]]
+    return out
 
 
-def ack_unjudged_counts(data: Mapping[str, Any]) -> dict[str, int]:
-    """常駐計數（零 LLM）：敘事改寫整條收掉、比中卻沒逐份判的文件——幾條等待、幾份文件。#209 那一型往前的漏（INV-3：
-    整條處置不是逐份判觸及，要數得到；12-11 之前收掉的沒有逐份紀錄，不回推）。"""
-    rows = [_ack_unjudged(w) for w in data["watches"]]
-    return {"watches": sum(1 for r in rows if r), "docs": sum(len(r) for r in rows)}
+def closed_unjudged_counts(data: Mapping[str, Any]) -> dict[str, int]:
+    """常駐計數（零 LLM）：整條收掉、比中卻沒逐份判的文件——幾條等待、幾份文件，另照路徑分（敘事收尾／判觸及）。
+    #209 那一型往前的漏（INV-3：整條處置不是逐份判，要數得到；12-11 之前收掉的沒有逐份紀錄，不回推）。"""
+    out = {"watches": 0, "docs": 0, "narrative_ack": 0, "judge_touches": 0}
+    for watch in data["watches"]:
+        rows = _closed_unjudged(watch)
+        out["watches"] += int(bool(rows))
+        for path, leads in rows.items():
+            out["docs"] += len(leads)
+            out[path] += len(leads)
+    return out
 
 
 def settle_shadow(data: Mapping[str, Any], *, settle: Mapping[str, Any] | None = None,
@@ -1997,13 +2011,14 @@ def settle_shadow_line(data: Mapping[str, Any], *, settle: Mapping[str, Any] | N
     回補每天 0 份時寫「暫停」，不讓「剩 N 對」每天一樣、看不出是停著（2026-12-11 R2 之後先關回補）。"""
     s = settle_shadow(data, settle=settle, today=today)
     tally = backfill_tally(data)
-    acked = ack_unjudged_counts(data)
+    closed = closed_unjudged_counts(data)
     limit = int(load_config()["backfill_docs_per_day"] if backfill_limit is None else backfill_limit)
     backfill = ((f"｜#209 回補暫停（每天 0 份）、剩 {tally['remaining_pairs']} 對" if limit == 0
                  else f"｜#209 回補剩 {tally['remaining_pairs']} 對")
                 + f"（已排回判定 {tally['pairs']} 對：預篩說可能觸及 {tally['likely_touches']}、已判 {tally['judged']}、"
-                f"判觸及 {tally['touches']}、敘事改寫整條收掉沒逐份判 {tally['closed_unjudged']}）"
-                + f"｜敘事收尾沒逐份判 {acked['docs']} 份（{acked['watches']} 條）")
+                f"判觸及 {tally['touches']}、整條收掉沒逐份判 {tally['closed_unjudged']}）"
+                + f"｜整條收掉沒逐份判 {closed['docs']} 份（{closed['watches']} 條；"
+                f"敘事收尾 {closed['narrative_ack']}、判觸及 {closed['judge_touches']}）")
     if s.get("mode") != "shadow":
         return f"歸位影子：沒開（settle.mode={s.get('mode')}）" + backfill
     head = (f"**歸位影子期滿（第 {s['day']} 天／{s['days']}），等你看**" if s["expired"]
