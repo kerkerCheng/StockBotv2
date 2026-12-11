@@ -1939,6 +1939,16 @@ def build_queue(*, state_dir: Path | None = None, now: datetime | None = None,
         section.lines.append(_ew.settle_shadow_line(_ew.load_watches(), today=moment.astimezone().date()))
     except Exception as exc:  # noqa: BLE001 — 讀不到照說，不印 0（INV-3）
         section.lines.append(f"歸位影子：盤點失敗（{type(exc).__name__}；upstream_unavailable）")
+    # 線索分流的影子（Phase 9E Step 9E.6 第 7 點）：零 LLM、讀影子帳與 lead registry；逐則只列已到終局的（drain 判的時候看不到提議）
+    try:
+        from engine_b import lead_split as _split
+
+        if leads is None:
+            section.lines.append("線索分流：lead registry 未讀到（upstream_unavailable）")
+        else:
+            section.lines.append(_split.heartbeat_line(today=moment.astimezone().date(), store={"leads": leads}))
+    except Exception as exc:  # noqa: BLE001
+        section.lines.append(f"線索分流：盤點失敗（{type(exc).__name__}；upstream_unavailable）")
     # 外部雷達（Phase 7 Step 7.0f）：每天一行，沒跑也照印理由（八週試驗的停止條件要數它）
     try:
         section.lines.append(_radar_line(now=moment, record_path=run_record_path))
@@ -2246,7 +2256,7 @@ def quota_lines(*, now: datetime, record_path: Path | None) -> list[str]:
 
 #: daily 裡的 LLM 步驟（看額度用）。2026-10-07：T2 輪詢與每日摘要也是 LLM 步驟——額度用完時它們一樣被擋（L17 對稱面）。
 LLM_PROPOSE_KEYS: tuple[str, ...] = ("01c_radar_propose", "07a_triage_propose", "10b_prescreen_propose",
-                                     "10e_poll_propose", "11c_digest_propose")
+                                     "10e_poll_propose", "11c_digest_propose", "11g_split_propose")
 #: 週額度的旗門檻（ROADMAP「週額度常駐計數器」②，2026-11-01）：7 天窗用量 ≥ 這個比例時心跳摘要行加旗、短版 ④ 那一行粗體
 #: ——**只印不擋**（研究不因它停、daily 不因它換模型），量一個月再定。事發：10-04 起 24 天裡週額度用完 2 次共 6 天
 #: （daily 的 LLM 步驟 `rate_limited`），用完之前沒有任何地方看得到「快用完了」。

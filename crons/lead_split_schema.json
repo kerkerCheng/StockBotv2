@@ -1,0 +1,37 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["proposals"],
+  "properties": {
+    "proposals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["lead_id", "route", "why"],
+        "properties": {
+          "lead_id": {"type": "string"},
+          "route": {"type": "string", "enum": ["park", "chase"]},
+          "why": {"type": "string"},
+          "trace_status": {"type": "string"},
+          "parked_reason": {"type": "string"},
+          "trigger": {"type": "string"},
+          "quote": {"type": "string"},
+          "dispositions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["watch_id", "disposition", "why"],
+              "properties": {
+                "watch_id": {"type": "string"},
+                "disposition": {"type": "string", "enum": ["unrelated", "await_primary"]},
+                "why": {"type": "string"}
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

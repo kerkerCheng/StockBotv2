@@ -64,8 +64,10 @@
     "claude_path": null,
     "claude_model": "opus",
     "claude_effort": "xhigh",
-    "_doc_step_models": "Phase 9A Step 9A.4：選填按步覆寫模型（鍵限 triage/prescreen/poll/digest/radar，值可填 claude_model/claude_effort）。預設 {} 全部繼承頂層 opus+xhigh，不降級；日後週額度吃緊時只需改這裡一行即可單獨降級某步，零改程式。",
-    "step_models": {"prescreen": {"claude_model": "opus", "claude_effort": "xhigh"}},
+    "_doc_step_models": "Phase 9A Step 9A.4：選填按步覆寫模型（鍵限 triage/prescreen/poll/digest/radar/lead_split，值可填 claude_model/claude_effort）。預設 {} 全部繼承頂層 opus+xhigh，不降級；日後週額度吃緊時只需改這裡一行即可單獨降級某步，零改程式。",
+    "_doc_lead_split_model": "Phase 9E Step 9E.6 線索分流（使用者 12-10 選 Sonnet 5.5）：sonnet＋high——10-28 分類實測 sonnet high 30 則 89 秒、與 opus 的判斷差 4 則；影子期只記提議，9E.9 量過才放行，沒過換 opus 再影子。紀錄裡記實際模型 id（session_models）。",
+    "step_models": {"prescreen": {"claude_model": "opus", "claude_effort": "xhigh"},
+                    "lead_split": {"claude_model": "sonnet", "claude_effort": "high"}},
     "cwd": null,
     "triage_timeout_minutes": 12,
     "triage_chunk_size": 30,
@@ -216,5 +218,26 @@
       "粗體並移到心跳第一行、Discord 摘要行加紅旗，SessionStart hook 要求轉述（1.9）。"
     ],
     "nudge_after_days": 7
+  },
+  "lead_split": {
+    "_doc": [
+      "Phase 9E Step 9E.6 線索分流的影子（engine_b.lead_split；daily ⑪f–⑪i，排在每日摘要之後）：每則待查線索（triaged_go）一次提議——",
+      "park（直接停放：trace_status、停放理由、觸發條件、對每條在盯條件的處置、一段逐字引文）或 chase（值得追）。拿不準就 chase。",
+      "批次由程式組（模型零工具、看不到圖）：機械附上影響對照（⑪b 的對照檔照抄、舊線索用同一個函式補算）、具名公司在不在名冊與圖、同網址或同標題已停放的線索。",
+      "mode 封閉三值 off／shadow／on：shadow＝只追加影子帳（library/private/lead_split/proposals.jsonl），不寫任何線索；on 在 9E.9 之前拒載（fail closed）。",
+      "shadow_from／shadow_days＝影子起日與天數；min_protected_sample＝算數的樣本門檻（已入圖、已備包或使用者點名的線索裡有提議的則數）。",
+      "chunk_size／parallel／timeout_minutes／total_minutes＝每批幾則、同時幾個行程、每次呼叫上限、整步總時限（沿用 9E.4 的平行與時限；12-09 試跑一位約 13 則、每開一位固定成本高，批太小不划算）。",
+      "holdout_rate＝放手後每天留給長對話對照的比例、reverted_sources＝抽到漏判退回人判的來源前綴——9E.9 才用到。"
+    ],
+    "mode": "shadow",
+    "shadow_from": "2026-12-12",
+    "shadow_days": 14,
+    "min_protected_sample": 20,
+    "chunk_size": 15,
+    "parallel": 2,
+    "timeout_minutes": 10,
+    "total_minutes": 15,
+    "holdout_rate": 0.1,
+    "reverted_sources": []
   }
 }

@@ -86,6 +86,13 @@ EXPECTED_STEPS = (
     ("11d_integrity_after_digest", (), 1, False, False, "integrity", True, None, None, None),
     ("11e_digest_apply", ("-m", "engine_b.digest", "apply", "--file", "{digest_result}", "--batch", "{digest_batch}",
                           "--run-id", "{run_id}"), 2, False, False, "apply", False, None, "11c_digest_propose", None),
+    # ⑪f–⑪i 線索分流的影子（Phase 9E Step 9E.6）：只追加影子帳、不寫線索（library/private/lead_split，不取鎖）
+    ("11f_split_prepare", ("-m", "engine_b.lead_split", "prepare", "--run-id", "{run_id}", "--out", "{split_batch}"),
+     3, False, False, "command", False, None, "11b_digest_prepare", None),
+    ("11g_split_propose", (), 10, False, True, "llm", False, None, "11f_split_prepare", "lead_split"),
+    ("11h_integrity_after_split", (), 1, False, False, "integrity", True, None, None, None),
+    ("11i_split_apply", ("-m", "engine_b.lead_split", "apply", "--file", "{split_result}", "--batch", "{split_batch}",
+                         "--run-id", "{run_id}"), 2, False, False, "apply", False, None, "11g_split_propose", None),
     ("12_fiscal_year_backfill", ("scripts/backfill_fiscal_year_results.py", "--write"), 10, True, True,
      "command", False, None, None, None),
     ("13_materialize", ("-m", "webapp", "materialize", "--tracked", "--active-pages", "--prune-inactive",
@@ -169,10 +176,11 @@ def test_the_only_drain_step_just_starts_the_separate_task() -> None:
 
 
 def test_llm_steps_have_no_argv_in_the_list() -> None:
-    """LLM 呼叫的 argv 不住清單（由 1.3 的呼叫端與測試另守）；清單裡的 LLM 步驟只有這五個（2026-10-07 加每日摘要）。"""
+    """LLM 呼叫的 argv 不住清單（由 1.3 的呼叫端與測試另守）；清單裡的 LLM 步驟只有這六個（2026-10-07 加每日摘要、
+    2026-12-11 加線索分流）。"""
     llm = [s for s in DAILY_STEPS if s.kind == "llm"]
     assert [s.key for s in llm] == ["01c_radar_propose", "07a_triage_propose", "10b_prescreen_propose",
-                                    "10e_poll_propose", "11c_digest_propose"]
+                                    "10e_poll_propose", "11c_digest_propose", "11g_split_propose"]
     assert all(s.argv == () for s in llm)
     # 雷達三步跟著 `radar.enabled`（Phase 7 Step 7.0f）；其他步驟沒有開關
     assert {s.key for s in DAILY_STEPS if s.switch} == {"01b_radar_prepare", "01c_radar_propose", "01e_radar_apply"}
@@ -340,7 +348,8 @@ def test_happy_path_runs_every_step_and_records_them(tmp_path: Path) -> None:
     llm_keys = ("07a_triage_propose", "07b_triage_apply", "10b_prescreen_propose", "10c_prescreen_apply",
                 "01b_radar_prepare", "01c_radar_propose", "01e_radar_apply",
                 "10e_poll_propose", "10g_poll_apply",        # T2 輪詢（2026-10-06）：提議與套用跟著 executor=none
-                "11c_digest_propose", "11e_digest_apply")    # 每日摘要（2026-10-07）：同上
+                "11c_digest_propose", "11e_digest_apply",    # 每日摘要（2026-10-07）：同上
+                "11g_split_propose", "11i_split_apply")      # 線索分流的影子（2026-12-11）：同上
     assert all(status[k] == "skipped" for k in llm_keys), status
     assert all(v == "ok" for k, v in status.items() if k not in llm_keys), status
     assert run.record["status"] == "completed"
@@ -1297,6 +1306,45 @@ def test_prescreen_step_uses_the_same_llm_path_and_pairs_by_run_id(tmp_path: Pat
         llm_step.PRESCREEN_SCHEMA)
     apply_call = next(c for c in run.runner.calls if "prescreen-apply" in c)
     assert apply_call[apply_call.index("--run-id") + 1] == run.run_id
+
+
+def test_lead_split_step_uses_the_same_llm_path_and_records_the_actual_model(tmp_path: Path) -> None:
+    """⑪f–⑪i（Phase 9E Step 9E.6）：同一套呼叫與能力檢查；結果檔照 session 記實際的模型 id（config 寫的是別名）；
+    套用拿同一輪的 run_id。"""
+    runner = _batch_runner(tmp_path, [])
+
+    def write_batch(argv):
+        out = Path(argv[argv.index("--out") + 1])
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps({"run_id": argv[argv.index("--run-id") + 1], "items": [
+            {"lead_id": "L1", "title": "Acme 擴產", "body": "Acme 把產能擴到兩倍。", "impact": {"watches": []}}]}),
+            encoding="utf-8")
+
+    runner.hooks["engine_b.lead_split prepare"] = write_batch
+    llm = FakeLlm([LlmOutcome(status="ok", session_id="sp1", init=dict(INIT_OK), model="claude-sonnet-5-5",
+                              structured={"proposals": [{"lead_id": "L1", "route": "chase", "why": "有擴產數字"}]})])
+    config = _config(tmp_path, executor="claude")
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True, exist_ok=True)
+    (repo / ".git" / "config").write_text("[core]\n", encoding="utf-8")
+    run = DailyRun(root=repo, out_dir=tmp_path / "out", config_path=config, python="PY", runner=runner,
+                   lock_path=tmp_path / "lock.json", schtasks_query=lambda _n: SCHEDULE_XML, llm_runner=llm)
+    run.run()
+    rows = {r["key"]: r for r in run.record["steps"]}
+    assert rows["11g_split_propose"]["status"] == "ok", rows["11g_split_propose"]
+    assert rows["11h_integrity_after_split"]["status"] == "ok"
+    result = json.loads((tmp_path / "out" / f"lead_split_proposals_{run.date}.json").read_text(encoding="utf-8"))
+    assert result["run_id"] == run.run_id and result["proposals"][0]["session_id"] == "sp1"
+    assert result["session_models"] == {"sp1": "claude-sonnet-5-5"} and result["unsent"] == []
+    assert "Acme 把產能擴到兩倍。" in llm.calls[0]["prompt"]
+    assert llm.calls[0]["argv"][llm.calls[0]["argv"].index("--json-schema") + 1] == llm_step.schema_text(
+        llm_step.LEAD_SPLIT_SCHEMA)
+    apply_call = next(c for c in run.runner.calls if "engine_b.lead_split" in c and "apply" in c)
+    assert apply_call[apply_call.index("--run-id") + 1] == run.run_id
+    assert rows["11g_split_propose"]["time_limit_minutes"] == 15          # 沒寫 lead_split 段＝預設總時限
+    other = json.loads((tmp_path / "out" / f"digest_proposals_{run.date}.json").read_text(encoding="utf-8")) \
+        if (tmp_path / "out" / f"digest_proposals_{run.date}.json").exists() else {}
+    assert "session_models" not in other                                  # 其他任務的結果檔形狀不變
 
 
 def test_prescreen_prompt_gives_the_whole_text_and_marks_data(tmp_path: Path) -> None:

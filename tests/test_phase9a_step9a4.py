@@ -25,10 +25,13 @@ def test_real_daily_routine_keeps_opus_xhigh_for_every_llm_task() -> None:
     llm = load_llm()
     assert llm["claude_model"] == "opus"
     assert llm["claude_effort"] == "xhigh"
-    # Phase 9E Step 9E.4 第 7 點：預篩明寫 opus＋xhigh（日後頂層降級時它不跟著降）；其餘照舊繼承頂層
-    assert llm["step_models"] == {"prescreen": {"claude_model": "opus", "claude_effort": "xhigh"}}
+    # Phase 9E Step 9E.4 第 7 點：預篩明寫 opus＋xhigh（日後頂層降級時它不跟著降）；其餘照舊繼承頂層。
+    # 9E.6：線索分流照 plan 走 Sonnet（影子量過才放行；9E.9 量不過才換 Opus）——唯一一個明寫降級的步驟。
+    assert llm["step_models"] == {"prescreen": {"claude_model": "opus", "claude_effort": "xhigh"},
+                                  "lead_split": {"claude_model": "sonnet", "claude_effort": "high"}}
     for task in LLM_STEP_TASKS:
-        assert llm_step.resolve_step_model(llm, task) == ("opus", "xhigh")
+        expected = ("sonnet", "high") if task == "lead_split" else ("opus", "xhigh")
+        assert llm_step.resolve_step_model(llm, task) == expected, task
 
 
 def test_step_models_overrides_only_target_task_and_inherits_missing_fields(tmp_path: Path) -> None:

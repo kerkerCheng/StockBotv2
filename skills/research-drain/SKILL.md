@@ -225,6 +225,9 @@ git status --short
 
 **程式已經做掉的不重做**：（留位置——9E.9 線索分流、9E.10 等待歸位放行時才填；在那之前下面每一段照人判。）
 
+**影子期間不讀影子帳**（2026-12-11 起，Phase 9E Step 9E.6）：daily 每天替待查線索提議一次停放／值得追，記在 `library/private/lead_split/`——
+**這一輪不讀那個資料夾、不跑 `engine_b.lead_split report`**，線索照原文做到終局。你的終局是量它準不準的那把尺，看過提議就不是獨立的（和判等待不看預篩同一個理由）。
+
 **段「補分」（⑤「未 triage」；Phase 9E Step 9E.3）**：daily 沒分完的線索（每日上限截掉、LLM 失敗、無內文）由這一輪補分，
 排程輪與互動輪都做——照 [`skills/signal-triage`](../signal-triage/SKILL.md) 的五要素逐則分掉（無內文的先讀全文；
 `engine_b.cli drain` 段 0 列得出它們）：

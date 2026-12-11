@@ -593,3 +593,39 @@ def compose_digest_prompt(requests: Sequence[Mapping[str, Any]]) -> str:
         DIGEST_PROMPT.read_text(encoding="utf-8").strip(),
         f"## 本輪資料\n\n{DATA_START}\n{data}\n{DATA_END}",
     ]) + "\n"
+
+
+# ---------------------------------------------------------------------------
+# 線索分流（⑪g；Phase 9E Step 9E.6）：每則待查線索提議 park／chase——影子期只記、不執行
+# ---------------------------------------------------------------------------
+
+LEAD_SPLIT_PROMPT = ROOT / "crons" / "lead_split_prompt.md"
+LEAD_SPLIT_SCHEMA = ROOT / "crons" / "lead_split_schema.json"
+#: 交給模型的欄位（白名單）：`key`／`entered_pq1_at`／`user_named` 是程式記帳用的，不給——尤其「使用者點名」：
+#: 影子期量的就是程式會不會停放它們，模型知道了就量不到（L12）。
+LEAD_SPLIT_FIELDS: tuple[str, ...] = ("lead_id", "source", "source_class", "published_at", "url", "title", "body",
+                                      "triage_reason", "impact", "companies", "same_parked")
+
+
+def _trace_status_menu() -> str:
+    from engine_b.lead_split import SYSTEM_ONLY_STATUSES
+
+    payload = json.loads((ROOT / "config" / "lead_trace_status.json").read_text(encoding="utf-8"))
+    lines = ["## 可用的 trace_status（只能挑這幾個）", ""]
+    for name, spec in (payload.get("statuses") or {}).items():
+        if name in SYSTEM_ONLY_STATUSES or not isinstance(spec, Mapping):
+            continue
+        kind = "終局" if spec.get("terminal") else "非終局"
+        lines.append(f"- `{name}`（{kind}｜{spec.get('label') or name}）：{' '.join(str(spec.get('description') or '').split())}")
+    return "\n".join(lines)
+
+
+def compose_lead_split_prompt(items: Sequence[Mapping[str, Any]]) -> str:
+    """固定指示（`crons/lead_split_prompt.md`）＋可用的 trace_status（照登記表當場列，L16：字彙只有一份）＋程式組的批次。
+    **資料只來自 `engine_b.lead_split.prepare`**——模型零工具、看不到圖；欄位走白名單。"""
+    data = json.dumps([{k: item.get(k) for k in LEAD_SPLIT_FIELDS} for item in items], ensure_ascii=False, indent=1)
+    return "\n\n".join([
+        LEAD_SPLIT_PROMPT.read_text(encoding="utf-8").strip(),
+        _trace_status_menu(),
+        f"## 本輪批次（{len(items)} 則）\n\n{DATA_START}\n{data}\n{DATA_END}",
+    ]) + "\n"

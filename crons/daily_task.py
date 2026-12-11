@@ -235,6 +235,19 @@ DAILY_STEPS: tuple[DailyStep, ...] = (
     DailyStep("11e_digest_apply", "每日摘要套用（程式驗每句引用的 lead id 都在今天的資料裡）",
               ("-m", "engine_b.digest", "apply", "--file", "{digest_result}", "--batch", "{digest_batch}",
                "--run-id", "{run_id}"), 2, False, False, kind="apply", requires="11c_digest_propose"),
+    # ⑪f–⑪i 線索分流的影子（Phase 9E Step 9E.6）：每則待查線索（triaged_go）提議一次 park／chase，**影子期只追加影子帳、
+    # 不寫任何線索**（`library/private/lead_split/`，不取鎖）。批次照抄 ⑪b 的影響對照——⑪b 沒成功就跳過（requires），
+    # 對照檔帶錯誤時 ⑪f 自己失敗並印原因：缺席不補 0（L11-6 ④①）。模型零工具、Sonnet（`llm.step_models.lead_split`）。
+    DailyStep("11f_split_prepare", "線索分流：組待查線索的批次（照抄影響對照、附名冊與圖、同網址已停放的）",
+              ("-m", "engine_b.lead_split", "prepare", "--run-id", "{run_id}", "--out", "{split_batch}"),
+              3, False, False, requires="11b_digest_prepare"),
+    DailyStep("11g_split_propose", "線索分流提議（claude -p 零工具、只回 JSON）",
+              (), 10, False, True, kind="llm", requires="11f_split_prepare", llm_task="lead_split"),
+    DailyStep("11h_integrity_after_split", "保險檢查（LLM 步驟前後指紋）",
+              (), 1, False, False, kind="integrity", essential=True),
+    DailyStep("11i_split_apply", "線索分流套用（影子：程式驗證後只追加影子帳，不寫線索）",
+              ("-m", "engine_b.lead_split", "apply", "--file", "{split_result}", "--batch", "{split_batch}",
+               "--run-id", "{run_id}"), 2, False, False, kind="apply", requires="11g_split_propose"),
     DailyStep("12_fiscal_year_backfill", "XBRL 基期補值（mechanical 欄位）",
               ("scripts/backfill_fiscal_year_results.py", "--write"), 10, True, True),
     # `--layer-notes`（2026-10-07 個股頁 plan S4b）：層說明閱讀頁，**只讀** ledger——寫層說明只在互動 session
@@ -334,7 +347,7 @@ def chunk_items(batch: Sequence[Mapping[str, Any]], size: int, *, key: str | Non
 
 #: 有整步總時限的 LLM 步驟（Phase 9E Step 9E.4）：每日硬上限的單位是分鐘、不是份數——呼叫次數沒有上限，
 #: 到時限不再開新的一批；這種步驟可以同時跑多個 `claude -p`、單批逾時或壞 JSON 只丟那一批。
-TIME_LIMITED_LLM_TASKS: tuple[str, ...] = ("prescreen",)
+TIME_LIMITED_LLM_TASKS: tuple[str, ...] = ("prescreen", "lead_split")
 
 
 def step_time_limit_minutes(step: DailyStep, llm: Mapping[str, Any] | None) -> float | None:
@@ -499,6 +512,8 @@ class DailyRun:
             "poll_result": str(self.out_dir / f"watch_poll_proposals_{self.date}.json"),
             "digest_batch": str(self.out_dir / f"digest_batch_{self.date}.json"),
             "digest_result": str(self.out_dir / f"digest_proposals_{self.date}.json"),
+            "split_batch": str(self.out_dir / f"lead_split_batch_{self.date}.json"),
+            "split_result": str(self.out_dir / f"lead_split_proposals_{self.date}.json"),
         }
 
     def _expand(self, argv: Sequence[str]) -> list[str]:
@@ -835,6 +850,16 @@ class DailyRun:
                     "batch_key": "requests", "out_key": "bullets", "schema": llm_step.DIGEST_SCHEMA,
                     "compose": llm_step.compose_digest_prompt, "chunk": 1, "side_lists": ("impacts",),
                     "stamp": lambda item, session: {**item, "session_id": session}}
+        if task == "lead_split":
+            # 線索分流（Phase 9E Step 9E.6）：零工具；沿用 9E.4 的平行與總時限（數字住 config `lead_split` 段，load_llm 投影）；
+            # 單批逾時或壞 JSON 只丟那一批、沒送出的線索寫進 `unsent`（明天重排）；結果檔記每個 session 實際的模型 id
+            return {"batch": Path(paths["split_batch"]), "result": Path(paths["split_result"]),
+                    "batch_key": "items", "out_key": "proposals", "schema": llm_step.LEAD_SPLIT_SCHEMA,
+                    "compose": llm_step.compose_lead_split_prompt,
+                    "chunk": int(self.llm["lead_split_chunk_size"]),
+                    "parallel": int(self.llm["lead_split_parallel"]), "partial_ok": True,
+                    "unsent_keys": ("lead_id",), "record_models": True,
+                    "stamp": lambda item, session: {**item, "session_id": session}}
         raise ValueError(f"未知 LLM 任務：{task}")
 
     def _llm_propose(self, step: DailyStep, now: datetime) -> None:
@@ -1018,6 +1043,10 @@ class DailyRun:
                 item_key = spec.get("item_key")
                 search_calls.append({**collector.as_record(), "session_id": outcome.session_id,
                                      "items": [str(i.get(item_key)) for i in chunks[index]] if item_key else []})
+        if spec.get("record_models"):
+            # 實際的模型 id（config 寫的是別名，CLI 解析成哪一版只有 stream 知道）：套用步驟照 session 記進帳（9E.6）
+            extra["session_models"] = {str(outcomes[i][0].session_id): outcomes[i][0].model
+                                       for i in sorted(outcomes) if i not in dropped_batches}
         if make_collector is not None:
             extra["search"] = llm_step.merge_search_records(search_calls)   # 整輪聯集（雷達讀它；一次呼叫時與以前相同）
             extra["search_calls"] = search_calls                            # 逐次（T2 輪詢按這個歸屬）

@@ -759,7 +759,7 @@ def documents_block(*, asking: Sequence[Mapping[str, Any]] | None, problem: str 
 #: LLM 步驟的短名（只給 Discord 那一則用；完整標籤在執行紀錄）。
 LLM_STEP_WORDS: Mapping[str, str] = {"01c_radar_propose": "外部雷達", "07a_triage_propose": "分類",
                                      "10b_prescreen_propose": "預篩", "10e_poll_propose": "T2 輪詢",
-                                     "11c_digest_propose": "每日摘要"}
+                                     "11c_digest_propose": "每日摘要", "11g_split_propose": "線索分流"}
 
 
 def _last_line(text: Any) -> str:

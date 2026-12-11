@@ -116,7 +116,10 @@ LLM_EXECUTORS = ("none", "claude")
 #: 而 CLI 升版會悄悄改掉它——2026-10-28 實測 2.1.281→2.1.311 由 high 變 medium，雷達一輪由 4–9 則掉到 1 則。
 CLAUDE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 #: `llm.step_models` 可按步覆寫模型的封閉步驟名（Phase 9A Step 9A.4：預設空 dict 全部繼承頂層 `opus + xhigh`）。
-LLM_STEP_TASKS = ("triage", "prescreen", "poll", "digest", "radar")
+LLM_STEP_TASKS = ("triage", "prescreen", "poll", "digest", "radar", "lead_split")
+#: 線索分流（Phase 9E Step 9E.6）的數字住 `lead_split` 段（SSOT），`load_llm` 投影成 `llm.lead_split_<鍵>`——
+#: daily 的平行與總時限機制（9E.4）照 `llm.<task>_*` 讀，不另寫一套。段缺席時用這組預設（缺它不該讓其他 LLM 步驟一起停）。
+LEAD_SPLIT_LLM_KEYS: dict[str, Any] = {"chunk_size": 15, "parallel": 2, "timeout_minutes": 10, "total_minutes": 15}
 _STEP_MODEL_KEYS = frozenset({"claude_model", "claude_effort"})
 #: T2 輪詢（daily ⑩e）的每次呼叫 timeout 與每次幾條等待；config 沒寫時用這兩個值。
 #: 每次 1 條是刻意的（R2 條件 1）：⑩g 只認負責這條的那一次呼叫搜過的東西，一次多條就驗不出同一次呼叫裡的照抄。
@@ -153,10 +156,14 @@ def load_llm(path: Path = DEFAULT_CONFIG, *, repo_root: Path = ROOT) -> dict[str
     # 寫了就照下面同一套驗——打錯的數字比沒有更危險。
     for key, default in POLL_LLM_DEFAULTS.items():
         llm.setdefault(key, default)
+    split = payload.get("lead_split") if isinstance(payload.get("lead_split"), dict) else {}
+    for key, default in LEAD_SPLIT_LLM_KEYS.items():
+        llm[f"lead_split_{key}"] = split.get(key, default)
     for key in ("triage_timeout_minutes", "prescreen_timeout_minutes", "poll_timeout_minutes", "digest_timeout_minutes",
-                "prescreen_total_minutes"):
+                "prescreen_total_minutes", "lead_split_timeout_minutes", "lead_split_total_minutes"):
         _positive_number(llm, key, "llm")
-    for key in ("triage_chunk_size", "prescreen_chunk_size", "poll_chunk_size", "prescreen_parallel"):
+    for key in ("triage_chunk_size", "prescreen_chunk_size", "poll_chunk_size", "prescreen_parallel",
+                "lead_split_chunk_size", "lead_split_parallel"):
         chunk = llm.get(key)
         if isinstance(chunk, bool) or not isinstance(chunk, int) or chunk < 1:
             raise ValueError(f"llm.{key} 必須是 ≥1 的整數")
