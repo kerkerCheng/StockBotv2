@@ -273,6 +273,10 @@ def _apply_ack(data: dict[str, Any], watch_id: str, disposition: str, note: str,
             watch["judgment"] = {"at": receipt["at"], "touches": "yes", "note": note, "via": "narrative_ack",
                                  "lead_id": (watch.get("woken_by") or {}).get("lead_id"),
                                  "handled": {"at": receipt["at"], "verb": disposition, "brief_id": brief_id}}
+        if watch.get("kind") == ew.SEMANTIC_KIND:
+            # 2026-12-11 R2 B2（failure log #209 的對稱面）：這一次醒來比中、還沒有逐份判定的文件，整條收掉時逐份記下——
+            # 敘事改寫是整條處置，**不是**逐份判觸及；沒記就和「有人對過條件」同形（L12、INV-3）。`ew.ack_unjudged_counts` 數它。
+            receipt["unjudged_leads"] = ew.pending_leads(watch)
         watch["status"] = "consumed"
         watch["closed"] = receipt
     elif state == "touched":

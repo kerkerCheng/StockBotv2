@@ -509,10 +509,8 @@ def collect(*, today: date, leads_store: Mapping[str, Any], watches: Sequence[Ma
     def wake_hold() -> None:
         held = [w for w in watches if qs.classify_watch(w) == "wake_screen_hold"]
         documents = {str((w.get("woken_by") or {}).get("lead_id")) for w in held}
-        unrelated = sum(1 for w in held if ew.wake_screen(w) == "held_unrelated")
+        # 不拆「預篩標無關／還沒預篩」（2026-12-11 R2 B1）：⑤ 進短版與 drain 的讀法，判叫醒之前就印出預篩結論的分布
         bits = [f"{len(documents)} 份文件"] if held else []
-        if held:
-            bits.append(f"預篩標無關 {unrelated}、還沒預篩 {len(held) - unrelated}")
         put("todo.wake_hold", len(held), work="；".join(bits) or None,
             oldest_days=_oldest((_woken_at(w) for w in held), today))
 

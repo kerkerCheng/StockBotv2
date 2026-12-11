@@ -300,6 +300,17 @@ Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json   # 10b_prescr
 & '.venv\Scripts\python.exe' -m engine_b.event_watch semantic-queue   # 不應出現 likely_／預篩字樣
 ```
 
+**同日 R2（9E.4＋9E.5）NO_GO 之後的修法（同一套五步）**：①命令字串、主機、工具、權限照舊；無人值守會跑到的改動四處——
+`todo sync` 的回補**先關**（`backfill_docs_per_day` 40→0，使用者選「先關回補」：回補第一天會叫醒 58 條 `brief:` 語意等待、
+敘事改寫整條收掉不逐份判）；`consume-fired`（daily ⑨、排程 drain 機械段）的擋下清單**拿掉 `screen`**（判叫醒之前就印出預篩結論）；
+⑤「新文件叫醒待判」那一格只印份數、不拆「標無關／還沒預篩」；`judge_wake` 的判定一律記 `saw_prescreen=true`（`wake_queue_population`：
+叫醒佇列的母體本身就透露結論）。②寫入端多兩道拒收／紀錄：語意等待還有待判文件時 `reactivate` 拒收（指路逐份 `judge`）；
+敘事改寫（`brief --add` 的 `acknowledged_touched[]`）整條收掉醒著的語意等待時，收據逐份記 `unjudged_leads`——**不擋寫入**，排程 drain
+不會因此卡住。research-drain 敘事改寫段補 ⓪′「先逐份判、再決定要不要改寫」。③不加放行。④`tests/test_settle_shadow.py` 補 9 條
+（審查者抓到漏網的五個變異 M3／M4／M5／M10／M15＋手動 reactivate、敘事整條收掉兩種處置、回補 tally）、`tests/test_wake_screen.py` 改三處；
+變異 11 條全紅（私有區 `mutate_r2fix.py`）。⑤真帳 `counters`：「歸位影子還沒開始（1 天後）…#209 回補暫停（每天 0 份）、剩 1955 對…
+敘事收尾沒逐份判 0 份（0 條）」——起日改 2026-12-12（12-11 落地當天 daily 已跑完、沒有一格 settle）。
+
 #### Sandbox impact review 五步（2026-12-10：Phase 9C Step 9C.7 補記——9C.3、修訂 A8、9C.3f、failure log #208 四處排程會跑的改動當時沒寫；＋#206 第 2 次當下修）
 
 9C.7 對 9C 期間每個 commit 逐一對照「排程會跑的檔」時，這四處改到 ⑬ 物化或寫入端（排程 drain 也會走），當時的 commit 沒附五步——補在這裡。

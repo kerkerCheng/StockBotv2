@@ -185,7 +185,9 @@ def test_judge_wake_copies_the_cell_too() -> None:
     ew.flag(data, "ew_w", lead_id="E1", verdict="likely_unrelated", settle=cell)
     assert ew.wake_screen(watch) == "held_unrelated"         # 影子：照舊擋著等互動
     judgment = ew.judge_wake(data, "ew_w", touches=False, note="信用合約")
-    assert judgment["prescreen_settle"] == cell and judgment["saw_prescreen"] is False
+    assert judgment["prescreen_settle"] == cell
+    # R2 B1：叫醒佇列的母體本身就透露預篩結論——沒加 --show-prescreen 也記成看過、量測不計
+    assert judgment["saw_prescreen"] is True and judgment["saw_prescreen_why"] == ew.WAKE_QUEUE_POPULATION
 
 
 def test_flag_refuses_a_reason_outside_the_vocabulary(tmp_path) -> None:
@@ -333,10 +335,103 @@ def test_shadow_line_counts_and_says_wait_for_you_after_expiry(tmp_path) -> None
     ew.judge(data, data["watches"][0]["watch_id"], touches=True, note="其實觸及", quote="entered volume production")
     data["watches"][1]["prescreen_shown"] = {"L1": "2026-12-12T01:00:00+00:00"}
     ew.judge(data, data["watches"][1]["watch_id"], touches=False, note="看過才判的")
-    line = ew.settle_shadow_line(data, settle=SHADOW, today=date(2026, 12, 12))
+    line = ew.settle_shadow_line(data, settle=SHADOW, today=date(2026, 12, 12), backfill_limit=40)
     assert line.startswith("歸位影子第 2 天／28")
     assert "程式會歸位 2 對、其中已有獨立判定 1 對" in line
-    assert f"改判觸及 1 對〔{data['watches'][0]['watch_id']}〕" in line and "看過預篩不計 1 筆" in line
-    late = ew.settle_shadow_line(data, settle=SHADOW, today=date(2027, 1, 8))
+    assert f"改判觸及 1 對〔{data['watches'][0]['watch_id']}〕" in line and "看過預篩不計 1 筆（其中叫醒類 0" in line
+    late = ew.settle_shadow_line(data, settle=SHADOW, today=date(2027, 1, 8), backfill_limit=40)
     assert late.startswith("**歸位影子期滿（第 29 天／28），等你看**")
-    assert "#209 回補剩 0 對" in line
+    assert "#209 回補剩 0 對" in line and "敘事收尾沒逐份判 0 份（0 條）" in line
+    paused = ew.settle_shadow_line(data, settle=SHADOW, today=date(2026, 12, 12), backfill_limit=0)
+    assert "#209 回補暫停（每天 0 份）、剩 0 對" in paused       # 關著就說關著，不是每天一樣的「剩 N 對」
+
+
+# ---------------------------------------------------------------------------
+# 2026-12-11 R2（9E.4＋9E.5 NO_GO）之後補的：沒被測試守著的五個變異、手動回 active、敘事整條收掉
+# ---------------------------------------------------------------------------
+
+def test_show_prescreen_also_marks_docs_that_arrived_while_awake(monkeypatch, capsys) -> None:
+    """M3：印了「醒著之後才到」那幾份的結論，也要記成看過。"""
+    data = _queue_data()
+    semantic = data["watches"][0]
+    monkeypatch.setattr(ew, "fresh_matches",
+                        lambda watch, store: [("D3", [SIVERS])] if watch is semantic else [])
+    out, _saved = _run_queue(monkeypatch, capsys, data, "semantic-queue", "--show-prescreen")
+    assert "D3（醒著之後才到）" in out and "D3" in semantic["prescreen_shown"]
+
+
+def test_wake_queue_show_prescreen_marks_the_current_doc(monkeypatch, capsys) -> None:
+    """M4：叫醒佇列印了現在輪到的那一份的結論，也要記成看過（判定另外一律記看過，見 B1）。"""
+    data = _queue_data()
+    _out, saved = _run_queue(monkeypatch, capsys, data, "wake-queue", "--show-prescreen")
+    assert saved == [1] and set(data["watches"][1]["prescreen_shown"]) == {"E1"}
+
+
+def test_docs_matched_in_a_wake_are_not_swallowed_before_judging() -> None:
+    """M5：9E.4 之後的醒法——同一刻比中的都在 `matched`，還沒判也不是 #209 吞掉的，不回補。"""
+    data = _fresh()
+    watch = _semantic(data)
+    watch["status"] = "fired"
+    watch["consumed_leads"] = ["D0", "D5"]
+    watch["woken_by"] = {"kind": ew.SEMANTIC_KIND, "lead_id": "D0", "matched": ["D0", "D5"],
+                         "at": "2026-12-11T00:00:00+00:00"}
+    assert ew.unrecorded_leads(watch) == [] and ew.backfill_pending(data) == {}
+    assert ew.pending_leads(watch) == ["D0", "D5"]                       # 它們在判定佇列裡，不在回補裡
+
+
+def test_backfill_daily_cap_counts_by_the_taipei_day() -> None:
+    """M10：daily 05:30 台北＝前一天 UTC；每日上限照排程時區的日期數。"""
+    data, leads, *_rest = _backfill_data()
+    ew.backfill_209(data, leads, today=date(2026, 12, 12), limit=1, now="2026-12-11T21:30:00+00:00")
+    assert ew.backfilled_on(data, date(2026, 12, 12)) == {"D3"}
+    assert ew.backfilled_on(data, date(2026, 12, 11)) == set()
+
+
+def test_backfill_leaves_wake_kinds_alone() -> None:
+    """M15：只回補語意等待；叫醒類（追源／讀圖）沒紀錄的配對是沒量的剩餘，不排（R2 S3）。"""
+    data = _fresh()
+    data["watches"].append({"watch_id": "ew_w", "kind": "entity_filing_signal", "status": "active", "wake_lead": "P1",
+                            "entities": ["co:axt"], "consumed_leads": ["E1"], "expires": "2027-01-01"})
+    assert ew.unrecorded_leads(data["watches"][0]) == ["E1"] and ew.backfill_pending(data) == {}
+
+
+def test_manual_reactivate_refuses_a_semantic_wait_with_unjudged_docs() -> None:
+    """S1：手動回 active 會把沒判的文件算成看過——拒收；逐份判完自己回 active。叫醒類照舊可以（放行本身的語意）。"""
+    data = _queue_data()
+    with pytest.raises(ew.EventWatchError, match="2 份文件沒判"):
+        ew.reactivate(data, "ew_s", note="手動")
+    assert data["watches"][0]["status"] == "fired"
+    ew.judge(data, "ew_s", touches=False, note="無關", lead_id="D1")
+    ew.judge(data, "ew_s", touches=False, note="無關", lead_id="D2")
+    assert data["watches"][0]["status"] == "active"
+    ew.reactivate(data, "ew_w")
+    assert data["watches"][1]["status"] == "active"
+
+
+@pytest.mark.parametrize("disposition, unjudged", [("still_holds", ["D2"]), ("thesis_changed", ["D2"])])
+def test_narrative_ack_records_each_doc_it_closes_without_judging(disposition, unjudged) -> None:
+    """B2：敘事改寫整條收掉醒著的語意等待時，沒逐份判的文件逐份記下（不是判過觸及），計數器數得到。"""
+    from engine_b import narrative_watches as nw
+
+    data = _queue_data()
+    semantic = data["watches"][0]
+    semantic["source_ref"] = "brief:SIVE.ST#d1"
+    if disposition == "still_holds":
+        ew.judge(data, "ew_s", touches=False, note="無關", lead_id="D1")          # D1 逐份判過
+    assert nw._apply_ack(data, "ew_s", disposition, "敘事照舊", "br_y") == "fired"
+    assert semantic["status"] == "consumed" and semantic["closed"]["unjudged_leads"] == unjudged
+    assert ew.ack_unjudged_counts(data) == {"watches": 1, "docs": 1}
+    assert "敘事收尾沒逐份判 1 份（1 條）" in ew.settle_shadow_line(data, settle=SHADOW, today=date(2026, 12, 12),
+                                                                backfill_limit=40)
+
+
+def test_backfill_tally_counts_docs_closed_by_a_narrative_rewrite_apart() -> None:
+    from engine_b import narrative_watches as nw
+
+    data, leads, a, _b, _ended = _backfill_data()
+    a["source_ref"] = "brief:SIVE.ST#d1"
+    ew.backfill_209(data, leads, today=date(2026, 12, 12), limit=3)
+    ew.judge(data, a["watch_id"], touches=False, note="無關", lead_id="D3")
+    nw._apply_ack(data, a["watch_id"], "still_holds", "敘事照舊", "br_y")
+    tally = ew.backfill_tally(data)
+    assert (tally["judged"], tally["closed_unjudged"]) == (1, 2)                # D2、D1 整條收掉、沒逐份判

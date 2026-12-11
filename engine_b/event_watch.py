@@ -100,6 +100,8 @@ SCREENED_WAKE_KINDS = frozenset({"entity_filing_signal", "related_entity_signal"
 #: `wake_screen` 的回傳（封閉）：放行、擋下等預篩、擋下等確認（預篩標無關）。
 WAKE_SCREEN_STATES = ("pass", "held_unscreened", "held_unrelated")
 WAKE_HELD_STATES = frozenset({"held_unscreened", "held_unrelated"})
+#: 叫醒類判定記成看過預篩的原因（`saw_prescreen_why`；2026-12-11 R2 B1）：佇列的母體本身就透露預篩結論。
+WAKE_QUEUE_POPULATION = "wake_queue_population"
 
 # tier-1 判斷的 SSOT 在 lead_refs（leads 與 event_watch 共用，放低層才不循環 import）。
 from engine_b.lead_refs import PRIMARY_SOURCE_TIER, is_primary_source  # noqa: F401
@@ -1345,9 +1347,18 @@ def reactivate(data: dict[str, Any], watch_id: str, *, note: str | None = None) 
 
     `note` 進 `reactivations`（append，不覆蓋 `note` 那格建 watch 時寫的原始理由）——
     「為什麼判定無關」是稽核要看的東西，不得只活在某個 session 的 transcript 裡。
+
+    ⚠ 語意等待這一次醒來還有沒判的文件就拒收（2026-12-11 R2 S1；failure log #209 的對稱面）：回 active 會把那幾份留在
+    `consumed_leads`／`reactivations` 裡、之後不再叫醒也不回補——沒人對過條件的文件被算成看過。逐份 `judge`，全部判完自己回 active。
+    追源／讀圖的叫醒放行時其餘文件一起收掉是放行本身的語意，不擋。
     """
     for watch in data["watches"]:
         if watch["watch_id"] == watch_id and watch.get("status") == "fired":
+            pending = pending_leads(watch) if watch.get("kind") == SEMANTIC_KIND else []
+            if pending:
+                raise EventWatchError(
+                    f"{watch_id} 這一次醒來還有 {len(pending)} 份文件沒判（{', '.join(pending[:3])}）——逐份 "
+                    f"`judge {watch_id} --lead <lead_id> --touches no|yes`，全部判完會自己回 active")
             watch["status"] = "active"
             entry: dict[str, Any] = {"at": _now(), "woken_by": watch.get("woken_by")}
             if note:
@@ -1574,10 +1585,17 @@ def judge_target_error(watch: Mapping[str, Any], lead_id: str | None, leads: Map
 def _judgment_prescreen(watch: Mapping[str, Any], lead: str) -> dict[str, Any]:
     """判定紀錄裡和預篩有關的三格（`judge`、`judge_wake` 同一支，L16）：那一對當時的預篩結論、「程式會不會歸位」
     （9E.5；沒標旗或標旗時是 off ＝ None），與這一筆判定之前那一對的預篩結論有沒有被印給判的人看過（`prescreen_shown`，
-    佇列加 `--show-prescreen` 時記下）。**`saw_prescreen` 這個鍵在不在＝是不是 9E.5 之後的判定**；量測只數 False 的那幾筆。"""
+    佇列加 `--show-prescreen` 時記下）。**`saw_prescreen` 這個鍵在不在＝是不是 9E.5 之後的判定**；量測只數 False 的那幾筆。
+
+    ⚠ 叫醒類（追源／讀圖，`judge_wake`）一律記成看過（2026-12-11 R2 B1）：叫醒佇列的母體本來就只有「還沒預篩」與
+    「預篩說無關」兩種（標可能觸及或看不出的已經自己放行），全文存檔在不在也透露有沒有預篩過——判的人結構上看得到結論，
+    不是獨立判定；`saw_prescreen_why` 記這個原因，量測不計。獨立量測只剩語意等待。"""
     flagged = pair_flag(watch, lead) or {}
-    return {"prescreen_verdict": flagged.get("verdict"), "prescreen_settle": flagged.get("settle"),
-            "saw_prescreen": lead in (watch.get("prescreen_shown") or {})}
+    out = {"prescreen_verdict": flagged.get("verdict"), "prescreen_settle": flagged.get("settle"),
+           "saw_prescreen": lead in (watch.get("prescreen_shown") or {})}
+    if watch.get("kind") in SCREENED_WAKE_KINDS:
+        out.update(saw_prescreen=True, saw_prescreen_why=WAKE_QUEUE_POPULATION)
+    return out
 
 
 def mark_prescreen_shown(watch: dict[str, Any], leads: Iterable[str]) -> list[str]:
@@ -1895,13 +1913,14 @@ def backfill_209(data: dict[str, Any], leads: Mapping[str, Any], *, today: date 
 def backfill_tally(data: Mapping[str, Any]) -> dict[str, int]:
     """#209 回補到目前的總數（寫回 failure log #209 與 closeout 的那一行）：排回判定幾對、預篩說可能觸及幾對、判定觸及幾對。"""
     out = dict.fromkeys(("pairs", "flagged", "likely_touches", "likely_unrelated", "cannot_tell",
-                         "judged", "touches", "remaining_pairs"), 0)
+                         "judged", "touches", "closed_unjudged", "remaining_pairs"), 0)
     for watch in data["watches"]:
         backfilled = {str(lead) for woken in _episodes(watch) for lead in woken.get("backfill") or {}}
         if not backfilled:
             continue
         entries = [*(watch.get("judgments") or []), *(watch.get("wake_judgments") or []),
                    *([watch["judgment"]] if isinstance(watch.get("judgment"), Mapping) else [])]
+        unjudged = set(_ack_unjudged(watch))
         for lead in backfilled:
             out["pairs"] += 1
             verdict = (pair_flag(watch, lead) or {}).get("verdict")
@@ -1912,8 +1931,25 @@ def backfill_tally(data: Mapping[str, Any]) -> dict[str, int]:
             if mine:
                 out["judged"] += 1
                 out["touches"] += int(any(e.get("touches") == "yes" for e in mine))
+            elif lead in unjudged:                  # 敘事改寫整條收掉、這一份沒逐份判（R2 B2）：另數，不算已判
+                out["closed_unjudged"] += 1
     out["remaining_pairs"] = sum(len(ids) for ids in backfill_pending(data).values())
     return out
+
+
+def _ack_unjudged(watch: Mapping[str, Any]) -> list[str]:
+    """敘事改寫整條收掉這條語意等待時、逐份記下的沒判文件（`narrative_watches._apply_ack`，2026-12-11 R2 B2）。"""
+    closed = watch.get("closed")
+    if not isinstance(closed, Mapping) or closed.get("kind") != "narrative_ack":
+        return []
+    return [str(lead) for lead in closed.get("unjudged_leads") or ()]
+
+
+def ack_unjudged_counts(data: Mapping[str, Any]) -> dict[str, int]:
+    """常駐計數（零 LLM）：敘事改寫整條收掉、比中卻沒逐份判的文件——幾條等待、幾份文件。#209 那一型往前的漏（INV-3：
+    整條處置不是逐份判觸及，要數得到；12-11 之前收掉的沒有逐份紀錄，不回推）。"""
+    rows = [_ack_unjudged(w) for w in data["watches"]]
+    return {"watches": sum(1 for r in rows if r), "docs": sum(len(r) for r in rows)}
 
 
 def settle_shadow(data: Mapping[str, Any], *, settle: Mapping[str, Any] | None = None,
@@ -1928,13 +1964,14 @@ def settle_shadow(data: Mapping[str, Any], *, settle: Mapping[str, Any] | None =
     total = int(settle["shadow_days"])
     out: dict[str, Any] = {"mode": "shadow", "day": (day - start).days + 1, "days": total,
                            "expired": (day - start).days + 1 > total, "would": 0, "independent": 0,
-                           "overturned": [], "saw_prescreen": 0}
+                           "overturned": [], "saw_prescreen": 0, "saw_population": 0}
     for watch in data["watches"]:
         entries = [e for e in [*(watch.get("judgments") or []), *(watch.get("wake_judgments") or []),
                                *([watch["judgment"]] if isinstance(watch.get("judgment"), Mapping) else [])]
                    if isinstance(e, Mapping)]
-        out["saw_prescreen"] += sum(1 for e in entries if e.get("saw_prescreen") is True
-                                    and (_stamp_day(e.get("at")) or start) >= start)
+        seen = [e for e in entries if e.get("saw_prescreen") is True and (_stamp_day(e.get("at")) or start) >= start]
+        out["saw_prescreen"] += len(seen)
+        out["saw_population"] += sum(1 for e in seen if e.get("saw_prescreen_why") == WAKE_QUEUE_POPULATION)
         flags = dict(watch.get("semantic_flags") or {})
         legacy = watch.get("semantic_flag")
         if isinstance(legacy, Mapping) and legacy.get("lead_id") and legacy["lead_id"] not in flags:
@@ -1955,12 +1992,18 @@ def settle_shadow(data: Mapping[str, Any], *, settle: Mapping[str, Any] | None =
 
 
 def settle_shadow_line(data: Mapping[str, Any], *, settle: Mapping[str, Any] | None = None,
-                       today: date | None = None) -> str:
-    """心跳段 3 與 `event_watch counters` 共用的那一行（一個 owner，L16）。期滿改印「歸位影子期滿，等你看」（INV-2：不自己續、不自己放行）。"""
+                       today: date | None = None, backfill_limit: int | None = None) -> str:
+    """心跳段 3 與 `event_watch counters` 共用的那一行（一個 owner，L16）。期滿改印「歸位影子期滿，等你看」（INV-2：不自己續、不自己放行）。
+    回補每天 0 份時寫「暫停」，不讓「剩 N 對」每天一樣、看不出是停著（2026-12-11 R2 之後先關回補）。"""
     s = settle_shadow(data, settle=settle, today=today)
     tally = backfill_tally(data)
-    backfill = (f"｜#209 回補剩 {tally['remaining_pairs']} 對（已排回判定 {tally['pairs']} 對：預篩說可能觸及 "
-                f"{tally['likely_touches']}、已判 {tally['judged']}、判觸及 {tally['touches']}）")
+    acked = ack_unjudged_counts(data)
+    limit = int(load_config()["backfill_docs_per_day"] if backfill_limit is None else backfill_limit)
+    backfill = ((f"｜#209 回補暫停（每天 0 份）、剩 {tally['remaining_pairs']} 對" if limit == 0
+                 else f"｜#209 回補剩 {tally['remaining_pairs']} 對")
+                + f"（已排回判定 {tally['pairs']} 對：預篩說可能觸及 {tally['likely_touches']}、已判 {tally['judged']}、"
+                f"判觸及 {tally['touches']}、敘事改寫整條收掉沒逐份判 {tally['closed_unjudged']}）"
+                + f"｜敘事收尾沒逐份判 {acked['docs']} 份（{acked['watches']} 條）")
     if s.get("mode") != "shadow":
         return f"歸位影子：沒開（settle.mode={s.get('mode')}）" + backfill
     head = (f"**歸位影子期滿（第 {s['day']} 天／{s['days']}），等你看**" if s["expired"]
@@ -1969,7 +2012,7 @@ def settle_shadow_line(data: Mapping[str, Any], *, settle: Mapping[str, Any] | N
     overturned = s["overturned"]
     return (f"{head}｜程式會歸位 {s['would']} 對、其中已有獨立判定 {s['independent']} 對"
             f"｜改判觸及 {len(overturned)} 對" + (f"〔{'、'.join(overturned)}〕" if overturned else "")
-            + f"｜看過預篩不計 {s['saw_prescreen']} 筆" + backfill)
+            + f"｜看過預篩不計 {s['saw_prescreen']} 筆（其中叫醒類 {s['saw_population']}：佇列本身就透露）" + backfill)
 
 
 def primary_coverage() -> frozenset[str]:

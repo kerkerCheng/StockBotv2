@@ -1604,8 +1604,9 @@ def consume_fired_lead_watches(
             consumed.append({"watch_id": watch_id, "lead_id": lead_id, "reason": "lead 已明示不等（trace_trigger_kind=none）"})
             continue
         if status == "parked" and not ew.wake_released(watch):
-            held.append({"watch_id": watch_id, "lead_id": lead_id, "trigger_lead": str(woken.get("lead_id") or ""),
-                         "screen": str(ew.wake_screen(watch))})
+            # 不帶 `wake_screen` 的結論（2026-12-11 R2 B1）：排程 drain 在判叫醒之前先跑 consume-fired、整份結果印出來——
+            # 「標無關／還沒預篩」寫在這裡，判的人就先看到了預篩結論。擋著的原因由 `wake-queue` 判定時讀全文自己判。
+            held.append({"watch_id": watch_id, "lead_id": lead_id, "trigger_lead": str(woken.get("lead_id") or "")})
             continue
         if status == "parked":
             shared = ", ".join(woken.get("shared_entities") or []) or "（未記錄）"

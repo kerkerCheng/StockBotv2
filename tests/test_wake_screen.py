@@ -60,6 +60,8 @@ def test_fetchable_filing_holds_the_parked_lead_instead_of_requeueing() -> None:
     result = leads.consume_fired_lead_watches(store, data)      # daily ⑨ 也不放行
     assert result["requeued"] == [] and [h["lead_id"] for h in result["held"]] == [parked]
     assert result["held"][0]["trigger_lead"] == event_id and watch["status"] == "fired"
+    # R2 B1：排程 drain 判叫醒之前先跑 consume-fired、整份結果印出來——擋下清單不帶預篩結論
+    assert set(result["held"][0]) == {"watch_id", "lead_id", "trigger_lead"}
 
 
 def test_prescreen_unrelated_still_holds_until_interactive_judge() -> None:
@@ -79,7 +81,8 @@ def test_prescreen_unrelated_still_holds_until_interactive_judge() -> None:
     assert "互動確認無關" in watch["reactivations"][-1]["note"]
     assert store["leads"][parked]["status"] == "parked"
     counts = ew.wake_screen_counts(data)
-    assert counts["prescreen_unrelated_agreed"] == 1 and counts["prescreen_unrelated_wrong"] == 0
+    # R2 B1：叫醒佇列的母體本身就透露預篩結論——判定記成看過，不進盲判的一致／擋錯
+    assert (counts["blind"], counts["prescreen_unrelated_agreed"], counts["saw_prescreen"]) == (0, 0, 1)
     with pytest.raises(ew.EventWatchError):                       # 回 active 後不能再判
         ew.judge_wake(data, watch["watch_id"], touches=False, note="x")
 
@@ -273,5 +276,6 @@ def test_ledger_has_its_own_cell_for_held_wakes() -> None:
         today=date(2026, 10, 27), leads_store={"leads": {}}, watches=[held], todo_items=[], hypotheses=[],
         briefs=None, reading_needs_reread=0, layer_note_reread=0, candidates=None,
         thesis_due=None, loaders={"classification_gaps": lambda: [], "undisposed": lambda: []})}
-    assert rows["todo.wake_hold"].count == 1 and "預篩標無關 1" in rows["todo.wake_hold"].work
+    assert rows["todo.wake_hold"].count == 1 and rows["todo.wake_hold"].work == "1 份文件"
+    assert "預篩" not in rows["todo.wake_hold"].work           # R2 B1：⑤ 不拆「標無關／還沒預篩」
     assert rows["todo.semantic"].count == 0
