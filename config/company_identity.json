@@ -1284,6 +1284,34 @@
       ]
     },
     {
+      "company_id": "co:stmicroelectronics",
+      "research_ticker": "STM",
+      "market_currency": "USD",
+      "execution_currency": "USD",
+      "execution_venue": "NYSE",
+      "display_name": "STMicroelectronics N.V.",
+      "_display_name_source": "yfinance longName（2026-12-12）；賽微電子 2025-06-26 問詢回覆逐字「意法半导体（ST Microelectronics）」",
+      "_note": "隨 Silex MEMS 代工對手入圖包 staged（2026-12-12，drop 即回退）",
+      "name_aliases": [
+        "ST Microelectronics",
+        "意法半导体",
+        "意法半導體"
+      ]
+    },
+    {
+      "company_id": "co:teledyne",
+      "research_ticker": "TDY",
+      "market_currency": "USD",
+      "execution_currency": "USD",
+      "execution_venue": "NYSE",
+      "display_name": "Teledyne Technologies Incorporated",
+      "_display_name_source": "yfinance longName（2026-12-12）；賽微電子 2025-06-26 問詢回覆逐字「Teledyne」",
+      "_note": "隨 Silex MEMS 代工對手入圖包 staged（2026-12-12，drop 即回退）",
+      "name_aliases": [
+        "Teledyne"
+      ]
+    },
+    {
       "company_id": "co:spacexai",
       "research_ticker": null,
       "display_name": "SpaceXAI",
