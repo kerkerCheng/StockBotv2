@@ -1,0 +1,22 @@
+10x Genomics, Inc. (TXG) Form 10-Q for the quarter ended 2026-09-30, filed 2026-11-06
+Source: https://www.sec.gov/Archives/edgar/data/1770787/000162828026071199/txg-20260930.htm
+Accession: 0001628280-26-071199
+Excerpted 2026-12-12 (scheduled research-drain, lead_de0bd2c42c067edd1ee7722c43650421) — verbatim quotes, no paraphrase.
+
+[Revenue disaggregation table, three months ended September 30, 2026 vs 2025, in thousands]
+"Consumables Single Cell 93,139 92,519 270,484 262,416 Spatial 41,188 35,373 124,396 103,017 Total consumables revenue 134,327 127,892 394,880 365,433 ... Total revenue $ 150,667 $ 149,002 $ 452,546 $ 476,793"
+
+[Risk factors — single cell revenue]
+"Revenue from single cell solutions decreased year-over-year from $407.5 million in 2024 to $385.9 million in 2025, and during 2026 single cell consumables revenue has grown only modestly despite double-digit growth in the number of reactions sold, as a result of the lower average selling price of our single cell assays, while single cell instrument revenue has declined."
+
+[Risk factors — pricing]
+"We have reduced average selling prices for certain products as we have expanded our portfolio with lower-priced instruments and consumables, including our GEM-X and Flex Apex single cell assays. While we believe these actions will drive increased customer adoption and larger-scale experiments, they also result in lower revenue per unit sold, and to date the resulting increases in volume have only partially offset the reduction"
+
+[Risk factors — AI as a demand driver]
+"risks related to our development, use and sale of artificial intelligence technologies and the extent to which demand for our products is driven by the use of our data to develop artificial intelligence models"
+
+[Risk factors — competition]
+"companies with multiple product lines may give away or sell products at a significant discount that compete with ours in order to drive adoption and usage of other products they sell. If we are forced to reduce the prices on our products in response, it could negatively impact our revenue and financial results."
+
+[Risk factors — AI infrastructure as an input-cost headwind, not a tailwind]
+"the rapid expansion of global artificial intelligence infrastructure has precipitated shortages, extended lead times and significant price increases for high-performance computing components, including graphics processing units and memory, which are incorporated in certain of our instruments"
