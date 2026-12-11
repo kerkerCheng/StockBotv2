@@ -1,0 +1,116 @@
+{
+  "claims": [
+    {
+      "confidence": 0.75,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "條件：臻鼎的重訊、年報或財報寫出這批設備取消、退回或改向別家採購。核查頻率：每月（MOPS 重訊）＋每年（臻鼎年報重要契約）。觸發後 48 小時：更正這條 claim，重讀機械鑽孔設備層讀圖的客戶資本承諾段與 3167.TW 敘事「買方是誰、對手是誰」那一句。",
+      "id": "mops_4958_ann_20260603_schmoll_equipment_cl1",
+      "source_ids": [
+        "mops_4958_ann_20260603_schmoll_equipment_s1",
+        "mops_4958_ann_20260603_schmoll_equipment_s2",
+        "mops_4958_ann_20260603_schmoll_equipment_s3",
+        "mops_4958_ann_20260603_schmoll_equipment_s4",
+        "mops_4958_ann_20260603_schmoll_equipment_s5"
+      ],
+      "statement": "Customer-side capital commitment (Zhen Ding Technology material announcement, 2026-06-03): its subsidiary Qing Ding Precision Electronics (Huai'an) acquired one batch of machinery worth NT$ 15.21 億元 from schmoll maschinen GmbH, an unrelated party, for the period 2025-06-04 to 2026-06-03, decided by price comparison and negotiation. The equipment type is not disclosed.",
+      "subject_id": "e1"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.8,
+      "dst_id": "co:zhen_ding_tech",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "mops_4958_ann_20260603_schmoll_equipment_s1",
+        "mops_4958_ann_20260603_schmoll_equipment_s2",
+        "mops_4958_ann_20260603_schmoll_equipment_s3",
+        "mops_4958_ann_20260603_schmoll_equipment_s4",
+        "mops_4958_ann_20260603_schmoll_equipment_s5"
+      ],
+      "src_id": "co:schmoll_maschinen"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "module_subsystem",
+      "aliases": [
+        "臻鼎",
+        "臻鼎-KY",
+        "臻鼎科技",
+        "Zhen Ding Technology"
+      ],
+      "attributes": {
+        "ticker": "4958.TW"
+      },
+      "confidence": 0.9,
+      "id": "co:zhen_ding_tech",
+      "name": "Zhen Ding Technology Holding Limited",
+      "role": null,
+      "source_ids": [
+        "mops_4958_ann_20260603_schmoll_equipment_s1"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "equipment_epitaxy",
+      "aliases": [
+        "schmoll maschinen",
+        "schmoll maschinen GmbH",
+        "SCHMOLL MASCHINEN"
+      ],
+      "attributes": {},
+      "confidence": 0.85,
+      "id": "co:schmoll_maschinen",
+      "name": "Schmoll Maschinen GmbH",
+      "role": null,
+      "source_ids": [
+        "mops_4958_ann_20260603_schmoll_equipment_s4"
+      ],
+      "type": "Company"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "mops_4958_ann_20260603_schmoll_equipment",
+    "evidence_tier": 1,
+    "origin_entity": "Zhen Ding Technology Holding Limited",
+    "permission_basis": "台灣上市公司重大訊息（MOPS 歷史重大訊息查詢 t05st01，序號 2）；全文短、只保留研究必要的逐字。published_at 取 MOPS 發言日期；網址只當識別（歷史重訊是表單頁）。兩則說明 11 的決定方式文字相同。",
+    "published_at": "2026-06-03",
+    "publisher": "公開資訊觀測站（MOPS 重大訊息）",
+    "retrieved_at": "2026-11-19",
+    "source_type": "filing",
+    "storage_permission": "repo_excerpt",
+    "title": "臻鼎-KY（4958）重大訊息 2026-06-03：代子公司慶鼎精密電子（淮安）公告取得機器設備——交易相對人 schmoll maschinen GmbH、一批、新台幣 15.21 億元",
+    "url": "https://mopsov.twse.com.tw/mops/web/t05st01?co_id=4958&spoke_date=20260603&seq_no=2"
+  },
+  "sources": [
+    {
+      "id": "mops_4958_ann_20260603_schmoll_equipment_s1",
+      "locator": "主旨",
+      "quote": "代子公司慶鼎精密電子(淮安)有限公司公告取得機器設備"
+    },
+    {
+      "id": "mops_4958_ann_20260603_schmoll_equipment_s2",
+      "locator": "說明 2. 事實發生日",
+      "quote": "2.事實發生日:114/6/4~115/6/3"
+    },
+    {
+      "id": "mops_4958_ann_20260603_schmoll_equipment_s3",
+      "locator": "說明 5. 交易數量與交易總金額",
+      "quote": "交易數量:一批 交易總金額:新台幣1,521,144,972元"
+    },
+    {
+      "id": "mops_4958_ann_20260603_schmoll_equipment_s4",
+      "locator": "說明 6. 交易相對人及其與公司之關係",
+      "quote": "交易相對人:schmoll maschinen GmbH 與公司之關係:無"
+    },
+    {
+      "id": "mops_4958_ann_20260603_schmoll_equipment_s5",
+      "locator": "說明 11. 決定方式",
+      "quote": "交易決定方式:比價及議價 價格決定之參考依據:依市場行情"
+    }
+  ]
+}

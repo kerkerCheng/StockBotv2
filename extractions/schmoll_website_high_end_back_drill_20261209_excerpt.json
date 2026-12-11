@@ -1,0 +1,122 @@
+{
+  "claims": [
+    {
+      "confidence": 0.6,
+      "demand_proof_level": "inferred",
+      "disproof_condition": "條件：Schmoll 官網拿掉背鑽產品線，或板廠一手寫出不再向 Schmoll 採購鑽孔／背鑽設備。核查頻率：每年（官網產品頁）＋每月（板廠 MOPS 取得機器設備重訊的交易相對人）。觸發後 48 小時：這條邊降 confidence，重讀機械鑽孔設備層讀圖的供給側家數。",
+      "id": "schmoll_website_high_end_back_drill_20261209_excerpt_cl1",
+      "source_ids": [
+        "schmoll_website_high_end_back_drill_20261209_excerpt_s0",
+        "schmoll_website_high_end_back_drill_20261209_excerpt_s1",
+        "schmoll_website_high_end_back_drill_20261209_excerpt_s2",
+        "schmoll_website_high_end_back_drill_20261209_excerpt_s3",
+        "schmoll_website_high_end_back_drill_20261209_excerpt_s4"
+      ],
+      "statement": "Supplier website (Schmoll Maschinen, product page 'High-end and Back Drill', undated): it sells the Eagle series back-drilling machines (EAGLE S single-table, EAGLE XY 'high-end backdrill machine with XY-table technology'), says rising data rates, layer counts and stub-length tolerances down to +/- 2 mil make back drilling the most complex process for any drilling machine, and calls the Eagle series 'the new industry standard' (self-description, not customer-confirmed).",
+      "subject_id": "e1"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.7,
+      "dst_id": "tech:pcb_mechanical_drilling_equipment",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "schmoll_website_high_end_back_drill_20261209_excerpt_s0",
+        "schmoll_website_high_end_back_drill_20261209_excerpt_s1",
+        "schmoll_website_high_end_back_drill_20261209_excerpt_s2",
+        "schmoll_website_high_end_back_drill_20261209_excerpt_s3",
+        "schmoll_website_high_end_back_drill_20261209_excerpt_s4"
+      ],
+      "src_id": "co:schmoll_maschinen"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "equipment_epitaxy",
+      "aliases": [
+        "schmoll maschinen",
+        "schmoll maschinen GmbH",
+        "SCHMOLL MASCHINEN"
+      ],
+      "attributes": {},
+      "confidence": 0.85,
+      "id": "co:schmoll_maschinen",
+      "name": "Schmoll Maschinen GmbH",
+      "role": null,
+      "source_ids": [
+        "schmoll_website_high_end_back_drill_20261209_excerpt_s0",
+        "schmoll_website_high_end_back_drill_20261209_excerpt_s3"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "equipment_epitaxy",
+      "aliases": [
+        "PCB 鑽孔機",
+        "鑽孔機",
+        "背鑽機",
+        "CCD 背鑽機",
+        "機械鑽孔機",
+        "成型機",
+        "钻孔机",
+        "背钻",
+        "PCB drilling machine",
+        "back-drilling machine"
+      ],
+      "attributes": {},
+      "confidence": 0.9,
+      "id": "tech:pcb_mechanical_drilling_equipment",
+      "name": "PCB mechanical drilling, back-drilling and routing machines (CCD back-drill, through-hole drilling)",
+      "role": null,
+      "source_ids": [
+        "schmoll_website_high_end_back_drill_20261209_excerpt_s1",
+        "schmoll_website_high_end_back_drill_20261209_excerpt_s4"
+      ],
+      "type": "TechNode"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "schmoll_website_high_end_back_drill_20261209_excerpt",
+    "evidence_tier": 2,
+    "origin_entity": "Schmoll Maschinen GmbH",
+    "permission_basis": "供應商官網公開產品頁；只保留研究必要的有限逐字節錄。頁面沒有日期（頁尾 Copyright © 2026），published_at 留空、不用抓取日冒充。",
+    "published_at": null,
+    "publisher": "Schmoll Maschinen GmbH（官網）",
+    "retrieved_at": "2026-12-09",
+    "source_type": "datasheet",
+    "storage_permission": "repo_excerpt",
+    "title": "Schmoll Maschinen 官網「High-end and Back Drill」產品頁：Eagle 系列背鑽機（EAGLE S／EAGLE XY），自述背鑽是鑽孔機最複雜的製程、stub 長度公差到 ±2 mil",
+    "url": "https://www.schmoll-maschinen.de/solutions/mechanical-microdrilling/high-end-and-back-drill"
+  },
+  "sources": [
+    {
+      "id": "schmoll_website_high_end_back_drill_20261209_excerpt_s0",
+      "locator": "頁面標題",
+      "quote": "High-end and Back Drill | Schmoll Maschinen GmbH"
+    },
+    {
+      "id": "schmoll_website_high_end_back_drill_20261209_excerpt_s1",
+      "locator": "頁首標語",
+      "quote": "In back drilling, every mil counts - Schmoll Eagle series is the new industry standard"
+    },
+    {
+      "id": "schmoll_website_high_end_back_drill_20261209_excerpt_s2",
+      "locator": "正文第一段",
+      "quote": "With data transmission speeds becoming higher and higher, PCB design and manufacturing requirements are becoming more challenging as well. Increased layer-counts, more complex board designs and tighter-pitches, while aiming for stub-length tolerances down to +/- 2 mil - these factors are making back drilling the most complex process for any drilling machine."
+    },
+    {
+      "id": "schmoll_website_high_end_back_drill_20261209_excerpt_s3",
+      "locator": "正文第二段",
+      "quote": "The Schmoll Eagle series machines are the perfect tool for this demanding job."
+    },
+    {
+      "id": "schmoll_website_high_end_back_drill_20261209_excerpt_s4",
+      "locator": "機種表下說明",
+      "quote": "EAGLE XY High-end backdrill machine with XY-table technology"
+    }
+  ]
+}
