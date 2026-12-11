@@ -78,10 +78,12 @@ LEDGER: tuple[LedgerRow, ...] = (
     LedgerRow("todo.hero", "頁首還沒寫", "檔",
               "`python -m alpha stories --hero-gaps` → 逐檔 `python -m alpha stories <T>` 讀現行故事、敘事與引用 → 照 stock-story"
               "「淺寫頁首」段寫 `[{ticker, hero: {title, paragraphs}}]` → `python -m alpha stories --hero-only --check spec.json` → `--add`"),
-    # 做深每週幾檔（2026-12-04 使用者「改，每週 2 檔好了 但有token的情況我也會主動」；AGENTS：沒點名的週由研究 session 代點）：
+    # 做深每週幾檔（2026-12-04 使用者「改，每週 2 檔好了 但有token的情況我也會主動」）——2 檔是提醒用的計數。
+    # 2026-12-10 起做深不在一輪裡（AGENTS「使用者說『做深』而沒給代號時，由研究 session 代點」；Phase 9E Step 9E.3 搬到
+    # research-drain ⑤ 末段）：使用者開口才開，一輪收尾只印「做深本週 x／2」。
     # 開了就算——做完沒有看那一則 lead 自己的終局（它在「待查線索」那一格）。歸 deep：開一檔不讓任何一檔離決定更近
     LedgerRow("todo.deep_dive", "做深本週還沒開", "檔",
-              "research-drain「做深挑選」段：可開與已持有、還沒有故事頁的檔裡照「做深能回答什麼」挑（不照會不會漲）→ "
+              "使用者說「做深」才開（research-drain ⑤ 末段「做深那一邊」）：可開與已持有、還沒有故事頁的檔裡照「做深能回答什麼」挑（不照會不會漲）→ "
               "`python -m engine_b.cli register --source directed:deep_dive …` 登一則、triage 理由寫那一句 → 照 skills/detective 做深",
               owner="deep"),
     # Phase 9C Step 9C.2（使用者 2026-12-09 第 4 題）：三條線卡的財報期舊了（`alpha.providers.three_lines.stale_state`，9B 的判法）——

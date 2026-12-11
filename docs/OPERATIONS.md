@@ -200,6 +200,8 @@ schtasks /Query /TN StockBotv2-BriefDeadline /FO LIST /V            # Status=Rea
 排程那一輪   drain 收尾時（持鎖中，約 11 秒）算一次待做清單 → drain_run_<日期>.json 多四欄：
              by（scheduled）、stopped_why（time／quota／error／null）、round_left（歸一輪、還沒到終局的格）、deep／passive
              清單組不出來：round_left = null ＋ round_problem（不寫一份假的「清完了」）
+             stopped_why 先採這一輪自報的「停下原因：清完｜time｜quota｜error」那一行（9E.3；原值記 stop_reported）；
+             沒寫或認不得才照執行狀態推（逾時＝time、失敗＝quota／error、過了收工時刻＝time，其餘 null）
 互動那一輪   python -m engine_b.todo_ledger close-round [--why time|quota|error]
              → library/private/heartbeat/round_close_<日期>.json（同一種紀錄；有剩下卻沒給 --why 會 exit 2）
 讀           近 7 天兩種紀錄取最新的一份（todo_ledger.latest_round）；scheduled_drain.round_inputs 另判
@@ -255,6 +257,16 @@ research-drain 收尾摘要第一段貼同一支的輸出，不自己數。排�
 | **3 最窄 rule** | 不新增 `.codex/rules`、不改 `.claude/settings*.json`、不加放行；排程輪照 `auto` 權限模式判（唯讀的 `python -m` 命令） |
 | **4 permission contract test** | `tests/test_additions.py`（期間只認真的寄出、今天那一則不算；三格只數期間內；換版只數新來源；改判只數宣告；讀不到印未讀到；頂端不新增 `### `；組不出來不帶走那一則）、`tests/test_todo_ledger.py`（一輪流量的到終局與新進算術、舊紀錄照實說；舊紀錄的舊格名照 key 印現行的）、`tests/test_heartbeat.py`（補分不併進互動起的研究 lead、分類層另列）、`tests/test_engine_b_leads.py`（`interactive:backfill` 收、同義詞拒）、`tests/test_scheduled_drain.py`（回合與工具呼叫照 id 去重、紀錄帶兩鍵）、`tests/test_retired_mechanisms_stay_retired.py`（J 組）。變異：一輪流量 4 條、今天多了什麼 5 條，全紅 |
 | **5 端到端 smoke** | 真帳回放（只讀）：12-10 排程那一輪 52 版敘事 → 敘事換版 5（44 檔只補分軌，不算）、候選狀態移動 0；12-10→12-11：入圖包 +1（[1034]）、等待觸及 0（語意 272、叫醒 99 都判無關）。一輪流量 12-10→12-11：分類 160、離開待查 39、語意判 272、叫醒判 99（drain 自報 271／99）。⚠ **L13 真驗收等 12-12 真排程**：短版頂端那一行、`drain_run_2026-12-12.json` 的兩鍵、心跳段 3 那一行有上一輪的逐格數 |
+
+#### Sandbox impact review 五步（2026-12-11：Phase 9E Step 9E.3「research-drain 照終點重整」——排程 drain 的 prompt 多一句、紀錄多一鍵）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | **daily 每一步的命令字串一個字沒改，沒有新增連網主機，不寫任何 authority。** ①**排程 drain 的 prompt**（`crons/scheduled_drain.py::PROMPT`）多一句：最後一行之前單獨一行寫「停下原因：清完｜time｜quota｜error」、不跑 `close-round`——只多一行回覆文字，不多任何命令。②入口解析那一行（`reported_stop`，和 `drain 完成` 同一支 `_marked_line`），紀錄多一鍵 `stop_reported`；`stopped_why` 先採自報、認不得的照記原文不採用。最後一行「drain 完成：…」的格式與解析不變。③排程 drain 讀的 research-drain skill 重排成五段（規則逐條對過，見 `docs/reports/2026-12-11-phase9e-research-drain-rule-map.md`）；它多叫排程輪做的只有守門段開頭的補分——`python -m engine_b.cli triage … --classified-by interactive:backfill`，和排程輪既有的 `engine_b.cli triage`（12-11 那一輪 06:01–06:58 照用了 15 次 `go`，查證：讀 `engine_b` leads 帳裡那段時間的 triage 紀錄）**同一支命令、同一個寫入面**，只是封閉字彙的另一個值（9E.1 已加） |
+| **2 skill／prompt／本檔** | `skills/research-drain/SKILL.md`（五段＋`HISTORY.md`）、`skills/daily-brief/SKILL.md`（頂端與 ⑤ 第一行的來源一段）、`CONCEPTS.md`「一輪的終點」補結帳與守門／進攻、本節與「一輪有終點」那一節的程式框；排程 drain 的 prompt 如上 |
+| **3 最窄 rule** | 不新增 `.codex/rules`、不改 `.claude/settings*.json`、不加放行；排程輪照 `auto` 權限模式判。補分那一行若在排程輪被擋＝權限缺口，skill 規定停下回報、照本節補最窄的一條，不寫成沒做完 |
+| **4 permission contract test** | `tests/test_scheduled_drain.py`（自報那一行七種寫法、自報優先於推、失敗與逾時不看自報、跑完記 `stop_reported` 並採用、prompt 裡那一句排在最後一行要求之前）、`tests/test_company_onboard_skill.py`（skill 裡每一行 `engine_b.cli` 都拿真 argparse 解析，補分那一行在內——改成逐行收，做深那三行排到走圖後面不再蓋掉它） |
+| **5 端到端 smoke** | 12-11 那一輪的 `result_tail` 寫的是散文「停下的原因：時間到」——新解析不把它當那一行（測試釘住），要等 12-12 真排程照新 prompt 寫。⚠ **L13 真驗收等 12-12**：`drain_run_2026-12-12.json` 的 `stop_reported` 有值、沒清完時 `stopped_why` 不是空的；`done_line` 照舊有值 |
 
 #### Sandbox impact review 五步（2026-12-10：Phase 9C Step 9C.7 補記——9C.3、修訂 A8、9C.3f、failure log #208 四處排程會跑的改動當時沒寫；＋#206 第 2 次當下修）
 

@@ -64,6 +64,10 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 LOCK_SLACK_MINUTES = 15
 DONE_PREFIX = "drain 完成"
 SKIP_PREFIX = "排程喚醒跳過"
+#: 這一輪自報停下原因的那一行（Phase 9E Step 9E.3；12-11 那一輪收尾寫「時間到」卻早於收工時刻，入口推不出來）。
+#: 值是 `engine_b.todo_ledger.STOP_REASONS` 的鍵或白話，或「清完」；認不得的照記原文、不猜。
+STOP_PREFIX = "停下原因"
+CLEARED_WORDS = ("清完", "做完")
 #: 開跑時 init 事件的 permissionMode 必須是它；不是就殺行程。
 EXPECTED_PERMISSION_MODE = "auto"
 
@@ -72,6 +76,7 @@ PROMPT = (
     "用 Skill 工具執行 research-drain（canonical：skills/research-drain/SKILL.md），照它的「排程喚醒」段跑一輪："
     "Step 0 的 writer_guard check 不過就只印一行「排程喚醒跳過：<原因>」後結束、不重試；不做深；gate 一個都不鬆，"
     "撞到 gate 照常掛號後接著做下一件；跑完照常收尾（commit、push、重算、放鎖）；研究日誌那一節標題寫「（排程喚醒）」。"
+    "最後一行之前單獨一行寫：停下原因：清完｜time｜quota｜error（照 skill「排程喚醒」段；不跑 close-round）。"
     "回覆的最後一行單獨寫：drain 完成：待你決定 N（本輪新 K）｜<批次行，或「沒有要你批的」>"
 )
 
@@ -324,7 +329,26 @@ def classify(outcome: Mapping[str, Any], *, timeout_minutes: float) -> dict[str,
     skip = _marked_line(text, SKIP_PREFIX)
     if skip and not done:
         return {"status": "skipped", "reason": skip.split("：", 1)[-1].strip() or skip}
-    return {"status": "ok", "reason": None if done else "回覆最後沒有「drain 完成」那一行", "done_line": done}
+    return {"status": "ok", "reason": None if done else "回覆最後沒有「drain 完成」那一行", "done_line": done,
+            "stop_reported": reported_stop(text)}
+
+
+def reported_stop(text: str) -> str | None:
+    """「停下原因：…」那一行的值 → `STOP_REASONS` 的鍵、"clear"（清完）、或原文（認不得的照記，`stop_reason` 不採用）。沒寫回 None。"""
+    from engine_b.todo_ledger import STOP_REASONS
+
+    line = _marked_line(text, STOP_PREFIX)
+    if not line:
+        return None
+    value = line[len(STOP_PREFIX):].lstrip("：:").strip().strip("`").strip()
+    # 鍵、白話、與 12-11 那一輪實際寫的「時間到」；後面可以接括號說明（「time（07:20 到）」）
+    words = {**{key: key for key in STOP_REASONS}, **{label: key for key, label in STOP_REASONS.items()}, "時間到": "time"}
+    for word, key in sorted(words.items(), key=lambda item: -len(item[0])):
+        if value == word or (value.startswith(word) and value[len(word):][:1] in ("（", "(", " ", "，", "；", "—")):
+            return key
+    if any(value.startswith(word) for word in CLEARED_WORDS):
+        return "clear"
+    return value[:40] or None
 
 
 def _git(*args: str) -> str:
@@ -377,14 +401,22 @@ def collect_round_ledger(moment: datetime) -> Any:
 _QUOTA_WORDS = ("usage limit", "rate limit", "rate_limit", "quota", "credit balance", "limit reached")
 
 
-def stop_reason(status: str, reason: str | None, *, finished: datetime, cfg: Mapping[str, Any] | None) -> str | None:
-    """執行狀態 → 沒清完的原因（`engine_b.todo_ledger.STOP_REASONS`）。跑完（ok）而且過了收工時刻＝收工時刻到；
-    跑完但沒到收工時刻＝None（沒清完時印「原因沒記到」，不猜）。"""
+def stop_reason(status: str, reason: str | None, *, finished: datetime, cfg: Mapping[str, Any] | None,
+                reported: str | None = None) -> str | None:
+    """執行狀態 → 沒清完的原因（`engine_b.todo_ledger.STOP_REASONS`）。逾時與失敗照執行狀態；跑完（ok）的先採
+    這一輪自報的「停下原因」（`reported_stop`；9E.3 起），沒報或認不得才推：過了收工時刻＝收工時刻到、
+    沒到收工時刻＝None（沒清完時印「原因沒記到」，不猜）。自報「清完」而結帳不空，照樣是 None——結帳說了算。"""
+    from engine_b.todo_ledger import STOP_REASONS
+
     if status == "timeout":
         return "time"
     if status in ("failed", "capability_violation"):
         text = str(reason or "").lower()
         return "quota" if status == "failed" and any(word in text for word in _QUOTA_WORDS) else "error"
+    if status == "ok" and reported in STOP_REASONS:
+        return reported
+    if status == "ok" and reported == "clear":
+        return None
     wrap = (cfg or {}).get("wrap_up")
     if status == "ok" and wrap:
         local = finished.astimezone(_tz())
@@ -393,12 +425,12 @@ def stop_reason(status: str, reason: str | None, *, finished: datetime, cfg: Map
 
 
 def round_fields(status: str, reason: str | None, *, finished: datetime,
-                 cfg: Mapping[str, Any] | None) -> dict[str, Any]:
+                 cfg: Mapping[str, Any] | None, reported: str | None = None) -> dict[str, Any]:
     """這一輪的結帳（Phase 9E Step 9E.1；修訂 A14「研究的一輪有終點」）：誰跑的、沒清完的格與原因、做深與順手的。
     數字由 `collect` 在收尾那一刻當場算；組不出來記 `round_left: None` 與原因——**不寫一份假的「清完了」**（INV-3）。"""
     from engine_b import todo_ledger as tl
 
-    why = stop_reason(status, reason, finished=finished, cfg=cfg)
+    why = stop_reason(status, reason, finished=finished, cfg=cfg, reported=reported)
     try:
         ledger = collect_round_ledger(finished)
         problem = None if ledger is not None else "待做清單組不出來"
@@ -452,6 +484,8 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
         "done_line": None,
         # 一輪的結帳（Phase 9E Step 9E.1；`round_fields`）：跑過的那一輪才有；跳過、設定讀不到、例外中止的照舊沒有
         "by": "scheduled", "stopped_why": None, "round_left": None,
+        # Phase 9E Step 9E.3：這一輪自報的「停下原因」原值（`reported_stop`；沒寫是 None）——`stopped_why` 採不採用它見 `stop_reason`
+        "stop_reported": None,
         "result_tail": None, "num_turns": None, "cost_usd": None,
         # Phase 9E Step 9E.2：從 stream 數的模型回合數與工具呼叫次數（只記、不印、不擋；舊紀錄沒有這兩鍵）
         "stream_turns": None, "tool_calls": None,
@@ -518,8 +552,10 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
             if park_report["tracked"] and record["head_before"] and head_after:
                 log = git("log", "--format=%h %s", f"{record['head_before']}..{head_after}", "--", *parked)
                 park_report["commits"] = [line.strip() for line in log.splitlines() if line.strip()][:3]
-        closing = round_fields(verdict["status"], verdict.get("reason"), finished=clock(), cfg=cfg)
-        return finish(verdict["status"], verdict.get("reason"), **closing, exit=outcome.get("exit"), init=outcome.get("init"),
+        closing = round_fields(verdict["status"], verdict.get("reason"), finished=clock(), cfg=cfg,
+                               reported=verdict.get("stop_reported"))
+        return finish(verdict["status"], verdict.get("reason"), **closing, stop_reported=verdict.get("stop_reported"),
+                      exit=outcome.get("exit"), init=outcome.get("init"),
                       events=outcome.get("events"), done_line=verdict.get("done_line"),
                       result_tail=str(result.get("result") or "")[-1500:] or None,
                       num_turns=result.get("num_turns"), cost_usd=result.get("total_cost_usd"),

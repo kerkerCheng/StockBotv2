@@ -76,14 +76,16 @@ def test_every_extract_and_entry_line_in_the_onboard_skill_parses() -> None:
 
 
 def test_research_drain_graph_walk_lines_parse_with_the_real_cli() -> None:
-    """research-drain 段 4 ② 的鑄號三行（register／annotate／triage）拿 `engine_b.cli.build_parser()` 解析。"""
+    """research-drain 段 4 ② 的鑄號三行（register／annotate／triage）拿 `engine_b.cli.build_parser()` 解析。
+    skill 裡每一行 `engine_b.cli` 都要解析得過；同一個子命令可以出現好幾次（9E.3 起做深、補分各有一行，排在走圖後面）——
+    逐行收、不讓後面的蓋掉前面的（L17：key 真的唯一嗎）。"""
     from engine_b.cli import build_parser
 
-    commands = {}
+    commands: dict[str, list] = {}
     for line in (l for l in _code_lines(DRAIN) if "-m engine_b.cli " in l):
         args = build_parser().parse_args(_argv(line, "-m engine_b.cli"))
-        commands[args.command] = args
+        commands.setdefault(args.command, []).append(args)
     assert {"register", "annotate", "triage"} <= set(commands)
-    assert commands["register"].source == "graph_walk:sole_supplier_self_reported"
-    assert any(r.startswith("graph_walk_subject=") for r in commands["annotate"].ref)
-    assert commands["triage"].classified_by == "interactive:graph_walk"
+    assert any(a.source == "graph_walk:sole_supplier_self_reported" for a in commands["register"])
+    assert any(r.startswith("graph_walk_subject=") for a in commands["annotate"] for r in a.ref)
+    assert {a.classified_by for a in commands["triage"]} >= {"interactive:graph_walk", "interactive:backfill"}

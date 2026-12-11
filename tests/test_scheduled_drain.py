@@ -277,6 +277,54 @@ def test_stop_reason_comes_from_the_run_status(status, reason, hour, why) -> Non
     assert sd.stop_reason(status, reason, finished=moment, cfg=_cfg(wrap_up=(7, 0))) == why
 
 
+@pytest.mark.parametrize("line,parsed", [
+    ("停下原因：time", "time"),
+    ("**停下原因：`quota`**", "quota"),
+    ("停下原因：收工時刻到", "time"),
+    ("停下原因：時間到（07:20 到了，七檔重寫留給下一輪）", "time"),   # 12-11 那一輪實際寫的白話
+    ("停下原因：清完", "clear"),
+    ("停下原因：timeout", "timeout"),                                   # 認不得：照記原文、不猜成 time
+    ("停下的原因：時間到，不是做完。", None),                             # 不是那一行（12-11 的散文）
+])
+def test_the_round_reports_why_it_stopped_on_its_own_line(line, parsed) -> None:
+    """Phase 9E Step 9E.3：12-11 那一輪收尾寫「時間到」卻早於收工時刻（06:57 < 07:20），入口推不出來——改由它自報一行。"""
+    assert sd.reported_stop(f"……摘要……\n{line}\ndrain 完成：待你決定 0（本輪新 0）｜沒有要你批的") == parsed
+
+
+@pytest.mark.parametrize("reported,hour,why", [
+    ("time", 6, "time"),          # 自報優先：06:57 收尾、自報收工時刻到
+    ("quota", 6, "quota"),
+    ("clear", 7, None),           # 自報清完：結帳不空時照樣「原因沒記到」，不推成收工時刻
+    ("timeout", 7, "time"),       # 認不得的自報不採用，照舊推
+    (None, 6, None),
+])
+def test_a_finished_round_takes_its_own_reported_reason_first(reported, hour, why) -> None:
+    moment = datetime(2026, 12, 11, hour, 57, tzinfo=TPE)
+    assert sd.stop_reason("ok", None, finished=moment, cfg=_cfg(wrap_up=(7, 20)), reported=reported) == why
+
+
+def test_a_failed_run_keeps_its_status_reason_whatever_it_reported() -> None:
+    moment = datetime(2026, 12, 11, 6, 57, tzinfo=TPE)
+    assert sd.stop_reason("timeout", "x", finished=moment, cfg=_cfg(), reported="clear") == "time"
+    assert sd.stop_reason("failed", "沒有 result 事件", finished=moment, cfg=_cfg(), reported="time") == "error"
+
+
+def test_run_records_the_reported_reason_and_uses_it(tmp_path: Path) -> None:
+    lock = tmp_path / "lock.json"
+    text = "……收尾摘要……\n停下原因：time\n**drain 完成：待你決定 2（本輪新 1）｜`1030 go`**"
+    sd.run(out_dir=tmp_path, now=_clock(datetime(2026, 12, 11, 6, 1, tzinfo=TPE), datetime(2026, 12, 11, 6, 57, tzinfo=TPE)),
+           load=_cfg, guard=lambda minutes, env: {"safe": True, "reasons": [], "owner": DRAIN_OWNER},
+           runner=lambda *a, **k: _outcome(text), git=_fake_git(["a", "b"]), lock_path=lock)
+    saved = json.loads(sd.record_path("run", date(2026, 12, 11), tmp_path).read_text(encoding="utf-8"))
+    assert saved["stop_reported"] == "time" and saved["stopped_why"] == "time"
+    assert saved["done_line"].startswith("drain 完成"), "最後一行的格式不變，入口照舊解析它"
+
+
+def test_the_prompt_asks_for_the_stop_line_before_the_last_line() -> None:
+    assert sd.STOP_PREFIX in sd.PROMPT and "close-round" in sd.PROMPT
+    assert sd.PROMPT.index(sd.STOP_PREFIX) < sd.PROMPT.index("回覆的最後一行單獨寫")
+
+
 def test_round_fields_never_writes_a_fake_clean_round(monkeypatch) -> None:
     """待做清單組不出來：記 round_left=None 與原因，不寫一份假的「清完了」（INV-3）。"""
     moment = datetime(2026, 12, 11, 7, 20, tzinfo=TPE)

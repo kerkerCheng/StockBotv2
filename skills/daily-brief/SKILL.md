@@ -27,6 +27,10 @@ description: >
 > 「排程 drain｜今天 跑完 HH:MM–HH:MM／還在跑…」——講**今天**這一輪（原本在 ④、講昨天）；所以 ⑤ 是 drain 跑完的數。
 > 互動 session 讀 `brief_<日期>.md` 前先 `python -m crons.brief_send status` 看寄的是哪一份（drain 收尾或照寄；照寄後 drain 收尾
 > 只重組檔案、Discord 不寄第二則——那時檔案比使用者手上那一則新）。
+> **短版頂端與 ⑤ 第一行都是機械導出的（Phase 9E）**：頂端「今天多了什麼」三格＋候選狀態移動讀 `python -m crons.additions`（9E.2）；
+> ⑤ 第一行（「研究面最新到…」／「這一輪沒清完：…——明早排程自己接」／「之後新進 N 件」）由 `engine_b.todo_ledger.next_prompt`
+> 從最近一輪的收尾紀錄導出（9E.1）——互動 session 給「下一步貼」建議時照它說，**不因為流進新東西叫使用者貼 `/research-drain`**；
+> 一輪的終點、收尾的順序（①結帳 →②今天多了什麼 →③決策區塊與批次行 →④否定結果 →⑤守門做了多少）住 `skills/research-drain` ①／⑤。
 > Codex 不在任何無人值守步驟裡；舊的 Codex daily prompt 逐字封存於
 > `docs/archive/2026-09-24-codex-daily-brief-prompt-v1.8.md`（不得再執行）。
 >
