@@ -1,0 +1,48 @@
+Source URL: https://www1.hkexnews.hk/app/sehk/2026/108266/documents/sehk26030600646.pdf
+
+Excerpt:
+[EXCERPT — 有限逐字引文] Huaming Power Equipment Co., Ltd.（002270.SZ）H 股 Application Proof（1st submission，英文全文版，HKEX 2026-03-06）節錄：國內兩廠產能與利用率、前五大客戶與客戶合約條款、全球分接開關市場規模（Frost & Sullivan，公司委託）、募資擴產
+RETRIEVED: 2026-12-12
+NOTE: Application Proof 是遞表草稿（封面寫明交易所與證監會不對內容負責）；客戶 A–E 原文沒具名；市場規模出自公司委託的 Frost & Sullivan——發行人文件引用的第三方研究。PDF 本機抽字、空白正規化後逐字核對；產能表的點線符號（抽字成 /H1100）拿掉，數字逐字。2024 年第一大客戶內鄉天海 2025 年 11 月被華明收購。
+
+【Business — Production capacity（國內兩廠）（PDF p.163）】
+"The following table sets forth the production capacity, production volume and utilization rate of our two domestic production facilities for the years indicated."
+
+【Business — 產能表：奉賢（上海）2023／2024／2025 產能、產量、利用率（表內點線符號拿掉）（PDF p.163）】
+"12,000 10,221 85.2 12,000 9,482 79.0 12,000 11,044 92.0"
+
+【Business — 產能表：遵義（貴州）2023／2024／2025 產能、產量、利用率（PDF p.163）】
+"8,000 5,554 69.4 8,000 6,517 81.5 8,000 6,472 80.9"
+
+【Business — 產能的算法（PDF p.163）】
+"Production capacity for each year is calculated based on the following assumptions: (i) 300 operational days per year for our facilities in China; and (ii) eight operating hours per worker per day."
+
+【Business — 海外廠只做組裝（PDF p.163）】
+"Our overseas production facilities focus on assembling the components provided by our domestic production facilities into complete tap-changer units. Accordingly, our domestic production volumes include the tap-changers assembled at our overseas facilities."
+
+【Business — Our Customers（前五大占比）（PDF p.170）】
+"In 2023, 2024 and 2025, the aggregate revenue from our five largest customers in each year accounted for 28.8%, 32.8% and 26.7% of our total revenue for such year, respectively, and revenue from our largest customer in each year accounted for 8.7%, 9.2% and 9.9% of total revenue for such year, respectively."
+
+【Business — 2025 年第一大客戶的背景（PDF p.170）】
+"A large-scale energy equipment manufacturing group in China, primarily providing green and clean energy solutions worldwide."
+
+【Business — 2025 年第五大客戶（Customer D）（PDF p.171）】
+"A transformer manufacturer specializing in development and manufacturing of transformers and related intelligent monitoring systems in China."
+
+【Business — 2025 年第五大客戶營收與占比（PDF p.173）】
+"91,416 3.8%"
+
+【Business — 客戶合約：逐單固定價（PDF p.174）】
+"We sell our products to customers at fixed prices. Our contracts typically include a detailed quotation covering separate products and components."
+
+【Business — 客戶付款條件（PDF p.174）】
+"We adopt different payment terms with our tap-changer customers, such as (i) full payment prior to shipment and (ii) full payment within a specified credit period following product acceptance, typically ranging from 30 to 90 days, depending on the customer and contractual arrangements."
+
+【Industry Overview — 全球分接開關市場規模（F&S，公司委託）（PDF p.218）】
+"According to Frost & Sullivan, the global tap-changer market size increased from RMB6.4 billion in 2020 to RMB10.1 billion in 2024, and is expected to further grow to RMB15.4 billion in 2030."
+
+【Industry Overview — 全球分接開關市場：台數與營收逐年（千台、十億元人民幣；2025 起為估計）（PDF p.92）】
+"2020 2021 2022 2023 2024 2025E 2026E 2027E 2028E 2030E2029E 37.7 6.4 41.5 7.4 42.3 8.3 43.0 9.3 44.1 10.1 44.1 10.7 45.3 11.4 47.5 12.3 49.7 13.3 52.2 14.3 54.9 15.4"
+
+【Future Plans and Use of Proceeds — 擴產（金額遮蔽）（PDF p.259）】
+"expanding our production capacity and advancing the application of new materials and manufacturing processes, in order to meet the growing demand from global markets, particularly for high-end products."
