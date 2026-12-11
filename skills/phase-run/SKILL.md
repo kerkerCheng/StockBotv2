@@ -29,6 +29,8 @@ description: >
    （`AGENTS.md`「協作與邊界」），能 spawn 就直接發 `WORK_REQUEST`，不能就把原文交回。
 6. **沒有需要使用者決定的事就直接做下一個 Step**，Step 與 Phase 邊界一視同仁；只有六條停止條件才停。
    每個 Step 一個 commit（第一行寫 Step 編號）、更新進度表、GO 就 push（push 前 `git ls-files library/private` 應為空）。
+   **收工時 Step 沒做完要過夜**：先 `python scripts/wip_shelf.py park`（半成品收進本機旁支、主樹回到乾淨，明早排程 drain 照跑），
+   再放鎖；下次開工先 `python scripts/wip_shelf.py list`，有就 `resume`。放鎖時印出「明早排程 drain 會整輪跳過」＝漏了這一步（9E.7）。
 7. 走到 plan 的「結案」節就照它停：標 ✅、登記 completed、印下一步指令，`AWAITING_HUMAN`。
 
 ## 不做

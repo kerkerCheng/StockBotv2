@@ -162,6 +162,23 @@ def _glob_hit(path: str, glob: str) -> bool:
 def _parkable(entries: list[tuple[str, str]], rule: dict | None, now: datetime) -> tuple[list[str], str | None]:
     """(停放的路徑, None)＝沒 commit 的東西全部是上一個 session 留下的新研究檔，排程 drain 可以不碰它們照跑；
     ([], 理由)＝不能這樣看。**全部符合才算**：有一個已追蹤檔被改、一個範圍外的新檔、一個剛寫的檔，就整輪照舊擋。"""
+    paths, refused = _park_scope(entries, rule)
+    if refused is not None:
+        return [], refused
+    limit = float(rule["idle_minutes"])
+    for path in paths:
+        try:
+            age = (now.timestamp() - (ROOT / path).stat().st_mtime) / 60
+        except OSError:
+            return [], f"{path} 讀不到修改時間"
+        if age < limit:
+            return [], f"{path} {max(age, 0):.0f} 分鐘前才寫（不到 {limit:g} 分），可能有人正在寫"
+    return paths, None
+
+
+def _park_scope(entries: list[tuple[str, str]], rule: dict | None) -> tuple[list[str], str | None]:
+    """`_parkable` 不看時間的那一半：範圍、已追蹤檔、上限。放鎖時的提醒也問它——到明早每個檔都閒置夠久了，
+    剩下會擋的只有這一半（Phase 9E Step 9E.7；同一套判準，不另寫一份）。"""
     if rule is None:
         return [], "停放沒開（config 的 drain.park_untracked）"
     tracked = [path for code, path in entries if code != "??"]
@@ -176,14 +193,6 @@ def _parkable(entries: list[tuple[str, str]], rule: dict | None, now: datetime) 
         return [], f"有 {len(outside)} 個新檔不在停放範圍 {globs}（例 {outside[0]}）"
     if len(paths) > PARK_MAX_FILES:
         return [], f"{len(paths)} 個新檔超過停放上限 {PARK_MAX_FILES}，不像是上一個 session 留下的"
-    limit = float(rule["idle_minutes"])
-    for path in paths:
-        try:
-            age = (now.timestamp() - (ROOT / path).stat().st_mtime) / 60
-        except OSError:
-            return [], f"{path} 讀不到修改時間"
-        if age < limit:
-            return [], f"{path} {max(age, 0):.0f} 分鐘前才寫（不到 {limit:g} 分），可能有人正在寫"
     return paths, None
 
 
@@ -318,9 +327,44 @@ def cmd_acquire(args: argparse.Namespace) -> int:
     return 0
 
 
+#: 放鎖提醒裡給的命令（互動專用入口，見 `scripts/wip_shelf.py`）。
+SHELF_COMMAND = "python scripts/wip_shelf.py park"
+
+
+def _overnight_blockers() -> dict | None:
+    """放鎖這一刻：主樹裡有沒有會讓明早排程 drain 整輪跳過的東西（`dirty_tree`）。
+
+    事發（2026-12-07）：前一晚的 session 中斷、48 個已追蹤檔沒 commit，隔天排程 drain 整輪跳過——擋是對的，
+    但沒有人在放鎖那一刻被告知。判準與 drain 開工時同一支 `_park_scope`（不看閒置時間：到明早都閒置夠久了）。
+    None＝不會擋（乾淨，或只剩停放範圍內的新節錄）。"""
+    entries = _dirty_entries()
+    if not entries:
+        return None
+    _paths, refused = _park_scope(entries, _park_rule())
+    if refused is None:
+        return None
+    tracked = [path for code, path in entries if code != "??"]
+    return {"count": len(entries), "tracked": len(tracked),
+            "example": (tracked or [path for _code, path in entries])[0], "why": refused}
+
+
 def cmd_release(args: argparse.Namespace) -> int:
-    released = _lock_release(_owner())
-    print(json.dumps({"released": released}, ensure_ascii=False))
+    owner = _owner()
+    released = _lock_release(owner)
+    # 只提醒、不擋（exit code 照舊）：煞車要住在真的有人走的路上——收工一定會跑 release。排程 drain 自己放鎖時不提醒
+    # （它的樹由入口事後核對，見 `crons/scheduled_drain.py`）。
+    blockers = _overnight_blockers() if owner == INTERACTIVE_OWNER else None
+    print(json.dumps({"released": released, "overnight_blockers": blockers}, ensure_ascii=False))
+    if blockers is not None:
+        print(
+            f"\n⚠⚠ 主樹還有 {blockers['count']} 個沒 commit 的東西（已追蹤檔改動 {blockers['tracked']} 個，"
+            f"例 {blockers['example']}）——**明早排程 drain 會整輪跳過**。\n"
+            f"   原因：{blockers['why']}\n"
+            f"   Step 沒做完要過夜，就把它收進旁支（主樹回到乾淨、明早照跑；回來再放回）：\n"
+            f"     {SHELF_COMMAND}\n"
+            f"   做完了的就 commit；`library/raw/*.txt` 閒置的新節錄不擋（停放範圍）。",
+            file=sys.stderr,
+        )
     return 0 if released else 2
 
 

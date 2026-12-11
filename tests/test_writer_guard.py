@@ -417,3 +417,54 @@ def test_dirty_entries_parse_what_git_really_prints(tmp_path, monkeypatch) -> No
     monkeypatch.setattr(writer_guard, "ROOT", tmp_path)
     assert sorted(writer_guard._dirty_entries()) == [
         (" M", "a.py"), ("??", "library/raw/b_excerpt.txt"), ("R ", "new name.txt")]
+
+
+# ---------------------------------------------------------------------------
+# 放鎖時提醒「明早排程 drain 會整輪跳過」（Phase 9E Step 9E.7）
+#
+# 事發 12-07：前一晚的 session 中斷、已追蹤檔沒 commit，隔天 drain 整輪跳過——沒有人在放鎖那一刻被告知。
+# 煞車住在真的有人走的路上（收工一定會跑 release）；只提醒、不擋，exit code 照舊。判準與 drain 開工時同一支（不看閒置時間）。
+
+def _release(capsys, monkeypatch) -> tuple[int, dict, str]:
+    monkeypatch.setattr(writer_guard, "_lock_release", lambda owner: True)
+    code = writer_guard.main(["release"])
+    captured = capsys.readouterr()
+    return code, json.loads(captured.out), captured.err
+
+
+def test_release_on_a_clean_tree_says_nothing(capsys, monkeypatch, tmp_path) -> None:
+    _tree(tmp_path, monkeypatch, owner=None, status="")
+    code, payload, err = _release(capsys, monkeypatch)
+    assert code == 0 and payload == {"released": True, "overnight_blockers": None} and err == ""
+
+
+@pytest.mark.parametrize("age_minutes", [540, 1])
+def test_release_with_only_parkable_excerpts_says_nothing(capsys, monkeypatch, tmp_path, age_minutes) -> None:
+    """停放範圍內的新節錄不擋 drain——剛寫的也一樣（到明早就閒置夠久了），所以不提醒。"""
+    _tree(tmp_path, monkeypatch, owner=None, status=_status(*(f"?? {path}" for path in EXCERPTS)),
+          age_minutes=age_minutes)
+    code, payload, err = _release(capsys, monkeypatch)
+    assert code == 0 and payload["overnight_blockers"] is None and err == ""
+
+
+@pytest.mark.parametrize("status, example, tracked", [
+    (_status(" M webapp/app.js", f"?? {EXCERPTS[0]}"), "webapp/app.js", 1),    # 12-07 那一種
+    (_status("?? docs/plans/draft.md"), "docs/plans/draft.md", 0),             # 範圍外的新檔
+])
+def test_release_with_work_in_progress_warns_and_still_releases(capsys, monkeypatch, tmp_path,
+                                                                status, example, tracked) -> None:
+    _tree(tmp_path, monkeypatch, owner=None, status=status)
+    code, payload, err = _release(capsys, monkeypatch)
+
+    assert code == 0 and payload["released"] is True, "只提醒、不擋放鎖"
+    blockers = payload["overnight_blockers"]
+    assert blockers["example"] == example and blockers["tracked"] == tracked
+    assert blockers["count"] == status.count("\0")
+    assert "明早排程 drain 會整輪跳過" in err and writer_guard.SHELF_COMMAND in err and example in err
+
+
+def test_drain_releasing_its_own_lock_gets_no_overnight_warning(capsys, monkeypatch, tmp_path) -> None:
+    """排程 drain 的樹由入口事後核對（`dirty_after`）；提醒是給收工的人看的。"""
+    _tree(tmp_path, monkeypatch, owner="scheduled_drain", status=_status(" M webapp/app.js"))
+    code, payload, err = _release(capsys, monkeypatch)
+    assert code == 0 and payload["overnight_blockers"] is None and err == ""

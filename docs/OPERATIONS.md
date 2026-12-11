@@ -332,6 +332,22 @@ Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json   # 10b_prescr
 & '.venv\Scripts\python.exe' -m engine_b.lead_split report    # 過關線（必須 0）與算數的樣本 Z／20
 ```
 
+#### Sandbox impact review 五步（2026-12-11：Phase 9E Step 9E.7「開發過夜不擋排程 drain」——放鎖提醒、`scripts/wip_shelf.py`）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | ①`scripts/writer_guard.py release`：放鎖之後讀一次 `git status`，主樹有會讓明早排程 drain 整輪跳過的東西（已追蹤檔改動、停放範圍外的新檔、超過停放上限——與 drain 開工時同一支 `_park_scope`，不看閒置時間）就在 stderr 印一段話、JSON 多一格 `overnight_blockers`；**exit code 不變、不擋放鎖**；只對互動身分印（排程 drain 自己放鎖時不印，它的樹由入口事後核對）。②新入口 `scripts/wip_shelf.py`（`park`／`resume`／`list`）：寫的只有本機 git 物件、`refs/heads/wip/*` 與主樹的工作目錄——**不 push、不用 stash、不連網、不寫任何 authority**；`park` 把主樹的改動與新檔以原位元組（`hash-object --no-filters`）收成旁支上的一個 commit 再把主樹還原到 HEAD，`library/raw/` 底下的新檔不收；`resume` 放回主樹、刪旁支，主樹上同一路徑已改或 HEAD 版本不同就整個拒絕。持鎖下做（`engine_b.writer_lock.hold`：外層有互動鎖就沿用、不動 TTL）；**`STOCKBOT_WRITER_OWNER` 不是互動身分一律拒絕**（排程 drain 的行程帶 `scheduled_drain`）；`git ls-files library/private` 非空就拒絕 |
+| **2 skill／prompt／本檔** | `skills/phase-run/SKILL.md` 步驟 6、`skills/development-flow/SKILL.md` Step 3 各一句收工規則（Step 沒做完要過夜就 `park` 再放鎖，回來 `list`／`resume`）；已跑 `scripts/sync_agent_skills.py`。daily 命令字串、排程 drain prompt、research-drain 都不提 `wip_shelf`——它不進任何無人值守面 |
+| **3 最窄 rule** | 不新增 `.codex/rules`、不改 `.claude/settings*.json`、不加放行。排程 drain 走 `claude -p` 權限模式 `auto`、不加 allowedTools——就算分類器放行它跑這支，身分檢查也會拒（測試 `test_cli_refuses_the_scheduled_drain_identity`） |
+| **4 permission contract test** | `tests/test_writer_guard.py` 多 4 條（6 個案例）：放鎖時乾淨的樹不印、只有停放範圍內的新節錄不印（閒置 540 分與 1 分各一次——到明早都夠久）、已追蹤檔改動與範圍外新檔照印而且照樣放鎖（exit 0）、排程 drain 身分放鎖不印。`tests/test_wip_shelf.py`（新，8 條，用真的 git 開暫存 repo、`core.autocrlf=true`）：收→放回之後每個檔的位元組、`git diff --stat`、`git status` 與收之前相同（CRLF 檔、LF 檔、刪檔、範圍外新檔、已追蹤節錄的改動）；`library/raw/` 新檔留在原地；HEAD 與目前分支不動；只剩新節錄時不建旁支；`git add` 過的新檔放回成未追蹤（docstring 寫明）；私有區被追蹤時拒絕、主樹不動；放回時路徑已前進或又被改了就整個拒絕、旁支保留；排程 drain 身分拒絕；原始碼裡沒有 push／stash |
+| **5 端到端 smoke** | 真的做一次（12-11，用 9E.7 自己還沒 commit 的 4 個檔）：`park` → 旁支 `wip/20261211-114011`、主樹 `git status` 空 → 放鎖 → 以 `scheduled_drain` 身分 `writer_guard check --minutes 60`：`safe: true`、`dirty: null` → 取回鎖 → `resume`（`wip_shelf.py` 本身也在旁支裡，從旁支取出執行）→ `git status`、`git diff --stat`、四個檔的雜湊與收之前**全部相同**、旁支已刪。之後在有改動的主樹上真的放一次鎖：stderr 印「主樹還有 4 個沒 commit 的東西（已追蹤檔改動 2 個，例 scripts/writer_guard.py）——明早排程 drain 會整輪跳過…python scripts/wip_shelf.py park」、exit 0 |
+
+查證：
+```powershell
+& '.venv\Scripts\python.exe' scripts/wip_shelf.py list       # 還沒放回的旁支（空陣列＝沒有）
+& '.venv\Scripts\python.exe' scripts/writer_guard.py release  # 主樹不乾淨時 stderr 印「明早排程 drain 會整輪跳過」
+```
+
 #### Sandbox impact review 五步（2026-12-10：Phase 9C Step 9C.7 補記——9C.3、修訂 A8、9C.3f、failure log #208 四處排程會跑的改動當時沒寫；＋#206 第 2 次當下修）
 
 9C.7 對 9C 期間每個 commit 逐一對照「排程會跑的檔」時，這四處改到 ⑬ 物化或寫入端（排程 drain 也會走），當時的 commit 沒附五步——補在這裡。

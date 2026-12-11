@@ -137,6 +137,8 @@ Why local patch is insufficient:
 - 新增 `config/*.json` → 同一個 change 補 `.gitignore` 的 `!config/<name>.json`。
 - 新增或改 skill 的 `name`／`description` → 跑 `python scripts/sync_agent_skills.py`。
 - code 改動讓 `AGENTS.md` 的某句話變成假的 → **同一個 commit** 改掉那句話。
+- 收工時改動還沒能 commit（Step 沒做完要過夜）→ `python scripts/wip_shelf.py park` 收進本機旁支再放鎖，回來 `resume`；
+  不留在主樹過夜（主樹不乾淨，隔天排程 drain 整輪跳過——放鎖時 `writer_guard release` 會印出來）。
 
 ## Step 4｜REVIEW
 
