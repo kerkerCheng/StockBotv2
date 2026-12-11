@@ -1229,6 +1229,30 @@
       "_name_aliases_source": "同一頁自稱「Sojitz has begun the import of heavy rare earths…」；全圖逐字整詞比對「Sojitz」命中 2 段（sojitz_hre_import_2025_10_30 s1／s2），都講本公司（baseline §17.3）"
     },
     {
+      "company_id": "co:carnival",
+      "research_ticker": "CCL",
+      "market_currency": "USD",
+      "execution_currency": "USD",
+      "execution_venue": "NYSE",
+      "display_name": "Carnival Corporation",
+      "_display_name_source": "Stabilis 2025 10-K Item 1 逐字「Carnival Corporation」（庫內 slng_10k_2025_concentration_options_debt_termination_excerpt）",
+      "_note": "隨 Stabilis 客戶入圖包 staged（2026-12-12，drop 即回退）：郵輪營運商，Stabilis 船用 LNG 加注客戶"
+    },
+    {
+      "company_id": "co:aggreko",
+      "research_ticker": null,
+      "display_name": "Aggreko Plc",
+      "_display_name_source": "Stabilis 2025 10-K Item 1 逐字「Aggreko Plc」（庫內 slng_10k_2025_concentration_options_debt_termination_excerpt）",
+      "_note": "隨 Stabilis 客戶入圖包 staged（2026-12-12，drop 即回退）：臨時與遠端發電商。Aggreko Inc. 2026-08-24 送美國 IPO 註冊（F-1，2026-09-17 F-1/A，庫內 aggreko_f1a_20260917_bridging_power_excerpt）；IPO 是否完成、代號本包沒查，ticker 明確填 null（不猜）；10-K 寫的 Aggreko Plc 與 F-1 的 Aggreko Inc. 是不是同一個申報主體也沒核"
+    },
+    {
+      "company_id": "co:spacex",
+      "research_ticker": null,
+      "display_name": "Space Exploration Technologies Corp",
+      "_display_name_source": "Stabilis 2025 10-K Item 1 逐字「Space Exploration Technologies Corp」（庫內 slng_10k_2025_concentration_options_debt_termination_excerpt）",
+      "_note": "隨 Stabilis 客戶入圖包 staged（2026-12-12，drop 即回退）：航太（火箭推進劑 LNG）。和 co:spacexai（SpaceX 的 AI 事業）分開登記——10-K 寫的是母公司全名；上市狀態本包沒查，ticker 明確填 null（不猜）"
+    },
+    {
       "company_id": "co:spacexai",
       "research_ticker": null,
       "display_name": "SpaceXAI",
