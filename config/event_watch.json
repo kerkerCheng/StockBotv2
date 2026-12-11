@@ -40,7 +40,9 @@
     "類別的寫法：MOPS 重訊 mops:<主旨類別>、EDGAR edgar:<form_type>、其餘 source:<來源前綴>（engine_b.event_watch.settle_class）。",
     "判定佇列（semantic-queue／wake-queue）從 9E.5 起**預設不印預篩結論**（判定要獨立才算數）；加 --show-prescreen 才印，印過的那幾對之後的判定記成看過、量測不計。",
     "backfill_docs_per_day＝failure log #209 歷史回補每天最多叫醒幾份文件（0＝不回補）：等待還開著、而配對沒有任何叫醒／標旗／判定紀錄的那一批，",
-    "照文件登記時間新到舊排、由 todo sync 叫醒（和新配對同一條路：預篩標旗 → 研究 session 一份一筆判）；已結束的等待不回補。"
+    "照文件登記時間新到舊排、由 todo sync 叫醒（和新配對同一條路：預篩標旗 → 研究 session 一份一筆判）；已結束的等待不回補。",
+    "⚠ 2026-12-11 暫設 0（9E.4＋9E.5 R2 NO_GO 的 B2；使用者選「先關回補」）：回補第一天會叫醒 58 條 brief: 語意等待，敘事改寫收尾（narrative_ack）",
+    "會把整條等待收掉、不逐份留判定——#209 又被吞一次。修好、窄範圍 R2 過了才改回 40。"
   ],
   "settle": {
     "mode": "shadow",
@@ -49,7 +51,7 @@
     "sample_rate": 0.05,
     "reverted_classes": []
   },
-  "backfill_docs_per_day": 40,
+  "backfill_docs_per_day": 0,
   "enabled": true,
   "sweep_budget_per_run": 20,
   "min_recheck_days": 3,
