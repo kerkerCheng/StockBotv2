@@ -468,10 +468,10 @@ def test_real_config_shadow_starts_after_the_day_it_landed() -> None:
     assert int(settle["shadow_days"]) == 28
 
 
-def test_real_config_backfill_stays_off_until_the_narrow_review_passes() -> None:
-    """覆核 F3：#209 回補 12-11 R2 NO_GO 之後關著（每天 0 份）。開回 40 要先過 9E.5 修正的窄範圍覆核——
-    改回時在同一個 commit 改這一條，並在 plan 9E.5 那一列寫下覆核結果；不要只改 config。"""
-    assert int(ew.load_config()["backfill_docs_per_day"]) == 0
+def test_real_config_backfill_is_the_reviewed_daily_load() -> None:
+    """覆核 F3：#209 回補 12-11 R2 NO_GO 之後關過（每天 0 份），F1／F3 修好、窄範圍覆核 GO 之後同日開回 40。
+    這個值是排程 drain 每天多判的量（40 份文件約 300～600 對）——改它要在同一個 commit 改這一條、說明為什麼，不要只改 config。"""
+    assert int(ew.load_config()["backfill_docs_per_day"]) == 40
 
 
 def test_backfill_tally_counts_docs_closed_by_a_narrative_rewrite_apart() -> None:
