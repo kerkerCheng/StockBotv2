@@ -1,0 +1,234 @@
+Source URL: https://www1.hkexnews.hk/listedco/listconews/sehk/2026/0921/2026092100017.pdf
+
+Excerpt:
+SOURCE: Robotechnik Intelligent Technology Co., Ltd. 羅博特科智能科技股份有限公司（H 股代號 03757）GLOBAL OFFERING（招股章程英文版，披露易「Listing Documents - Offer for Subscription」）
+URL: https://www1.hkexnews.hk/listedco/listconews/sehk/2026/0921/2026092100017.pdf
+PUBLISHED: 2026-09-21（披露易刊登時間 06:09）
+RETRIEVED: 2026-12-12（本機 pypdf 抽字、逐字截取；表格欄位因抽字壓成一行；中文版 2026092100018_c.pdf 字型編碼抽不出字，改用英文版）
+EXCERPT: 有限逐字節錄（行業概覽的競爭格局、前五大客戶、矽光在手訂單）
+NOTE: 行業數字出自發行人委託的顧問 CIC（招股書引用，Expert Interviews, CIC）；矽光設備前五名只有代稱（Company A–D）、客戶只有代稱（Customer K、L、N、P、Q）。代稱對應哪一家是我們的推一步，不在原文。
+NOTE: 本節錄不含發售價與任何股價資料。
+
+【SUMMARY 排名】（抽字檔第 404–408 行）
+According to CIC, we ranked the fifth globally in the intelligent PV cell automation
+manufacturing equipment by revenue in 2025 with a market share of 2.6%, and the first globally
+in the intelligent SiPh manufacturing equipment by revenue in 2025 with a market share of
+20.5%, respectively.
+Our Solutions
+
+【SUMMARY 客戶】（抽字檔第 690–711 行）
+Our Customers
+For our PV manufacturing solution business, our customers are primarily manufacturers
+in the PV industry, while for our SiPh assembly and testing equipment business, our customers
+SUMMARY
+–5–
+=====PAGE 15=====
+are primarily companies in the datacom and telecom sectors. Sales to our five largest customers
+in each year/period during the Track Record Period amounted to RMB1,003.0 million,
+RMB759.9 million, RMB599.7 million and RMB127.5 million, accounting for 63.9%, 68.8%, 63.2%
+and 64.2% of our total revenue in the respective year/period. Sales to our largest customer in
+each year/period during the Track Record Period amounted to RMB309.3 million, RMB326.5
+million, RMB183.8 million and RMB65.5 million, accounting for 19.7%, 29.6%, 19.4% and 33.0%
+of our total revenue in the respective year/period.
+The composition of our five largest customers has changed over the Track Record Period,
+consistent with changes in our revenue mix from PV manufacturing solutions towards SiPh
+assembly and testing equipment. In 2023 and 2024, all five of our largest customers were PV
+manufacturing solution customers. Following the ficonTEC Acquisition, our SiPh assembly and
+testing equipment customers became increasingly significant: in 2025, two of our five largest
+customers were SiPh assembly and testing equipment customers, while our largest customer
+remained a PV manufacturing solution customer; and for the four months ended April 30, 2026,
+four of our five largest customers were SiPh assembly and testing equipment customers,
+including our largest customer for the period.
+
+【SUMMARY 在手訂單與產能】（抽字檔第 1485–1497 行）
+• Growing Market Demand and Order Book: Driven by the rapid expansion of AI
+infrastructure, the intelligent photonics manufacturing equipment industry is undergoing
+a generational shift from traditional electrical interconnects to high-speed optical
+interconnects, which are increasingly becoming the core technology for high-performance
+computing. In this context, our order book has continued to grow, spanning both our core
+AI-infrastructure-related applications and adjacent high-growth fields for SiPh
+equipment. As of June 30, 2026, backlog of SiPh assembly and testing equipment
+amounted to RMB2.0 billion.
+• Capacity Expansion and Production Optimization: To meet this increasing downstream
+demand and secure timely deliveries for our global customers, we have been actively
+expanding and optimizing our production capacity. In Chinese Mainland, the production
+capacity for SiPh assembly and testing equipment in our Suzhou production site has
+ramped up rapidly, enabling us to successfully fulfill high-volume deliveries to a major
+
+【INDUSTRY OVERVIEW 全球矽光智能製造設備競爭格局】（抽字檔第 5239–5300 行）
+–8 9–
+=====PAGE 99=====
+COMPETITIVE LANDSCAPE OF GLOBAL INTELLIGENT SIPH MANUFACTURING
+EQUIPMENT INDUSTRY
+Globally, there are few suppliers capable of providing intelligent photonics
+manufacturing. The SiPh assembly and testing process generally comprises wafer-level testing,
+photonics device assembly and final device qualification. While most suppliers focus on specific
+stages, such as probe testing or attachment, the Company provides a full product line covering
+these key stages. The Company is a leading provider of intelligent SiPh manufacturing
+equipment with market share and technology among the foremost globally. As of the Latest
+Practicable Date, the Company was the only supplier capable of providing a full product line
+covering the key stages of SiPh assembly and testing. This makes the Company an important
+contributor in this fast-growing market, shaping a generational shift in AI infrastructure to
+empower the sustainable advancement of AI.
+Leading semiconductor equipment enterprises are actively extending into the photonics
+field in response to application needs. Since 2025, they have pursued photonics equipment
+initiatives through acquisitions, strategic cooperation and technical partnerships. The specific
+commercialization timelines for these enterprises have not yet been determined.
+Competitive Landscape of Global Intelligent SiPh Manufacturing Equipment Market by
+Revenue in 2025
+Taking into account the revenue of ficonTEC which the Company initially invested in 2020
+and acquired in 2025, in 2025, the Company ranked first in the industry, capturing
+approximately 20.5% of the market, demonstrating strong customer recognition of its products
+and technological capabilities.
+Competitive Landscape of Global Intelligent SiPh Manufacturing Equipment Market
+in 2025, in terms of Revenue
+Ranking Company
+Intelligent
+SiPh
+manufacturing
+revenue
+in 2025
+Market share
+in terms of
+revenue
+in 2025
+Self-developed
+software features
+(in RMB
+billion) (%)
+1 The Company (1) ......... ~0.6 ~20.5% Full product line control
+system
+2 Company A (2) ........... ~0.6 ~19.7% Probe testing system
+3 Company B (3) ........... ~0.6 ~18.3% Attachment control system
+4 Company C (4) ........... ~0.5 ~15.6% Probe testing system
+5 Company D (5) ........... ~0.4 ~14.7% Attachment control system
+Source: Expert Interviews, CIC
+Notes:
+(1) The Company’s revenue takes into account the revenue of ficonTEC which the Company initially
+invested in 2020 and acquired in 2025.
+(2) Company A is a provider of essential test and measurement technologies along the full IC life cycle. The
+company was founded in 1993 and is a listed enterprise headquartered in the United States. It is listed on
+the NASDAQ.
+(3) Company B is a manufacturer for semiconductor and electronics, offering products and services for
+advanced packaging, automotive, and IoTech. The company was founded in 1975 and is a listed
+enterprise headquartered in Singapore. It is listed on the Hong Kong Stock Exchange.
+(4) Company C is a test solution designer and manufacturer specializing in probe card testing, automated
+testing of optoelectronic components, and advanced semiconductor testing. The company was founded
+in 1995 and is a listed enterprise headquartered in Taiwan, China. It is listed on the Taipei Exchange.
+(5) Company D specializes in providing critical manufacturing equipment for SiPh, including wafer
+bonding systems and precision alignment solutions. The company was founded in 1984 and is a private
+enterprise headquartered in the United States.
+
+【INDUSTRY OVERVIEW 精度與耦合效率（CIC 對發行人的描述）】（抽字檔第 5300–5316 行）
+enterprise headquartered in the United States.
+INDUSTRY OVERVIEW
+–9 0–
+=====PAGE 100=====
+At the ultra-high precision level of within 10 nanometers, the Company is the only
+provider of ultra-high-precision SiPh assembly and testing equipment for volume
+manufacturing environments globally, with linear motion resolution of up to 5nm. The
+Company’s intelligent SiPh manufacturing holds a globally leading advantage in terms of
+product line completeness, equipment precision, and software R&D. The Company is the only
+supplier offering a full product line that spans wafer-level testing, assembly of photonics
+devices, and final device qualification. Its self-developed, full product line control software
+underpins this breadth. In terms of performance, the Company’s systems achieve linear motion
+resolution of up to 5nm, compared to approximately 100nm by our peers. The Company’s AOI
+system detects defects as small as 0.5μm, compared to the industry range of 0.7 to 2μm. In
+addition, the Company’s systems achieve coupling efficiency of over 98%, compared to over
+90% for overseas peers and over 80% for domestic peers.
+Entry Barriers and Key Success Factors for Intelligent SiPh Manufacturing Equipment
+
+【BUSINESS 主要客戶】（抽字檔第 8978–8990 行）
+=====PAGE 163=====
+Major Customers
+In 2023, 2024, 2025 and four months ended April 30, 2026, sales to our five largest
+customers amounted to RMB1,003.0 million, RMB759.9 million, RMB599.7 million and
+RMB127.5 million, accounting for 63.9%, 68.8%, 63.2% and 64.2% of our total revenue in each
+year/period during the Track Record Period. In 2023, 2024, 2025 and four months ended April
+30, 2026, sales to our respective largest customer amounted to RMB309.3 million, RMB326.5
+million, RMB183.8 million and RMB65.5 million, accounting for 19.7%, 29.6%, 19.4% and 33.0%,
+respectively. During the Track Record Period, to the best knowledge of our Directors, none of
+our Directors, their associates or any of our current Shareholders (who, to the knowledge of our
+Directors, own more than 5% of our share capital) had any interest in our five largest customers
+in any period during the Track Record Period that are required to be disclosed under the Hong
+Kong Listing Rules.
+
+【BUSINESS 前五大客戶表（2026 前四月、2025）】（抽字檔第 8995–9030 行）
+T ransaction
+amount
+Percentage
+of revenue
+Duration of
+business
+cooperation Major products sold Credit T erm
+(in RMB
+thousands) % (year)
+1 Customer N (14) . . 65,502.2 33.0 8 SiPh assembly equipment Within 60 days
+2 Customer O (15) . . 19,327.0 9.7 2 PV manufacturing equipment Upon acceptance
+testing
+3 Customer P (16) . . 17,196.7 8.7 11 SiPh assembly equipment Within 45 days
+4 Customer K .... 14,653.7 7.4 10 SiPh assembly equipment Within 45 days
+5 Customer Q (17) . . 10,786.8 5.4 1 SiPh Testing equipment Within 45 days
+For the year ended December 31, 2025
+Customer
+T ransaction
+amount
+Percentage
+of revenue
+Duration of
+business
+cooperation Major products sold Credit T erm
+(in RMB
+thousands) % (year)
+1 Customer J (10) . . . 183,805.3 19.4 2 PV manufacturing equipment Within 20 days
+2 Customer K (11) . . 149,494.5 15.8 10 SiPh assembly equipment and
+SiPh testing equipment.
+Within 45 days
+3 Customer L (12) . . 135,150.7 14.2 6 SiPh assembly equipment and
+SiPh testing equipment.
+Within 30 days
+4 Customer H (8) . . . 74,261.3 7.8 6 PV manufacturing equipment
+and intelligent
+manufacturing systems
+
+【BUSINESS 客戶附註與矽光客戶數】（抽字檔第 9112–9150 行）
+dry-process equipment as well as complementary process equipment sourced from third-party suppliers,
+together with associated system integration services. The inclusion of system integration services, which
+involve the design, configuration and commissioning of the complete production line as a unified
+solution, contributed significantly to the higher contract value. We had a connection with Customer J in
+2024, when we first became acquainted through ordinary course of business. Although no official
+engagement resulted at that time due to commercial reasons, we maintained ongoing communication
+with the customer. In early 2025, Customer J initiated discussions regarding a new technology route
+(XBC). After technical exchange and commercial negotiation, the contract was formally executed in the
+second half of 2025. Customer J’s decision to proceed with this significant procurement, notwithstanding
+the broader industry downturn, was underpinned by its strong downstream management capabilities
+and its intention to further enhance the efficiency and competitiveness of its products by adopting the
+new technology route.
+(11) Customer K is the global leader in high-speed connectivity, headquartered in Canada. Shares of its parent
+company are listed on the NYSE. The duration of business cooperation with Customer K refers to the
+cooperation with ficonTEC prior to our acquisition.
+(12) Customer L designs and develops semiconductor-based, high-performance interconnect products,
+headquartered in the United States. The duration of business cooperation with Customer L refers to the
+cooperation with ficonTEC prior to our acquisition.
+(13) Customer M is an integrated PV cell and module manufacturing company, headquartered in India. Its
+parent’s shares are listed on the National Stock Exchange of India.
+(14) Customer N is a manufacturer of advanced optical switch products, headquartered in Switzerland. The
+duration of business cooperation with Customer N refers to the cooperation with ficonTEC prior to our
+acquisition.
+(15) Customer O is a private company engaged in solar cell and solar module manufacturing, headquartered
+in India.
+(16) Customer P is a manufacturer of optical and photonic products, headquartered in the United States.
+Shares of its parent company are listed on the Nasdaq Stock Market. The duration of business
+cooperation with Customer P refers to the cooperation with ficonTEC prior to our acquisition.
+(17) Customer Q is a manufacturer of semiconductor automatic test equipment, headquartered in the United
+States. Shares of its parent company are listed on the Tokyo Stock Exchange.
+The number of customers of our PV manufacturing solutions business was 33, 24, 21 and
+13 for the years ended December 31, 2023, 2024 and 2025 and the four months ended April 30,
+2026, respectively. The decline in the number of customers was primarily attributable to the
+continued downturn in the PV industry, which reduced customers’ capital expenditure and, in
+certain cases, our deliberate prioritization of key customers and projects with stronger
+profitability profiles and lower credit risk.
+The number of customers of our SiPh assembly and testing equipment business was 1, 45
+and 10 for the years ended December 31, 2024 and 2025 and the four months ended April 30,
+2026, respectively.
+

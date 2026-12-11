@@ -1,0 +1,131 @@
+Source URL: https://www1.hkexnews.hk/listedco/listconews/sehk/2026/0921/2026092100017.pdf
+
+Excerpt:
+SOURCE: Robotechnik Intelligent Technology Co., Ltd. 羅博特科智能科技股份有限公司（H 股代號 03757）GLOBAL OFFERING（招股章程英文版，披露易「Listing Documents - Offer for Subscription」）：Summary 的矽光營收與在手訂單、Business 的矽光組裝與測試設備銷量與均價表、Financial Information 的分產品毛利率
+URL: https://www1.hkexnews.hk/listedco/listconews/sehk/2026/0921/2026092100017.pdf
+PUBLISHED: 2026-09-21（披露易刊登時間 06:09）
+RETRIEVED: 2026-12-12（本機 pypdf 抽字、按行號原樣截取；表格欄位因抽字壓成一行；中文版字型編碼抽不出字，改用英文版）
+EXCERPT: 有限逐字節錄
+NOTE: 做深 300757.SZ（2026-12-12）。銷量與均價表抽字後一行壓扁，欄序照表頭是 2023／2024／2025／2025 前四月／2026 前四月，各欄「銷量（台）、均價（千元人民幣）」：
+  組裝設備 2023 無、2024 12 台 4,182、2025 87 台 3,022、2025 前四月 15 台 1,762、2026 前四月 21 台 5,129；
+  測試設備抽字是「– – – – 3 2 5,506 – – 5 4,570」——讀成 2023 無、2024 無、2025 32 台 5,506、2025 前四月無、2026 前四月 5 台 4,570
+  （這樣讀，2025 年 87×3,022＋32×5,506＝43,910 萬元，等於 Summary 寫的矽光營收 4.391 億元；2026 前四月 21×5,129＋5×4,570＝13,056 萬元，等於 1.306 億元——兩期都對得上，我們算）。
+  推一步：測試設備占矽光營收 2025 年約 40%、2026 前四月約 17.5%。本節錄不含股價。
+
+【Summary 矽光營收】（抽字檔第 6818–6824 行）
+RMB142.2 million and RMB198.6 million in 2023, 2024, 2025, and four months ended April 30,
+2025 and 2026, respectively. We successfully completed the acquisition of ficonTEC in May 2025
+and its financial results have been consolidated into our financial statements since May 2025.
+ficonTEC’s SiPh assembly and testing solutions are a key growth driver. Revenue from SiPh
+assembly and testing equipment amounted to RMB439.1 million in 2025 and RMB130.6 million
+in the four months ended April 30, 2026. We expect our revenue from SiPh assembly and testing
+equipment to account for a majority of our total revenue in 2026. ficonTEC’s revenue increased
+
+【Summary 在手訂單與產能】（抽字檔第 1488–1500 行）
+interconnects, which are increasingly becoming the core technology for high-performance
+computing. In this context, our order book has continued to grow, spanning both our core
+AI-infrastructure-related applications and adjacent high-growth fields for SiPh
+equipment. As of June 30, 2026, backlog of SiPh assembly and testing equipment
+amounted to RMB2.0 billion.
+• Capacity Expansion and Production Optimization: To meet this increasing downstream
+demand and secure timely deliveries for our global customers, we have been actively
+expanding and optimizing our production capacity. In Chinese Mainland, the production
+capacity for SiPh assembly and testing equipment in our Suzhou production site has
+ramped up rapidly, enabling us to successfully fulfill high-volume deliveries to a major
+customer in accordance with their strict schedule by June 30, 2026. We believe our existing
+facilities have established sufficient capacity to support our high-volume delivery
+schedule for the remainder of the year.
+
+【Business 矽光組裝與測試設備銷量與均價】（抽字檔第 8118–8190 行）
+equipment to ficonTEC for further processing and onward sale to end customers.
+The following table sets forth the sales volume and average selling price for our SiPh
+assembly and testing equipment.
+Year ended December 31, Four months ended April 30,
+2023 2024 (1) 2025 2025 2026
+Sales
+volume
+Average
+selling
+price
+Sales
+volume
+Average
+selling
+price
+Sales
+volume
+Average
+selling
+price
+Sales
+volume
+Average
+selling
+price
+Sales
+volume
+Average
+selling
+price
+(Unit)
+(RMB
+’000) (Unit)
+(RMB
+’000) (Unit)
+(RMB
+’000) (Unit)
+(RMB
+’000) (Unit)
+(RMB
+’000)
+Assembly equipment . – – 12 4,182 87 3,022 15 1,762 21 5,129
+Testing equipment ..... – – – – 3 2 5,506 – – 5 4,570
+Note:
+(1) Prior to the ficonTEC Acquisition, the Group generated revenue from its SiPh assembly and testing
+equipment segment in 2024 through processing and selling certain parts of SiPh assembly and testing
+equipment to ficonTEC for further processing and onward sale to end customers.
+Our SiPh assembly equipment sales volume increased from 2024 to 2025, which was
+mainly attributable to the ficonTEC Acquisition. Our assembly average selling price decreased
+from RMB4,182 thousand in 2024 to RMB3,022 thousand in 2025, mainly as a result of changes in
+product mix: the assembly equipment sold in 2024 comprised a small number of highly
+customized units built to more complex, customer-specific technical specifications, whereas a
+higher proportion of the equipment sold in 2025 consisted of solutions with relatively standard
+specifications.
+The sales volume of our SiPh assembly equipment increased from the four months ended
+April 30, 2025 to the four months ended April 30, 2026, primarily due to the consolidation of
+ficonTEC and growing downstream demand for assembly equipment procurement, driven by
+increasing investment in AI infrastructure.
+BUSINESS
+– 139 –
+=====PAGE 149=====
+The average selling price of our SiPh assembly equipment increased from the four months
+ended April 30, 2025 to the four months ended April 30, 2026, primarily due to large-scale SiPh
+assembly equipment we delivered to our customer during the four months ended April 30, 2026,
+which carried a higher selling price as compared to stand-alone equipment deliverables we
+made during the same period in 2025.
+Impact of U.S. T ariffs on Our Business
+The customers of our SiPh assembly and testing equipment business are headquartered
+primarily in the United States, Chinese Mainland and European countries such as Germany and
+Switzerland, our direct exposure to U.S. tariffs is limited. Our sales subject to U.S. tariffs
+represented nil, 2.8%, 3.2%, and 2.1% for 2023, 2024, 2025, and the four months ended April 30,
+2026, respectively. Certain customers using our products may manufacture PV cells or SiPh
+devices that are ultimately exported to the United States; however, any U.S. tariffs would be
+
+【Financial Information 分產品毛利率】（抽字檔第 10682–10697 行）
+Product Mix
+Our product mix plays an important role in our financial performance, as the prices, cost
+structure and gross margins of our equipment vary both across and within our two principal
+business lines: SiPh assembly and testing equipment and PV manufacturing solutions. Gross
+margin from PV manufacturing solutions amounted to 20.6%, 28.1%, 28.4%, 14.7% and 37.2% in
+2023, 2024, 2025 and four months ended April 30, 2025 and 2026, respectively. Gross margin from
+SiPh assembly and testing equipment amounted to 27.9%, 36.1%, 34.7% and 31.2% in 2024, 2025
+and four months ended April 30, 2025 and 2026, respectively. In addition, gross margin from
+SiPh assembly equipment amounted to 27.9%, 32.0%, 34.7% and 30.7% in 2024, 2025 and four
+months ended April 30, 2025 and 2026, respectively, while gross margin from SiPh testing
+equipment amounted to 42.1%, nil and 33.2% in 2025 and four months ended April 30, 2025 and
+2026.
+The demand cycles for these two business lines may not move in tandem, due to distinct
+market dynamics. For example, the global intelligent PV manufacturing equipment market is
+expected to experience a temporary downturn in 2025 and 2026 due to industry-wide
+overcapacity, before gradually recovering in subsequent years, according to CIC. In contrast, the
+
