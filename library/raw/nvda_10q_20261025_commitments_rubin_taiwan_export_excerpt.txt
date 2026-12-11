@@ -31,3 +31,10 @@ Geographic revenue, three months ended Oct 25, 2026 (in millions): United States
 [Risk factors]
 "Customers or partners may fail to fulfill their financial commitments, secure necessary capital or infrastructure, complete projects on schedule or within budget, or experience financial distress or insolvency. Power constraints, government actions or regulations, permitting delays, or community opposition may delay, restrict or prevent the development or operation of data centers."
 [Not found in the full text: "Nscale", "Anthropic" — 0 occurrences each.]
+
+[Added same day for lead_f24595d14170cf4eb8001d5c5dd923c1 / lead_54ac7f473e8d8850bb1203f6515795a7 — Item 4, material weaknesses]
+"On November 8, 2026, our Board of Directors commenced an independent investigation of Mr. Huang’s relationship with a former executive of Megaspeed and whether such relationship resulted in any violation of U.S. law or our policies, including our Code of Conduct and Conflict of Interest Policy."
+"These material weaknesses did not result in a misstatement of our previously issued historical consolidated financial statements or the Condensed Consolidated Financial Statements for the fiscal quarter ended October 25, 2026."
+"As a result of these material weaknesses, we have concluded that our disclosure controls and procedures were not effective as of October 25, 2026."
+"Management’s conclusion with respect to the effectiveness of our internal control over financial reporting as of January 25, 2026, included in Item 9A of our Annual Report on Form 10-K for the fiscal year ended January 25, 2026, should no longer be relied upon."
+[Not found in the full text: "HBM", "high-bandwidth" — 0 occurrences each.]
