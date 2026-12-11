@@ -1,7 +1,8 @@
 """語意預篩（Phase 1 Step 1.4；C7）：daily 的 ⑩a／⑩c——程式抓全文、程式驗證 LLM 的標旗提議。
 
-**預篩只標旗、不判定**（G7）：`semantic_flag` 是給互動 session 讀的提示，不改 watch 狀態、不減少「未檢 N」，
-判定只在互動（`event_watch judge`）。LLM（⑩b，`claude -p` 零工具）只看得到程式塞進 prompt 的條件原文與全文。
+**預篩只標旗、不判定**（G7）：標旗不改 watch 狀態、不減少「未檢 N」，判定只在互動（`event_watch judge`）。
+Phase 9E Step 9E.5 起判定佇列**預設不印**預篩結論（判定要獨立才算數），每一筆標旗多記一格「程式會不會歸位」（`settle`，
+影子：只記、不做）。LLM（⑩b，`claude -p` 零工具）只看得到程式塞進 prompt 的條件原文與全文。
 
 2026-10-27（failure log #96）起也預篩**擋下的追源／讀圖叫醒**（`event_watch.wake_screen`）：條件由 `wake_condition`
 組（追源讀停放時寫的觸發條件、讀圖讀節點）。標旗只決定放不放行——標「可能觸及」「看不出」交給原 consumer，
@@ -341,7 +342,9 @@ def prepare(data: Mapping[str, Any], leads: Mapping[str, Any], *, run_id: str, t
             item = {"watch_id": watch["watch_id"], "lead_id": lead_id, "condition": pair["condition"],
                     "source_ref": watch.get("source_ref"), "text_path": str(_text_path(lead_id, text_dir)),
                     "text_sha256": digest, "pair": pair["pair"], "segment": segment, "segments": len(spans),
-                    "start": start, "end": end, "doc_key": lead_id if segment is None else f"{lead_id}#{segment}"}
+                    "start": start, "end": end, "doc_key": lead_id if segment is None else f"{lead_id}#{segment}",
+                    # 9E.5：那一類公告（`ew.settle_class`）——⑩c 算「程式會不會歸位」時對退回清單用；不送進 prompt
+                    "settle_class": ew.settle_class(lead)}
             if pair["pair"] == "extra":
                 item["shared_entities"] = list(pair["shared"] or ())
             items.append(item)
@@ -390,9 +393,11 @@ def merge_segments(verdicts: Mapping[int | None, Mapping[str, Any]], segments: i
 
 
 def apply(data: dict[str, Any], batch: Mapping[str, Any], result: Mapping[str, Any], *,
-          run_id: str) -> dict[str, Any]:
+          run_id: str, settle: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """驗證後只寫標旗（`ew.flag`，照配對存）。回傳摘要；`run_id` 不符 raise（一則都不寫）。
-    分段的配對（9E.4）：一段一個提議（`segment` 照抄），逐段驗過再照 `merge_segments` 合成一個標旗。"""
+    分段的配對（9E.4）：一段一個提議（`segment` 照抄），逐段驗過再照 `merge_segments` 合成一個標旗。
+    9E.5：每一筆標旗多記一格「程式會不會歸位」（`ew.settle_cell`；`settle` 沒給就讀設定檔）——**影子只記、不改任何狀態**。"""
+    settle = settle if settle is not None else ew.load_config()["settle"]
     if not (result.get("run_id") == batch.get("run_id") == run_id):
         raise ValueError(f"run_id 不符：結果 {result.get('run_id')!r}／批次 {batch.get('run_id')!r}／參數 {run_id!r}")
     items = batch.get("items")
@@ -461,20 +466,25 @@ def apply(data: dict[str, Any], batch: Mapping[str, Any], result: Mapping[str, A
                                                     "note": proposal.get("note")}
     pairs = {(w, l): i for (w, l, _s), i in in_batch.items()}
     partial = 0
+    settle_counts: dict[str, int] = {}
     for pair, verdicts in accepted.items():
         merged = merge_segments(verdicts, segments_of[pair])
         if merged is None:
             partial += 1
             continue
         item = pairs[pair]
+        cell = ew.settle_cell(merged["verdict"], complete=len(verdicts) >= segments_of[pair],
+                              cls=item.get("settle_class"), settle=settle)
         try:
             ew.flag(data, pair[0], lead_id=pair[1], verdict=merged["verdict"], quote=merged["quote"],
                     session_id=merged["session_id"], note=merged["note"],
-                    attach=item.get("pair") == "extra", shared=item.get("shared_entities"))
+                    attach=item.get("pair") == "extra", shared=item.get("shared_entities"), settle=cell)
         except ew.EventWatchError as exc:
             rejected.append({"pair": "／".join(pair), "reason": str(exc)})
             continue
         by_verdict[merged["verdict"]] += 1
+        if cell is not None:
+            settle_counts[cell["reason"]] = settle_counts.get(cell["reason"], 0) + 1
     answered = {key_of(p)[:2] for p in flags if isinstance(p, dict)}      # 回了（含被拒收的）就不算沒回，同 9E.4 之前
     # daily 沒送出去的（單批逾時／額度／壞 JSON 丟掉的那一批、時限到了沒跑的；daily_task 寫進結果檔 `unsent`）
     # 和「送了、模型沒回」分開數（INV-3）：兩種都留在還沒預篩、下一輪重排，原因不同
@@ -491,6 +501,8 @@ def apply(data: dict[str, Any], batch: Mapping[str, Any], result: Mapping[str, A
             "quote_rejected": quote_rejected, "not_answered": len(not_answered), "partial_segments": partial,
             "segmented_pairs": sum(1 for n in segments_of.values() if n > 1),
             "unsent": len(unsent), "unsent_by_reason": unsent_by_reason,
+            "settle_mode": settle.get("mode"), "settle_would": settle_counts.get("unrelated", 0),
+            "settle_reasons": settle_counts,
             "rejections": rejected[:30], "unanswered": not_answered[:30]}
 
 
@@ -515,7 +527,7 @@ def cmd_apply(*, result_path: Path, batch_path: Path, run_id: str) -> int:
     data = ew.load_watches()
     try:
         summary = apply(data, batch, result, run_id=run_id)
-    except ValueError as exc:
+    except (ValueError, ew.EventWatchError) as exc:      # 設定拒載（例如 settle.mode=on）也一則都不寫
         return fail(str(exc))
     ew.save_watches(data)
     counts = batch.get("counts") or {}
@@ -531,5 +543,6 @@ def cmd_apply(*, result_path: Path, batch_path: Path, run_id: str) -> int:
           f"｜沒送出 {summary['unsent']} 對（{summary['unsent_by_reason'] or '—'}，下一輪重排）"
           f"｜分段沒到齊 {summary['partial_segments']} 對｜無全文 {counts.get('no_text')}"
           f"｜無 fetcher {counts.get('no_fetcher')}｜分段 {counts.get('segmented')} 份｜拒收 {summary['rejected']}"
-          f"｜抓全文時限到了沒抓 {counts.get('fetch_time_limit')}", file=sys.stderr)
+          f"｜抓全文時限到了沒抓 {counts.get('fetch_time_limit')}"
+          f"｜歸位（{summary['settle_mode']}，只記不做）：程式會歸位 {summary['settle_would']} 對", file=sys.stderr)
     return 0

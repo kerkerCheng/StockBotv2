@@ -265,19 +265,26 @@ entity 型等待只比「發文的是不是這家公司」——醒來先擋著�
 `consume-fired` 排回 pq1、讀圖列進該重讀），標「無關」或還沒預篩的在這裡判：
 
 ```powershell
-& '.venv\Scripts\python.exe' -m engine_b.event_watch wake-queue      # 照觸發文件分組：文件、全文存檔、每條在等什麼、預篩 verdict 與理由
+& '.venv\Scripts\python.exe' -m engine_b.event_watch wake-queue      # 照觸發文件分組：文件、全文存檔、每條在等什麼（預篩結論不印）
 & '.venv\Scripts\python.exe' -m engine_b.event_watch wake-judge <watch_id…> --touches no --note "文件實際在講什麼"
 & '.venv\Scripts\python.exe' -m engine_b.event_watch wake-judge <watch_id> --touches yes --note "…" --quote "文件逐字"
 ```
 
 **一份文件判一次**：讀全文（至少讀到說得出它在講什麼）再判；同一份文件叫醒的幾條逐條對照各自在等的事，有一條觸及就拆開
 單獨判。判無關＝回 active 續等，lead 照舊停放、**停放理由與處置一筆都不動**（不重排、不重停）；判觸及＝放行，接著跑
-`consume-fired`。預篩標無關只是提示——判得準不準還沒量過（`event_watch counters` 印一致與擋錯的筆數，INV-5），不得照抄 verdict 了事。
+`consume-fired`。
+
+**照文件原文判，不看預篩結論**（2026-12-11 起，Phase 9E Step 9E.5；plan §0 第 9 條：判定要獨立才算數）：兩個佇列預設不印預篩的
+verdict、理由與引文——程式會不會照預篩的「無關」讓等待回去續等，要拿這幾週**沒看過預篩**的判定去量（`event_watch counters` 的
+歸位影子那一行）。真的要看才加 `--show-prescreen`：印過的那幾對之後的判定自動記成「看過預篩」、量測不計；排程那一輪不加。
+少了提示判得比較慢是量測的代價，照實記，不要為了快把提示印回來。也不去讀 `event_watches.json` 裡的標旗——同一件事。
 
 **一條等待底下可能有好幾份文件**（2026-12-11 起，Phase 9E Step 9E.4；failure log #209）：同一刻比中的、醒著之後才到的都是待判的配對，
 佇列在那一條底下列「這一次醒來還有 N 份沒判」。**一份一筆**：`--lead <lead_id>` 指定判哪一份（沒給＝現在輪到的那一份）；
 判完一份它照舊醒著、輪到下一份，**不需要再跑一次同步**；全部判完才回 active。判觸及的那一份放行就好。
 語意等待（`semantic-queue` → `judge`）同一套。叫醒過（`consumed_leads`）不等於對過條件——沒判的那幾份不得當作看過。
+**#209 歷史回補**（9E.5 第 5 點）：被吞掉的文件每天最多 40 份由 `todo sync` 排回判定（佇列那一條標「#209 回補排回來的」），
+判法與新配對完全一樣；回補完的總數（幾對、預篩說可能觸及幾對、判觸及幾對）寫回 failure log #209。
 
 **段 `narrative_rewrite`（敘事該重寫，2026-09-29 Phase 3 Step 3.4 起；與段 0b 同級，排在下面三段固定之前**——
 它和 0b 一樣是**已經醒來的等待**，醒來的反證不排在新線索後面）：敘事自己的反證（`brief:` 語意 watch）

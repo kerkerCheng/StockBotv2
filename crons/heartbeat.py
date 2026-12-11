@@ -1646,9 +1646,13 @@ def _woke_on(watch: dict, day: date) -> bool:
     追源型與 pq2 型醒來後常在同一輪就排回、轉回 active，醒來紀錄移進 `reactivations`、`woken_by` 清成 null——
     只看現行 `woken_by` 的話，真的醒了也印「今日醒 0」（2026-09-24／25 兩天各醒 2／3 筆都印 0；L13 同形）。
     """
-    stamps = [(watch.get("woken_by") or {}).get("at")]
-    stamps += [(r.get("woken_by") or {}).get("at") for r in watch.get("reactivations") or [] if isinstance(r, dict)]
-    return any(_local_day(s) == day for s in stamps)
+    from engine_b.event_watch import BACKFILL_REASON
+
+    episodes = [watch.get("woken_by") or {}]
+    episodes += [(r.get("woken_by") or {}) for r in watch.get("reactivations") or [] if isinstance(r, dict)]
+    # #209 回補開的那一次醒來（Phase 9E Step 9E.5）不是新事件——它的數住段 3 的歸位影子那一行，不算「今日醒」
+    return any(_local_day(e.get("at")) == day for e in episodes
+               if isinstance(e, dict) and e.get("reason") != BACKFILL_REASON)
 
 
 def _watch_today_line(*, now: datetime, hint: bool = True) -> str:
@@ -1928,6 +1932,13 @@ def build_queue(*, state_dir: Path | None = None, now: datetime | None = None,
         section.lines.extend(_prescreen_and_quota_lines(now=moment, record_path=run_record_path))
     except Exception as exc:  # noqa: BLE001
         section.lines.append(f"預篩：盤點失敗（{type(exc).__name__}；upstream_unavailable）")
+    # 歸位影子（Phase 9E Step 9E.5 第 6 點）：零 LLM、讀等待 registry；期滿改印「等你看」（INV-2）。組字與 counters 同一支（L16）
+    try:
+        from engine_b import event_watch as _ew
+
+        section.lines.append(_ew.settle_shadow_line(_ew.load_watches(), today=moment.astimezone().date()))
+    except Exception as exc:  # noqa: BLE001 — 讀不到照說，不印 0（INV-3）
+        section.lines.append(f"歸位影子：盤點失敗（{type(exc).__name__}；upstream_unavailable）")
     # 外部雷達（Phase 7 Step 7.0f）：每天一行，沒跑也照印理由（八週試驗的停止條件要數它）
     try:
         section.lines.append(_radar_line(now=moment, record_path=run_record_path))

@@ -1849,6 +1849,14 @@ def _check_event_watches(pool: dict[str, Any], *, stamp: str) -> tuple[int, dict
         # 先收喚醒目標已不在的（NB2-12），它們才不會被比對、叫醒一個沒人接的東西
         orphaned = _close_orphaned_waits(data, pool, leads if leads_ok else None)
         fired = event_watch.check_watches(data, leads=leads)
+        # #209 歷史回補（Phase 9E Step 9E.5 第 5 點）：被吞掉的文件排回判定（叫醒、不判定）；每日上限由 registry 自己數——
+        # daily 的 ⑩ 先跑就先用掉當天的額度，互動 session 的 sync 之後再跑也不會多排。線索帳讀不到就不排（全會被當成不在帳上）。
+        backfill: dict[str, Any] | None = None
+        if leads_ok:
+            try:
+                backfill = event_watch.backfill_209(data, leads)
+            except Exception as exc:  # noqa: BLE001 — 回補失敗不帶走 sync；照實記進回傳
+                backfill = {"error": f"{type(exc).__name__}: {exc}"}
         # 也收「先前已 fired、但由別的呼叫端觸發而本函式沒看到」的 pq2 型 watch。
         # 2026-09-08 實測：triage 路徑先把 ew_0002（喚醒 [134]）標成 fired 存檔；本函式
         # 之後每天 check 時它已不是 active，永遠不會再回到 fired 清單——掛了一週。
@@ -1924,7 +1932,7 @@ def _check_event_watches(pool: dict[str, Any], *, stamp: str) -> tuple[int, dict
                 woken += 1
             event_watch.consume_fired(data, watch["watch_id"])
         event_watch.save_watches(data)
-        return woken, {**event_watch.counters(data), "orphan_closed": len(orphaned)}
+        return woken, {**event_watch.counters(data), "orphan_closed": len(orphaned), "backfill_209": backfill}
     except Exception:
         # watch 檢查失敗不阻斷 sync；缺席時計數器不出現即是訊號。
         return 0, {}
@@ -2809,6 +2817,13 @@ def main(argv: list[str] | None = None) -> int:
                     + (f"，收掉叫醒目標已結案的 {wc['orphan_closed']}" if wc.get("orphan_closed") else "")
                     + "）"
                 )
+                bf = wc.get("backfill_209")
+                if isinstance(bf, dict):     # 9E.5 第 5 點：每天一行，0 也印（剩幾對是常駐計數）
+                    watch_line += (f"；#209 回補沒跑（{bf['error']}）" if bf.get("error") else
+                                   f"；#209 回補今天排回 {bf['docs']} 份文件 {bf['pairs']} 對（上限 {bf['limit']} 份、"
+                                   f"今天先前已排 {bf['already_today']} 份），剩 {bf['remaining_docs']} 份 {bf['remaining_pairs']} 對"
+                                   + (f"（文件不在線索帳 {bf['missing_docs']} 份 {bf['missing_pairs']} 對，不排）"
+                                      if bf.get("missing_docs") else ""))
             rc = result.get("disproof_reconcile")
             reconcile_line = ("；反證對帳沒跑（失敗）" if rc is None else
                               "；⚠ 反證對帳：lifecycle 讀不到，本輪不動任何等待" if rc.get("lifecycle_unreadable") else

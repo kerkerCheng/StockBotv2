@@ -30,8 +30,26 @@
     "相鄰重疊的幾段、一段一筆各自判，⑩c 合併（任一段觸及＝觸及、每段都無關才無關、其餘看不出）。60000 是 9E.4 之前的截斷上限——",
     "那個量一份一段、每次呼叫最多 llm.prescreen_chunk_size 段，實測放得下（7 天內每次 4–182 秒）。EDGAR 全文先從封面起算",
     "（inline XBRL 的隱藏表頭實測 8.6k–33.9k 字）；8-K／6-K 主文件常只是封面、實質在 EX-99——「看不出」會偏高，三種 verdict 分開數。",
-    "ownership_forms_excluded＝語意 watch 不比對的持股申報 form（EDGAR lead 七成以上是 Form 4）；比對 lead 的 form_type。"
+    "ownership_forms_excluded＝語意 watch 不比對的持股申報 form（EDGAR lead 七成以上是 Form 4）；比對 lead 的 form_type。",
+    "── 程式歸位的影子（Phase 9E Step 9E.5；plan §0.1 第 2、3、7 條）──",
+    "settle.mode 是封閉字彙 off／shadow／on：shadow＝⑩c 寫標旗時每一對多記一格「程式會不會歸位」與原因（只有預篩結論無關、分段看完、",
+    "這一類不在退回清單的才是『會』），**只記、不改任何狀態**——判定照舊由研究 session 做，事後兩邊並排量。**on 在 Step 9E.10 之前一律拒載**",
+    "（程式歸位的路徑、盲抽、漏判那一類退回人判、AGENTS 改句要同一個 change，使用者看過量測報告才放手；INV-5、L15）。",
+    "shadow_from／shadow_days＝影子期的起日與天數（必填；INV-2：期滿心跳改印『歸位影子期滿，等你看』，不自己續、不自己放行）。",
+    "sample_rate＝放手後每天盲抽交研究 session 的比例（9E.10 才用到）；reverted_classes＝抽到漏判、退回人判的公告類別（9E.10 才會長）——",
+    "類別的寫法：MOPS 重訊 mops:<主旨類別>、EDGAR edgar:<form_type>、其餘 source:<來源前綴>（engine_b.event_watch.settle_class）。",
+    "判定佇列（semantic-queue／wake-queue）從 9E.5 起**預設不印預篩結論**（判定要獨立才算數）；加 --show-prescreen 才印，印過的那幾對之後的判定記成看過、量測不計。",
+    "backfill_docs_per_day＝failure log #209 歷史回補每天最多叫醒幾份文件（0＝不回補）：等待還開著、而配對沒有任何叫醒／標旗／判定紀錄的那一批，",
+    "照文件登記時間新到舊排、由 todo sync 叫醒（和新配對同一條路：預篩標旗 → 研究 session 一份一筆判）；已結束的等待不回補。"
   ],
+  "settle": {
+    "mode": "shadow",
+    "shadow_from": "2026-12-11",
+    "shadow_days": 28,
+    "sample_rate": 0.05,
+    "reverted_classes": []
+  },
+  "backfill_docs_per_day": 40,
   "enabled": true,
   "sweep_budget_per_run": 20,
   "min_recheck_days": 3,

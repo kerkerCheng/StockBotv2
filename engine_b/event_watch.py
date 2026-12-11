@@ -209,9 +209,57 @@ RETIRED_CONFIG_KEYS: dict[str, str] = {
     "prescreen_text_max_chars": "全文不再截斷：超過 prescreen_segment_chars 就分段（重疊 prescreen_segment_overlap_chars）",
 }
 
+#: 程式歸位的模式（Phase 9E Step 9E.5；封閉字彙）：`off`＝不記；`shadow`＝預篩標旗時只記「程式會不會歸位」、不改任何狀態；
+#: `on`＝真的歸位——**程式路徑要到 9E.10（使用者看過影子量測之後）才寫進來**，之前設定檔寫 `on` 一律拒載（fail closed，INV-5）。
+SETTLE_MODES = ("off", "shadow", "on")
+#: 「程式會不會歸位」的原因（封閉字彙；L16：有行為後果的字彙必須被強制）。只有 `unrelated` 是「會」。
+SETTLE_REASONS: dict[str, str] = {
+    "unrelated": "會——預篩結論無關",
+    "likely_touches": "不會——預篩說可能觸及",
+    "cannot_tell": "不會——預篩看不出",
+    "segments_incomplete": "不會——分段沒看完",
+    "class_reverted": "不會——這一類在退回清單",
+    "class_unknown": "不會——分不出是哪一類公告",
+}
+#: #209 歷史回補（9E.5 第 5 點）每天最多叫醒幾份文件（0＝不回補）。
+DEFAULT_BACKFILL_DOCS_PER_DAY = 40
+SETTLE_OFF: dict[str, Any] = {"mode": "off", "shadow_from": None, "shadow_days": None, "sample_rate": 0.0,
+                              "reverted_classes": []}
+
+
+def _settle_config(raw: Any) -> dict[str, Any]:
+    """`settle` 段（9E.5）：缺席＝`off`。`shadow` 的起日與天數必填（INV-2：每個等待都有到期）；`on` 在 9E.10 之前拒載。"""
+    if raw is None:
+        return dict(SETTLE_OFF)
+    if not isinstance(raw, Mapping):
+        raise EventWatchError("config/event_watch.json 的 settle 必須是 object")
+    mode = raw.get("mode", "off")
+    if mode not in SETTLE_MODES:
+        raise EventWatchError(f"settle.mode 必須是 {SETTLE_MODES} 之一：{mode!r}")
+    if mode == "on":
+        raise EventWatchError("settle.mode=on 拒載：程式歸位要到 Phase 9E Step 9E.10（使用者看過影子量測、盲抽與退回同一個 change）"
+                              "才寫進程式——在那之前只准 off／shadow（INV-5：先量測後放閘）")
+    shadow_from, days = raw.get("shadow_from"), raw.get("shadow_days")
+    if mode == "shadow":
+        try:
+            date.fromisoformat(str(shadow_from))
+        except ValueError:
+            raise EventWatchError(f"settle.shadow_from 必須是 YYYY-MM-DD（影子期的起日必填）：{shadow_from!r}") from None
+        if not isinstance(days, int) or isinstance(days, bool) or days < 1:
+            raise EventWatchError(f"settle.shadow_days 必須是正整數（影子期的天數必填）：{days!r}")
+    rate = float(raw.get("sample_rate", 0.0))
+    if not 0.0 <= rate <= 1.0:
+        raise EventWatchError(f"settle.sample_rate 必須在 0 到 1 之間：{rate}")
+    classes = raw.get("reverted_classes", [])
+    if not isinstance(classes, list) or not all(isinstance(c, str) and c.strip() for c in classes):
+        raise EventWatchError("settle.reverted_classes 必須是字串清單（類別寫法見 settle_class）")
+    return {"mode": mode, "shadow_from": str(shadow_from) if shadow_from else None,
+            "shadow_days": days if mode == "shadow" else (days if isinstance(days, int) else None),
+            "sample_rate": rate, "reverted_classes": list(classes)}
+
 
 def load_config() -> dict[str, Any]:
-    """T2 力度旋鈕與預篩的分段。檔案缺席時 fail-soft 到保守預設（sweep 停用）；寫著退役的鍵 raise（指路到新鍵）。"""
+    """T2 力度旋鈕與預篩的分段。檔案缺席時 fail-soft 到保守預設（sweep 停用、歸位 off、不回補）；寫著退役的鍵 raise（指路到新鍵）。"""
     try:
         cfg = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
@@ -223,6 +271,7 @@ def load_config() -> dict[str, Any]:
             "prescreen_segment_overlap_chars": DEFAULT_PRESCREEN_SEGMENT_OVERLAP_CHARS,
             "prescreen_fetch_minutes": DEFAULT_PRESCREEN_FETCH_MINUTES,
             "ownership_forms_excluded": list(DEFAULT_OWNERSHIP_FORMS),
+            "settle": dict(SETTLE_OFF), "backfill_docs_per_day": 0,
         }
     retired = sorted(set(cfg) & set(RETIRED_CONFIG_KEYS))
     if retired:
@@ -234,7 +283,12 @@ def load_config() -> dict[str, Any]:
         raise EventWatchError(f"prescreen_segment_chars 至少 1000、重疊要小於一段的一半：{segment}／{overlap}")
     if not float(cfg.get("prescreen_fetch_minutes", DEFAULT_PRESCREEN_FETCH_MINUTES)) > 0:
         raise EventWatchError("prescreen_fetch_minutes 必須大於 0")
+    backfill = cfg.get("backfill_docs_per_day", DEFAULT_BACKFILL_DOCS_PER_DAY)
+    if not isinstance(backfill, int) or isinstance(backfill, bool) or backfill < 0:
+        raise EventWatchError(f"backfill_docs_per_day 必須是 ≥0 的整數：{backfill!r}")
     return {
+        "settle": _settle_config(cfg.get("settle")),
+        "backfill_docs_per_day": backfill,
         "enabled": bool(cfg.get("enabled", True)),
         "sweep_budget_per_run": int(cfg.get("sweep_budget_per_run", 2)),
         "min_recheck_days": int(cfg.get("min_recheck_days", 3)),
@@ -1362,6 +1416,44 @@ def flag_for_current(watch: Mapping[str, Any]) -> dict[str, Any] | None:
 PRESCREEN_VERDICTS = ("likely_touches", "likely_unrelated", "cannot_tell")
 
 
+def settle_class(lead: Mapping[str, Any] | None) -> str | None:
+    """「那一類公告」的機械定義（Phase 9E §0.1 第 4 條；放手後漏判退回、盲抽都照它分類）：MOPS 重訊照主旨類別
+    （`engine_b.announcement_category`，同一支）、EDGAR 照 `form_type`、其餘照 `source` 的前綴。分不出＝None（不歸位）。"""
+    source = str((lead or {}).get("source") or "").strip()
+    if not source:
+        return None
+    prefix = source.split(":", 1)[0].lower()
+    if prefix == "mops":
+        from engine_b.announcement_category import category_of, subject_of
+
+        return f"mops:{category_of(subject_of(lead or {}))}"
+    if prefix == "edgar":
+        form = str((lead or {}).get("form_type") or "").strip().upper()
+        return f"edgar:{form}" if form else None
+    return f"source:{prefix}"
+
+
+def settle_cell(verdict: str, *, complete: bool, cls: str | None,
+                settle: Mapping[str, Any]) -> dict[str, Any] | None:
+    """一對配對的「程式會不會歸位」（Phase 9E Step 9E.5 第 2 點；`off` 不記）。**只記、不做**：`shadow` 下沒有任何一條路
+    讀它去改狀態——歸位的程式路徑要到 9E.10 才寫進來。原因是封閉字彙 `SETTLE_REASONS`，只有 `unrelated` 是「會」。"""
+    if settle.get("mode") not in ("shadow",):
+        return None
+    if verdict == "likely_touches":
+        reason = "likely_touches"
+    elif verdict == "cannot_tell":
+        reason = "cannot_tell"
+    elif not complete:
+        reason = "segments_incomplete"
+    elif not cls:
+        reason = "class_unknown"
+    elif cls in set(settle.get("reverted_classes") or ()):
+        reason = "class_reverted"
+    else:
+        reason = "unrelated"
+    return {"would": reason == "unrelated", "reason": reason, "class": cls, "mode": settle["mode"]}
+
+
 def _fetchable(lead: Mapping[str, Any] | None) -> bool:
     """觸發 lead 抓得到全文嗎（預篩用同一個 fetcher 判斷；L16）。lead 不在手上就當抓不到——照舊放行，不擋。"""
     if not lead:
@@ -1418,13 +1510,15 @@ def _attach(watch: dict[str, Any], lead_id: str, shared: Iterable[str] | None) -
 
 def flag(data: dict[str, Any], watch_id: str, *, lead_id: str, verdict: str,
          quote: str | None = None, session_id: str | None = None, note: str | None = None,
-         attach: bool = False, shared: Iterable[str] | None = None) -> dict[str, Any]:
+         attach: bool = False, shared: Iterable[str] | None = None,
+         settle: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """預篩標旗（C7；只由 ⑩c `prescreen-apply` 呼叫）：**只寫標旗，不改狀態**（G7：只標旗不判定）。
 
     對象：fired 的語意 watch，與 fired 的追源／讀圖叫醒（#96：標旗決定放不放行，擋下的仍由互動判定）。
-    `note`＝模型一句理由，給互動確認時讀（不是判定）。
+    `note`＝模型一句理由（判定佇列預設不印它，9E.5）。
     Phase 9E Step 9E.4 起**照配對存**（`semantic_flags[lead_id]`；`semantic_flag` 照舊寫最近一筆給舊讀法）：`lead_id` 是這一次醒來
-    的任一份文件（`episode_leads`）；`attach=True`＝⑩a 列的「醒著之後才到」的那一份，標旗時一起併進這一次醒來（`_attach`）。"""
+    的任一份文件（`episode_leads`）；`attach=True`＝⑩a 列的「醒著之後才到」的那一份，標旗時一起併進這一次醒來（`_attach`）。
+    `settle`（9E.5）＝`settle_cell` 算好的「程式會不會歸位」，原樣存進這一筆標旗；**影子：只記，這裡與任何地方都不照它改狀態**。"""
     if verdict not in PRESCREEN_VERDICTS:
         raise EventWatchError(f"verdict 必須是 {PRESCREEN_VERDICTS} 之一：{verdict!r}")
     for watch in data["watches"]:
@@ -1443,6 +1537,10 @@ def flag(data: dict[str, Any], watch_id: str, *, lead_id: str, verdict: str,
                  "session_id": session_id}
         if str(note or "").strip():
             entry["note"] = str(note).strip()
+        if settle is not None:
+            if settle.get("reason") not in SETTLE_REASONS:
+                raise EventWatchError(f"settle.reason 不在字彙內：{settle.get('reason')!r}")
+            entry["settle"] = dict(settle)
         watch["semantic_flag"] = entry
         watch["semantic_flags"] = {**(watch.get("semantic_flags") or {}), lead_id: entry}
         return entry
@@ -1471,6 +1569,27 @@ def judge_target_error(watch: Mapping[str, Any], lead_id: str | None, leads: Map
     if lead_id and leads is not None and lead in dict(fresh_matches(watch, leads)):
         return None
     return f"{watch.get('watch_id')} 這一次醒來沒有待判的 {lead}（判過了、或不是它比得到的文件）"
+
+
+def _judgment_prescreen(watch: Mapping[str, Any], lead: str) -> dict[str, Any]:
+    """判定紀錄裡和預篩有關的三格（`judge`、`judge_wake` 同一支，L16）：那一對當時的預篩結論、「程式會不會歸位」
+    （9E.5；沒標旗或標旗時是 off ＝ None），與這一筆判定之前那一對的預篩結論有沒有被印給判的人看過（`prescreen_shown`，
+    佇列加 `--show-prescreen` 時記下）。**`saw_prescreen` 這個鍵在不在＝是不是 9E.5 之後的判定**；量測只數 False 的那幾筆。"""
+    flagged = pair_flag(watch, lead) or {}
+    return {"prescreen_verdict": flagged.get("verdict"), "prescreen_settle": flagged.get("settle"),
+            "saw_prescreen": lead in (watch.get("prescreen_shown") or {})}
+
+
+def mark_prescreen_shown(watch: dict[str, Any], leads: Iterable[str]) -> list[str]:
+    """佇列 `--show-prescreen` 印了這幾對的預篩結論 → 記下來（只記第一次的時刻）；之後判這幾對，判定紀錄記「看過預篩」、量測不計。
+    沒標旗的那一對印出來也只是「還沒標」——照樣記（看得到有沒有標，本身就是提示）。回傳這一次新記的。"""
+    shown = dict(watch.get("prescreen_shown") or {})
+    new = [str(lead) for lead in leads if str(lead) not in shown]
+    for lead in new:
+        shown[lead] = _now()
+    if new:
+        watch["prescreen_shown"] = shown
+    return new
 
 
 def _after_unrelated(data: dict[str, Any], watch: dict[str, Any], note: str) -> None:
@@ -1504,7 +1623,7 @@ def judge_wake(data: dict[str, Any], watch_id: str, *, touches: bool, note: str,
             raise EventWatchError("判定觸及必須附 --quote（文件逐字）")
         lead = _judged_lead(watch, lead_id, leads)
         judgment = {"at": _now(), "touches": "yes" if touches else "no", "note": note,
-                    "lead_id": lead, "prescreen_verdict": (pair_flag(watch, lead) or {}).get("verdict")}
+                    "lead_id": lead, **_judgment_prescreen(watch, lead)}
         if touches:
             judgment["quote"] = quote
             watch["wake_judgments"] = [*(watch.get("wake_judgments") or []), judgment]
@@ -1519,20 +1638,33 @@ def judge_wake(data: dict[str, Any], watch_id: str, *, touches: bool, note: str,
 
 
 def wake_screen_counts(data: Mapping[str, Any], *, days: int = 30, today: date | None = None) -> dict[str, int]:
-    """叫醒擋下的常駐計數（#96）＋預篩判無關的量測：近 N 天互動判定裡，預篩標無關的有幾筆被判無關（一致）、幾筆被判觸及（擋錯）。"""
+    """叫醒擋下的常駐計數（#96）＋預篩判無關的量測：近 N 天互動判定裡，預篩標無關的有幾筆被判無關（一致）、幾筆被判觸及（擋錯）。
+
+    9E.5 起一致／擋錯**只數沒看過預篩的判定**（`saw_prescreen` 為 False）——看得到提示時的判定不是獨立量測；
+    9E.5 之前的（沒有那個鍵）與看過預篩的另列（`legacy_*`、`saw_prescreen`），不併進主數。"""
     since = ((today or _today()) - timedelta(days=days)).isoformat()
     fired = [w for w in data["watches"] if w.get("status") == "fired"]
     states = [wake_screen(w) for w in fired]
     judgments = [j for w in data["watches"] for j in (w.get("wake_judgments") or []) if str(j.get("at") or "") >= since]
-    flagged_unrelated = [j for j in judgments if j.get("prescreen_verdict") == "likely_unrelated"]
+    blind = [j for j in judgments if j.get("saw_prescreen") is False]
+    legacy = [j for j in judgments if "saw_prescreen" not in j]
+
+    def unrelated(entries: list[Mapping[str, Any]], touches: str) -> int:
+        return sum(1 for j in entries if j.get("prescreen_verdict") == "likely_unrelated" and j.get("touches") == touches)
+
     return {
         "held_unscreened": states.count("held_unscreened"),
         "held_unrelated": states.count("held_unrelated"),
         "days": days,
         "judged": len(judgments),
         "judged_unrelated": sum(1 for j in judgments if j.get("touches") == "no"),
-        "prescreen_unrelated_agreed": sum(1 for j in flagged_unrelated if j.get("touches") == "no"),
-        "prescreen_unrelated_wrong": sum(1 for j in flagged_unrelated if j.get("touches") == "yes"),
+        "blind": len(blind),
+        "prescreen_unrelated_agreed": unrelated(blind, "no"),
+        "prescreen_unrelated_wrong": unrelated(blind, "yes"),
+        "saw_prescreen": sum(1 for j in judgments if j.get("saw_prescreen") is True),
+        "legacy": len(legacy),
+        "legacy_unrelated_agreed": unrelated(legacy, "no"),
+        "legacy_unrelated_wrong": unrelated(legacy, "yes"),
     }
 
 
@@ -1560,7 +1692,7 @@ def judge(data: dict[str, Any], watch_id: str, *, touches: bool, note: str,
         lead = _judged_lead(watch, lead_id, leads)
         woken = watch.get("woken_by") or {}
         judgment = {"at": _now(), "touches": "yes" if touches else "no", "note": note,
-                    "lead_id": lead, "prescreen_verdict": (pair_flag(watch, lead) or {}).get("verdict")}
+                    "lead_id": lead, **_judgment_prescreen(watch, lead)}
         announcement = woken.get("announcement")
         if announcement and lead == woken.get("lead_id"):   # 批次二 E2：類別是叫醒它的那一則的主旨判的
             judgment["announcement_category"] = announcement.get("category")
@@ -1618,10 +1750,15 @@ def prescreen_agreement(data: Mapping[str, Any], *, days: int = 30, today: date 
     預篩說無關→判觸及、預篩看不出、沒標旗。
 
     11-03 以前的判定沒記 verdict：只在現存標旗正是叫醒那一則（lead 相同）、而且標在判定之前時對回去，另計 `backfilled`。
-    對不回去的算沒標旗——標旗會被下一次叫醒蓋掉，所以「沒標旗」不能讀成預篩漏跑。"""
+    對不回去的算沒標旗——標旗會被下一次叫醒蓋掉，所以「沒標旗」不能讀成預篩漏跑。
+
+    **9E.5 起主數只數沒看過預篩的判定**（`saw_prescreen` 為 False；判定佇列預設不印預篩結論）；9E.5 之前的判定（沒有那個鍵，
+    判的人看得到提示）整組另列在 `legacy`，看過預篩的只計筆數（`saw_prescreen`）——兩種都不是獨立量測，不併進主數。"""
     since = ((today or _today()) - timedelta(days=days)).isoformat()
-    counts = dict.fromkeys(("judged", "agreed", "said_touches_judged_no", "said_unrelated_judged_yes",
-                            "cannot_tell", "unflagged", "backfilled"), 0)
+    keys = ("judged", "agreed", "said_touches_judged_no", "said_unrelated_judged_yes", "cannot_tell", "unflagged",
+            "backfilled")
+    counts, legacy = dict.fromkeys(keys, 0), dict.fromkeys(keys, 0)
+    saw = 0
     for watch in data["watches"]:
         if watch.get("kind") != SEMANTIC_KIND:
             continue
@@ -1629,19 +1766,210 @@ def prescreen_agreement(data: Mapping[str, Any], *, days: int = 30, today: date 
         for entry in [*(watch.get("judgments") or []), *([watch["judgment"]] if watch.get("judgment") else [])]:
             if str(entry.get("at") or "") < since:
                 continue
-            counts["judged"] += 1
+            if entry.get("saw_prescreen") is True:
+                saw += 1
+                continue
+            bucket = counts if entry.get("saw_prescreen") is False else legacy
+            bucket["judged"] += 1
             verdict = entry.get("prescreen_verdict")
             if ("prescreen_verdict" not in entry and entry.get("lead_id") and flag.get("lead_id") == entry["lead_id"]
                     and str(flag.get("at") or "") <= str(entry.get("at") or "")):
                 verdict = flag.get("verdict")
-                counts["backfilled"] += 1
+                bucket["backfilled"] += 1
             if verdict not in ("likely_touches", "likely_unrelated"):
-                counts["cannot_tell" if verdict == "cannot_tell" else "unflagged"] += 1
+                bucket["cannot_tell" if verdict == "cannot_tell" else "unflagged"] += 1
                 continue
             said_touches, judged_yes = verdict == "likely_touches", entry.get("touches") == "yes"
-            counts["agreed" if said_touches == judged_yes
+            bucket["agreed" if said_touches == judged_yes
                    else "said_touches_judged_no" if said_touches else "said_unrelated_judged_yes"] += 1
-    return {"days": days, **counts}
+    return {"days": days, **counts, "saw_prescreen": saw, "legacy": legacy}
+
+
+#: #209 回補（Phase 9E Step 9E.5 第 5 點）：由回補開的那一次醒來記 `woken_by.reason`——心跳「今日醒」不數它（不是新事件）；
+#: 哪幾份是回補排進來的記 `woken_by.backfill`＝{lead_id: 時刻}（每日上限與總數都照它數，不另立帳）。
+BACKFILL_REASON = "backfill_209"
+
+
+def _episodes(watch: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """這條等待的每一次醒來（現行 `woken_by` 與 `reactivations[].woken_by`）。"""
+    out = [watch.get("woken_by"), *[(r.get("woken_by") if isinstance(r, Mapping) else None)
+                                    for r in watch.get("reactivations") or []]]
+    return [e for e in out if isinstance(e, Mapping)]
+
+
+def recorded_leads(watch: Mapping[str, Any]) -> set[str]:
+    """有紀錄的文件＝進過某一次醒來（叫醒它的那一則、`matched`、回補排進來的）、標過旗、或判過的。
+    failure log #209 與 9E.4 基準的「有紀錄」同一量法，另加 9E.4 之後才有的 `matched` 與照配對存的標旗。"""
+    out = set(judged_leads(watch))
+    for woken in _episodes(watch):
+        if woken.get("lead_id"):
+            out.add(str(woken["lead_id"]))
+        out |= {str(x) for x in woken.get("matched") or ()}
+        out |= {str(x) for x in woken.get("backfill") or {}}
+    flag_entry = watch.get("semantic_flag")
+    if isinstance(flag_entry, Mapping) and flag_entry.get("lead_id"):
+        out.add(str(flag_entry["lead_id"]))
+    out |= {str(x) for x in watch.get("semantic_flags") or {}}
+    return out
+
+
+def unrecorded_leads(watch: Mapping[str, Any]) -> list[str]:
+    """叫醒過（`consumed_leads`）卻沒有任何紀錄的文件——#209 吞掉的那幾份（9E.4 之後不會再長出新的）。"""
+    recorded = recorded_leads(watch)
+    return [str(lead) for lead in watch.get("consumed_leads") or () if str(lead) not in recorded]
+
+
+def backfill_pending(data: Mapping[str, Any]) -> dict[str, list[str]]:
+    """還沒回補的 #209 配對（lead_id → watch_id 清單）：**等待還開著（active／fired）的語意等待**底下沒有紀錄的那幾份。
+    已結束的等待（consumed／expired）不回補（9E.5 第 5 點）。"""
+    out: dict[str, list[str]] = {}
+    for watch in data["watches"]:
+        if watch.get("kind") != SEMANTIC_KIND or watch.get("status") not in ("active", "fired"):
+            continue
+        for lead in unrecorded_leads(watch):
+            out.setdefault(lead, []).append(str(watch["watch_id"]))
+    return out
+
+
+def backfilled_on(data: Mapping[str, Any], day: date) -> set[str]:
+    """那一天（排程時區的日期）回補叫醒過的文件——每日上限照它數；daily 與互動 session 的 `todo sync` 誰先跑都算同一天的額度。"""
+    out: set[str] = set()
+    for watch in data["watches"]:
+        for woken in _episodes(watch):
+            for lead, at in (woken.get("backfill") or {}).items():
+                if _stamp_day(at) == day:
+                    out.add(str(lead))
+    return out
+
+
+def backfill_209(data: dict[str, Any], leads: Mapping[str, Any], *, today: date | None = None,
+                 limit: int | None = None, now: str | None = None) -> dict[str, Any]:
+    """#209 歷史回補（Phase 9E Step 9E.5 第 5 點；`todo sync` 在 `check_watches` 之後呼叫）：把被吞掉的文件**排回判定**——
+    和新配對走同一條路（醒著的等待＋待判的配對 → daily ⑩a–⑩c 預篩標旗 → 研究 session 一份一筆判、全部判完才回 active）。
+
+    每天最多 `backfill_docs_per_day` 份文件（不是配對；一份文件常比中好幾條等待），照文件登記時間**新到舊**排（清庫存的順序，
+    不是重要性）。還在等的那條（active）開一次新的醒來（`reason=backfill_209`，不算今日醒）；已經醒著的把那幾份併進這一次醒來。
+    已結束的等待不回補；文件不在線索帳的不叫醒、計數（INV-3）。觸及仍只由研究 session 判——這裡不寫任何判定。"""
+    from engine_b.announcement_category import lead_category
+    from engine_b.entities import lead_entities
+
+    day = today or _today()
+    cap = int(load_config()["backfill_docs_per_day"] if limit is None else limit)
+    pending = backfill_pending(data)
+    missing = [lead for lead in pending if lead not in leads]
+    done_today = backfilled_on(data, day)
+    room = max(0, cap - len(done_today))
+    order = sorted((lead for lead in pending if lead in leads),      # 登記時間＝first_seen（語意比對看的同一欄）
+                   key=lambda lead: (str(leads[lead].get("first_seen") or ""), lead), reverse=True)
+    picked = order[:room]
+    by_id = {str(w["watch_id"]): w for w in data["watches"]}
+    now, pairs, opened = now or _now(), 0, 0           # `now` 只給測試對齊 `today`；每日上限照這個時刻的日期數
+    for lead_id in picked:
+        lead = leads[lead_id]
+        for watch_id in pending[lead_id]:
+            watch = by_id[watch_id]
+            if watch.get("status") == "active":
+                woken: dict[str, Any] = {
+                    "kind": SEMANTIC_KIND, "lead_id": lead_id,
+                    "shared_entities": sorted(set(watch.get("entities") or ()) & lead_entities(lead)),
+                    "at": now, "disproof_ref": watch.get("disproof_ref"), "matched": [lead_id],
+                    "reason": BACKFILL_REASON, "backfill": {lead_id: now}}
+                announcement = lead_category(lead)
+                if announcement:
+                    woken["announcement"] = announcement
+                watch["status"] = "fired"
+                watch["woken_by"] = woken
+                opened += 1
+            else:
+                woken = dict(watch.get("woken_by") or {})
+                woken["matched"] = [*episode_leads(watch), lead_id]
+                woken["backfill"] = {**(woken.get("backfill") or {}), lead_id: now}
+                watch["woken_by"] = woken
+            pairs += 1
+    left = {lead: ids for lead, ids in pending.items() if lead not in set(picked)}
+    return {"limit": cap, "already_today": len(done_today), "docs": len(picked), "pairs": pairs, "opened": opened,
+            "remaining_docs": len(left), "remaining_pairs": sum(len(ids) for ids in left.values()),
+            "missing_docs": len(missing), "missing_pairs": sum(len(pending[lead]) for lead in missing)}
+
+
+def backfill_tally(data: Mapping[str, Any]) -> dict[str, int]:
+    """#209 回補到目前的總數（寫回 failure log #209 與 closeout 的那一行）：排回判定幾對、預篩說可能觸及幾對、判定觸及幾對。"""
+    out = dict.fromkeys(("pairs", "flagged", "likely_touches", "likely_unrelated", "cannot_tell",
+                         "judged", "touches", "remaining_pairs"), 0)
+    for watch in data["watches"]:
+        backfilled = {str(lead) for woken in _episodes(watch) for lead in woken.get("backfill") or {}}
+        if not backfilled:
+            continue
+        entries = [*(watch.get("judgments") or []), *(watch.get("wake_judgments") or []),
+                   *([watch["judgment"]] if isinstance(watch.get("judgment"), Mapping) else [])]
+        for lead in backfilled:
+            out["pairs"] += 1
+            verdict = (pair_flag(watch, lead) or {}).get("verdict")
+            if verdict in PRESCREEN_VERDICTS:
+                out["flagged"] += 1
+                out[verdict] += 1
+            mine = [e for e in entries if isinstance(e, Mapping) and str(e.get("lead_id")) == lead]
+            if mine:
+                out["judged"] += 1
+                out["touches"] += int(any(e.get("touches") == "yes" for e in mine))
+    out["remaining_pairs"] = sum(len(ids) for ids in backfill_pending(data).values())
+    return out
+
+
+def settle_shadow(data: Mapping[str, Any], *, settle: Mapping[str, Any] | None = None,
+                  today: date | None = None) -> dict[str, Any]:
+    """歸位影子的常駐計數（Phase 9E Step 9E.5 第 6 點；零 LLM）：第幾天、程式會歸位幾對（標旗的 `settle.would`）、其中幾對已有
+    **沒看過預篩**的獨立判定、幾對被改判觸及（列等待編號）、看過預篩而不計的判定幾筆。只數影子起日之後標的旗與下的判定。"""
+    settle = settle or load_config()["settle"]
+    if settle.get("mode") != "shadow":
+        return {"mode": settle.get("mode")}
+    day = today or _today()
+    start = date.fromisoformat(str(settle["shadow_from"]))
+    total = int(settle["shadow_days"])
+    out: dict[str, Any] = {"mode": "shadow", "day": (day - start).days + 1, "days": total,
+                           "expired": (day - start).days + 1 > total, "would": 0, "independent": 0,
+                           "overturned": [], "saw_prescreen": 0}
+    for watch in data["watches"]:
+        entries = [e for e in [*(watch.get("judgments") or []), *(watch.get("wake_judgments") or []),
+                               *([watch["judgment"]] if isinstance(watch.get("judgment"), Mapping) else [])]
+                   if isinstance(e, Mapping)]
+        out["saw_prescreen"] += sum(1 for e in entries if e.get("saw_prescreen") is True
+                                    and (_stamp_day(e.get("at")) or start) >= start)
+        flags = dict(watch.get("semantic_flags") or {})
+        legacy = watch.get("semantic_flag")
+        if isinstance(legacy, Mapping) and legacy.get("lead_id") and legacy["lead_id"] not in flags:
+            flags[legacy["lead_id"]] = legacy
+        for lead, entry in flags.items():
+            cell = entry.get("settle") if isinstance(entry, Mapping) else None
+            if not isinstance(cell, Mapping) or not cell.get("would"):
+                continue
+            if (_stamp_day(entry.get("at")) or start) < start:
+                continue
+            out["would"] += 1
+            blind = [e for e in entries if str(e.get("lead_id")) == str(lead) and e.get("saw_prescreen") is False]
+            if blind:
+                out["independent"] += 1
+                if any(e.get("touches") == "yes" for e in blind):
+                    out["overturned"].append(str(watch["watch_id"]))
+    return out
+
+
+def settle_shadow_line(data: Mapping[str, Any], *, settle: Mapping[str, Any] | None = None,
+                       today: date | None = None) -> str:
+    """心跳段 3 與 `event_watch counters` 共用的那一行（一個 owner，L16）。期滿改印「歸位影子期滿，等你看」（INV-2：不自己續、不自己放行）。"""
+    s = settle_shadow(data, settle=settle, today=today)
+    tally = backfill_tally(data)
+    backfill = (f"｜#209 回補剩 {tally['remaining_pairs']} 對（已排回判定 {tally['pairs']} 對：預篩說可能觸及 "
+                f"{tally['likely_touches']}、已判 {tally['judged']}、判觸及 {tally['touches']}）")
+    if s.get("mode") != "shadow":
+        return f"歸位影子：沒開（settle.mode={s.get('mode')}）" + backfill
+    head = (f"**歸位影子期滿（第 {s['day']} 天／{s['days']}），等你看**" if s["expired"]
+            else f"歸位影子第 {s['day']} 天／{s['days']}" if s["day"] >= 1
+            else f"歸位影子還沒開始（{-s['day'] + 1} 天後）")
+    overturned = s["overturned"]
+    return (f"{head}｜程式會歸位 {s['would']} 對、其中已有獨立判定 {s['independent']} 對"
+            f"｜改判觸及 {len(overturned)} 對" + (f"〔{'、'.join(overturned)}〕" if overturned else "")
+            + f"｜看過預篩不計 {s['saw_prescreen']} 筆" + backfill)
 
 
 def primary_coverage() -> frozenset[str]:
@@ -1878,9 +2206,20 @@ def _leads_store() -> dict[str, Any]:
         return {}
 
 
-def _print_other_docs(watch: Mapping[str, Any], leads_store: Mapping[str, Any], command: str) -> None:
+def _prescreen_text(flagged: Mapping[str, Any] | None) -> str:
+    """`--show-prescreen` 才印的那一段（9E.5）。預設不印：判定要獨立才算數（plan §0 第 9 條）。"""
+    if not flagged:
+        return "預篩：還沒標"
+    return (f"預篩（看過就記成看過、量測不計）：{flagged.get('verdict')}"
+            + (f"｜{flagged.get('note')}" if flagged.get("note") else "")
+            + (f"｜引文：{flagged.get('quote')}" if flagged.get("quote") else ""))
+
+
+def _print_other_docs(watch: Mapping[str, Any], leads_store: Mapping[str, Any], command: str,
+                      shown: list[str] | None = None) -> None:
     """佇列裡一條等待底下：現在輪到的那一份以外，這一次醒來還沒判的文件＋醒著之後才到、此刻比得到的（9E.4；
-    一份文件一筆判定，`--lead` 指定判哪一份；判完不需要再跑一次同步才看得到下一份）。只有一份文件時什麼都不印。"""
+    一份文件一筆判定，`--lead` 指定判哪一份；判完不需要再跑一次同步才看得到下一份）。只有一份文件時什麼都不印。
+    `shown` 不是 None＝`--show-prescreen`：印每一份的預篩結論，並把印過的 lead 收進 `shown`（呼叫端記成看過）。"""
     now_lead = current_lead(watch)
     others = [lead for lead in pending_leads(watch) if lead != now_lead]
     fresh = [lead for lead, _sh in fresh_matches(watch, leads_store)] if leads_store else []
@@ -1890,12 +2229,25 @@ def _print_other_docs(watch: Mapping[str, Any], leads_store: Mapping[str, Any], 
           + f"（一份一筆：{command} {watch['watch_id']} --lead <lead_id> …）：")
     for lead_id in [*others, *fresh]:
         lead = leads_store.get(lead_id) or {}
-        flagged = pair_flag(watch, lead_id)
         text_path = Path("library/private/semantic_text") / f"{lead_id}.txt"
+        prescreen = ""
+        if shown is not None:
+            prescreen = "｜" + _prescreen_text(pair_flag(watch, lead_id))
+            shown.append(lead_id)
         print(f"      {lead_id}" + ("（醒著之後才到）" if lead_id in fresh else "")
-              + f"｜{str(lead.get('title') or '')[:80]}｜{lead.get('url')}"
-              + (f"｜預篩 {flagged.get('verdict')}" if flagged else "｜預篩：還沒標")
+              + f"｜{str(lead.get('title') or '')[:80]}｜{lead.get('url')}" + prescreen
               + (f"｜全文 {text_path}" if text_path.is_file() else ""))
+
+
+def _save_shown(data: dict[str, Any], shown: Mapping[str, list[str]] | None) -> None:
+    """佇列 `--show-prescreen` 印過的配對記成看過（`mark_prescreen_shown`）後存檔；預設（不印）什麼都不寫——佇列照舊唯讀。"""
+    if not shown:
+        return
+    by_id = {str(w["watch_id"]): w for w in data["watches"]}
+    new = sum(len(mark_prescreen_shown(by_id[wid], leads)) for wid, leads in shown.items() if wid in by_id)
+    if new:
+        save_watches(data)
+    print(f"（印了預篩結論：{new} 對新記成「看過預篩」——之後判這幾對，判定紀錄記看過、不計入量測）", file=sys.stderr)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1918,8 +2270,10 @@ def main(argv: list[str] | None = None) -> int:
     reg.add_argument("--expires", required=True)
     reg.add_argument("--node", default="")
     reg.add_argument("--note", default="")
-    sub.add_parser("semantic-queue",
-                   help="列醒來待檢的語意 watch（照醒來時間；標旗只是給人讀的提示，不是排序權）")
+    sq = sub.add_parser("semantic-queue",
+                        help="列醒來待檢的語意 watch（照醒來時間）；預設不印預篩結論（9E.5：判定要獨立才算數）")
+    sq.add_argument("--show-prescreen", action="store_true",
+                    help="印預篩結論——印過的那幾對之後的判定記成「看過預篩」、不計入量測")
     rw = sub.add_parser("raw-waits", help="存了 library/raw 節錄之後跑：檔名對到的那一家沒有一手 producer 時，"
                                           "列它在盯的語意等待（只印、不寫；failure log #138）")
     rw.add_argument("paths", nargs="+")
@@ -1934,8 +2288,10 @@ def main(argv: list[str] | None = None) -> int:
     jud.add_argument("--note", required=True)
     jud.add_argument("--quote", default="", help="文件逐字（--touches yes 時必填）")
     jud.add_argument("--lead", default="", help="判哪一份文件（佇列列的 lead_id；沒給＝現在輪到的那一份）")
-    sub.add_parser("wake-queue",
-                   help="列擋下待確認的追源／讀圖叫醒（#96），照觸發文件分組（一份文件判一次）")
+    wq = sub.add_parser("wake-queue",
+                        help="列擋下待確認的追源／讀圖叫醒（#96），照觸發文件分組（一份文件判一次）；預設不印預篩結論（9E.5）")
+    wq.add_argument("--show-prescreen", action="store_true",
+                    help="印預篩結論——印過的那幾對之後的判定記成「看過預篩」、不計入量測")
     wjud = sub.add_parser("wake-judge", help="互動判定擋下的叫醒：觸及（放行給原 consumer）或無關（回 active 續等）；"
                                              "可一次給一組（同一份文件叫醒的）")
     wjud.add_argument("watch_id", nargs="+")
@@ -1950,7 +2306,8 @@ def main(argv: list[str] | None = None) -> int:
     flg.add_argument("--quote", default="")
     flg.add_argument("--session-id", default="")
     prep = sub.add_parser("prescreen-prepare",
-                          help="daily ⑩a：選醒來的語意 watch、以程式抓全文、寫預篩批次（名額＝每日上限扣當日已標旗）")
+                          help="daily ⑩a：列待預篩的配對（醒來的語意等待、擋下的叫醒）、以程式抓全文、寫預篩批次"
+                               "（9E.4 起沒有份數上限；每日硬上限是 ⑩b 的時限）")
     prep.add_argument("--run-id", required=True)
     prep.add_argument("--out", required=True)
     papp = sub.add_parser("prescreen-apply",
@@ -2020,16 +2377,22 @@ def main(argv: list[str] | None = None) -> int:
         wake = wake_screen_counts(data)
         print(f"叫醒擋下待確認：還沒預篩 {wake['held_unscreened']}、預篩標無關 {wake['held_unrelated']}｜"
               f"近 {wake['days']} 天互動判定 {wake['judged']} 筆（判無關 {wake['judged_unrelated']}）｜"
-              f"預篩標無關的：判定一致 {wake['prescreen_unrelated_agreed']}、擋錯 {wake['prescreen_unrelated_wrong']}"
-              "（#96：量夠再談要不要讓標無關的直接回去續等，INV-5）")
+              f"沒看過預篩的 {wake['blind']} 筆裡預篩標無關的：判定一致 {wake['prescreen_unrelated_agreed']}、"
+              f"擋錯 {wake['prescreen_unrelated_wrong']}｜看過預篩不計 {wake['saw_prescreen']}｜"
+              f"另列 9E.5 之前（看得到提示）{wake['legacy']} 筆：一致 {wake['legacy_unrelated_agreed']}、"
+              f"擋錯 {wake['legacy_unrelated_wrong']}（#96；INV-5）")
         agree = prescreen_agreement(data)
         wrong = agree["said_touches_judged_no"] + agree["said_unrelated_judged_yes"]
-        print(f"預篩 vs 互動（近 {agree['days']} 天語意判定 {agree['judged']} 筆）：一致 {agree['agreed']}｜"
+        old = agree["legacy"]
+        print(f"預篩 vs 互動（近 {agree['days']} 天、沒看過預篩的語意判定 {agree['judged']} 筆）：一致 {agree['agreed']}｜"
               + (f"**不一致 {wrong}**" if wrong else "不一致 0")
               + f"（預篩說可能觸及→判無關 {agree['said_touches_judged_no']}、"
               f"預篩說無關→判觸及 {agree['said_unrelated_judged_yes']}）｜預篩看不出 {agree['cannot_tell']}｜"
-              f"沒標旗 {agree['unflagged']}｜其中 {agree['backfilled']} 筆是 11-03 前的判定、從現存標旗對回去的"
-              "（盲點修法第 6 條：語意叫醒的預篩從沒量過，量夠再談，INV-5）")
+              f"沒標旗 {agree['unflagged']}｜看過預篩不計 {agree['saw_prescreen']}"
+              f"｜另列 9E.5 之前（看得到提示，不是獨立量測）{old['judged']} 筆：一致 {old['agreed']}、"
+              f"不一致 {old['said_touches_judged_no'] + old['said_unrelated_judged_yes']}"
+              f"（其中 {old['backfilled']} 筆是 11-03 前的判定、從現存標旗對回去的）")
+        print(settle_shadow_line(data))
         return 0
     if args.cmd == "raw-waits":
         from identity.registry import get_registry
@@ -2055,6 +2418,8 @@ def main(argv: list[str] | None = None) -> int:
         held = [w for w in data["watches"] if wake_screen(w) in WAKE_HELD_STATES]
         if not held:
             print("（沒有擋下待確認的追源／讀圖叫醒）")
+        # 9E.5：預設不印預篩結論，也不印「有沒有標過」——擋在這裡的若標過就一定是「無關」，印出有沒有標等於印出結論
+        shown: dict[str, list[str]] | None = {} if args.show_prescreen else None
         groups: dict[str, list[Mapping[str, Any]]] = {}
         for watch in sorted(held, key=lambda w: str((w.get("woken_by") or {}).get("at") or "")):
             # 9E.4：照「現在輪到的那一份」分組（叫醒它的那一則判完後輪到同一刻比中的下一份）
@@ -2066,7 +2431,6 @@ def main(argv: list[str] | None = None) -> int:
             text_path = Path("library/private/semantic_text") / f"{trigger_id}.txt"
             print(f"  全文：{text_path if text_path.is_file() else '（還沒抓；daily ⑩a 會抓，或自己讀網址）'}")
             for watch in members:
-                current = flag_for_current(watch)
                 if watch.get("wake_lead"):
                     parked = leads_store.get(str(watch["wake_lead"])) or {}
                     waits = str((parked.get("refs") or {}).get("trace_next_trigger") or "").strip()
@@ -2074,17 +2438,17 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     target = f"讀圖 {watch.get('wake_reading')} 在等需求側客戶寫到這一層"
                 print(f"  {watch['watch_id']}｜{target}")
-                if current:
-                    print(f"    預篩（提示，不是判定）：{current.get('verdict')}"
-                          + (f"｜{current.get('note')}" if current.get("note") else "")
-                          + (f"｜引文：{current.get('quote')}" if current.get("quote") else ""))
-                else:
-                    print("    預篩：還沒標")
-                _print_other_docs(watch, leads_store, "wake-judge")
+                mine = None
+                if shown is not None:
+                    mine = shown.setdefault(str(watch["watch_id"]), [])
+                    print(f"    {_prescreen_text(flag_for_current(watch))}")
+                    mine.append(str(current_lead(watch)))
+                _print_other_docs(watch, leads_store, "wake-judge", mine)
             ids = " ".join(str(w["watch_id"]) for w in members)
             print(f"  {'一組判定' if len(members) > 1 else '判定'}：python -m engine_b.event_watch wake-judge {ids} "
-                  f"--touches yes|no --note \"…\" [--quote \"文件逐字\"]"
+                  f"--touches yes|no --note \"…\" [--quote \"文件逐字\"]（照全文判；預篩結論不印——判定要獨立才算數）"
                   + ("（有一條觸及就拆開單獨判）" if len(members) > 1 else ""))
+        _save_shown(data, shown)
         return 0
     if args.cmd == "wake-judge":
         # 一組一次判：先全部驗過再寫——一筆不合法就整組不寫（同 judge）
@@ -2143,6 +2507,7 @@ def main(argv: list[str] | None = None) -> int:
         pending.sort(key=lambda w: str((w.get("woken_by") or {}).get("at") or ""))
         if not pending:
             print("（沒有醒來待檢的語意 watch）")
+        shown = {} if args.show_prescreen else None
         for group in semantic_queue_groups(pending, leads_store):
             if group["announcement"]:
                 a = group["announcement"]
@@ -2154,22 +2519,25 @@ def main(argv: list[str] | None = None) -> int:
                 woken = watch.get("woken_by") or {}
                 now_lead = current_lead(watch)
                 lead = leads_store.get(str(now_lead)) or {}
-                current = flag_for_current(watch)
-                print(f"{watch['watch_id']}｜醒於 {woken.get('at')}｜{watch.get('source_ref')}")
+                print(f"{watch['watch_id']}｜醒於 {woken.get('at')}｜{watch.get('source_ref')}"
+                      + ("｜#209 回補排回來的" if str(now_lead) in (woken.get("backfill") or {}) else ""))
                 print(f"  條件：{watch.get('condition')}")
                 print(f"  觸發：{lead.get('title') or now_lead}｜{lead.get('url')}"
                       f"｜form {lead.get('form_type') or '—'}｜共用 {','.join(woken.get('shared_entities') or [])}")
-                if current:
-                    print(f"  預篩（提示，不是判定）：{current.get('verdict')}"
-                          + (f"｜引文：{current.get('quote')}" if current.get("quote") else ""))
+                mine = None
+                if shown is not None:          # 9E.5：預設不印預篩結論
+                    mine = shown.setdefault(str(watch["watch_id"]), [])
+                    print(f"  {_prescreen_text(flag_for_current(watch))}")
+                    mine.append(str(now_lead))
                 text_path = Path("library/private/semantic_text") / f"{now_lead}.txt"
                 if text_path.is_file():
                     print(f"  全文：{text_path}")
-                _print_other_docs(watch, leads_store, "judge")
+                _print_other_docs(watch, leads_store, "judge", mine)
             ids = " ".join(w["watch_id"] for w in group["watches"])
             print(f"  {'一組判定' if len(group['watches']) > 1 else '判定'}：python -m engine_b.event_watch judge {ids} "
-                  f"--touches yes|no --note \"…\" [--quote \"文件逐字\"]"
+                  f"--touches yes|no --note \"…\" [--quote \"文件逐字\"]（照全文判；預篩結論不印——判定要獨立才算數）"
                   + ("（有一條觸及就拆開單獨判）" if len(group["watches"]) > 1 else ""))
+        _save_shown(data, shown)
         return 0
     if args.cmd == "judge":
         # 一組一次判（批次二 E2）：先全部驗過再寫——一筆不合法就整組不寫（不留半套判定）

@@ -284,6 +284,22 @@ research-drain 收尾摘要第一段貼同一支的輸出，不自己數。排�
 Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json   # 10b_prescreen_propose 的 max_in_flight／elapsed_seconds／dropped_batches／not_run_items／stopped
 ```
 
+#### Sandbox impact review 五步（2026-12-11：Phase 9E Step 9E.5「程式歸位的影子」——只記會怎麼歸、判定佇列不印預篩、prompt 定版、#209 回補）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | **daily 每一步的命令字串一個字沒改，沒有新增連網主機、工具、權限或步驟。** ①⑩c `prescreen-apply`：每一筆標旗多寫一格 `settle`（「程式會不會歸位」與原因，封閉字彙 `SETTLE_REASONS`）——**只記、不改任何等待的狀態**（`settle.mode` 只准 `off`／`shadow`；寫 `on` 載入就拒、⑩c 一則都不寫）。⑩a 的批次每一筆多一欄 `settle_class`（不送進 prompt）。②⑩ `todo sync`（同一條命令）在 `check_watches` 之後多做 #209 回補：等待還開著、配對沒有任何紀錄的被吞文件，每天最多 `backfill_docs_per_day`（40）份，照登記時間新到舊叫醒——還在等的開一次新的醒來（`woken_by.reason=backfill_209`），醒著的併進這一次醒來；**只叫醒、不判定**，同一張 `event_watches.json`、同一把鎖。每日上限由 registry 自己數（`woken_by.backfill` 的時刻），互動 session 的 `todo sync` 不會多排。③⑩b prompt 改一段（你的「無關」可能被用來讓條件回去續等、拿不準回 `cannot_tell`）——同一個零工具入口、同一組 argv。④排程 drain 會跑的佇列命令（`semantic-queue`／`wake-queue`）**預設不印**預篩結論，預設照舊唯讀；加 `--show-prescreen` 才印，那時多寫一格 `prescreen_shown`（排程 prompt 不加這個旗標）。判定紀錄多三格（`prescreen_verdict` 原本就有、`prescreen_settle`、`saw_prescreen`）。⑤心跳段 3 多一行（讀 registry、零 LLM）；「今日醒」不數回補開的醒來 |
+| **2 skill／prompt／本檔** | `crons/prescreen_prompt.md`（只改「你不判定」那一段，三選一與引文規則不動）；`skills/research-drain/SKILL.md` 判等待兩段（照原文判、不看預篩、`--show-prescreen` 會被記成看過；#209 回補一段）；`config/event_watch.json` 的 `_doc`；決定紀錄不動（G7「只標旗不判定」照舊成立——影子不判定；A13 改句在 9E.10） |
+| **3 最窄 rule** | 不新增 `.codex/rules`、不改 `.claude/settings*.json`、不加放行。`--show-prescreen` 是既有命令的旗標、寫的是既有檔的一格 |
+| **4 permission contract test** | `tests/test_settle_shadow.py`（新）：`mode` 三值與 `on` 拒載、影子期起日天數必填；影子跑完 `prescreen-apply` 每一條等待的 `status`、`woken_by`、`consumed_leads` 一筆都沒變；原因六種各一條；佇列預設輸出裡沒有 verdict、理由、引文、「還沒標」任何一個字（擋下的叫醒印出有沒有標＝印出結論）；`--show-prescreen` 之後的判定記看過、量測不計；回補每日上限（同一天第二次 sync 不多排）、已結束的等待不回補、新到舊、回補的醒來不算今日醒；心跳那一行期滿前後兩種字 |
+| **5 端到端 smoke** | 真帳（12-11 落地時）：`event_watch counters` 印「歸位影子第 1 天／28…#209 回補剩 1,955 對」；兩個佇列在真帳上輸出無預篩字樣。回補在帳的副本上跑一次（見 plan 9E.5 列）。⚠ **L13 真驗收等 12-12**：daily ⑩ sync 那一行印「#209 回補今天排回 40 份…」、⑩c 的標旗帶 `settle`、排程 drain 那一輪的判定 `saw_prescreen` 全是 false、記那一輪判等待的分鐘數（12-09 看得到提示時 313 對 12.5 分——少了提示會變慢，是量測的代價） |
+
+查證：
+```powershell
+& '.venv\Scripts\python.exe' -m engine_b.event_watch counters      # 最後一行：歸位影子第 N 天／28｜程式會歸位…｜#209 回補剩 R 對
+& '.venv\Scripts\python.exe' -m engine_b.event_watch semantic-queue   # 不應出現 likely_／預篩字樣
+```
+
 #### Sandbox impact review 五步（2026-12-10：Phase 9C Step 9C.7 補記——9C.3、修訂 A8、9C.3f、failure log #208 四處排程會跑的改動當時沒寫；＋#206 第 2 次當下修）
 
 9C.7 對 9C 期間每個 commit 逐一對照「排程會跑的檔」時，這四處改到 ⑬ 物化或寫入端（排程 drain 也會走），當時的 commit 沒附五步——補在這裡。
