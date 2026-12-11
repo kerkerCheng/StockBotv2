@@ -162,17 +162,27 @@ def brief_header(summary: str) -> list[str]:
     return lines
 
 
-def drain_head_line(*, today: date, now: datetime) -> list[str]:
+def drain_head_line(*, today: date, now: datetime, send_dir: Path | None = None) -> list[str]:
     """短版頂端的 drain 那一行（2026-12-10 讀②修正；使用者：「我要怎麼知道 drain 完沒？」）：短版改在 drain 收尾或照寄時刻
     才組、才寄，這一行講**今天**這一輪跑完幾點到幾點、還在跑或沒觸發（`crons.scheduled_drain.status_line`）。原本在 ④、講昨天。
-    關閉時不印；組不出來就說組不出來，不讓整則消失。"""
+    關閉時不印；組不出來就說組不出來，不讓整則消失。
+    下面接「今天多了什麼」三格＋候選狀態移動（Phase 9E Step 9E.2，`crons.additions`；期間從 `send_dir` 的上一則寄送紀錄起算）。"""
     try:
         from crons.scheduled_drain import status_line
 
         text = status_line(today=today, now=now)
+        head = [text] if text else []
     except Exception as exc:  # noqa: BLE001
-        return [f"排程 drain：這一行組不出來（{type(exc).__name__}）"]
-    return [text] if text else []
+        head = [f"排程 drain：這一行組不出來（{type(exc).__name__}）"]
+    # Phase 9E Step 9E.2：下一行是「今天多了什麼」三格＋候選狀態移動（`crons.additions`；research-drain 收尾讀同一支）
+    try:
+        from crons import additions
+
+        head += additions.lines(additions.collect(today=today, now=now,
+                                                  **({"send_dir": send_dir} if send_dir is not None else {})))
+    except Exception as exc:  # noqa: BLE001 — 組不出來照實說，不讓整則消失
+        head.append(f"今天多了什麼：這一行組不出來（{type(exc).__name__}）")
+    return head
 
 
 # ---------------------------------------------------------------------------
@@ -1025,7 +1035,7 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
 
     del diff_lines  # 2026-10-28 起短版不印較昨變動（一行塞 47 項、手機上讀不完）；完整心跳段 2 照印
     today: date = now.astimezone().date()
-    blocks: list[list[str]] = [brief_header(summary) + drain_head_line(today=today, now=now)]
+    blocks: list[list[str]] = [brief_header(summary) + drain_head_line(today=today, now=now, send_dir=heartbeat_dir)]
     digest = digest_mod.load_digest(today, out_dir=heartbeat_dir)
     impact = digest_mod.load_impact(today, out_dir=heartbeat_dir)
     record, record_problem = hb._load_run_record(run_record_path, now=now)

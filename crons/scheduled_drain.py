@@ -237,6 +237,10 @@ def stream_claude(argv: list[str], *, prompt: str, env: Mapping[str, str], stder
     init 的 permissionMode 不是 auto 就殺整個行程樹；逾時也殺整個行程樹（Windows 殺父行程不會連帶殺子行程）。"""
     stderr_path.parent.mkdir(parents=True, exist_ok=True)
     seen: dict[str, Any] = {"init": None, "result": None, "violation": None, "events": 0}
+    # Phase 9E Step 9E.2 第 5 點：模型回合數與工具呼叫次數從 stream 數（只記、不印給人、不擋）。同一則訊息可能分多個事件送，
+    # 所以照 message id 與 tool_use id 去重；沒有 id 的照事件數（寧可多算一次，不漏）
+    turns: set[str] = set()
+    tools: set[str] = set()
     with stderr_path.open("wb") as err:
         proc = subprocess.Popen(argv, cwd=str(cwd), env=dict(env), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 stderr=err, creationflags=NO_WINDOW)
@@ -259,6 +263,12 @@ def stream_claude(argv: list[str], *, prompt: str, env: Mapping[str, str], stder
                         kill(proc.pid)
                 elif event.get("type") == "result":
                     seen["result"] = event
+                elif event.get("type") == "assistant":
+                    message = event.get("message") if isinstance(event.get("message"), Mapping) else {}
+                    turns.add(str(message.get("id") or f"event-{seen['events']}"))
+                    for n, block in enumerate(message.get("content") or ()):
+                        if isinstance(block, Mapping) and block.get("type") == "tool_use":
+                            tools.add(str(block.get("id") or f"event-{seen['events']}-{n}"))
 
         reader = threading.Thread(target=pump, daemon=True)
         reader.start()
@@ -279,7 +289,7 @@ def stream_claude(argv: list[str], *, prompt: str, env: Mapping[str, str], stder
             except subprocess.TimeoutExpired:
                 code = None
         reader.join(timeout=60)
-    return {"exit": code, "timed_out": timed_out, **seen}
+    return {"exit": code, "timed_out": timed_out, **seen, "stream_turns": len(turns), "tool_calls": len(tools)}
 
 
 def _marked_line(text: str, prefix: str) -> str | None:
@@ -443,6 +453,8 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
         # 一輪的結帳（Phase 9E Step 9E.1；`round_fields`）：跑過的那一輪才有；跳過、設定讀不到、例外中止的照舊沒有
         "by": "scheduled", "stopped_why": None, "round_left": None,
         "result_tail": None, "num_turns": None, "cost_usd": None,
+        # Phase 9E Step 9E.2：從 stream 數的模型回合數與工具呼叫次數（只記、不印、不擋；舊紀錄沒有這兩鍵）
+        "stream_turns": None, "tool_calls": None,
         "stderr_log": str(out_dir / f"drain_run_{day.isoformat()}.stderr.txt"),
     }
 
@@ -511,6 +523,7 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
                       events=outcome.get("events"), done_line=verdict.get("done_line"),
                       result_tail=str(result.get("result") or "")[-1500:] or None,
                       num_turns=result.get("num_turns"), cost_usd=result.get("total_cost_usd"),
+                      stream_turns=outcome.get("stream_turns"), tool_calls=outcome.get("tool_calls"),
                       head_after=head_after, commits=commits, dirty_after=dirty[:10] or None, parked=park_report)
     except Exception as exc:  # noqa: BLE001 — pythonw 沒有主控台，例外不寫進紀錄就等於沒發生
         return finish("failed", f"{type(exc).__name__}: {exc}")

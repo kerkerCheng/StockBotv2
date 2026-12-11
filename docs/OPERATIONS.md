@@ -231,6 +231,31 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json            # b
 | **4 permission contract test** | `tests/test_todo_ledger.py`（每格 `owner` 在字彙內、六種句子、三種警報、被動格不動終點、未讀到不是 0、`round_record`／`latest_round`、`close-round` 只寫 heartbeat 底下）、`tests/test_scheduled_drain.py`（`stop_reason` 參數化、`round_fields` 組不出來不寫假的清完、`round_inputs`、跑完那一條帶結帳）、`tests/test_daily_digest.py`（⑤ 只列這一輪剩下的、同一件事只印一次、附註不歸類）、`tests/test_phase_status_hint.py`（數字的來源寫明、✅ 開頭才算做完）；三個模組仍在 request path 禁用清單（`tests/test_webapp_request_path.py` 綠）。變異 11 條全紅（「之後新進」改推 drain、被動格歸一輪、連兩天不叫人、逾時記成出錯、⑤ 列做深格、做深附註、未讀到印兩次、流量逐格列、說過的又列、剩你的一律讀快照、✅ 判法） |
 | **5 端到端 smoke** | 12-10 晚在真實工作樹：心跳（不寄、不寫快照）exit 0，⑤ 剩兩行（第一行＋必印小字；改前同一個「未 triage 27」印三次、「做深本週已開 2」被印成「是 0 但沒算完」）；開場提示 12.6 秒、「可開待你選」與心跳同數（改前讀早上快照 3、心跳當場 4）。回放 12-06～12-10（快照＋當時的 drain 紀錄）：12-07 印「排程 drain 今天沒跑（跳過…working tree 不乾淨）」、12-08 多「⚠ 排程那一輪連兩天沒跑完」、其餘三天是舊格式紀錄照實印「這份紀錄沒記沒清完的」＋現值。⚠ **L13 真驗收等 12-11 05:1x 真排程**：`drain_run_2026-12-11.json` 有 `by`／`stopped_why`／`round_left`；短版 ⑤ 第一行是「研究面最新到 12-11 …」或「這一輪沒清完：…」；之後開的第一個 session 提示同一句 |
 
+**12-11 L13 結果：** 四欄都在、短版 ⑤ 第一行與之後第一個 session 的提示同一句「這一輪沒清完：…（原因沒記到）——明早排程自己接」；
+`stopped_why` 空——drain 06:57 自己收工、收尾文字寫「時間到」，早於 07:20 收工時刻、`stop_reason` 推不出 → 9E.3 讓排程輪自報原因。
+
+### 短版頂端「今天多了什麼」（Phase 9E Step 9E.2，2026-12-11 起）
+
+排程 drain 那一行下面一行：**入圖包 +N｜敘事換版 N｜等待觸及 N｜候選狀態移動 N**，N 大於 0 的下面小字列是哪幾個；三格全 0 印「今天沒有新增」。
+期間＝上一則短版**真的寄出**之後（`brief_send_<日期>.json` 的 `status == "sent"`；今天自己那一則不算、沒寄的往前找；寄送紀錄 12-11 起才有，找不到照實說、取 24 小時）。
+敘事換版只數新版引用了上一版沒有的來源的（只補格式或規則的另起一句、不進這一格）；候選狀態移動只數敘事宣告的改判（起始門由不過變過不算）。
+research-drain 收尾摘要第一段貼同一支的輸出，不自己數。排程 drain 紀錄另記 `stream_turns`／`tool_calls`（從 stream 數；只記、不印、不擋）。
+
+查證：
+```powershell
+& '.venv\Scripts\python.exe' -m crons.additions        # 印短版頂端那幾行（只讀帳，約 2 秒）
+```
+
+#### Sandbox impact review 五步（2026-12-11：Phase 9E Step 9E.1 第 5、6、9 點＋Step 9E.2）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | **daily 每一步的命令字串一個字沒改，沒有新增連網主機，不寫任何 authority。** ①⑱ 心跳：段 3 多一行「一輪流量」（讀近 7 天的收尾紀錄、lead 帳的分類時刻與轉移紀錄、等待帳的判定時刻，全唯讀）；格名換白話（key 不改、快照鍵不變）。②⑱ 短版頂端多「今天多了什麼」（讀寄送紀錄、待辦池、等待帳、敘事帳；唯讀，約 2 秒）——drain 收尾重組與照寄走同一支 `crons.heartbeat`，命令字串不變。③**排程 drain** 紀錄多兩鍵 `stream_turns`／`tool_calls`（stdout 本來就逐行讀，只多數兩個 id 集合）；排程 drain 讀的 research-drain skill 收尾多跑一條**唯讀**命令 `python -m crons.additions`（不寫檔、不取鎖、不連外）。④`engine_b.cli triage --classified-by` 的封閉字彙多一個值 `interactive:backfill`（同一支命令、同一個寫入面） |
+| **2 skill／prompt／本檔** | 本節與上一節；research-drain skill：Step 6 第一段讀 `crons.additions`、收尾段舊判準那一句換成指 `next_prompt`、格名新舊對照（段 `wake_screen_hold`、停放沒交代碰到的等待）；排程 drain 的 prompt 沒改 |
+| **3 最窄 rule** | 不新增 `.codex/rules`、不改 `.claude/settings*.json`、不加放行；排程輪照 `auto` 權限模式判（唯讀的 `python -m` 命令） |
+| **4 permission contract test** | `tests/test_additions.py`（期間只認真的寄出、今天那一則不算；三格只數期間內；換版只數新來源；改判只數宣告；讀不到印未讀到；頂端不新增 `### `；組不出來不帶走那一則）、`tests/test_todo_ledger.py`（一輪流量的到終局與新進算術、舊紀錄照實說；舊紀錄的舊格名照 key 印現行的）、`tests/test_heartbeat.py`（補分不併進互動起的研究 lead、分類層另列）、`tests/test_engine_b_leads.py`（`interactive:backfill` 收、同義詞拒）、`tests/test_scheduled_drain.py`（回合與工具呼叫照 id 去重、紀錄帶兩鍵）、`tests/test_retired_mechanisms_stay_retired.py`（J 組）。變異：一輪流量 4 條、今天多了什麼 5 條，全紅 |
+| **5 端到端 smoke** | 真帳回放（只讀）：12-10 排程那一輪 52 版敘事 → 敘事換版 5（44 檔只補分軌，不算）、候選狀態移動 0；12-10→12-11：入圖包 +1（[1034]）、等待觸及 0（語意 272、叫醒 99 都判無關）。一輪流量 12-10→12-11：分類 160、離開待查 39、語意判 272、叫醒判 99（drain 自報 271／99）。⚠ **L13 真驗收等 12-12 真排程**：短版頂端那一行、`drain_run_2026-12-12.json` 的兩鍵、心跳段 3 那一行有上一輪的逐格數 |
+
 #### Sandbox impact review 五步（2026-12-10：Phase 9C Step 9C.7 補記——9C.3、修訂 A8、9C.3f、failure log #208 四處排程會跑的改動當時沒寫；＋#206 第 2 次當下修）
 
 9C.7 對 9C 期間每個 commit 逐一對照「排程會跑的檔」時，這四處改到 ⑬ 物化或寫入端（排程 drain 也會走），當時的 commit 沒附五步——補在這裡。

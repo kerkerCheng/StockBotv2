@@ -244,7 +244,7 @@ def test_run_ok_records_the_closing_line_and_releases_the_lock(tmp_path: Path) -
         seen["lock_owner"] = holder(lock)["owner"]
         seen["env_owner"] = env[sd.OWNER_ENV]
         seen["argv"] = argv
-        return _outcome()
+        return _outcome(stream_turns=80, tool_calls=211)
 
     record = sd.run(out_dir=tmp_path, now=_clock(datetime(2026, 12, 8, 6, 52, tzinfo=TPE),
                                                  datetime(2026, 12, 8, 9, 31, tzinfo=TPE)),
@@ -258,6 +258,7 @@ def test_run_ok_records_the_closing_line_and_releases_the_lock(tmp_path: Path) -
     assert not lock.exists(), "跑完放鎖"
     saved = json.loads(sd.record_path("run", date(2026, 12, 8), tmp_path).read_text(encoding="utf-8"))
     assert saved["status"] == "ok"
+    assert (saved["stream_turns"], saved["tool_calls"]) == (80, 211)        # 9E.2 第 5 點：只記
     # 一輪的結帳（Phase 9E Step 9E.1）：收尾那一刻還沒到終局的格；沒有收工時刻設定、沒逾時＝原因沒記到（不猜）
     assert saved["by"] == "scheduled" and saved["stopped_why"] is None
     assert saved["round_left"] == [{"key": "todo.semantic", "label": "未檢", "count": 2, "oldest_days": None}]
@@ -492,6 +493,11 @@ print(json.dumps({"type": "system", "subtype": "init", "session_id": "fake", "mo
                   "permissionMode": mode, "cwd": "."}), flush=True)
 if mode != "auto":
     time.sleep(60)
+# 9E.2：兩個回合（m1 分兩個事件送）、三次工具呼叫（t1 在兩個事件裡重複出現）
+for msg in ({"id": "m1", "content": [{"type": "text", "text": "a"}, {"type": "tool_use", "id": "t1"}]},
+            {"id": "m1", "content": [{"type": "tool_use", "id": "t1"}, {"type": "tool_use", "id": "t2"}]},
+            {"id": "m2", "content": [{"type": "tool_use", "id": "t3"}]}):
+    print(json.dumps({"type": "assistant", "message": msg}), flush=True)
 print(json.dumps({"type": "result", "subtype": "success", "is_error": False,
                   "result": "收到 " + str(len(prompt)) + " 字\ndrain 完成：待你決定 0（本輪新 0）｜沒有要你批的"}), flush=True)
 '''
@@ -509,6 +515,8 @@ def test_stream_delivers_the_prompt_and_reads_the_result(tmp_path: Path) -> None
     assert out["violation"] is None and out["timed_out"] is False and out["exit"] == 0
     assert f"收到 {len(sd.PROMPT)} 字" in out["result"]["result"], "中文 prompt 由 stdin 完整送到"
     assert sd.classify(out, timeout_minutes=1)["status"] == "ok"
+    # 9E.2 第 5 點：回合數與工具呼叫次數照 id 去重（同一則訊息分兩個事件送不重算）
+    assert (out["stream_turns"], out["tool_calls"]) == (2, 3)
 
 
 def test_stream_kills_a_run_whose_permission_mode_is_not_auto(tmp_path: Path) -> None:
