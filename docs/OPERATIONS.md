@@ -66,12 +66,28 @@ Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json    # 每步 st
 | ⑯ Drive 上傳失敗（`auth_expired`／`delivery_failed`） | 段 1「失敗 1：16_backup」＋備份行 ⚠「Drive <狀態>（最後成功上傳：N 天前）」；本機那份照留、⑯b 照驗。修好後 `python scripts\backup_private.py upload` 補傳（token 過期先 `auth`） |
 | T2 輪詢（⑩d–⑩g）沒跑完或一直「沒真的查」 | 段 3「T2 輪詢：本輪沒跑完（<步驟> <狀態>：<理由>）」或拒收裡「沒真的查 N」；有該查的、卻超過 `min_recheck_days` 沒有任何一次輪詢時整行 ⚠＋摘要行「T2 輪詢 N 天沒跑」。回滾：`config/event_watch.json` 的 `sweep_budget_per_run` 調 0（或 `llm.executor=none` 連同其他 LLM 步驟一起停） |
 | T2 命中掛著沒人判定 | 段 3「**命中待檢 N**（最老 D 天）」；超過兩週 `audit invariants` 的 QueueLiveness 亮紅。判定：`python -m engine_b.watch_poll queue` → `judge` |
+| ⑩b 預篩有批次沒送出、或總時限到了還沒跑完 | 段 3「預篩 N｜標旗…｜沒回 m｜沒送出 u（丟掉的批 d、沒跑到 r：總時限到）｜同時 k 個、s 秒」——沒送出的配對明天重排（不是判過）。「沒跑到」天天非 0＝時限太緊：調 `llm.prescreen_total_minutes`（25）或 `prescreen_parallel`（4），daily 加總照 `tests/test_daily_task.py` 守在 480 內（9E.4） |
+| ⑪f 線索分流沒組出批次（⑪b 沒成功、或影響對照檔帶錯誤） | 段 1「失敗 1：11f_split_prepare」＋原因；⑪g–⑪i 跟著跳過，段 3 分流影子那一行照印、尾巴是「今天沒有分流紀錄」——**不拿空的對照分流**（缺席不補 0）。只停分流：`config/daily_routine.json` 的 `lead_split.mode` 改 `off`（9E.6） |
 | ⑪c 每日摘要沒產生（額度、timeout、全部句子被拒） | 短版 ①②「（LLM 摘要今天沒產生（<步驟> <狀態>）——改列…）」：① 退回分流判 go 的標題、② 退回雷達收據的原文標題與一句事實；④ 健康度把被額度擋下的 LLM 步驟併成一行並印重置時間。只停摘要：`config/daily_routine.json` 的 `max_llm_calls.digest` 調 0 |
 | 週額度快用完（用完時 daily 的分類、預篩、雷達、T2 輪詢、摘要都會 `rate_limited`） | 短版 ④ 每天一行「LLM 額度：7 天 X%（重置）｜5 小時 Y%（重置）」，週 ≥ 80% 粗體＋摘要行「⚠ 週額度已用 X%」（**只印不擋**；門檻量到 2026-12-01 再定）；互動 session 開 workflow／大量 fan-out 前 `python -m crons.llm_quota`（要當下的數加 `--probe`） |
 | ⑯ 備份 fail closed「不安全的 raw evidence 引用」 | 某筆 lead 的 ref 以 `library/raw/` 開頭卻不是單一路徑（2026-10-07 事發：`trace_attempts_ref` 寫成「路徑＋說明」）。持鎖用 `python -m engine_b.cli annotate <lead> --ref "<key>=已查：library/raw/…"` 改正後 `python scripts\backup_private.py run`；寫入端 10-07 起當場拒收同型 |
 | 開跑時工作區不乾淨 | 段 1 ⚠ 列出路徑（照跑） |
 | 保險檢查觸發（LLM 步驟前後指紋變了） | **沒有心跳也沒有 Discord**（心跳會 import 被改的檔）；開 session 時 `crons/routine_hint.py` 第一句說出來 |
 | daily 根本沒跑 | 開 session 時 `crons/routine_hint.py`：「今天沒有 daily 執行紀錄」 |
+
+**兩個影子怎麼讀**（Phase 9E；心跳完整版段 3 各一行。影子＝程式只記「它會怎麼做」、不真的做，同一件事照舊由研究那一輪做，事後並排量）：
+- **歸位影子**（2026-12-12 起 28 天；`config/event_watch.json` 的 `settle`；`python -m engine_b.event_watch counters` 最後一行）：
+  「歸位影子第 N 天／28｜程式會歸位 X 對、其中已有獨立判定 x 對｜**改判觸及 Y 對**〔等待編號〕｜看過預篩不計 z 筆｜#209 回補剩 R 對（…）｜整條收掉沒逐份判 d 份（…）」。
+  要盯的是 **Y**：預篩說無關、程式會讓它回去續等，而研究那一輪獨立判成觸及的——每一對都列編號。x 是分母（獨立判定才算；看過預篩的 z 不算）。
+  #209 回補每天排 40 份文件回判定（約一週排完），回補叫醒的配對 9E.10 另列、不併進影子樣本。期滿印「**歸位影子期滿（第 29 天／28），等你看**」——放不放手是你在 9E.10 看數字決定。
+- **分流影子**（2026-12-12 起 14 天；`config/daily_routine.json` 的 `lead_split`；`python -m engine_b.lead_split line`／`report`）：
+  「分流影子第 N 天／14｜有提議 P 則、已到終局 T 則｜**該追卻判停放 Y 則**〔…〕｜算數的樣本 Z／20｜今天送 b 則：提議驗過 v、拒收 r、沒回 m、沒送出 u」。
+  **Y 必須是 0**（過關線：提議停放、而終局是已入圖／已備包／你點名的）；Z＝這三類裡有提議的則數。滿 14 天**而且** Z ≥ 20 才到 9E.9；樣本不滿就延長、不降門檻。
+  「提議追而終局停放」只在 `report` 印、不是錯（那是省不到的量）。
+- 兩個影子都**不改任何東西**；研究那一輪判等待時佇列預設不印預篩結論、也不讀 `library/private/lead_split/`——獨立才算數。
+- 9E 新增的設定鍵：`llm.prescreen_parallel`／`prescreen_total_minutes`／`step_models`（預篩 opus＋xhigh、分流 sonnet＋high）、
+  `lead_split.*`（`mode`／`shadow_from`／`shadow_days`／`min_protected_sample`／`chunk_size`／`parallel`／`timeout_minutes`／`total_minutes`；`holdout_rate`／`reverted_sources` 9E.9 才用）、
+  `config/event_watch.json` 的 `settle.*`（`mode`／`shadow_from`／`shadow_days`；`sample_rate`／`reverted_classes` 9E.10 才用）與 `backfill_docs_per_day`。`mode` 寫 `on` 在對應檢查點之前一律拒載。
 
 **⑬ 物化結果裡「價格來源」那一行怎麼讀**（2026-12-09 Phase 9C Step 9C.1 起；在 `daily_run_<日期>.json` 的 `13_materialize` stdout，手動跑 `python -m webapp materialize` 也印）：
 `價格來源：本機 N 檔／連外 M 檔（列名）／都沒有 K 檔（列名）`——個股頁頂端走勢圖與現價從哪來，一頁一個（封閉字彙 `webapp.materialize.PRICE_SOURCES`）。
