@@ -1,0 +1,33 @@
+NVIDIA Corporation Form 10-Q for the quarter ended 2026-10-25 (Q3 FY2027), filed 2026-12-09
+Source: https://www.sec.gov/Archives/edgar/data/1045810/000104581026000101/nvda-20261025.htm
+Excerpted 2026-12-12 (scheduled research-drain, lead_2473528e97407eecaf3616eb1fc0baff) — verbatim quotes.
+
+[Future commitments table, in billions]
+"Future commitments by fiscal year as of October 25, 2026, were as follows: Remainder of 2027 2028 2029 2030 2031 2032 and thereafter Total (In billions) Supply and capacity $ 69 $ 203 $ 92 $ 10 $ 8 $ 8 $ 390 Cloud service agreements 2 7 7 6 4 2 28 Data center leases not commenced — 1 2 4 4 63 74 Equity investments 5 11 2 2 — — 20 Capital expenditures 6 — — — — — 6 Total $ 82 $ 222 $ 103 $ 22 $ 16 $ 73 $ 518"
+
+[Supply and capacity]
+"We have partnered with our extensive supplier network to secure the necessary supply and critical components needed to meet demand for the next several years, increasing supply commitments to $ 390 billion and had $ 8 billion of prepaid assets with certain suppliers as of October 25, 2026. These supply commitments are for our data center infrastructure systems, primarily memory and manufacturing facilities, to produce our products for long-term demand across current and future product architectures. We enter into agreements with our suppliers that allow them to procure inventory based on our defined criteria, and in certain instances, these agreements may be cancelable, rescheduled, or adjustable for our business needs prior to placing firm orders."
+
+[MD&A — Rubin and supply constraints]
+"in our third quarter of fiscal year 2027, we commenced production shipments to customers of our next-generation Rubin systems. We continue to experience certain supply constraints. With demand continuing to outpace supply, we are working closely with our partners to accelerate capacity expansion across critical components, including wafers, substrates, and advanced packaging."
+"Gross margin decreased slightly sequentially, reflecting the initial Rubin ramp."
+
+[Geographic revenue footnote (3)]
+"Taiwan is comprised of large ODMs and OEMs that build NVIDIA GPUs and networking products into complete server systems, laptops, and gaming systems. Our top five direct Taiwan-headquartered customers represented 91 % and 92 % of our Taiwan revenue in the third quarter of fiscal years 2027 and 2026, respectively"
+Geographic revenue, three months ended Oct 25, 2026 (in millions): United States 72,899; Taiwan 30,295; China (including Hong Kong) 11,050; Other 1,600; Total 115,844.
+
+[Export control compliance]
+"We continue to review certain Taiwan deliveries of controlled products involving one customer to ensure compliance with U.S. export rules and regulations. If we have violated applicable export control rules and regulations with respect to these deliveries, we will self-report and could be subject to fines and penalties."
+
+[Not found in the full text: "Kinsus", "Samsung Electro", "co-packaged" — 0 occurrences each.]
+
+[Added same day for lead_1e5da14130451ed273c720dab3d88813 (Nscale pause, Bloomberg) — neocloud commitments and guarantees]
+"Neocloud cloud service commitments by fiscal year as of October 25, 2026, were as follows: Remainder of 2027 2028 2029 2030 2031 2032 and thereafter Total (In billions) Neocloud cloud service agreements (1) $ — $ 6 $ 7 $ 6 $ 5 $ 8 $ 32"
+"Our commitments take effect only if the neoclouds secure financing to purchase the data center infrastructure products and the related compute capacity is deployed, made operational, and accepted by us. The substantial majority of these commitments have not yet taken effect. The maximum commitment presented assumes these contingencies are satisfactorily resolved. If they are not timely resolved, the amount and timing of our commitments may be affected, and certain commitments could be reduced or eliminated."
+"The following table summarizes the maximum gross exposure related to our guarantees: Oct 25, 2026 (In billions) Land, power, and shell guarantees for neoclouds $ 3.5 SB Energy Corp. credit support guarantees 105.0 Power and systems credit support guarantees 9.5 Total $ 118.0"
+"partners for land, power, and shell guarantees for neoclouds have placed $ 712 million in escrow to partially mitigate our potential exposure. The escrow is not reflected in the maximum gross exposure amount. To date, we have not made any payments related to our guarantees."
+"In the third quarter of fiscal year 2027, we entered into guarantees with SB Energy Corp., or SB Energy, capped at a total of $ 105 billion, to provide credit support on a land, power, and shell buildout with subsidiaries of SB Energy that are deemed to be VIEs, on behalf of a customer, an affiliate of OpenAI Group PBC, or OpenAI, related to leases for approximately 4.25 gigawatts of IT load in the aggregate at SB Energy’s PORTS Technology [page break: "19 NVIDIA Corporation and Subsidiaries Notes to Condensed Consolidated Financial Statements (Continued) (Unaudited)"] Campus in Pike County, Ohio."
+"In exchange for the guarantees, the site will exclusively host NVIDIA AI infrastructure, subject to limited exceptions. We also hold an option, exercisable in our sole discretion, to provide additional credit support in phases for land, power, and shell development supporting approximately 3.8 additional gigawatts of IT load as the site scales."
+[Risk factors]
+"Customers or partners may fail to fulfill their financial commitments, secure necessary capital or infrastructure, complete projects on schedule or within budget, or experience financial distress or insolvency. Power constraints, government actions or regulations, permitting delays, or community opposition may delay, restrict or prevent the development or operation of data centers."
+[Not found in the full text: "Nscale", "Anthropic" — 0 occurrences each.]
