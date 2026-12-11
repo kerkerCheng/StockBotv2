@@ -1253,6 +1253,37 @@
       "_note": "隨 Stabilis 客戶入圖包 staged（2026-12-12，drop 即回退）：航太（火箭推進劑 LNG）。和 co:spacexai（SpaceX 的 AI 事業）分開登記——10-K 寫的是母公司全名；上市狀態本包沒查，ticker 明確填 null（不猜）"
     },
     {
+      "company_id": "co:hon_precision",
+      "research_ticker": "7769.TW",
+      "market_currency": "TWD",
+      "execution_currency": "TWD",
+      "execution_venue": "TWSE",
+      "display_name": "Hon. Precision, Inc.",
+      "_display_name_source": "yfinance longName（2026-12-12）；京元電 2026-10-29 重訊交易相對人逐字「Hon.Precision,Inc.」、矽格 2026-11-03 重訊「鴻勁精密股份有限公司」",
+      "_note": "隨 AI 晶片最終測試層入圖包 staged（2026-12-12，drop 即回退）：測試分選機（FT／SLT ATC Handler）",
+      "name_aliases": [
+        "鴻勁精密",
+        "鴻勁精密股份有限公司",
+        "鴻勁",
+        "Hon.Precision,Inc.",
+        "Hon. Precision"
+      ]
+    },
+    {
+      "company_id": "co:sigurd",
+      "research_ticker": "6257.TW",
+      "market_currency": "TWD",
+      "execution_currency": "TWD",
+      "execution_venue": "TWSE",
+      "display_name": "Sigurd Microelectronics Corporation",
+      "_display_name_source": "yfinance longName（2026-12-12）；MOPS 重訊公司簡稱「矽格」",
+      "_note": "隨 AI 晶片最終測試層入圖包 staged（2026-12-12，drop 即回退）：封測（測試）廠；別名不收子公司矽格聯測",
+      "name_aliases": [
+        "矽格",
+        "Sigurd"
+      ]
+    },
+    {
       "company_id": "co:spacexai",
       "research_ticker": null,
       "display_name": "SpaceXAI",
