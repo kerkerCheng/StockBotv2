@@ -912,7 +912,7 @@ Samsung／SKH 側」）。這種問題 park 成 pq2 並繼續下一條，收尾�
 & '.venv\Scripts\python.exe' -m engine_b.cli triage <lead_id> --go --tier 4 --reason "<①–④哪一種＋缺的是什麼>" --content-type structural_fact --decision-impact candidate_set --classified-by interactive:directed
 ```
 
-- **做**：照 [`skills/detective`](../detective/SKILL.md)「做深」做到蒐證包，再照 [`skills/stock-story`](../stock-story/SKILL.md) 出故事頁；做完 `advance <lead_id> parked`（`trace_status` 照蒐證等級，`parked_reason` 寫故事頁、敘事版本與新登等待）。做深子代理一次約 30 萬 tokens，一輪要開兩位以上先報規模。
+- **做**：照 [`skills/detective`](../detective/SKILL.md)「做深」做到蒐證包，再照 [`skills/stock-story`](../stock-story/SKILL.md) 出故事頁；做完 `advance <lead_id> parked`（`trace_status` 照蒐證等級，`parked_reason` 寫故事頁、敘事版本與新登等待，**並照上面「處理或停放一條 lead 之前先跑影響對照」逐條處置 `engine_b.impact --lead` 列出的在盯條件**——做深點名的公司多，一則常碰到十幾條；2026-12-12 SOI.PA、IQE.L 兩則停放時漏寫、⑤ 掛了 38 組，事後用 `engine_b.cli annotate <lead_id> --ref parked_reason=…` 補）。做深子代理一次約 30 萬 tokens，一輪要開兩位以上先報規模。
 
 **段「三條線卡改版」（⑤「三條線卡該改版」；Phase 9C Step 9C.2；排程喚醒輪跳過）**：可開與已持有、有三條線卡、而且卡的財報期舊了
 （Engine C 已有更新一期的財報數字，或資產負債表日太舊——9B 的 `stale_state`，現價舊不算）。**改版只在互動 session**：`add_card` 拒收
