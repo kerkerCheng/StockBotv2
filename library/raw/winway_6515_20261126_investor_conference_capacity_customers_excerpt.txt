@@ -1,0 +1,57 @@
+穎崴科技股份有限公司（WinWay Technology, 6515.TW）法人說明會簡報 2026.11.26
+Source: https://mopsov.twse.com.tw/nas/STR/651520261126M001.pdf （MOPS 法說會簡報，50 頁，圖片檔、文字層抽不出）
+Excerpted 2026-12-12（scheduled research-drain, decompose research question lead_765e602b2fee5a1ccaa845eb65412c9a「測試介面」）— 逐頁讀圖轉錄：投影片上的字與數字照錄，圖表數值照標籤照錄；方括號內是轉錄者說明，不是原文。
+
+[p.2 公司簡介]
+「成立日期 西元 2001 年 4 月 10 日」「實收資本額 NTD 364,447,820」「員工人數 1634人」「董事長兼總經理 王嘉煌」「服務項目 半導體測試介面研發設計及製造銷售」
+
+[p.8 技術創新 服務全球]
+「高雄KH1 Coaxial Socket HyperSocket™」「高雄KH2 Socket Spring Probe」「高雄KH3 & KH4 Coaxial Socket HyperSocket™」「新竹廠 MEMS &Cobra Vertical Probe Card」「蘇州廠 Plastic Socket Coaxial Socket」
+[地圖據點：North America — Vancouver、Santa Clara、Toronto、Phoenix、Austin、Dallas；Asia — China、Korea、Japan、India、Taiwan、Philippines、Malaysia Penang、Singapore；Europe — Netherlands、Dresden、Munich；Israel]
+
+[p.9 全球客戶營收概況 First 10 Months of 2026]
+「North American 80%」「Taiwan 14%」「China 6%」
+「Top10 Customers 90%」[旁列類別：AI、CPU、HPC、GPU、ASIC、AP]
+「Active Customers 200+」[旁列類別：IC Design、ASIC、CSP、OSAT、Foundry、IDM]
+[頁上沒有 AI／GPU／ASIC 各自的營收占比數字；90% 是前十大客戶合計占比]
+
+[p.33 營收持續成長 First 10 months 121.67億]
+2026 MONTHLY REVENUE（NTD MILLION）：Jan 886、Feb 873、Mar 1,222、Apr 990、May 1,073、Jun 1,460、Jul 1,600、Aug 1,706、Sep 1,250、Oct 1,107
+YoY：32.62%、-3.83%、69.25%、50.51%、119.79%、287.90%、115.57%、233.37%、87.72%、62.62%
+QUARTERLY REVENUE（NTD MILLION）：1Q26 2,980、2Q26 3,523、3Q26 4,556；YoY 30%、131%、153%；QoQ 33%、18%、29%
+
+[p.34 獲利再創新高 Up to Q3 EPS 66.85元]
+Gross Margin：1Q26 43%、2Q26 38%、3Q26 41%；Operating Margin：26%、24%、28%；Net Margin：24%、20%、24%
+EPS：19.54、18.7、28.55；NET INCOME（NTD M）：699、672、1,034
+
+[p.36 高腳數產品需求占比提升]（同圖 p.42「More Pins More Demand More ASP」）
+pin 數級距占比：2025 — 5K~8K 70%、8K~10K 10%、10K~15K 1.5%；2026 — 5K~8K 50%、8K~10K 12%、10K~15K 20%、15K~20K 2%；2027 — 5K~8K 40%、8K~10K 17%、10K~15K 30%、15K~20K 5%
+「測試規格升級 大封裝需求持續成長」「產能積極擴充 提升高階產品製造能力 滿足市場需求」
+
+[p.37 自製探針產能持續擴充]
+Spring Probe Capacity（Pin / Month）：2026 H2 9M、2027 H1 14M、2027 H2 29M
+Annual Spring Probe Capacity（Pin）：2025 33M、2026 77M、2027 260M
+「成本優化 自製率提升，優化毛利結構」「技術自主 掌握關鍵製程技術，優化探針特性」「交期彈性 物料彈性調度，快速應變需求」
+
+[p.38 高階測試座產能加速擴增]
+「5,000-pin equivalent sockets」
+Socket Capacity（Set / Month）：2026 H2 4.2K、2027 H1 7.2K、2027 H2 7.4K
+Annual Socket Capacity（Set）：2025 21K、2026 38.2K、2027 78K
+「產能擴增 持續擴充產能，提升整體供應能力」「交期優化 強化生產效率，加速訂單交付」
+
+[p.39 MEMS產能加速擴增]
+MEMS植針產能（M pin / 半年）：1H'26 4、2H'26 8、1H'27 10、2H'27 12 [柱下另標 47%、58%、82%、88%，頁上沒有說明這組百分比是什麼]
+探針卡植針產能（M pin / 半年）：1H'26 7.0M（Cobra 3、MEMS 4）、2H'26 11M（3、8）、1H'27 16M（6、10）、2H'27 18M（6、12）
+
+[p.41 More Advanced Node and Packaging Required]
+「CoWoS」「CoPoS」「CPO」「Fab and OSAT expansion drive equipment demand」「Coaxial and HyperSocket™-DH More and More Complexity Devices Bigger and Bigger Device Package Higher and Higher Device Power Consumption」「Mass Production and Functional Burn-In More Reliability Test Insertion Requirement」
+
+[p.43–45 測試時間]（公司自繪預估線）
+Wafer Sort（min / Wafer）GPU 2025 約 450 → 2028 約 1000；FT（sec / Unit）GPU 2025 300 → 2026 400 → 2027 500 → 2028 800；SLT（hour / Unit）GPU 2025 2 → 2026 3.5 → 2027 4 → 2028 6
+
+[p.46 Your Trusted Partner in Semiconductor Testing]
+「矽光子測試 CPO (Co-Packaged Optics) E/PIC Die、Optical Engine、CPO/CPC Substrate → WLCSP Socket、Coaxial Socket、HyperSocket™」
+「溫控設備 (Thermal System) Liquid Cooling HyperSocket™ Active Thermal Controller」
+
+[本份簡報沒有的]
+逐頁看過 p.1–10、p.33–50：沒有點名任何同業或競爭者、沒有合格週期／換供應商時間、沒有合約負債或在手訂單、沒有具名客戶。p.11–32（產業趨勢、研發創新兩段）本輪沒有逐頁看。
