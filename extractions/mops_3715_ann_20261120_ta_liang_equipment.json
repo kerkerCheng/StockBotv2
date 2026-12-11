@@ -1,0 +1,120 @@
+{
+  "claims": [
+    {
+      "confidence": 0.75,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "條件：定穎（或子公司超穎）的重訊、年報或財報寫出這批設備取消、退回或改向別家採購，或大量科技的申報寫出南京大量不再是它的子公司（例如赴港上市後喪失控制）。核查頻率：每月（MOPS 重訊）＋每年（定穎年報重要契約、大量年報轉投資）。觸發後 48 小時：更正或降 confidence 這條邊，重讀機械鑽孔設備層讀圖的客戶資本承諾段與 3167.TW 敘事「買方是誰」那一句。",
+      "id": "mops_3715_ann_20261120_ta_liang_equipment_cl1",
+      "source_ids": [
+        "mops_3715_ann_20261120_ta_liang_equipment_s1",
+        "mops_3715_ann_20261120_ta_liang_equipment_s2",
+        "mops_3715_ann_20261120_ta_liang_equipment_s3",
+        "mops_3715_ann_20261120_ta_liang_equipment_s4",
+        "mops_3715_ann_20261120_ta_liang_equipment_s5"
+      ],
+      "statement": "Customer-side capital commitment (Dynamic Holding material announcement, 2026-11-20): on behalf of its subsidiary 超穎電子電路 (Huangshi plant), it disclosed acquiring one batch of operating machinery from 南京大量數控科技有限公司 (Ta Liang Technology's Nanjing subsidiary; Ta Liang's own 2025-12-12 filing calls it a 100%-held investee), an unrelated party, cumulative amount not more than RMB 150 million (about NT$750 million), for the period 2026-07-21 to 2026-11-20, decided by price comparison and negotiation. The equipment type and unit count are not disclosed.",
+      "subject_id": "e1"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.8,
+      "dst_id": "co:dynamic_holding",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "mops_3715_ann_20261120_ta_liang_equipment_s1",
+        "mops_3715_ann_20261120_ta_liang_equipment_s2",
+        "mops_3715_ann_20261120_ta_liang_equipment_s3",
+        "mops_3715_ann_20261120_ta_liang_equipment_s4",
+        "mops_3715_ann_20261120_ta_liang_equipment_s5"
+      ],
+      "src_id": "co:ta_liang_technology"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "module_subsystem",
+      "aliases": [
+        "定穎投資控股",
+        "定穎投資控股股份有限公司",
+        "定穎",
+        "Dynamic Holding"
+      ],
+      "attributes": {
+        "ticker": "3715.TW"
+      },
+      "confidence": 0.9,
+      "id": "co:dynamic_holding",
+      "name": "Dynamic Holding Co., Ltd.",
+      "role": null,
+      "source_ids": [
+        "mops_3715_ann_20261120_ta_liang_equipment_s1"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "equipment_epitaxy",
+      "aliases": [
+        "大量科技",
+        "大量科技股份有限公司",
+        "TA LIANG",
+        "Ta Liang Technology",
+        "南京大量數控科技有限公司"
+      ],
+      "attributes": {
+        "ticker": "3167.TW"
+      },
+      "confidence": 0.85,
+      "id": "co:ta_liang_technology",
+      "name": "Ta Liang Technology Co., Ltd.",
+      "role": null,
+      "source_ids": [
+        "mops_3715_ann_20261120_ta_liang_equipment_s4"
+      ],
+      "type": "Company"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "mops_3715_ann_20261120_ta_liang_equipment",
+    "evidence_tier": 1,
+    "origin_entity": "Dynamic Holding Co., Ltd.",
+    "permission_basis": "台灣上市公司重大訊息（MOPS 歷史重大訊息查詢 t05st01，發言時間 2026-11-20 23:01:57）；全文短、只保留研究必要的逐字。published_at 取 MOPS 發言日期 115/11/20；網址只當識別（歷史重訊是表單頁）。",
+    "published_at": "2026-11-20",
+    "publisher": "公開資訊觀測站（MOPS 重大訊息）",
+    "retrieved_at": "2026-12-08",
+    "source_type": "filing",
+    "storage_permission": "repo_excerpt",
+    "title": "定穎投資控股（3715）重大訊息 2026-11-20：代子公司超穎電子電路（黃石廠）公告取得設備——交易相對人南京大量數控科技有限公司、一批、人民幣總額不高於 1.5 億元",
+    "url": "https://mopsov.twse.com.tw/mops/web/t05st01?co_id=3715&spoke_date=20261120"
+  },
+  "sources": [
+    {
+      "id": "mops_3715_ann_20261120_ta_liang_equipment_s1",
+      "locator": "說明 1. 標的物之名稱及性質",
+      "quote": "1.標的物之名稱及性質（如坐落台中市北區ＸＸ段ＸＸ小段土地）: 供營業用之機器設備，坐落超穎電子電路股份有限公司黃石廠"
+    },
+    {
+      "id": "mops_3715_ann_20261120_ta_liang_equipment_s2",
+      "locator": "說明 2. 事實發生日",
+      "quote": "2.事實發生日:115/7/21~115/11/20"
+    },
+    {
+      "id": "mops_3715_ann_20261120_ta_liang_equipment_s3",
+      "locator": "說明 5. 交易數量與累計交易總金額",
+      "quote": "交易單位數量：一批 單位價格：不適用 累計交易總金額：人民幣總額不高於1.5億元(約新台幣7.5億元)"
+    },
+    {
+      "id": "mops_3715_ann_20261120_ta_liang_equipment_s4",
+      "locator": "說明 6. 交易相對人及其與公司之關係",
+      "quote": "6.交易相對人及其與公司之關係（交易相對人如屬自然人，且非公司之關 係人者，得免揭露其姓名）: 南京大量數控科技有限公司；與公司的關係：無"
+    },
+    {
+      "id": "mops_3715_ann_20261120_ta_liang_equipment_s5",
+      "locator": "說明 11. 決定方式與價格參考依據",
+      "quote": "11.本次交易之決定方式（如招標、比價或議價）、價格決定之參考依據及 決策單位: 決策方式：比價及議價 價格決定之參考依據：參考市場行情"
+    }
+  ]
+}
