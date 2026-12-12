@@ -216,3 +216,44 @@ sha256 `ff650554dca615e39b4171eda3436d99f496412661977e5fe7e7cec91cd10e66`）；�
 
 **驗：** 整包 CRC（`testzip`）0 個壞成員；成員數 907＝清單 907；照固定種子抽 10 個解開到暫存目錄，雜湊與清單、與原檔**10／10 相同**
 （含 `tmp_pdf/` 底下的 PDF 與文字檔），驗完刪掉暫存解開的那份。**原檔一個沒刪**——結案 R2 審過之後，9D.14 才刪那 627 個。
+
+## 6. `thesis/` 的 coherent_cpo（只鑄號，`thesis/` 一個位元組都沒動）
+
+**現況：** `thesis/lifecycle.json` 三筆裡只剩 coherent_cpo 是 active（memo v4，next_check 2027-02-12）；axt_inp 11-13、sivers 12-01 已 retired。
+COHR 在候選板上是**已持有**（2026-12-12 21:12 那一份：held），現行敘事 `ib_e260ac97584ba251`（12-09）判「不要」，騎 CW DFB 雷射層讀圖 `sr_abbfbb5cb23631f6`。
+
+**狀態機：** `active` 只能到 `watch`／`review_required`／`realized`，走得到 `retired` 的只有 `review_required`（`thesis/pending_lifecycle.py::ALLOWED_TRANSITIONS`）。
+所以「歸檔」這一次的 exact proposal 是 **active → review_required**（next_check 2026-12-19）——不是反證觸發：v4 八條 watch 到 12-12 共 14 筆判定，全是不相關。
+`review_required` 不收任何 watch（`engine_b/disproof.py` 只在 `retired` 時收）。
+
+**對照表**（thesis 的三個檢核點與八條反證 → 現行敘事與讀圖的等待；`event_watches.json` 12-12 現值）：
+
+| thesis 那一項 | watch | 敘事／讀圖誰在盯 | 對得上嗎 |
+|---|---|---|---|
+| K1 2027-02-12：400mW CW 雷射開始認列 CPO 營收 | （檢核點） | 敘事「何時」格只有文字，沒有登記等待 | 對不上 |
+| K2 2027-05-14：PhotonLink 2027-03 季超過 1 億美元 | （檢核點） | 只有 thesis 反證 4 | 對不上 |
+| K3 2028-02-11：PhotonLink 每季超過 2.5 億、InP 產能再倍增 | （檢核點） | 只有 thesis 反證 1、4 | 對不上 |
+| 反證 1 六吋線出問題，或 CY27 底再倍增延後 | `ew_4028` | 敘事寫「由本層讀圖在盯」，但讀圖第 4 條（`ew_4192`）盯的是相反方向的「六吋 InP 產能瓶頸解除」、而且是整層 | 對不上（敘事那一句指的等待不存在） |
+| 反證 2 第四家供應商在 NVIDIA／長約客戶處拿到份額，或 Coherent 份額被具名縮減 | `ew_4029` | 讀圖第 1、2、7 條（`ew_4189`／`4190`／`4195`）盯整層新進者與印證 | 部分 |
+| 反證 3 Open CPX 整合雷射模組（ILM）量產 | `ew_4030` | 讀圖第 5 條（非 DFB 光源，`ew_4193`）是另一件事 | 對不上 |
+| 反證 4 PhotonLink 1 億／2.5 億，或 FY2027 >60% 指引下修 | `ew_4031` | 敘事反證 3（`ew_4045`）只盯最後一道：2028-06-30 前沒開始認列 | 部分 |
+| 反證 5 中國 InP 出口管制讓 AXT 北京廠斷貨 | `ew_4032` | 敘事「量級」格只有文字 | 對不上 |
+| 反證 6 模組廠存貨退潮，或 Coherent 連兩季存貨增加且營收落在指引下緣以下 | `ew_4033` | 讀圖第 8 條（`ew_4196`）盯供應商的訂單遞延與降價 | 部分 |
+| 反證 7 長約以外降價、毛利率目標下修、四家新進者高功率量產 | `ew_4034` | 讀圖第 8 條盯降價、第 1 條盯新進者；毛利率目標沒人盯 | 部分 |
+| 反證 8 光智子公司拿不到六吋基板出口許可、最終協議沒簽 | `ew_4035` | 沒有 | 對不上 |
+
+**合計 11 項：完全對上 0、部分 4、對不上 7。** 另外讀圖九條 2027-03-24／03-31 到期，thesis 那幾條到 2027-05-27／2028-02-29。
+
+**對不上的規則與文字（只記，寫進提案）：**
+- research-drain SKILL 加碼條件那一條寫「持有但判『不要』的持股其反證與加碼住 thesis」，COHR 正是這一種；敘事自己也寫「它的加碼條件與反證主要住 thesis」。
+  直接 retire 會讓上表 7 項沒人盯（INV-3）。提案寫的順序：go → review_required；研究 session 把敘事換一版，接手 11 項（每一項要嘛登記、要嘛寫出不接的理由），改掉「由讀圖在盯」那一句；
+  之後才提 review_required → retired，同時把 SKILL 那一句改成「住敘事」（開發項）。
+- memo v4 第 5、7 行寫「thesis 狀態仍是 revised」，lifecycle 自 11-06（[906]）就是 active；go 之前不改 memo。
+
+**鑄號：** 提案 `tm_60bd51ac590c67576887fbfd313d88d8`（`thesis.pending_lifecycle.propose`，寫在 `library/private/thesis_mutations/`）→ `todo sync` 收成 **pq2 [1046]**。
+sync 當下 #209 回補今天的額度已用完（40／40），本輪喚醒 0、回補 0、反證對帳登記 0、收掉 0。
+**驗：** `thesis/lifecycle.json` sha256 前後同為 `0389f4c03f0a7e591ea932d1bd6a6d98c13beecbde2af498796c8408035c663f`；`git status --short thesis/` 空。
+
+**順手發現（只記）：** drop 一筆 `thesis_mutation` 時，提案檔不會跟著結案（`engine_b/todo.py` 只對 `engine_c_observation` 補了 `mark_dropped`，2026-10-14），
+下次 `todo sync` 會換號重生。池子裡 8 筆 `thesis_mutation` 全是 go、從沒撞過；修法碰到 thesis mutation 這道人工 gate 的程式，不在本 Step 動。
+[1046] 若被 drop，同一個 session 把提案檔標成 dropped（提案文字裡寫了）。
