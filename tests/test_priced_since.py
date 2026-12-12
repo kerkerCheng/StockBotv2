@@ -315,6 +315,19 @@ def test_the_start_gate_checks_the_priced_answer_against_the_card_only(answer, c
     assert (any(failed in f for f in priced) if failed else priced == []), out
 
 
+def test_todays_price_does_not_ride_into_the_precondition_text() -> None:
+    """Phase 9D Step 9D.7（9C 結案 R2 F6）：卡 ② 那一句含當天現價算出的倍數；失效理由會進候選列的 `preconditions`、
+    再進候選板的新鮮度身分——價格動了不算認知變了（L12），所以兩天的價不同、失效理由要一字不差。"""
+    from alpha.providers.briefs import priced_in_card_problems
+
+    def card(span):
+        return {"has_card": True, "measurable": True, "line": f"現價要的營收＝FY2027 共識營收的 {span} 倍——超過 1"}
+
+    monday, tuesday = (priced_in_card_problems("unmeasurable", card(s)) for s in ("1.20–1.40", "1.90–2.10"))
+    assert monday == tuesday and len(monday) == 1
+    assert "倍" not in monday[0] and "三條線卡的 ② 算得出來" in monday[0]
+
+
 # ---- 心跳與短版 ----
 
 def _artifact(tmp_path: Path, open_rows) -> Path:

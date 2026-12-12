@@ -230,13 +230,7 @@ def test_calendar_is_by_date_within_two_weeks_and_keeps_past_ones(client) -> Non
     soon = next(d for d in cal["dates"] if d["date"] == (today + timedelta(days=3)).isoformat())
     assert [s["ticker"] for s in soon["stocks"]] == ["AAA", "DDD"]  # 同一天照組序（缺 X 在不要之前）
     assert soon["stocks"][0]["name"] == "甲"                         # 有短名印短名
-    by = {r["ticker"]: r for r in body["stocks"]}
-    assert by["BBB"]["card"]["watch"]["past"] is True and by["AAA"]["card"]["watch"]["past"] is False
-    # 印法：今年的只印月-日；別年的印全日期（否則 2027 年的重看日會被讀成今年）
-    soon_day = (today + timedelta(days=3)).isoformat()
-    assert by["AAA"]["card"]["watch"]["label"] == (soon_day[5:] if soon_day[:4] == today.isoformat()[:4] else soon_day)
-    later_day = (today + timedelta(days=40)).isoformat()
-    assert by["CCC"]["card"]["watch"]["label"] == (later_day[5:] if later_day[:4] == today.isoformat()[:4] else later_day)
+    # ⚠ 2026-12-12（9D.7）：卡片重看日的「已過／印法」隨清單的 `stocks` 拆掉；已過與否由日曆自己判（上面 BBB 那一天）
 
 
 def test_the_card_copies_the_bet_line_and_only_owed_ones_carry_check_days() -> None:
@@ -255,17 +249,6 @@ def test_the_card_copies_the_bet_line_and_only_owed_ones_carry_check_days() -> N
     assert old["bet_line"] is None and old["check_calendar"] == []
 
 
-def test_a_watch_in_another_year_prints_the_year(tmp_path) -> None:
-    from webapp.materialize import write_vocabularies
-
-    store = ArtifactStore(tmp_path)
-    far = date(date.today().year + 1, 5, 1).isoformat()
-    store.write(_payload("FAR", "missing", until=far, rides=[RIDE]))
-    write_vocabularies(store)
-    row = TestClient(create_app(tmp_path)).get("/api/v1/stocks").json()["stocks"][0]
-    assert row["card"]["watch"]["label"] == far and row["card"]["watch"]["past"] is False
-
-
 def test_by_layer_lists_main_groups_and_counts_the_rest(client) -> None:
     http, _ = client
     body = http.get("/api/v1/stocks").json()
@@ -275,22 +258,14 @@ def test_by_layer_lists_main_groups_and_counts_the_rest(client) -> None:
     assert [(o["group"], o["count"]) for o in layers["tech:cw_dfb_laser"]["others"]] == [("pass", 1)]
     assert layers["mat:inp_substrate"]["tickers"] == ["BBB", "CCC"]  # 同組內再照 ticker
     assert body["by_layer"]["unridden"] == ["EEE"]                   # 持有但敘事沒宣告押哪一層
-    expanded = {g["key"] for g in body["groups"] if g["expanded"]}
-    assert expanded == set(MAIN_GROUPS)
+    assert set(MAIN_GROUPS) == {"held", "open", "missing"}           # 攤開的就是這三組（EEE 持有、AAA 缺 X、BBB 可開都攤開）
 
 
 # ---------------------------------------------------------------------------
 # 4. 候選板與在等什麼併進首頁（2026-10-28 使用者照推薦：11 頁收成 5 頁的第二步）
+# ⚠ 2026-12-12（9D.7）：清單 `groups` 的各組檔數、最老滯留、持有「未驗」隨 `groups` 拆掉——首頁的各組檔數與「未驗」
+# 由 `list`（候選板）回答，`tests/test_home_list_a11.py` 守。
 # ---------------------------------------------------------------------------
-
-def test_every_group_comes_back_with_its_count_and_oldest_stall(client) -> None:
-    """候選板「各組檔數（0 也印）＋最老滯留」那一行搬到首頁最下面：0 檔的組照回，最老滯留＝組內敘事天數最大的那一個（挑值）。"""
-    http, _ = client
-    groups = {g["key"]: g for g in http.get("/api/v1/stocks").json()["groups"]}
-    assert groups["missing"]["count"] == 2 and groups["missing"]["oldest_stall_days"] == 12
-    assert groups["open"]["count"] == 1 and groups["open"]["oldest_stall_days"] == 5 and groups["open"]["expanded"]
-    assert groups["legacy"]["count"] == 0 and groups["legacy"]["oldest_stall_days"] is None
-
 
 def test_the_missing_label_only_replaces_the_state_in_the_missing_group() -> None:
     """首頁卡片「缺：<短標>」（故事層 2026-10-29）只在落「缺 X」組時給；已持有的檔敘事也可能宣告缺 X，
@@ -326,29 +301,6 @@ def test_the_pass_reason_rides_only_on_cards_in_the_pass_group() -> None:
     # 2026-12-09（Phase 9C 修訂 A11）：首頁換成名單，列上只有程式算的字——理由那一句只在個股頁（做完的檔才有頁）
     home = js.split("function listRow(", 1)[1].split("\n}\n", 1)[0]
     assert "reason_story" not in home and "'card-reason'" not in js
-
-
-def test_held_group_says_unverified_when_the_sheet_was_not_read(tmp_path) -> None:
-    """候選板原本在 Sheet 讀不到時把「已持有」印成「未驗」；首頁「0 也印」不得把它壓成「已持有 0」（L12）。"""
-    from webapp.contracts import canonical_digest
-    from webapp.materialize import _candidate_overview, write_vocabularies
-
-    panel = {"lines": [{"key": "candidate:state", "datum": {"value": dict(ROW, sheet_verified=False)}}]}
-    assert _candidate_overview(panel)["sheet_verified"] is False              # 照抄個股頁那一列
-
-    def written(verified):
-        store = ArtifactStore(tmp_path / str(verified))
-        payload = _payload("AAA", "missing")
-        payload["overview"]["candidate"]["sheet_verified"] = verified
-        payload["content_digest"] = canonical_digest({k: v for k, v in payload.items() if k != "content_digest"})
-        store.write(payload)
-        write_vocabularies(store)
-        groups = TestClient(create_app(tmp_path / str(verified))).get("/api/v1/stocks").json()["groups"]
-        return {g["key"]: g for g in groups}
-
-    unread = written(False)
-    assert "Sheet 讀不到" in unread["held"]["warning"] and unread["missing"]["warning"] is None
-    assert written(True)["held"]["warning"] is None
 
 
 def test_card_counts_the_rewrite_flags_it_does_not_copy_them() -> None:

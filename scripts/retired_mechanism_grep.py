@@ -198,7 +198,6 @@ KEEP: dict[tuple[str,str],str] = {
     ('thesis/axt_inp_v1_lane_memo.md','E'): 'legacy_key: lane memo 逐字（append-only 資料）提到 bet/variant.overlay 的 Abstention 終局',
     ('thesis/lifecycle.json','E'): 'legacy_key: thesis lifecycle note 逐字（append-only 資料）',
     ('webapp/__main__.py','E'): 'retirement_note: overview.payoff 退役、「有賭注」改數 our_bet 的註記',
-    ('webapp/api.py','E'): 'retirement_note: overview.payoff 退役註記',
     ('webapp/materialize.py','E'): 'retirement_note: 那把尺兩端（payoff）退役註記',
     ('webapp/static/app.js','E'): 'retirement_note: 卡片「沒賭對／賭注對了」兩格退役註記',
     ('alpha/cli.py','F'): 'retirement_note: cmd_entry_criterion 子命令退役註記（ledger 檔案留）',

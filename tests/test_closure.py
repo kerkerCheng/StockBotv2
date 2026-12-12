@@ -524,27 +524,13 @@ def test_the_pure_function_never_looks_at_the_clock_on_its_own() -> None:
     assert closure.row_from_artifact("X", {"view": {}}, today=date(2026, 9, 19)).terminal is None
 
 
-def test_app_knows_every_terminal_kind_the_ssot_knows() -> None:
-    """APP 認得的終局種類必須與 `BacklogRow.terminal` 會回的一致。
+def test_the_app_no_longer_carries_a_second_copy_of_the_terminal_labels() -> None:
+    """2026-12-12（Phase 9D Step 9D.7）：APP 的研究完整度小標（`_CLOSURE_LABELS`／`_group_of`）與 overview 的
+    `closure_terminal` 隨 API 舊清單拆掉——它們只印在那一份清單上。原本這裡守「APP 認得的終局與 `BacklogRow.terminal`
+    一致」；現在 APP 不再自己帶一份，「什麼叫做完」只剩 `alpha.closure` 這一份（drain 與 `webapp status` 直接讀）。"""
+    import webapp.api as api
+    from webapp.materialize import build_overview
+    from test_webapp_materialize import fake_view
 
-    先前 `_group_of` 只認 `ready`／`settled`，於是「等財報（會自己解開）」被歸進
-    「還沒做」——兩者的下一步完全相反，而使用者會照著標籤排工作（L12）。
-    ⚠ 這一條是**對照**而不是重述：它從 `terminal` 的實際分支取值，
-    所以未來多一種終局而 APP 沒跟上時，紅的是這一條而不是使用者。
-    """
-    # 2026-10-07：首頁改照候選狀態分組，研究完整度的標籤改名 `_CLOSURE_LABELS`（留在每張卡上）
-    from webapp.api import _CLOSURE_LABELS, _group_of
-
-    kinds = {closure.BacklogRow(ticker="a", readiness="ready", open_panels=(), settled_panels=(),
-                                absence_kinds={}).terminal,
-             closure.BacklogRow(ticker="b", readiness="blocked", open_panels=(),
-                                settled_panels=("research",), absence_kinds={}).terminal,
-             closure.BacklogRow(ticker="c", readiness="blocked", open_panels=("why",),
-                                settled_panels=(), absence_kinds={},
-                                awaiting_report_since="2026-06-30").terminal}
-    assert kinds == {"ready", "settled", "awaiting_report"}
-    for kind in kinds:
-        assert kind in _CLOSURE_LABELS, f"APP 不認得終局 {kind}"
-        assert _group_of({"closure_terminal": kind}) == kind
-    # 未到終局仍然落在「還沒做」
-    assert _group_of({"closure_terminal": None}) == "not_started"
+    assert not hasattr(api, "_CLOSURE_LABELS") and not hasattr(api, "_group_of")
+    assert "closure_terminal" not in build_overview(fake_view())

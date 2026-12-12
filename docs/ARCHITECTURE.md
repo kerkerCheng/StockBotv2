@@ -703,7 +703,10 @@ Cloudflare Tunnel（既有那條）→ Cloudflare Access → iPhone Safari／桌
   組內照代號，沒有排序控制；連結只給做完的、而且頁檔在的（做完了而頁不在印「頁還沒產」）；列上只有程式算的字與那一頁卡片的
   30 個交易日漲跌，出事才一個燈（該重寫、有新事）。候選板讀不到就說讀不到，不拿頁目錄冒充名單。依層頁用同一種列（只有做完的頁
   宣告押哪一層）；對帳日曆只剩做完的頁。書架與卡片格的畫面拿掉；9C.6（2026-12-10）
-  刪了沒有讀者的 `story_shelf` 鍵，`by_layer` 有讀者（依層）照留，`stocks`／`groups`／`view_counters` 首頁不讀、測試守 API 合約，交 9D 決定。
+  刪了沒有讀者的 `story_shelf` 鍵，`by_layer` 有讀者（依層）照留；`stocks`／`groups`／`view_counters`／`group_note` 首頁不讀，
+  9D.7（2026-12-12）拆掉——測試守的兩件事搬到還活著的鍵上：讀不到的說法（四種缺席、settled、單位不換算）由個股端點的 `overview` 守，
+  分組字彙由日曆的同日順序與 `by_layer` 的收合組守；只為那份清單存在的研究完整度小標、`overview.closure_terminal`、
+  `overview.candidate.sheet_verified` 一起拆（讀者表 `docs/reports/2026-12-12-phase9d-cleanup-readers.md` §3）。
 - **路由**：沒頁的代號，候選板那一列說得出差什麼 → 404 `kind=not_done`＋「這一檔沒做深，名單上只有程式算的數字」；做完了而頁讀不到
   照舊 503（要重跑），不冒充沒做深（L12）。個股頁頁首不再印「寫於／照問題清單／看過股價、看到哪天」，出事才一句。
 - 測試：`tests/test_home_list_a11.py`（做完的判法、燈、只產做完的頁與撤頁、名單一檔不漏、路由、宇宙不縮；四條變異都會紅）。
@@ -826,8 +829,8 @@ cache-miss 自動重建）；④**socket 封殺**（request 期間 `connect`／`
 **頁面照使用者的問題切（2026-10-28 使用者照推薦：11 頁收成 5 頁——公司／每日／圖／成績單／資產配置；data 與 `/api` 不動）：**
 每個導覽連結帶 `data-question`（它回答你的哪一個問題，字串只住 `index.html`），`markNav` 照抄印在導覽列下面；個股頁借用「公司」
 但問的是另一件事，自己帶問句。**候選板與在等什麼兩頁併進首頁**（`#/candidates`、`#/watches` 舊連結落到首頁並說一句）：
-各組檔數 0 也印＋最老滯留（`groups[].count`／`oldest_stall_days`）在首頁最下面一行；持股 Sheet 讀不到時「已持有」那一組帶
-`warning`、檔數印「未驗」（`overview.candidate.sheet_verified` 照抄候選列——0 與沒驗是兩件事，L12）；敘事該重寫的筆數上卡片
+各組檔數 0 也印在首頁最下面一行（9C 修訂 A11 起由 `list.groups[].count` 回答；舊的 `groups[]` 與最老滯留 9D.7 拆）；持股 Sheet
+讀不到時「已持有」那一組印「未驗」（`list.held_unverified`，讀候選板的持股狀態——0 與沒驗是兩件事，L12）；敘事該重寫的筆數上卡片
 （`card.rewrite`）；停滯與追源需處置搬進心跳 watch 那一行（`engine_b.leads.trace_needs_attention` 是 watches artifact 與心跳共用的判準，
 L16）。兩份 state artifact 照留——拿掉的是畫面不是資料；`/api/v1/watches` 隨 kind 於 9A 退役，`/api/v1/candidates` 於 2026-12-10
 Phase 9C.6 拆路由（kind 與物化照留：首頁名單、`#/stocks` 與心跳讀它）。

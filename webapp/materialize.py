@@ -63,9 +63,6 @@ def redact_private_paths(value: Any) -> Any:
     return value
 
 
-from alpha.closure import row_from_artifact
-
-
 def _line_map(panel: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
     return {line["key"]: line["datum"] for line in panel.get("lines", [])}
 
@@ -126,8 +123,8 @@ def _candidate_overview(panel: Mapping[str, Any]) -> dict[str, Any]:
     row = datum.get("value")
     if isinstance(row, Mapping):
         if row.get("derived") in LIST_GROUPS:
-            # sheet_verified 照抄（2026-10-28）：候選板頁併進首頁後，「已持有 0」與「Sheet 讀不到、已持有判定暫停」
-            # 要在首頁分得開（L12）——候選板原本印「未驗」，這一格是首頁唯一分得出兩者的地方
+            # ⚠ 2026-12-12（9D.7）：`sheet_verified` 不再照抄——唯一的讀者（API 舊清單的持有「未驗」）隨 `groups` 拆掉；
+            # 首頁的「未驗」改由 `list.held_unverified`（候選板的持股狀態），個股頁的「持股未驗」讀 view 的候選列。
             # 缺 X 的短標（故事層，2026-10-29）：首頁卡片印「缺：二代占比」——使用者：「缺x是缺啥 可以五字一目瞭然嗎」。
             # 只在落「缺 X」組時給：已持有的檔敘事也可能宣告缺 X，但卡片的狀態是「已持有」，不得被短標蓋掉
             label = row.get("missing_label") if row.get("derived") == "missing" else None
@@ -140,7 +137,7 @@ def _candidate_overview(panel: Mapping[str, Any]) -> dict[str, Any]:
             blocked = (row.get("gate_blocked_at") if row.get("derived") in ("precondition_failed", "gate_blocked")
                        else None)
             return {"list_group": str(row["derived"]), "label": row.get("derived_label"), "absence_kind": None,
-                    "sheet_verified": row.get("sheet_verified"), "missing_label": label, "reason_story": reason,
+                    "missing_label": label, "reason_story": reason,
                     "edge_note": row.get("edge_note"), "blocked_at": blocked}
         # 有候選列、值卻不在首頁分組字彙裡＝字彙漏了一格（不是「沒讀到」）：照實寫出那個值
         return {"list_group": "unavailable", "label": None, "absence_kind": "upstream_unavailable",
@@ -281,34 +278,17 @@ def build_overview(view: Mapping[str, Any], *, card: Mapping[str, Any] | None = 
         "refresh_overall": view["refresh"]["overall"],
         # ⚠ 2026-09-23（Phase 0 Step 0b.1b，C／H 組）：`opinion_stance`（我們有沒有形成自己的觀點）退役——
         # 它是 FY+1 模型對估值假設 `derivation` 的聚合。「有沒有自己的觀點」改由讀圖與敘事回答（Phase 2）。
-        # 這一檔到終局了沒（ready／settled／**awaiting_report**／None）。
-        # **照抄 `alpha.closure` 的判定**——它已經是這個分類的 SSOT（drain 選題與
-        # `webapp status` 都消費它），在 APP 端再寫一份「什麼叫做完」的規則就是 L16 記過的重造品。
-        # ⚠ **`today` 必須傳**：不傳就回不出第三種終局，而「等財報（會自己解開）」會被
-        # 下游歸進「還沒做」——兩者的下一步完全相反。PIT 模式下用 artifact 自己的 as_of，
-        # 不用牆上的今天（INV-6）。
-        "closure_terminal": row_from_artifact(
-            str(view["ticker"]), view,
-            today=(_as_date(view.get("as_of")) or date.today())).terminal,
+        # ⚠ 2026-12-12（Phase 9D Step 9D.7）：`closure_terminal`（這一檔到終局了沒）拆掉——唯一的讀者是 API 舊清單的
+        # 研究完整度小標與「已有判讀」計數器，隨 `stocks`／`view_counters` 拆掉。「什麼叫做完」仍只有 `alpha.closure`
+        # 那一份（drain 選題與 `webapp status` 直接讀它，讀的是存檔的 `view.headline` 與頂層 `readiness`）。
     }
-
-
-def _as_date(value: Any) -> date | None:
-    """artifact 的 `as_of` 是 ISO 字串或 None（PIT 模式才有值）。解析不了就回 None。"""
-    if not value:
-        return None
-    try:
-        return date.fromisoformat(str(value)[:10])
-    except ValueError:
-        return None
 
 
 #: 個股頁頂端走勢圖（Phase 9C Step 9C.1）：三個區間（鍵、中文、往回幾個日曆天）。順序＝按鈕順序；預設一年。
 #: 中文跟著字彙表走到前端（`write_vocabularies` 的 `price_top`），前端不另抄一份（L16）。
 PRICE_TOP_WINDOWS: tuple[tuple[str, str, int], ...] = (("3m", "三個月", 91), ("1y", "一年", 365), ("3y", "三年", 1095))
 PRICE_TOP_DEFAULT_WINDOW = "1y"
-#: 區間起點往後容許幾個日曆天才有第一根（連假、農曆年最長約九天）；超過就宣告那個區間缺席——不畫半條當整條。
-PRICE_TOP_START_SLACK_DAYS = 10
+#: 區間起點與蓋不蓋得到（容許幾天）只有 `shared.price_window` 那一份——快篩的「距 52 週高」呼叫同一支（9D.7）。
 #: 本機日線往回讀幾天（三年區間＋區間起點的容許＋週末）。
 PRICE_TOP_LOOKBACK_DAYS = 1095 + 30
 #: 連外退回時抓幾個交易日（三年約 756 根）。
@@ -344,6 +324,8 @@ def build_price_top(bundle: Mapping[str, Any] | None) -> dict[str, Any]:
     """
     from datetime import timedelta
 
+    from shared import price_window
+
     bundle = bundle or {}
     source = str(bundle.get("source") or "none")
     base = {"source": source, "source_reason": bundle.get("reason"), "default_window": PRICE_TOP_DEFAULT_WINDOW}
@@ -359,9 +341,8 @@ def build_price_top(bundle: Mapping[str, Any] | None) -> dict[str, Any]:
     closes = [_sig(r["close"]) for r in kept]
     windows = []
     for key, label, days in PRICE_TOP_WINDOWS:
-        start = last_day - timedelta(days=days)
-        first = date.fromisoformat(dates[0])
-        if (first - start).days > PRICE_TOP_START_SLACK_DAYS:
+        start, covered = price_window.window(date.fromisoformat(dates[0]), last_day, days)
+        if not covered:
             windows.append({"key": key, "label": label, "start_date": start.isoformat(), "start_index": None,
                             "high": None, "low": None,
                             "absence": {"kind": "provider_missing",
@@ -391,6 +372,16 @@ def build_price_top(bundle: Mapping[str, Any] | None) -> dict[str, Any]:
                                                  "reason": "算不出當日漲跌（日線少於兩根，或前一根收盤是 0）"}}
     return {**base, "dates": dates, "closes": closes, "windows": windows, "current": current,
             "day_change": day_change, "absence": None}
+
+
+#: 個股 artifact 的 `view` 裡**不寫進檔**的鍵（Phase 9D Step 9D.7；讀者表在 `docs/reports/2026-12-12-phase9d-cleanup-readers.md` §3）。
+#: analyst view 照常產生它們——`build_overview` 在記憶體裡讀 `fundamental` 算 `overview.gap_closure`（成績單的賭注收斂讀那一格），
+#: markdown 渲染照用——只是寫進檔以後沒有讀者：前端 0 提到；讀存檔的幾個（成交收據抄 `three_questions`、closure 讀 `headline`、
+#: 文字 digest 讀 brief／argument／research、偵探讀三題）都不讀這幾個。`readiness` 頂層那一份照存（audit、closure、`webapp status` 讀它）；
+#: `accounting_basis_display` 是每份都抄的常數字彙，`.meta.json` 的 vocabularies 已有一份。
+VIEW_KEYS_NOT_STORED: tuple[str, ...] = (
+    "fundamental", "accounting_basis_display", "readiness", "warnings", "questions", "panel_order",
+)
 
 
 def materialize_view(analyst_view_dict: Mapping[str, Any], *,
@@ -425,6 +416,7 @@ def materialize_view(analyst_view_dict: Mapping[str, Any], *,
     個股頁改版後畫它們的前端函式已不被呼叫；價格改由 `price_top`、三條線卡回答。拆之前逐鍵 grep 過讀者（STEP_RESULT）。
     Phase 9D Step 9D.7（2026-12-12）再把只為其中幾鍵存在的產生端刪掉（`alpha/revenue_mix.py`、`alpha/event_reaction.py`
     與它們的 provider、`alpha/capture.py` 的比值函式）；讀者表在 `docs/reports/2026-12-12-phase9d-cleanup-readers.md`。
+    同一步 `view` 裡六個沒有存檔讀者的鍵不寫進檔（`VIEW_KEYS_NOT_STORED`）；`three_questions` 照存——成交收據抄它（A5）。
     """
     view = redact_private_paths(dict(analyst_view_dict))
     stamp = (generated_at or datetime.now(timezone.utc)).astimezone(timezone.utc)
@@ -443,7 +435,8 @@ def materialize_view(analyst_view_dict: Mapping[str, Any], *,
         "refresh": view["refresh"],
         "overview": build_overview(view, card={"tagline": redact_private_paths(dict(tagline)) if tagline else None,
                                                "labels_zh": dict(labels_zh or {})}),
-        "view": view,
+        # `VIEW_KEYS_NOT_STORED` 那幾個鍵不寫進檔（上面 overview 已在記憶體裡讀過完整的 view）。
+        "view": {key: value for key, value in view.items() if key not in VIEW_KEYS_NOT_STORED},
         # 頂端價格格（Phase 9C Step 9C.1）：最多三年日收盤（日期、收盤兩條等長陣列）、三個區間的起點與高低、現價（原始收盤）與當日漲跌，
         # 都在這裡算好；前端只切陣列與照印。價格是脈絡：不進新鮮度身分、不參與任何比較。
         "price_top": dict(price_top) if price_top is not None else None,

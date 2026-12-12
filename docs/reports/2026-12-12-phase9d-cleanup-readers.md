@@ -83,3 +83,67 @@ import `alpha`、`briefing`、`webapp`（沒有 composition root 例外——原
 
 **F-06 的矩陣列**（`docs/refactor/historical-failure-matrix.md`）寫的保護位置是舊店的重開路徑；舊店 2026-09-22 起凍結、不再寫 outcome，那條路徑
 沒有呼叫端也走不到。矩陣是歷史紀錄，不改；**只記**。
+
+## 3. 9C 交接小項（9C 結案 §5）
+
+### (a) 個股 artifact 的 `view` 面板
+
+量法：26 份個股 artifact 每個 `view` 鍵的位元組；讀者 grep `webapp/`（含 `static/`）、`crons/`、`engine_b/`、`scripts/`、`skills/`、`briefing/`、`alpha/`、`tests/`。
+`overview` 是物化時從**完整的** view 在記憶體裡組的（`build_overview`），所以「存不存進檔」和「overview 讀不讀得到」是兩件事。
+
+| 鍵 | 活讀者 | 處置 |
+|---|---|---|
+| `fundamental`、`accounting_basis_display`、`readiness`、`warnings`、`questions`、`panel_order`（六鍵合計約 491,201 位元組） | 存檔裡 0 個；`fundamental` 只有物化時的 `build_overview` 讀（讀記憶體裡那一份）；`readiness` 另有 artifact 頂層那一份（API 讀那一份） | **不存**（`webapp.materialize.VIEW_KEYS_NOT_STORED`） |
+| `three_questions` | 前端 0，但**成交收據從存檔抄它**（`portfolio/research_receipt.py` 讀 `view.three_questions`；收據是 A5 append-only） | **照存**——拆了，下一筆成交的收據就少一格當時的判斷 |
+| 其餘（`brief`、`readings`、`candidate`、`research`、`downside`、`wipeout`、`bet`、`argument` 等） | 前端有讀 | 不動 |
+
+**體積（只印）：** 26 份合計 **9,879,735 → 9,160,626 位元組**（−719,109，−7.3%）；其中 `view` **5,545,060 → 5,050,921**。
+守衛：`tests/test_webapp_materialize.py::test_the_view_keys_nobody_reads_are_not_stored_but_the_overview_still_reads_them`；
+突變「個股 artifact 又把整份 view 寫進檔」「成交收據要抄的三題也被列進不存」實跑變紅。
+
+### (b) `/api/v1/stocks` 的 `stocks`、`groups`、`view_counters`
+
+讀者 grep 到 `crons/`、`skills/`、`scripts/`、`engine_b/`（plan 的 L11-6 第④問）：**0 個非測試讀者**；前端只讀 `list`、`calendar`、`by_layer`、`buyer_health`、`benchmarks`。
+連帶沒有讀者的：`group_note`、`held_warning` 那一格（`list` 段自己的 `held_warning` 變數照在）、overview 的 `closure_terminal`、候選 overview 的 `sheet_verified`
+（個股頁的「持股未驗」讀 view 的候選列，不讀這一格）、`api.py` 的 `_CLOSURE_LABELS`／`_group_of`／`_view_counters`。
+
+合約測試守的兩件事**搬到還活著的鍵上**：
+- **讀不到的說法**（四種缺席、settled、報價單位）：改從個股頁的 `overview` 讀（`tests/test_webapp_api.py::_overviews`）——同一份資料、還有畫面在讀。
+- **組的字彙**：改守 `list.groups`——組序照字彙、組內照代號、日曆同一天照組序（`test_groups_follow_the_vocabulary_order_and_the_order_inside_a_group_is_alphabetical`）、
+  組名照抄候選板不在 APP 重判（`test_group_is_copied_from_the_candidate_panel_not_re_derived_in_the_app`）、舊 artifact 標出來、沒有字彙就不分組。
+  突變「日曆同一天不照組序、只照代號」實跑變紅；原守 `settled` 的突變對搬過去的測試照樣變紅。
+- 「終局字彙只有一份」那條（`tests/test_closure.py`）改成守「APP 不再帶第二份終局標籤」。
+
+`/api/v1/stocks` 回應現在九個鍵：`api_version`、`count`、`buyer_health`、`benchmarks`、`list`、`calendar`、`by_layer`、`unavailable`、`correlation_warning`（重啟 8790 後實打確認）。
+
+### (c) 「近一年」兩個 owner → `shared/price_window.window`
+
+兩邊（個股頁頂端價格格 `build_price_top`、三條線卡的快篩 `_bars`）改呼叫同一支：起點＝最後一根往前 365 天、**含起點那一天**，第一根晚起點超過 10 天＝沒蓋滿。
+差異實算（239 檔本機日線，新舊規則各跑一次）：**2 檔說法變了**——
+- **FRMI**：起點那天有收盤，舊快篩不含起點、新的含 → 52 週高點 11.79 → 15.25。不在候選板上（沒有敘事），只影響它若將來上卡時那一格。
+- **KSHINTL.NS**：涵蓋 353 天，舊快篩的「≥ 335 天」說夠、新規則說第一根晚了 12 天 → 資料不足。它在候選板上，但快篩是卡上的脈絡格、**不是起始門的一項**，候選狀態不變。
+
+守衛：`tests/test_price_window.py`（兩邊都含起點那一天、兩邊同時說第一根晚 12 天沒蓋滿）；突變「快篩的 52 週又不含起點那一天」「快篩又自己寫一份涵蓋天數門檻」實跑變紅。
+
+### (d) 卡 ② 含現價的那一句不進候選板的新鮮度身分
+
+`alpha.providers.briefs.priced_in_card_problems` 第二個分支（「已定價答量不到，但卡的 ② 算得出來」）原本把卡 ② 那一句（含現價算出的倍數）抄進失效理由、
+經 `preconditions` 進 `freshness_identity`——股價一動，身分就變。改成只寫「數字看卡的 ②」、不抄那一句；第一個分支（卡也量不到）原本就不含價格數字，照舊。
+**候選板命中：改前 0／130 列，物化後 0／130 列。** 守衛 `tests/test_priced_since.py::test_todays_price_does_not_ride_into_the_precondition_text`，突變實跑變紅。
+
+### (e) 做完的頁上已退役的說法
+
+寫入端拒收的退役記號表（`alpha.narrative.contracts.RETIRED_RULE_MARKS`）加「瓶頸排序」「structural_score」（Phase 0 退役的跨檔排序與它的分數）。
+加之前先掃：**130 份現行敘事、故事帳 0 份帶到**——加進來不讓任何一頁退回名單。「排名」沒加：現行敘事有 3 處合法用法（產能排名、市佔排名）。
+**誠實邊界：** AEHR 頁那一句（「structural_score_q1 null、不在瓶頸排序內」）不在敘事裡——它住 `view.argument` 的長文與 `view.research`，來源是舊的 session 判斷檔
+（`library/private/alpha/judgments/AEHR.json`，A_SESSION，已沒有寫入端）。這張表擋的是新寫的敘事與故事，擋不到它；那個檔沒有人會換版，所以**不會自己清掉**。
+研究文字不回寫（plan 原句）；**只記**——要清就是 AEHR 下次做深時連那份舊判斷一起退。守衛：`tests/test_narrative_v2.py` 的退役記號參數化多兩案，突變「退役的瓶頸排序說法又寫得進敘事」實跑變紅。
+
+### 9C 結案 §5 其餘兩件
+
+- **日曆母體那一句要不要上畫面**（9C 結案 §4 第 8 條）：**不上**。母體縮成有頁的檔是修訂 A11 的設計，等待沒丟（registry＋心跳 ④ 的計數），API 的 `note` 已寫明；
+  每天都一樣的說明句不印在人讀的那一面（12-07「前提警示太多…講重要的就好」）。**只記。**
+- **成績單抓價**（§4 第 3 條）是本步第 4 項，另一個 commit。
+
+**retired grep：** 加拒收記號時理由裡的「首選」兩字撞到 A 組 regex——改字（「不輸出跨檔全序」），不加 keep 條目；`webapp/api.py` 的 E 組條目隨 `overview.payoff` 舊註記拆掉而腐壞，
+同一個 commit 減掉。**keep-list 261 → 260**（＋I 組 20 不變），三個驗收數 0／0／0。

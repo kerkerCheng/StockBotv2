@@ -114,6 +114,28 @@ def test_artifact_carries_every_required_field() -> None:
     assert payload["schema_version"] == ARTIFACT_SCHEMA_VERSION
 
 
+def test_the_view_keys_nobody_reads_are_not_stored_but_the_overview_still_reads_them() -> None:
+    """9D.7 讀者表：存檔的 view 不帶 `VIEW_KEYS_NOT_STORED`；overview 在記憶體裡照讀 `fundamental`（gap_closure，
+    成績單的賭注收斂讀那一格）；讀存檔的那幾個要的鍵照存——成交收據的 `three_questions`、closure 的 `headline`、
+    文字 digest 的 brief／research；頂層 `readiness` 照存（audit、closure、`webapp status` 讀它）。"""
+    from webapp.materialize import VIEW_KEYS_NOT_STORED
+
+    view = fake_view()
+    gap = _line("gap_closure", _datum("gap_closure", "市場承認了嗎", {"bet_since": "2026-01-01"}))
+    view["fundamental"] = dict(view["fundamental"], lines=[gap])
+    view["three_questions"] = dict(view["why"], key="three_questions")
+    view["brief"] = dict(view["why"], key="brief")
+    view["accounting_basis_display"] = {"gaap": {"label": "GAAP"}}
+    assert set(VIEW_KEYS_NOT_STORED) <= set(view)
+    payload = materialize_view(view)
+    assert not set(VIEW_KEYS_NOT_STORED) & set(payload["view"])
+    assert payload["overview"]["gap_closure"]["value"] == {"bet_since": "2026-01-01"}
+    for key in ("three_questions", "headline", "brief", "research"):
+        assert key in payload["view"], key
+    assert payload["readiness"] == view["readiness"]
+    validate_artifact("TEST", payload)
+
+
 def test_content_digest_detects_any_post_write_mutation() -> None:
     payload = dict(materialize_view(fake_view()))
     validate_artifact("TEST", payload)

@@ -42,7 +42,7 @@ import os
 import re
 import sqlite3
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
@@ -61,9 +61,9 @@ OWNER_ENV = "STOCKBOT_WRITER_OWNER"
 
 #: 候選板上進快篩的兩組（plan §1 Step 9B.1：可開＋已持有）。
 BOARD_GROUPS: tuple[str, ...] = ("open", "held")
-#: 「52 週」的窗，與日線至少要涵蓋多長才算量得到（不滿就宣告資料不足，不拿半年的高點冒充一年的）。
+#: 「52 週」的窗。起點與蓋不蓋得到（不滿就宣告資料不足，不拿半年的高點冒充一年的）只有 `shared.price_window` 那一份——
+#: 個股頁頂端價格格的一年區間呼叫同一支（9D.7：原本這裡另寫「涵蓋 ≥ 335 天、不含起點那天」，兩邊說法會不同）。
 WINDOW_DAYS = 365
-MIN_HISTORY_DAYS = 335
 
 _SNAPSHOT_SOURCE = "engine_c.financial_snapshots"
 _BARS_SOURCE = "engine_c.price_history"
@@ -183,18 +183,22 @@ def _consensus(conn: sqlite3.Connection, ticker: str, metric: str) -> dict[str, 
 
 
 def _bars(conn: sqlite3.Connection, ticker: str) -> dict[str, Any]:
-    """近 365 天的調整後收盤：最後一根與最高點。日線不滿約一年 → 資料不足（不拿半年的高點冒充）。"""
+    """近 365 天（含起點那天）的調整後收盤：最後一根與最高點。日線蓋不到起點 → 資料不足（不拿半年的高點冒充）。"""
+    from shared import price_window
+
     span = conn.execute("SELECT MIN(bar_date) AS first, MAX(bar_date) AS last FROM price_history "
                         "WHERE ticker=? AND close_adjusted IS NOT NULL", (ticker,)).fetchone()
     if span is None or span["last"] is None:
         return _missing("not_yet_recorded", "price_history 沒有這一檔的日線")
     last_day = date.fromisoformat(str(span["last"])[:10])
-    covered = (last_day - date.fromisoformat(str(span["first"])[:10])).days
-    if covered < MIN_HISTORY_DAYS:
-        return _missing("insufficient_evidence", f"日線只涵蓋 {covered} 天（{span['first']}～{span['last']}），不滿一年")
+    first_day = date.fromisoformat(str(span["first"])[:10])
+    start, covered = price_window.window(first_day, last_day, WINDOW_DAYS)
+    if not covered:
+        return _missing("insufficient_evidence", f"日線只涵蓋 {(last_day - first_day).days} 天（{span['first']}～{span['last']}），"
+                                                 f"不滿一年（蓋不到起點 {start.isoformat()}）")
     rows = conn.execute(
         "SELECT bar_date, close_adjusted FROM price_history WHERE ticker=? AND close_adjusted IS NOT NULL "
-        "AND bar_date > ? ORDER BY bar_date", (ticker, (last_day - timedelta(days=WINDOW_DAYS)).isoformat())).fetchall()
+        "AND bar_date >= ? ORDER BY bar_date", (ticker, start.isoformat())).fetchall()
     top = max(rows, key=lambda row: row["close_adjusted"])
     return {"last": float(rows[-1]["close_adjusted"]), "high": float(top["close_adjusted"]),
             "last_date": rows[-1]["bar_date"], "high_date": top["bar_date"], "first_date": rows[0]["bar_date"],

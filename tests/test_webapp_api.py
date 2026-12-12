@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -48,10 +49,26 @@ def client(tmp_path):
 # list / overview
 # ---------------------------------------------------------------------------
 
-def test_list_returns_the_fields_the_card_needs(client) -> None:
+TICKERS = ("READY", "ABSTAIN", "NOTAPPLIC", "UPSTREAM")
+
+
+def _overviews(client) -> dict[str, dict]:
+    """每檔個股端點的 `overview`——首頁的名單、日曆、依層都由這一份組出來（9D.7 起清單不再整份回傳）。"""
+    return {t: client.get(f"/api/v1/stocks/{t}").json()["overview"] for t in TICKERS}
+
+
+def test_the_list_no_longer_returns_the_keys_nobody_reads(client) -> None:
+    """Phase 9D Step 9D.7：`stocks`、`groups`、`view_counters`、`group_note` 前端不讀，拆掉；首頁讀的幾段照在。"""
     body = client.get("/api/v1/stocks").json()
     assert body["count"] == 4
-    row = next(r for r in body["stocks"] if r["ticker"] == "READY")
+    for gone in ("stocks", "groups", "view_counters", "group_note", "opinion_counters"):
+        assert gone not in body, gone
+    for kept in ("list", "calendar", "by_layer", "unavailable", "buyer_health", "benchmarks", "correlation_warning"):
+        assert kept in body, kept
+
+
+def test_overview_carries_the_fields_the_list_is_built_from(client) -> None:
+    row = _overviews(client)["READY"]
     assert row["price"]["value"] == 281.86
     assert row["price"]["quote_unit"] == "USD"
     # ⚠ 2026-09-23（Phase 0 Step 0b.1）：`future_target`／`implied_return` 兩個鍵退役（那把尺）。
@@ -60,15 +77,14 @@ def test_list_returns_the_fields_the_card_needs(client) -> None:
         assert retired not in row, retired
     assert "brief" in row and "our_bet" in row["brief"]
     assert row["readiness"]["state"] == "ready"
-    assert row["generated_at"] and row["freshness"]["state"] in {"fresh", "stale"}
 
 
 def test_list_never_flattens_the_four_absences_into_one_word(client) -> None:
     """四檔各自的缺席理由必須互相可分辨——這是整個 Step 5 語意債的驗收條件。"""
-    body = client.get("/api/v1/stocks").json()
     # ⚠ 2026-09-23（Step 0b.1）：`future_target` 退役。四種缺席語意的載體改成 `primary_attention`
     # ——**同一個主張**（四種缺席不得被壓成一句 unavailable），只是換了它現在住的那一格。
-    kinds = {r["ticker"]: (r["primary_attention"] or {}).get("absence_kind") for r in body["stocks"]}
+    # 2026-12-12（9D.7）：清單的 `stocks` 拆掉，改讀個股端點的 overview（同一份）。
+    kinds = {t: (r["primary_attention"] or {}).get("absence_kind") for t, r in _overviews(client).items()}
     assert kinds["ABSTAIN"] == "deliberate_abstention"
     assert kinds["NOTAPPLIC"] == "method_not_applicable"
     assert kinds["UPSTREAM"] == "upstream_unavailable"
@@ -77,7 +93,7 @@ def test_list_never_flattens_the_four_absences_into_one_word(client) -> None:
 
 
 def test_settled_absence_is_marked_so_the_ui_can_stop_asking_for_more_work(client) -> None:
-    body = {r["ticker"]: r for r in client.get("/api/v1/stocks").json()["stocks"]}
+    body = _overviews(client)
     assert body["ABSTAIN"]["primary_attention"]["settled"] is True
     assert body["NOTAPPLIC"]["primary_attention"]["settled"] is True
     assert body["UPSTREAM"]["primary_attention"]["settled"] is False   # 這一個**該**去補上游
@@ -101,7 +117,7 @@ def test_missing_is_never_rendered_as_zero(client) -> None:
 
 def test_quote_units_are_carried_not_normalised(client) -> None:
     """GBp（便士）與 GBP（英鎊）差 100 倍。API 原樣帶單位，**不換算、不省略**。"""
-    row = next(r for r in client.get("/api/v1/stocks").json()["stocks"] if r["ticker"] == "UPSTREAM")
+    row = _overviews(client)["UPSTREAM"]
     assert row["price"]["value"] == 47.518
     assert row["price"]["quote_unit"] == "GBp"
 
@@ -116,10 +132,16 @@ def test_correlation_warning_appears_on_both_surfaces(client) -> None:
 # detail
 # ---------------------------------------------------------------------------
 
-def test_detail_returns_the_whole_materialized_analyst_view(client) -> None:
+def test_detail_returns_the_stored_analyst_view_without_the_keys_nobody_reads(client) -> None:
+    """個股頁回傳存檔的 view；9D.7 起 `VIEW_KEYS_NOT_STORED` 那幾個鍵不寫進檔——頂層 `readiness` 照在。"""
+    from webapp.materialize import VIEW_KEYS_NOT_STORED
+
     body = client.get("/api/v1/stocks/READY").json()
-    for key in ("headline", "fundamental", "why", "research", "entry", "readiness", "refresh"):
+    for key in ("headline", "why", "research", "entry", "refresh"):
         assert key in body["view"], key
+    for key in VIEW_KEYS_NOT_STORED:
+        assert key not in body["view"], key
+    assert body["readiness"]["state"]
 
 
 def test_blocker_details_say_which_layer_and_why(client) -> None:
@@ -432,10 +454,16 @@ def test_each_block_has_at_most_one_expansion_and_none_is_nested() -> None:
 # 分段與常駐計數器（2026-09-10）
 # ---------------------------------------------------------------------------
 
+#: 分組夾具：有候選列的檔都在同一天重看（日曆同一天的順序＝組序、組內字母序），每檔都押同一層（「依層」攤開／收合讀組）
+WATCH_DAY = (date.today() + timedelta(days=3)).isoformat()
+RIDE = {"node": "tech:x", "node_name": "X layer"}
+
+
 def _with_candidate(view, derived=None, label=None, absence_kind=None):
-    """在 fake view 上掛一個候選面板（形狀照 production：`candidate:state` 那一格的值是 `derive_row` 的列）。"""
+    """在 fake view 上掛一個候選面板（形狀照 production：`candidate:state` 那一格的值是 `derive_row` 的列）＋押的層。"""
     if derived is not None:
-        datum = {"key": "candidate:state", "value": {"derived": derived, "derived_label": label}, "status": "available"}
+        datum = {"key": "candidate:state", "status": "available",
+                 "value": {"derived": derived, "derived_label": label, "watch": {"until": WATCH_DAY, "status": "pending"}}}
         panel = {"key": "candidate", "status": "available", "absence_kind": None,
                  "lines": [{"key": "candidate:state", "datum": datum}]}
     else:
@@ -443,7 +471,17 @@ def _with_candidate(view, derived=None, label=None, absence_kind=None):
                  "reason": "沒有敘事、也沒有持有"}
         panel = {"key": "candidate", "status": "missing", "absence_kind": absence_kind,
                  "lines": [{"key": "candidate:state", "datum": datum}]}
-    return {**view, "candidate": panel}
+    bet = {"key": "bet", "status": "available", "lines": [{"key": "rides", "datum": {"value": [RIDE]}}]}
+    return {**view, "candidate": panel, "bet": bet}
+
+
+def _same_day(body) -> list[str]:
+    day = next(d for d in body["calendar"]["dates"] if d["date"] == WATCH_DAY)
+    return [s["ticker"] for s in day["stocks"]]
+
+
+def _layer(body) -> dict:
+    return next(layer for layer in body["by_layer"]["layers"] if layer["node"] == RIDE["node"])
 
 
 @pytest.fixture()
@@ -459,35 +497,34 @@ def grouped(tmp_path):
     return TestClient(create_app(tmp_path)), tmp_path
 
 
-def test_list_is_grouped_by_candidate_state_and_the_order_inside_a_group_is_alphabetical(grouped) -> None:
-    """2026-10-07 使用者指示：首頁照候選狀態分組——研究花最多時間的在上、判斷「不要」的在最後。
+def test_groups_follow_the_vocabulary_order_and_the_order_inside_a_group_is_alphabetical(grouped) -> None:
+    """2026-10-07 使用者指示：照候選狀態分組——研究花最多時間的在上、判斷「不要」的在最後。
 
     分組**不是排序**：`AGENTS.md` 不得輸出跨檔全序或首選，所以組內一律字母序；組序是閱讀順序，順序與中文
-    只有 `alpha.candidates.LIST_GROUPS` 那一份（經 `.meta.json`），API 不另抄。"""
-    from alpha.candidates import LIST_GROUPS
+    只有 `alpha.candidates.LIST_GROUPS` 那一份（經 `.meta.json`），API 不另抄。9D.7 起清單的 `stocks`／`groups` 拆掉，
+    同一份分組由還在讀它的兩段守：日曆同一天照組序、「依層」攤開持有／可開／缺 X、其餘照組序收合計數。"""
+    from alpha.candidates import LIST_GROUP_LABELS
 
     client, _ = grouped
     body = client.get("/api/v1/stocks").json()
-    assert [g["key"] for g in body["groups"]] == [*LIST_GROUPS, "stale_artifact"]
-    assert [r["ticker"] for r in body["stocks"]] == ["ZZZ", "DDD", "EEE", "CCC", "BBB", "AAA", "YYY"]
-    # 沒寫敘事與這次沒讀到是兩組（L12）
-    assert {r["ticker"]: r["group"] for r in body["stocks"]}["CCC"] == "no_narrative"
-    assert {r["ticker"]: r["group"] for r in body["stocks"]}["YYY"] == "unavailable"
-    for group in body["groups"]:
-        tickers = [r["ticker"] for r in body["stocks"] if r["group"] == group["key"]]
-        assert tickers == sorted(tickers), f"{group['key']} 組內順序被動過了"
-        assert group["count"] == len(tickers)
-    assert "不是投資排序" in body["group_note"]
+    assert _same_day(body) == ["ZZZ", "DDD", "EEE", "BBB", "AAA"]        # 持有 → 缺 X（組內字母序）→ 非倍率 → 不要
+    layer = _layer(body)
+    assert layer["tickers"] == ["ZZZ", "DDD", "EEE"]
+    # 沒寫敘事與這次沒讀到是兩組（L12）；收合組的中文照字彙表
+    assert [(o["group"], o["count"]) for o in layer["others"]] == [
+        ("no_narrative", 1), ("not_multiple", 1), ("pass", 1), ("unavailable", 1)]
+    assert all(o["label"] == LIST_GROUP_LABELS[o["group"]] for o in layer["others"])
+    assert "不是名次" in body["by_layer"]["note"] and "不是名次" in body["calendar"]["note"]
 
 
 def test_group_is_copied_from_the_candidate_panel_not_re_derived_in_the_app(grouped) -> None:
-    """分組照抄候選面板（與候選板同一個推導；materialize 端寫進 overview）——APP 自己判就是 L16 的重造品。
-    研究完整度不再分組，但每張卡照樣帶著（資訊不丟）。"""
+    """分組照抄候選面板（與候選板同一個推導；materialize 端寫進 overview）——APP 自己判就是 L16 的重造品。"""
     client, _ = grouped
-    body = client.get("/api/v1/stocks").json()
-    for row in body["stocks"]:
-        assert row["group"] == row["candidate"]["list_group"], row["ticker"]
-        assert row["closure_label"], row["ticker"]
+    layer = _layer(client.get("/api/v1/stocks").json())
+    shown = {o["group"]: o["count"] for o in layer["others"]}
+    for ticker in ("AAA", "BBB", "CCC", "DDD", "EEE", "YYY", "ZZZ"):
+        group = client.get(f"/api/v1/stocks/{ticker}").json()["overview"]["candidate"]["list_group"]
+        assert ticker in layer["tickers"] or shown.get(group), ticker
 
 
 def test_old_artifacts_are_flagged_and_a_missing_vocabulary_means_no_grouping(grouped) -> None:
@@ -502,43 +539,13 @@ def test_old_artifacts_are_flagged_and_a_missing_vocabulary_means_no_grouping(gr
     payload["content_digest"] = canonical_digest(payload)
     path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
     body = client.get("/api/v1/stocks").json()
-    assert {r["ticker"]: r["group"] for r in body["stocks"]}["AAA"] == "stale_artifact"
-    assert body["stocks"][-1]["ticker"] == "AAA"
+    assert _same_day(body)[-1] == "AAA"                                  # 太舊的排在最後一組
+    assert _layer(body)["others"][-1]["group"] == "stale_artifact"
+    assert "重跑 materialize" in _layer(body)["others"][-1]["label"]
     (directory / ".meta.json").unlink()
     body = client.get("/api/v1/stocks").json()
-    assert body["groups"] == [] and all(r["group"] is None for r in body["stocks"])
-    assert [r["ticker"] for r in body["stocks"]] == sorted(r["ticker"] for r in body["stocks"])
-    assert "字彙表讀不到" in body["group_note"]
-
-
-def test_view_counter_is_always_on_the_first_screen(client) -> None:
-    """常駐計數器必須自己出現（L14：真正的防呆是會自己出現的計數器，不是要人讀的段落）。
-
-    ⚠ 2026-09-23（Phase 0 Step 0b.1b，C／H 組）：原名 `test_opinion_counter_is_always_on_the_first_screen`，
-    印的是「有我們自己的看法 N 檔」（stance 分布）。stance 是 FY+1 模型對估值假設 derivation 的聚合，
-    隨估值鏈退役；計數器本身不消失——剩「已有判讀／有賭注」兩個數，仍是純計數。
-    """
-    body = client.get("/api/v1/stocks").json()
-    assert "opinion_counters" not in body, "退役的 stance 計數器不得復活"
-    counters = body["view_counters"]
-    assert "with_view" in counters and "with_bet" in counters
-    assert counters["headline"] and "已有判讀" in counters["headline"]
-    assert "by_stance" not in counters and "our_own_view" not in counters
-    # 純計數：已有判讀＝研究完整度是 ready 的檔數，一檔都不能被吃掉或憑空多出（INV-3）。
-    # （2026-10-07 起首頁改照候選狀態分組；研究完整度留在每張卡的 `closure_terminal`。）
-    assert counters["with_view"] == sum(1 for r in body["stocks"] if r.get("closure_terminal") == "ready")
-
-
-def test_counters_do_not_invent_a_bet_for_stocks_that_have_none(tmp_path) -> None:
-    """沒寫 `our_bet` 的檔不算進 `with_bet`——「我沒讀到你的賭注」不等於「你有賭注」。"""
-    store = ArtifactStore(tmp_path)
-    store.write(materialize_view(fake_view("AAA")))
-    store.write(materialize_view(fake_view("BBB")))
-    write_vocabularies(store)
-    body = TestClient(create_app(tmp_path)).get("/api/v1/stocks").json()
-    counters = body["view_counters"]
-    assert counters["with_bet"] == 0
-    assert counters["with_view"] <= len(body["stocks"])
+    assert _same_day(body) == ["AAA", "BBB", "DDD", "EEE", "ZZZ"]        # 不分組：整份照字母序
+    assert body["by_layer"]["layers"] == [] and body["by_layer"]["hidden_layers"] == 1   # 沒有組可攤開，層照數不丟
 
 
 def test_retired_plain_strings_and_number_jumps_stay_gone(client) -> None:

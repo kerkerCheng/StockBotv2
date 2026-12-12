@@ -226,6 +226,64 @@ MUTATIONS: tuple[Mutation, ...] = (
         test="tests/test_layer_separation.py::test_decision_lab_does_not_import_the_layers_that_read_it",
         guards="舊店是最下游的檔案館；方向測試豁免 cli.py，這條沒有例外",
     ),
+    # 2026-12-12（Phase 9D Step 9D.7）：個股 artifact 的 view 裡六個沒有存檔讀者的鍵不寫進檔。
+    Mutation(
+        name="個股 artifact 又把整份 view 寫進檔",
+        path="webapp/materialize.py",
+        old='        "view": {key: value for key, value in view.items() if key not in VIEW_KEYS_NOT_STORED},',
+        new='        "view": view,',
+        test="tests/test_webapp_materialize.py::test_the_view_keys_nobody_reads_are_not_stored_but_the_overview_still_reads_them",
+        guards="沒有讀者的鍵寫進檔只是讓每份 artifact 變胖（9D.7 讀者表）",
+    ),
+    Mutation(
+        name="成交收據要抄的三題也被列進不存",
+        path="webapp/materialize.py",
+        old='    "fundamental", "accounting_basis_display", "readiness", "warnings", "questions", "panel_order",\n',
+        new='    "fundamental", "accounting_basis_display", "readiness", "warnings", "questions", "panel_order",\n'
+            '    "three_questions",\n',
+        test="tests/test_webapp_materialize.py::test_the_view_keys_nobody_reads_are_not_stored_but_the_overview_still_reads_them",
+        guards="成交收據從存檔抄三題稽核行（A5）；拿掉它收據就記成整段缺席",
+    ),
+    Mutation(
+        name="日曆同一天不照組序、只照代號",
+        path="webapp/api.py",
+        old='        entries = sorted(days[day].values(), key=lambda e: (order.get(str(e["row"].get("group")), len(order)),',
+        new='        entries = sorted(days[day].values(), key=lambda e: (0,',
+        test="tests/test_webapp_api.py::test_groups_follow_the_vocabulary_order_and_the_order_inside_a_group_is_alphabetical",
+        guards="清單的 groups 拆掉後，分組字彙的組序由日曆同一天的順序守（9D.7）",
+    ),
+    Mutation(
+        name="快篩的 52 週又不含起點那一天",
+        path="alpha/providers/three_lines.py",
+        old='        "AND bar_date >= ? ORDER BY bar_date", (ticker, start.isoformat())).fetchall()',
+        new='        "AND bar_date > ? ORDER BY bar_date", (ticker, start.isoformat())).fetchall()',
+        test="tests/test_price_window.py::test_both_count_the_close_on_the_start_day",
+        guards="「近一年」兩個 owner 收成一支後，起點那一天兩邊都算（9C.2 R2 F5）",
+    ),
+    Mutation(
+        name="快篩又自己寫一份涵蓋天數門檻",
+        path="alpha/providers/three_lines.py",
+        old="    if not covered:\n        return _missing(\"insufficient_evidence\"",
+        new="    if (last_day - first_day).days < 335:\n        return _missing(\"insufficient_evidence\"",
+        test="tests/test_price_window.py::test_both_say_a_year_is_not_covered_when_the_first_bar_is_twelve_days_late",
+        guards="涵蓋 336–354 天的檔兩邊說法不同（9C.2 R2 F5）",
+    ),
+    Mutation(
+        name="起始門的失效理由又抄進卡 ② 含現價的那一句",
+        path="alpha/providers/briefs.py",
+        old='        return ["已定價答量不到，但三條線卡的 ② 算得出來（數字看卡的 ②）——照卡寫已定價那一格"]',
+        new='        return [f"已定價答量不到，但三條線卡的 ② 算得出來（{card.get(\'line\')}）——照卡寫已定價那一格"]',
+        test="tests/test_priced_since.py::test_todays_price_does_not_ride_into_the_precondition_text",
+        guards="價格字流進候選板的新鮮度身分（9C 結案 R2 F6）",
+    ),
+    Mutation(
+        name="退役的瓶頸排序說法又寫得進敘事",
+        path="alpha/narrative/contracts.py",
+        old='    "瓶頸排序": "已退役的跨檔瓶頸排序（2026-09-23 Phase 0 退役：不輸出跨檔全序）",\n',
+        new='',
+        test="tests/test_narrative_v2.py::test_retired_rule_marks_are_refused_in_every_slot_and_the_reason",
+        guards="Phase 0 退役的跨檔排序說法下次換版自然清掉（9C 結案 §4 第 5 條）",
+    ),
     # 2026-12-12（Phase 9D Step 9D.7）：舊五軸轉換器 `alpha/legacy_axes.py` 退役，
     # 指向它的三條突變隨它刪；「證據品質上限不套用」改由逐軸上限的測試守。
     Mutation(

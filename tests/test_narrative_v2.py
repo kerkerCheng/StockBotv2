@@ -282,9 +282,12 @@ def test_open_answering_priced_needs_the_card_to_answer(tmp_path: Path) -> None:
     ("priced", "已定價：組中位數 {cohort_median}。"),
     ("wmbt", "必須為真：倍數回到自家三年的中段。"),
     ("reason", "不要：不是因為非邊緣，是層換得掉"),
+    ("reason", "缺 X：structural_score_q1 是 null、不在瓶頸排序內"),   # 9D.7：AEHR 頁那一句的寫法
+    ("wmbt", "必須為真：瓶頸排序回到前段。"),
 ])
 def test_retired_rule_marks_are_refused_in_every_slot_and_the_reason(tmp_path: Path, slot, text) -> None:
-    """修訂 A9 ⑮：舊尺的 placeholder、「自家三年」、「非邊緣」新寫一律拒收（任何一格與候選理由）；舊紀錄照讀。"""
+    """修訂 A9 ⑮：舊尺的 placeholder、「自家三年」、「非邊緣」新寫一律拒收（任何一格與候選理由）；舊紀錄照讀。
+    9D.7 起「瓶頸排序」「structural_score」（Phase 0 退役的跨檔排序與它的分數）同一張表。"""
     rec = (_record(state="pass", reason=text) if slot == "reason" else _record(slots=_slots(**{slot: text})))
     assert parse_brief_record(rec).brief_id == rec["brief_id"]                 # 型別層照收（舊紀錄照讀）
     with pytest.raises(ContractViolation, match="退役|舊尺|已拆的邊緣門檻"):

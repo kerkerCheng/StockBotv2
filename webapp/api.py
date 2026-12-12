@@ -123,18 +123,10 @@ async def meta(request: Request) -> Response:
     return _json(payload)
 
 
-#: 研究完整度（卡片上的小標）。**照抄 `alpha.closure` 的 terminal**（materialize 端已寫進 overview）——
-#: APP 不自己定義「什麼叫做完」（L16）。⚠ 2026-10-07 起它**不再是首頁的分組**（分組改成候選狀態，見 `stocks`），
-#: 只留在每張卡上，資訊不丟。
-_CLOSURE_LABELS: dict[str, str] = {
-    "ready": "已有判讀",
-    "settled": "刻意不主張",
-    # 第三種終局（2026-09-19）。⚠ 它**不是待辦**：目標期間已結束、財報還沒公布，
-    # 這段期間沒有人推進得了它，而財報一出它自己就解開（出口寫在判定本身裡）。
-    # 先前它被歸進「還沒做」——兩者的下一步完全相反，而使用者會照著標籤去排工作（L12）。
-    "awaiting_report": "等財報公布（會自己解開）",
-    "not_started": "還沒做",
-}
+#: ⚠ 2026-12-12（Phase 9D Step 9D.7）：研究完整度的小標（`_CLOSURE_LABELS`、`_group_of`）與「已有判讀／有賭注」
+#: 計數器（`_view_counters`）隨 `/api/v1/stocks` 的 `stocks`／`groups`／`view_counters` 拆掉——前端不讀，只有測試守；
+#: 「什麼叫做完」仍只有 `alpha.closure` 那一份（`webapp status` 與 drain 讀它）。讀者表在
+#: `docs/reports/2026-12-12-phase9d-cleanup-readers.md` §3。
 #: overview 沒有候選狀態（2026-10-07 之前 materialize 的舊 artifact）——是 artifact 的版本問題，不是「沒有敘事」。
 _STALE_GROUP = {"key": "stale_artifact", "label": "判讀早於這次分組（重跑 materialize 就會歸位）"}
 #: 首頁預設展開的組（2026-10-28 使用者：「單檔判讀頁面太多檔了」）：持有、可開、缺 X——要你看的（2026-11-03 等回落
@@ -308,39 +300,6 @@ def _by_layer(items: Sequence[Mapping[str, Any]], *, order: Mapping[str, int],
             "note": "層照節點 id 的字母序，不是名次；一檔押兩層就兩層都列。"}
 
 
-def _group_of(row: Mapping[str, Any]) -> str:
-    """⚠ 認得的終局種類必須與 `alpha.closure.BacklogRow.terminal` 一致。
-
-    2026-09-19 實測代價：這裡先前只認 `ready`／`settled`，於是 `awaiting_report` 的
-    4 檔（6594.T／ENA.V／JBL／MU）在 APP 被標成「還沒做」，而同一批資料在
-    `python -m webapp status` 印著「等財報公布（會自己解開）4 檔」——
-    **同一個分類、兩條路徑、兩個答案**。
-    """
-    terminal = row.get("closure_terminal")
-    return str(terminal) if terminal in ("ready", "settled", "awaiting_report") else "not_started"
-
-
-def _view_counters(items: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    """已有判讀／有賭注的檔數。**純計數**——不重算、不推論，只數 materialize 端已經寫下的宣告。
-
-    ⚠ 2026-09-23（Phase 0 Step 0b.1b，C／H 組）：原本叫 `_opinion_counters`，多印一格「有我們自己的看法 N 檔」
-    （stance 分布）。stance 是 FY+1 模型對估值假設 `derivation` 的聚合，隨估值鏈退役；「有沒有自己的觀點」
-    改由讀圖與敘事回答（Phase 2）。**計數器本身不消失**（L14：真正的防呆是會自己出現的計數器）。
-    """
-    with_view = sum(1 for r in items if _group_of(r) == "ready")
-    # V0（2026-09-15）：有寫賭注的檔數。**純計數**——這裡只數有值的，不重算。
-    # ⚠ 2026-09-23（Phase 0 Step 0b.1）：`overview.payoff` 退役（四價尺），改數有寫下 `our_bet` 的檔。
-    with_bet = sum(1 for r in items
-                   if isinstance(((r.get("brief") or {}).get("our_bet") or {}).get("value"), str))
-    return {
-        "with_view": with_view,
-        "with_bet": with_bet,
-        "headline": f"已有判讀 {with_view} 檔／有賭注 {with_bet} 檔",
-        "note": "「有我們自己的看法」那一格已於 2026-09-23 隨估值假設退役；"
-                "有沒有自己的觀點改由讀圖與敘事回答（Phase 2）。已有判讀 ≠ 值得投。",
-    }
-
-
 def _benchmarks(request: Request) -> dict[str, Any]:
     """首頁最上面那一行：大盤同期（2026-11-08 使用者指示）。**照抄**候選板 artifact 的 `benchmarks`——取價與算術都在
     materialize 端，請求路徑不抓、不算。讀不到就說讀不到與怎麼補，不回空列冒充「大盤沒資料」（INV-3）。"""
@@ -378,23 +337,12 @@ async def stocks(request: Request) -> Response:
             unavailable.append({"ticker": ticker, "reason": reason or "unknown",
                                 "remedy": "重跑 `python -m webapp materialize`（artifact 是可重建的 cache）"})
             continue
-        overview = dict(payload["overview"])
-        overview["freshness"] = freshness.to_dict()
-        overview["generated_at"] = payload["generated_at"]
-        overview["research_context_digest"] = payload.get("research_context_digest")
-        overview["closure_label"] = _CLOSURE_LABELS[_group_of(overview)]
-        # 重看日過了沒是「今天」的事，不是 materialize 那天的事：在請求時比一次（比日期，不重算任何研究數字）；
-        # 印法也在這裡定：今年的只印月-日，別年的印全日期（2027-05-01 印成「05-01」會被讀成今年）
-        watch = (overview.get("card") or {}).get("watch")
-        if isinstance(watch, Mapping) and watch.get("until"):
-            until, today = str(watch["until"])[:10], date.today().isoformat()
-            overview["card"] = {**overview["card"],
-                                "watch": {**watch, "past": until < today,
-                                          "label": until[5:] if until[:4] == today[:4] else until}}
-        items.append(overview)
-    # 分組＝候選狀態（2026-10-07 使用者指示；候選板同一個推導，materialize 端已照抄進 overview）。
-    # 組序是**閱讀順序，不是名次**：研究時間花最多的在上、判斷「不要」的在最後——順序與中文只有 `.meta.json`
-    # 那一份（`alpha.candidates.LIST_GROUPS`），這裡不另抄（L16）。`AGENTS.md`：不得輸出跨檔全序或首選，
+        # ⚠ 2026-12-12（Phase 9D Step 9D.7）：每列原本另加的 `freshness`、`generated_at`、`research_context_digest`、
+        # `closure_label` 與重看日的「已過／印法」隨回傳的 `stocks` 拆掉——只有那一份清單印它們（日曆自己判已過）。
+        items.append(dict(payload["overview"]))
+    # 分組＝候選狀態（2026-10-07 使用者指示；候選板同一個推導，materialize 端已照抄進 overview）——日曆同一天的順序與
+    # 「依層」的攤開／收合讀它。組序是**閱讀順序，不是名次**：順序與中文只有 `.meta.json` 那一份
+    # （`alpha.candidates.LIST_GROUPS`），這裡不另抄（L16）。`AGENTS.md`：不得輸出跨檔全序或首選，
     # 所以**組內一律 ticker 字母序**。字彙表讀不到就不分組（整份照字母），不在這裡補一份。
     vocab = (_read_vocabularies(_store(request)).get("vocabularies") or {}).get("list_groups")
     groups: list[dict[str, Any]] = [dict(g) for g in vocab] if isinstance(vocab, list) else []
@@ -407,36 +355,21 @@ async def stocks(request: Request) -> Response:
     order = {g["key"]: i for i, g in enumerate(groups)}
     items.sort(key=lambda row: (order.get(row["group"], len(order)), str(row.get("ticker") or "")))
     labels = {str(g["key"]): str(g.get("label") or g["key"]) for g in groups}
-    # 判讀是在持股 Sheet 讀不到時做的那幾檔：「已持有」判定暫停（候選板原本印「未驗」）——那一組的數不是「沒持有」（L12）
-    unverified = sum(1 for r in items if (r.get("candidate") or {}).get("sheet_verified") is False)
-    held_warning = (f"持股 Sheet 讀不到：{unverified} 檔的判讀是在讀不到時做的，已持有判定暫停——"
-                    "這一組的檔數不是「沒持有」（重跑 materialize，Sheet 讀得到後才算數）" if unverified else None)
+    # ⚠ 2026-12-12（Phase 9D Step 9D.7）：`stocks`（每份個股頁的 overview 整份照抄，約 100 KB）、`groups`（舊首頁的各組
+    # 檔數、最老滯留、持有「未驗」）、`view_counters`（已有判讀／有賭注）、`group_note` 拆掉——前端不讀，只有測試守；
+    # 首頁的各組檔數與「未驗」由 `list` 回答（候選板）。測試守的兩件事搬到還活著的鍵上：讀不到的說法（四種缺席、
+    # settled、單位不換算）改由個股端點的 `overview` 守，分組字彙改由 `calendar` 的同日順序與 `by_layer` 的收合組守。
     return _json({
         "api_version": API_VERSION,
         "count": len(items),
-        "stocks": items,
-        # 每一組都回（0 也回——候選板「各組檔數 0 也印」併進首頁那一行）；最老滯留＝組內敘事天數最大的那一個（挑值不是算）
-        "groups": [{**g, "count": sum(1 for r in items if r.get("group") == g["key"]),
-                    "expanded": g["key"] in MAIN_GROUPS,
-                    "oldest_stall_days": max((d for r in items if r.get("group") == g["key"]
-                                              for d in [((r.get("card") or {}).get("stall_days"))] if isinstance(d, int)),
-                                             default=None),
-                    "warning": held_warning if g["key"] == "held" else None} for g in groups],
         "buyer_health": _buyer_health(request),
         "benchmarks": _benchmarks(request),
-        # 首頁名單（Phase 9C 修訂 A11）：候選板每一檔一行一個燈；只有做完的有連結。上面的 stocks 與下面的
-        # calendar／by_layer 都只剩做完的那幾頁。`story_shelf`（書架）9C.6 拆掉；`stocks`／`groups`／`view_counters`
-        # 首頁不讀、留作 API 的總覽合約（壞檔不靜默丟、分組字彙由測試守），要不要拆交 Phase 9D。
+        # 首頁名單（Phase 9C 修訂 A11）：候選板每一檔一行一個燈；只有做完的有連結。下面的 calendar／by_layer 只剩做完的那幾頁。
         "list": _home_list(request, items),
         "calendar": _calendar(items, today=date.today(), order=order),
         "by_layer": _by_layer(items, order=order, labels=labels),
-        # 常駐計數器（L14：真正的防呆是會自己出現的計數器，不是要人讀的段落）。
-        "view_counters": _view_counters(items),
         "unavailable": unavailable,
         "correlation_warning": _CORRELATION_WARNING,
-        "group_note": ("分組是候選狀態（與候選板同一個推導），組序是閱讀順序：研究花最多時間的在上、判斷「不要」的在最後——"
-                       "**不是投資排序**，組內一律字母序；跨檔排序已退役。" if groups else
-                       "字彙表讀不到（重跑 materialize）——這次不分組，整份照字母序；**不是投資排序**。"),
     })
 
 

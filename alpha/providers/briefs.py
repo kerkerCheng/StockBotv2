@@ -127,7 +127,9 @@ def priced_in_card_problems(answer: str | None, card: Mapping[str, Any] | None) 
     if answer in ("yes", "no") and not card.get("measurable"):
         return [f"已定價答 {answer}，但三條線卡的 ② 算不出來（{card.get('line')}）——依據讀不到；照卡答量不到，或先補卡的假設"]
     if answer == "unmeasurable" and card.get("measurable"):
-        return [f"已定價答量不到，但三條線卡的 ② 算得出來（{card.get('line')}）——照卡寫已定價那一格"]
+        # ⚠ 2026-12-12（Phase 9D Step 9D.7；9C 結案 R2 F6）：不抄卡 ② 那一句——它含當天現價算出的倍數，而這一串會進
+        # 候選列的 `preconditions`、再進候選板的新鮮度身分（價格動了不算認知變了，L12）。數字看同一頁卡的 ②。
+        return ["已定價答量不到，但三條線卡的 ② 算得出來（數字看卡的 ②）——照卡寫已定價那一格"]
     return []
 
 
