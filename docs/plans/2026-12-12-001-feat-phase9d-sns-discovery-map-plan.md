@@ -150,7 +150,7 @@ derived_from: docs/ROADMAP.md（Phase 9D，A16 修訂）、docs/brainstorms/2026
 |---|---|---|---|---|---|
 | **9D.0** | 文件對齊：本 plan 入庫、ROADMAP A16、`plans/README.md`（9D 進主表、9E 移並行表）、9E plan 檔頭一行 | ✅ 2026-12-12 | 寫 plan 的 session | Z2／R1 | 本 plan 入庫的那個 commit |
 | **9D.1** | 基準：用自己的唯讀腳本重量 §0.3、寫欄位對照表（兩條證實的路各從哪個欄位讀到一手與日期） | ✅ 2026-12-12（`docs/reports/2026-12-12-phase9d-baseline.md`；§6 一題待 9D.2 前定） | 便宜模型 | Z0／R0 | 訊息首行 9D.1 的那個 commit |
-| **9D.2** | 發現地圖：純導出模組（來源人 × 層、開獎、早幾天、Path Finder） | ○ | 便宜模型 | Z2／R1 | |
+| **9D.2** | 發現地圖：純導出模組（來源人 × 層、開獎、早幾天、Path Finder） | ✅ 2026-12-12（`engine_b/discovery_map.py`；開獎五值見 §0.6 第 3 條） | 便宜模型 | Z2／R1 | 訊息首行 9D.2 的那個 commit |
 | **9D.3** | 成績單頁接上地圖＋「最早提到它的管道」小表＋心跳一行與兩個到期提醒；拆 `account_scorecard` 殘骸 | ○ | 便宜模型 | Z2／R1 | |
 | **9D.4** | 找帳號的機制：X 搜尋函式、上限與記帳（fail closed）、倒著找／從缺口找／順藤摸瓜、候選帳與影子帳、daily 每週一步（先關著） | ○ | 便宜模型 | Z2／**R2** | |
 | **9D.5** | 缺層閉環：過門檻才鑄 pq2（同時 ≤ 2）、提案引用地圖、每日頁沒過的只計數、拆完的終局、`system-decompose` 只養薄層 | ○ | 便宜模型 | Z2／**R2** | |
@@ -172,6 +172,17 @@ derived_from: docs/ROADMAP.md（Phase 9D，A16 修訂）、docs/brainstorms/2026
 2. **（9D.1，2026-12-12）T2 命中的一手日期。** plan 原文沒寫這個家的日期從哪來。實際：它只有模型說的 `claimed_published_at`（`record_poll_hit` 註明是模型的話）——
    「早於一手幾天」照實記 `unknown`、另列「模型說的日期 N 筆」，不拿它算中位數。為什麼：§0 第 12 條（不拿非文件本身的日期冒充發布日）與 L18（標籤要指得回原文）；
    改用模型的日期要使用者說一聲。
+3. **（9D.2，2026-12-12，使用者定）開獎由四值變五值。** plan 原文（§1 9D.2 第 3 點）：「開獎（封閉四值）：`confirmed`／`expired_unconfirmed`／`waiting`／`no_watch`」。
+   9D.1 實量：指回 X 的 263 條等待裡 85 條收掉但沒有觸及（線索到終局而收 63、等到約定日期被叫回去重查 22），四值裝不下。
+   使用者 12-12 選「日期到算到期、另開一值」：等到日期的算 `expired_unconfirmed`；線索到終局等其他原因收掉的另開 **`closed_unconfirmed`（收掉未證實）**，分開印。
+   心跳那一行（9D.3）跟著多印「收掉未證實 c」。
+4. **（9D.2，2026-12-12）路 ① 的判準與「被一手反駁」。** plan 原文只寫「線索自己追到一手（`refs.primary_url`、`trace_original_date`、`transitions`、`applied` 的入圖紀錄）」。
+   實際：路 ① 成立＝`trace_status=original_obtained`（`skills/source-trace` 六種結果裡唯一「拿到原文」的終局）或 `status=applied`；`partial`、`tier_1_2_honest_passthrough` 不算。
+   `trace_status=contradicts`（原文反駁線索）不是開獎值，另計 `refuted`、每人摘要照印。為什麼：plan 的開獎字彙沒有「被反駁」，塞進任何一值都會讓那一格承載兩件事（L12）；
+   不印又是靜默丟（INV-3）。一手發布日的來源多一條：圖上 SourceDoc 的 `published_at`（`refs.source_doc` 或網址對到），仍只認文件本身的日期。
+5. **（9D.2，2026-12-12）多層貼文的證實照實標出。** plan 沒寫。實查：一則入圖的貼文對到 8 層以上時，每一層都成了 `confirmed`（aleabitoreddit 61 層裡 45 層證實，多半來自這種貼文）。
+   不改開獎的定義，每一列多兩格：`confirmed_by.post_layers`（證實它的那則貼文對到幾層）、`confirmed_specific`（至少一則被證實的貼文只點這一層）；每人摘要印 `confirmed_rows_specific`。
+   為什麼：「證實 45 層」讀起來像他對了 45 件事——修法層級是顯形（失敗仍會發生、但看得見）；根除要知道入圖包到底證實了哪一層，那得讀入圖包的 graph delta，資料不在線索上（L17-4）。
 
 ---
 
