@@ -1,0 +1,176 @@
+{
+  "claims": [
+    {
+      "confidence": 0.8,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "條件：Stabilis 2026 年度 10-K（約 2027-03）的客戶集中段不再列 Carnival Corporation、或寫出與它的合約結束（10-K 已寫 Galveston 卡車到船加注合約 2025 Q4 結束、占 2025 營收約 32%——那一家若就是這條邊的客戶，2026 年這條供貨關係可能已經停了）。核查頻率：每季（10-Q 客戶集中附註）＋每年（10-K Item 1）。觸發後 48 小時：把這條邊降 confidence 或標成歷史關係，重讀 SLNG 敘事「誰在買」那一句與三條線卡的客戶集中格。",
+      "id": "slng_10k_2025_customer_concentration_carnival_aggreko_spacex_cl1",
+      "source_ids": [
+        "slng_10k_2025_customer_concentration_carnival_aggreko_spacex_s1",
+        "slng_10k_2025_customer_concentration_carnival_aggreko_spacex_s3"
+      ],
+      "statement": "Supplier-side statutory filing (Stabilis 2025 Form 10-K): Carnival Corporation accounted for more than 10% of Stabilis revenues for the year ended December 31, 2025; the three named customers together were 66.8% of 2025 revenue (Customer 1 32.9%, Customer 2 19.4%, Customer 3 14.5%), but the filing does not map the names to the numbered rows. Use: the 10-K does not state the use, and does not say which named customer the concluded Galveston marine bunkering contract belonged to. This is a FY2025 relationship; it does not assert sole source, share of the customer's supply, or that the relationship continues after 2025.",
+      "subject_id": "e1"
+    },
+    {
+      "confidence": 0.8,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "條件：Stabilis 2026 年度 10-K（約 2027-03）的客戶集中段不再列 Aggreko Plc、或寫出與它的合約結束（10-K 已寫 Galveston 卡車到船加注合約 2025 Q4 結束、占 2025 營收約 32%——那一家若就是這條邊的客戶，2026 年這條供貨關係可能已經停了）。核查頻率：每季（10-Q 客戶集中附註）＋每年（10-K Item 1）。觸發後 48 小時：把這條邊降 confidence 或標成歷史關係，重讀 SLNG 敘事「誰在買」那一句與三條線卡的客戶集中格。",
+      "id": "slng_10k_2025_customer_concentration_carnival_aggreko_spacex_cl2",
+      "source_ids": [
+        "slng_10k_2025_customer_concentration_carnival_aggreko_spacex_s1",
+        "slng_10k_2025_customer_concentration_carnival_aggreko_spacex_s3"
+      ],
+      "statement": "Supplier-side statutory filing (Stabilis 2025 Form 10-K): Aggreko Plc accounted for more than 10% of Stabilis revenues for the year ended December 31, 2025; the three named customers together were 66.8% of 2025 revenue (Customer 1 32.9%, Customer 2 19.4%, Customer 3 14.5%), but the filing does not map the names to the numbered rows. Use: the 10-K does not state the use; Aggreko is a temporary and remote power generation provider. This is a FY2025 relationship; it does not assert sole source, share of the customer's supply, or that the relationship continues after 2025.",
+      "subject_id": "e2"
+    },
+    {
+      "confidence": 0.8,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "條件：Stabilis 2026 年度 10-K（約 2027-03）的客戶集中段不再列 Space Exploration Technologies Corp、或寫出與它的合約結束（10-K 已寫 Galveston 卡車到船加注合約 2025 Q4 結束、占 2025 營收約 32%——那一家若就是這條邊的客戶，2026 年這條供貨關係可能已經停了）。核查頻率：每季（10-Q 客戶集中附註）＋每年（10-K Item 1）。觸發後 48 小時：把這條邊降 confidence 或標成歷史關係，重讀 SLNG 敘事「誰在買」那一句與三條線卡的客戶集中格。",
+      "id": "slng_10k_2025_customer_concentration_carnival_aggreko_spacex_cl3",
+      "source_ids": [
+        "slng_10k_2025_customer_concentration_carnival_aggreko_spacex_s1",
+        "slng_10k_2025_customer_concentration_carnival_aggreko_spacex_s3"
+      ],
+      "statement": "Supplier-side statutory filing (Stabilis 2025 Form 10-K): Space Exploration Technologies Corp accounted for more than 10% of Stabilis revenues for the year ended December 31, 2025; the three named customers together were 66.8% of 2025 revenue (Customer 1 32.9%, Customer 2 19.4%, Customer 3 14.5%), but the filing does not map the names to the numbered rows. Use: the 10-K does not state the use. This is a FY2025 relationship; it does not assert sole source, share of the customer's supply, or that the relationship continues after 2025.",
+      "subject_id": "e3"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.85,
+      "dst_id": "co:carnival",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "slng_10k_2025_customer_concentration_carnival_aggreko_spacex_s1",
+        "slng_10k_2025_customer_concentration_carnival_aggreko_spacex_s3"
+      ],
+      "src_id": "co:stabilis_solutions"
+    },
+    {
+      "attributes": {},
+      "confidence": 0.85,
+      "dst_id": "co:aggreko",
+      "id": "e2",
+      "relation": "supplies_to",
+      "source_ids": [
+        "slng_10k_2025_customer_concentration_carnival_aggreko_spacex_s1",
+        "slng_10k_2025_customer_concentration_carnival_aggreko_spacex_s3"
+      ],
+      "src_id": "co:stabilis_solutions"
+    },
+    {
+      "attributes": {},
+      "confidence": 0.85,
+      "dst_id": "co:spacex",
+      "id": "e3",
+      "relation": "supplies_to",
+      "source_ids": [
+        "slng_10k_2025_customer_concentration_carnival_aggreko_spacex_s1",
+        "slng_10k_2025_customer_concentration_carnival_aggreko_spacex_s3"
+      ],
+      "src_id": "co:stabilis_solutions"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "network_systems",
+      "aliases": [
+        "Stabilis",
+        "Stabilis Solutions, Inc."
+      ],
+      "attributes": {
+        "ticker": "SLNG"
+      },
+      "confidence": 0.85,
+      "id": "co:stabilis_solutions",
+      "name": "Stabilis Solutions",
+      "role": null,
+      "source_ids": [
+        "slng_10k_2025_customer_concentration_carnival_aggreko_spacex_s1"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "end_demand",
+      "aliases": [
+        "Carnival"
+      ],
+      "attributes": {
+        "ticker": "CCL"
+      },
+      "confidence": 0.9,
+      "id": "co:carnival",
+      "name": "Carnival Corporation",
+      "role": null,
+      "source_ids": [
+        "slng_10k_2025_customer_concentration_carnival_aggreko_spacex_s1"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "end_demand",
+      "aliases": [
+        "Aggreko"
+      ],
+      "attributes": {},
+      "confidence": 0.9,
+      "id": "co:aggreko",
+      "name": "Aggreko Plc",
+      "role": null,
+      "source_ids": [
+        "slng_10k_2025_customer_concentration_carnival_aggreko_spacex_s1"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "end_demand",
+      "aliases": [
+        "SpaceX"
+      ],
+      "attributes": {},
+      "confidence": 0.9,
+      "id": "co:spacex",
+      "name": "Space Exploration Technologies Corp",
+      "role": null,
+      "source_ids": [
+        "slng_10k_2025_customer_concentration_carnival_aggreko_spacex_s1"
+      ],
+      "type": "Company"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "slng_10k_2025_customer_concentration_carnival_aggreko_spacex",
+    "evidence_tier": 1,
+    "origin_entity": "Stabilis Solutions, Inc.",
+    "permission_basis": "美國法定公開申報（Form 10-K，accession 0001437749-26-007090，EDGAR 申報日 2026-03-05）之有限逐字節錄；全文取自鏡像 stocktitan（www.sec.gov 對不帶信箱的 urllib 回 403），逐字與庫內 slng_10k_2025_concentration_options_debt_termination_excerpt 相同。",
+    "published_at": "2026-03-05",
+    "publisher": "SEC EDGAR（Form 10-K）",
+    "retrieved_at": "2026-12-10",
+    "source_type": "filing",
+    "storage_permission": "repo_excerpt",
+    "title": "Stabilis Solutions（SLNG）2025 Form 10-K：2025 年超過一成營收的三家客戶 Carnival Corporation、Aggreko Plc、Space Exploration Technologies Corp",
+    "url": "https://www.sec.gov/Archives/edgar/data/1043186/000143774926007090/slng20251231_10k.htm"
+  },
+  "sources": [
+    {
+      "id": "slng_10k_2025_customer_concentration_carnival_aggreko_spacex_s1",
+      "locator": "Item 1 Business — Customers",
+      "quote": "We currently serve approximately 20 customers. For the year ended December 31, 2025, Carnival Corporation, Aggreko Plc and Space Exploration Technologies Corp each accounted for more than 10% of our revenues. During such period, no other purchaser accounted for 10% or more of our revenue."
+    },
+    {
+      "id": "slng_10k_2025_customer_concentration_carnival_aggreko_spacex_s2",
+      "locator": "Item 1 Business — Customers（Galveston 合約結束）",
+      "quote": "During the fourth quarter of 2025, the Company concluded a multi-year customer LNG supply bunkering contract in accordance with its terms. The completed contract was for truck-to-vessel LNG marine bunkering services in Galveston, Texas. The marine customer did not extend the agreement due to the unavailability of a suitable Jones Act-compliant LNG bunkering vessel during the contemplated extension period. The contract accounted for approximately 32% of 2025 revenues."
+    },
+    {
+      "id": "slng_10k_2025_customer_concentration_carnival_aggreko_spacex_s3",
+      "locator": "Notes — Concentration（Revenue 表，2025 與 2024）",
+      "quote": "Customer 1 $ 22,425 32.9 % $ 24,599 33.6 % Customer 2 13,248 19.4 % 14,115 19.3 % Customer 3 9,896 14.5 % 6,082 8.3 %"
+    }
+  ]
+}
