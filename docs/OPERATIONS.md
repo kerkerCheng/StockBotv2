@@ -84,6 +84,8 @@ Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json    # 每步 st
   「分流影子第 N 天／14｜有提議 P 則、已到終局 T 則｜**該追卻判停放 Y 則**〔…〕｜算數的樣本 Z／20｜今天送 b 則：提議驗過 v、拒收 r、沒回 m、沒送出 u」。
   **Y 必須是 0**（過關線：提議停放、而終局是已入圖／已備包／你點名的）；Z＝這三類裡有提議的則數。滿 14 天**而且** Z ≥ 20 才到 9E.9；樣本不滿就延長、不降門檻。
   「提議追而終局停放」只在 `report` 印、不是錯（那是省不到的量）。
+  **雷達 prompt 改版日 2026-12-12（Phase 9D Step 9D.6；第一輪是 12-13 05:1x）是分流影子樣本的切點**：那一輪起收進來的雷達線索出自新 prompt
+  （法說四題多中文、日文搜尋字，輪替層至少三分之一用中文）；9E.9 讀分流影子時，雷達來源的那一部分以這天為界分開看。
 - 兩個影子都**不改任何東西**；研究那一輪判等待時佇列預設不印預篩結論、也不讀 `library/private/lead_split/`——獨立才算數。
 - 9E 新增的設定鍵：`llm.prescreen_parallel`／`prescreen_total_minutes`／`step_models`（預篩 opus＋xhigh、分流 sonnet＋high）、
   `lead_split.*`（`mode`／`shadow_from`／`shadow_days`／`min_protected_sample`／`chunk_size`／`parallel`／`timeout_minutes`／`total_minutes`；`holdout_rate`／`reverted_sources` 9E.9 才用）、
@@ -236,6 +238,16 @@ schtasks /Query /TN StockBotv2-BriefDeadline /FO LIST /V            # Status=Rea
 & '.venv\Scripts\python.exe' crons\phase_status_hint.py                      # 開場提示（含「研究面」那一句；約 12 秒）
 Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json            # by／stopped_why／round_left
 ```
+
+#### Sandbox impact review 五步（2026-12-12：Phase 9D Step 9D.6「雷達補繁中」——prompt 與批次形狀變了、命令字串不變）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | daily ①b `python -m engine_b.radar prepare`、①c 雷達的 `claude -p`（仍**只開 WebSearch**、argv 一個字沒改）、①e `python -m engine_b.radar apply` 的命令字串都不動。變的是：①b 的批次每個輪替層多帶 `name_zh`（唯讀 `config/node_labels_zh.json`，經 `alpha.node_labels`；讀不到＝空表、照舊只帶層名）；①c 的 prompt（`crons/radar_prompt.md`：法說四題各另加一次繁中、一次日文搜尋字、日文要帶假名；輪替層至少三分之一用中文；上限 36 → 44）與時限 `radar.timeout_minutes` 18 → 22（同比例；daily 各步加總 457 → 461／480，必要步驟保留 19 分）；①e 的收據多 `query_languages`（每個搜尋字一個值、與 `queries` 同序）、summary 多 `queries`／`query_languages`——只寫 `library/private/heartbeat/`（derived）。⑱ 心跳段 3 與短版 ② 小字多讀這兩鍵（零網路）。沒有新主機（搜尋是模型自己的 WebSearch 工具，換語言不換端點）、沒有新 LLM 步驟、不寫任何 authority。**9E 正在量的步驟一個沒動**（預篩、判定、⑪f–⑪i 分流、harvest 五個帳號）；但雷達線索的組成會變，所以「兩個影子怎麼讀」記了切點 |
+| **2 skill／prompt／本檔** | `crons/radar_prompt.md`；本節與「兩個影子怎麼讀」一句；ARCHITECTURE 外部雷達那一列；`config/daily_routine.json` 的 `_doc_timeout` 沿革 |
+| **3 最窄 rule** | 不新增 `.codex/rules`、不改 `.claude/settings*.json`、不加任何放行；Windows 工作的總時限 480 不變、不用重登 |
+| **4 permission contract test** | `tests/test_radar.py`：prompt 上限 44 而且時限照每次半分鐘同比例（只加次數不加時限就紅）、法說四題中日文與三分之一中文的句子在、例句本身過得了機械判、批次只在中文層名和層名不同時帶 `name_zh` 而且進得了 prompt、收據每個搜尋字記語言（中、日、韓、其他與夾中文公司名的英文）且短版 ② 小字與心跳同一句、舊收據兩處都照舊；既有的 argv、能力檢查、時限加總（`test_the_radar_fits_the_daily_time_limit`）照過 |
+| **5 端到端 smoke** | 2026-12-12 晚：真資料 `prepare`（today 設 12-13）到暫存目錄（不叫模型、真帳沒動）：輪替 13 層裡 8 層帶 `name_zh`，PCB 設備那 5 層（AOI、壓合機、LDI、機械鑽孔、電鍍線）`config/node_labels_zh.json` 沒有中文標籤——prompt 仍讓模型自己寫中文搜尋字，標籤要不要補是字彙（L2）、另記；拿 12-12 真收據的 36 個搜尋字回算語言＝中文 6、日文 0、其他 30（與基準一致）。⚠ **L13 真驗收等 12-13 05:1x 真排程**，落地隔天先看 ①c 的秒數與有沒有 `unsent`（plan §1 9D.6 L11-6 第④問：最先壞的是時限）；之後連續 7 天看收據：法說四題每題至少一次中文或日文、每天中文個數（基準 4–9／36，只印） |
 
 #### 缺層閉環怎麼跑（2026-12-12：Phase 9D Step 9D.5）
 

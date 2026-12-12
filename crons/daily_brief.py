@@ -446,7 +446,11 @@ def events_block(*, digest: Mapping[str, Any] | None, receipt: Mapping[str, Any]
     rejected = [r for r in receipt.get("rejected") or () if isinstance(r, Mapping)]
     accepted = [a for a in receipt.get("accepted") or () if isinstance(a, Mapping)]
     new = summary.get("new", 0)
-    sub = (f"-# 雷達搜 {summary.get('searches', '?')} 次、收 {new} 則（市場 {summary.get('new_market', 0)}、"
+    from engine_b.radar import language_text
+
+    langs = language_text(summary)                   # 9D.6：搜尋字的語言（機械判）；舊收據沒有就不印
+    sub = (f"-# 雷達搜 {summary.get('searches', '?')} 次" + (f"（{langs}）" if langs else "")
+           + f"、收 {new} 則（市場 {summary.get('new_market', 0)}、"
            f"主題 {summary.get('new_theme', 0)}、在盯 {summary.get('new_watch', 0)}"
            + (f"；沒收 {len(rejected)}" if rejected else "") + "）")
     if baseline is not None:

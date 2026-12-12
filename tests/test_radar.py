@@ -201,7 +201,7 @@ def _item(url, **over) -> dict:
 
 
 def _files(tmp_path, items, *, urls, max_items=5, no_change=False, run=RUN, max_market=0, watched=None,
-           envelope=None, layers=None):
+           envelope=None, layers=None, queries=None):
     batch = tmp_path / "radar_batch.json"
     batch.write_text(json.dumps({"schema": radar.BATCH_SCHEMA, "run_id": run, **(envelope or {}), "requests": [
         {"max_items": max_items, "max_market_items": max_market, "rotation_layers": layers or [],
@@ -210,7 +210,7 @@ def _files(tmp_path, items, *, urls, max_items=5, no_change=False, run=RUN, max_
     result = tmp_path / "radar_proposals.json"
     result.write_text(json.dumps({"schema": "llm-result-v1", "run_id": run, "sessions": ["sess-r"], "items": items,
                                   "no_material_change": no_change,
-                                  "search": {"queries": ["q"], "searches": 2, "urls": list(urls),
+                                  "search": {"queries": list(queries or ["q"]), "searches": 2, "urls": list(urls),
                                              "titles": {u: f"搜尋結果的標題 {i}" for i, u in enumerate(urls)}}}),
                       encoding="utf-8")
     return result, batch
@@ -777,8 +777,58 @@ def test_a_condition_hung_only_on_a_layer_without_a_current_reading_falls_back_t
                                                     if c["layers"]}
 
 
-def test_the_schema_asks_for_the_layer_and_the_prompt_allows_36_searches() -> None:
+def test_the_schema_asks_for_the_layer_and_the_prompt_allows_44_searches_within_the_same_time_per_search() -> None:
+    """9D.6：法說四題各加中文、日文一次，上限 36 → 44；時限照次數同比例（10-28 定的 18 分／36 次＝每次半分鐘），不得只加次數。"""
+    import re
+
+    from engine_b.routine_config import load_radar
+
     schema = json.loads(llm_step.RADAR_SCHEMA.read_text(encoding="utf-8"))
     assert "layer" in schema["properties"]["items"]["items"]["required"]
     text = llm_step.RADAR_PROMPT.read_text(encoding="utf-8")
-    assert "總共 36 次以內" in text and "rotation_layers" in text
+    assert "總共 44 次以內" in text and "rotation_layers" in text
+    cap = int(re.search(r"總共 (\d+) 次以內", text).group(1))
+    assert load_radar()["timeout_minutes"] * 36 >= 18 * cap
+
+
+def test_the_prompt_asks_for_chinese_and_japanese_on_the_earnings_topics_and_a_third_of_the_layers() -> None:
+    text = llm_step.RADAR_PROMPT.read_text(encoding="utf-8")
+    assert "這四題每題另外用一次繁體中文、一次日文搜尋字" in text and "日文搜尋字要帶假名" in text
+    assert "今天輪到的層裡至少三分之一要用中文搜尋字" in text and "name_zh" in text
+    # 例句本身要過得了機械判：中文例句判中文、日文例句判日文（全漢字的日文會被算成中文，所以例句帶假名）
+    assert radar.query_language("探針卡 法說會 產能") == "zh"
+    assert radar.query_language("半導体 テスター 受注 決算") == "ja"
+
+
+def test_the_plan_carries_the_chinese_layer_name_only_when_it_differs() -> None:
+    ctx, notes = _plan_ctx()
+    ctx.node_names["tech:n02"] = "先進封裝"
+    plan = radar.layer_plan(ctx, today=_day_starting_at_zero(), registry=REG, note_node=notes,
+                            labels_zh={"tech:n01": "高功率 CW DFB 雷射", "tech:n02": "先進封裝"})
+    rows = {r["node"]: r for r in plan["layers"]}
+    assert rows["tech:n01"]["name_zh"] == "高功率 CW DFB 雷射" and rows["tech:n01"]["name"] == "CW DFB laser (CW DFB)"
+    assert "name_zh" not in rows["tech:n02"] and "name_zh" not in rows["tech:n03"]          # 一樣的、沒有的都不帶
+    request = radar.build_request(themes=THEMES, watches=WATCHES, registry=REG, max_items=5, today=TODAY, plan=plan)
+    assert request["rotation_layers"][1]["name_zh"] == "高功率 CW DFB 雷射"
+    assert "高功率 CW DFB 雷射" in llm_step.compose_radar_prompt([request])
+
+
+def test_the_receipt_records_the_language_of_every_query_and_the_daily_lines_print_it(tmp_path) -> None:
+    from crons.daily_brief import events_block
+    from crons.heartbeat import _radar_line
+
+    queries = ["CPO order December 2026", "探針卡 法說會 產能", "光ファイバー 増産 決算", "변압기 수주",
+               "変圧器 受注 決算", "ficonTEC 羅博特科 订单"]
+    out, _store = _apply(tmp_path, [_item(URL_A)], urls=[URL_A], queries=queries)
+    s = out["summary"]
+    assert s["queries"] == 6 and s["query_languages"] == {"zh": 3, "ja": 1, "ko": 1, "other": 1}
+    receipt = json.loads((tmp_path / "receipts" / f"radar_{TODAY.isoformat()}.json").read_text(encoding="utf-8"))
+    assert receipt["queries"] == queries and receipt["query_languages"] == ["other", "zh", "ja", "ko", "zh", "zh"]
+    assert radar.language_text(s) == "搜尋字中文 3、日文 1、韓文 1／共 6 個"
+    lines = events_block(digest=None, receipt={"summary": s, "accepted": []}, digest_problem=None, radar_problem=None)
+    assert lines[1].startswith("-# 雷達搜 2 次（搜尋字中文 3、日文 1、韓文 1／共 6 個）、收 1 則")
+    record = _record(tmp_path, [{"key": "01e_radar_apply", "status": "ok", "summary": s}])
+    line = _radar_line(now=datetime(2026, 10, 5, 0, 30, tzinfo=timezone.utc), record_path=record)
+    assert line.endswith("｜搜尋 2 次（搜尋字中文 3、日文 1、韓文 1／共 6 個；只寫 secondary lead，不喚醒 watch）")
+    # 9D.6 之前的收據沒有這兩鍵：兩處都照舊、不印「0 個」
+    assert radar.language_text({"searches": 3}) == ""

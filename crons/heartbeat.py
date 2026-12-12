@@ -2523,6 +2523,9 @@ def _radar_line(*, now: datetime, record_path: Path | None) -> str:
     if apply is not None and apply.get("status") == "ok" and isinstance(apply.get("summary"), Mapping):
         s = apply["summary"]
         tail = "｜沒有重要變化" if s.get("no_material_change") and not s.get("new") else ""
+        from engine_b.radar import language_text
+
+        langs = language_text(s)            # 9D.6：搜尋字的語言（與短版 ② 小字同一句）；9D.6 之前的紀錄沒有就不印
         # 輪替層（雷達精進 C3）：今天輪到幾層、近 7 天輪到幾層／讀過的層總數（驗收 3）；輪替壞了說錯誤（退回全量條件）
         if s.get("rotation_error"):
             rotation = f"｜輪替層沒算出來（{str(s['rotation_error'])[:60]}；退回全量條件）"
@@ -2535,7 +2538,7 @@ def _radar_line(*, now: datetime, record_path: Path | None) -> str:
                 f"（網址不在搜尋結果 {s.get('url_not_in_search', '?')}、超過上限 {s.get('over_cap', '?')}"
                 f"、欄位不合法 {s.get('invalid', '?')}）｜提到在盯的條件 {s.get('related', '?')}"
                 f"（條件 id 對不上 {s.get('relates_to_unknown', '?')}）{rotation}{tail}"
-                f"｜搜尋 {s.get('searches', '?')} 次（只寫 secondary lead，不喚醒 watch）")
+                f"｜搜尋 {s.get('searches', '?')} 次（{langs + '；' if langs else ''}只寫 secondary lead，不喚醒 watch）")
     step = next((rows[k] for k in ("01e_radar_apply", "01c_radar_propose", "01b_radar_prepare")
                  if k in rows and rows[k].get("status") != "ok"), None) or apply or {}
     return (f"外部雷達：沒跑（{step.get('key') or '?'} {step.get('status')}："

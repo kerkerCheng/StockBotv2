@@ -14,7 +14,7 @@ LLM（①c，`crons/llm_step.py::radar_argv`，**只開 WebSearch**）只產出�
   寫成 `source=web_radar:<主題>`、`source_class=secondary`；lead 的標題取**搜尋結果的標題**（不是 LLM 寫的）、
   LLM 寫的那一句事實放 `refs.radar_fact`（標明是 LLM 摘要，不冒充原文——L18）。
   **不喚醒語意 watch**：語意 watch 的 T0 只認 `source_class=primary`（`engine_b/event_watch.py`）。
-  收據 `library/private/heartbeat/radar_<日期>.json`（收／拒與理由）。
+  收據 `library/private/heartbeat/radar_<日期>.json`（收／拒與理由；9D.6 起每個搜尋字的語言 `query_languages`，機械判）。
 
 triage 批次裡雷達的 lead 排在所有非雷達 lead 之前才截上限（`engine_b/cli.py`；2026-12-10 Phase 9C Step 9C.5 改，
 原 7.0f 排最後讓短版 ② 在暴量日全是「還沒分類」）——每天最多 max_items＋max_market_items 則，擠不掉 harvest 的批次。
@@ -47,6 +47,37 @@ REJECT_REASONS: Mapping[str, str] = {
     "duplicate": "lead registry 已有這個網址（或同一批重複）",
     "over_cap": "超過每日上限（市場大事 radar.max_market_items；其餘 radar.max_items）",
 }
+
+
+#: 搜尋字的語言（Phase 9D Step 9D.6；機械判、封閉字彙）：有假名＝日文、有諺文＝韓文、有漢字（沒有假名）＝中文、其餘＝英文與其他。
+#: 量的是「有沒有用中日韓的字去搜」，不是整句的語言：英文搜尋字夾一個中文公司名也算中文；繁簡不分；
+#: 全是漢字的日文搜尋字（「変圧器 受注 決算」）會算成中文——所以 prompt 要日文的那一次帶假名。
+QUERY_LANGUAGES: Mapping[str, str] = {"zh": "中文", "ja": "日文", "ko": "韓文", "other": "英文與其他"}
+_KANA = re.compile(r"[぀-ヿㇰ-ㇿｦ-ﾟ]")
+_HANGUL = re.compile(r"[ᄀ-ᇿ㄰-㆏가-힯]")
+_HAN = re.compile(r"[㐀-䶿一-鿿豈-﫿]")
+
+
+def query_language(query: Any) -> str:
+    text = str(query or "")
+    if _KANA.search(text):
+        return "ja"
+    if _HANGUL.search(text):
+        return "ko"
+    if _HAN.search(text):
+        return "zh"
+    return "other"
+
+
+def language_text(summary: Mapping[str, Any]) -> str:
+    """「搜尋字中文 n、日文 j（韓文 k）／共 N 個」——短版 ② 的小字與心跳段 3 同一句（L16）。9D.6 之前的收據沒有這兩鍵＝空字串。"""
+    langs = summary.get("query_languages")
+    if not isinstance(langs, Mapping) or not isinstance(summary.get("queries"), int):
+        return ""
+    parts = [f"中文 {int(langs.get('zh') or 0)}", f"日文 {int(langs.get('ja') or 0)}"]
+    if langs.get("ko"):
+        parts.append(f"韓文 {int(langs['ko'])}")
+    return f"搜尋字{'、'.join(parts)}／共 {summary['queries']} 個"
 
 
 def is_radar_lead(lead: Mapping[str, Any]) -> bool:
@@ -142,10 +173,18 @@ def _condition_nodes(watch: Mapping[str, Any], ctx: Any, *, reading_node: Mappin
 
 
 def layer_plan(ctx: Any, *, today: date, registry: Any, note_node: Mapping[str, str] | None = None,
-               k: int = ROTATION_K, last: Mapping[str, date] | None = None) -> dict[str, Any]:
-    """今天輪到的層（層名、供給側公司、掛在這幾層的條件）＋掛不到層的條件今天那一份。條件給 LLM 短 id（c01…），
-    程式留 `condition_ids` 對回原 watch_id（#92：LLM 會把長 id 截掉）。"""
+               k: int = ROTATION_K, last: Mapping[str, date] | None = None,
+               labels_zh: Mapping[str, str] | None = None) -> dict[str, Any]:
+    """今天輪到的層（層名、中文層名、供給側公司、掛在這幾層的條件）＋掛不到層的條件今天那一份。條件給 LLM 短 id（c01…），
+    程式留 `condition_ids` 對回原 watch_id（#92：LLM 會把長 id 截掉）。
+    `name_zh`（Phase 9D Step 9D.6）：`config/node_labels_zh.json` 有、而且和層名不同才帶——讓 LLM 拿得到中文的層名詞
+    （prompt 要它今天輪到的層至少三分之一用中文搜）。`labels_zh` 測試注入；預設讀那份檔（讀不到＝空表，照舊只帶層名）。"""
     from engine_b import event_watch as ew
+
+    if labels_zh is None:
+        from alpha.node_labels import node_labels_zh
+
+        labels_zh = node_labels_zh()
 
     readings = ctx.readings
     reading_node = {str(getattr(r, "reading_id", "")): node for node, r in readings.items()}
@@ -179,8 +218,12 @@ def layer_plan(ctx: Any, *, today: date, registry: Any, note_node: Mapping[str, 
     for node in today_nodes:
         supply = sorted(c for c, angles in (ctx.reading_entities.get(node) or {}).items() if "supply_side" in angles)
         names = [str(getattr(ctx.companies.get(c), "display_name", "") or c) for c in supply]
-        layer_rows.append({"node": node, "name": ctx.node_names.get(node) or node,
-                           "supply_side": names[:SUPPLY_NAMES_PER_LAYER],
+        name = ctx.node_names.get(node) or node
+        row = {"node": node, "name": name}
+        zh = str(labels_zh.get(node) or "").strip()
+        if zh and zh != name:
+            row["name_zh"] = zh
+        layer_rows.append({**row, "supply_side": names[:SUPPLY_NAMES_PER_LAYER],
                            "more_supply": max(len(names) - SUPPLY_NAMES_PER_LAYER, 0),
                            "conditions": sum(node in v for v in picked.values())})
     return {"layers": layer_rows, "conditions": condition_rows, "condition_ids": id_map, "pool": len(readings),
@@ -465,14 +508,17 @@ def apply(result_path: Path, batch_path: Path, run_id: str, *, store_path: Path 
                          "publisher": str(item.get("publisher") or "").strip() or None})
     if accepted:
         leads.save(store, path)
+    queries = [str(q) for q in search.get("queries") or ()]
+    query_langs = [query_language(q) for q in queries]          # 每一個搜尋字的語言（9D.6；與 queries 同序）
     summary = {**counts, "rejected": len(rejected), "no_material_change": bool(result.get("no_material_change")),
+               "queries": len(queries), "query_languages": {k: query_langs.count(k) for k in QUERY_LANGUAGES},
                "searches": search.get("searches"), "search_urls": len(allowed), "max_items": max_items,
                "max_market_items": max_market, "rotation_layers": len(rotation_nodes),
                "rotation_pool": batch.get("rotation_pool"), "rotation_error": batch.get("rotation_error"),
                "rotation_covered_7d": len(rotation_coverage(receipt_dir, today=today, todays=rotation_nodes))}
     receipt = {"schema": RECEIPT_SCHEMA, "run_id": run_id, "date": today.isoformat(), "summary": summary,
                "rotation": rotation_nodes,
-               "accepted": accepted, "rejected": rejected, "queries": list(search.get("queries") or ()),
+               "accepted": accepted, "rejected": rejected, "queries": queries, "query_languages": query_langs,
                "sessions": list(result.get("sessions") or ())}
     receipt_dir.mkdir(parents=True, exist_ok=True)
     (receipt_dir / f"radar_{today.isoformat()}.json").write_text(
@@ -515,6 +561,6 @@ if __name__ == "__main__":
     sys.exit(main())
 
 
-__all__ = ["BATCH_SCHEMA", "NEW_THEME", "RECEIPT_SCHEMA", "REJECT_REASONS", "ROTATION_DAYS", "ROTATION_K", "SCOPES",
-           "SOURCE_PREFIX", "apply", "build_request", "is_radar_lead", "last_rotated", "layer_plan", "main", "prepare", "resolve_entities",
-           "rotation", "rotation_coverage"]
+__all__ = ["BATCH_SCHEMA", "NEW_THEME", "QUERY_LANGUAGES", "RECEIPT_SCHEMA", "REJECT_REASONS", "ROTATION_DAYS", "ROTATION_K",
+           "SCOPES", "SOURCE_PREFIX", "apply", "build_request", "is_radar_lead", "language_text", "last_rotated", "layer_plan",
+           "main", "prepare", "query_language", "resolve_entities", "rotation", "rotation_coverage"]
