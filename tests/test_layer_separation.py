@@ -330,6 +330,85 @@ def test_shim_list_has_no_stale_entries() -> None:
 
 
 # ---------------------------------------------------------------------------
+# 2b. decision_lab/ 隔離凍結（Phase 9D Step 9D.7，2026-12-12）
+# ---------------------------------------------------------------------------
+
+#: **誰可以 import `decision_lab`——允許清單寫在這裡**（讀者表：
+#: `docs/reports/2026-12-12-phase9d-cleanup-readers.md` 第 2 節）。凍結的舊店只准被唯讀地讀；
+#: 多一個讀者＝先改這張表（刻意的摩擦），少一個讀者＝下面第二條叫你把它從表上拿掉。
+DECISION_LAB_READERS: frozenset[str] = frozenset({
+    "audit/sources.py",                    # 跨層 invariant 唯讀開舊店
+    "briefing/alpha_view/sources.py",      # research 面板的 catalyst／disproof／expiry
+    "engine_b/disproof.py",                # 心跳「凍結歷史 N（不盯）」只印數
+    "engine_b/routine_config.py",          # tracked ticker 來源之一讀 cohort
+    "scripts/capture_alpha_fixtures.py",   # 擷取歷史夾具
+    "scripts/capture_golden_fixtures.py",  # golden fixture
+    "scripts/catalyst_watch.py",           # daily 固定入口讀歷史 catalyst
+    "thesis/generate_lane_memo.py",        # lane memo 讀舊 variant perception
+    "webapp/materialize.py",               # positions kind 的 capital_expression_counters
+    "tests/test_alpha_view_brief.py",
+    "tests/test_decision_store.py",
+    "tests/test_decision_store_readonly.py",
+    "tests/test_private_export.py",
+})
+
+#: 舊店自己不得往回 import 的層——**沒有 composition root 例外**，`cli.py` 也一樣。
+DECISION_LAB_MUST_NOT_IMPORT = ("alpha", "briefing", "webapp")
+
+_DECISION_LAB_SCAN_SKIP = frozenset({".venv", "library", "node_modules", "decision_lab"})
+
+
+def _decision_lab_importers() -> dict[str, set[str]]:
+    """repo 裡（不含 `decision_lab/` 自己、`.venv`、私有區、點開頭的資料夾）每個 import 舊店的檔 → 它 import 的模組。
+    含函式內的延遲 import，以及 `importlib.import_module`／`__import__` 帶舊店套件名字串的動態寫法。"""
+    found: dict[str, set[str]] = {}
+    for top in ROOT.iterdir():
+        if top.name in _DECISION_LAB_SCAN_SKIP or top.name.startswith("."):
+            continue
+        files = [top] if top.is_file() and top.suffix == ".py" else (
+            [p for p in top.rglob("*.py") if "__pycache__" not in p.parts] if top.is_dir() else [])
+        for path in files:
+            modules = {m for m in _imported_roots(path) if m.split(".")[0] == "decision_lab"}
+            if re.search(r"(import_module|__import__)\(\s*['\"]decision_lab", path.read_text(encoding="utf-8")):
+                modules.add("<dynamic>")
+            if modules:
+                found[_rel(path)] = modules
+    return found
+
+
+def test_only_the_listed_readers_import_decision_lab() -> None:
+    """**舊店的讀者是一張封閉的表。** 不在 `DECISION_LAB_READERS` 的檔 import `decision_lab` 就紅。
+
+    空跑檢查：在 `crons/heartbeat.py` 加 `import decision_lab.store` → 這條會紅。
+    """
+    offenders = {rel: sorted(mods) for rel, mods in _decision_lab_importers().items() if rel not in DECISION_LAB_READERS}
+    assert not offenders, (
+        "這些檔 import 了凍結的舊店、卻不在允許清單上（要讀先改清單並寫一句為什麼）：\n"
+        + "\n".join(f"{rel} → {', '.join(mods)}" for rel, mods in sorted(offenders.items()))
+    )
+
+
+def test_the_decision_lab_reader_list_has_no_stale_entries() -> None:
+    """**允許清單不得比讀者活得久**——讀者不再 import 了還留在表上，下一個人會以為那裡還在讀。"""
+    stale = sorted(DECISION_LAB_READERS - set(_decision_lab_importers()))
+    assert not stale, f"這些檔已經不 import decision_lab，請從 DECISION_LAB_READERS 移除：{stale}"
+
+
+def test_decision_lab_does_not_import_the_layers_that_read_it() -> None:
+    """舊店是最下游的檔案館：它自己不得 import `alpha`、`briefing`、`webapp`（含 `cli.py`，沒有例外）。
+
+    空跑檢查：在 `decision_lab/cli.py` 加 `import webapp` → 這條會紅（上面那條方向測試豁免 cli.py、也不管 webapp）。
+    """
+    offenders = [
+        f"{_rel(path)} → {module}"
+        for path in _python_files("decision_lab")
+        for module in _imported_roots(path)
+        if module.split(".")[0] in DECISION_LAB_MUST_NOT_IMPORT
+    ]
+    assert not offenders, "凍結的舊店不得往回 import 讀它的層：\n" + "\n".join(offenders)
+
+
+# ---------------------------------------------------------------------------
 # 3. audit/ 是 composition root：它看得到所有層，所有層看不到它
 # ---------------------------------------------------------------------------
 

@@ -30,3 +30,56 @@
   心跳那一行要不要拿掉是呈現的事，**只記**，留給 9D.9 收尾一併看。
 - **空跑檢查還有 3 條壞掉的舊條目**（131 條裡；本步之前就壞、與這一串無關）：「放寬引用解析（authority laundering）」錨點在 `alpha/models/session_assessor.py` 找不到；
   「撤回 abstention 之後語意沒有回復」指的 `tests/test_absence_semantics.py::test_a_retracted_abstention_falls_back_to_not_yet_recorded` 不存在；「serve 端 import 了會重跑模型的東西」錨點在 `webapp/api.py` 找不到。**只記**。
+
+## 2. `decision_lab/` 隔離凍結
+
+**誰 import 舊店**（AST 掃整個 repo，不含 `.venv`、私有區、點開頭的資料夾；含函式內的延遲 import）——這 13 個檔就是
+`tests/test_layer_separation.py::DECISION_LAB_READERS` 的允許清單：
+
+| 讀者 | 讀什麼 | 為什麼留 |
+|---|---|---|
+| `audit/sources.py` | `bootstrap.open_readonly_store` | 跨層 invariant 要讀舊店 |
+| `briefing/alpha_view/sources.py` | `coverage_queries.company_decision_facts` | research 面板的歷史 catalyst／disproof／expiry |
+| `engine_b/disproof.py` | `open_readonly_store`＋`coverage_queries.latest_coverage_assessments` | 心跳「凍結歷史 N（不盯）」只印數 |
+| `engine_b/routine_config.py` | `open_readonly_store`→`list_operational_cohorts` | tracked ticker 的來源之一 |
+| `scripts/capture_alpha_fixtures.py`、`scripts/capture_golden_fixtures.py` | `open_readonly_store`→`list_operational_cohorts`／`get_decision` | 擷取歷史夾具 |
+| `scripts/catalyst_watch.py` | `coverage_queries.latest_coverage_assessments` | daily 固定入口 |
+| `thesis/generate_lane_memo.py` | `open_readonly_store`→`latest_variant_perception_for_company` | lane memo 讀舊的 variant perception |
+| `webapp/materialize.py` | `open_readonly_store`→`capital_expression_counters` | positions kind |
+| `tests/test_alpha_view_brief.py`、`tests/test_decision_store.py`、`tests/test_decision_store_readonly.py`、`tests/test_private_export.py` | store／bootstrap／coverage_queries | 守唯讀、WAL、匯出與 as-of 過濾 |
+
+`briefing/sources.py` 用 `getattr(store, "open_live_positions")` 讀注入進來的 store、`shared/private_export.py` 用 Protocol 讀
+`table_count`／`lifecycle_invariant_violations`——它們不 import 舊店，所以不在清單上，但那三個方法是真讀者、照留。
+
+**新加的守衛（三條，各有空跑突變、實跑變紅）：** 只有清單上的檔可以 import 舊店；清單不得留著已經不讀的檔；舊店自己不得
+import `alpha`、`briefing`、`webapp`（沒有 composition root 例外——原本的方向測試豁免 `cli.py`、也不管 `webapp`）。
+
+**刪掉的（沒有任何呼叫端，含測試）：** 用 AST 列出每個頂層類別、函式、方法，在全 repo 數名字（排除 `.venv`、私有區、`docs/`、
+`.pytest_tmp` 的測試暫存副本），0 次的刪、刪完再數一次抓連帶，共五輪；名字只出現在註解或 docstring 的照 0 算（逐一 grep 核過）。
+
+- `decision_lab/adapters/`（整個子套件；`execution_aliases` 沒有任何 import）
+- `models.py`：12 個類別與函式、4 個常數（`SignalInput`、`MarketObservation`、`CaptureResult`、`ShadowBaseline`、`ProbeRecord`、`ContextBundle`、
+  `CoverageResult`、`research_status_of`、`ProbeSizingResult`、`DecisionExecutionResult`、`PreparedAction`、`OutcomeResult`，以及
+  `RESEARCH_STATUSES`／`ATTENTION_STATES`／`TERMINAL_LIFECYCLE_STATUSES`／`_LEGACY_PAPER_STATUS` 四個常數）；剩 `LifecycleResult`（`current_lifecycle` 在用）
+- `store.py`：46 個方法（`bind_cohort_identity`、`capture_signal_inception`、`record_holdings_confirmation`、`record_variant_perception`、
+  `freeze_context_bundle`、`transition_research_work_order`、`atomic_assess_probe`、`prepare_action`、`apply_live_override`、`apply_paper_amendment`、
+  `trigger_review_required`、`backfill_shadow`、`close_lifecycle_with_outcome`、`record_coverage_assessment`、`reopen_lifecycle_epoch` 等寫入方法，
+  與 `list_events`、`get_probe`、`get_context_bundle`、`latest_live_choice`、`get_outcome`、`get_coverage_result`、`latest_research_work_order` 等沒人呼叫的讀取方法、
+  以及它們專用的私有輔助）；跟著沒用到的 import 一起收。**2,853 → 933 行。**
+
+**沒刪、刻意留的：**
+- `record_live_choice`、`record_live_fill`：拒絕樁，呼叫一律 `FrozenStoreError`（前者有測試呼叫；後者 0 呼叫端但與前者成對，刪了呼叫者會拿到
+  `AttributeError` 而不是寫清楚的拒絕）。
+- `ensure_cohort`、`append_event`：只有測試在用（建 tmp 舊店測唯讀、WAL、匯出）——plan 的判準是「含測試」，有測試呼叫就不算死。
+- `rank_work_orders`＋`_work_order_lifecycle`：**0 個真呼叫端**，但 `thesis/lifecycle_schedule.py::checkpoints_by_ticker` 的 docstring 寫它是那張對照表的
+  fail-safe 消費者；刪了那句就說錯，而 `thesis/` 在 coherent_cpo 的 `go` 之前不動（本步第 6 項）。**只記**——thesis 那邊能動時一起刪，連同
+  `scripts/verify_test_nonvacuity.py` 指在 `_work_order_lifecycle` 裡那條突變。
+
+**舊店讀取路徑一行不改的證據：** 留下的 30 個方法／類別本體，與刪前（HEAD）逐字比對，原文有變 0、新加 0（AST `get_source_segment`）；
+只動了 import 行與檔頭 docstring。
+
+**`library/private/decision_lab/decision_lab.db` 的 sha256：** 動手前 `E99D1C79FD22DBE1099F30C4E06F2D1188F26A8CBFA987A27CD8842530951810`，
+刪完跑過全部舊店測試之後同一個值（`python -m decision_lab status` 也印同一個）。
+
+**F-06 的矩陣列**（`docs/refactor/historical-failure-matrix.md`）寫的保護位置是舊店的重開路徑；舊店 2026-09-22 起凍結、不再寫 outcome，那條路徑
+沒有呼叫端也走不到。矩陣是歷史紀錄，不改；**只記**。

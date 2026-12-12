@@ -201,6 +201,31 @@ MUTATIONS: tuple[Mutation, ...] = (
         test="tests/test_layer_separation.py::test_decision_lab_domain_does_not_import_new_layers",
         guards="依賴方向：Engine D 是下游，不呼叫 Alpha Research",
     ),
+    # --- Phase 9D Step 9D.7：decision_lab/ 隔離凍結（2026-12-12）-------------
+    Mutation(
+        name="沒列名的檔 import 凍結的舊店",
+        path="crons/heartbeat.py",
+        old="from __future__ import annotations\n",
+        new="from __future__ import annotations\nimport decision_lab.store  # noqa: F401\n",
+        test="tests/test_layer_separation.py::test_only_the_listed_readers_import_decision_lab",
+        guards="舊店的讀者是封閉的表——多一個讀者要先改允許清單",
+    ),
+    Mutation(
+        name="允許清單留著已經不讀舊店的檔",
+        path="tests/test_layer_separation.py",
+        old='    "tests/test_private_export.py",\n})',
+        new='    "tests/test_private_export.py",\n    "crons/heartbeat.py",\n})',
+        test="tests/test_layer_separation.py::test_the_decision_lab_reader_list_has_no_stale_entries",
+        guards="清單不得比讀者活得久，否則下一個人會以為那裡還在讀",
+    ),
+    Mutation(
+        name="舊店的 cli 往回 import webapp",
+        path="decision_lab/cli.py",
+        old="from __future__ import annotations\n",
+        new="from __future__ import annotations\nimport webapp  # noqa: F401\n",
+        test="tests/test_layer_separation.py::test_decision_lab_does_not_import_the_layers_that_read_it",
+        guards="舊店是最下游的檔案館；方向測試豁免 cli.py，這條沒有例外",
+    ),
     # 2026-12-12（Phase 9D Step 9D.7）：舊五軸轉換器 `alpha/legacy_axes.py` 退役，
     # 指向它的三條突變隨它刪；「證據品質上限不套用」改由逐軸上限的測試守。
     Mutation(
