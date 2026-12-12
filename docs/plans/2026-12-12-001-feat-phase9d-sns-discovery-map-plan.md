@@ -149,7 +149,7 @@ derived_from: docs/ROADMAP.md（Phase 9D，A16 修訂）、docs/brainstorms/2026
 | Step | 內容 | 狀態 | 執行者 | Zoom／Review | commit |
 |---|---|---|---|---|---|
 | **9D.0** | 文件對齊：本 plan 入庫、ROADMAP A16、`plans/README.md`（9D 進主表、9E 移並行表）、9E plan 檔頭一行 | ✅ 2026-12-12 | 寫 plan 的 session | Z2／R1 | 本 plan 入庫的那個 commit |
-| **9D.1** | 基準：用自己的唯讀腳本重量 §0.3、寫欄位對照表（兩條證實的路各從哪個欄位讀到一手與日期） | ○ | 便宜模型 | Z0／R0 | |
+| **9D.1** | 基準：用自己的唯讀腳本重量 §0.3、寫欄位對照表（兩條證實的路各從哪個欄位讀到一手與日期） | ✅ 2026-12-12（`docs/reports/2026-12-12-phase9d-baseline.md`；§6 一題待 9D.2 前定） | 便宜模型 | Z0／R0 | 訊息首行 9D.1 的那個 commit |
 | **9D.2** | 發現地圖：純導出模組（來源人 × 層、開獎、早幾天、Path Finder） | ○ | 便宜模型 | Z2／R1 | |
 | **9D.3** | 成績單頁接上地圖＋「最早提到它的管道」小表＋心跳一行與兩個到期提醒；拆 `account_scorecard` 殘骸 | ○ | 便宜模型 | Z2／R1 | |
 | **9D.4** | 找帳號的機制：X 搜尋函式、上限與記帳（fail closed）、倒著找／從缺口找／順藤摸瓜、候選帳與影子帳、daily 每週一步（先關著） | ○ | 便宜模型 | Z2／**R2** | |
@@ -166,7 +166,12 @@ derived_from: docs/ROADMAP.md（Phase 9D，A16 修訂）、docs/brainstorms/2026
 
 ## 0.6 執行偏差紀錄（執行者填；每筆寫「plan 原文怎麼寫／實際怎麼做／為什麼」）
 
-（空）
+1. **（9D.1，2026-12-12）判定紀錄的家。** plan 原文（§1 9D.1、§3 第 2 條）：「判定紀錄有三個家（`judgments`、`judgment`、`wake_judgments`），三個都要數」。
+   實際：實查有**第四個家**——T2 主動搜尋命中的判定 `poll.hits[].judged`（`engine_b/event_watch.py::judge_poll_hit`，觸及時附逐字 quote、等待叫醒成 `woken_by.kind=poll_hit`）；
+   9D.1 照四個家數，9D.2 的開獎同樣讀四個。為什麼：plan 的意思是「每一個判定的家都要數」，漏一個就把 5 條觸及量成 2 條（基準報告 §1、§3.2）。
+2. **（9D.1，2026-12-12）T2 命中的一手日期。** plan 原文沒寫這個家的日期從哪來。實際：它只有模型說的 `claimed_published_at`（`record_poll_hit` 註明是模型的話）——
+   「早於一手幾天」照實記 `unknown`、另列「模型說的日期 N 筆」，不拿它算中位數。為什麼：§0 第 12 條（不拿非文件本身的日期冒充發布日）與 L18（標籤要指得回原文）；
+   改用模型的日期要使用者說一聲。
 
 ---
 
