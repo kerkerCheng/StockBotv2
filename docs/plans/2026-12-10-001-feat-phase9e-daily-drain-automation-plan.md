@@ -9,6 +9,11 @@ derived_from: docs/ROADMAP.md（Phase 9E，A7、A12 修訂）、docs/brainstorms
 
 > **登記狀態：active（2026-12-11 9C.7 結案的那個 commit 轉 active）。** 原文「等 9C 結案：對照表先寫 `—`、9C.7 結案的 commit 才改 `active（…）`」已照做；9E.1 的第 1–4、7、8 點是 12-10 使用者選 B 時在 9C 結案前先做的（見 §0.5 進度表）。
 >
+> **2026-12-12 並行註記：** 使用者同意 9D 在本 plan 影子等待期間提前開（§0.1 第 8 條「使用者想提前開 9D，說一聲再改對照表」）。對照表主表的 active 改成 9D，
+> 本 plan 移到 `plans/README.md` 第二張表（狀態仍是 active）；9E.9、9E.10、9E.11 續跑要指名：`/phase-run docs/plans/2026-12-10-001-feat-phase9e-daily-drain-automation-plan.md`。
+> 本檔裡「影子等待期間不開 9D」「結案後停，不開 9D」的句子以這一行為準——9D 已經開了，本 plan 的執行者照舊不做 9D 的事；
+> 9D 在 9E.10 標 ✅ 之前不改的東西住 9D plan（`2026-12-12-001`）§0 第 1 條，兩份 plan 不同時寫主樹，本 plan 有日期的 Step 優先。
+>
 > **執行者：便宜模型即可，全程走 `skills/development-flow/SKILL.md`（Z1 以上預設 R1）。**
 > **開工前必讀（順序）：** `AGENTS.md` 全文（特別是「等你決定與等事件必須分離」「等待與心跳」「協作與邊界」三節）→ `docs/ROADMAP.md` Phase 9E 列
 > → `docs/brainstorms/2026-12-09-drain-automation-fanout-trial.md` 全文 → 本 plan → `docs/OPERATIONS.md`「Daily」「排程 drain」兩節

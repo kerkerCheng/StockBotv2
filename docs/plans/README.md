@@ -36,7 +36,7 @@
 | 9A 憲法校準與止血退役 | [2026-12-06-001](2026-12-06-001-refactor-phase9a-foundation-cleanup-plan.md) | completed（2026-12-07；closeout `docs/reports/2026-12-07-phase9a-closeout.md`；結案 R2 C1–C5 修畢覆核 GO） |
 | 9B 三條線賠率卡引擎與跨模型防呆 | [2026-12-07-001](2026-12-07-001-feat-phase9b-three-lines-card-plan.md) | completed（2026-12-08；closeout `docs/reports/2026-12-08-phase9b-closeout.md`；結案 R2 CONDITIONAL_GO → 條件修正 → 窄範圍覆核 GO） |
 | 9C APP 去蕪存菁大改版 | [2026-12-09-001](2026-12-09-001-feat-phase9c-app-declutter-plan.md) | completed（2026-12-11；closeout `docs/reports/2026-12-10-phase9c-closeout.md`；結案 R2 CONDITIONAL_GO → 條件修正 → 窄範圍覆核 GO；12-11 真排程一格四項都過） |
-| 9E daily 機械步驟＋drain 自動化 | [2026-12-10-001](2026-12-10-001-feat-phase9e-daily-drain-automation-plan.md)（2026-12-10 入庫；2026-12-11 9C.7 結案的那個 commit 轉 active——對照表同時只能有一份 active；使用者 12-10 開 plan 前八題一次答完，同日下午補「一輪要有終點」——修訂 A14，9E.1–9E.3 排最前；做深移出一輪、終點那一句進 `AGENTS.md` 他都答了「可以照你建議」；建置做完會停在 9E.8 進影子等待，9E.10 必停一次等使用者看量測數字與 `AGENTS.md` 改字） | active（2026-12-11；9E.1–9E.7 ✅ 同日——9E.5 的 R2 NO_GO 修正後兩位窄範圍覆核 GO；9E.6 線索分流影子 12-12 起 14 天；9E.8 ✅ 2026-12-12 真排程核對寫齊、進入影子等待——檢查點 A（9E.9）最早 12-26、B（9E.10）最早 2027-01-09） |
+| 9D SNS 發現地圖、找帳號、缺層閉環與大掃除 | [2026-12-12-001](2026-12-12-001-feat-phase9d-sns-discovery-map-plan.md)（2026-12-12 入庫；使用者同日同意在 9E 影子等待期間提前開，9E 那一列移到下面第二張表並行——本表同時只能有一份 active；重心由「主張對帳本」改成「SNS 指路的發現地圖」＋找帳號（X API 一次性 10 美元、每月 15 美元），修訂 A16；建置段做到 9D.9，9D.10 強模型做第一輪回推後必停一次等使用者讀地圖與提名單；第二段等 9E.10 標 ✅） | active（2026-12-12；9D.0 ✅ 同日） |
 
 ---
 
@@ -71,7 +71,7 @@
 | [Phase 9A 憲法校準與止血退役 (2026-12-06)](2026-12-06-001-refactor-phase9a-foundation-cleanup-plan.md) | 憲法校準（B 軌為主＋A 軌小注、三條線賠率卡、拆 100 億市值門檻）、Phase 7 一期結案、鬆綁 `pe_forward` 與舊三年百分位硬擋、心跳與物化效能止血、退役孤兒空轉與精簡行政待辦；驗收＝機制、物化／心跳秒數、`event_watches` 零流失、R2 GO | completed（2026-12-07；closeout `docs/reports/2026-12-07-phase9a-closeout.md`） |
 | [Phase 9B 三條線賠率卡引擎與跨模型防呆 (2026-12-07)](2026-12-07-001-feat-phase9b-three-lines-card-plan.md) | 純 Python 三條線引擎 `alpha/three_lines.py`：快篩（只印事實與現價反推行、單一泛用換算尺、不下判定）＋做深卡（財報三陷阱必填、低谷與做滿情境、一個常態倍數區間只能往保守調、兩面警示旗）、輸入兩道機械核對、append-only 假設帳本與給 9C 的 view；先出六張卡（四檔示範對照 12-06 手工卡＋兩檔做深）給使用者讀，再定旗的門檻並升級偵探與故事頁兩份 skill | completed（2026-12-08；closeout `docs/reports/2026-12-08-phase9b-closeout.md`） |
 | [Phase 9C APP 去蕪存菁大改版 (2026-12-09)](2026-12-09-001-feat-phase9c-app-declutter-plan.md) | 每一檔個股頁頂端整寬走勢圖＋現價（讀本機日線，物化不再逐檔連外）；做深頁系統框只留七樣、三條線卡拆四塊接進故事；沒做深頁極簡；首頁健康度條＋候選一檔一行（不提供排序）；每日頁可開只印檔數與變動、加「碰到哪一層」與「圖上還沒有的層」；卡過期進待做清單、假設檔營收倍率把關、沒有敘事的大買家不產頁；使用者兩次讀過之後拆舊（artifact 的鍵、前端死函式、5 條路由） | completed（2026-12-11） |
-| [Phase 9E daily 機械步驟＋drain 自動化 (2026-12-10)](2026-12-10-001-feat-phase9e-daily-drain-automation-plan.md) | 研究的一輪有終點（排最前）：待做清單每格標歸誰、一輪收尾印結帳、不再因為流進新東西叫使用者去清、research-drain 的規定與用詞照終點重整；等待預篩的單位改成「一條等待 × 一份文件」並照文件平行、份數上限改時限、長文件給全文（順帶關掉 failure log #209：同一刻比中的其餘文件被算成看過）；預篩說無關的由程式歸位——先影子 4 週、判定時不給看預篩結論，使用者看過數字才放手，放手時盲抽 5%＋漏判那一類退回人判＋`AGENTS.md` 改一句；線索先由 Sonnet 小工分「直接停放／值得追」——影子 2 週、已入圖／已備包／使用者點名的被判停放 0 則才放行；短版頂端「入圖包／敘事換版／等待觸及」三格；開發過夜收進旁支 commit | active（2026-12-11；2026-12-10 入庫） |
+| [Phase 9E daily 機械步驟＋drain 自動化 (2026-12-10)](2026-12-10-001-feat-phase9e-daily-drain-automation-plan.md) | 研究的一輪有終點（排最前）：待做清單每格標歸誰、一輪收尾印結帳、不再因為流進新東西叫使用者去清、research-drain 的規定與用詞照終點重整；等待預篩的單位改成「一條等待 × 一份文件」並照文件平行、份數上限改時限、長文件給全文（順帶關掉 failure log #209：同一刻比中的其餘文件被算成看過）；預篩說無關的由程式歸位——先影子 4 週、判定時不給看預篩結論，使用者看過數字才放手，放手時盲抽 5%＋漏判那一類退回人判＋`AGENTS.md` 改一句；線索先由 Sonnet 小工分「直接停放／值得追」——影子 2 週、已入圖／已備包／使用者點名的被判停放 0 則才放行；短版頂端「入圖包／敘事換版／等待觸及」三格；開發過夜收進旁支 commit | active——影子等待，和 9D 並行（2026-12-10 入庫、2026-12-11 轉 active；9E.1–9E.7 ✅ 2026-12-11——9E.5 的 R2 NO_GO 修正後兩位窄範圍覆核 GO；9E.8 ✅ 2026-12-12 真排程核對寫齊；檢查點 A（9E.9）最早 12-26、B（9E.10）最早 2027-01-09。**2026-12-12 使用者同意 9D 提前開，本列自上表移到這裡**——續跑由使用者指名：`/phase-run docs/plans/2026-12-10-001-feat-phase9e-daily-drain-automation-plan.md`） |
 | [台股歷史股數 (2026-10-05)](2026-10-05-001-feat-tw-historical-shares-proposal.md) | Phase 7 旁支 PLAN_PROPOSAL（Z2）：海外財報來源①格——台股季報股數進 Engine C，三題對台股由缺席變有值 | completed（2026-10-05 使用者 go；R2 CONDITIONAL_GO 兩條條件已修） |
 | [多主題等權組 (2026-10-05)](2026-10-05-002-feat-multi-theme-cohort-proposal.md) | Phase 7 旁支 PLAN_PROPOSAL（Z2）：追蹤表與計分表的組基準改成每一列用自己所屬的組；題材 ledger 以題材分組 | completed（S1 ✅ 2026-10-06 複審 GO；S2 兩鏈的組 [713]、[714] 10-06 go） |
 | [雷達精進 C (2026-10-21)](2026-10-21-001-feat-radar-impact-mapping-plan.md) | Phase 7 旁支 PLAN_PROPOSAL（Z2）：一則 lead 碰到哪些敘事／讀圖／在盯條件（確定性對照）、每日摘要「可能怎麼影響」、雷達主題層加讀過的層每日輪替、停放前處置對照 | completed（2026-10-21 使用者「全部 go」；C1–C4） |
@@ -89,8 +89,10 @@
 **Phase 8 個股故事頁進 APP 已結案（2026-11-27）**——plan `2026-11-26-001-feat-phase8-story-page-app-plan.md`、closeout `docs/reports/2026-11-27-phase8-closeout.md`
 （五題使用者 11-27 已答，見 §5）；登記在上面第二張表，不在「Phase ↔ plan」那張表，因為那張表的 active 只能有一份。
 
-**目前 active：Phase 9E（daily 機械步驟＋drain 自動化）**——plan `2026-12-10-001-feat-phase9e-daily-drain-automation-plan.md`（2026-12-10 入庫，2026-12-11 9C.7 結案時轉 active），
-貼 `/phase-run` 從第一個未 ✅ 的 Step 接續（9E.1–9E.7 ✅ 2026-12-11——9E.4＋9E.5 的 R2 與兩次窄範圍覆核見進度表；9E.8 ✅ 2026-12-12，影子等待中：9E.9 的開工條件是分流影子滿 14 天且算數的樣本 ≥ 20，最早 12-26；9E.10 最早 2027-01-09；在那之前貼 `/phase-run` 只會回報還沒到）。
+**目前 active：Phase 9D（SNS 發現地圖、找帳號、缺層閉環與大掃除）**——plan `2026-12-12-001-feat-phase9d-sns-discovery-map-plan.md`（2026-12-12 入庫；使用者同日同意在 9E 影子等待期間提前開），
+貼 `/phase-run` 從第一個未 ✅ 的 Step 接續（9D.0 ✅；建置段 9D.1–9D.9 便宜模型；9D.10 強模型做第一輪回推、做完停下等使用者讀地圖與提名單；第二段 9D.11–9D.13 等 9E.10 標 ✅，最早 2027-01-09）。
+**並行：Phase 9E（daily 機械步驟＋drain 自動化）影子等待中**——plan `2026-12-10-001-feat-phase9e-daily-drain-automation-plan.md`，登記在上面第二張表（「Phase ↔ plan」那張表的 active 只能有一份）。
+9E.1–9E.8 ✅；9E.9 的開工條件是分流影子滿 14 天且算數的樣本 ≥ 20（最早 12-26）、9E.10 最早 2027-01-09（心跳每天印兩個影子的天數與樣本）；到時由使用者指名續跑：
+`/phase-run docs/plans/2026-12-10-001-feat-phase9e-daily-drain-automation-plan.md`。9D 在 9E.10 標 ✅ 之前不改的東西住 9D plan §0 第 1 條；兩份 plan 不同時寫主樹，9E 有日期的 Step 優先。
 Phase 9 分 9A ✅ 止血退役 → 9B ✅ 三條線引擎與跨模型防呆 → 9C ✅ APP 去蕪存菁（closeout `docs/reports/2026-12-10-phase9c-closeout.md`）→
-**9E ▶ daily 機械步驟＋drain 自動化**（2026-12-10 使用者定排在 9D 之前；照方向來源 `docs/brainstorms/2026-12-09-drain-automation-fanout-trial.md` §3「使用者定了的（2026-12-10）」寫）
-→ 9D ○ SNS 主張對帳與大掃除（9E 結案後才寫 plan）。排程現況住 [`OPERATIONS.md`](../OPERATIONS.md)「Daily」：Windows 工作排程跑 `crons/daily_task.py`（並觸發 `StockBotv2-Drain` B 試跑），weekly 2026-09-24 退役。
+9E ▶ daily 機械步驟＋drain 自動化（2026-12-10 使用者定排在 9D 之前；建置做完、影子等待中）∥ **9D ▶ SNS 發現地圖、找帳號、缺層閉環與大掃除**（2026-12-12 使用者同意提前開）。排程現況住 [`OPERATIONS.md`](../OPERATIONS.md)「Daily」：Windows 工作排程跑 `crons/daily_task.py`（並觸發 `StockBotv2-Drain` B 試跑），weekly 2026-09-24 退役。
