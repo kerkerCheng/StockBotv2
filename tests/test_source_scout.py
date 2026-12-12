@@ -290,6 +290,43 @@ def test_ledger_lock_busy_refuses_and_stale_lock_is_cleared(tmp_path: Path, monk
     assert not lock.exists()                                                             # 用完就放
 
 
+def test_windows_lock_permission_error_waits_and_settle_failure_keeps_the_result(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """R2 覆核 N2：鎖檔正被刪時 Windows 丟 PermissionError——當成有人拿著、等到時限就不送；
+    記結果那一步拿不到鎖（OSError）不蓋掉已拿到的結果，佔位照最壞算。"""
+    from contextlib import contextmanager
+
+    monkeypatch.setattr(ss, "LOCK_WAIT_SECONDS", 0.2)
+
+    def denied(*_a: Any, **_k: Any) -> int:
+        raise PermissionError("delete pending")
+
+    monkeypatch.setattr(ss.os, "open", denied)                 # 鎖檔本身不在（stat 回 FileNotFoundError）也照等
+    client = FakeClient(total=0)
+    with pytest.raises(ss.LedgerBusy):
+        ss.backfill(make_session(tmp_path, client), [EVENT], VOCAB)
+    assert client.calls == []
+    monkeypatch.undo()
+
+    session = make_session(tmp_path, FakeClient(total=0))
+    real_lock = ss.Session.ledger_lock
+    uses = {"n": 0}
+
+    @contextmanager
+    def second_fails(self: ss.Session):  # type: ignore[no-untyped-def]
+        uses["n"] += 1
+        if uses["n"] == 2:
+            raise PermissionError("race")
+        with real_lock(self):
+            yield
+
+    monkeypatch.setattr(ss.Session, "ledger_lock", second_fails)
+    assert ss.backfill(session, [EVENT], VOCAB)["counts"] == {"no_one_earlier": 1}          # 結果照用
+    rows = runs(tmp_path)
+    assert [r["result"] for r in rows] == ["reserved"] and ss.unsettled(rows) == 1
+    assert ss.spent(rows, "one_time", now=NOW) == pytest.approx(0.03)                        # 照最壞算
+
+
 def test_unverified_prices_refuse_without_the_flag(tmp_path: Path) -> None:
     client = FakeClient()
     session = make_session(tmp_path, client, unit_prices_verified=False)
@@ -529,6 +566,21 @@ def test_shadow_timeline_paginates_resumes_and_holds_since_id_while_truncated(tm
     assert state["since_ids"] == {"shadowguy": "300"} and state["shadow_resume"] == {}
     shadow, _bad = ss.read_shadow_posts(tmp_path / "scout")
     assert [p["post_id"] for p in shadow] == ["300", "299", "298", "297"]
+
+
+def test_shadow_refetch_does_not_rewrite_posts_already_kept(tmp_path: Path) -> None:
+    """R2 覆核 N1：斷點作廢後從 since_id 重翻，前一次寫過的那幾則回來——不重寫、照計數印出來。"""
+    client = FakeClient(pages=[{"posts": [{"id": "151"}, {"id": "150"}], "next_token": None}])
+    session = make_session(tmp_path, client, shadow_accounts=["shadowguy"])
+    (tmp_path / "scout").mkdir()
+    (tmp_path / "scout" / "state.json").write_text(json.dumps({
+        "user_ids": {"shadowguy": "4242"}, "since_ids": {"shadowguy": "100"}}), encoding="utf-8")
+    ss._append(tmp_path / "scout" / "shadow_posts.jsonl", {"handle": "shadowguy", "post_id": "150"})  # noqa: SLF001
+    code, lines = ss.weekly(session, today=TODAY, load_inputs=lambda: Inputs(leads={}, watches=[],
+                                                                              layers_of=lambda _l: LayerHits()),
+                            load_vocab_fn=lambda _i: VOCAB)
+    assert lines[0] == "影子試用 shadowguy：新貼文 1 則（之前抓過的 1 則不重寫）"
+    assert [p["post_id"] for p in ss.read_shadow_posts(tmp_path / "scout")[0]] == ["150", "151"]
 
 
 def test_shadow_resume_token_that_fails_is_dropped(tmp_path: Path) -> None:

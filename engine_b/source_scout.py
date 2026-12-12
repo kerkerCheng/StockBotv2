@@ -328,10 +328,14 @@ class Session:
         while True:
             try:
                 fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-            except FileExistsError:
+            except (FileExistsError, PermissionError):
+                # Windows：鎖檔正在被刪（delete pending）時再建會丟 PermissionError——當成「還有人拿著」等一下（R2 覆核 N2）
                 try:
                     age = time.time() - path.stat().st_mtime
-                except FileNotFoundError:
+                except (FileNotFoundError, PermissionError):
+                    if time.monotonic() > deadline:
+                        raise LedgerBusy(f"花費帳的鎖檔拿不到（{path.name}）——不送；稍後再來") from None
+                    time.sleep(0.05)
                     continue
                 if age > LOCK_STALE_SECONDS:
                     path.unlink(missing_ok=True)
@@ -395,8 +399,8 @@ class Session:
         try:
             with self.ledger_lock():
                 _append(self.runs_path, {**base, **outcome})
-        except LedgerBusy:
-            print(f"⚠ 結果沒記上（帳被鎖著）：{base.get('call_id')} 照預扣的最壞花費算", file=sys.stderr)
+        except (LedgerBusy, OSError) as exc:            # OSError：Windows 的鎖檔競態、磁碟滿（R2 覆核 N2）——不蓋掉已拿到的結果
+            print(f"⚠ 結果沒記上（{type(exc).__name__}）：{base.get('call_id')} 照預扣的最壞花費算", file=sys.stderr)
 
 
 # ---------------------------------------------------------------- 事件與查詢字
@@ -785,7 +789,9 @@ def _shadow_pull(session: Session, handle: str, *, today: date) -> str:
         since_id = (state.get("since_ids") or {}).get(handle)
         start = None if since_id else f"{(today - timedelta(days=7)).isoformat()}T00:00:00Z"
         token, newest = None, None
-    got = 0
+    # 同一則只寫一次（斷點作廢後從 since_id 重翻，前一次寫過的會再回來；R2 覆核 N1）——讀端也去重，這裡是兩道
+    have = {(str(p.get("handle")), str(p.get("post_id"))) for p in read_shadow_posts(session.scout_dir)[0]}
+    got = repeat = 0
     for _ in range(SHADOW_MAX_PAGES):
         try:
             page = session.call(
@@ -805,10 +811,15 @@ def _shadow_pull(session: Session, handle: str, *, today: date) -> str:
         posts = list(page.get("posts") or ())
         fetched_at = session.now().astimezone(timezone.utc).isoformat()
         for post in posts:
+            key = (handle, str(post.get("id")))
+            if key in have:
+                repeat += 1
+                continue
+            have.add(key)
             _append(session.scout_dir / "shadow_posts.jsonl", {
                 "handle": handle, "post_id": post.get("id"), "published_at": post.get("created_at"),
                 "text": post.get("text"), "fetched_at": fetched_at})
-        got += len(posts)
+            got += 1
         newest = _newest_id([newest, *(p.get("id") for p in posts)])
         token = page.get("next_token")
         state = _load_state(session.scout_dir)
@@ -821,9 +832,9 @@ def _shadow_pull(session: Session, handle: str, *, today: date) -> str:
         if newest:
             state.setdefault("since_ids", {})[handle] = newest
         _save_state(session.scout_dir, state)
-        return f"影子試用 {handle}：新貼文 {got} 則"
+        return f"影子試用 {handle}：新貼文 {got} 則" + (f"（之前抓過的 {repeat} 則不重寫）" if repeat else "")
     return (f"⚠ 影子試用 {handle}：新貼文 {got} 則，還有更早的沒抓完（一次最多 {SHADOW_MAX_PAGES} 頁）"
-            "——since_id 沒有推進，下次從斷點接著抓")
+            "——since_id 沒有推進，下次從斷點接著抓" + (f"（之前抓過的 {repeat} 則不重寫）" if repeat else ""))
 
 
 def weekly(session: Session, *, today: date, load_inputs: Callable[[], Any] | None = None,
