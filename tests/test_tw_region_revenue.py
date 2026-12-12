@@ -1,9 +1,9 @@
-"""台股年度財報地區別營收（個股頁 S3d 第二段，2026-10-14；`engine_c/tw_region_revenue.py`＋`alpha` 讀取端）。
+"""台股年度財報地區別營收（個股頁 S3d 第二段，2026-10-14；`engine_c/tw_region_revenue.py`）。
 
 守：①營收那一欄由「合計最接近那一年月營收加總」認出，不靠欄位順序（2 欄、4 欄交錯、年份倒過來都認得）；②各地區加起來要等於合計；
 ③同一欄對得上兩年＝不收（不猜哪欄是哪年）；④標籤不是地名的表（營收組成表）不收，「其他」不算地名；⑤依什麼分地區照年報原文標，
-引文不吃進表格數字；⑥同一結果重抓只更新 fetched_at，A→B→A 讀到 A；⑦可知日前看不到；⑧讀取端：台股才有這一塊、分部占比的缺席
-不因地區有值而消失（L12）。頁面合約與前端照抄的守衛隨 Phase 9C Step 9C.6 一起拆（個股頁不再畫營收從哪來）。
+引文不吃進表格數字；⑥同一結果重抓只更新 fetched_at，A→B→A 讀到 A；⑦可知日前看不到。頁面合約與前端照抄的守衛隨 Phase 9C Step 9C.6
+一起拆（個股頁不再畫營收從哪來）；`alpha` 的讀取端（每頁一塊占比）2026-12-12 Phase 9D Step 9D.7 退役，它的兩條測試跟著刪。
 測試文字是照試抽觀察到的版面**合成**的，數字不是任何一家的。"""
 from __future__ import annotations
 
@@ -13,8 +13,6 @@ from datetime import date
 
 import pytest
 
-from alpha.providers.revenue_mix import revenue_mix
-from alpha.revenue_mix import REGION_FIELD, region_mix
 from engine_c import tw_region_revenue as trr
 
 # 兩欄、$ 在前、字與字之間有空白、基準句在表格後面緊貼（PDF 抽字後沒有句讀隔開）
@@ -215,44 +213,6 @@ def test_monthly_totals_need_twelve_months_and_take_the_last_fetched_correction(
     conn.execute("DELETE FROM monthly_revenue_observations WHERE data_month = '2024-01'")      # 2024 只剩十一個月
     totals = trr.monthly_totals(conn, "9999.TW", (2025, 2024))
     assert totals == {2025: 12_000.0, 2024: None}
-
-
-def test_the_page_block_divides_by_the_reports_own_total_and_says_the_basis() -> None:
-    found = trr.region_revenue(_seeded(), "9999.TW", as_of=date(2026, 10, 14))
-    block = region_mix(found)
-    assert block["field"] == REGION_FIELD and block["label"] == "地區"
-    assert block["note"].startswith("依客戶所在地分") and "年報原文：「收入以客戶所在地國家為基礎歸類」" in block["note"]
-    latest = block["points"][-1]
-    assert latest["period"] == "2025 年度" and "2025 年度財報" in latest["source_ref"]
-    assert latest["parts"][0] == {"name": "亞洲", "share": 100_000 / 132_000, "prev_share": 60_000 / 71_000}
-    operating = region_mix({**found, "basis": "operating_location", "basis_quotes": []})
-    assert "不是客戶在哪" in operating["note"]
-
-
-def _seeded() -> sqlite3.Connection:
-    conn = _db()
-    _write(conn, _ok(), fetched="2026-10-14T01:00:00+00:00")
-    return conn
-
-
-def test_the_reader_only_adds_regions_for_taiwan_and_segment_absence_stays() -> None:
-    conn = _seeded()
-    tw = revenue_mix(conn, "9999.TW", as_of=date(2026, 10, 14))
-    assert tw["regions"]["field"] == REGION_FIELD and "regions" not in tw["absences"]
-    assert "占比" in tw["absences"]["shares"]["reason"]             # 地區有值，分部占比的缺席照印（不混成同一種）
-    us = revenue_mix(conn, "AAPL")
-    assert us["regions"] is None and "regions" not in us["absences"]
-    missing = revenue_mix(conn, "8888.TWO")
-    assert missing["absences"]["regions"]["kind"] == "not_yet_recorded"
-    _write(conn, {"status": "total_mismatch", "reason": "加起來不等於合計", "years": {}, "basis": "unstated",
-                  "basis_quotes": []}, fetched="2026-10-14T05:00:00+00:00", ticker="7777.TW")
-    failed = revenue_mix(conn, "7777.TW", as_of=date(2026, 10, 14))
-    assert failed["absences"]["regions"] == {"kind": "capability_absent", "reason": "加起來不等於合計"}
-    # R2 非阻擋 #1：上游缺（MOPS 還沒有年報、月營收不齊）是待補，不是「已定」的 capability_absent
-    for ticker, status in (("6666.TW", "document_missing"), ("5555.TW", "no_monthly_revenue")):
-        _write(conn, {"status": status, "reason": "上游缺", "years": {}, "basis": "unstated", "basis_quotes": []},
-               fetched="2026-10-14T05:00:00+00:00", ticker=ticker)
-        assert revenue_mix(conn, ticker, as_of=date(2026, 10, 14))["absences"]["regions"]["kind"] == "upstream_unavailable"
 
 
 def test_the_heartbeat_line_counts_what_is_missing_behind_or_refused(monkeypatch) -> None:

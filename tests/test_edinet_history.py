@@ -657,18 +657,18 @@ def test_a_japanese_filer_without_any_half_year_revenue_gets_a_japanese_reason()
     assert inp["revenue_kind"] == "semiannual" and "EDINET 申報人" in inp["no_series_reason"]
 
 
-def test_capture_declares_the_same_absence_kind_as_the_path_layers_for_semiannual_only() -> None:
-    """R2-S2 F4：只有半年營收＝輸入不相容（有營收、對不上曆季），不是「還沒人記」——兩個畫面同一個 kind（L16）。"""
-    from alpha.providers.capture import page_capture
+def test_the_company_quarters_declare_semiannual_only_as_inputs_incompatible() -> None:
+    """R2-S2 F4：只有半年營收＝輸入不相容（有營收、對不上曆季），不是「還沒人記」——路徑上各層讀同一個 kind（L16）。
+    （2026-12-12 9D.7：原本經由「吃到多少」的每頁組裝測，那一支退役後直接測共用的取數。）"""
+    from alpha.providers.capture import company_quarters
     from engine_c.db import _ensure_sqlite_schema
 
     conn = sqlite3.connect(":memory:")
     _ensure_sqlite_schema(conn)
     conn.execute("INSERT INTO fundamental_history VALUES ('3110.T','revenue_half','2025-04-01','2025-09-30',"
                  "'2025-11-10','S1','EDINET-160',1,'JPY',1,NULL,'t',?,?)", (hb.SOURCE_EDINET, FETCHED))
-    anchor = {"series": [{"key": "capex", "label": "雲端四大", "aggregation": "sum_calendar_quarter", "points": [1]}]}
-    got = page_capture(conn, "3110.T", anchor, as_of=date(2026, 10, 21))
-    assert got["absence"]["kind"] == "inputs_incompatible" and "半年" in got["absence"]["reason"]
+    got = company_quarters(conn, "3110.T", as_of=date(2026, 10, 21))
+    assert got["source"] is None and got["absence_kind"] == "inputs_incompatible" and "半年" in got["absence_reason"]
 
 
 class LimitedClient(FakeClient):

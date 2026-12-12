@@ -216,23 +216,8 @@ def test_segment_points_for_the_three_questions_respect_as_of() -> None:
     assert before[0]["conflict"] == sorted([A, B])
 
 
-def test_the_revenue_mix_reader_uses_the_same_rule() -> None:
-    from alpha.providers.revenue_mix import live_observations
-
-    conn = _open()
-    share = {"Mobile Communications": 0.522, "Edge & Cloud AI": 0.3615}
-    _legacy(conn, A, {**share, "Automotive & Industrial": 0.1165}, field="segment_revenue_share", ticker="SOI.PA",
-            as_of="2026-03-31T00:00:00+00:00", recorded="2026-09-04 08:27:00", author="session")
-    _legacy(conn, B, {**share, "Automotive & Industrial": 0.1166}, field="segment_revenue_share", ticker="SOI.PA",
-            as_of="2026-03-31T00:00:00+00:00", recorded="2026-09-04 08:27:00", author="session")
-    live, conflicts = live_observations(conn, "SOI.PA")
-    assert conflicts and conflicts[0]["declared_parallel"] is False and "segment_revenue_share" not in live
-    mo.append_relation(conn, observation_id=B, target_ids=[A], relation="supersedes",
-                       reason="更正：前一筆為了湊整把 0.1166 寫成 0.1165", author="test")
-    live, conflicts = live_observations(conn, "SOI.PA")
-    assert conflicts == [] and live["segment_revenue_share"][0]["observation_id"] == B
-    early, early_conflicts = live_observations(conn, "SOI.PA", as_of=date(2026, 10, 1))      # 那時還沒寫關係
-    assert early_conflicts and "segment_revenue_share" not in early
+# 2026-12-12（Phase 9D Step 9D.7）：「營收從哪來」的讀取端（alpha/providers/revenue_mix.py）退役，
+# 它那條「同一條規則」測試跟著刪；規則本身住 engine_c.manual_observations.live_rows，由上面幾條守。
 
 
 def test_the_counter_line_counts_declared_parallels_separately() -> None:

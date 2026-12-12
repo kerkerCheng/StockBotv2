@@ -201,37 +201,15 @@ MUTATIONS: tuple[Mutation, ...] = (
         test="tests/test_layer_separation.py::test_decision_lab_domain_does_not_import_new_layers",
         guards="依賴方向：Engine D 是下游，不呼叫 Alpha Research",
     ),
-    Mutation(
-        name="source_reliability 被當成第六個 score",
-        path="alpha/legacy_axes.py",
-        old='    "source_reliability": None,          # meta 軸 → EvidenceQuality',
-        new='    "source_reliability": "catalyst",    # meta 軸 → EvidenceQuality',
-        test="tests/test_alpha_legacy_conversion.py::test_source_reliability_maps_to_nothing_on_purpose",
-        guards="它不是投資問題，是套在所有維度上的上限——不得參與排序",
-    ),
-    Mutation(
-        name="catalyst 沒有來源時填預設值",
-        path="alpha/legacy_axes.py",
-        old="UNMAPPED_SCORES: frozenset[str] = frozenset({\"catalyst\"})",
-        new="UNMAPPED_SCORES: frozenset[str] = frozenset()",
-        test="tests/test_alpha_legacy_conversion.py::test_catalyst_has_no_legacy_source",
-        guards="「沒有結構化催化劑」不得看起來像「催化劑很弱」",
-    ),
+    # 2026-12-12（Phase 9D Step 9D.7）：舊五軸轉換器 `alpha/legacy_axes.py` 退役，
+    # 指向它的三條突變隨它刪；「證據品質上限不套用」改由逐軸上限的測試守。
     Mutation(
         name="證據品質上限不套用",
         path="alpha/contracts.py",
         old="        return self.ceiling, \"evidence_quality_ceiling\"",
         new="        return declared, None",  # noqa: E501
-        test="tests/test_alpha_legacy_conversion.py::test_weak_source_reliability_caps_every_dimension",
+        test="tests/test_alpha_vertical_slice.py::test_ceiling_is_applied_per_axis_not_globally",
         guards="L8：供應商自報不能撐起外部印證等級的結論",
-    ),
-    Mutation(
-        name="earnings_exposure 假裝是完整轉換",
-        path="alpha/legacy_axes.py",
-        old='PARTIAL_SCORES: Mapping[str, str] = {\n    "earnings_exposure": (',
-        new='PARTIAL_SCORES: Mapping[str, str] = {\n    "earnings_exposure_DISABLED": (',
-        test="tests/test_alpha_legacy_conversion.py::test_earnings_exposure_is_marked_partial",
-        guards="舊軸問「撐不撐得住」，新 Q3 問「對 EPS/FCF 多重要」——不是同一件事",
     ),
     Mutation(
         name="golden fixture 少一類",
@@ -396,39 +374,15 @@ MUTATIONS: tuple[Mutation, ...] = (
         path="alpha/levels.py",
         old="from shared.evidence_levels import LEVELS",
         new='LEVELS = ("unknown", "bounded_hypothesis", "corroborated")',
+        # 2026-12-12（9D.7）：原指向的 tests/test_weakest_axis.py 在 Phase 0 已刪（Phase 2 plan §R2-a #8），
+        # 補回同名測試；dual-run 對照器的兩條隨 legacy_axes 與 shared/assessment_axes 的判定函式一起刪
         test=(
-            "tests/test_weakest_axis.py::"
+            "tests/test_alpha_evidence_quality.py::"
             "test_the_three_level_ordinal_has_exactly_one_definition"
         ),
         guards=(
-            "抄第二份當下值剛好一樣，`==` 會過；漂掉時 convert_axis_results "
-            "對 268 筆歷史 payload 靜默誤轉，不報錯"
+            "抄第二份當下值剛好一樣，`==` 會過；漂掉時上限換算與等級比較悄悄變了，不報錯"
         ),
-    ),
-    Mutation(
-        name="dual-run 對照器改回字母序 tie-break",
-        path="shared/assessment_axes.py",
-        old="    declared = AXES.index(axis) if axis in AXES else len(AXES)",
-        new="    declared = axis  # type: ignore[assignment]  # 字母序",
-        test=(
-            "tests/test_weakest_axis.py::"
-            "test_the_dual_run_comparator_breaks_ties_the_same_way"
-        ),
-        guards=(
-            "對照器與權威 tie-break 不同時，dual run 的「零差異」是假的——"
-            "Phase 1 的 41 cohort UNEXPECTED 0 就是這麼來的"
-        ),
-    ),
-    Mutation(
-        name="對照器被「順手統一」成要求五軸齊全",
-        path="alpha/legacy_axes.py",
-        old="    if not axis_results:\n        return None\n    return min(\n        axis_results,",
-        new="    if not axis_results:\n        return None\n    return min(\n        __import__('shared.assessment_axes', fromlist=['AXES']).AXES,",
-        test=(
-            "tests/test_weakest_axis.py::"
-            "test_the_comparator_still_tolerates_missing_axes"
-        ),
-        guards="對照器讀歷史 payload，缺軸要容忍；統一容忍度會讓半數 dual run 拋例外",
     ),
     Mutation(
         name="Engine D 反向 import alpha 的催化劑判定",

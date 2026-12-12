@@ -327,7 +327,7 @@ change 對齊（sandbox impact review 五步，見 OPERATIONS）。
 
 ## 6. Alpha Research Core（`alpha/`）
 
-五個投資問題，取代舊的五軸 Confidence（不並存，轉換器 `alpha/legacy_axes.py`）：
+五個投資問題，取代舊的五軸 Confidence（不並存；舊軸→新 score 的轉換器 2026-12-12 Phase 9D.7 退役，舊軸字彙只剩 `shared/assessment_axes.py` 給讀歷史的人認）：
 
 | Score | 問句 | 主要輸入 |
 |---|---|---|

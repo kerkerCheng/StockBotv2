@@ -423,6 +423,8 @@ def materialize_view(analyst_view_dict: Mapping[str, Any], *,
     ⚠ Phase 9C Step 9C.6（2026-12-10）拆掉九個沒有讀者的鍵：`price_series`、`price_context`（含 `overview.price_context`、
     `overview.card.spark`）、`page_fill`、`diagrams`、`demand_anchor`、`capture`、`revenue_mix`、`bet_share`、`event_reaction`——
     個股頁改版後畫它們的前端函式已不被呼叫；價格改由 `price_top`、三條線卡回答。拆之前逐鍵 grep 過讀者（STEP_RESULT）。
+    Phase 9D Step 9D.7（2026-12-12）再把只為其中幾鍵存在的產生端刪掉（`alpha/revenue_mix.py`、`alpha/event_reaction.py`
+    與它們的 provider、`alpha/capture.py` 的比值函式）；讀者表在 `docs/reports/2026-12-12-phase9d-cleanup-readers.md`。
     """
     view = redact_private_paths(dict(analyst_view_dict))
     stamp = (generated_at or datetime.now(timezone.utc)).astimezone(timezone.utc)
@@ -750,8 +752,8 @@ def _taglines_loaded() -> dict[str, Any]:
 
 
 def _event_context() -> dict[str, Any] | None:
-    """事件之後跟組比的一輪輸入（多檔載一次）：Event Watch registry、leads、thesis lifecycle。任一讀不到 → None（＝這一輪沒讀到）。
-    回看（as-of）時用同一份現在的 registry——`woken_by.at` 與事件日由 `alpha.providers.event_reaction` 按 as-of 濾。"""
+    """等待與檢核點的一輪輸入（多檔載一次）：Event Watch registry、leads、thesis lifecycle。任一讀不到 → None（＝這一輪沒讀到）。
+    （原本也餵「事件之後跟組比」，那一支 `alpha.providers.event_reaction` 2026-12-12 Phase 9D Step 9D.7 隨 9C.6 拆掉的畫面退役。）"""
     try:
         from engine_b import event_watch as ew
         from engine_b import leads as leads_mod

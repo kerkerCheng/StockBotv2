@@ -1,24 +1,20 @@
-"""吃到多少的取數（個股頁 S3b，2026-10-08）：讀 Engine C 的營收（台股月營收或 EDGAR 季營收）與歷史匯率，交給
-`alpha.capture` 的純函式算。錨用這一頁的需求錨裡**加總型**那一條（雲端四大現金資本支出——曆季）；會計季的單一型（NVIDIA 營收）
-不拿來算吃到多少（期間對不上）。
+"""公司曆季營收與歷史匯率的取數（個股頁 S3b「吃到多少」起家，2026-10-08）：讀 Engine C 的營收（台股月營收或 EDGAR 季營收）
+與歷史匯率，交給 `alpha.capture` 的純函式算。2026-12-12（Phase 9D Step 9D.7）：「吃到多少」那張圖 9C.6 拆掉後，每頁組裝
+退役；`company_quarters`／`fx_tables` 由路徑上各層（`alpha/providers/path_layers.py`）共用。
 
 哪一條營收路：這一檔在 `monthly_revenue_observations` 有月營收就走台股路，否則走 EDGAR 季營收——從資料判，不從代號猜（L16）。
-缺席分開（L12）：這一頁沒有加總型的錨（沿用錨那一格的缺席）／公司沒有季營收序列（海外、或沒有申報）／有序列但沒有任何一季
-三者都齊。
 """
 from __future__ import annotations
 
 from datetime import date
-from typing import Any, Mapping
+from typing import Any
 
-from alpha.capture import capture_series, fiscal_quarters, quarter_fx, tw_quarters
-
-NO_QUARTERLY_REVENUE = "公司沒有季營收序列（不是台股月營收、也沒有 EDGAR 季營收——海外公司的財報來源還沒接）"
+from alpha.capture import fiscal_quarters, quarter_fx, tw_quarters
 
 
 def company_quarters(conn: Any, ticker: str, *, as_of: date) -> dict[str, Any]:
     """一家公司 as-of T 的曆季營收：有台股月營收就三個月成一季，否則 EDGAR 季營收對曆季（期末 ±10 天、長度差 ≤5 天、
-    兩期同季不挑）。回 `{quarters, gaps, source}`；`source` 是 None＝兩條路都沒有資料。「吃到多少」與路徑上各層共用（L16）。"""
+    兩期同季不挑）。回 `{quarters, gaps, source}`；`source` 是 None＝兩條路都沒有資料。路徑上各層共用（L16）。"""
     from engine_c.history import first_filed_by_period, fundamental_series, monthly_revenue_as_of
 
     monthly = monthly_revenue_as_of(conn, ticker, as_of=as_of)
@@ -65,31 +61,4 @@ def fx_tables(conn: Any, currencies: Any, *, as_of: date) -> tuple[dict[str, Any
     return fx, gaps
 
 
-def page_capture(conn: Any, ticker: str, demand_anchor: Mapping[str, Any] | None, *, as_of: date) -> dict[str, Any]:
-    """一頁的「吃到多少」：`{anchor_key, anchor_label, revenue_source, points, gaps, absence}`。"""
-    demand = demand_anchor or {}
-    if (demand.get("absence") or {}).get("kind") in ("upstream_unavailable", "point_in_time_unavailable"):
-        return {"points": [], "gaps": [], "absence": dict(demand["absence"])}
-    anchor = next((s for s in demand.get("series") or () if s.get("aggregation") == "sum_calendar_quarter"
-                   and s.get("points")), None)
-    if anchor is None:
-        reason = (demand.get("absence") or {}).get("reason") or "這一頁的需求錨沒有加總型（曆季）的序列"
-        return {"points": [], "gaps": [], "absence": {"kind": "not_yet_recorded", "reason": f"沒有可以比的錨：{reason}"}}
-    got = company_quarters(conn, ticker, as_of=as_of)
-    if got["source"] is None:
-        return {"anchor_key": anchor["key"], "anchor_label": anchor.get("label"), "points": [], "gaps": [],
-                "absence": {"kind": got.get("absence_kind") or "not_yet_recorded",
-                            "reason": got.get("absence_reason") or NO_QUARTERLY_REVENUE}}
-    company, gaps, source = got["quarters"], list(got["gaps"]), got["source"]
-    fx, fx_gaps = fx_tables(conn, {str(q.get("currency")) for q in company.values()}, as_of=as_of)
-    gaps += fx_gaps
-    result = capture_series(company, fx, anchor["points"], as_of=as_of)
-    out = {"anchor_key": anchor["key"], "anchor_label": anchor.get("label"), "revenue_source": source,
-           "points": result["points"], "gaps": gaps + result["gaps"], "absence": None}
-    if not out["points"]:
-        out["absence"] = {"kind": "not_yet_recorded",
-                          "reason": "沒有任何一季營收、錨、匯率三者都齊（缺哪個寫在 gaps）"}
-    return out
-
-
-__all__ = ["NO_QUARTERLY_REVENUE", "SEMIANNUAL_ONLY", "company_quarters", "fx_tables", "page_capture"]
+__all__ = ["SEMIANNUAL_ONLY", "company_quarters", "fx_tables"]

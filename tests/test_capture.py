@@ -1,15 +1,16 @@
-"""吃到多少（個股頁 S3b，2026-10-08）：歷史匯率（FRED H.10 → `fx_history`）、季均價、台股月營收轉季、EDGAR 季對齊、
-營收（美元）÷ 錨。
+"""營收換季、換美元（個股頁 S3b「吃到多少」起家，2026-10-08）：歷史匯率（FRED H.10 → `fx_history`）、季均價、
+台股月營收轉季、EDGAR 季對齊、換美元。2026-12-12（Phase 9D Step 9D.7）：「吃到多少」的比值與每頁組裝退役，
+這裡改守路徑上各層共用的那幾支（`usd_quarter`、`company_quarters`、`fx_tables`）。
 
 守六件事：
 1. FRED CSV：表頭不對就拒收；`.`（美國假日沒有報價）不是觀測、照實計數；抓不到 raise，不回空清單。
 2. 抓哪些幣別從資料導出（營收序列實際出現的非美元幣別）；一個幣別抓不到只記那一個；同一天重抓覆寫（可重建投影）。
 3. 時點（INV-6）：日匯率只收「觀測日 + 10 天 ≤ T」（H.10 每週一公布前一週、週一假日延到週二，再留兩天；S3 R2 C1）；
-   吃到多少的可知日＝營收、錨、匯率三者最晚，as-of T 時還不可知的那一季不算。
+   換美元的可知日＝營收與匯率較晚的那天。
 4. 季均價：整季頭尾都要有報價；歐元、英鎊的報價方向（一歐元換幾美元）先換成「一美元換幾單位」；同一天兩個數不挑一個。
 5. 公司的季：台股三個月都公告才算一季（可知日＝第三個月的法定期限）；EDGAR 會計季期末不在曆季末 ±10 天內、或期間長度與
    曆季差超過 5 天（14 週的季；S3 R2 C2）、或沒有起始日，就缺席、不估。
-6. 營收路從資料判（有月營收走台股路）；缺席分開：沒有加總型的錨／沒有季營收／三者湊不齊。
+6. 營收路從資料判（有月營收走台股路）；兩條路都沒有資料＝`source` 是 None，不是空的一季。
 """
 from __future__ import annotations
 
@@ -19,7 +20,7 @@ from datetime import date
 import pytest
 
 from alpha import capture as cap
-from alpha.providers.capture import page_capture
+from alpha.providers.capture import company_quarters, fx_tables
 from engine_c import history as eh
 from engine_c import history_backfill as hb
 from fetchers import fred
@@ -106,7 +107,7 @@ def test_a_rate_is_only_known_ten_days_after_its_date_even_when_the_monday_relea
 
 
 # ---------------------------------------------------------------------------
-# 3. 季均價、公司的季、吃到多少（純函式）
+# 3. 季均價、公司的季、換美元（純函式）
 # ---------------------------------------------------------------------------
 
 def _days(start: str, end: str, rate: float, quote: str = "per_usd"):
@@ -176,62 +177,37 @@ def test_two_fiscal_periods_in_one_calendar_quarter_are_not_resolved_by_whicheve
     assert any(g["period"] == "2026Q2" and "兩個會計期" in g["reason"] for g in gaps)
 
 
-def test_capture_is_revenue_in_dollars_over_the_anchor_and_waits_for_all_three() -> None:
-    company = {"2026Q2": {"value": 31_600_000_000.0, "currency": "TWD", "known_on": "2026-07-10"}}
+def test_a_quarter_in_dollars_uses_that_quarters_average_and_is_known_when_the_later_of_the_two_is() -> None:
+    q = {"value": 31_600_000_000.0, "currency": "TWD", "known_on": "2026-07-10"}
     fx = {"TWD": {"2026Q2": {"per_usd": 31.6, "known_on": "2026-07-07"}}}
-    anchor = [{"period": "2026Q2", "value": 100_000_000_000.0, "known_on": "2026-07-31"}]
-    out = cap.capture_series(company, fx, anchor, as_of=date(2026, 10, 8))
-    p = out["points"][0]
-    assert p["revenue_usd"] == pytest.approx(1e9) and p["ratio"] == pytest.approx(0.01)
-    assert p["per_billion"] == pytest.approx(1e7) and p["known_on"] == "2026-07-31"
-    early = cap.capture_series(company, fx, anchor, as_of=date(2026, 7, 20))
-    assert early["points"] == [] and "還不可知" in early["gaps"][0]["reason"]
-    no_fx = cap.capture_series(company, {}, anchor, as_of=date(2026, 10, 8))
-    assert no_fx["points"] == [] and "沒有 TWD" in no_fx["gaps"][0]["reason"]
-    no_anchor = cap.capture_series(company, fx, [], as_of=date(2026, 10, 8))
-    assert "錨沒有這一季" in no_anchor["gaps"][0]["reason"]
-    # 匯率最晚齊的時候，可知日就是匯率那天（三者取最晚，不漏任何一個）
-    fx_last = {"TWD": {"2026Q2": {"per_usd": 31.6, "known_on": "2026-07-09"}}}
-    anchor_early = [{"period": "2026Q2", "value": 100_000_000_000.0, "known_on": "2026-07-05"}]
-    late = cap.capture_series(company, fx_last, anchor_early, as_of=date(2026, 10, 8))
-    assert late["points"][0]["known_on"] == "2026-07-10"                               # 公司 07-10 最晚
-    company_early = {"2026Q2": {**company["2026Q2"], "known_on": "2026-07-03"}}
-    by_fx = cap.capture_series(company_early, fx_last, anchor_early, as_of=date(2026, 10, 8))
-    assert by_fx["points"][0]["known_on"] == "2026-07-09"
-    assert cap.capture_series(company_early, fx_last, anchor_early, as_of=date(2026, 7, 8))["points"] == []
+    got = cap.usd_quarter(q, "2026Q2", fx)
+    assert got["usd"] == pytest.approx(1e9) and got["per_usd"] == 31.6 and got["known_on"] == "2026-07-10"   # 公司較晚
+    late_fx = {"TWD": {"2026Q2": {"per_usd": 31.6, "known_on": "2026-07-12"}}}
+    assert cap.usd_quarter(q, "2026Q2", late_fx)["known_on"] == "2026-07-12"                                 # 匯率較晚
+    assert "沒有 TWD" in cap.usd_quarter(q, "2026Q2", {})["reason"]
+    assert "沒有完整的季均價" in cap.usd_quarter(q, "2026Q3", fx)["reason"]
+    usd = cap.usd_quarter({"value": 5.0, "currency": "USD", "known_on": "2026-07-01"}, "2026Q2", {})
+    assert usd == {"usd": 5.0, "currency": "USD", "per_usd": None, "known_on": "2026-07-01"}                 # 美元不用換
 
 
 # ---------------------------------------------------------------------------
-# 4. 一頁（取數＋組）
+# 4. 一家公司（取數）
 # ---------------------------------------------------------------------------
 
-DEMAND = {"series": [
-    {"key": "nv", "aggregation": "single", "points": [{"period": "2026-07-26", "value": 96e9, "known_on": "2026-08-26"}]},
-    {"key": "capex4", "label": "雲端四大現金資本支出", "aggregation": "sum_calendar_quarter",
-     "points": [{"period": "2026Q2", "value": 100e9, "known_on": "2026-07-31"}]},
-], "absence": None}
-
-
-def test_a_taiwan_page_takes_the_monthly_path_and_converts_with_the_quarterly_average() -> None:
+def test_a_taiwan_company_takes_the_monthly_path_and_converts_with_the_quarterly_average() -> None:
     conn = _db()
     for month, deadline in (("2026-04", "2026-05-10"), ("2026-05", "2026-06-10"), ("2026-06", "2026-07-10")):
         _monthly(conn, "3081.TWO", month, 10_533_333, deadline)
     conn.executemany("INSERT INTO fx_history VALUES (?,?,?,?,?,?,?)",
                      [("fred:DEXTAUS", "TWD", "per_usd", r["obs_date"], 31.6, "s", "t")
                       for r in _days("2026-04-01", "2026-06-30", 31.6)])
-    out = page_capture(conn, "3081.TWO", DEMAND, as_of=date(2026, 10, 8))
-    assert out["anchor_key"] == "capex4" and out["revenue_source"].startswith("台股月營收")
-    p = out["points"][0]
-    assert p["period"] == "2026Q2" and p["per_usd"] == pytest.approx(31.6)
-    assert p["revenue_usd"] == pytest.approx(10_533_333 * 3 * 1000 / 31.6)
+    got = company_quarters(conn, "3081.TWO", as_of=date(2026, 10, 8))
+    assert got["source"].startswith("台股月營收") and got["quarters"]["2026Q2"]["value"] == 10_533_333 * 3 * 1000
+    fx, _ = fx_tables(conn, {"TWD", "USD"}, as_of=date(2026, 10, 8))
+    assert set(fx) == {"TWD"} and fx["TWD"]["2026Q2"]["per_usd"] == pytest.approx(31.6)                   # 美元不查匯率
+    usd = cap.usd_quarter(got["quarters"]["2026Q2"], "2026Q2", fx)
+    assert usd["usd"] == pytest.approx(10_533_333 * 3 * 1000 / 31.6)
 
 
-def test_a_page_says_which_absence_it_is() -> None:
-    conn = _db()
-    no_revenue = page_capture(conn, "ZZZ", DEMAND, as_of=date(2026, 10, 8))
-    assert "沒有季營收" in no_revenue["absence"]["reason"]
-    only_fiscal = page_capture(conn, "ZZZ", {"series": [DEMAND["series"][0]], "absence": None}, as_of=date(2026, 10, 8))
-    assert "加總型" in only_fiscal["absence"]["reason"]
-    unread = page_capture(conn, "ZZZ", {"series": [], "absence": {"kind": "upstream_unavailable", "reason": "讀不到"}},
-                          as_of=date(2026, 10, 8))
-    assert unread["absence"]["kind"] == "upstream_unavailable"
+def test_a_company_without_any_revenue_series_says_so_instead_of_an_empty_quarter() -> None:
+    assert company_quarters(_db(), "ZZZ", as_of=date(2026, 10, 8)) == {"quarters": {}, "gaps": [], "source": None}

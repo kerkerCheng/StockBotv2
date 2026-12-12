@@ -2,9 +2,11 @@
 
 ## 為什麼要獨立成一個模組
 
-新舊兩套軸都用「三階序數」表達證據充分度（`unknown` / `bounded_hypothesis` /
-`corroborated`），而新的 `Score` 用 0..1 的浮點數。**換算表只能有一份**——
-散在轉換器、模型與測試裡就會漂移（L16：分類有 SSOT 時要讓它跟著資料走）。
+證據充分度用「三階序數」表達（`unknown` / `bounded_hypothesis` /
+`corroborated`），而 `Score` 用 0..1 的浮點數。**換算表只能有一份**——
+散在模型與測試裡就會漂移（L16：分類有 SSOT 時要讓它跟著資料走）。
+（2026-12-12 Phase 9D.7：舊五軸轉換器 `legacy_axes` 退役，序數→分數那張表隨它刪掉；
+剩下的是序數→上限與序數位置。）
 
 ## ⚠ 這些浮點數是**序數佔位值，不是量測結果**
 
@@ -25,34 +27,21 @@ from .errors import ContractViolation
 
 # `LEVELS` 自 2026-09-04 起是 `shared/evidence_levels.py` 的**同一個物件**，
 # 不是逐字相同的第二份。原本兩邊各存一份、靠一句註解維持同步，而沒有任何測試守它
-# ——漂了不會報錯，只會讓 `convert_axis_results` 對 268 筆歷史 payload 靜默誤轉
-# （L16 第 3 點：字彙一旦有行為後果就必須被強制）。
-__all__ = ["LEVELS", "LEVEL_SCALE_VERSION", "level_to_ceiling", "level_to_score"]
+# ——漂了不會報錯，只會讓上限換算與等級比較悄悄變了
+# （L16 第 3 點：字彙一旦有行為後果就必須被強制；守它的是
+# `tests/test_alpha_evidence_quality.py::test_the_three_level_ordinal_has_exactly_one_definition`）。
+__all__ = ["LEVELS", "LEVEL_SCALE_VERSION", "level_to_ceiling"]
 
-#: 序數 → 分數。**版本化**：改動它就是改動排序，必須答出「幾筆排序會變」。
+#: 序數 → 上限。**版本化**：改動它就是改動上限，必須答出「幾筆分數會變」。
 LEVEL_SCALE_VERSION: Final[str] = "ordinal-v1"
 
-_LEVEL_TO_SCORE: Final[dict[str, float | None]] = {
-    "unknown": None,            # ⚠ None＝不知道，**不是 0.0**
-    "bounded_hypothesis": 0.5,
-    "corroborated": 0.85,
-}
-
-#: `unknown` 當成**上限**時的值。與上面不同：作為分數它是 `None`（不知道），
-#: 作為上限它是 `0.0`（什麼都撐不住）。**同一個等級在兩種用途下語意不同**，
-#: 所以用兩張表而不是一張——這正是 L12（一表兩義）的預防性應用。
+#: `unknown` 當成**上限**時是 `0.0`（什麼都撐不住）；當成分數時它是「不知道」，
+#: 不是 0（L12：同一個等級在兩種用途下語意不同）。
 _LEVEL_TO_CEILING: Final[dict[str, float]] = {
     "unknown": 0.0,
     "bounded_hypothesis": 0.5,
     "corroborated": 0.85,
 }
-
-
-def level_to_score(level: str) -> float | None:
-    """序數 → 分數。`unknown` 回 `None`（不知道），不是 0。"""
-    if level not in _LEVEL_TO_SCORE:
-        raise ContractViolation(f"未登記的等級：{level!r}；已知 {LEVELS}")
-    return _LEVEL_TO_SCORE[level]
 
 
 def level_to_ceiling(level: str) -> float:

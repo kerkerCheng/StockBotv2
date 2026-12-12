@@ -170,18 +170,3 @@ def assess_evidence_quality(refs: Sequence[EvidenceRef]) -> EvidenceQuality:
         total_refs=len(refs),
         reason=reason,
     )
-
-
-def from_legacy_level(level: str, reason: str) -> EvidenceQuality:
-    """從舊 `source_reliability` 軸直接建立（讀歷史 payload 用）。
-
-    舊 payload 的 level 是研究者當時的判斷，**比重新從引用推導更可信**——
-    它看得到當時的完整脈絡。轉換時沿用它，不重算（避免用今天的圖去改寫當時的判斷）。
-    """
-    return EvidenceQuality(
-        level=level,
-        independent_origins=-1,       # -1 ＝ 未重算，沿用當時判斷
-        best_tier=None,
-        total_refs=0,
-        reason=f"沿用舊 source_reliability 軸：{reason[:200]}",
-    )
