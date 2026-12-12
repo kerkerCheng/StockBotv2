@@ -188,3 +188,31 @@ import `alpha`、`briefing`、`webapp`（沒有 composition root 例外——原
   量級是 0.01%–0.17%、隔天收斂——**只記**。
 - 守衛：`tests/test_measurement_lanes.py` 四條新測試、`tests/test_closing_bars.py` 兩條改寫；突變「成績單的 lane 代號本機沒有也連外補」「成績單 history lane 又逐檔連外」
   「成績單本機讀不到與本機沒有混成同一種」實跑變紅。sandbox impact review：OPERATIONS「Phase 9D Step 9D.7 第 4 項」那一節。
+
+## 5. 私有區暫存 `library/private/tmp_*`（只打包、不刪）
+
+**範圍：** 頂層 660 個（648 個檔＋12 個資料夾），展開共 1,470 個檔、127,053,506 位元組。
+
+**①參照檢查（唯讀）：** 抽出所有 `tmp_…` 字樣（遇到空白、引號、路徑分隔、括號就斷；只寫主檔名不帶副檔名的也算），和 660 個名字取交集。語料：
+repo 4,002 個檔（追蹤＋未追蹤未忽略，58.5 MB）、私有區文字檔 18,841 個（3.34 GB；不含 tmp_* 自己、`backups/`、`models/`、`lead_media/`、`gdrive_oauth/`——
+含敘事 ledger、節錄登記、故事頁、三條線假設檔、lead／等待 registry）、記憶 73 個；另把私有區 15 個 SQLite 檔整份位元組掃一次（0 處）。
+**敘事的 `evidence_refs`、節錄登記、故事頁、三條線假設檔、研究日誌一處都沒有指到 tmp_*。** 被指到的 33 個，全部**不打包、照留**：
+
+| 指到它的 | 被指到的 | 為什麼留 |
+|---|---|---|
+| `library/private/drain_tools/` 底下的節錄產生、錨點、對照腳本（`build_*_excerpt.py`、`anchor_*.py`、`asof_specs.py` 等；指到 tmp_* 的 drain_tools 腳本共 44 支，含下一列） | 24 個財報、法說、公開說明書全文（`tmp_1595_q3.txt`、`tmp_2368_ar2025.txt`、`tmp_301200_*`、`tmp_3167_*`、`tmp_3455_q2.txt`、`tmp_4975_irks.txt`、`tmp_6278_*`、`tmp_6327_*`、`tmp_688603_q3.txt`、`tmp_688630_*`、`tmp_688700_*`、`tmp_8074_*`）與三個資料夾 `tmp_gf`、`tmp_q3`、`tmp_sse` | 重跑那支腳本（重產或核對節錄）要讀它——節錄的出處鏈 |
+| `drain_tools` 的故事／處置腳本 | `tmp_story_4991.json`、`tmp_story_688630.json`、`tmp_undisposed.json` | 同上 |
+| `docs/reports/phase7/failure-log.md` #166、`drain_tools/specs/failure_rows_1205c.txt` | `tmp_cninfo_rel.py`（巨潮投資者關係紀錄的抓法） | failure log 指名的工具 |
+| 記憶 `feedback_fact_sample_seed_only.md` | `tmp_sample_brief.py` | 事實抽樣的種子腳本 |
+| `story_pages/src/scratchpad_2026-11-25/e2b_tail_full.txt`（逐字稿傾印） | `tmp_commit_msg_20261124_exam_posthoc.txt` | 弱參照（傾印裡提到檔名），從嚴照留 |
+
+它們該搬到穩定的位置（照公司放進節錄來源區）並改掉指到它們的腳本與文件——研究項，登記 **`lead_4c53e2567c7f68230b142b7403743e86`**
+（`directed:phase9d_cleanup_tmp_refs`，`triaged_go`；不是新主張，`no_content`／`confidence_only`）。
+
+**②打包：** 其餘 627 個頂層項目、**907 個檔、81,204,753 位元組** → `library/private/backups/9d7_tmp_pack_20261212/tmp_files.zip`（54,420,677 位元組，
+sha256 `ff650554dca615e39b4171eda3436d99f496412661977e5fe7e7cec91cd10e66`）；清單 `tmp_pack_inventory.json`（每個檔的路徑、大小、sha256，與上面 33 個不打包的名字）。
+清單**刻意不叫 `manifest.json`**：備份輪替（`shared.private_backup`）只動有 `manifest.json` 的資料夾，叫了會被當成正式備份去驗、驗不過會讓每日備份停擺。
+`backups/` 不進每日備份的 files.zip（`EXCLUDE_TOP_DIRS`），所以這一包不會讓每日備份變大；原檔仍在私有區、照舊進每日備份。
+
+**驗：** 整包 CRC（`testzip`）0 個壞成員；成員數 907＝清單 907；照固定種子抽 10 個解開到暫存目錄，雜湊與清單、與原檔**10／10 相同**
+（含 `tmp_pdf/` 底下的 PDF 與文字檔），驗完刪掉暫存解開的那份。**原檔一個沒刪**——結案 R2 審過之後，9D.14 才刪那 627 個。
