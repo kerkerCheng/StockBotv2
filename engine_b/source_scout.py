@@ -1,0 +1,885 @@
+"""engine_b/source_scout.py — 找帳號（Phase 9D Step 9D.4，2026-12-12）。
+
+使用者 12-12：SNS 不算一手，但那裡的新 finding 是 alpha 來源；現有五個帳號是當初手挑的，要有一套機制找新的人。
+使用者同日核准付費上限：一次性 10 美元、每月 15 美元（稽核編號 [1045]；上限住 `crons/harvest_config.json` 的 `x_scout`）。
+
+**五條路：**
+- `backfill` 倒著找：從一手已證實的事出發（已入圖的線索、判過觸及的等待；一件事＝一個來源 × 它對到的一層），
+  搜一手發布日前 `window_days_before_primary` 天到前 1 天誰先講。先計數（便宜），0 就記「沒有人先講」（計數那一列本身就是資料），
+  大於 0 才讀，最多 `max_posts_per_query` 則。
+- `gap` 從缺口找：`gap_queries` 的字搜近 90 天；命中另標 `has_checkable`（含數字加單位或連結——**只標不濾**）。
+- `trail` 順藤摸瓜：指定帳號最近 N 則貼文的引用與回覆對象。
+- `weekly` 影子試用：`shadow_accounts` 每週拉一次新貼文到 `shadow_posts.jsonl`，同一次對上次之後新證實的事件倒著找（記每月那一桶）。
+- `nominate` 提名單：每筆命中由人 `--mark` 判讀（yes／partial／no，追加不覆寫）；**沒判過的不進計數**。
+  「在 2 件以上不同事件早於一手」的列在前段，其餘只計數；段內照帳號字母序，**沒有分數、不排名**（G1）。
+`spend` 印兩桶已花與上限；心跳段 1 的那一行由 `heartbeat_line` 組（零網路）。
+
+**花錢的紀律（plan §0、§1 9D.4）：**
+1. 每一次 API 呼叫追加一列到 `runs.jsonl`（端點、查詢字原文與雜湊、回幾個資源、算出的花費、哪一桶、時刻）。
+2. 送之前算最壞花費；該桶已花＋最壞 > 上限就不送、記 `budget_exhausted`（fail closed）。一次性那一桶從頭累計，每月那一桶照 UTC 月份。
+3. 單價還沒用電表核過（`unit_prices_verified=false`）時，會花錢的子命令要帶 `--confirm-unverified-prices` 才送（只有 9D.10 的探針用）；
+   無人值守的 `weekly` 單價沒核過就一律不送。
+4. 送了但出錯照**最壞**花費記帳（不知道對方算了幾次，寧可多記，上限只會更早擋）。
+5. 憑證只經 `fetchers.x_api.bearer_token()` 從環境變數讀；本模組碰不到 token，錯誤訊息只有 `XApiError` 的穩定代碼。
+6. 查詢字會送到外部：不得含信箱樣式與設定的禁字（`query_forbidden_terms`），擋下的那一件計數、不送。
+
+**影子貼文不進 lead registry**：本模組不 import 任何 lead registry 的寫入函式；`shadow_posts.jsonl` 只給發現地圖的 `shadow` 區讀，
+不叫醒等待、不進 triage。輸出全是 `library/private/source_scout/` 的 derived 檔，不是 authority。
+
+用法：
+    python -m engine_b.source_scout spend
+    python -m engine_b.source_scout backfill --dry-run [--limit N]          # 只列會搜的事件與搜尋字，不送
+    python -m engine_b.source_scout backfill --confirm-unverified-prices [--limit N]
+    python -m engine_b.source_scout gap [--dry-run] [--confirm-unverified-prices]
+    python -m engine_b.source_scout trail <handle> [--max N] --confirm-unverified-prices
+    python -m engine_b.source_scout weekly                                  # daily ①a；關著或不是那一天只印原因、exit 0
+    python -m engine_b.source_scout nominate [--mark <candidate_id> yes|partial|no [--by <誰>]]
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import re
+import sys
+import time
+from collections import Counter
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any, Callable, Iterable, Mapping, Sequence
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+SCOUT_DIR = ROOT / "library" / "private" / "source_scout"
+CONFIG_PATH = ROOT / "crons" / "harvest_config.json"
+NODE_LABELS_ZH = ROOT / "config" / "node_labels_zh.json"
+
+BUCKETS: tuple[str, ...] = ("one_time", "monthly")
+ROUTES: tuple[str, ...] = ("backfill", "gap", "trail", "weekly")
+MARKS: tuple[str, ...] = ("yes", "partial", "no")
+PRICE_KEYS: tuple[str, ...] = ("post_read", "user_read", "counts_request")
+REQUIRED_KEYS: tuple[str, ...] = (
+    "enabled", "unit_prices_verified", "one_time_cap_usd", "monthly_cap_usd", "unit_prices",
+    "window_days_before_primary", "max_posts_per_query", "weekly_weekday", "shadow_accounts", "gap_queries",
+    "query_forbidden_terms",
+)
+#: 每條路記在哪一桶：回推與一次性的探索記一次性，每週那一步記每月（plan §1 9D.4 第 4 點）。
+ROUTE_BUCKET: Mapping[str, str] = {"backfill": "one_time", "gap": "one_time", "trail": "one_time", "weekly": "monthly"}
+GAP_WINDOW_DAYS = 90
+#: 每週那一步第一次跑時，倒著找只取一手發布日在這幾天內的事件（之後取「上一次每週那一步還沒看過的」）。
+WEEKLY_FIRST_LOOKBACK_DAYS = 14
+#: 一個事件最多帶幾個公司寫法進查詢字（plan：最多 3 個）。
+MAX_COMPANY_FORMS = 3
+#: 全歷史搜尋查詢字上限（docs.x.com：1,024 字元）。
+MAX_QUERY_CHARS = 1024
+#: 兩次請求之間至少隔幾秒（全歷史搜尋 1 次／秒）。
+PACE_SECONDS = 1.1
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
+_HANDLE = re.compile(r"^[A-Za-z0-9_]{1,15}$")
+_CHECKABLE = re.compile(
+    # 只標不濾：寬一點寧可多標（800G、1.6T、3nm、20%、$5、5 億元、文件連結）
+    r"https?://|\d[\d,.]*\s?(?:%|nm|μm|um|mm|ghz|gbps|tbps|gb|tb|gw|mw|kw|g|t|w|k|m|b|bn|億|萬|兆|美元|元|usd)(?![A-Za-z])|\$\s?\d",
+    re.IGNORECASE)
+_EPS = 1e-9
+
+
+class ScoutStop(Exception):
+    """這一輪該停下（不是故障）。"""
+
+
+class BudgetExhausted(ScoutStop):
+    def __init__(self, bucket: str, spent: float, worst: float, cap: float):
+        super().__init__(f"{bucket} 那一桶已花 ${spent:.2f}＋這一次最壞 ${worst:.2f} > 上限 ${cap:.2f}")
+        self.bucket = bucket
+
+
+class PricesUnverified(ScoutStop):
+    pass
+
+
+class QueryRefused(ValueError):
+    pass
+
+
+# ---------------------------------------------------------------- 設定
+
+
+def load_config(path: Path | str | None = None) -> dict[str, Any]:
+    """`x_scout` 段；缺段、缺鍵、型別錯、越界一律 ValueError（fail closed——沒有上限的付費來源不得開跑）。"""
+    data = json.loads(Path(path or CONFIG_PATH).read_text(encoding="utf-8"))
+    section = data.get("x_scout") if isinstance(data, dict) else None
+    if not isinstance(section, dict):
+        raise ValueError("harvest_config 沒有 x_scout 段（找帳號的上限與開關）——沒有上限的付費來源不得開跑")
+    missing = [key for key in REQUIRED_KEYS if key not in section]
+    if missing:
+        raise ValueError(f"x_scout 缺鍵：{'、'.join(missing)}")
+    for key in ("enabled", "unit_prices_verified"):
+        if not isinstance(section[key], bool):
+            raise ValueError(f"x_scout.{key} 必須是 boolean（字串 \"false\" 會被讀成開）")
+    for key in ("one_time_cap_usd", "monthly_cap_usd"):
+        value = section[key]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 < float(value) <= 100:
+            raise ValueError(f"x_scout.{key} 必須是 0–100 的數（寫的是 {value!r}）")
+    prices = section["unit_prices"]
+    if not isinstance(prices, dict) or set(prices) != set(PRICE_KEYS):
+        raise ValueError(f"x_scout.unit_prices 必須剛好有 {'、'.join(PRICE_KEYS)}")
+    for key, value in prices.items():
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 < float(value) <= 1:
+            raise ValueError(f"x_scout.unit_prices.{key} 必須是 0–1 美元的數（寫的是 {value!r}）")
+    for key, low, high in (("window_days_before_primary", 1, 365), ("max_posts_per_query", 10, 100),
+                           ("weekly_weekday", 1, 7)):
+        value = section[key]
+        if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
+            raise ValueError(f"x_scout.{key} 必須是 {low}–{high} 的整數（寫的是 {value!r}）")
+    shadow = section["shadow_accounts"]
+    if not isinstance(shadow, list) or not all(isinstance(h, str) and _HANDLE.fullmatch(h.lstrip("@")) for h in shadow):
+        raise ValueError("x_scout.shadow_accounts 必須是 X 帳號字串的 list")
+    forbidden = section["query_forbidden_terms"]
+    if not isinstance(forbidden, list) or not all(isinstance(t, str) and t.strip() for t in forbidden):
+        raise ValueError("x_scout.query_forbidden_terms 必須是非空字串的 list")
+    gaps = section["gap_queries"]
+    if not isinstance(gaps, list) or not all(isinstance(q, str) and q.strip() for q in gaps):
+        raise ValueError("x_scout.gap_queries 必須是非空字串的 list")
+    cfg = {key: section[key] for key in REQUIRED_KEYS}
+    cfg["shadow_accounts"] = [h.lstrip("@").lower() for h in shadow]
+    for query in gaps:
+        check_query(query, cfg)                      # 設定裡的字也會送到外部：寫進去的那一刻就擋
+    return cfg
+
+
+def own_handles(path: Path | str | None = None) -> set[str]:
+    """現有正式帳號（`x_accounts.handles`）；命中照記、另標 `own_account`（它同時在驗現有帳號）。"""
+    try:
+        data = json.loads(Path(path or CONFIG_PATH).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return set()
+    return {str(h).lstrip("@").lower() for h in ((data.get("x_accounts") or {}).get("handles") or ())}
+
+
+def check_query(query: str, cfg: Mapping[str, Any]) -> str:
+    """查詢字送出前的最後一關：信箱樣式、設定的禁字、長度。"""
+    text = str(query or "")
+    if not text.strip():
+        raise QueryRefused("查詢字是空的")
+    if _EMAIL.search(text):
+        raise QueryRefused("查詢字含信箱樣式——不送")
+    lowered = text.lower()
+    hit = [t for t in cfg.get("query_forbidden_terms") or () if t.lower() in lowered]
+    if hit:
+        raise QueryRefused(f"查詢字含設定的禁字（{len(hit)} 個）——不送")
+    if len(text) > MAX_QUERY_CHARS:
+        raise QueryRefused(f"查詢字 {len(text)} 字元，超過 {MAX_QUERY_CHARS}")
+    return text
+
+
+def query_hash(query: str) -> str:
+    return hashlib.sha256(query.encode("utf-8")).hexdigest()[:16]
+
+
+# ---------------------------------------------------------------- 帳（append-only 的 derived 檔）
+
+
+def _read_jsonl(path: Path) -> tuple[list[dict[str, Any]], int]:
+    """(讀得懂的列, 讀不懂的行數)。檔不存在＝還沒有任何一列。"""
+    if not path.exists():
+        return [], 0
+    rows, bad = [], 0
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except ValueError:
+            bad += 1
+            continue
+        if isinstance(row, dict):
+            rows.append(row)
+        else:
+            bad += 1
+    return rows, bad
+
+
+def _append(path: Path, row: Mapping[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8", newline="\n") as handle:
+        handle.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")
+
+
+def spent(rows: Iterable[Mapping[str, Any]], bucket: str, *, now: datetime) -> float:
+    """一桶已花多少：一次性從頭累計；每月照 UTC 月份（與 X 的計費週期無關——寧可早一點歸零也不晚）。"""
+    month = now.astimezone(timezone.utc).strftime("%Y-%m")
+    total = 0.0
+    for row in rows:
+        if row.get("bucket") != bucket:
+            continue
+        if bucket == "monthly" and str(row.get("at") or "")[:7] != month:
+            continue
+        total += float(row.get("cost_usd") or 0)
+    return round(total, 6)
+
+
+def read_shadow_posts(scout_dir: Path | None = None) -> tuple[list[dict[str, Any]], int]:
+    """影子貼文（發現地圖 `shadow` 區讀）。"""
+    return _read_jsonl((scout_dir or SCOUT_DIR) / "shadow_posts.jsonl")
+
+
+def _load_state(scout_dir: Path) -> dict[str, Any]:
+    path = scout_dir / "state.json"
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _save_state(scout_dir: Path, state: Mapping[str, Any]) -> None:
+    scout_dir.mkdir(parents=True, exist_ok=True)
+    tmp = scout_dir / "state.json.tmp"
+    tmp.write_text(json.dumps(state, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    tmp.replace(scout_dir / "state.json")
+
+
+# ---------------------------------------------------------------- 一次呼叫：先擋、再送、一定記帳
+
+
+def _default_client() -> Any:
+    from fetchers import x_api
+
+    return x_api
+
+
+@dataclass
+class Session:
+    cfg: Mapping[str, Any]
+    scout_dir: Path = SCOUT_DIR
+    client: Any = None
+    confirm_unverified: bool = False
+    now: Callable[[], datetime] = field(default=lambda: datetime.now(timezone.utc))
+    #: 每次送之前等一下（全歷史搜尋限 1 次／秒；docs.x.com rate limits）。測試注入不等的。
+    sleep: Callable[[float], None] = field(default=time.sleep)
+
+    def api(self) -> Any:
+        """真的傳輸層只在第一次要送的時候才拿（關著、乾跑、被上限擋下都碰不到它）。"""
+        if self.client is None:
+            self.client = _default_client()
+        return self.client
+
+    @property
+    def runs_path(self) -> Path:
+        return self.scout_dir / "runs.jsonl"
+
+    def rows(self) -> list[dict[str, Any]]:
+        return _read_jsonl(self.runs_path)[0]
+
+    def price(self, key: str) -> float:
+        return float(self.cfg["unit_prices"][key])
+
+    def call(self, *, route: str, endpoint: str, worst: float, send: Callable[[], dict[str, Any]],
+             cost: Callable[[dict[str, Any]], float], returned: Callable[[dict[str, Any]], dict[str, Any]],
+             meta: Mapping[str, Any]) -> dict[str, Any]:
+        if not self.cfg["unit_prices_verified"] and not self.confirm_unverified:
+            raise PricesUnverified("單價還沒用電表核過（x_scout.unit_prices_verified=false）——要送請帶 --confirm-unverified-prices")
+        bucket = ROUTE_BUCKET[route]
+        cap = float(self.cfg[f"{bucket}_cap_usd"])
+        at = self.now().astimezone(timezone.utc).isoformat()
+        base = {"at": at, "route": route, "endpoint": endpoint, "bucket": bucket, "worst_usd": round(worst, 6), **meta}
+        used = spent(self.rows(), bucket, now=self.now())
+        if used + worst > cap + _EPS:
+            _append(self.runs_path, {**base, "result": "budget_exhausted", "cost_usd": 0.0,
+                                     "spent_before_usd": used, "cap_usd": cap})
+            raise BudgetExhausted(bucket, used, worst, cap)
+        from fetchers.x_api import XApiError
+
+        self.sleep(PACE_SECONDS)
+        try:
+            result = send()
+        except XApiError as exc:
+            _append(self.runs_path, {**base, "result": "error", "error": str(exc), "cost_usd": round(worst, 6)})
+            raise
+        _append(self.runs_path, {**base, "result": "ok", "returned": returned(result),
+                                 "cost_usd": round(cost(result), 6)})
+        return result
+
+
+# ---------------------------------------------------------------- 事件與查詢字
+
+
+def scout_events(inputs: Any) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    """倒著找的事件：已入圖的線索（`status=applied`）× 它對到的每一層、判過觸及的等待 × 它盯的那一層；由新到舊。
+    一手發布日只從文件本身來（與發現地圖同一支：`trace_original_date`、SourceDoc 的 `published_at`、判觸及那則線索的 `published_at`）；
+    讀不到日期或對不到層的照原因計數、不靜默丟（INV-3）。"""
+    from engine_b import discovery_map as dm
+
+    skipped: Counter[str] = Counter()
+    events: list[dict[str, Any]] = []
+    for lead_id, lead in sorted(inputs.leads.items()):
+        if lead.get("status") != "applied":
+            continue
+        _doc, primary, _from = dm._route1_primary(lead.get("refs") or {}, inputs)  # noqa: SLF001 — 同一套日期規則，不另寫一份
+        if not primary:
+            days, undated = dm.research_action_days(lead.get("refs") or {}, inputs)
+            # 入圖包裡文件日期不一（或有的沒日期）＝哪一份是一手要人判，和「完全讀不到」分開計（L12）
+            skipped["admitted_lead_primary_date_ambiguous" if len(days) > 1 or (days and undated)
+                    else "admitted_lead_no_primary_date"] += 1
+            continue
+        nodes = inputs.layers_of({**lead, "lead_id": lead_id}).nodes     # 與發現地圖同一支對照（build 也這樣帶）
+        if not nodes:
+            skipped["admitted_lead_no_layer"] += 1
+            continue
+        companies = sorted({str(c) for c in (lead.get("entities") or {}).get("company_ids") or () if str(c).startswith("co:")})
+        for node in nodes:
+            events.append({"event_id": f"lead:{lead_id}#{node}", "kind": "admitted_lead", "source_id": lead_id,
+                           "node": str(node), "company_ids": companies, "primary_published_at": primary})
+    for watch in inputs.watches:
+        touched = [(home, entry) for home, entry in dm.touch_entries(watch) if entry.get("touches") == "yes"]
+        if not touched:
+            continue
+        days = sorted(day for day in (dm._day((inputs.leads.get(str(entry.get("lead_id") or "")) or {}).get("published_at"))  # noqa: SLF001
+                                      for home, entry in touched if home != "poll_hits") if day)
+        if not days:
+            skipped["touched_watch_no_primary_date"] += 1
+            continue
+        if not watch.get("node"):
+            skipped["touched_watch_no_layer"] += 1
+            continue
+        companies = sorted({str(c) for c in watch.get("entities") or () if str(c).startswith("co:")})
+        events.append({"event_id": f"watch:{watch.get('watch_id')}", "kind": "touched_watch",
+                       "source_id": str(watch.get("watch_id")), "node": str(watch["node"]), "company_ids": companies,
+                       "primary_published_at": days[0]})
+    events.sort(key=lambda e: (e["primary_published_at"], e["event_id"]), reverse=True)
+    return events, dict(sorted(skipped.items()))
+
+
+@dataclass(frozen=True)
+class Vocab:
+    """查詢字的原料：節點英文名、中文標籤、公司寫法（名冊）。"""
+    node_names: Mapping[str, str]
+    zh_labels: Mapping[str, str]
+    company_forms: Callable[[str], Sequence[str]]
+
+
+def load_vocab(node_names: Mapping[str, str] | None) -> Vocab:
+    from identity.registry import get_registry
+    from query.bottleneck import company_name_forms
+
+    try:
+        labels = json.loads(NODE_LABELS_ZH.read_text(encoding="utf-8")).get("labels") or {}
+    except (OSError, ValueError):
+        labels = {}
+    registry = get_registry()
+
+    def forms(company_id: str) -> Sequence[str]:
+        company = registry.company(company_id)
+        return company_name_forms(company) if company else ()
+
+    return Vocab(node_names=dict(node_names or {}), zh_labels=dict(labels), company_forms=forms)
+
+
+def _term(text: str) -> str:
+    cleaned = str(text).replace('"', " ").strip()
+    return f'"{cleaned}"' if re.search(r"[^A-Za-z0-9_]", cleaned) else cleaned
+
+
+def _or(terms: Sequence[str]) -> str:
+    unique = list(dict.fromkeys(t for t in (str(x).replace('"', " ").strip() for x in terms) if len(t) >= 2))
+    if not unique:
+        return ""
+    body = " OR ".join(_term(t) for t in unique)
+    return f"({body})" if len(unique) > 1 else body
+
+
+_PAREN = re.compile(r"\s*[（(]([^（）()]*)[）)]")
+
+
+def layer_terms(name: str | None) -> list[str]:
+    """一層的字：去掉括號的本名＋括號裡的短寫法（不含空白、最多 10 字；「AOI / AVI」拆成兩個）。
+    9D.4 乾跑看到節點名像「Indium Phosphide (InP) epitaxial wafer (laser and photodetector epi)」——整串當精確片語
+    幾乎沒有人照打，計數 0 會被誤記成「沒有人先講」。"""
+    text = str(name or "").strip()
+    if not text:
+        return []
+    base = re.sub(r"\s+", " ", _PAREN.sub("", text)).strip()
+    shorts = [part.strip() for inner in _PAREN.findall(text) for part in re.split(r"[/,、，]", inner)]
+    return list(dict.fromkeys(t for t in (base, *shorts) if t and (t == base or (len(t) <= 10 and " " not in t))))
+
+
+def event_query(event: Mapping[str, Any], vocab: Vocab) -> str | None:
+    """機械產生（plan：那一層的英文節點名＋中文標籤＋事件具名公司的名冊寫法最多 3 個）：(層) (公司) -is:retweet。
+    層的字一個都沒有就回 None（不拿公司名單獨去搜——那會撈到公司的每一件事）。"""
+    node = str(event["node"])
+    layer = _or([*layer_terms(vocab.node_names.get(node)), *layer_terms(vocab.zh_labels.get(node))])
+    if not layer:
+        return None
+    forms: list[str] = []
+    for company_id in event.get("company_ids") or ():
+        for form in sorted(vocab.company_forms(company_id), key=lambda f: (len(f), f)):
+            if form not in forms:
+                forms.append(form)
+                break                                 # 每家公司取最短的那一個寫法
+        if len(forms) >= MAX_COMPANY_FORMS:
+            break
+    company = _or(forms)
+    return " ".join(part for part in (layer, company, "-is:retweet") if part)
+
+
+def event_window(primary: str, days: int) -> tuple[str, str]:
+    """一手發布日前 `days` 天的 00:00 到前 1 天的 23:59:59（UTC）——不含一手發布當天。"""
+    day = date.fromisoformat(primary[:10])
+    return (f"{(day - timedelta(days=days)).isoformat()}T00:00:00Z", f"{(day - timedelta(days=1)).isoformat()}T23:59:59Z")
+
+
+def counts_pages(days: int) -> int:
+    from fetchers.x_api import COUNTS_DAYS_PER_PAGE
+
+    return max(1, math.ceil(days / COUNTS_DAYS_PER_PAGE))
+
+
+def _done_keys(rows: Iterable[Mapping[str, Any]]) -> set[tuple[str, str, str]]:
+    """已經查完的（查詢字雜湊, 起, 訖）：計數 0、或讀過那一頁。不重複付錢。"""
+    done: set[tuple[str, str, str]] = set()
+    for row in rows:
+        if row.get("result") != "ok":
+            continue
+        key = (str(row.get("query_hash")), *[str(x) for x in (row.get("window") or ("", ""))])
+        if row.get("endpoint") == "search_all":
+            done.add(key)
+        elif row.get("endpoint") == "counts_all" and int((row.get("returned") or {}).get("total") or 0) == 0:
+            done.add(key)
+    return done
+
+
+def _candidate_id(route: str, event_id: str | None, post_id: str | None, handle: str | None) -> str:
+    raw = "|".join(str(x or "") for x in (route, event_id, post_id, handle))
+    return "cand_" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:12]
+
+
+def _days_early(primary: str | None, post_at: Any) -> int | None:
+    try:
+        post = datetime.fromisoformat(str(post_at).replace("Z", "+00:00")).date()
+        return (date.fromisoformat(str(primary)[:10]) - post).days
+    except (TypeError, ValueError):
+        return None
+
+
+def _search(session: Session, *, route: str, query: str, start: str, end: str, meta: Mapping[str, Any]) -> dict[str, Any] | None:
+    """先計數、大於 0 才讀一頁。回 None＝沒有人講（計數那一列就是紀錄）。"""
+    days = (date.fromisoformat(end[:10]) - date.fromisoformat(start[:10])).days + 1
+    pages = counts_pages(days)
+    qh = query_hash(query)
+    common = {"query": query, "query_hash": qh, "window": [start, end], **meta}
+    counted = session.call(
+        route=route, endpoint="counts_all", worst=pages * session.price("counts_request"),
+        send=lambda: session.api().count_all(query, start_time=start, end_time=end, max_pages=pages),
+        cost=lambda r: int(r.get("requests") or 0) * session.price("counts_request"),
+        returned=lambda r: {"total": int(r.get("total") or 0), "requests": int(r.get("requests") or 0),
+                            "truncated": bool(r.get("truncated"))},
+        meta=common)
+    if int(counted.get("total") or 0) == 0:
+        return None
+    size = int(session.cfg["max_posts_per_query"])
+    return session.call(
+        route=route, endpoint="search_all",
+        worst=size * session.price("post_read") + size * session.price("user_read"),
+        send=lambda: session.api().search_all(query, start_time=start, end_time=end, max_results=size),
+        cost=lambda r: (int(r.get("posts_returned") or 0) * session.price("post_read")
+                        + int(r.get("users_returned") or 0) * session.price("user_read")),
+        returned=lambda r: {"posts": int(r.get("posts_returned") or 0), "users": int(r.get("users_returned") or 0)},
+        meta=common)
+
+
+def backfill(session: Session, events: Sequence[Mapping[str, Any]], vocab: Vocab, *, route: str = "backfill",
+             dry_run: bool = False, limit: int | None = None, own: set[str] | None = None) -> dict[str, Any]:
+    """倒著找。到上限（`BudgetExhausted`）往上丟，呼叫端印「停下等你」。"""
+    own = own or set()
+    window_days = int(session.cfg["window_days_before_primary"])
+    done = _done_keys(session.rows())
+    counts: Counter[str] = Counter()
+    planned: list[dict[str, Any]] = []
+    sent = 0
+    candidates_path = session.scout_dir / "candidates.jsonl"
+    for event in events:
+        query = event_query(event, vocab)
+        if query is None:
+            counts["no_query_terms"] += 1
+            continue
+        try:
+            check_query(query, session.cfg)
+        except QueryRefused:
+            counts["query_refused"] += 1
+            continue
+        start, end = event_window(str(event["primary_published_at"]), window_days)
+        if (query_hash(query), start, end) in done:
+            counts["already_searched"] += 1
+            continue
+        if limit is not None and sent >= limit:
+            counts["over_limit"] += 1
+            continue
+        sent += 1
+        if dry_run:
+            planned.append({"event_id": event["event_id"], "primary_published_at": event["primary_published_at"],
+                            "query": query, "window": [start, end]})
+            continue
+        found = _search(session, route=route, query=query, start=start, end=end,
+                        meta={"event_id": event["event_id"]})
+        done.add((query_hash(query), start, end))
+        if found is None:
+            counts["no_one_earlier"] += 1
+            continue
+        counts["searched"] += 1
+        for post in found.get("posts") or ():
+            handle = str(post.get("username") or "").lower() or None
+            _append(candidates_path, {
+                "candidate_id": _candidate_id(route, str(event["event_id"]), post.get("id"), handle),
+                "route": route, "event_id": event["event_id"], "node": event["node"],
+                "primary_published_at": event["primary_published_at"], "query_hash": query_hash(query),
+                "handle": handle, "post_id": post.get("id"), "post_published_at": post.get("created_at"),
+                "text": post.get("text"), "days_early": _days_early(str(event["primary_published_at"]), post.get("created_at")),
+                "own_account": bool(handle and handle in own), "found_at": session.now().astimezone(timezone.utc).isoformat()})
+            counts["hits"] += 1
+    return {"counts": dict(sorted(counts.items())), "planned": planned}
+
+
+def gap(session: Session, *, dry_run: bool = False, own: set[str] | None = None) -> dict[str, Any]:
+    """從缺口找：`gap_queries` 每一組字搜近 90 天（到現在前 1 分鐘）。"""
+    own = own or set()
+    now = session.now().astimezone(timezone.utc).replace(microsecond=0)
+    start = (now - timedelta(days=GAP_WINDOW_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    end = (now - timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    counts: Counter[str] = Counter()
+    planned: list[dict[str, Any]] = []
+    for words in session.cfg["gap_queries"]:
+        query = words if "-is:retweet" in words else f"{words} -is:retweet"
+        try:
+            check_query(query, session.cfg)
+        except QueryRefused:
+            counts["query_refused"] += 1
+            continue
+        if dry_run:
+            planned.append({"query": query, "window": [start, end]})
+            continue
+        found = _search(session, route="gap", query=query, start=start, end=end, meta={"gap_words": words})
+        if found is None:
+            counts["no_one"] += 1
+            continue
+        counts["searched"] += 1
+        for post in found.get("posts") or ():
+            handle = str(post.get("username") or "").lower() or None
+            text = str(post.get("text") or "")
+            _append(session.scout_dir / "candidates.jsonl", {
+                "candidate_id": _candidate_id("gap", words, post.get("id"), handle), "route": "gap", "event_id": None,
+                "gap_words": words, "query_hash": query_hash(query), "handle": handle, "post_id": post.get("id"),
+                "post_published_at": post.get("created_at"), "text": text, "days_early": None,
+                "has_checkable": bool(_CHECKABLE.search(text)), "own_account": bool(handle and handle in own),
+                "found_at": session.now().astimezone(timezone.utc).isoformat()})
+            counts["hits"] += 1
+    return {"counts": dict(sorted(counts.items())), "planned": planned}
+
+
+def _user_id(session: Session, handle: str, *, route: str) -> str:
+    state = _load_state(session.scout_dir)
+    cached = (state.get("user_ids") or {}).get(handle)
+    if cached:
+        return str(cached)
+    from fetchers.x_api import SCOUT_USER_AGENT
+
+    user_id = session.call(
+        route=route, endpoint="user_lookup", worst=session.price("user_read"),
+        send=lambda: {"id": session.api().get_user_id(handle, user_agent=SCOUT_USER_AGENT)},
+        cost=lambda _r: session.price("user_read"), returned=lambda _r: {"users": 1},
+        meta={"handle": handle})["id"]
+    state = _load_state(session.scout_dir)
+    state.setdefault("user_ids", {})[handle] = str(user_id)
+    _save_state(session.scout_dir, state)
+    return str(user_id)
+
+
+def trail(session: Session, handle: str, *, max_posts: int | None = None, own: set[str] | None = None) -> dict[str, Any]:
+    """順藤摸瓜：`handle` 最近一頁貼文引用了誰的貼文、回覆了誰——每一個對象記一列候選。"""
+    own = own or set()
+    handle = handle.lstrip("@").lower()
+    if not _HANDLE.fullmatch(handle):
+        raise QueryRefused("帳號名不像 X 帳號")
+    size = max(5, min(100, int(max_posts or session.cfg["max_posts_per_query"])))
+    user_id = _user_id(session, handle, route="trail")
+    # 最壞：一則貼文可以同時是回覆又引用 → 被引用的最多 2n 則；作者＝被引用的作者（≤2n）＋回覆對象（≤n）＝3n 位
+    page = session.call(
+        route="trail", endpoint="user_posts_with_references",
+        worst=3 * size * session.price("post_read") + 3 * size * session.price("user_read"),
+        send=lambda: session.api().get_user_posts_with_references(user_id, max_results=size),
+        cost=lambda r: ((int(r.get("posts_returned") or 0) + int(r.get("referenced_returned") or 0)) * session.price("post_read")
+                        + int(r.get("users_returned") or 0) * session.price("user_read")),
+        returned=lambda r: {"posts": int(r.get("posts_returned") or 0), "referenced": int(r.get("referenced_returned") or 0),
+                            "users": int(r.get("users_returned") or 0)},
+        meta={"handle": handle})
+    users = page.get("users") or {}
+    refs = {str(p.get("id")): p for p in page.get("referenced") or ()}
+    counts: Counter[str] = Counter()
+    found_at = session.now().astimezone(timezone.utc).isoformat()
+    for post in page.get("posts") or ():
+        for ref in post.get("referenced") or ():
+            if ref.get("type") not in ("quoted", "replied_to"):
+                continue
+            target = refs.get(str(ref.get("id"))) or {}
+            who = str(users.get(str(target.get("author_id") or "")) or "").lower() or None
+            if who == handle:
+                continue
+            _append(session.scout_dir / "candidates.jsonl", {
+                "candidate_id": _candidate_id("trail", handle, ref.get("id"), who), "route": "trail", "event_id": None,
+                "via": handle, "relation": ref.get("type"), "handle": who, "post_id": ref.get("id"),
+                "post_published_at": target.get("created_at"), "text": target.get("text"), "days_early": None,
+                "own_account": bool(who and who in own), "found_at": found_at})
+            counts[str(ref.get("type"))] += 1
+    return {"counts": dict(sorted(counts.items()))}
+
+
+def weekly(session: Session, *, today: date, load_inputs: Callable[[], Any] | None = None,
+           load_vocab_fn: Callable[[Any], Vocab] | None = None, own: set[str] | None = None) -> tuple[int, list[str]]:
+    """daily ①a。(exit code, 要印的行)。關著／不是那一天／單價沒核過／這週跑過：只印原因、exit 0、**不送任何請求**。"""
+    cfg = session.cfg
+    if not cfg["enabled"]:
+        return 0, ["找帳號每週那一步：關著（x_scout.enabled=false）——沒有送任何請求"]
+    if today.isoweekday() != int(cfg["weekly_weekday"]):
+        return 0, [f"找帳號每週那一步：今天不是設定的那一天（ISO 星期 {cfg['weekly_weekday']}）——沒有送任何請求"]
+    if not cfg["unit_prices_verified"]:
+        return 0, ["找帳號每週那一步：單價還沒用電表核過（9D.10）——無人值守不送"]
+    state = _load_state(session.scout_dir)
+    if state.get("last_weekly") == today.isoformat():
+        return 0, [f"找帳號每週那一步：今天（{today.isoformat()}）已經跑過"]
+    from fetchers.x_api import SCOUT_USER_AGENT
+
+    lines: list[str] = []
+    try:
+        for handle in cfg["shadow_accounts"]:
+            user_id = _user_id(session, handle, route="weekly")
+            since_id = ((_load_state(session.scout_dir).get("since_ids") or {}).get(handle))
+            size = int(cfg["max_posts_per_query"])
+            start = None if since_id else f"{(today - timedelta(days=7)).isoformat()}T00:00:00Z"
+            page = session.call(
+                route="weekly", endpoint="user_posts", worst=size * session.price("post_read"),
+                send=lambda: session.api().get_user_posts_page(user_id, since_id=since_id, start_time=start,
+                                                               max_results=size, user_agent=SCOUT_USER_AGENT),
+                cost=lambda r: len(r.get("posts") or ()) * session.price("post_read"),
+                returned=lambda r: {"posts": len(r.get("posts") or ())}, meta={"handle": handle})
+            posts = list(page.get("posts") or ())
+            fetched_at = session.now().astimezone(timezone.utc).isoformat()
+            for post in posts:
+                _append(session.scout_dir / "shadow_posts.jsonl", {
+                    "handle": handle, "post_id": post.get("id"), "published_at": post.get("created_at"),
+                    "text": post.get("text"), "fetched_at": fetched_at})
+            if posts:
+                state = _load_state(session.scout_dir)
+                state.setdefault("since_ids", {})[handle] = max((str(p.get("id")) for p in posts), key=lambda x: (len(x), x))
+                _save_state(session.scout_dir, state)
+            lines.append(f"影子試用 {handle}：新貼文 {len(posts)} 則")
+        inputs = (load_inputs or _load_map_inputs)()
+        events, skipped = scout_events(inputs)
+        # 「上次之後新證實的」＝上一次每週那一步還沒看過的事件（一手日期舊、這週才入圖的也算新）；
+        # 第一次跑沒有上一次，只取一手發布日在最近 WEEKLY_FIRST_LOOKBACK_DAYS 天內的（舊的歸一次性回推，不吃每月那一桶）
+        seen = state.get("weekly_seen_events")
+        if isinstance(seen, list):
+            fresh = [e for e in events if e["event_id"] not in set(seen)]
+            basis = "上次每週那一步之後新證實的事件"
+        else:
+            floor = (today - timedelta(days=WEEKLY_FIRST_LOOKBACK_DAYS)).isoformat()
+            fresh = [e for e in events if str(e["primary_published_at"]) >= floor]
+            basis = f"第一次跑：一手發布日 {floor} 起的事件"
+        summary = backfill(session, fresh, (load_vocab_fn or (lambda i: load_vocab(i.node_names)))(inputs),
+                           route="weekly", own=own)
+        lines.append(f"倒著找（{basis}，{len(fresh)}／{len(events)} 件）：{summary['counts'] or '無'}｜跳過 {skipped or '無'}")
+    except BudgetExhausted as exc:
+        lines.append(f"⚠ 已達上限、停下等你：{exc}")
+        return 0, lines                               # 不記 last_weekly 與看過的事件：下週同一批重來（已查完的由帳去重）
+    state = _load_state(session.scout_dir)
+    state["last_weekly"] = today.isoformat()
+    state["weekly_seen_events"] = sorted(e["event_id"] for e in events)
+    _save_state(session.scout_dir, state)
+    return 0, lines
+
+
+def _load_map_inputs() -> Any:
+    from engine_b import discovery_map as dm
+
+    return dm.load_inputs()
+
+
+# ---------------------------------------------------------------- 提名單
+
+
+def nominations(candidates: Sequence[Mapping[str, Any]], judgments: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """判讀為 yes 的命中照帳號列。沒判過的只計數；段內照帳號字母序（沒有分數、不照件數排）。"""
+    latest: dict[str, str] = {}
+    for row in judgments:
+        if row.get("mark") in MARKS:
+            latest[str(row.get("candidate_id"))] = str(row["mark"])
+    by_handle: dict[str, dict[str, Any]] = {}
+    unjudged = 0
+    for cand in candidates:
+        cid = str(cand.get("candidate_id"))
+        mark = latest.get(cid)
+        if mark is None:
+            unjudged += 1
+            continue
+        handle = str(cand.get("handle") or "")
+        if not handle:
+            continue
+        entry = by_handle.setdefault(handle, {"handle": handle, "own_account": bool(cand.get("own_account")),
+                                              "yes": [], "partial": 0, "no": 0})
+        if mark == "yes":
+            entry["yes"].append({"event_id": cand.get("event_id"), "days_early": cand.get("days_early"),
+                                 "text": cand.get("text"), "route": cand.get("route"), "candidate_id": cid})
+        else:
+            entry[mark] += 1
+    front, rest = [], []
+    for handle in sorted(by_handle):
+        entry = by_handle[handle]
+        early_events = {y["event_id"] for y in entry["yes"]
+                        if y["event_id"] and isinstance(y["days_early"], int) and y["days_early"] > 0}
+        entry["early_events"] = len(early_events)
+        (front if len(early_events) >= 2 else rest).append(entry)
+    return {"front": front, "rest": rest, "unjudged": unjudged}
+
+
+def mark(scout_dir: Path, candidate_id: str, verdict: str, *, by: str, now: datetime) -> None:
+    if verdict not in MARKS:
+        raise ValueError(f"判讀只收 {'／'.join(MARKS)}")
+    known = {str(c.get("candidate_id")) for c in _read_jsonl(scout_dir / "candidates.jsonl")[0]}
+    if candidate_id not in known:
+        raise ValueError(f"沒有這一筆候選：{candidate_id}")
+    _append(scout_dir / "judgments.jsonl", {"candidate_id": candidate_id, "mark": verdict, "by": by,
+                                            "at": now.astimezone(timezone.utc).isoformat()})
+
+
+# ---------------------------------------------------------------- 心跳那一行（零網路）
+
+
+def heartbeat_line(*, scout_dir: Path | None = None, config_path: Path | None = None, now: datetime | None = None) -> str:
+    """心跳段 1：「找帳號：本月 $a／15｜一次性回推 $b／10｜影子試用 N 個帳號｜上次每週那一步 MM-DD」；
+    任一桶最近一次是被上限擋下就印「⚠ 已達上限、停下等你」。設定讀不到就說讀不到。"""
+    scout_dir = scout_dir or SCOUT_DIR
+    now = now or datetime.now(timezone.utc)
+    try:
+        cfg = load_config(config_path)
+    except (OSError, ValueError) as exc:
+        return f"找帳號：**設定讀不到**（{exc}）——不會送任何請求"
+    rows, bad = _read_jsonl(scout_dir / "runs.jsonl")
+    last_weekly = _load_state(scout_dir).get("last_weekly")
+    text = (f"找帳號：本月 ${spent(rows, 'monthly', now=now):.2f}／{float(cfg['monthly_cap_usd']):g}"
+            f"｜一次性回推 ${spent(rows, 'one_time', now=now):.2f}／{float(cfg['one_time_cap_usd']):g}"
+            f"｜影子試用 {len(cfg['shadow_accounts'])} 個帳號"
+            f"｜上次每週那一步 {str(last_weekly)[5:10] if last_weekly else '還沒跑過'}")
+    if not cfg["enabled"]:
+        text += "（每週那一步關著）"
+    if not cfg["unit_prices_verified"]:
+        text += "｜單價還沒用電表核過"
+    blocked = []
+    for bucket in BUCKETS:
+        mine = [r for r in rows if r.get("bucket") == bucket]
+        if mine and mine[-1].get("result") == "budget_exhausted":
+            blocked.append("一次性" if bucket == "one_time" else "每月")
+    if bad:
+        text += f"｜⚠ 帳有 {bad} 行讀不懂"
+    if blocked:
+        return f"⚠ {text}｜**已達上限、停下等你**（{'、'.join(blocked)}）"
+    return text
+
+
+# ---------------------------------------------------------------- CLI
+
+
+def _print_nominations(result: Mapping[str, Any]) -> None:
+    print(f"提名單（沒判過的 {result['unjudged']} 筆不計）")
+    print("— 在 2 件以上不同事件早於一手：")
+    for entry in result["front"] or ():
+        print(f"  {entry['handle']}{'（現有帳號）' if entry['own_account'] else ''}：早於一手 {entry['early_events']} 件"
+              f"｜yes {len(entry['yes'])}、partial {entry['partial']}、no {entry['no']}")
+        for y in entry["yes"]:
+            print(f"    · {y['event_id'] or '（沒有事件）'}｜早 {y['days_early']} 天｜{y['route']}｜{str(y['text'] or '')[:120]}")
+    if not result["front"]:
+        print("  （沒有）")
+    print("— 其餘（只計數）：" + ("、".join(f"{e['handle']} yes {len(e['yes'])}" for e in result["rest"]) or "（沒有）"))
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m engine_b.source_scout", description="找帳號（Phase 9D Step 9D.4）")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("spend", help="兩桶已花與上限")
+    for name in ("backfill", "gap"):
+        p = sub.add_parser(name)
+        p.add_argument("--dry-run", action="store_true", help="只列會搜的與搜尋字，不送")
+        p.add_argument("--confirm-unverified-prices", action="store_true")
+        if name == "backfill":
+            p.add_argument("--limit", type=int, default=None, help="這一輪最多送幾件事件")
+    p_trail = sub.add_parser("trail")
+    p_trail.add_argument("handle")
+    p_trail.add_argument("--max", type=int, default=None)
+    p_trail.add_argument("--confirm-unverified-prices", action="store_true")
+    sub.add_parser("weekly", help="daily ①a（關著或不是那一天只印原因）")
+    p_nom = sub.add_parser("nominate")
+    p_nom.add_argument("--mark", nargs=2, metavar=("CANDIDATE_ID", "VERDICT"))
+    p_nom.add_argument("--by", default="interactive")
+    args = parser.parse_args(argv)
+
+    now = datetime.now(timezone.utc)
+    if args.command == "nominate":
+        if args.mark:
+            mark(SCOUT_DIR, args.mark[0], args.mark[1], by=args.by, now=now)
+            print(f"✓ 判讀 {args.mark[0]} → {args.mark[1]}（{args.by}）")
+            return 0
+        _print_nominations(nominations(_read_jsonl(SCOUT_DIR / "candidates.jsonl")[0],
+                                       _read_jsonl(SCOUT_DIR / "judgments.jsonl")[0]))
+        return 0
+    if args.command == "spend":
+        print(heartbeat_line(now=now))
+        return 0
+    try:
+        cfg = load_config()
+    except (OSError, ValueError) as exc:
+        print(f"✗ x_scout 設定讀不到或不合法：{exc}——不送任何請求", file=sys.stderr)
+        return 2
+    session = Session(cfg=cfg, confirm_unverified=bool(getattr(args, "confirm_unverified_prices", False)))
+    own = own_handles()
+    from fetchers.x_api import XApiError
+
+    try:
+        if args.command == "weekly":
+            code, lines = weekly(session, today=datetime.now().date(), own=own)
+            for line in lines:
+                print(line)
+            return code
+        if args.command == "trail":
+            print(f"順藤摸瓜 {args.handle}：{trail(session, args.handle, max_posts=args.max, own=own)['counts']}")
+            return 0
+        if args.command == "gap":
+            result = gap(session, dry_run=args.dry_run, own=own)
+        else:
+            inputs = _load_map_inputs()
+            events, skipped = scout_events(inputs)
+            print(f"事件 {len(events)} 件（跳過：{skipped or '無'}）")
+            result = backfill(session, events, load_vocab(inputs.node_names), dry_run=args.dry_run,
+                              limit=args.limit, own=own)
+        for row in result["planned"]:
+            print(f"· {row.get('event_id') or ''} {row.get('primary_published_at') or ''}｜{row['window'][0][:10]}～{row['window'][1][:10]}｜{row['query']}")
+        print(f"{'（乾跑，沒有送）' if getattr(args, 'dry_run', False) else ''}{result['counts']}")
+        return 0
+    except PricesUnverified as exc:
+        print(f"✗ {exc}", file=sys.stderr)
+        return 2
+    except BudgetExhausted as exc:
+        print(f"⚠ 已達上限、停下等你：{exc}")
+        return 0
+    except QueryRefused as exc:
+        print(f"✗ {exc}", file=sys.stderr)
+        return 2
+    except XApiError as exc:
+        print(f"✗ X API 失敗：{exc}（已照最壞花費記帳）", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

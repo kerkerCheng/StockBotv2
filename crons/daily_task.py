@@ -148,6 +148,11 @@ class DailyStep:
 DAILY_STEPS: tuple[DailyStep, ...] = (
     DailyStep("01_harvest", "harvest（X／EDGAR／MOPS／feeds）",
               ("crons/harvest_leads.py",), 20, True, True),
+    # ①a 找帳號每週那一步（Phase 9D Step 9D.4；付費上限 [1045]）：零 LLM；關著、不是 weekly_weekday 那天、單價沒核過都只印原因、exit 0。
+    # 只寫 library/private/source_scout/（不寫任何 registry），但宣告 writes=True：別的 writer 持鎖時整步跳過——
+    # 兩個行程同時記同一本花費帳，上限檢查會各自放行（上限只在單一 writer 下成立）。
+    DailyStep("01a_source_scout", "找帳號：影子試用與倒著找（每週一次；關著或不是那一天只印原因）",
+              ("-m", "engine_b.source_scout", "weekly"), 10, True, True),
     # ①b–①e 外部雷達：harvest 之後、⑥ triage 批次之前（同一輪就進 triage，排在所有非雷達 lead 之前——12-10 改）。
     # ①b 只寫 library/private 的批次檔（不寫共用 state，所以不取鎖）；①e 寫 lead registry。
     DailyStep("01b_radar_prepare", "外部雷達：組主題與在盯的條件（不讀持股）",

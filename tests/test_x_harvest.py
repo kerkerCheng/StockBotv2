@@ -182,7 +182,7 @@ def test_harvest_preserves_media_metadata_and_private_cache_ref(monkeypatch) -> 
 
 
 def test_x_client_hydrates_note_tweet_and_media(monkeypatch) -> None:
-    def fake_get(path, params, token):
+    def fake_get(path, params, token, **_kw):
         assert path == "/users/123/tweets"
         assert "note_tweet" in params["tweet.fields"]
         assert params["expansions"] == "attachments.media_keys"
@@ -209,7 +209,7 @@ def test_x_client_hydrates_note_tweet_and_media(monkeypatch) -> None:
 
 
 def test_x_client_can_refresh_exact_post_id(monkeypatch) -> None:
-    def fake_get(path, params, token):
+    def fake_get(path, params, token, **_kw):
         assert path == "/tweets"
         assert params["ids"] == "900"
         return {"data": [{"id": "900", "text": "full"}]}
@@ -221,7 +221,7 @@ def test_x_client_can_refresh_exact_post_id(monkeypatch) -> None:
 def test_x_client_paginates_bounded_time_window(monkeypatch) -> None:
     calls = []
 
-    def fake_get(path, params, token):
+    def fake_get(path, params, token, **_kw):
         calls.append(dict(params))
         if "pagination_token" not in params:
             return {
@@ -246,7 +246,7 @@ def test_x_client_paginates_bounded_time_window(monkeypatch) -> None:
 
 
 def test_x_client_marks_window_truncated_at_cost_cap(monkeypatch) -> None:
-    def fake_get(path, params, token):
+    def fake_get(path, params, token, **_kw):
         return {
             "data": [{"id": str(params["max_results"]), "text": "x"}],
             "meta": {"next_token": "more"},
@@ -266,7 +266,7 @@ def test_x_client_marks_window_truncated_at_cost_cap(monkeypatch) -> None:
 def test_x_client_paginates_bounded_since_id(monkeypatch) -> None:
     calls = []
 
-    def fake_get(path, params, token):
+    def fake_get(path, params, token, **_kw):
         calls.append(dict(params))
         if "pagination_token" not in params:
             return {

@@ -128,6 +128,23 @@ def test_sourcedoc_date_by_id_and_by_url():
     assert got == {"tech:a": ("source_doc", 4), "tech:b": ("source_doc_url", 2)}
 
 
+def test_research_action_manifest_dates_only_when_every_doc_is_the_same_day():
+    """9D.4：入圖包的文件清單走到 SourceDoc。全部同一天才用；日期不一或有一份沒日期＝哪一份是一手要人判，照 unknown。"""
+    leads = [lead("l1", status="applied", refs={"research_action_id": "ra_same"}),
+             lead("l2", status="applied", refs={"research_action_id": "ra_mixed"}),
+             lead("l3", status="applied", refs={"research_action_id": "ra_partial"})]
+    out = dm.build(inputs(leads, layers={"l1": ("tech:a",), "l2": ("tech:b",), "l3": ("tech:c",)},
+                          sourcedoc_by_id={"d1": "2026-10-05T08:00:00Z", "d2": "2026-10-05", "d3": "2023-05-09",
+                                           "d4": None},
+                          ra_doc_ids={"ra_same": ["d2", "d1"], "ra_mixed": ["d1", "d3"], "ra_partial": ["d1", "d4"]}))
+    got = {r["layer"]: (r["confirmed_by"]["date_from"], r["confirmed_by"]["doc"], r["confirmed_by"]["days_early"])
+           for r in out["rows"]}
+    assert got == {"tech:a": ("research_action", "d1", 4), "tech:b": (None, None, None), "tech:c": (None, None, None)}
+    probe = inputs([])
+    probe.ra_doc_ids, probe.sourcedoc_by_id = {"ra_mixed": ["d1", "d3"]}, {"d1": "2026-10-05", "d3": "2023-05-09"}
+    assert dm.research_action_days({"research_action_id": "ra_mixed"}, probe) == ({"2026-10-05", "2023-05-09"}, 0)
+
+
 def test_triage_no_go_posts_still_count_as_pointed():
     leads = [lead("l1", status="triaged_no_go"), lead("l2", status="parked", published="2026-10-03T00:00:00Z")]
     out = dm.build(inputs(leads))

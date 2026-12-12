@@ -18,6 +18,26 @@
     "media_max_bytes": 20971520,
     "monthly_spend_cap_usd": 10
   },
+  "x_scout": {
+    "_doc": "找帳號（Phase 9D Step 9D.4；engine_b/source_scout.py）。使用者 2026-12-12 核准：一次性 10 美元（倒著找回推、從缺口找、順藤摸瓜）、每月 15 美元（每週影子試用與順便倒著找）；稽核編號 [1045]。每個鍵都必填，缺鍵或越界 fail closed（比照 x_accounts.monthly_spend_cap_usd）。enabled 只管 daily 的每週那一步；unit_prices_verified=false 時任何會花錢的子命令都要帶 --confirm-unverified-prices 才送（只有 9D.10 的電表探針用），無人值守的每週那一步一律不送。unit_prices 是 2026-12-12 讀 docs.x.com 定價頁的值（讀一則貼文、每位作者、全歷史計數每次請求），9D.10 用用量電表核過才把 unit_prices_verified 改 true。weekly_weekday 是 ISO 星期（1＝週一）。query_forbidden_terms 不得放任何人名或信箱（這份檔公開）；信箱樣式由程式另擋。",
+    "enabled": false,
+    "unit_prices_verified": false,
+    "one_time_cap_usd": 10,
+    "monthly_cap_usd": 15,
+    "unit_prices": {
+      "post_read": 0.005,
+      "user_read": 0.01,
+      "counts_request": 0.01
+    },
+    "window_days_before_primary": 90,
+    "max_posts_per_query": 20,
+    "weekly_weekday": 1,
+    "shadow_accounts": [],
+    "gap_queries": [],
+    "query_forbidden_terms": [
+      "stockbot"
+    ]
+  },
   "_feeds_note": "2026-07-25：移除 aleabitoreddit substack feed——查證確認他的產出在 X 不在 Substack（該 feed 至今只有 1 篇 2026-05-19 舊文），已由上方 x_accounts 覆蓋；他若發長文也會在 X 貼連結。2026-08-11：補外國發行人 filing watcher——SIVE.ST／IQE.L 是 EDGAR 永遠不會有的外國發行人，先前完全無自動監測（§10.11 待做 #2）。每個 feed 都經 fetch＋parse_rss 實測，不憑印象填；下方 verified_* 記錄實測結果。⚠ MFN 只載 regulatory disclosure，純商業 PR（如 2026-04-15 Jabil 合作）不在其中，故 sivers 需兩個 feed 互補。⚠ 兩個 feed 都是瑞典文＋英文雙語各發一篇，同一事件會產生兩筆 lead（URL hash 不同），由 triage 過濾。",
   "_feeds_provenance_note": "2026-09-24（Phase 1 Step 1.4；C2）：每個 feed 必須宣告 company_id（registry 的 co:*；聚合型寫 null）與 source_class（primary＝公司自己或法定揭露管道發的正式文件；secondary＝轉述、新聞聚合）。harvest 登記時寫成 lead 自己的頂層欄位；語意 watch（反證條件）只比對 primary、不看 triage 的 tier。EDGAR／MOPS 由程式固定為 primary、公司由 ticker 經 registry 解析。缺欄或解析不到 → load_config fail closed。",
   "feeds": [

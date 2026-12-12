@@ -52,7 +52,17 @@ def bearer_token() -> str:
     return token
 
 
-def _get(path: str, params: dict[str, Any], token: str) -> dict[str, Any]:
+#: harvest 既有的 UA（照舊：換它是另一個 change——9E 正在影子量 harvest 的產出）。
+HARVEST_USER_AGENT = "StockBotv2-harvest/1.0"
+#: 找帳號（Phase 9D Step 9D.4）用的 UA：**不帶專案名**（plan §0：對外請求不帶信箱、姓名、專案名）。
+SCOUT_USER_AGENT = "research-reader/1.0"
+#: 全歷史計數每頁最多 31 天（docs.x.com「Post Counts」：Results paginate at 31 days per response）。
+COUNTS_DAYS_PER_PAGE = 31
+#: 全歷史搜尋一頁回幾則的上下限（docs.x.com `search-all-posts`：max_results minimum 10、maximum 500）。
+SEARCH_MIN_RESULTS, SEARCH_MAX_RESULTS = 10, 500
+
+
+def _get(path: str, params: dict[str, Any], token: str, *, user_agent: str = HARVEST_USER_AGENT) -> dict[str, Any]:
     url = f"{API_BASE}{path}"
     if params:
         url += "?" + urllib.parse.urlencode(params)
@@ -60,7 +70,7 @@ def _get(path: str, params: dict[str, Any], token: str) -> dict[str, Any]:
         url,
         headers={
             "Authorization": f"Bearer {token}",
-            "User-Agent": "StockBotv2-harvest/1.0",
+            "User-Agent": user_agent,
         },
     )
     try:
@@ -73,13 +83,13 @@ def _get(path: str, params: dict[str, Any], token: str) -> dict[str, Any]:
         raise XApiError(f"transport_error:{type(exc).__name__}") from None
 
 
-def get_user_id(username: str, token: str | None = None) -> str:
+def get_user_id(username: str, token: str | None = None, *, user_agent: str = HARVEST_USER_AGENT) -> str:
     """username → numeric user id。呼叫端應快取結果以免重複計費。"""
     token = token or bearer_token()
     handle = username.lstrip("@").strip()
     if not handle:
         raise XApiError("empty_username")
-    payload = _get(f"/users/by/username/{handle}", {}, token)
+    payload = _get(f"/users/by/username/{handle}", {}, token, user_agent=user_agent)
     user_id = ((payload or {}).get("data") or {}).get("id")
     if not user_id:
         raise XApiError("user_not_found")
@@ -121,6 +131,7 @@ def get_user_posts_page(
     exclude_replies: bool = True,
     exclude_retweets: bool = True,
     token: str | None = None,
+    user_agent: str = HARVEST_USER_AGENT,
 ) -> dict[str, Any]:
     """取一頁 user timeline，保留 next_token 供 bounded backfill 使用。"""
     token = token or bearer_token()
@@ -145,7 +156,7 @@ def get_user_posts_page(
         params["end_time"] = str(end_time)
     if pagination_token:
         params["pagination_token"] = str(pagination_token)
-    payload = _get(f"/users/{user_id}/tweets", params, token)
+    payload = _get(f"/users/{user_id}/tweets", params, token, user_agent=user_agent)
     next_token = ((payload.get("meta") or {}).get("next_token"))
     return {
         "posts": _hydrate_posts(payload),
@@ -281,6 +292,101 @@ def get_posts_by_ids(
         token,
     )
     return _hydrate_posts(payload)
+
+
+# ---------------------------------------------------------------------------
+# 找帳號（Phase 9D Step 9D.4）：三支唯讀函式。端點、參數與計價依 2026-12-12 讀的 docs.x.com：
+#   全歷史搜尋 `GET /2/tweets/search/all`、全歷史計數 `GET /2/tweets/counts/all`（pay-per-use 可用）；
+#   計價：讀一則貼文 0.005、每位作者（includes.users）0.010、全歷史計數每次請求 0.010（「Counts: All」），
+#   同一 UTC 日同一資源只收一次、失敗的請求不收（pricing、post-cap 兩頁）。單價住 config，9D.10 用電表核。
+#   每支只回「這一次回了幾個資源」，花費由呼叫端（`engine_b.source_scout`）照 config 單價算、記帳。
+# ---------------------------------------------------------------------------
+
+
+def _scout_posts(payload: dict[str, Any]) -> tuple[list[dict[str, Any]], dict[str, str], list[dict[str, Any]]]:
+    """(貼文, 作者 id → 帳號, 被引用的貼文)；貼文帶作者、引用與回覆結構（不帶 metrics、不帶 media）。"""
+    includes = payload.get("includes") or {}
+    users = {str(u.get("id")): str(u.get("username") or "") for u in includes.get("users") or [] if u.get("id")}
+
+    def one(row: dict[str, Any]) -> dict[str, Any]:
+        note_text = (row.get("note_tweet") or {}).get("text")
+        author = str(row.get("author_id") or "") or None
+        return {
+            "id": str(row["id"]),
+            "text": str(note_text if note_text is not None else row.get("text") or ""),
+            "created_at": row.get("created_at"),
+            "author_id": author,
+            "username": users.get(author or "") or None,
+            "referenced": [{"type": str(r.get("type") or ""), "id": str(r.get("id") or "")}
+                           for r in row.get("referenced_tweets") or [] if r.get("id")],
+            "in_reply_to_user_id": str(row.get("in_reply_to_user_id") or "") or None,
+        }
+
+    posts = [one(row) for row in payload.get("data") or [] if row.get("id")]
+    referenced = [one(row) for row in includes.get("tweets") or [] if row.get("id")]
+    return posts, users, referenced
+
+
+def count_all(query: str, *, start_time: str, end_time: str, max_pages: int,
+              token: str | None = None) -> dict[str, Any]:
+    """全歷史計數（日粒度）。回 {"total", "requests", "truncated"}；`max_pages` 是請求數的硬上限
+    （呼叫端拿它算最壞花費——到上限就停、`truncated=True`，不多送）。"""
+    if int(max_pages) < 1:
+        raise XApiError("max_pages_below_one")
+    token = token or bearer_token()
+    total, requests, next_token = 0, 0, None
+    while requests < int(max_pages):
+        params: dict[str, Any] = {"query": query, "start_time": start_time, "end_time": end_time,
+                                  "granularity": "day"}
+        if next_token:
+            params["next_token"] = next_token
+        payload = _get("/tweets/counts/all", params, token, user_agent=SCOUT_USER_AGENT)
+        requests += 1
+        meta = payload.get("meta") or {}
+        page_total = meta.get("total_tweet_count", meta.get("total_post_count"))
+        if page_total is None:
+            page_total = sum(int(r.get("tweet_count") or r.get("post_count") or 0) for r in payload.get("data") or [])
+        total += int(page_total)
+        next_token = meta.get("next_token")
+        if not next_token:
+            return {"total": total, "requests": requests, "truncated": False}
+    return {"total": total, "requests": requests, "truncated": True}
+
+
+def search_all(query: str, *, start_time: str, end_time: str, max_results: int,
+               token: str | None = None) -> dict[str, Any]:
+    """全歷史搜尋**一頁**（不翻頁），帶作者（`expansions=author_id`）。最壞＝`max_results` 則＋同數的作者。"""
+    size = int(max_results)
+    if not SEARCH_MIN_RESULTS <= size <= SEARCH_MAX_RESULTS:
+        raise XApiError("max_results_out_of_range")
+    token = token or bearer_token()
+    payload = _get("/tweets/search/all", {
+        "query": query, "start_time": start_time, "end_time": end_time, "max_results": size,
+        "sort_order": "relevancy",
+        "tweet.fields": "created_at,author_id,note_tweet,referenced_tweets",
+        "expansions": "author_id", "user.fields": "username",
+    }, token, user_agent=SCOUT_USER_AGENT)
+    posts, users, _referenced = _scout_posts(payload)
+    return {"posts": posts, "posts_returned": len(posts), "users_returned": len(users)}
+
+
+def get_user_posts_with_references(user_id: str, *, max_results: int, token: str | None = None) -> dict[str, Any]:
+    """一頁某帳號最近的貼文（含回覆、不含純轉推），帶引用與回覆結構
+    （`expansions=referenced_tweets.id,referenced_tweets.id.author_id,in_reply_to_user_id`；docs.x.com fundamentals/expansions）。
+    最壞＝`max_results` 則＋被引用的 `max_results` 則＋作者 2×`max_results` 位。"""
+    size = int(max_results)
+    if not 5 <= size <= 100:
+        raise XApiError("max_results_out_of_range")
+    token = token or bearer_token()
+    payload = _get(f"/users/{user_id}/tweets", {
+        "max_results": size, "exclude": "retweets",
+        "tweet.fields": "created_at,author_id,note_tweet,referenced_tweets,in_reply_to_user_id",
+        "expansions": "referenced_tweets.id,referenced_tweets.id.author_id,in_reply_to_user_id",
+        "user.fields": "username",
+    }, token, user_agent=SCOUT_USER_AGENT)
+    posts, users, referenced = _scout_posts(payload)
+    return {"posts": posts, "referenced": referenced, "users": users, "posts_returned": len(posts),
+            "referenced_returned": len(referenced), "users_returned": len(users)}
 
 
 def _hydrate_posts(payload: dict[str, Any]) -> list[dict[str, Any]]:

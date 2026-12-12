@@ -301,6 +301,13 @@ def build_freshness(*, now: datetime, state_dir: Path | None, leads_path: Path,
         section.lines.append(f"harvest 來源：{harvest_absence.reason}（{harvest_absence.kind}）")
     else:
         section.lines.append("harvest 來源：**沒有任何執行紀錄**（harvest_log 為空）")
+    # 找帳號那一行（Phase 9D Step 9D.4；X 花費那一行下面）：零網路，只讀 library/private/source_scout 的帳與 x_scout 設定
+    try:
+        from engine_b.source_scout import heartbeat_line as scout_line
+
+        section.lines.append(scout_line(now=now))
+    except Exception as exc:  # noqa: BLE001 — 心跳不因一行掛掉，照實寫
+        section.lines.append(f"找帳號：**這一行組不出來**（{type(exc).__name__}）")
 
     # (b) 行情：逐檔心跳的最新完整交易日必須永遠看得到（AGENTS Beta 呈現契約）。
     beta, beta_absence = _load_state(state_dir, "beta")

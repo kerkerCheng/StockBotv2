@@ -38,6 +38,8 @@ ROOT = Path(__file__).resolve().parents[1]
 EXPECTED_STEPS = (
     # (key, argv, timeout, writes, network, kind, essential, capture, requires, llm_task)
     ("01_harvest", ("crons/harvest_leads.py",), 20, True, True, "command", False, None, None, None),
+    # Phase 9D Step 9D.4 找帳號每週那一步（零 LLM；預設關著只印原因）
+    ("01a_source_scout", ("-m", "engine_b.source_scout", "weekly"), 10, True, True, "command", False, None, None, None),
     # Phase 7 Step 7.0f 外部雷達（使用者 Q5）：只開 WebSearch 的提議＋程式驗證後寫 secondary lead
     ("01b_radar_prepare", ("-m", "engine_b.radar", "prepare", "--run-id", "{run_id}", "--out", "{radar_batch}"),
      2, False, False, "command", False, None, None, None),
@@ -544,8 +546,8 @@ def test_failed_renewal_skips_the_remaining_write_steps(tmp_path: Path, monkeypa
 
     def flaky(owner, **kw):
         calls["n"] += 1
-        # 開頭一次＋前四個寫入步驟（①②②b③；②b 是 Phase 3 Step 3.2 新增的）續期成功，之後被外人接手
-        if calls["n"] > 5:
+        # 開頭一次＋前五個寫入步驟（①①a②②b③；②b 是 Phase 3 Step 3.2、①a 是 Phase 9D Step 9D.4 新增的）續期成功，之後被外人接手
+        if calls["n"] > 6:
             raise writer_lock.WriterLockHeld({"owner": "interactive", "expires_at": "2999-01-01"})
         return real(owner, **kw)
 

@@ -24,8 +24,8 @@
 原文被一手反駁（`trace_status=contradicts`）不是開獎值，另計 `refuted`（不靜默，INV-3）。
 
 **早於一手幾天＝一手文件發布日 − 貼文發布日。** 任一邊讀不到就是 `unknown`（計數、不估）；負數照實印成「晚於一手」。
-一手發布日只從文件本身來：`refs.trace_original_date`、圖上 SourceDoc 的 `published_at`（`refs.source_doc` 或網址對到）、
-判觸及那一則 lead 的 `published_at`。T2 命中只有模型說的 `claimed_published_at`——記成 `unknown`、另列（INV-6、L18；plan §0.6）。
+一手發布日只從文件本身來：`refs.trace_original_date`、圖上 SourceDoc 的 `published_at`（`refs.source_doc` 或網址對到；
+9D.4 起也經入圖包的文件清單對到——清單裡每一份同一天才用，日期不一是判斷、照 unknown）、判觸及那一則 lead 的 `published_at`。T2 命中只有模型說的 `claimed_published_at`——記成 `unknown`、另列（INV-6、L18；plan §0.6）。
 **絕不拿 `first_seen`（登記日）或判定時間冒充發布日。**
 
 用法：
@@ -39,7 +39,7 @@ import argparse
 import json
 import statistics
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Sequence
@@ -96,6 +96,11 @@ class Inputs:
     sourcedoc_by_id: Mapping[str, str | None] | None = None            # SourceDoc id → published_at
     sourcedoc_by_url: Mapping[str, str | None] | None = None           # 正規化網址 → published_at
     absences: Mapping[str, str] | None = None                          # 讀不到的上游 → 原因
+    #: Research Action id → 它的 `document_manifest` 裡的 doc_id（9D.4 乾跑時量到：已入圖線索 192 則只能從這裡走到 SourceDoc）。
+    ra_doc_ids: Mapping[str, Sequence[str]] | None = None
+    #: 影子試用帳號的貼文（9D.4；`engine_b.source_scout` 每週拉到 `shadow_posts.jsonl`，**不在 lead registry 裡**）。
+    #: 走同一套對照，輸出在 `shadow` 區，不混進正式帳號（plan §1 9D.4 第 5 點）。
+    shadow_posts: Sequence[Mapping[str, Any]] = ()
 
 
 # ---------------------------------------------------------------- 小工具
@@ -189,7 +194,21 @@ def _route1_primary(refs: Mapping[str, Any], inputs: Inputs) -> tuple[str | None
         url = norm_url(refs.get(key))
         if url and _dt(by_url.get(url)):
             return doc, _day(by_url[url]), "source_doc_url"
+    # 經入圖包（Research Action）的文件清單走到 SourceDoc：**只在每一份都有日期、而且是同一天時**才用——
+    # 一包裡有 2023 年報與 2026 新聞時，哪一份才是證實這一則的一手是判斷，不由程式挑（9D.4 乾跑：184 則走得到、89 則日期不一）
+    days, undated = research_action_days(refs, inputs)
+    if len(days) == 1 and not undated:
+        ids = (inputs.ra_doc_ids or {}).get(str(refs.get("research_action_id") or "")) or ()
+        return doc or sorted(ids)[0], next(iter(days)), "research_action"
     return doc, None, None
+
+
+def research_action_days(refs: Mapping[str, Any], inputs: Inputs) -> tuple[set[str], int]:
+    """(入圖包文件清單在圖上的發布日集合, 沒有日期的文件數)。沒有入圖包或清單是空的＝(空集合, 0)。"""
+    by_id = inputs.sourcedoc_by_id or {}
+    ids = (inputs.ra_doc_ids or {}).get(str(refs.get("research_action_id") or "")) or ()
+    days = {day for day in (_day(by_id.get(i)) for i in ids) if day}
+    return days, sum(1 for i in ids if not _dt(by_id.get(i)))
 
 
 def lead_outcome(lead_id: str, lead: Mapping[str, Any], watches: Sequence[Mapping[str, Any]],
@@ -479,7 +498,35 @@ def build(inputs: Inputs, *, generated_at: str | None = None) -> dict[str, Any]:
                    "confirmed_leads_by_sector": {s: len(v) for s, v in sorted(sector_leads.items())}},
         "labels": {"outcomes": dict(OUTCOME_LABELS), "fates": dict(FATE_LABELS), "on_graph_then": dict(ON_GRAPH_LABELS)},
         "absences": dict(inputs.absences or {}),
+        "shadow": shadow_area(inputs, generated_at=generated_at),
     }
+
+
+def shadow_leads(posts: Iterable[Mapping[str, Any]]) -> tuple[dict[str, dict[str, Any]], int]:
+    """影子貼文 → 只活在這一次導出裡的假線索（鍵 `shadow:<handle>:<post_id>`，同一則抓兩次只算一次）。
+    (假線索, 讀不懂的列數)。`status="shadow"`：不是 lead registry 的任何狀態，開獎一律走不到 confirmed（它沒有等待、沒有追源）。"""
+    out: dict[str, dict[str, Any]] = {}
+    bad = 0
+    for post in posts:
+        handle = str(post.get("handle") or "").lstrip("@").strip().lower()
+        post_id = str(post.get("post_id") or "").strip()
+        if not handle or not post_id:
+            bad += 1
+            continue
+        text = str(post.get("text") or "")
+        out[f"shadow:{handle}:{post_id}"] = {"source": f"x:{handle}", "title": text[:160], "raw_text": text,
+                                             "published_at": post.get("published_at"), "status": "shadow",
+                                             "entities": {"company_ids": []}, "refs": {}}
+    return out, bad
+
+
+def shadow_area(inputs: Inputs, *, generated_at: str | None = None) -> dict[str, Any]:
+    """影子試用那一區：同一套對照、另一份輸出。沒有影子貼文就是空區（畫面整區不印）。"""
+    if not inputs.shadow_posts:
+        return {"people": [], "rows": [], "posts": 0, "posts_unreadable": 0}
+    pseudo, bad = shadow_leads(inputs.shadow_posts)
+    sub = build(replace(inputs, leads=pseudo, watches=(), decisions=(), shadow_posts=()), generated_at=generated_at)
+    return {"people": sub["people"], "rows": sub["rows"], "posts": len(pseudo), "posts_unreadable": bad}
 
 
 def _neg_day(day: str | None) -> int:
@@ -608,9 +655,33 @@ def load_inputs() -> Inputs:
     except (Exception, SystemExit) as exc:  # noqa: BLE001 — 圖讀不到照實寫
         admitted, by_id, by_url = None, {}, {}
         absences["graph"] = f"圖讀不到，「當時圖上有沒有」與 SourceDoc 日期都是 unknown：{type(exc).__name__}"
+    from intake.actions import read_action
+
+    ra_doc_ids: dict[str, list[str]] = {}
+    ra_bad = 0
+    for lead in leads.values():
+        refs = lead.get("refs") or {}
+        action_id = str(refs.get("research_action_id") or "")
+        if not action_id or action_id in ra_doc_ids:
+            continue
+        if lead.get("status") != "applied" and str(refs.get("trace_status") or "") not in CONFIRMED_TRACE:
+            continue                                  # 只有走得到 confirmed 的那一條路才需要一手日期
+        try:
+            manifest = read_action(action_id).get("document_manifest") or ()
+        except (OSError, ValueError):
+            ra_bad += 1
+            continue
+        ra_doc_ids[action_id] = sorted({str(d.get("doc_id")) for d in manifest if isinstance(d, Mapping) and d.get("doc_id")})
+    if ra_bad:
+        absences["research_actions"] = f"{ra_bad} 份入圖包讀不到（那幾則的一手日期照 unknown）"
+    from engine_b.source_scout import read_shadow_posts
+
+    shadow, shadow_bad = read_shadow_posts()
+    if shadow_bad:
+        absences["shadow_posts"] = f"影子貼文有 {shadow_bad} 行讀不懂（照讀得懂的算）"
     return Inputs(leads=leads, watches=watches, layers_of=layers_of, decisions=decisions, node_names=ctx.node_names,
                   node_admitted=admitted, node_sectors=sectors, dug_nodes=dug, sourcedoc_by_id=by_id,
-                  sourcedoc_by_url=by_url, absences=absences)
+                  sourcedoc_by_url=by_url, absences=absences, shadow_posts=shadow, ra_doc_ids=ra_doc_ids)
 
 
 def _show(payload: Mapping[str, Any], handle: str) -> list[str]:

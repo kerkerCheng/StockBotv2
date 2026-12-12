@@ -237,6 +237,36 @@ schtasks /Query /TN StockBotv2-BriefDeadline /FO LIST /V            # Status=Rea
 Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json            # by／stopped_why／round_left
 ```
 
+#### 找帳號怎麼跑（2026-12-12：Phase 9D Step 9D.4；付費上限 [1045]）
+
+上限與開關住 `crons/harvest_config.json` 的 `x_scout`（缺鍵、型別錯一律 fail closed）。**9D.10 用電表核單價之前**：`enabled=false`、
+`unit_prices_verified=false`——每週那一步只印原因；會花錢的子命令要帶 `--confirm-unverified-prices` 才送，而且只有 9D.10 的探針用它。
+
+```powershell
+& '.venv\Scripts\python.exe' -m engine_b.source_scout spend                         # 兩桶已花／上限（＝心跳段 1 那一行）
+& '.venv\Scripts\python.exe' -m engine_b.source_scout backfill --dry-run [--limit N] # 只列會搜的事件與搜尋字，不送
+& '.venv\Scripts\python.exe' -m engine_b.source_scout backfill --limit N --confirm-unverified-prices   # 倒著找（記一次性那一桶）
+& '.venv\Scripts\python.exe' -m engine_b.source_scout gap [--dry-run]               # 從缺口找（gap_queries；9D.10 填）
+& '.venv\Scripts\python.exe' -m engine_b.source_scout trail <handle> [--max N]      # 順藤摸瓜
+& '.venv\Scripts\python.exe' -m engine_b.source_scout nominate                      # 提名單；--mark <candidate_id> yes|partial|no --by <誰>
+```
+
+- 帳都在 `library/private/source_scout/`：`runs.jsonl`（每一次呼叫一列：端點、查詢字原文與雜湊、回幾個、花費、哪一桶；被擋記 `budget_exhausted`、出錯照最壞記）、
+  `candidates.jsonl`（命中）、`judgments.jsonl`（判讀，追加）、`shadow_posts.jsonl`（影子試用的貼文）、`state.json`（user id 快取、since_id、上次每週那一步、看過的事件）。
+- **到上限＝停下等你**：心跳段 1 印「⚠ …已達上限、停下等你」。一次性那一桶從頭累計、不會自己歸零；每月那一桶照 UTC 月份。要加錢＝改上限＝新的付費核准（鑄 `manual` pq2 編號記稽核）。
+- 同一件事（查詢字 × 時間窗）計數 0 或讀過一頁就不再送；要重搜得換查詢字。
+- 影子試用帳號寫進 `shadow_accounts`、`enabled` 改 true 的那一刻起，每週那一步（`weekly_weekday`，ISO 星期）開始記每月那一桶。
+
+#### Sandbox impact review 五步（2026-12-12：Phase 9D Step 9D.4「找帳號的機制」）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | daily **新命令字首一個**：①a `python -m engine_b.source_scout weekly`（排在 ① harvest 之後、①b 雷達之前；零 LLM、`kind=command`、timeout 10 分、不是 essential；宣告 `writes=True`——別的 writer 持鎖時整步跳過：兩個行程同時記同一本花費帳，上限檢查會各自放行）。**預設關著**：`enabled=false` 只印一行原因、exit 0，不拿傳輸層、不連網、不建目錄。開了以後：連外主機只有 `api.x.com`（harvest 本來就在用的那一台）；憑證同一個環境變數 `X_BEARER_TOKEN`（只經 `fetchers.x_api.bearer_token()`，本模組碰不到 token；錯誤訊息只有 `http_<code>`／`transport_error:<型別>`）；UA `research-reader/1.0`（不帶專案名；harvest 的 UA 一個字沒改）；寫入只在 `library/private/source_scout/`（derived，不是 authority）；**不呼叫 lead registry 與等待 registry 的任何寫入端**。`scripts/backup_private.py` 的排除清單（models、lead_media、backups、backups_verify_tmp、gdrive_oauth）不含它——備份涵蓋，不改備份程式。⑬ 發現地圖多唯讀兩樣：`library/private/research_actions/` 的入圖包文件清單（一手日期多一條路；真資料 35.5 秒，原 36 秒）與 `shadow_posts.jsonl`（還沒有）。⑱ 心跳段 1 多一行（零網路，只讀上面那個資料夾與 `x_scout` 設定）。各步時限加總 449／480 分（必要步驟保留 23 分） |
+| **2 skill／prompt／本檔** | 本節與上一節「找帳號怎麼跑」；ARCHITECTURE 每日分層表多一列「找帳號」、心跳段 1 一句；CONCEPTS 找帳號／倒著找／影子試用／提名單；發現地圖模組說明的一手日期那一句。不動排程 prompt、不動任何 9E 正在量的步驟 |
+| **3 最窄 rule** | 不新增 `.codex/rules`、不改 `.claude/settings*.json`、不加任何放行：新步驟用 daily 本來的 venv python 跑模組；Windows 工作不用重登（`scripts/register_daily_task.py` dry-run：差異無——它只管時間與時限） |
+| **4 permission contract test** | `tests/test_source_scout.py`（假的傳輸層、不呼叫真的 API：設定 fail closed 九種、兩桶各自擋、上個月與另一桶不擋、出錯照最壞記、單價沒核不送、錯誤訊息不帶 token 與查詢字、事件與跳過原因、查詢字與時間窗、計數 0 記一列且不重付、命中早幾天與現有帳號、信箱與禁字不送、乾跑不送不建檔、缺口只標不濾、順藤摸瓜最壞 3n、每週那一步三種關法都不送、**影子貼文碰不到 registry 寫入端（哨兵＋檔案逐位元相同）**、模組 import 清單、只倒著找沒看過的、提名單字母序／沒分數／沒判讀不計、判讀追加、心跳那一行、CLI 關著零網路、發現地圖影子區分開）、`tests/test_discovery_map.py`（入圖包文件同一天才用）、`tests/test_daily_task.py`（①a 的 argv 逐字、續期失敗那條多數一個寫入步驟）、`tests/test_x_harvest.py`（假 `_get` 收 `user_agent`）、`tests/test_webapp_request_path.py`。變異 15 條全紅（超過上限照送、影子寫進 registry 兩種寫法、`enabled=false` 照送、錯誤訊息帶 token、提名單照件數排、乾跑照送、單價沒核照送兩處、出錯記 0 元、一手日期讀不到靜默丟兩處、入圖包日期不一也挑一個、括號長名字整串當片語、沒判讀也計數；影子那兩條只寫測試暫存目錄——第一版會碰真的 lead registry，被分類器擋下，改了才跑） |
+| **5 端到端 smoke** | 2026-12-12 晚真資料、**一毛沒花**：`spend` 印「本月 $0.00／15｜一次性回推 $0.00／10｜影子試用 0 個帳號｜上次每週那一步 還沒跑過（每週那一步關著）｜單價還沒用電表核過」；`weekly` 印「關著（x_scout.enabled=false）——沒有送任何請求」exit 0；`backfill --dry-run` 列 285 件事件與搜尋字、`library/private/source_scout/` 沒有被建出來（跳過：入圖包日期不一 90、讀不到 8、入圖線索對不到層 41、等待對不到層 11、等待讀不到日期 19）。發現地圖重物化：早於一手已知 89→112 則（aleabitoreddit 36→49、carrioresearch 49→58、jukan05 3→4）。⚠ **L13 真驗收等 12-13 05:1x 真排程**：①a 那一步 ok、印「關著」那一行、0 秒級；心跳段 1 多那一行 |
+
 #### Sandbox impact review 五步（2026-12-12：Phase 9D Step 9D.3「成績單接上發現地圖、最早提到它的管道、心跳段 5 一行與兩個到期提醒；拆舊帳號計分表殘骸」）
 
 | 步 | 結論 |
