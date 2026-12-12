@@ -1,0 +1,104 @@
+{
+  "claims": [
+    {
+      "confidence": 0.6,
+      "demand_proof_level": "guided",
+      "disproof_condition": "條件：鴻勁下一份法說或 2026 年報寫出 AI／HPC／ASIC 訂單占比明顯下滑（例如回到 2025 年 72% 以下），或測試廠的申報寫出改用別家分選機。核查頻率：每季（鴻勁法說簡報）＋每年（鴻勁年報）。觸發後 48 小時：重讀 AI 晶片最終測試層讀圖，把鴻勁那一格的 AI 占比與座位重答",
+      "id": "honprec_7769_2026q3_investor_deck_ai_hpc_asic_ft_slt_handler_cl1",
+      "source_ids": [
+        "honprec_7769_2026q3_investor_deck_ai_hpc_asic_ft_slt_handler_s1",
+        "honprec_7769_2026q3_investor_deck_ai_hpc_asic_ft_slt_handler_s2",
+        "honprec_7769_2026q3_investor_deck_ai_hpc_asic_ft_slt_handler_s3"
+      ],
+      "statement": "Supplier self-description (Hon. Precision 2026 Q3 investor deck): AI / HPC / ASIC applications were 78% of orders in 2026 Q1–Q3, up from 72% in 2025 (order basis, not revenue; the category as listed on the slide also covers Server, Networking and APU/GPU/CPU/FPGA, so it is not the same as AI-chip final test); it sells Mega Tray FT/SLT ATC handlers for large packages (>120x150mm), implemented with a Taiwan OSAT that the deck does not name. No customer names or concentration are disclosed; this is a supplier claim (L8 weak).",
+      "subject_id": "e1"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.6,
+      "dst_id": "tech:ai_chip_final_test",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "honprec_7769_2026q3_investor_deck_ai_hpc_asic_ft_slt_handler_s1",
+        "honprec_7769_2026q3_investor_deck_ai_hpc_asic_ft_slt_handler_s2",
+        "honprec_7769_2026q3_investor_deck_ai_hpc_asic_ft_slt_handler_s3"
+      ],
+      "src_id": "co:hon_precision"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "test_yield",
+      "aliases": [
+        "鴻勁精密",
+        "鴻勁精密股份有限公司",
+        "鴻勁",
+        "Hon.Precision,Inc.",
+        "Hon. Precision"
+      ],
+      "attributes": {
+        "ticker": "7769.TW"
+      },
+      "confidence": 0.9,
+      "id": "co:hon_precision",
+      "name": "Hon. Precision, Inc.",
+      "role": null,
+      "source_ids": [
+        "honprec_7769_2026q3_investor_deck_ai_hpc_asic_ft_slt_handler_s1",
+        "honprec_7769_2026q3_investor_deck_ai_hpc_asic_ft_slt_handler_s2"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "test_yield",
+      "aliases": [
+        "AI 晶片最終測試",
+        "AI 晶片終測"
+      ],
+      "attributes": {},
+      "confidence": 0.7,
+      "id": "tech:ai_chip_final_test",
+      "name": "AI chip final test (FT / SLT handlers, testers, test houses)",
+      "role": null,
+      "source_ids": [
+        "honprec_7769_2026q3_investor_deck_ai_hpc_asic_ft_slt_handler_s1",
+        "honprec_7769_2026q3_investor_deck_ai_hpc_asic_ft_slt_handler_s2"
+      ],
+      "type": "TechNode"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "honprec_7769_2026q3_investor_deck_ai_hpc_asic_ft_slt_handler",
+    "evidence_tier": 2,
+    "origin_entity": "Hon. Precision, Inc.",
+    "permission_basis": "台灣上市公司法人說明會簡報（MOPS 法說會資料，鴻勁 7769，中文版 17 頁，封面 2026/10）之有限逐字節錄；pypdf 抽字、換行保留原樣。published_at 取 MOPS 簡報檔名日期 20261113（PDF 建立於 2026-11-12、內文只印 2026/10；MOPS 該列是 2026-12-04 券商論壇）——檔名推日，不是簡報自己寫的日期。",
+    "published_at": "2026-11-13",
+    "publisher": "公開資訊觀測站（法說會資料）",
+    "retrieved_at": "2026-12-11",
+    "source_type": "ir_deck",
+    "storage_permission": "repo_excerpt",
+    "title": "鴻勁精密（7769）2026 Q3 法人說明會簡報：訂單應用別 AI／HPC／ASIC 78%、Mega Tray FT／SLT ATC Handler",
+    "url": "https://mopsov.twse.com.tw/nas/STR/776920261113M001.pdf"
+  },
+  "sources": [
+    {
+      "id": "honprec_7769_2026q3_investor_deck_ai_hpc_asic_ft_slt_handler_s1",
+      "locator": "第 8 頁 訂單應用別分布",
+      "quote": "78%\n2026 Q1~Q3\nfrom 72% (2025)\nAI / HPC /ASIC"
+    },
+    {
+      "id": "honprec_7769_2026q3_investor_deck_ai_hpc_asic_ft_slt_handler_s2",
+      "locator": "第 13 頁",
+      "quote": "Mega Tray FT/SLT ATC Handler with Automation Solution\n• Implemented with Taiwan OSAT"
+    },
+    {
+      "id": "honprec_7769_2026q3_investor_deck_ai_hpc_asic_ft_slt_handler_s3",
+      "locator": "第 12 頁",
+      "quote": "Key Update: Mega Tray Solution - SLT (HP-3036)\nLarge Package (>120x150mm)"
+    }
+  ]
+}

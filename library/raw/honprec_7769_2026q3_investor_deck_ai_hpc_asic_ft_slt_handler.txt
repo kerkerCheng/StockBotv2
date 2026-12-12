@@ -1,0 +1,23 @@
+Source URL: https://mopsov.twse.com.tw/nas/STR/776920261113M001.pdf
+
+Excerpt:
+SOURCE: 鴻勁精密（7769.TW，Hon. Precision, Inc.）「2026 Q3 法人說明會簡報」（封面印 2026/10）
+URL: https://mopsov.twse.com.tw/nas/STR/776920261113M001.pdf
+PUBLISHED: 2026-11-13（MOPS 簡報檔名日期）
+RETRIEVED: 2026-12-11（pypdf 抽字）
+STORAGE: repo_excerpt（發行人法說簡報之有限逐字節錄）
+NOTE: 供應商自述。訂單口徑、不是營收口徑；不寫客戶名與集中度；「Taiwan OSAT」沒寫哪一家（庫內 honprec_7769_2026q3_investor_deck_excerpt）。
+
+== 第 8 頁：訂單應用別分布
+78%
+2026 Q1~Q3
+from 72% (2025)
+AI / HPC /ASIC
+
+== 第 12 頁
+Key Update: Mega Tray Solution - SLT (HP-3036)
+Large Package (>120x150mm)
+
+== 第 13 頁
+Mega Tray FT/SLT ATC Handler with Automation Solution
+• Implemented with Taiwan OSAT

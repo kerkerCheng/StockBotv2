@@ -1,0 +1,13 @@
+Source URL: https://openapi.twse.com.tw/v1/opendata/t187ap04_L?co_id=2449&spoke=2026-10-29T16%3A21%3A37&ref=b8e6726cef30
+
+Excerpt:
+SOURCE: 公開資訊觀測站重大訊息——京元電子（2449）2026-10-29 16:21:37：代子公司AeternZ Semiconductor Testing Corporation公告董事會通過取得機器設備
+URL: https://openapi.twse.com.tw/v1/opendata/t187ap04_L?co_id=2449&spoke=2026-10-29T16:21:37&ref=b8e6726cef30
+PUBLISHED: 2026-10-29 16:21:37（UTC+8）
+RETRIEVED: 2026-10-29（TWSE OpenAPI 進池；2026-11-24 節錄）
+STORAGE: repo_excerpt（發行人重大訊息之有限逐字節錄）
+NOTE: 買方申報（測試廠）。同日另有 KLA 30 套、EO Technics 15 套、TRANTEK 廠務 1 批、Fort Worth 土地建物四則（庫內 kyec_aeternz_asset_acquisitions_20261029_excerpt）。沒寫設備種類與用在哪種晶片。
+
+"1.標的物之名稱及性質（如坐落台中市北區ＸＸ段ＸＸ小段土地）: 機器設備"
+"5.交易單位數量（如ＸＸ平方公尺，折合ＸＸ坪）、每單位價格及交易總金額: 交易單位數量：200套 每單位平均價格：美金US$754,232元 總金額：美金US$150,846,400元 6.交易相對人及其與公司之關係（交易相對人如屬自然人，且非公司之關 係人者，得免揭露其姓名）: Hon.Precision,Inc.；非關係人"
+"取得或處分之具體目的或用途: 供生產使用"

@@ -1,0 +1,15 @@
+Source URL: https://mopsov.twse.com.tw/mops/web/t05st01?co_id=6257&spoke_date=20261103
+
+Excerpt:
+SOURCE: 公開資訊觀測站重大訊息——矽格（6257）2026-11-03 15:05:42：公告本公司取得機器設備達新台幣5億元以上
+URL: https://mopsov.twse.com.tw/mops/web/t05st01?co_id=6257&spoke_date=20261103
+PUBLISHED: 2026-11-03 15:05:42（UTC+8）
+RETRIEVED: 2026-12-11（MOPS 歷史重訊 step=2 說明頁）
+STORAGE: repo_excerpt（發行人重大訊息之有限逐字節錄）
+NOTE: 買方申報。同期另向國家儀器 17 批約 5.49 億、愛德萬測試 10 批約 7.08 億、TOKYO ELECTRON 7 批約 7.68 億（庫內 mops_6257_machinery_acquisitions_202610_202611_excerpt）——買方多家並買。沒寫設備種類、沒寫 AI。
+
+"1.標的物之名稱及性質: 機器設備及其零配件"
+"2.事實發生日:115/3/6~115/11/3"
+"5.交易單位數量、每單位價格及交易總金額: 交易數量:  24  批等；交易總金額:約為新台幣  5.35   億元"
+"6.交易相對人及其與公司之關係: 鴻勁精密股份有限公司"
+"23.取得或處分之具體目的或用途: 營業用途"

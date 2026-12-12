@@ -1,0 +1,118 @@
+{
+  "claims": [
+    {
+      "confidence": 0.8,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "條件：矽格的重訊、年報或財報寫出向鴻勁的採購取消或退回。核查頻率：每月（MOPS 重訊）＋每年（矽格年報主要供應商）。觸發後 48 小時：降這條邊的 confidence，重讀 AI 晶片最終測試層讀圖的客戶資本承諾段",
+      "id": "mops_6257_ann_20261103_hon_precision_machinery_cl1",
+      "source_ids": [
+        "mops_6257_ann_20261103_hon_precision_machinery_s1",
+        "mops_6257_ann_20261103_hon_precision_machinery_s2",
+        "mops_6257_ann_20261103_hon_precision_machinery_s3",
+        "mops_6257_ann_20261103_hon_precision_machinery_s4",
+        "mops_6257_ann_20261103_hon_precision_machinery_s5"
+      ],
+      "statement": "Customer-side capital commitment (Sigurd material announcement, 2026-11-03): Sigurd disclosed acquiring machinery and parts from 鴻勁精密 (Hon. Precision) in 24 batches, about NT$535 million in total, for 2026-03-06 to 2026-11-03, for operating use. The filing does not state the equipment type, the chips tested, or any customer.",
+      "subject_id": "e1"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.85,
+      "dst_id": "co:sigurd",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "mops_6257_ann_20261103_hon_precision_machinery_s1",
+        "mops_6257_ann_20261103_hon_precision_machinery_s2",
+        "mops_6257_ann_20261103_hon_precision_machinery_s3",
+        "mops_6257_ann_20261103_hon_precision_machinery_s4",
+        "mops_6257_ann_20261103_hon_precision_machinery_s5"
+      ],
+      "src_id": "co:hon_precision"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "test_yield",
+      "aliases": [
+        "鴻勁精密",
+        "鴻勁精密股份有限公司",
+        "鴻勁",
+        "Hon.Precision,Inc.",
+        "Hon. Precision"
+      ],
+      "attributes": {
+        "ticker": "7769.TW"
+      },
+      "confidence": 0.9,
+      "id": "co:hon_precision",
+      "name": "Hon. Precision, Inc.",
+      "role": null,
+      "source_ids": [
+        "mops_6257_ann_20261103_hon_precision_machinery_s4"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "test_yield",
+      "aliases": [
+        "矽格",
+        "Sigurd"
+      ],
+      "attributes": {
+        "ticker": "6257.TW"
+      },
+      "confidence": 0.9,
+      "id": "co:sigurd",
+      "name": "Sigurd Microelectronics Corporation",
+      "role": null,
+      "source_ids": [
+        "mops_6257_ann_20261103_hon_precision_machinery_s4"
+      ],
+      "type": "Company"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "mops_6257_ann_20261103_hon_precision_machinery",
+    "evidence_tier": 1,
+    "origin_entity": "Sigurd Microelectronics Corporation",
+    "permission_basis": "台灣上市公司重大訊息（MOPS 歷史重大訊息查詢 t05st01，矽格 6257，發言時間 2026-11-03 15:05:42）；全文短、只保留研究必要的逐字。published_at 取發言日期；網址只當識別（歷史重訊是表單頁）。",
+    "published_at": "2026-11-03",
+    "publisher": "公開資訊觀測站（MOPS 重大訊息）",
+    "retrieved_at": "2026-12-11",
+    "source_type": "filing",
+    "storage_permission": "repo_excerpt",
+    "title": "矽格（6257）重大訊息 2026-11-03：取得機器設備及其零配件 24 批等、約新台幣 5.35 億元——交易相對人鴻勁精密",
+    "url": "https://mopsov.twse.com.tw/mops/web/t05st01?co_id=6257&spoke_date=20261103"
+  },
+  "sources": [
+    {
+      "id": "mops_6257_ann_20261103_hon_precision_machinery_s1",
+      "locator": "說明 1. 標的物之名稱及性質",
+      "quote": "1.標的物之名稱及性質: 機器設備及其零配件"
+    },
+    {
+      "id": "mops_6257_ann_20261103_hon_precision_machinery_s2",
+      "locator": "說明 2. 事實發生日",
+      "quote": "2.事實發生日:115/3/6~115/11/3"
+    },
+    {
+      "id": "mops_6257_ann_20261103_hon_precision_machinery_s3",
+      "locator": "說明 5. 交易數量與總金額",
+      "quote": "5.交易單位數量、每單位價格及交易總金額: 交易數量:  24  批等；交易總金額:約為新台幣  5.35   億元"
+    },
+    {
+      "id": "mops_6257_ann_20261103_hon_precision_machinery_s4",
+      "locator": "說明 6. 交易相對人",
+      "quote": "6.交易相對人及其與公司之關係: 鴻勁精密股份有限公司"
+    },
+    {
+      "id": "mops_6257_ann_20261103_hon_precision_machinery_s5",
+      "locator": "說明 23. 具體目的或用途",
+      "quote": "23.取得或處分之具體目的或用途: 營業用途"
+    }
+  ]
+}

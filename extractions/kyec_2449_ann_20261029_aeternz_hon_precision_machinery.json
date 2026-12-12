@@ -1,0 +1,105 @@
+{
+  "claims": [
+    {
+      "confidence": 0.8,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "條件：京元電或 AeternZ 的重訊、年報或財報寫出這批設備取消、改向別家採購，或德州新測試廠延後或取消。核查頻率：每月（MOPS 重訊）＋每季（京元電財報不動產廠房設備附註）。觸發後 48 小時：降這條邊的 confidence，重讀 AI 晶片最終測試層讀圖的客戶資本承諾段",
+      "id": "kyec_2449_ann_20261029_aeternz_hon_precision_machinery_cl1",
+      "source_ids": [
+        "kyec_2449_ann_20261029_aeternz_hon_precision_machinery_s1",
+        "kyec_2449_ann_20261029_aeternz_hon_precision_machinery_s2",
+        "kyec_2449_ann_20261029_aeternz_hon_precision_machinery_s3"
+      ],
+      "statement": "Customer-side capital commitment (KYEC material announcement, 2026-10-29): on behalf of its Texas subsidiary AeternZ Semiconductor Testing Corporation, KYEC disclosed acquiring 200 sets of machinery from Hon.Precision,Inc. (unrelated party) at an average US$754,232 per set, total US$150,846,400, for production use. The filing does not state the equipment type or which chips it will test.",
+      "subject_id": "e1"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.85,
+      "dst_id": "co:king_yuan_electronics",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "kyec_2449_ann_20261029_aeternz_hon_precision_machinery_s1",
+        "kyec_2449_ann_20261029_aeternz_hon_precision_machinery_s2",
+        "kyec_2449_ann_20261029_aeternz_hon_precision_machinery_s3"
+      ],
+      "src_id": "co:hon_precision"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "test_yield",
+      "aliases": [
+        "鴻勁精密",
+        "鴻勁精密股份有限公司",
+        "鴻勁",
+        "Hon.Precision,Inc.",
+        "Hon. Precision"
+      ],
+      "attributes": {
+        "ticker": "7769.TW"
+      },
+      "confidence": 0.9,
+      "id": "co:hon_precision",
+      "name": "Hon. Precision, Inc.",
+      "role": null,
+      "source_ids": [
+        "kyec_2449_ann_20261029_aeternz_hon_precision_machinery_s2"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "test_yield",
+      "aliases": [
+        "KYEC",
+        "King Yuan Electronics",
+        "京元電",
+        "京元電子"
+      ],
+      "attributes": {
+        "ticker": "2449.TW"
+      },
+      "confidence": 0.9,
+      "id": "co:king_yuan_electronics",
+      "name": "King Yuan Electronics (KYEC)",
+      "source_ids": [
+        "kyec_2449_ann_20261029_aeternz_hon_precision_machinery_s2"
+      ],
+      "type": "Company"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "kyec_2449_ann_20261029_aeternz_hon_precision_machinery",
+    "evidence_tier": 1,
+    "origin_entity": "King Yuan Electronics Co., Ltd.",
+    "permission_basis": "台灣上市公司重大訊息（TWSE OpenAPI t187ap04_L，京元電子代子公司 AeternZ Semiconductor Testing Corporation，發言時間 2026-10-29 16:21:37）；全文短、只保留研究必要的逐字。published_at 取發言日期。",
+    "published_at": "2026-10-29",
+    "publisher": "公開資訊觀測站（MOPS 重大訊息，經 TWSE OpenAPI）",
+    "retrieved_at": "2026-10-29",
+    "source_type": "filing",
+    "storage_permission": "repo_excerpt",
+    "title": "京元電子（2449）重大訊息 2026-10-29：代子公司 AeternZ Semiconductor Testing Corporation 取得機器設備 200 套、美金 1.51 億元——交易相對人 Hon.Precision,Inc.",
+    "url": "https://openapi.twse.com.tw/v1/opendata/t187ap04_L?co_id=2449&spoke=2026-10-29T16%3A21%3A37&ref=b8e6726cef30"
+  },
+  "sources": [
+    {
+      "id": "kyec_2449_ann_20261029_aeternz_hon_precision_machinery_s1",
+      "locator": "說明 1. 標的物之名稱及性質",
+      "quote": "1.標的物之名稱及性質（如坐落台中市北區ＸＸ段ＸＸ小段土地）: 機器設備"
+    },
+    {
+      "id": "kyec_2449_ann_20261029_aeternz_hon_precision_machinery_s2",
+      "locator": "說明 5–6. 交易數量、金額與交易相對人",
+      "quote": "5.交易單位數量（如ＸＸ平方公尺，折合ＸＸ坪）、每單位價格及交易總金額: 交易單位數量：200套 每單位平均價格：美金US$754,232元 總金額：美金US$150,846,400元 6.交易相對人及其與公司之關係（交易相對人如屬自然人，且非公司之關 係人者，得免揭露其姓名）: Hon.Precision,Inc.；非關係人"
+    },
+    {
+      "id": "kyec_2449_ann_20261029_aeternz_hon_precision_machinery_s3",
+      "locator": "取得或處分之具體目的或用途",
+      "quote": "取得或處分之具體目的或用途: 供生產使用"
+    }
+  ]
+}
