@@ -36,7 +36,7 @@
 | 9A 憲法校準與止血退役 | [2026-12-06-001](2026-12-06-001-refactor-phase9a-foundation-cleanup-plan.md) | completed（2026-12-07；closeout `docs/reports/2026-12-07-phase9a-closeout.md`；結案 R2 C1–C5 修畢覆核 GO） |
 | 9B 三條線賠率卡引擎與跨模型防呆 | [2026-12-07-001](2026-12-07-001-feat-phase9b-three-lines-card-plan.md) | completed（2026-12-08；closeout `docs/reports/2026-12-08-phase9b-closeout.md`；結案 R2 CONDITIONAL_GO → 條件修正 → 窄範圍覆核 GO） |
 | 9C APP 去蕪存菁大改版 | [2026-12-09-001](2026-12-09-001-feat-phase9c-app-declutter-plan.md) | completed（2026-12-11；closeout `docs/reports/2026-12-10-phase9c-closeout.md`；結案 R2 CONDITIONAL_GO → 條件修正 → 窄範圍覆核 GO；12-11 真排程一格四項都過） |
-| 9E daily 機械步驟＋drain 自動化 | [2026-12-10-001](2026-12-10-001-feat-phase9e-daily-drain-automation-plan.md)（2026-12-10 入庫；2026-12-11 9C.7 結案的那個 commit 轉 active——對照表同時只能有一份 active；使用者 12-10 開 plan 前八題一次答完，同日下午補「一輪要有終點」——修訂 A14，9E.1–9E.3 排最前；做深移出一輪、終點那一句進 `AGENTS.md` 他都答了「可以照你建議」；建置做完會停在 9E.8 進影子等待，9E.10 必停一次等使用者看量測數字與 `AGENTS.md` 改字） | active（2026-12-11；9E.1–9E.7 ✅ 同日——9E.5 的 R2 NO_GO 修正後兩位窄範圍覆核 GO；9E.6 線索分流影子 12-12 起 14 天；9E.8 建置段做完、等 12-12 真排程核對後進入影子等待） |
+| 9E daily 機械步驟＋drain 自動化 | [2026-12-10-001](2026-12-10-001-feat-phase9e-daily-drain-automation-plan.md)（2026-12-10 入庫；2026-12-11 9C.7 結案的那個 commit 轉 active——對照表同時只能有一份 active；使用者 12-10 開 plan 前八題一次答完，同日下午補「一輪要有終點」——修訂 A14，9E.1–9E.3 排最前；做深移出一輪、終點那一句進 `AGENTS.md` 他都答了「可以照你建議」；建置做完會停在 9E.8 進影子等待，9E.10 必停一次等使用者看量測數字與 `AGENTS.md` 改字） | active（2026-12-11；9E.1–9E.7 ✅ 同日——9E.5 的 R2 NO_GO 修正後兩位窄範圍覆核 GO；9E.6 線索分流影子 12-12 起 14 天；9E.8 ✅ 2026-12-12 真排程核對寫齊、進入影子等待——檢查點 A（9E.9）最早 12-26、B（9E.10）最早 2027-01-09） |
 
 ---
 
@@ -90,7 +90,7 @@
 （五題使用者 11-27 已答，見 §5）；登記在上面第二張表，不在「Phase ↔ plan」那張表，因為那張表的 active 只能有一份。
 
 **目前 active：Phase 9E（daily 機械步驟＋drain 自動化）**——plan `2026-12-10-001-feat-phase9e-daily-drain-automation-plan.md`（2026-12-10 入庫，2026-12-11 9C.7 結案時轉 active），
-貼 `/phase-run` 從第一個未 ✅ 的 Step 接續（9E.1–9E.7 ✅ 2026-12-11——9E.4＋9E.5 的 R2 與兩次窄範圍覆核見進度表；9E.8 建置段做完，12-12 07:30 後核真排程、寫齊後停在影子等待）。
+貼 `/phase-run` 從第一個未 ✅ 的 Step 接續（9E.1–9E.7 ✅ 2026-12-11——9E.4＋9E.5 的 R2 與兩次窄範圍覆核見進度表；9E.8 ✅ 2026-12-12，影子等待中：9E.9 的開工條件是分流影子滿 14 天且算數的樣本 ≥ 20，最早 12-26；9E.10 最早 2027-01-09；在那之前貼 `/phase-run` 只會回報還沒到）。
 Phase 9 分 9A ✅ 止血退役 → 9B ✅ 三條線引擎與跨模型防呆 → 9C ✅ APP 去蕪存菁（closeout `docs/reports/2026-12-10-phase9c-closeout.md`）→
 **9E ▶ daily 機械步驟＋drain 自動化**（2026-12-10 使用者定排在 9D 之前；照方向來源 `docs/brainstorms/2026-12-09-drain-automation-fanout-trial.md` §3「使用者定了的（2026-12-10）」寫）
 → 9D ○ SNS 主張對帳與大掃除（9E 結案後才寫 plan）。排程現況住 [`OPERATIONS.md`](../OPERATIONS.md)「Daily」：Windows 工作排程跑 `crons/daily_task.py`（並觸發 `StockBotv2-Drain` B 試跑），weekly 2026-09-24 退役。
