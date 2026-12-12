@@ -196,10 +196,11 @@ def _route1_primary(refs: Mapping[str, Any], inputs: Inputs) -> tuple[str | None
             return doc, _day(by_url[url]), "source_doc_url"
     # 經入圖包（Research Action）的文件清單走到 SourceDoc：**只在每一份都有日期、而且是同一天時**才用——
     # 一包裡有 2023 年報與 2026 新聞時，哪一份才是證實這一則的一手是判斷，不由程式挑（9D.4 乾跑：184 則走得到、89 則日期不一）
+    # 日期從包裡的文件來，文件欄就指那一份（不是 refs 上那個圖裡沒有的網址——日期和文件要指得回同一處，L18；R2 F7）
     days, undated = research_action_days(refs, inputs)
     if len(days) == 1 and not undated:
         ids = (inputs.ra_doc_ids or {}).get(str(refs.get("research_action_id") or "")) or ()
-        return doc or sorted(ids)[0], next(iter(days)), "research_action"
+        return sorted(ids)[0], next(iter(days)), "research_action"
     return doc, None, None
 
 
