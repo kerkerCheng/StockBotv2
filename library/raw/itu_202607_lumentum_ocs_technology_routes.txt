@@ -1,0 +1,15 @@
+Source URL: https://www.itu.int/en/ITU-T/Workshops-and-Seminars/2026/0705/Documents/05-Session1-Amjad.pdf
+
+Excerpt:
+SOURCE: Lumentum（Amjad Haddad, PLM, Switching BU）簡報「An Overview of OCS Technology and Applications」，ITU-T 研討會 2026-07
+URL: https://www.itu.int/en/ITU-T/Workshops-and-Seminars/2026/0705/Documents/05-Session1-Amjad.pdf
+PUBLISHED: 2026-07（投影片封面印「July 2026」）
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（公開研討會投影片有限逐字節錄；pdftotext 本機抽字、空白正規化）
+NOTE: OCS 系統商（賣 MEMS OCS）的產品經理投影片。第 5 頁比較表被抽字打散，只抄表頭、不解讀格值。註腳是圖片來源，不是市占或客戶。
+
+【第 5 頁 OCS Technology 比較表——列出的技術路線（表頭）】
+"OCS Technology Waveguide MEMS Piezo-electric Robotic Liquid Crystal (SiP)"
+
+【第 5 頁 註腳——圖片來源】
+"Image references: Lumentum [MEMS], Huber+Suhner Polatis [piezo-electric], Eaton [robotic], Coherent [liquid crystal]"

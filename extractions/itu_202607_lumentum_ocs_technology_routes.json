@@ -1,0 +1,215 @@
+{
+  "claims": [
+    {
+      "confidence": 0.6,
+      "demand_proof_level": "guided",
+      "disproof_condition": "條件：超大型資料中心客戶或 OCS 系統商的一手寫出這條路線已退出 OCS（停產、不再供貨），或它被寫成與 MEMS 鏡陣列不同用途、不在同一個插槽上競爭。核查頻率：每半年（OFC／ITU 等公開簡報、系統商年報）。觸發後 48 小時：移除或降這條邊的 confidence，重讀 MEMS 鏡陣列層讀圖的「什麼會讓它被換掉」那一格。",
+      "id": "itu_202607_lumentum_ocs_technology_routes_cl1",
+      "source_ids": [
+        "itu_202607_lumentum_ocs_technology_routes_s1",
+        "itu_202607_lumentum_ocs_technology_routes_s2"
+      ],
+      "statement": "Lumentum's ITU-T workshop slides (July 2026) list Waveguide (SiP) alongside MEMS as an optical circuit switch (OCS) technology in a comparison table. This only establishes that it is an alternative OCS technology route; the slides give no market share, deployment volume or customer, and the presenter sells MEMS OCS (self-interested).",
+      "subject_id": "e1"
+    },
+    {
+      "confidence": 0.6,
+      "demand_proof_level": "guided",
+      "disproof_condition": "條件：超大型資料中心客戶或 OCS 系統商的一手寫出這條路線已退出 OCS（停產、不再供貨），或它被寫成與 MEMS 鏡陣列不同用途、不在同一個插槽上競爭。核查頻率：每半年（OFC／ITU 等公開簡報、系統商年報）。觸發後 48 小時：移除或降這條邊的 confidence，重讀 MEMS 鏡陣列層讀圖的「什麼會讓它被換掉」那一格。",
+      "id": "itu_202607_lumentum_ocs_technology_routes_cl2",
+      "source_ids": [
+        "itu_202607_lumentum_ocs_technology_routes_s1",
+        "itu_202607_lumentum_ocs_technology_routes_s2"
+      ],
+      "statement": "Lumentum's ITU-T workshop slides (July 2026) list Piezo-electric alongside MEMS as an optical circuit switch (OCS) technology in a comparison table. This only establishes that it is an alternative OCS technology route; the slides give no market share, deployment volume or customer, and the presenter sells MEMS OCS (self-interested).",
+      "subject_id": "e2"
+    },
+    {
+      "confidence": 0.6,
+      "demand_proof_level": "guided",
+      "disproof_condition": "條件：超大型資料中心客戶或 OCS 系統商的一手寫出這條路線已退出 OCS（停產、不再供貨），或它被寫成與 MEMS 鏡陣列不同用途、不在同一個插槽上競爭。核查頻率：每半年（OFC／ITU 等公開簡報、系統商年報）。觸發後 48 小時：移除或降這條邊的 confidence，重讀 MEMS 鏡陣列層讀圖的「什麼會讓它被換掉」那一格。",
+      "id": "itu_202607_lumentum_ocs_technology_routes_cl3",
+      "source_ids": [
+        "itu_202607_lumentum_ocs_technology_routes_s1",
+        "itu_202607_lumentum_ocs_technology_routes_s2"
+      ],
+      "statement": "Lumentum's ITU-T workshop slides (July 2026) list Robotic (mechanical fiber) alongside MEMS as an optical circuit switch (OCS) technology in a comparison table. This only establishes that it is an alternative OCS technology route; the slides give no market share, deployment volume or customer, and the presenter sells MEMS OCS (self-interested).",
+      "subject_id": "e3"
+    },
+    {
+      "confidence": 0.6,
+      "demand_proof_level": "guided",
+      "disproof_condition": "條件：超大型資料中心客戶或 OCS 系統商的一手寫出這條路線已退出 OCS（停產、不再供貨），或它被寫成與 MEMS 鏡陣列不同用途、不在同一個插槽上競爭。核查頻率：每半年（OFC／ITU 等公開簡報、系統商年報）。觸發後 48 小時：移除或降這條邊的 confidence，重讀 MEMS 鏡陣列層讀圖的「什麼會讓它被換掉」那一格。",
+      "id": "itu_202607_lumentum_ocs_technology_routes_cl4",
+      "source_ids": [
+        "itu_202607_lumentum_ocs_technology_routes_s1",
+        "itu_202607_lumentum_ocs_technology_routes_s2"
+      ],
+      "statement": "Lumentum's ITU-T workshop slides (July 2026) list Liquid crystal alongside MEMS as an optical circuit switch (OCS) technology in a comparison table. This only establishes that it is an alternative OCS technology route; the slides give no market share, deployment volume or customer, and the presenter sells MEMS OCS (self-interested).",
+      "subject_id": "e4"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {
+        "scope": "alternative optical circuit switch technology"
+      },
+      "confidence": 0.65,
+      "dst_id": "tech:mems_mirror_array",
+      "id": "e1",
+      "relation": "competes_with",
+      "source_ids": [
+        "itu_202607_lumentum_ocs_technology_routes_s1",
+        "itu_202607_lumentum_ocs_technology_routes_s2"
+      ],
+      "src_id": "tech:ocs_waveguide_sip"
+    },
+    {
+      "attributes": {
+        "scope": "alternative optical circuit switch technology"
+      },
+      "confidence": 0.65,
+      "dst_id": "tech:mems_mirror_array",
+      "id": "e2",
+      "relation": "competes_with",
+      "source_ids": [
+        "itu_202607_lumentum_ocs_technology_routes_s1",
+        "itu_202607_lumentum_ocs_technology_routes_s2"
+      ],
+      "src_id": "tech:ocs_piezoelectric"
+    },
+    {
+      "attributes": {
+        "scope": "alternative optical circuit switch technology"
+      },
+      "confidence": 0.65,
+      "dst_id": "tech:mems_mirror_array",
+      "id": "e3",
+      "relation": "competes_with",
+      "source_ids": [
+        "itu_202607_lumentum_ocs_technology_routes_s1",
+        "itu_202607_lumentum_ocs_technology_routes_s2"
+      ],
+      "src_id": "tech:ocs_robotic"
+    },
+    {
+      "attributes": {
+        "scope": "alternative optical circuit switch technology"
+      },
+      "confidence": 0.65,
+      "dst_id": "tech:mems_mirror_array",
+      "id": "e4",
+      "relation": "competes_with",
+      "source_ids": [
+        "itu_202607_lumentum_ocs_technology_routes_s1",
+        "itu_202607_lumentum_ocs_technology_routes_s2"
+      ],
+      "src_id": "tech:ocs_liquid_crystal"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "device_chip",
+      "aliases": [
+        "MEMS OCS core",
+        "MEMS mirror array"
+      ],
+      "attributes": {},
+      "confidence": 0.85,
+      "id": "tech:mems_mirror_array",
+      "name": "3D MEMS mirror array (OCS optical core)",
+      "role": null,
+      "source_ids": [
+        "itu_202607_lumentum_ocs_technology_routes_s1"
+      ],
+      "type": "TechNode"
+    },
+    {
+      "abstraction_level": "device_chip",
+      "aliases": [
+        "waveguide OCS",
+        "SiP waveguide OCS"
+      ],
+      "attributes": {},
+      "confidence": 0.7,
+      "id": "tech:ocs_waveguide_sip",
+      "name": "Waveguide (SiP) optical circuit switch",
+      "role": null,
+      "source_ids": [
+        "itu_202607_lumentum_ocs_technology_routes_s1"
+      ],
+      "type": "TechNode"
+    },
+    {
+      "abstraction_level": "device_chip",
+      "aliases": [
+        "piezo-electric OCS"
+      ],
+      "attributes": {},
+      "confidence": 0.7,
+      "id": "tech:ocs_piezoelectric",
+      "name": "Piezo-electric optical circuit switch",
+      "role": null,
+      "source_ids": [
+        "itu_202607_lumentum_ocs_technology_routes_s1"
+      ],
+      "type": "TechNode"
+    },
+    {
+      "abstraction_level": "device_chip",
+      "aliases": [
+        "robotic OCS"
+      ],
+      "attributes": {},
+      "confidence": 0.7,
+      "id": "tech:ocs_robotic",
+      "name": "Robotic (mechanical fiber) optical circuit switch",
+      "role": null,
+      "source_ids": [
+        "itu_202607_lumentum_ocs_technology_routes_s1"
+      ],
+      "type": "TechNode"
+    },
+    {
+      "abstraction_level": "device_chip",
+      "aliases": [
+        "liquid crystal OCS"
+      ],
+      "attributes": {},
+      "confidence": 0.7,
+      "id": "tech:ocs_liquid_crystal",
+      "name": "Liquid crystal optical circuit switch",
+      "role": null,
+      "source_ids": [
+        "itu_202607_lumentum_ocs_technology_routes_s1"
+      ],
+      "type": "TechNode"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "itu_202607_lumentum_ocs_technology_routes",
+    "evidence_tier": 2,
+    "origin_entity": "Lumentum Holdings Inc.",
+    "permission_basis": "ITU-T 公開研討會投影片（Lumentum 產品經理，2026-07）之有限逐字節錄；pdftotext 本機抽字、空白正規化（庫內 itu_2026_07_lumentum_ocs_technology_excerpt）。published_at 取投影片封面「July 2026」，日不明、記 2026-07-01 為月初占位。",
+    "published_at": "2026-07-01",
+    "publisher": "ITU-T（研討會公開資料）",
+    "retrieved_at": "2026-12-10",
+    "source_type": "ir_deck",
+    "storage_permission": "repo_excerpt",
+    "title": "Lumentum（Switching BU 產品經理）ITU-T 研討會投影片「An Overview of OCS Technology and Applications」2026-07：OCS 技術比較表的路線",
+    "url": "https://www.itu.int/en/ITU-T/Workshops-and-Seminars/2026/0705/Documents/05-Session1-Amjad.pdf"
+  },
+  "sources": [
+    {
+      "id": "itu_202607_lumentum_ocs_technology_routes_s1",
+      "locator": "第 5 頁 OCS Technology 比較表表頭",
+      "quote": "OCS Technology Waveguide MEMS Piezo-electric Robotic Liquid Crystal (SiP)"
+    },
+    {
+      "id": "itu_202607_lumentum_ocs_technology_routes_s2",
+      "locator": "第 5 頁 註腳（圖片來源）",
+      "quote": "Image references: Lumentum [MEMS], Huber+Suhner Polatis [piezo-electric], Eaton [robotic], Coherent [liquid crystal]"
+    }
+  ]
+}
