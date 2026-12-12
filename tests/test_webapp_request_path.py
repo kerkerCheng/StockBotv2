@@ -145,6 +145,10 @@ def app_dir(tmp_path):
     StateArtifactStore(tmp_path / "state").write(build_daily_artifact(day=date(2026, 10, 8), brief_md="Daily｜短版"))
     StateArtifactStore(tmp_path / "state").write(build_buyer_health_artifact(
         _buyer_health_ctx(), generated_at=datetime(2026, 12, 9, tzinfo=timezone.utc)))
+    # Phase 9D Step 9D.3：成績單接的第三份（發現地圖）——新讀取分支要進夾具，四種證明才真的走到它（9C 結案 R2 F1 的教訓）
+    from test_discovery_map_page import write_map_artifact
+
+    write_map_artifact(tmp_path / "state")
     write_vocabularies(store, no_page=no_page_entry({NO_PAGE: "co:nvidia"}))
     return tmp_path
 
@@ -349,6 +353,9 @@ def test_requests_still_work_with_networking_completely_disabled(app_dir, monkey
             assert client.get(path).json()["kind"] == kind, path
         for path, key in COMPOSED_ROUTES.items():
             assert key in client.get(path).json(), path
+        card = client.get("/api/v1/report-card").json()
+        assert card["discovery_map"]["people"], "「誰在指路」在斷網下讀成空——它不該靠網路"
+        assert card["absences"]["discovery_map"] is None
         assert client.get("/api/v1/stocks/NEVERBUILT").status_code == 503
 
 

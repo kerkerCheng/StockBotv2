@@ -500,3 +500,43 @@ def test_repo_config_has_x_section() -> None:
     cfg = harvest_leads.load_config()
     assert "aleabitoreddit" in cfg["x_accounts"]["handles"]
     assert cfg["x_accounts"]["exclude_replies"] is True
+
+
+# --- 每月花費上限（2026-12-12 Phase 9D Step 9D.3：原住 tests/test_account_scorecard.py，隨舊計分表拆掉時逐條搬來、斷言不變）---
+
+def test_harvest_config_declares_a_monthly_spend_cap() -> None:
+    """出貨的 config 必須有上限——沒有上限的付費來源會安靜地一直花下去。"""
+    cfg = harvest_leads.load_config()
+    cap = (cfg.get("x_accounts") or {}).get("monthly_spend_cap_usd")
+    assert isinstance(cap, (int, float)) and 0 < float(cap) <= 1000
+
+
+def test_config_without_spend_cap_is_rejected(tmp_path) -> None:
+    """未宣告不得預設無上限（INV-5 在花錢這一側的樣子）。"""
+    path = tmp_path / "harvest_config.json"
+    path.write_text(json.dumps({"feeds": [], "x_accounts": {"handles": ["a"]}}), encoding="utf-8")
+    with pytest.raises(ValueError, match="monthly_spend_cap_usd"):
+        harvest_leads.load_config(path)
+
+
+def test_budget_exhausted_is_not_a_failure() -> None:
+    """預算保護生效不是故障——否則健康段會每天亮一次，而恆亮等於零鑑別力（L14-4）。"""
+    assert "budget_exhausted" in leads.HARVEST_RESULTS
+    store = {"harvest_log": [
+        {"source": "x:acct", "result": "budget_exhausted", "run_at": "2026-09-17T00:00:00+00:00"},
+        {"source": "rss:foo", "result": "fetch_failed", "run_at": "2026-09-17T00:00:00+00:00"},
+    ]}
+    unresolved = [r["source"] for r in leads.unresolved_harvest_failures(store)]
+    assert unresolved == ["rss:foo"]
+    assert [r["source"] for r in leads.budget_halted_sources(store)] == ["x:acct"]
+
+
+def test_monthly_spend_only_counts_recorded_costs() -> None:
+    """只加總確實帶 cost_usd 的紀錄；舊紀錄算 0（方向刻意偏寬鬆，見 docstring）。"""
+    store = {"harvest_log": [
+        {"source": "x:a", "result": "ok", "run_at": "2026-09-01T00:00:00+00:00", "cost_usd": 1.25},
+        {"source": "x:a", "result": "ok", "run_at": "2026-09-02T00:00:00+00:00"},
+        {"source": "x:a", "result": "ok", "run_at": "2026-08-31T00:00:00+00:00", "cost_usd": 99.0},
+        {"source": "rss:b", "result": "ok", "run_at": "2026-09-03T00:00:00+00:00", "cost_usd": 5.0},
+    ]}
+    assert leads.monthly_spend_usd(store, month="2026-09") == pytest.approx(1.25)

@@ -295,7 +295,13 @@ fetchers/{edgar,mops,mfn,rns}.py ↑      engine_c/etl_yfinance.py → SQLite
 2. **變了什麼**：門檻跨越、反證觸發、催化劑到期、現價過目標價（提醒不是動作）、**結構讀圖 staleness**（2026-09-17 Q5：N 份現行／該重讀 M，含哪個節點、哪個角度變了；§6.14）。
 3. **佇列**：新 lead N、待 triage N、pq1 可做 N、pq2 卡在你 N、expired N。
 4. **部位**：alpha 占淨值、全歸零少幾 %、追蹤表三個 power-law 統計量、**歸零旗標帳**（2026-09-18 D2：每檔四盞，**盞數與有紅燈的檔數分開算**——「一檔亮四盞」與「四檔各亮一盞」是兩件事；⚠ **灰＝沒量到，不是綠**，`alpha/wipeout.py` 是判色的唯一權威，心跳與 APP 都只照抄。「alpha 全歸零少幾 %」直接取 `beta` artifact 的 `risk.snapshot.alpha_total_weight`，**不另算一份**，也不得與同段「占已投入非現金」混用——分母不同）、幾檔共用同一需求錨、**兩個宇宙各自的賭注帳**（2026-09-17 Q2／Q1：有賭注／刻意不主張／**欠一個答案**，護城河籃子與量的候選**分開計數**——兩個宇宙問的是不同問題，合起來的數字沒有意義）。
-5. **帳號計分表**（2026-09-24 起每天：tier 分布＋較昨；以下為 weekly 時代的完整表規格，現在住 APP 成績單最下面一段——2026-10-28 前是獨立的帳號計分表頁，§6.9）：量測起始日與樣本數必印，讓「還沒量」看得見（2026-09-17 Phase 3 交付：D5 五欄＋已知偏差；2026-10-02 Phase 5 Step 5.5 加第三個基準「主題等權組（排除本檔）」與第四條偏差「主題等權組是回溯基準」；2026-10-06 起每則點名只跟**自己所屬的組**比，非組員的點名進 filter reasons（`not_in_any_cohort`），追蹤表同一支 `alpha.theme_cohort.cohort_for_row`，APP 計分表頁 `#/account-scorecard` 自同一天起才真的存在；**心跳只讀 `state/account_scorecard.json`，不自己算**——計分表要抓價格，而心跳零網路。更新跑 `python -m webapp materialize --scorecard`；讀不到就誠實說讀不到，不偷偷重建）。
+5. **誰在指路**（2026-12-12 Phase 9D Step 9D.3 起；原「帳號計分表」，9A.3 退役、9D.3 模組拆掉）：文件請求計分＋**發現地圖一行**
+（`engine_b.discovery_map.line`：幾人、指過幾層、其中圖上沒有幾層、開獎五值各幾則）照抄 `state/discovery_map.json`——**心跳不自己算**
+（地圖要讀線索、追源、入圖、等待與缺層全帳，約 40 秒；心跳只讀 artifact）。同一行接**兩個到期提醒**（INV-2；日期與門檻住
+`config/daily_routine.json` 的 `discovery_map`，`engine_b.routine_config.load_discovery_map` 驗、壞了 fail closed）：滿兩個月看要不要另開主張帳；
+站隊與溫度計——任一領域（「未分組」不算）被證實的線索滿 `stance_min_confirmed` 則、或到 `stance_review_on`，先到的那個。使用者答了在 `answered`
+填日期就不再印（否則恆亮，L14-4）。artifact 讀不到照樣印提醒並說讀不到；設定讀不到就說設定讀不到。更新跑 `python -m webapp materialize --discovery-map`（daily ⑬ 帶這個旗標）。
+以下是舊帳號計分表的歷史規格（2026-09-24 起每天：tier 分布＋較昨；2026-10-28 前是獨立的帳號計分表頁，§6.9）：量測起始日與樣本數必印，讓「還沒量」看得見（2026-09-17 Phase 3 交付：D5 五欄＋已知偏差；2026-10-02 Phase 5 Step 5.5 加第三個基準「主題等權組（排除本檔）」與第四條偏差「主題等權組是回溯基準」；2026-10-06 起每則點名只跟**自己所屬的組**比，非組員的點名進 filter reasons（`not_in_any_cohort`），追蹤表同一支 `alpha.theme_cohort.cohort_for_row`，APP 計分表頁 `#/account-scorecard` 自同一天起才真的存在；**心跳只讀 `state/account_scorecard.json`，不自己算**——計分表要抓價格，而心跳零網路。更新跑 `python -m webapp materialize --scorecard`；讀不到就誠實說讀不到，不偷偷重建）。
    ⚠ **兩個基準必須都印**：2026-09-17 第一次量測，同一個帳號對 QQQ 是 −2.03%、對 SOXX 是 +3.06%——**相反符號**。只印一個會得到相反的結論，而兩個結論都是錯的。
    ⚠ 第 1 段另加**本月 X 花費／上限**與預算停抓列（`budget_exhausted` 刻意不是 `fetch_failed`：它是保護生效不是故障，塞進失敗會讓健康段恆亮，而恆亮等於零鑑別力）。
 
@@ -817,7 +823,8 @@ Phase 9C.6 拆路由（kind 與物化照留：首頁名單、`#/stocks` 與心�
 `#/graph/<節點>` 打開那一層，`#/layer/<節點>` 單份閱讀頁照舊（返回連到圖上那一層）。
 
 **「成績單」頁（同一輪第四步：追蹤表與帳號計分表併成一頁，路由沿用 `#/positions`；回答「我們說過的話、追過的來源，後來對不對」）：**
-`GET /api/v1/report-card` 在請求時接 `positions`＋`account_scorecard`＋`structure_readings` 的圖預測對錯表（不新增 kind；四種證明照走）。
+`GET /api/v1/report-card` 在請求時接 `positions`＋`structure_readings` 的圖預測對錯表＋`discovery_map`（2026-12-12 Phase 9D Step 9D.3 接替 9A.3 退役的
+`account_scorecard`；四種證明照走，`tests/test_webapp_request_path.py` 的夾具帶著這份）。
 兩條線的樣本數、量測起始與 power-law 三量照舊在最上面（樣本效度先於數字）；paper 線改照**寫下判斷那天宣告的候選狀態**分組——
 組＝`.meta.json` 的 `claim_groups`（`CANDIDATE_STATES_DECLARABLE` 三種，0 也印；11-03 起退役的等回落照寫下那天的原字分在
 `retired_states` 那一組，INV-6；已持有來自 Sheet，不是我們說的話），字彙外或沒記下的
@@ -827,9 +834,14 @@ Phase 9C.6 拆路由（kind 與物化照留：首頁名單、`#/stocks` 與心�
 `heartbeat.paper_basket_line` 照抄、只印不判）。
 每組一張點圖（一點一檔、橫軸是寫下後到現在、同格往上疊，「2 倍」那條線一定畫得到），逐檔表點開才畫；「現在」的狀態印中文——
 兩個出口（撤回、舊版）的標籤住 `alpha.candidates.PAPER_STATE_EXITS`，經 `.meta.json` 的 `paper_state_exits` 走到畫面（L16；之前印 `pass → retracted`）。
-帳號計分表在最下面一段一帳號一列：點名數、tier（佇列加分）、各持有期「每檔只算最早一次」的超額——**三個基準並排**（QQQ／SOXX／組）；
-每則都算的版本、點名前漲幅、追源成功率、假設命中率、no-go 率與濾掉理由點開那個帳號才畫；取價筆數與組成員清單是查核用，拿掉
-（截掉、缺價、組讀不到照樣說）。`#/account-scorecard` 捲到那一段並說一句。圖預測對錯表照終局分組（`.meta.json` 的
+最下面一段「**誰在指路**」（2026-12-12 Phase 9D Step 9D.3；接替退役的帳號計分表）：一人一行（代號、貼文數、指過幾層其中圖上沒有幾層、
+開獎五值與「只點這一層」的證實數、早幾天的中位數——證實不到 5 則印「樣本不足」、Path Finder K／N），點開那個人才畫他指過的層
+（層、第一次指到、當時圖上有沒有或缺層去向、開獎、挖了沒、貼文數；字由 artifact 的 `labels` 帶來，L16）；人照代號、層照第一次指到新到舊，
+**沒有總分、不排名**。再下面是「**最早提到它的管道**」小表：追蹤表 paper 與 history 兩條線各一張，每一檔照 `outcome_if_settled_today.first_named_by`
+（我們第一次登記的那則線索，`first_seen`——不是發布日，表頭寫明「最早提到」不等於「因為它才挖」）的來源分成封閉的管道家族
+（`webapp.discovery_map.CHANNEL_FAMILIES`，「對不到」排第一、0 檔也印），一組量得到報酬的不到 5 檔只印檔數，夠了才印 power-law 三量
+（同一支 `power_law_aggregate`，不另算）；live 線一列、形狀不同，不分組（`skipped` 照說）。追蹤表讀不到時小表整張缺席、地圖照印。
+這一段**不讀價格**（地圖本身零價格；小表的報酬是追蹤表已算好的）。`#/account-scorecard` 捲到這一段並說一句。圖預測對錯表照終局分組（`.meta.json` 的
 `prediction_outcomes`：順序與不算對錯的那兩種都只有 `alpha.structure_reading.predictions` 一份）——對、錯、現行點開才畫（有錯的預設打開），
 改寫與非斷言只印件數，層名照 `config/node_labels_zh.json`（沒有就印代號）。取價不設上限（2026-10-29 使用者；原本 60 檔照代號截後段、
 美歐掛牌先被截，brainstorm F8）：每一檔都去抓，抓不到序列的檔數與其中被限流幾檔照印（`price_budget.unpriced`／`rate_limited`）。positions 讀不到＝503，另兩份讀不到各自印缺席；
@@ -849,7 +861,8 @@ filesystem 結構，不該經由 HTTP 出去。遮成 `«private-authority»`，
 **state artifact（2026-09-08，呈現責任重切 B1）：** per-ticker 的 Analyst View 之外，多了**跨標的的 state**
 （`library/private/app/state/<kind>.json`；`webapp/contracts.py::STATE_SCHEMA_VERSIONS` 是封閉的 kind 字彙，
 2026-09-26 起是 `structure_table`／`beta`／`graph_walk`／`watches`／`positions`／`structure_readings`／`account_scorecard`（`coverage` → `graph_walk`，Phase 2 Step 2.6；`structure_readings` 的頁 `#/structure-readings` 於 Step 2.7 上線，每一列帶引用原文與反證登記的 watch id；2026-10-28 併進「圖」頁）；
-`ranking`／`basket`／`multi_year` 已於 Phase 0 退役；2026-09-29 Phase 3 Step 3.6 加 `candidates`；2026-10-07 個股頁 plan S4b 加 `layer_notes`（層說明閱讀頁，§6.15）；同日加 `daily`（Discord 短版照抄，§4.1）；2026-12-09 Phase 9C Step 9C.4 加 `buyer_health`（首頁健康度條，§6.9），
+`ranking`／`basket`／`multi_year` 已於 Phase 0 退役；2026-09-29 Phase 3 Step 3.6 加 `candidates`；2026-10-07 個股頁 plan S4b 加 `layer_notes`（層說明閱讀頁，§6.15）；同日加 `daily`（Discord 短版照抄，§4.1）；2026-12-09 Phase 9C Step 9C.4 加 `buyer_health`（首頁健康度條，§6.9）；`watches`／`account_scorecard` 於 2026-12-06 Phase 9A Step 9A.3 退役；
+2026-12-12 Phase 9D Step 9D.3 加 `discovery_map`（成績單「誰在指路」與心跳段 5 那一行；as-of 視角明確拒絕，INV-6），
 查證 `python -m webapp status`）。
 **呈現取捨（2026-10-07 使用者：「App 是要給人看的…不需要給我看的…不是收起來 是拿掉」）：** 畫面只放使用者會看的；
 agent 查核用的欄位（authority、freshness identity、content digest、`this_is_not`、逐條排除理由、凍結的舊店與 history 線、

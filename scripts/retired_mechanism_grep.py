@@ -264,7 +264,6 @@ KEEP: dict[tuple[str,str],str] = {
     ('skills/daily-brief/SKILL.md','G'): 'retirement_note: decision_lab today／reassess-stale／decision_review go／get_decision_brief 四處退役註記',
     ('skills/investment-research/SKILL.md','G'): 'kept_file: 指向舊店唯讀歷史 python -m decision_lab history／status（活的入口）',
     ('skills/lead-intake/SKILL.md','G'): 'retirement_note: evaluate-signal／reassess 那條路已退役的註記；history／status 是活入口',
-    ('tests/test_account_scorecard.py','G'): 'retirement_note: STATUSES 原借自 decision_lab.intake 的註記',
     ('tests/test_alpha_view_as_of_cohr.py','G'): 'kept_file: 需要本機舊店存在才跑的 as-of 整合測試（路徑）',
     ('tests/test_audit_waiting.py','G'): 'guard_assertion: 斷言 audit Lifecycle 不再開舊 Decision Store（凍結資料恆 PASS＝不會滅；Phase 1 Step 1.10）',
     ('tests/test_alpha_view_brief.py','G'): 'kept_file: company_decision_facts 唯讀查詢測試（SQL 夾具直寫 tmp store）',

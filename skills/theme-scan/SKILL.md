@@ -50,7 +50,7 @@ weekly 原本另外三段——完整健康審查、thesis 唯讀提醒、投組
    python -m engine_b.cli register --source theme_scan:<主題> --url <url> --title "<事情>"
    ```
 
-   來源標籤 `theme_scan:<主題>` 跟著 lead 走到 outcome（帳號計分表按來源計分）。舊 lead 的 `weekly:<主題>` 是同一條管道的歷史名稱，不改。
+   來源標籤 `theme_scan:<主題>` 跟著 lead 走到 outcome（成績單「最早提到它的管道」照來源分組；舊帳號計分表 2026-12-06 退役）。舊 lead 的 `weekly:<主題>` 是同一條管道的歷史名稱，不改。
 2. **新需求錨 → decompose 提案**（鑄 `manual` 型 pq2；**選題是使用者**，`go` 只授權跑 system-decompose）：
    本次 topic 裡出現一台實體系統，其需求錨不在 `config/sector_anchors.json` 各組、也不在圖裡時：
 

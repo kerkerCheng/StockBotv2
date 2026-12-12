@@ -154,7 +154,7 @@ def _stores(args: argparse.Namespace) -> tuple[ArtifactStore, StateArtifactStore
 #: ⚠ 2026-12-06（Phase 9A Step 9A.3）：`watches` 與 `account_scorecard` 退役（10 → 8）。
 _STATE_FLAGS: tuple[str, ...] = (
     "structure_table", "beta", "graph_walk", "positions",
-    "structure_readings", "candidates", "layer_notes", "daily", "buyer_health",
+    "structure_readings", "candidates", "layer_notes", "daily", "buyer_health", "discovery_map",
 )
 
 
@@ -162,7 +162,7 @@ def cmd_materialize(args: argparse.Namespace) -> int:
     """跑完整條鏈並寫下 artifact。**這是唯一會跑模型、連 DB、讀 private ledger 的入口。**"""
     from .materialize import (
         candidate_context, materialize_beta, materialize_buyer_health, materialize_candidates,
-        materialize_daily, materialize_graph_walk, materialize_layer_notes,
+        materialize_daily, materialize_discovery_map, materialize_graph_walk, materialize_layer_notes,
         materialize_many, materialize_positions,
         materialize_structure_readings,
         materialize_structure_table, price_sources_line, prune_not_done, three_lines_line, write_vocabularies,
@@ -406,8 +406,35 @@ def cmd_materialize(args: argparse.Namespace) -> int:
             print(f"✗ buyer_health：{type(exc).__name__}: {str(exc)[:200]}", file=sys.stderr)
         else:
             print(f"✓ buyer_health → {path.name}（{path.stat().st_size:,} bytes；{_buyer_health_summary(payload)}）")
+    # 發現地圖（Phase 9D Step 9D.3）：**排在最後**——管道小表讀同一輪 `--positions` 剛寫的追蹤表。各自 fail-soft。
+    if getattr(args, "discovery_map", False):
+        total += 1
+        if as_of is not None:
+            # INV-6：線索、等待、缺層帳與圖都只有現在的——答不出「T 時刻我知道什麼」就明確拒絕
+            failed += 1
+            print("✗ discovery_map：as-of 視角明確拒絕——線索、等待、缺層帳與圖都只有現在的（INV-6）；拿掉 --as-of 再跑",
+                  file=sys.stderr)
+        else:
+            try:
+                path, payload = materialize_discovery_map(store=state_store)
+            except Exception as exc:  # noqa: BLE001 — 理由原樣回報，不吞
+                failed += 1
+                print(f"✗ discovery_map：{type(exc).__name__}: {str(exc)[:200]}", file=sys.stderr)
+            else:
+                print(f"✓ discovery_map → {path.name}（{path.stat().st_size:,} bytes；{_discovery_map_summary(payload)}）")
     print(f"完成 {total - failed}/{total}；下一步：python -m webapp serve")
     return 1 if failed else 0
+
+
+def _discovery_map_summary(payload: dict) -> str:
+    """materialize 與 status 共用的一行：心跳那一行＋小表與上游讀不到的（照抄 artifact，不另算）。"""
+    from engine_b.discovery_map import line
+
+    channels = payload.get("channels") or {}
+    table = ((channels.get("absence") or {}).get("reason") if channels.get("absence") else
+             "管道小表 " + "／".join(f"{lane.get('lane')} {lane.get('n')} 檔" for lane in channels.get("lanes") or ()))
+    missing = "；".join(f"{k} 讀不到" for k in payload.get("absences") or {})
+    return f"{line(payload)}；{table}" + (f"；{missing}" if missing else "")
 
 
 def _buyer_health_summary(payload: dict) -> str:
@@ -535,6 +562,8 @@ def cmd_status(args: argparse.Namespace) -> int:
             extra = f"｜{_layer_notes_summary(payload)}"
         elif kind == "buyer_health":
             extra = f"｜{_buyer_health_summary(payload)}"
+        elif kind == "discovery_map":
+            extra = f"｜{_discovery_map_summary(payload)}"
         print(f"- {kind}｜{freshness.state}（{freshness.age_hours:.1f}h）"
               f"｜{payload['point_in_time']['mode']}{extra}")
     for kind in missing:
@@ -898,6 +927,10 @@ def build_parser() -> argparse.ArgumentParser:
     # dest 與 state kind 同名（`buyer_health`），`_STATE_FLAGS` 才比對得起來。
     mat.add_argument("--buyer-health", dest="buyer_health", action="store_true",
                      help="另外（或只）materialize 首頁的大買家健康度條：需求錨序列各自最新一季的值、年增、可知日與缺哪一家（唯讀 Engine C）")
+    # dest 與 state kind 同名（`discovery_map`），`_STATE_FLAGS` 才比對得起來。
+    mat.add_argument("--discovery-map", dest="discovery_map", action="store_true",
+                     help="另外（或只）materialize 成績單的「誰在指路」：來源人 × 層的發現地圖＋最早提到它的管道小表"
+                          "（唯讀 lead／等待 registry、缺層帳、圖與追蹤表 artifact；不取價）")
     mat.add_argument("--as-of", help="YYYY-MM-DD：point-in-time 視角（單檔與結構表都適用）")
     _dirs(mat)
     mat.set_defaults(func=cmd_materialize)

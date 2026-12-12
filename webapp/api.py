@@ -108,7 +108,7 @@ async def meta(request: Request) -> Response:
             f"GET /api/{API_VERSION}/daily",
             # 2026-10-28：「圖」頁——讀圖、結構表、層說明、走圖、個股頁在請求時接起來（只接、不重算）
             f"GET /api/{API_VERSION}/graph",
-            # 同日：「成績單」頁——追蹤表、帳號計分表、圖預測對錯表在請求時接起來（只接、只分組、不重算）
+            # 同日：「成績單」頁——追蹤表、圖預測對錯表、發現地圖（2026-12-12 接替退役的帳號計分表）在請求時接起來（只接、只分組、不重算）
             f"GET /api/{API_VERSION}/report-card",
         ],
         "not_offered": [
@@ -540,7 +540,8 @@ async def beta(request: Request) -> Response:
 
 
 # ⚠ 2026-12-06（Phase 9A Step 9A.3）：`/api/v1/watches` 與 `/api/v1/account-scorecard` 隨對應 state kind 退役
-# （不留別名：未登記的路由直接 404；真實等待帳本 `library/leads/event_watches.json` 不動，計分表由 Phase 9D 主張對帳本接手）。
+# （不留別名：未登記的路由直接 404；真實等待帳本 `library/leads/event_watches.json` 不動）。計分表的位置 2026-12-12 由
+# 成績單的「誰在指路」接手（`discovery_map` state，由 `/report-card` 接好；Phase 9D Step 9D.3），不另開路由。
 
 
 # 2026-10-07（個股頁 plan S4b）：層說明的純文字閱讀頁。整份 artifact 一次給（沒有路徑參數——不多開一個讀檔面）；
@@ -783,16 +784,36 @@ async def graph(request: Request) -> Response:
 #: 寫下判斷那天的狀態沒記下（第一份 v2 敘事讀不到）——這一組由本路由宣告（L16：缺席的種類由產生它的程式宣告）。
 CLAIM_UNRECORDED = "unrecorded"
 
+#: 「誰在指路」每一層那一行要的欄（Phase 9D Step 9D.3）。只**挑**欄、不重算：線索 id、等待 id 等查核用的欄留在 artifact。
+_DISCOVERY_ROW_KEYS = ("handle", "kind", "layer", "name", "posts", "first_pointed", "outcome", "on_graph_then", "fate",
+                       "dug", "confirmed_specific", "refuted")
+
+
+def _discovery_view(payload: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """發現地圖 artifact → 成績單那一段要的摘要（照抄每人摘要與小表；每一層只挑畫面要的欄，早幾天與貼文對到幾層照抄）。"""
+    if payload is None:
+        return None
+    rows = []
+    for row in payload.get("rows") or ():
+        conf = row.get("confirmed_by") or {}
+        rows.append({**{k: row.get(k) for k in _DISCOVERY_ROW_KEYS},
+                     "days_early": conf.get("days_early"), "post_layers": conf.get("post_layers")})
+    return {"people": list(payload.get("people") or ()), "rows": rows, "counts": payload.get("counts") or {},
+            "labels": payload.get("labels") or {}, "channels": payload.get("channels") or {},
+            "absences": payload.get("absences") or {}, "freshness": payload.get("freshness")}
+
 
 async def report_card(request: Request) -> Response:
     """「成績單」頁：我們說過的話、追過的來源，後來對不對。
 
-    只**接**已 materialize 的 positions＋structure_readings（的圖預測對錯表），不重算、不加新數字（舊 account_scorecard 已於 2026-12-06 Phase 9A 退役）：
+    只**接**已 materialize 的 positions＋structure_readings（的圖預測對錯表）＋discovery_map（「誰在指路」，Phase 9D Step 9D.3；
+    接替 2026-12-06 退役的舊 account_scorecard），不重算、不加新數字：
     paper 線照「寫下判斷那天宣告的候選狀態」分組——組照 `.meta.json` 的 `claim_groups`（敘事現在能宣告的幾種，0 也印），
     退役的宣告值（11-03 前的等回落，中文在 `retired_states`）、字彙外或沒記下的狀態照列在後面（不消失，INV-3；
     當時說的話照當時的字分組，不改寫成今天的讀法——INV-6）；組內照 artifact 的列序（代號字母序），**不照報酬排**（排了就是
     跨檔全序，G1），也不算組平均（量測才幾週，平均是雜訊；brainstorm F4）。
     positions 讀不到＝整頁 503（骨架就是它）；另兩份讀不到，那一段寫讀不到、別段照出。"""
+    discovery, discovery_absence = _optional_state(request, "discovery_map")
     positions, missing = _optional_state(request, "positions")
     if positions is None:
         remedy, note = _STATE_NOTES["positions"]
@@ -851,9 +872,8 @@ async def report_card(request: Request) -> Response:
                       "0 檔的組不印；重跑 materialize 就會補上"}),
         "predictions": predictions,
         "prediction_groups": prediction_groups,
-        "scorecard": None,
-        "scorecard_retired": "舊股價帳號計分表已於 2026-12-06（Phase 9A）退役（不再每日抓 200 檔價），由 Phase 9D 主張對帳本接手。",
-        "absences": {"structure_readings": readings_absence},
+        "discovery_map": _discovery_view(discovery),
+        "absences": {"structure_readings": readings_absence, "discovery_map": discovery_absence},
         "freshness": positions.get("freshness"),
         "sources": {"structure_readings": (readings or {}).get("freshness")},
         "analyst_view_tickers": _store(request).tickers(),

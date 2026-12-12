@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
@@ -74,6 +74,43 @@ def load_theme_scan(path: Path = DEFAULT_CONFIG) -> dict[str, Any]:
     if isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= 60:
         raise ValueError("theme_scan.nudge_after_days 必須是 1..60 的整數")
     return {"nudge_after_days": days}
+
+
+def load_discovery_map(path: Path = DEFAULT_CONFIG) -> dict[str, Any]:
+    """`discovery_map` 區塊（Phase 9D Step 9D.3）：發現地圖兩個到期提醒的日期與門檻（`engine_b.discovery_map.reminders`）。
+
+    **缺整段或寫錯就 raise**：提醒沒有日期就是一個沒有到期的等待（INV-2），而打錯的日期看起來像有提醒。
+    `answered`：使用者回答之後填那一天（YYYY-MM-DD），那一個提醒就不再印；沒回答是 null。"""
+    from engine_b.discovery_map import REMINDER_KEYS
+
+    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    block = payload.get("discovery_map")
+    if not isinstance(block, dict):
+        raise ValueError("daily routine config 缺 discovery_map 段（發現地圖兩個到期提醒的日期與門檻）")
+    out: dict[str, Any] = {}
+    for key in ("claim_ledger_review_on", "stance_review_on"):
+        try:
+            out[key] = date.fromisoformat(str(block.get(key)))
+        except ValueError:
+            raise ValueError(f"discovery_map.{key} 必須是 YYYY-MM-DD") from None
+    floor = block.get("stance_min_confirmed")
+    if isinstance(floor, bool) or not isinstance(floor, int) or not 1 <= floor <= 1000:
+        raise ValueError("discovery_map.stance_min_confirmed 必須是 1..1000 的整數")
+    out["stance_min_confirmed"] = floor
+    answered = block.get("answered")
+    if not isinstance(answered, dict) or set(answered) != set(REMINDER_KEYS):
+        raise ValueError(f"discovery_map.answered 必須恰好有 {list(REMINDER_KEYS)} 兩鍵（沒回答填 null）")
+    out["answered"] = {}
+    for key in REMINDER_KEYS:
+        raw = answered[key]
+        if raw is None:
+            out["answered"][key] = None
+            continue
+        try:
+            out["answered"][key] = date.fromisoformat(str(raw))
+        except ValueError:
+            raise ValueError(f"discovery_map.answered.{key} 必須是 null 或 YYYY-MM-DD") from None
+    return out
 
 
 def load_schedule(path: Path = DEFAULT_CONFIG) -> dict[str, Any]:

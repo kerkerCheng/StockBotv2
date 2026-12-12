@@ -2882,14 +2882,116 @@ function claimGroup(group, detailSet) {
 }
 
 /* ⚠ 2026-12-06（Phase 9A Step 9A.3）：舊股價帳號計分表（scorecardCell／scorecardFilterLine／excessTriple／
-   scorecardExcessTable／accountDetail／scorecardAccounts）隨 account_scorecard state kind 退役，
-   待 Phase 9D 主張對帳本（Claim Track Record）接手。 */
+   scorecardExcessTable／accountDetail／scorecardAccounts）隨 account_scorecard state kind 退役；
+   2026-12-12 由下面的「誰在指路」（Phase 9D Step 9D.3）接手。 */
 
-function renderScorecardRetired(note) {
+/* ---------- 誰在指路（發現地圖：來源人 × 層；`discovery_map` state 由 /api/v1/report-card 接好） ----------
+   這裡只排版。人照代號字母序、層照第一次指到的日子新到舊——都是 artifact 的列序，**不照命中率排**、不算總分。
+   每份都一樣的警語不印（使用者 12-07）；只在那一格樣本不足時印「樣本不足」。字彙（開獎、缺層去向、當時圖上有沒有）跟著 artifact 走。 */
+
+const DISCOVERY_OUTCOME_KEYS = ['confirmed', 'expired_unconfirmed', 'closed_unconfirmed', 'waiting'];
+
+function discoveryLabel(labels, group, key) {
+  return ((labels || {})[group] || {})[key] || key || '—';
+}
+
+function discoveryPersonLine(p, labels) {
+  const o = p.outcomes_rows || {};
+  const d = p.days_early || {};
+  const pf = p.path_finder || {};
+  const outcomes = DISCOVERY_OUTCOME_KEYS.map((k) => `${discoveryLabel(labels, 'outcomes', k)} ${o[k] || 0}`
+    + (k === 'confirmed' ? `（只點這一層 ${p.confirmed_rows_specific || 0}）` : '')).join('、');
+  let early = `早幾天：樣本不足（${d.known || 0} 筆）`;
+  if (!d.insufficient && typeof d.median === 'number') {
+    early = `中位${d.median < 0 ? '晚' : '早'} ${Math.abs(d.median)} 天（${d.known} 筆）`;
+  }
+  return `${p.handle}｜貼文 ${p.posts}｜指過 ${p.layers} 層（圖上沒有 ${p.layers_not_on_graph || 0}）`
+    + `｜開獎：${outcomes}｜${early}｜Path Finder ${pf.k || 0}／${pf.n || 0}`;
+}
+
+function discoveryLayerColumns(labels) {
+  return [
+    { title: '層', cell: (r) => el('td', null, r.kind === 'missing_layer' ? `${r.name}（缺層）` : r.name) },
+    { title: '第一次指到', cell: (r) => el('td', 'nowrap', r.first_pointed || '日期未知') },
+    { title: '圖上', cell: (r) => el('td', null, r.kind === 'missing_layer'
+        ? `缺層·${discoveryLabel(labels, 'fates', r.fate)}` : discoveryLabel(labels, 'on_graph_then', r.on_graph_then)) },
+    { title: '開獎', cell: (r) => {
+      let text = discoveryLabel(labels, 'outcomes', r.outcome);
+      if (typeof r.days_early === 'number' && r.days_early !== 0) {
+        text += `（${r.days_early > 0 ? '早' : '晚'}於一手 ${Math.abs(r.days_early)} 天）`;
+      }
+      if (r.outcome === 'confirmed' && r.post_layers > 1) text += `｜那則貼文對到 ${r.post_layers} 層`;
+      return el('td', null, text);
+    } },
+    { title: '挖了', cell: (r) => {
+      const dug = r.dug || {};
+      const done = [dug.reading ? '讀圖' : null, dug.narrative ? '敘事' : null].filter(Boolean);
+      return el('td', 'nowrap', done.length ? done.join('／') : '—');
+    } },
+    { title: '貼文', cell: (r) => el('td', 'nowrap', String(r.posts)) },
+  ];
+}
+
+function channelCell(group, pick) {
+  if (!group.n) return el('td', 'note', '—');
+  if (!group.power_law) return el('td', 'note', '樣本不足');
+  return pick(group.power_law);
+}
+
+const CHANNEL_COLUMNS = [
+  { title: '管道', cell: (g) => el('td', null, g.label) },
+  { title: '檔數', cell: (g) => el('td', 'nowrap', g.n ? `${g.n}（算得出報酬 ${g.measured}）` : '0') },
+  { title: '籃子總報酬（等權）', cell: (g) => channelCell(g, (p) => returnCell(p.basket_total_return)) },
+  { title: '最大單檔貢獻', cell: (g) => channelCell(g, (p) => {
+    const t = p.top_contributor;
+    return el('td', null, t ? `${t.ticker} ${signedPct(t.contribution, 2)}（其餘 ${t.rest_n} 檔 ${signedPct(t.rest_contribution, 2)}）` : '—');
+  }) },
+  { title: '達 2 倍（滿 12 個月的）', cell: (g) => channelCell(g, (p) => {
+    const m = (p.maturity || {})['12m'] || {};
+    return el('td', 'nowrap', m.matured ? `${m.reached_2x}／${m.matured}` : '還沒有一檔滿 12 個月');
+  }) },
+];
+
+function channelTable(channels) {
+  const box = el('div', 'channel-table');
+  box.appendChild(el('h3', null, '最早提到它的管道'));
+  box.appendChild(el('p', 'note', '「最早提到」不等於「因為它才挖」：日子用的是我們第一次登記那則線索的那天。'));
+  if (channels.absence) {
+    box.appendChild(el('p', 'warn', `▲ 這張表這次沒算：${channels.absence.reason}`));
+    return box;
+  }
+  (channels.lanes || []).forEach((lane) => {
+    box.appendChild(el('h4', null, `${lane.label}：${lane.n} 檔`));
+    box.appendChild(rankTable(lane.groups || [], CHANNEL_COLUMNS, new Set()));
+  });
+  return box;
+}
+
+function renderDiscoveryMap(map, absence) {
   const sec = el('section', 'panel');
   sec.id = 'accounts';
-  sec.appendChild(el('h2', null, '來源可信度對帳（待 Phase 9D 主張對帳本接手）'));
-  sec.appendChild(el('p', 'note', note || '舊股價帳號計分表已於 2026-12-06（Phase 9A）退役，不再每日抓價。'));
+  sec.appendChild(el('h2', null, '誰在指路'));
+  if (!map) {
+    sec.appendChild(el('p', 'warn', `▲ 發現地圖這次讀不到：${(absence || {}).reason || '—'}——不是 0。`));
+    return sec;
+  }
+  const labels = map.labels || {};
+  const missing = Object.keys(map.absences || {});
+  if (missing.length) sec.appendChild(el('p', 'warn', `▲ 有上游這次讀不到：${missing.map((k) => map.absences[k]).join('；')}`));
+  const people = map.people || [];
+  if (!people.length) sec.appendChild(el('p', 'note', '還沒有任何 X 帳號的線索。'));
+  people.forEach((p) => {
+    const box = el('details', 'discovery-person');
+    box.appendChild(el('summary', null, discoveryPersonLine(p, labels)));
+    box.addEventListener('toggle', () => {
+      if (!box.open || box.childElementCount > 1) return;
+      const rows = (map.rows || []).filter((r) => r.handle === p.handle);
+      box.appendChild(rows.length ? rankTable(rows, discoveryLayerColumns(labels), new Set())
+        : el('p', 'note', '他的貼文一層都沒對到。'));
+    });
+    sec.appendChild(box);
+  });
+  sec.appendChild(channelTable(map.channels || {}));
   return sec;
 }
 
@@ -2923,7 +3025,8 @@ async function renderReportCard(anchor) {
   const absences = payload.absences || {};
   if (absences.structure_readings) app.appendChild(el('p', 'warn', `▲ 圖預測對錯表這次讀不到：${absences.structure_readings.reason}——不是 0。`));
   else app.appendChild(renderPredictions(payload.predictions, payload.prediction_groups));
-  app.appendChild(renderScorecardRetired(payload.scorecard_retired));
+  // 誰在指路（Phase 9D Step 9D.3）：接替退役的帳號計分表，仍是這一頁最下面一段（`#/account-scorecard` 捲到這裡）
+  app.appendChild(renderDiscoveryMap(payload.discovery_map, absences.discovery_map));
   app.appendChild(stateFooter(payload));
   const target = anchor ? document.getElementById(anchor) : null;
   if (target) target.scrollIntoView({ block: 'start' });
@@ -3346,7 +3449,7 @@ async function route() {
     // ⚠ 2026-10-28：帳號計分表頁併進「成績單」最下面一段；舊連結捲到那一段並說一句
     else if (target === 'account-scorecard') {
       await renderReportCard('accounts');
-      app.insertBefore(el('p', 'note', '「帳號計分表」已於 2026-12-06 退役：這一頁最下面一段說由誰接手。'),
+      app.insertBefore(el('p', 'note', '「帳號計分表」已於 2026-12-06 退役：這一頁最下面的「誰在指路」接手。'),
         app.firstChild);
     }
     // 2026-10-07（個股頁 plan S4b）：層說明。`layer/` 帶斜線與小寫，不會撞到 ticker（ticker 一律大寫、不含斜線）。

@@ -6,7 +6,7 @@
 2. **不排、不算**：組內照 artifact 的列序（代號），不照報酬排（G1）；路由不算任何組平均；「現在」的狀態字跟著字彙走
    （撤回、舊版這兩個出口的標籤住 `alpha.candidates.PAPER_STATE_EXITS`，L16）。
 3. **讀不到的分開說**：positions 讀不到＝503；計分表／讀圖讀不到＝那一段寫讀不到、別段照出；字彙表沒有分組＝照出現的狀態分、說原因。
-4. **畫面**：導覽列 5 頁、`#/account-scorecard` 落到成績單那一段、計分表一帳號一列且三個基準並排、點圖不排序。
+4. **畫面**：導覽列 5 頁、`#/account-scorecard` 落到成績單最下面那一段（2026-12-12 起是「誰在指路」）、點圖不排序。
 """
 from __future__ import annotations
 
@@ -145,7 +145,9 @@ def test_the_outcome_script_only_emits_exits_the_vocabulary_names() -> None:
 def test_missing_pieces_are_absences_and_missing_positions_is_503(tmp_path) -> None:
     body = _client(tmp_path, readings=False).get("/api/v1/report-card").json()
     assert body["absences"]["structure_readings"]["kind"] == "upstream_unavailable"
-    assert body["claims"] and body["scorecard"] is None and "退役" in body["scorecard_retired"]
+    assert body["claims"] and "scorecard" not in body and "scorecard_retired" not in body
+    # 發現地圖沒物化：那一段說讀不到（缺席有種類），不是空的一段（Phase 9D Step 9D.3）
+    assert body["discovery_map"] is None and body["absences"]["discovery_map"]["kind"] == "upstream_unavailable"
     empty = TestClient(create_app(tmp_path / "nothing"))
     assert empty.get("/api/v1/report-card").status_code == 503
 
@@ -172,5 +174,5 @@ def test_frontend_report_card_page() -> None:
     assert "function renderScorecard(" not in source and "function renderPositions(" not in source
     assert "function scorecardAccounts(" not in source and "function excessTriple(" not in source
     assert "function renderReportCard(" in source and "function claimDots(" in source
-    assert "function renderScorecardRetired(" in source
+    assert "function renderScorecardRetired(" not in source and "function renderDiscoveryMap(" in source
     assert ".sort(" not in source

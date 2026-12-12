@@ -2147,13 +2147,9 @@ def _nav_exposure() -> dict[str, Any]:
     return nav_exposure_summary(exposure)
 
 
-def materialize_positions(*, store: StateArtifactStore | None = None,
-                          generated_at: datetime | None = None) -> tuple[Path, dict[str, Any]]:
-    """跑一次 outcome 的 `collect()` 並寫下 artifact。
-
-    ⚠ **只呼叫 `collect()`，不呼叫 render**——所以不 append 排序快照、不寫聚合檔：
-    materialize 端維持唯讀（那兩個寫入是 daily 那支腳本的責任，不該被 APP 重複觸發）。
-    """
+def _outcome_module() -> Any:
+    """`scripts/outcome_if_settled_today.py`（不是套件，照檔案路徑載入）。追蹤表與發現地圖的管道小表共用這一份——
+    小表要用追蹤表同一支 `first_named_by` 與 `power_law_aggregate`，不另寫一份（L16）。"""
     import importlib.util
 
     root = Path(__file__).resolve().parents[1]
@@ -2163,7 +2159,17 @@ def materialize_positions(*, store: StateArtifactStore | None = None,
         raise RuntimeError("找不到 scripts/outcome_if_settled_today.py")
     outcome = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(outcome)
+    return outcome
 
+
+def materialize_positions(*, store: StateArtifactStore | None = None,
+                          generated_at: datetime | None = None) -> tuple[Path, dict[str, Any]]:
+    """跑一次 outcome 的 `collect()` 並寫下 artifact。
+
+    ⚠ **只呼叫 `collect()`，不呼叫 render**——所以不 append 排序快照、不寫聚合檔：
+    materialize 端維持唯讀（那兩個寫入是 daily 那支腳本的責任，不該被 APP 重複觸發）。
+    """
+    outcome = _outcome_module()
     collected = outcome.collect()
     results = collected["lanes"]["history"]["rows"]
     unavailable = collected["lanes"]["history"]["unavailable"]
@@ -2590,8 +2596,8 @@ def _attach_open_choice(board: dict[str, Any], *, today: date | None = None, loo
                              "not_done": len(not_done), "reason": None}
 
 
-# ⚠ 2026-12-06（Phase 9A Step 9A.3）：`materialize_account_scorecard` 隨舊股價帳號計分表退役（不再每日抓 200 檔價），
-# 待 Phase 9D 主張對帳本（Claim Track Record）接手。
+# ⚠ 2026-12-06（Phase 9A Step 9A.3）：`materialize_account_scorecard` 隨舊股價帳號計分表退役（不再每日抓 200 檔價）；
+# 2026-12-12 由 `materialize_discovery_map`（Phase 9D Step 9D.3，本檔最下面）接手——不抓價、不排名。
 
 
 # ⚠ **2026-09-23（Phase 0 Step 0b.1b）：`materialize_multi_year` 已移除。**
@@ -2708,6 +2714,33 @@ def materialize_buyer_health(*, store: StateArtifactStore | None = None, as_of: 
     ctx = anchors if anchors is not None else _anchor_context(as_of)
     payload = build_buyer_health_artifact(ctx, as_of=as_of, generated_at=generated_at)
     target = store or StateArtifactStore()
+    return target.write(payload), payload
+
+
+def materialize_discovery_map(*, store: StateArtifactStore | None = None, generated_at: datetime | None = None,
+                              inputs: Any = None) -> tuple[Path, dict[str, Any]]:
+    """發現地圖（Phase 9D Step 9D.3）：成績單頁「誰在指路」與「最早提到它的管道」小表。**唯讀**：讀 lead registry、
+    等待 registry、缺層帳、圖（節點建立日與 SourceDoc 日期）、同一個 state 目錄的追蹤表 artifact。
+    追蹤表讀不到只讓小表說讀不到（地圖照算）；`inputs`：`engine_b.discovery_map.Inputs`（測試注入）。
+    **排在 `--positions` 之後**：小表讀的是同一輪剛寫的追蹤表（`webapp/__main__.py` 的順序守它）。"""
+    from engine_b import discovery_map as dm
+
+    from .discovery_map import build_discovery_map_artifact, channel_table
+
+    target = store or StateArtifactStore()
+    stamp = (generated_at or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    data = inputs if inputs is not None else dm.load_inputs()
+    map_payload = dm.build(data, generated_at=stamp.isoformat())
+    try:
+        positions, _freshness = target.read("positions")
+    except ArtifactUnavailable as exc:
+        channels: dict[str, Any] = {"lanes": [], "absence": {
+            "kind": "upstream_unavailable", "reason": f"追蹤表 artifact 讀不到（{exc.reason}）——小表整張未算，不是 0"}}
+    else:
+        outcome = _outcome_module()
+        channels = channel_table(positions, data.leads, first_named_by=outcome.first_named_by,
+                                 power_law_aggregate=outcome.power_law_aggregate)
+    payload = build_discovery_map_artifact(map_payload, channels=channels, generated_at=stamp)
     return target.write(payload), payload
 
 

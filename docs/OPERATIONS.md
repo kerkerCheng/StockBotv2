@@ -237,6 +237,16 @@ schtasks /Query /TN StockBotv2-BriefDeadline /FO LIST /V            # Status=Rea
 Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json            # by／stopped_why／round_left
 ```
 
+#### Sandbox impact review 五步（2026-12-12：Phase 9D Step 9D.3「成績單接上發現地圖、最早提到它的管道、心跳段 5 一行與兩個到期提醒；拆舊帳號計分表殘骸」）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | daily ⑬ 的命令字串**多一個旗標** `--discovery-map`（同一支 `python -m webapp materialize`，前綴不變，接在最後）。它做的事：唯讀線索登記、等待 registry、缺層帳、讀圖與敘事（`engine_b.impact.load_context`）、結構表、本機 Neo4j（「當時圖上有沒有」與 SourceDoc 日期；讀不到照實印 unknown），外加同一個 store 的 `positions` artifact（「最早提到它的管道」小表；讀不到小表整張缺席、地圖照印），寫一個 state artifact `library/private/app/state/discovery_map.json`（derived cache，L10）。**不連外、不取價、沒有任何 authority 寫入**；as-of 視角明確拒絕（INV-6）。真資料實測 36 秒、545 KB（12-12 的 ⑬ 236.6 秒，時限 1,800 秒不動）。⑱ 心跳段 5 多讀這份 artifact 與 `config/daily_routine.json` 新的 `discovery_map` 段（唯讀；段名改「誰在指路」）。request path：成績單多接一份 artifact，只挑欄位（不帶 lead／watch id），不算。拆掉 `engine_b/account_scorecard.py` 與 `tests/test_account_scorecard.py`（9A.3 起不接任何排程；它守的兩組斷言——來源登記字彙、X 每月花費上限——逐條搬到 `tests/test_signal_source_registry.py` 與 `tests/test_x_harvest.py`，斷言不變） |
+| **2 skill／prompt／本檔** | 本節；本檔「題材掃描 authority hierarchy」那一句；ARCHITECTURE 心跳段 5、成績單、state kind 清單；CONCEPTS 發現地圖／開獎／Path Finder、主張對帳本改寫、帳號計分表標退役；`skills/daily-brief` Step 7 的 materialize 那一串對齊 ⑬（它少了 9C.4 的 `--buyer-health`，一起補）；`skills/theme-scan` 一句。不動排程 prompt |
+| **3 最窄 rule** | 不新增 `.codex/rules`、不改 `.claude/settings*.json`、不加任何放行：新旗標掛在已放行的 `python -m webapp materialize` 底下；Windows 工作不用重登（`scripts/register_daily_task.py` dry-run：差異無——它只管時間與時限） |
+| **4 permission contract test** | `tests/test_daily_task.py`（⑬ 的 argv 逐字）、`tests/test_discovery_map_page.py`（物化照抄、追蹤表讀不到只缺小表、as-of 拒絕、旗標與 ⑬；管道家族順序「對不到」第一、`first_seen` 而不是發布日、0 檔也印、加總等於列數、不到 5 檔只印檔數、power-law 與 `power_law_aggregate` 同值；兩個提醒的日期前後、門檻先到、回答過不印、「未分組」不算、artifact 讀不到照印提醒、設定缺段 fail closed；API 不帶 id；前端）、`tests/test_discovery_map.py`（標籤字彙、領域一則線索只算一次、圖上沒有＝缺層＋當時不在圖上）、`tests/test_webapp_request_path.py`（夾具帶這份 artifact，斷網那條斷言成績單讀得到「誰在指路」——9C 結案 R2 F1 的教訓）、`tests/test_codex_daily_permissions.py`、`tests/test_retired_mechanisms_stay_retired.py`。變異 6 條全紅（回答過關不掉、「對不到」排到後面、`known_biases` 漏進小表、心跳不接提醒、API 帶出 id、「圖上沒有」只數缺層） |
+| **5 端到端 smoke** | 2026-12-12 晚真資料：`materialize --discovery-map` 36 秒，「發現地圖：5 人｜指過 96 層（圖上沒有 47）｜開獎：證實 94、到期未證實 0、收掉未證實 3、還在等 34」（開獎數的是人 × 層）；小表 paper 168 檔＝對不到 60／X 54（量得到 53）／一手 feed 54，history 22 檔＝對不到 4（不到 5 只印檔數）／X 10／一手 feed 8，其餘家族 0 檔照印；live 一列不分組。心跳那一行**第一天就帶站隊提醒**：被證實的線索滿 10 則的領域有六個（CPO 144、算力 149、記憶體 38、成熟／特殊製程 18、機器人 15、太空太陽能 12；CPO 990 則線索裡 144 則被證實，對得上）——使用者答了在 `answered.stance_review` 填日期就不再印。`webapp status` 列出 `discovery_map`；重啟 8790、health `code.stale=false`、`/api/v1/report-card` 帶 5 人 214 列（人 × 層，含沒掛等待 83）；headless Edge 390 寬全展開：「誰在指路」5 行＋層表、小表兩條線都在，溢出／疊字／橫捲都是 0，沒有 undefined／NaN。⚠ **L13 真驗收等 12-13 05:1x 真排程**：⑬ 秒數、`discovery_map.json` 的 generated_at、短版段 5 那一行 |
+
 #### Sandbox impact review 五步（2026-12-10 晚：Phase 9E Step 9E.1「一輪有終點」——短版 ⑤、開場提示、排程 drain 的紀錄多一段、新命令 `close-round`）
 
 使用者 12-10 選 B：9C 結案（12-11 那一格）前先做 9E.1；今晚做第 1–4、7、8 點，第 5（用詞）、6（心跳多一行流量）、9（補分的身分值）點等 12-11 核完 9C 再做。
@@ -3174,7 +3184,7 @@ topic discovery；舊的 `weekly_scan_<日期>.md` 保留為歷史）。不回�
 
 **題材掃描 authority hierarchy（2026-09-24 起；原 Weekly）：** `AGENTS.md` 是政策 SSOT；`skills/theme-scan/SKILL.md`
 是 runbook，只有開發／人工修 policy 時才改，**掃描本身不得自我改寫**；報告是當次 point-in-time 發現，不是 current-state truth。
-帳號計分表每天由 daily ⑬ materialize 進 APP、心跳段 5 印 tier 分布（原「在 weekly 算」隨 weekly 退役）。
+發現地圖每天由 daily ⑬ materialize 進 APP（成績單「誰在指路」）、心跳段 5 印那一行（2026-12-12 Phase 9D Step 9D.3；舊帳號計分表 2026-12-06 退役）。
 
 **Daily Brief outbound 通知（2026-08-04）：** 完成後可由 Codex 或本機 Claude Code 呼叫
 同一支 `scripts/publish_daily_brief.py`，outbound-only 送到 Discord private Forum

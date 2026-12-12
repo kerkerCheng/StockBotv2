@@ -239,5 +239,19 @@
     "total_minutes": 15,
     "holdout_rate": 0.1,
     "reverted_sources": []
+  },
+  "discovery_map": {
+    "_doc": [
+      "Phase 9D Step 9D.3：發現地圖（engine_b.discovery_map）心跳那一行帶的兩個到期提醒（INV-2；plan §1 9D.3 第 4 點）。",
+      "claim_ledger_review_on 起印「發現地圖滿兩個月，等你看要不要另開主張帳」。",
+      "任一領域被證實的線索滿 stance_min_confirmed 則、或到 stance_review_on（先到的那個）起印「站隊與溫度計等你看要不要開」；",
+      "一則線索只算一次（不照它對到幾層灌水），「未分組」不算領域。",
+      "answered：使用者回答之後填那一天（YYYY-MM-DD），那一個提醒就不再印；沒回答是 null。",
+      "缺這一段或寫錯，engine_b.routine_config.load_discovery_map 會 raise——心跳那一行照樣印、提醒那一格寫設定讀不到。"
+    ],
+    "claim_ledger_review_on": "2027-02-28",
+    "stance_review_on": "2027-03-31",
+    "stance_min_confirmed": 10,
+    "answered": {"claim_ledger_review": null, "stance_review": null}
   }
 }

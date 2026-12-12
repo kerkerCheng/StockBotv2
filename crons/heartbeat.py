@@ -58,7 +58,7 @@ LLM 那一層（反過來就是拆煞車不裝儀表板，L14-3）。**接上排
     python -m crons.heartbeat --format json       # 機器可讀（測試與未來的 APP 用）
     python -m crons.heartbeat --out <path>        # 寫 UTF-8 檔，交給既有 publisher
     python -m crons.heartbeat --out <p> --summary-out <p2> --write-snapshot   # daily ⑱ 的用法
-（`--weekly` 已於 Phase 1 Step 1.8 拿掉：帳號計分表每天印 tier 分布與較昨變化，完整表在 APP。）
+（`--weekly` 已於 Phase 1 Step 1.8 拿掉；段 5 每天印發現地圖那一行（2026-12-12 Phase 9D Step 9D.3），完整表在 APP 成績單「誰在指路」。）
 """
 from __future__ import annotations
 
@@ -91,7 +91,7 @@ SECTION_TITLES: tuple[str, ...] = (
     "變了什麼",
     "佇列",
     "部位",
-    "帳號計分表",
+    "誰在指路",          # 2026-12-12（Phase 9D Step 9D.3）：原「帳號計分表」（9A.3 退役）——文件請求計分＋發現地圖那一行
 )
 
 #: 「尚未交付的能力各自指到哪個 Phase」那張表**已經清空並移除**（2026-09-18）。
@@ -2979,7 +2979,7 @@ def _nav_line(nav: Mapping[str, Any] | None) -> str:
 
 
 # ---------------------------------------------------------------------------
-# 段 5｜帳號計分表（每天）
+# 段 5｜誰在指路（每天；原「帳號計分表」，2026-12-12 Phase 9D Step 9D.3 換成發現地圖那一行）
 # ---------------------------------------------------------------------------
 
 def _document_request_score_line(state_dir: Path | None) -> str:
@@ -3000,8 +3000,27 @@ def _document_request_score_line(state_dir: Path | None) -> str:
             f"｜未標公司 {s['untagged']}｜同時開著的上限 {todo_mod.DOCUMENT_REQUEST_DISPLAY_LIMIT}")
 
 
+def discovery_map_line(*, state_dir: Path | None = None, today: date | None = None,
+                       config_path: Path | None = None) -> str:
+    """發現地圖的常駐一行（Phase 9D Step 9D.3；接替 9A.3 退役的舊股價帳號計分表）：照抄 `discovery_map` artifact 的計數
+    （`engine_b.discovery_map.line`），兩個到期提醒接在同一行（INV-2；日期與門檻住 `config/daily_routine.json` 的 `discovery_map`）。
+    artifact 讀不到照樣印提醒（日期那一半不靠 artifact）；設定讀不到就說設定讀不到——提醒不得無聲消失。"""
+    from engine_b import discovery_map as dm
+    from engine_b.routine_config import DEFAULT_CONFIG, load_discovery_map
+
+    payload, absence = _load_state(state_dir, "discovery_map")
+    head = (f"發現地圖：{absence.reason}（{absence.kind}；`python -m webapp materialize --discovery-map`）"
+            if absence else dm.line(payload))
+    try:
+        settings = load_discovery_map(config_path or DEFAULT_CONFIG)
+    except (OSError, ValueError) as exc:
+        return f"{head}｜**到期提醒讀不到設定**（{exc}）"
+    due = dm.reminders(payload, settings, today=today or date.today())
+    return head + "".join(f"｜**{text}**" for text in due)
+
+
 def build_scorecard(*, state_dir: Path | None = None, previous: Mapping[str, Any] | None = None) -> Section:
-    """段 5：文件請求計分＋來源可信度說明（Phase 9A Step 9A.3：舊股價帳號計分表已退役，不再讀 account_scorecard artifact）。"""
+    """段 5：文件請求計分＋發現地圖那一行（Phase 9D Step 9D.3；舊股價帳號計分表 9A.3 退役，不再讀 account_scorecard artifact）。"""
     del previous
     section = Section(5, SECTION_TITLES[4])
     # 文件請求計分（2026-10-30，ROADMAP「缺 X 三分法與文件請求上限」⑤）：常駐、每天印；算法在 `engine_b.todo`
@@ -3009,7 +3028,10 @@ def build_scorecard(*, state_dir: Path | None = None, previous: Mapping[str, Any
         section.lines.append(_document_request_score_line(state_dir))
     except Exception as exc:  # noqa: BLE001 — 這一行壞掉不帶走段 5
         section.lines.append(f"文件請求計分：盤點失敗（{type(exc).__name__}；upstream_unavailable）")
-    section.lines.append("舊股價帳號計分表已於 2026-12-06（Phase 9A）退役（不再每日抓 200 檔價），由 Phase 9D 主張對帳本接手。")
+    try:
+        section.lines.append(discovery_map_line(state_dir=state_dir))
+    except Exception as exc:  # noqa: BLE001 — 這一行壞掉不帶走段 5
+        section.lines.append(f"發現地圖：這一行組不出來（{type(exc).__name__}；upstream_unavailable）")
     return section
 
 
@@ -3058,7 +3080,8 @@ SNAPSHOT_KEYS: dict[str, str] = {
     # 雷達精進 C4（2026-10-21）：停放理由沒寫到影響對照列出的在盯條件——會歸零的計數器
     "impact.undisposed": "停放沒交代碰到的等待",
     "health.red": "健康紅燈", "invariants.fail": "invariants FAIL",
-    # ⚠ 2026-12-06（Phase 9A Step 9A.3）：舊 account_scorecard 退役，不再由計分表 artifact 讀 tier.*。
+    # ⚠ 2026-12-06（Phase 9A Step 9A.3）：舊 account_scorecard 退役，不再由計分表 artifact 讀 tier.*（段 5 現在印發現地圖那一行，
+    # 不進快照：它的計數每天照抄 artifact，較昨的變化不是這一段要回答的）。
     # 候選板（Phase 3 Step 3.6）：每一組一鍵——由候選推導的封閉字彙導出，不抄一份（L16）。
     **{f"candidate.{g}": f"候選 {CANDIDATE_GROUP_LABELS[g]}" for g in CANDIDATE_GROUPS},
     **{f"candidate.{g}": f"候選 {CANDIDATE_SIDE_LABELS[g]}" for g in CANDIDATE_SIDE_GROUPS},

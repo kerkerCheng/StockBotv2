@@ -204,7 +204,8 @@ def test_state_kinds_are_a_closed_vocabulary() -> None:
     # 都會在這裡變紅——不必另外寫一條「不得出現」的斷言。
     assert STATE_KINDS == ("structure_table", "beta", "graph_walk", "positions",
                            "structure_readings", "candidates", "layer_notes", "daily",
-                           "buyer_health")   # Phase 9A Step 9A.3：退役 watches 與 account_scorecard → 8；9C.4 加 buyer_health → 9
+                           "buyer_health",   # Phase 9A Step 9A.3：退役 watches 與 account_scorecard → 8；9C.4 加 buyer_health → 9
+                           "discovery_map")  # 9D.3 加 discovery_map → 10
     assert STATE_SCHEMA_VERSIONS["structure_table"] == "stockbot-app/structure_table/1"
 
 
@@ -271,7 +272,8 @@ def test_state_store_round_trip(tmp_path) -> None:
     assert got == payload and fresh.state == "fresh"
     assert store.kinds() == ["structure_table"]
     assert store.missing_kinds() == ["beta", "graph_walk", "positions",
-                                     "structure_readings", "candidates", "layer_notes", "daily", "buyer_health"]
+                                     "structure_readings", "candidates", "layer_notes", "daily", "buyer_health",
+                                     "discovery_map"]
     with pytest.raises(ArtifactUnavailable, match="未登記"):
         store.read("cashflow")
     with pytest.raises(ArtifactUnavailable, match="尚未 materialize"):
@@ -284,7 +286,8 @@ def test_state_store_reports_missing_and_broken_separately(tmp_path) -> None:
     store = StateArtifactStore(tmp_path)
     assert store.kinds() == []
     assert store.missing_kinds() == ["structure_table", "beta", "graph_walk", "positions",
-                                     "structure_readings", "candidates", "layer_notes", "daily", "buyer_health"]
+                                     "structure_readings", "candidates", "layer_notes", "daily", "buyer_health",
+                                     "discovery_map"]
     with pytest.raises(ArtifactUnavailable, match="尚未 materialize"):
         store.read("structure_table")
     (tmp_path / "structure_table.json").write_text('{"kind": "structure_table", "rows": [', encoding="utf-8")
@@ -351,7 +354,8 @@ def test_status_and_verify_commands_include_state(tmp_path, capsys) -> None:
     doc = json.loads(capsys.readouterr().out)
     assert [s["kind"] for s in doc["state"]] == ["structure_table"]
     assert doc["state_missing"] == ["beta", "graph_walk", "positions",
-                                   "structure_readings", "candidates", "layer_notes", "daily", "buyer_health"]
+                                   "structure_readings", "candidates", "layer_notes", "daily", "buyer_health",
+                                   "discovery_map"]
 
 
 # ---------------------------------------------------------------------------

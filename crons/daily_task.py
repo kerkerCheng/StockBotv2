@@ -256,10 +256,12 @@ DAILY_STEPS: tuple[DailyStep, ...] = (
     # - 退役 `--watches`（2.33 MB APP 孤兒快取；不動 `event_watches.json`）與 `--scorecard`（每日抓 200 檔價、由 9D 接手）。
     # - `--registry-listed` 改為 `--active-pages --prune-inactive`（只物化有現行敘事／已持有／有故事頁／追蹤中的活躍頁，跳過無敘事 113 檔）。
     # 2026-12-09（Phase 9C Step 9C.4）：多 `--buyer-health`（首頁健康度條；唯讀 Engine C 的需求錨序列，OPERATIONS sandbox impact review）。
+    # 2026-12-12（Phase 9D Step 9D.3）：多 `--discovery-map`（成績單「誰在指路」；唯讀 lead／等待 registry、缺層帳、圖與追蹤表
+    # artifact，不取價、不寫 authority；OPERATIONS sandbox impact review）。
     DailyStep("13_materialize", "APP materialize",
               ("-m", "webapp", "materialize", "--tracked", "--active-pages", "--prune-inactive",
                "--structure-table", "--beta", "--graph-walk", "--positions", "--structure-readings",
-               "--candidates", "--layer-notes", "--buyer-health"),
+               "--candidates", "--layer-notes", "--buyer-health", "--discovery-map"),
               30, True, True),
     DailyStep("14_health_audit", "健康審查",
               ("query/health_audit.py", "--local", "--json"),

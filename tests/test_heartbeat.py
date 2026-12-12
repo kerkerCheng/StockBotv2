@@ -168,14 +168,16 @@ def test_missing_artifacts_say_which_kind_of_missing(broken_env: dict[str, Path]
     assert "capability_absent" not in text, "已交付的能力不得被宣告成『還沒建』"
 
 
-def test_scorecard_section_reports_retirement_and_keeps_document_request_score(tmp_path) -> None:
-    """2026-12-06 Phase 9A Step 9A.3：舊股價帳號計分表退役（不再讀 account_scorecard artifact），段 5 保留文件請求計分並印退役說明。"""
+def test_scorecard_section_prints_the_discovery_map_line_and_keeps_document_request_score(tmp_path) -> None:
+    """段 5：文件請求計分照留；2026-12-12（Phase 9D Step 9D.3）舊計分表的退役說明換成發現地圖那一行。
+    artifact 讀不到時那一行說讀不到、給出讓它回來的指令（不印成 0 人 0 層）。"""
     card = hb.build_scorecard(state_dir=tmp_path)
     assert card.absence is None
     text = "\n".join(card.lines)
     assert "文件請求計分" in text
-    assert "退役" in text and "Phase 9D" in text
-    assert "materialize --scorecard" not in text
+    assert "發現地圖：" in text and "upstream_unavailable" in text and "materialize --discovery-map" in text
+    assert "0 人" not in text
+    assert "materialize --scorecard" not in text and "Phase 9D 主張對帳本接手" not in text
 
 
 def test_main_always_exits_zero_even_when_everything_is_broken(

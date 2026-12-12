@@ -10,7 +10,7 @@
 （yfinance 回進行中的值）；本檔原本只丟「日期＝台北今天」的那根，美股盤中（台北凌晨）的當日 K 棒日期是美東昨天、照樣混進來。
 改成一個 owner（`bar_state`／`closed_points`）：日期＝**交易所當地**今天、且現在早於 yfinance
 `history_metadata.currentTradingPeriod.regular.end` → 拿掉那一根並計數；拿不到交易時段 → 保留並計數「收盤狀態未知」（不靜默丟）。
-追蹤表三支取價（`scripts/outcome_if_settled_today.py`）與帳號計分表（`engine_b/account_scorecard.py`）都走這裡。
+追蹤表三支取價（`scripts/outcome_if_settled_today.py`）都走這裡（舊帳號計分表那一支 2026-12-12 隨模組拆掉，Phase 9D Step 9D.3）。
 daily 05:30 各市場都已收盤，輸出不變。
 """
 from __future__ import annotations

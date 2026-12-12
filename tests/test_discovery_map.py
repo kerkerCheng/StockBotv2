@@ -273,6 +273,32 @@ def test_line_prints_five_outcomes_minus_no_watch():
     assert dm.line(out) == "發現地圖：1 人｜指過 1 層（圖上沒有 0）｜開獎：證實 0、到期未證實 0、收掉未證實 0、還在等 1"
 
 
+def test_labels_follow_the_closed_vocabularies():
+    """畫面字跟著 artifact 走（9D.3）：鍵必須恰好等於封閉字彙，多一個或少一個前端就印出英文鍵（L16）。"""
+    assert tuple(dm.OUTCOME_LABELS) == dm.OUTCOMES
+    assert tuple(dm.FATE_LABELS) == dm.LAYER_FATES
+    assert tuple(dm.ON_GRAPH_LABELS) == dm.ON_GRAPH_THEN
+    out = dm.build(inputs([lead("l1")]))
+    assert out["labels"] == {"outcomes": dict(dm.OUTCOME_LABELS), "fates": dict(dm.FATE_LABELS),
+                             "on_graph_then": dict(dm.ON_GRAPH_LABELS)}
+
+
+def test_confirmed_leads_by_sector_count_each_lead_once():
+    """一則多層貼文被證實，在同一個領域只算一則（9D.3 站隊提醒的門檻不被多層貼文灌水）；沒證實的不算。"""
+    leads = [lead("l1", refs={"trace_status": "original_obtained"}), lead("l2")]
+    out = dm.build(inputs(leads, layers={"l1": ("tech:a", "tech:b"), "l2": ("tech:a",)},
+                          node_sectors={"tech:a": ["光"], "tech:b": ["光", "電"]}))
+    assert out["counts"]["confirmed_leads_by_sector"] == {"光": 1, "電": 1}
+
+
+def test_layers_not_on_graph_adds_missing_layers_and_nodes_absent_then():
+    leads = [lead("l1", published="2026-10-01T00:00:00Z", refs={"missing_layer_name": "Hollow core fiber"})]
+    out = dm.build(inputs(leads, layers={"l1": ("tech:new", "tech:old")},
+                          admitted={"tech:new": "2026-11-01T00:00:00Z", "tech:old": None}))
+    p = person(out)
+    assert p["layers_missing"] == 1 and p["layers_not_on_graph_then"] == 1 and p["layers_not_on_graph"] == 2
+
+
 _PRICE = re.compile(r"\b(price|prices|close|closing|ohlc|bars|quote_price|current_price|anchor_price|absolute_return|"
                     r"excess_return|positions|yfinance)\b", re.I)
 

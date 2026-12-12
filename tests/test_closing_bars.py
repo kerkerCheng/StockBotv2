@@ -6,8 +6,8 @@
 1. 唯一 owner `alpha.providers.close_series.bar_state`／`closed_points`：日期＝**交易所當地**今天、且現在早於
    `currentTradingPeriod.regular.end` → 拿掉；收盤後 → 保留；拿不到交易時段 → 保留並計數「收盤狀態未知」（不靜默丟）。
 2. NaN 先跳過（既有規則），再判最後一根。
-3. 追蹤表三支取價、計分表、`fetch_close_series` 都走它，逐檔記狀態。
-4. 計數跟著輸出走：`price_budget.closing_bars`（追蹤表 collect、計分表、APP），報告那一行兩邊共用同一句。
+3. 追蹤表三支取價、`fetch_close_series` 都走它，逐檔記狀態（舊帳號計分表那一支 2026-12-12 隨模組拆掉）。
+4. 計數跟著輸出走：`price_budget.closing_bars`（追蹤表 collect、APP），報告那一行共用同一句。
 """
 from __future__ import annotations
 
@@ -21,7 +21,6 @@ from alpha.providers import close_series as cs
 from alpha.providers.close_series import (
     BAR_STATE_LABELS, bar_state, closed_points, closing_bars_line, summarize_bar_states,
 )
-from tests.test_account_scorecard import scorecard_env  # noqa: F401 — pytest 依名字找 fixture
 
 TPE = timezone(timedelta(hours=8))
 ET = timezone(timedelta(hours=-4))
@@ -165,8 +164,6 @@ def _oist():
 
 @pytest.mark.parametrize("unfinished", [True, False])
 def test_every_fetcher_drops_only_an_unfinished_bar_and_records_the_state(monkeypatch, unfinished) -> None:
-    import engine_b.account_scorecard as sc
-
     today = _fake_yfinance(monkeypatch, unfinished=unfinished)
     oist = _oist()
     expect_state = "dropped_unfinished" if unfinished else "closed"
@@ -178,14 +175,13 @@ def test_every_fetcher_drops_only_an_unfinished_bar_and_records_the_state(monkey
     series, unit = oist._provider_close_series("B", start, states=states)
     assert set(series) == expect_days and unit == "TWD"
     assert set(oist._benchmark_series(["C"], start, today, states=states)["C"]) == expect_days
-    assert set(sc._yfinance_closes(["D"], start, today, states=states)["D"]) == expect_days
     rows = cs.fetch_close_series(["E"], sessions=10, states=states)["E"]
     assert {date.fromisoformat(r["session_date"]) for r in rows} == expect_days
-    assert states == {s: expect_state for s in "ABCDE"}
+    assert states == {s: expect_state for s in "ABCE"}
 
 
 # ---------------------------------------------------------------------------
-# 3｜計數跟著輸出走：追蹤表 collect／render、計分表 build／render、APP
+# 3｜計數跟著輸出走：追蹤表 collect／render、APP
 # ---------------------------------------------------------------------------
 
 def test_the_tracker_counts_what_its_default_fetchers_dropped(tmp_path, monkeypatch) -> None:
@@ -214,19 +210,6 @@ def test_the_tracker_counts_what_its_default_fetchers_dropped(tmp_path, monkeypa
     plain = ML._collect(tmp_path)
     assert plain["price_budget"]["closing_bars"]["checked"] == 0
     assert "未收盤 K 棒" not in "\n".join(oist.render_lanes(plain))
-
-
-def test_the_scorecard_counts_what_its_default_fetcher_dropped(scorecard_env, monkeypatch) -> None:  # noqa: F811
-    import engine_b.account_scorecard as sc
-
-    def fake_closes(symbols, start, end, *, states=None):
-        states.update({s: ("dropped_unfinished" if s == "AAA" else "closed") for s in symbols})
-        return scorecard_env["loader"](symbols, start, end)
-
-    monkeypatch.setattr(sc, "_yfinance_closes", fake_closes)
-    card = sc.build_scorecard(leads_path=scorecard_env["leads"], today=date(2026, 10, 31))
-    assert card["price_budget"]["closing_bars"]["dropped_unfinished"] == ["AAA"]
-    assert "未收盤 K 棒：拿掉 1 檔（AAA）" in sc.render(card)
 
 
 def test_the_app_prints_the_count_on_both_pages_only_when_something_happened() -> None:

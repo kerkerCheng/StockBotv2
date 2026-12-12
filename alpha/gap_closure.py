@@ -87,8 +87,8 @@ def bet_convergence(
        把「還沒發生」讀成「不會發生」；把 `days_waiting` 混進 `window_days` 的 min/max，
        則會讓「窗 0–3 天」同時意味兩件事。
 
-    ⚠ **樣本太少時這張表量到的是雜訊。** `n_bets` 今天是個位數；它與帳號計分表受同一條
-    限制（AGENTS「計分表必印量測起始日與樣本數」），所以 `known_biases` 跟著輸出。
+    ⚠ **樣本太少時這張表量到的是雜訊。** `n_bets` 今天是個位數；它與追蹤表受同一條
+    限制（AGENTS「追蹤表印量測起始日與樣本數」），所以 `known_biases` 跟著輸出。
     """
     rows: list[dict[str, Any]] = []
     no_bet = 0

@@ -42,7 +42,7 @@ TIERS: tuple[str, ...] = ("probation", "measured", "trusted")
 #:
 #: ⚠ 2026-09-23（Phase 0 Step 0b.4）：這個字彙原本借自 `decision_lab.intake._SOURCE_STATUSES`
 #: （L16：分類有 SSOT 就借它）；intake 隨 decision_lab 研究側退役後，本模組成為唯一 SSOT——
-#: 值逐字不變，`tests/test_account_scorecard.py` 鎖住它。
+#: 值逐字不變，`tests/test_signal_source_registry.py` 鎖住它（2026-12-12 由已拆的 `tests/test_account_scorecard.py` 搬來）。
 STATUSES: tuple[str, ...] = ("active", "candidate", "probation", "suspended")
 
 #: tier → pq1 優先序加分。**只影響研究佇列的順序，不影響入池、不影響 evidence tier。**

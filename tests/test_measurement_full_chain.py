@@ -7,7 +7,8 @@
 1. 追蹤表：`collect()`（夾具 trade_log＋敘事＋主題等權組＋注入價格）→ `build_positions_artifact` → 心跳段 4 的 lane 行 → `/api/v1/report-card`。
 2. 圖預測：讀圖紀錄經**真的寫入端**進 ledger → 真的 `materialize_structure_readings` → 心跳段 4 的「圖預測」行 → state artifact
    （成績單讀的那一份；獨立的 `/api/v1/structure-readings` 9C.6 拆掉）。
-3. 計分表：真的 `materialize_account_scorecard`（夾具 lead、登記表、名冊、組、注入價格）→ 對組的超額格 → 心跳段 5 那一格 → `/api/v1/account-scorecard`。
+3. 計分表：2026-12-06（Phase 9A）退役——`/api/v1/account-scorecard` 照舊 404；2026-12-12（Phase 9D Step 9D.3）起心跳段 5
+   那一格是發現地圖那一行（照抄 `discovery_map` artifact；地圖的整條鏈在 `tests/test_discovery_map_page.py`）。
 
 既有 `tests/test_full_chain_acceptance.py` 不動。外部世界（Neo4j、yfinance、Sheet、舊店）一律以夾具替換，不打網路。
 """
@@ -174,9 +175,15 @@ def _linear(step: float, base: float = 100.0) -> dict[date, float]:
 SCORE_PRICES = {"AAA": _linear(1.0), "BBB": _linear(0.5), "CCC": _linear(2.0), "QQQ": _linear(0.3), "SOXX": _linear(0.8)}
 
 
-def test_scorecard_route_and_heartbeat_reflect_phase9a_retirement(tmp_path) -> None:
-    """Phase 9A Step 9A.3：舊股價帳號計分表退役，/api/v1/account-scorecard 回 404，心跳段 5 宣告退役。"""
+def test_scorecard_route_stays_retired_and_heartbeat_prints_the_discovery_map(tmp_path) -> None:
+    """Phase 9A Step 9A.3：舊股價帳號計分表退役，/api/v1/account-scorecard 回 404（照舊）；
+    2026-12-12（Phase 9D Step 9D.3）心跳段 5 最後一行換成發現地圖那一行——數字照抄同一份 artifact。"""
+    from test_discovery_map_page import write_map_artifact
+
     body = TestClient(create_app(tmp_path)).get("/api/v1/account-scorecard")
     assert body.status_code == 404
+    payload = write_map_artifact(tmp_path / "state")
     line = hb.build_scorecard(state_dir=tmp_path / "state").lines[-1]
-    assert "退役" in line and "Phase 9D" in line
+    c = payload["counts"]
+    assert line.startswith(f"發現地圖：{c['people']} 人｜指過 {c['layers']} 層（圖上沒有 {c['layers_not_on_graph']}）")
+    assert f"證實 {c['outcomes_rows']['confirmed']}" in line

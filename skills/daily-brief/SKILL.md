@@ -792,8 +792,8 @@ instrument／tranche 核准前不得輸出自動金額；**貸款 tranche 不適
 ### Step 7 — 收尾同步
 
 - **更新 APP 讀的畫面**（Phase 9A Step 9A.3 起改用 `--active-pages --prune-inactive`，並已退役 `--watches` 與 `--scorecard`）：
-  `& '.venv\Scripts\python.exe' -m webapp materialize --tracked --active-pages --prune-inactive --structure-table --beta --graph-walk --positions --structure-readings --candidates --layer-notes`
-  （與 `crons/daily_task.py` 的 ⑬ 同一串；`tests/test_daily_task.py` 逐項守 daily 那一份）。
+  `& '.venv\Scripts\python.exe' -m webapp materialize --tracked --active-pages --prune-inactive --structure-table --beta --graph-walk --positions --structure-readings --candidates --layer-notes --buyer-health --discovery-map`
+  （與 `crons/daily_task.py` 的 ⑬ 同一串；`tests/test_daily_task.py` 逐項守 daily 那一份。2026-12-12 補上 9C.4 的 `--buyer-health` 與 9D.3 的 `--discovery-map`——成績單最下面「誰在指路」，接替退役的帳號計分表）。
   ⚠ 2026-09-26（Phase 2 Step 2.6）：`--coverage` → `--graph-walk`（舊旗標不留別名）。
   ⚠ 2026-09-22（Step 0a.2）：`--basket` 已移除（籃子 filter 退役）；2026-09-29（Phase 3 Step 3.6）由 `--candidates`
   （候選狀態板）接手——不是把 `--basket` 改名回來：沒有 filter 分數、沒有首選。

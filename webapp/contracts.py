@@ -80,7 +80,7 @@ STATE_SCHEMA_VERSIONS: dict[str, str] = {
     # /2（2026-10-02 Phase 5 Step 5.4）：多 `predictions`（圖預測對錯表）。
     "structure_readings": "stockbot-app/structure_readings/2",
     # ⚠ 2026-12-06（Phase 9A Step 9A.3）：舊 `account_scorecard`（每日抓 200 檔價、濾掉 95% 技術貼文、bonus 零接線）退役；
-    # 由 Phase 9D 主張對帳本（Claim Track Record）接手。
+    # 2026-12-12 由下面的 `discovery_map`（Phase 9D Step 9D.3）接手——不抓價、不排名。
     # /2（2026-10-30 等回落的價格叫醒＋缺 X 三分法）：列多 `pulled_back`／`missing_kind`／`document_requests`，counts 多
     # `priced_wait_pulled_back`、`priced_wait_unknown`、`missing_asked`、`missing_fetchable_unasked`、`missing_unclassified`，
     # 板多 `document_requests_check`，清單多 `kind=pulled_back`。
@@ -126,6 +126,9 @@ STATE_SCHEMA_VERSIONS: dict[str, str] = {
     # 2026-12-09（Phase 9C Step 9C.4；plan §0.2）：首頁最上面的大買家健康度條——需求錨序列各自最新一季的值、年增、可知日與
     # 缺哪一家（`webapp.buyer_health`；照抄 `alpha.providers.demand_anchor.anchor_context`）。只印不判、不亮燈。
     "buyer_health": "stockbot-app/buyer_health/1",
+    # 2026-12-12（Phase 9D Step 9D.3）：成績單頁「誰在指路」——來源人 × 層的發現地圖（`engine_b.discovery_map`）與
+    # 「最早提到它的管道」小表（`webapp.discovery_map`）。純導出、不取價、不排名 → 10。
+    "discovery_map": "stockbot-app/discovery_map/1",
 }
 STATE_KINDS: tuple[str, ...] = tuple(STATE_SCHEMA_VERSIONS)
 

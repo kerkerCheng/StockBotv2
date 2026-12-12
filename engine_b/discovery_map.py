@@ -64,6 +64,16 @@ UNGROUPED = "未分組"
 _DECISION_FATE = {"拆": "split", "不拆": "declined", "不養": "closed"}
 _OUTCOME_RANK = {name: i for i, name in enumerate(OUTCOMES)}
 
+#: 畫面用的中文（9D.3）：跟著 artifact 走，前端不另存一份（L16）。鍵必須與上面三個封閉字彙相等（測試守）。
+OUTCOME_LABELS: Mapping[str, str] = {"confirmed": "證實", "waiting": "還在等", "expired_unconfirmed": "到期未證實",
+                                     "closed_unconfirmed": "收掉未證實", "no_watch": "沒掛等待"}
+FATE_LABELS: Mapping[str, str] = {"split": "已拆", "declined": "不拆", "closed": "不養", "in_graph": "已入圖",
+                                  "ask": "等你說"}
+ON_GRAPH_LABELS: Mapping[str, str] = {"yes": "當時圖上有", "no": "當時圖上沒有", "unknown": "當時圖上有沒有：不知道"}
+
+#: 兩個到期提醒（9D.3；INV-2：等待都要有到期）。日期與門檻住 `config/daily_routine.json` 的 `discovery_map`。
+REMINDER_KEYS: tuple[str, ...] = ("claim_ledger_review", "stance_review")
+
 
 @dataclass(frozen=True)
 class LayerHits:
@@ -427,6 +437,8 @@ def build(inputs: Inputs, *, generated_at: str | None = None) -> dict[str, Any]:
             "language_gap_no_layer": p["language_gap_no_layer"], "hub_only": p["hub_only"],
             "layers": len(mine), "layers_missing": sum(r["kind"] == "missing_layer" for r in mine),
             "layers_not_on_graph_then": sum(r["kind"] == "graph_node" and r["on_graph_then"] == "no" for r in mine),
+            # 「指過幾層（其中圖上沒有的）」那一格：缺層＋指的時候圖上還沒有的節點（畫面不做加法）
+            "layers_not_on_graph": sum(r["kind"] == "missing_layer" or r["on_graph_then"] == "no" for r in mine),
             "outcomes_leads": p["outcomes_leads"],
             "outcomes_rows": {name: sum(r["outcome"] == name for r in mine) for name in OUTCOMES},
             "confirmed_rows_specific": sum(r["outcome"] == "confirmed" and r["confirmed_specific"] for r in mine),
@@ -441,6 +453,14 @@ def build(inputs: Inputs, *, generated_at: str | None = None) -> dict[str, Any]:
 
     missing_out = [{"key": key, **value} for key, value in sorted(earliest.items(), key=lambda kv: kv[1]["name"])]
     totals = {name: sum(s["outcomes_rows"][name] for s in summaries) for name in OUTCOMES}
+    # 每個領域被證實的線索有幾則（一則線索只算一次，不照它對到幾層灌水）——站隊與溫度計那個到期提醒讀它（9D.3）
+    sector_leads: dict[str, set[str]] = {}
+    for row in out_rows:
+        outcomes = people[row["handle"]]["lead_outcomes"]
+        for lead_id in row["lead_ids"]:
+            if outcomes[lead_id]["outcome"] == "confirmed":
+                for sector in row["sectors"]:
+                    sector_leads.setdefault(sector, set()).add(lead_id)
     return {
         "schema": SCHEMA, "generated_at": generated_at,
         "people": summaries, "rows": out_rows, "missing_layers": missing_out,
@@ -455,7 +475,9 @@ def build(inputs: Inputs, *, generated_at: str | None = None) -> dict[str, Any]:
                    "language_gap_no_layer": sum(s["language_gap_no_layer"] for s in summaries),
                    "missing_layers_first_pointer_unknown": sum(1 for m in missing_out if m["first_pointer"] is None),
                    "missing_layers_first_pointer_not_x": sum(1 for m in missing_out if m["first_pointer"]
-                                                             and not m["first_pointer"]["handle"])},
+                                                             and not m["first_pointer"]["handle"]),
+                   "confirmed_leads_by_sector": {s: len(v) for s, v in sorted(sector_leads.items())}},
+        "labels": {"outcomes": dict(OUTCOME_LABELS), "fates": dict(FATE_LABELS), "on_graph_then": dict(ON_GRAPH_LABELS)},
         "absences": dict(inputs.absences or {}),
     }
 
@@ -472,6 +494,29 @@ def line(payload: Mapping[str, Any]) -> str:
     return (f"發現地圖：{c.get('people', 0)} 人｜指過 {c.get('layers', 0)} 層（圖上沒有 {c.get('layers_not_on_graph', 0)}）｜"
             f"開獎：證實 {o.get('confirmed', 0)}、到期未證實 {o.get('expired_unconfirmed', 0)}、"
             f"收掉未證實 {o.get('closed_unconfirmed', 0)}、還在等 {o.get('waiting', 0)}")
+
+
+def reminders(payload: Mapping[str, Any], settings: Mapping[str, Any], *, today: date) -> list[str]:
+    """心跳那一行帶的兩個到期提醒（plan §1 9D.3 第 4 點；INV-2）。`settings`＝`engine_b.routine_config.load_discovery_map()`。
+
+    1. 到 `claim_ledger_review_on` 起：「發現地圖滿兩個月，等你看要不要另開主張帳」。
+    2. 任一領域被證實的線索滿 `stance_min_confirmed` 則、或到 `stance_review_on`（先到的那個）起：「站隊與溫度計等你看要不要開」。
+       「未分組」不是領域，不算。領域照名字的固定順序列，不照則數排。
+    使用者回答之後在設定的 `answered` 填日期，那一個就不再印（否則它恆亮，L14-4）。"""
+    answered = settings.get("answered") or {}
+    out: list[str] = []
+    if not answered.get("claim_ledger_review") and today >= settings["claim_ledger_review_on"]:
+        out.append("發現地圖滿兩個月，等你看要不要另開主張帳")
+    if not answered.get("stance_review"):
+        by_sector = ((payload.get("counts") or {}).get("confirmed_leads_by_sector") or {})
+        floor = int(settings["stance_min_confirmed"])
+        hit = [f"{sector} {n} 則" for sector, n in by_sector.items() if sector != UNGROUPED and n >= floor]
+        if hit:
+            # 單位寫「線索」：同一行前面的「開獎：證實 N」數的是人 × 層，這裡數的是線索，兩個數不能共用一個字（L12）
+            out.append(f"站隊與溫度計等你看要不要開（被證實的線索滿 {floor} 則的領域：{'、'.join(hit)}）")
+        elif today >= settings["stance_review_on"]:
+            out.append(f"站隊與溫度計等你看要不要開（{settings['stance_review_on'].isoformat()} 到了）")
+    return out
 
 
 def hits_from_impact(row: Mapping[str, Any]) -> LayerHits:
