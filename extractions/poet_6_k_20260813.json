@@ -177,7 +177,7 @@
       "confidence": 0.9,
       "id": "co:poet_technologies",
       "name": "POET Technologies Inc.",
-      "role": "leader",
+      "role": "disruptor",
       "source_ids": [
         "poet_6_k_20260813_s1"
       ],
@@ -313,16 +313,18 @@
     "origin_entity": "POET Technologies Inc.",
     "permission_basis": "美國 SEC EDGAR 公開 filing（Form 6-K Exhibit 99.1），政府公開登記文件，可全文保存。",
     "published_at": "2026-08-13",
+    "retrieved_at": "2026-12-12",
     "source_type": "filing",
     "storage_permission": "repo_full",
+    "supersedes_extraction_sha256": "b8ebccf2efccce52e4731cb4619609760d73b0ff4e3cc4ed9c825fea3f1d8e94",
     "title": "POET Technologies Q2 2026 Results (6-K Ex-99.1, 2026-08-13)",
-    "url": "https://www.sec.gov/Archives/edgar/data/1425287/000121390026074097/exh_991.htm"
+    "url": "https://www.sec.gov/Archives/edgar/data/1437424/000117184326005485/exh_991.htm"
   },
   "sources": [
     {
       "id": "poet_6_k_20260813_s1",
       "locator": "Press release, headline and opening paragraph",
-      "quote": "POET Technologies Inc. (NASDAQ: POET), the designer and developer of Photonic Integrated Circuits (PICs), light sources and optical modules for the AI and data center markets"
+      "quote": "POET Technologies Inc. (“POET” or the “Company”) (NASDAQ: POET), the designer and developer of Photonic Integrated Circuits (PICs), light sources and optical modules for the AI and data center markets"
     },
     {
       "id": "poet_6_k_20260813_s2",
@@ -352,7 +354,7 @@
     {
       "id": "poet_6_k_20260813_s7",
       "locator": "Press release, Notable Business Highlights Subsequent to Quarter-End",
-      "quote": "Entered into an exclusive arrangement with a supplier to provide a component that significantly enhances the output power of POET's hybrid laser, the Blazar®."
+      "quote": "Entered into an exclusive arrangement with a supplier to provide a component that significantly enhances the output power of POET’s hybrid laser, the Blazar™."
     },
     {
       "id": "poet_6_k_20260813_s8",
@@ -367,7 +369,7 @@
     {
       "id": "poet_6_k_20260813_s10",
       "locator": "Press release, About POET Technologies Inc.",
-      "quote": "POET's photonic integration solutions are based on the POET Optical Interposer®, a novel, patented platform that allows the seamless integration of electronic and photonic devices into a single chip using advanced wafer-level semiconductor manufacturing techniques."
+      "quote": "POET's photonic integration solutions are based on the POET Optical Interposer™, a novel, patented platform that allows the seamless integration of electronic and photonic devices into a single chip using advanced wafer-level semiconductor manufacturing techniques."
     },
     {
       "id": "poet_6_k_20260813_s11",

@@ -1,8 +1,8 @@
-Source URL: https://www.sec.gov/Archives/edgar/data/1410172/000121390026043870/exh_991.htm
+Source URL: https://www.sec.gov/Archives/edgar/data/1437424/000117184326003487/exh_991.htm
 
 Excerpt:
 [EXCERPT — 公開文件之有限逐字引文] POET Technologies Q1 2026 Results (6-K Ex-99.1, 2026-05-14)
-Source: https://www.sec.gov/Archives/edgar/data/1410172/000121390026043870/exh_991.htm
+Source: https://www.sec.gov/Archives/edgar/data/1437424/000117184326003487/exh_991.htm
 Published: 2026-05-14 | Origin: POET Technologies | Retrieved: None
 
 Management Commentary, para 1："Our partnerships with industry leaders such as LITEON, Lessengers and Lumilens validate the growing demand for POET's Optical Interposer platform and our ability to enable next-generation photonic integration solutions."
