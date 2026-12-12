@@ -156,7 +156,7 @@ derived_from: docs/ROADMAP.md（Phase 9D，A16 修訂）、docs/brainstorms/2026
 | **9D.5** | 缺層閉環：過門檻才鑄 pq2（同時 ≤ 2）、提案引用地圖、每日頁沒過的只計數、拆完的終局、`system-decompose` 只養薄層 | ✅ 2026-12-12（真排程核對待 12-13 05:1x：⑩ 那一行「不養 2 層」、缺層帳 +2 列、沒鑄號、每日頁「已排研究 15 層」；偏差見 §0.6 第 15 條；R2 CONDITIONAL_GO 無阻斷、F1–F4 同日修完見第 16 條） | 便宜模型 | Z2／**R2** | 訊息首行 9D.5 的兩個 commit |
 | **9D.6** | 雷達補繁中（法說題與輪替層帶中文、日文搜尋字；收據記語言） | ✅ 2026-12-12（真排程核對待 12-13 05:1x：①c 秒數與有沒有 `unsent`，之後 7 天法說四題每題至少一次中日文、每天中文個數；偏差見 §0.6 第 17 條） | 便宜模型 | Z1／R1 | 訊息首行 9D.6 的那個 commit |
 | **9D.7** | 大掃除：死碼（讀者表先行）、`decision_lab/` 隔離、9C 交接小項、成績單抓價改讀本機、私有暫存**只打包不刪**、thesis 歸檔提案鑄 pq2 | ✅ 2026-12-12（讀者表 `docs/reports/2026-12-12-phase9d-cleanup-readers.md`；thesis 歸檔掛 pq2 [1046]；真排程核對待 12-13 05:1x：⑬ 秒數對 219.6／231.1／236.6、`price_budget.online` 20 檔、stderr 沒有 CCXI；偏差見 §0.6 第 18–22 條） | 便宜模型 | Z2／R1 | 訊息首行 9D.7 的七個 commit |
-| **9D.8** | 三個 skill 瘦身（規則逐條對位、一條不刪）＋ARCHITECTURE 對齊 | ○ | 便宜模型 | Z2／R1 | |
+| **9D.8** | 三個 skill 瘦身（規則逐條對位、一條不刪）＋ARCHITECTURE 對齊 | ✅ 2026-12-12（對照表 `docs/reports/2026-12-12-phase9d-skill-rule-map.md`：206 條、找不到 0；行數 alpha-status 313→335、investment-research 299→315、daily-brief 856→881；待下一個互動 session 照新 daily-brief 手組一次當天的 brief、和舊版逐段對；偏差見 §0.6 第 23–28 條） | 便宜模型 | Z2／R1 | 訊息首行 9D.8 的那個 commit |
 | **9D.9** | 建置段收尾：全套、invariants、retired grep、真排程核對、基準第二次 | ○ | 便宜模型 | R1 | |
 | **9D.10** | 第一輪回推與提名單：電表核單價、倒著找（一次性 10 美元內）、逐則讀原句、出報告 → **使用者讀地圖與提名單（停）** → 進入等待 | ○ | 強模型＋使用者讀 | Z1／R1 | |
 | **9D.11** | （9E.10 ✅ 之後，最早 2027-01-09）帳號季檢：成績單＋影子試用結果 → pq2 → 使用者定汰換與轉正 | ○ | 便宜模型＋使用者定 | Z1／R1 | |
@@ -264,6 +264,23 @@ derived_from: docs/ROADMAP.md（Phase 9D，A16 修訂）、docs/brainstorms/2026
    對照表 11 項裡對上 0、部分 4、對不上 7，現在退休就丟掉 7 條沒有人接的推翻條件。所以 pq2 [1046] 只授權 review_required，接手的順序寫在提案理由裡（研究 session 換版敘事接下 11 項、
    修掉「六吋產能倍增由讀圖在盯」那句錯話，之後才提 retired，同時改 research-drain 那條規則）。**只記一個缺口**：`thesis_mutation` 被 drop 時程式不會把提案檔標成 dropped，下一次 `todo sync` 會換號重生——
    動到 gate 的程式所以本 Step 不修；[1046] 若被 drop，同一個 session 要手動把提案標 dropped。⑬ 改後的秒數等 12-13 的真排程（本 Step 只量到 `--positions` 單跑 13.9 秒）。
+23. **（9D.8，2026-12-12）帶退役字的退役註記留在 SKILL.md，沒搬 HISTORY。** plan 原文③：「事發經過與已退役機制的沿革搬到同資料夾的 `HISTORY.md`」。
+   實際：寫著退役字（首選、估值、`decision_lab`…）的「已退役、不得回填」句子一搬進 HISTORY 就成了新的 retired grep 命中、keep-list 要加條目——本 Phase 只准減（§0 不可越線第 14 條）。
+   所以它們留在原段當拒收的煞車，④ 加一張索引指它們住哪；HISTORY 只收不含退役字的沿革（alpha-status 1 段、investment-research 3 段、daily-brief 7 段，原段留一句指標）。retired grep 改前改後都是 0／0／0、keep-list 260。
+24. **（9D.8，2026-12-12）investment-research 類型 4 的倉位建議明文退役。** plan 原文：「規則逐條對位、一條不刪」。實際：舊類型 4 第 5 步叫系統算倉位上限、呼叫一支已不存在的
+   `thesis.investment_policy.calculate_position_limit`，牴觸 AGENTS「系統不給部位尺寸」——照「提到已退役機制的句子照現況改」改成只給持倉現況與硬上限，剎車句「不在 skill 內抄寫百分比」照留；
+   原文逐字搬 HISTORY H3，對照表 I26 列成明文退役、附理由。這是 206 條裡唯一一條退役，不是新決定（AGENTS 早就這樣寫）。
+25. **（9D.8，2026-12-12）兩條測試斷言跟著現況改。** plan 沒寫。`tests/test_daily_brief_skill.py` 有兩條鎖的是舊句：drain exit 2 的範圍（舊句含 Decision work orders，
+   現行只看持股讀不讀得到）與 complete-ra 收據（舊句帶 `cohort:<dc_id>`，2026-09-23 起沒有 cohort）。換成現行句，各加一條「舊句不得出現」。
+26. **（9D.8，2026-12-12）alpha 部位事件監控沒接線——只記。** plan 沒寫。daily-brief 舊句說 daily 會監控 alpha live 部位的事件；實查 `briefing/sources.py::fetch_alpha_position_events`
+   沒有任何呼叫者。兩份 skill 改成照實寫「還沒接上」，程式不動（接線是開發項，不在瘦身這一步；沒有真實案例暴露它，照 AGENTS 不主動排 ROADMAP）。落點：只記。
+27. **（9D.8，2026-12-12）行數變多。** 313→335、299→315、856→881（plan：只記、不設目標）。多出來的是每份 skill 的 ③ 終局表、④ 索引，以及第 23 條留在原地的退役註記；
+   呈現契約的七條（AGENTS 指名「不可退讓」那一類）逐字照留，對照表標成不可刪。
+28. **（9D.8，2026-12-12）ARCHITECTURE 對齊四處，其餘核過不改。** ①§4.1 研究那一列補排程 drain（第二個 Windows 工作的形狀與為什麼；daily 本身仍不做研究）；
+   ②段 5 的舊帳號計分表規格收成三句（退役理由出自 Phase 7 一期結案報告第 4 條；拿掉已不存在的 `materialize --scorecard`，留下心跳只讀 artifact、樣本數必印兩條形狀）；
+   ③§6 四維度裡「市值與分析師家數是篩選層硬門檻」照 9A 拆門檻改（`hard_gate_enabled=false`、大買家另列）；④§9 由「cohort 是研究終點」改成「敘事、故事頁與三條線卡是研究終點」，
+   variant perception 的家改指三條線卡 ②、Lane Memo 那一段註明讀的是凍結的舊字。成績單、每日頁、缺層閉環、找帳號四節是 9D.3–9D.5 寫的，核過對得上現況。
+   9E 新加的無人值守步驟整理進 §4.1 是 9E.11 的事（ARCHITECTURE §4.1 每日摘要那一列寫明），這裡不碰——9E 正在量的東西不改（§0 不可越線第 1 條）。livedocs 命中數改前改後相同。
 
 ---
 

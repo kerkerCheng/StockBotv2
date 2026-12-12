@@ -9,9 +9,12 @@ description: >
   觸發詞：評估、分析、怎麼看、建議、thesis、CPO、瓶頸、供應鏈、$TICKER。
 ---
 
-# 投資研究 Skill
+# 投資研究 Skill（v2）
 
-## ⚠️ 定位先讀（別跳過）
+> **讀法（2026-12-12 Phase 9D Step 9D.8 重排）：** 四段——① 這份 skill 回答什麼 → ② 現在照做的步驟 → ③ 每一步的終局 → ④ 不做的；每段第一句是結論。事發經過與已退役機制的沿革在同資料夾的 [`HISTORY.md`](HISTORY.md)（不自動載入）。
+> 本檔任何句子與 `AGENTS.md` 衝突時以 `AGENTS.md` 為準：**系統不給部位尺寸**——買多少、什麼時候買由使用者自行判斷並手動下單。
+
+## ① 這份 skill 回答什麼（原「⚠️ 定位先讀」）
 
 **這個系統的核心不是自動化，是記憶。**
 
@@ -29,9 +32,11 @@ description: >
 - 不能自動更新（需要你餵新文件進去）
 - 不能驗證自己的來源是否偏誤（你要問研究 agent）
 
----
+## ② 現在照做的步驟
 
-## 系統架構（你手上有什麼）
+**先把問題分進四類之一，照該類的命令取圖與財務、再合成回答；每次回答都附來源品質標注與知識缺口。** 公司不在圖中時先走 onboarding 那一段。
+
+### 手上有什麼（原「系統架構」）
 
 ```
 使用者問題
@@ -65,11 +70,9 @@ python engine_c/checklist.py <TICKER>
 python thesis/generate_lane_memo.py --company-id co:<ticker_lower>
 ```
 
----
+### 問題分流（四類）
 
-## 問題分流（三類）
-
-### 類型 1 — 快速事實查詢
+#### 類型 1 — 快速事實查詢
 
 **觸發：** 單一具體問題，不需要完整 thesis。
 - 「SIVE 在 CPO 是 sole_source 嗎？」
@@ -86,7 +89,7 @@ python thesis/generate_lane_memo.py --company-id co:<ticker_lower>
 
 ---
 
-### 類型 2 — Thesis 評估
+#### 類型 2 — Thesis 評估
 
 **觸發：** 使用者想知道某個方向是否成立、是否要進場/出場。
 - 「SIVE 值得繼續持有嗎？」
@@ -96,10 +99,6 @@ python thesis/generate_lane_memo.py --company-id co:<ticker_lower>
 **流程：**
 0. 若使用者提供新 Signal，走 [`skills/lead-intake`](../lead-intake/SKILL.md) 登記成 lead；
    若問題是「我現在是否該動作」，跑 `python -m crons.heartbeat` 讀段 2（變了什麼）與段 4（部位）。
-   ⚠ 2026-09-22（Phase 0）：原本這一步呼叫 Engine D 的 `evaluate-signal`／`today`／`card`，
-   並以 `action / urgency / weakest_link / paper / live / blockers / next_action` 當決策主幹。
-   **那整組欄位隨 Engine D 研究側退役**——系統不再輸出 `action` 或 `urgency`，
-   也不再給部位尺寸。**進場靠判斷，出場靠 disproof。**
 1. 執行 `python query/graph_context.py --company-id co:<ticker>` 取子圖
 2. 執行 `python engine_c/checklist.py <TICKER>` 取財務快照
 3. 評估以下四個維度（這是研究 agent 的判斷，不是自動化）：
@@ -113,8 +112,7 @@ python thesis/generate_lane_memo.py --company-id co:<ticker_lower>
 
 4. 套 L8 偏誤檢查：若所有關鍵主張的 source_ids 都是同一家公司的文件 → 主動警告
 5. 回答要包含：現在知道什麼 / 還不確定什麼 / 什麼資訊能改變看法
-6. ⚠ **2026-09-22（Phase 0）：原本第 6 步是產生五軸 assessment JSON 交給 Decision Lab
-   重算 Coverage／Confidence／sizing。整條退役**（ROADMAP Phase 0／G12）。研究結論的去處是：
+6. **研究結論的去處是：**
    要入圖走 `ra_admission`（pq2 核准）、構成方向寫 Lane Memo（含 `disproof_condition` 三件套）、
    兩者都不到就 park 並留 `trace_*` 欄位。**系統不給尺寸，也不再算任何 ceiling。**
 
@@ -122,7 +120,7 @@ python thesis/generate_lane_memo.py --company-id co:<ticker_lower>
 
 ---
 
-### 類型 3 — 完整 Lane Memo
+#### 類型 3 — 完整 Lane Memo
 
 **觸發：** 使用者明確說要 Lane Memo，或首次深度評估某個 thesis。
 - 「幫我出一份 SIVE 的 Lane Memo」
@@ -140,10 +138,10 @@ python thesis/generate_lane_memo.py --company-id co:<ticker_lower>
 5. 生成後逐項核查（agent 自己做）：
    - `variant_perception` 有沒有？格式是否「股價隱含 X → 本 thesis 認為 Y → 催化劑 Z」？
    - `disproof_condition` 有沒有？附沒附核查頻率和觸發後 48h 動作？
-6. 缺 `variant_perception` 數字 → 標 `[TODO: 待 Engine C 估值數字補齊]`
+6. 缺 `variant_perception` 的「股價隱含」數字 → 讀三條線卡 ②；沒卡就標 `[TODO: 還沒有三條線卡]`，不自己算估值
 7. 請用戶確認後，寫入 `thesis/<company>_v<N>_lane_memo.md`
 
-**備用路線（自動�� / cron）：**
+**備用路線（自動化 / cron）：**
 ```bash
 python thesis/generate_lane_memo.py --company-id co:<slug> --ticker <TICKER> --override-gate --override-reason "<理由>"
 ```
@@ -153,7 +151,51 @@ python thesis/generate_lane_memo.py --company-id co:<slug> --ticker <TICKER> --o
 
 ---
 
-## 公司不在圖中時（Onboarding 觸發）
+#### 類型 4 — 「我該投多少」：系統不給尺寸，只給持倉現況與硬上限（需 Google Sheets 資料）
+
+**觸發：** 使用者問「我該投多少」、「這檔值不值得加倉」、「我的 AI bucket 還有空間嗎」。
+
+**流程：**
+0. ⚠ **2026-09-22（Phase 0）：Engine D 的 `today`／`card`／`evaluate-signal`／重新評估
+   與 `record-choice`／`record-fill` 已退役**（ROADMAP Phase 0／G12：舊店凍結唯讀）。
+   既有持股的現況讀 `python -m crons.heartbeat` 段 4；**成交紀錄改由 `scripts/record_trade.py`
+   寫 Sheet 與 trade_log**，5% 單筆與 ETF 槓桿 cap 的硬擋在那條路上（批 4 落地），
+   `--override --reason` 才放行並留收據。**系統不給尺寸、不下單、不連 broker，永遠人工。**
+1. 執行 `python fetchers/gsheets.py --ticker <TICKER>` 取持倉資料
+2. 執行 `python fetchers/gsheets.py --summary` 取 ai_theme bucket 使用率
+3. 查 Engine C 估值數據：`python engine_c/checklist.py <TICKER>`
+4. 執行 `thesis.preconditions.check_all(<TICKER>)`；五項清單含 `manual_required` 或 `missing` 時，只列待補項
+5. **不算倉位上限**：不呼叫任何 position limit 函式、不在 skill 內抄寫百分比或自行算另一套（舊第 5 步 2026-12-12 退役，理由見 ④、原文見 HISTORY H3）
+6. 讀最新 Portfolio Risk Snapshot（本機可跑 `& '.venv\Scripts\python.exe' scripts\daily_beta_snapshot.py --format json --no-refresh --risk-view full --no-record-risk`）：ETF 槓桿與 `single_position_nav_cap` 是 hard block；issuer concentration／alpha 總量只列 warning。回答必附 investment／beta `policy_version`、原始 analyst coverage、query-time coverage view，並明說 issuer look-through 若為 `partial` 不能冒充完整 ETF 成分覆蓋。
+
+硬上限的規則語意見 `docs/investment-sop.md`；當前數字唯一權威是 `config/investment_policy.json`。`crowding` 不寫入 Engine C。
+
+**輸出格式：**
+```
+## 持倉與硬上限（不是倉位建議）
+
+持倉狀態：[已持有 / 尚未持倉]
+曝險：已知至少 X% NAV（issuer look-through 為 `partial` 時一律這樣寫）
+離硬上限多遠：5% 單筆上限、ETF 槓桿 cap 各剩多少（照 Portfolio Risk Snapshot 抄）
+政策版本：<policy_version>
+
+⚠ 注意：
+- [若 L8 不足：提醒 Lane Memo 不能生成，建議先補文件]
+- [研究面：這一檔敘事的候選狀態（可開／缺 X／不要／已持有）與反證在不在盯]
+
+系統不給尺寸：買多少、什麼時候買由你決定；成交後照 `scripts/record_trade.py` 記。
+```
+
+
+**GSHEETS 未設定時：**
+若 `GSHEETS_SPREADSHEET_ID` 未設定，告知使用者：
+「需要設定 Google Sheets 連接才能讀持倉與曝險。
+ 請在 `.env` 設定 `GSHEETS_SPREADSHEET_ID` 和 `GSHEETS_SERVICE_ACCOUNT_JSON`。
+ 可先參考 `fetchers/gsheets.py` 的欄位格式建立工作表。」
+
+---
+
+### 公司不在圖中時（Onboarding 觸發）
 
 若 `query/graph_context.py --company-id co:<ticker>` 回傳空圖或「公司不在圖中」：
 
@@ -168,7 +210,7 @@ python thesis/generate_lane_memo.py --company-id co:<slug> --ticker <TICKER> --o
 
 ---
 
-## 來源品質標注（每次回答都要做）
+### 來源品質標注（每次回答都要做）
 
 回答投資相關問題時，必須附上來源品質說明：
 
@@ -185,7 +227,7 @@ python thesis/generate_lane_memo.py --company-id co:<slug> --ticker <TICKER> --o
 
 ---
 
-## 知識缺口的正確處理
+### 知識缺口的正確處理
 
 當圖內資料不足以回答問題時，**明確說出缺什麼**，比猜測填補更有價值：
 
@@ -201,69 +243,52 @@ python thesis/generate_lane_memo.py --company-id co:<slug> --ticker <TICKER> --o
 3. 更新 Engine C backlog 手動欄位
 ```
 
----
+## ③ 每一步的終局
 
-## 類型 4 — 個人倉位建議（需 Google Sheets 資料）
+**每一類問題都停在「回答＋來源品質＋缺口」；要動任何 authority（入圖、thesis、資本）的結論一律停在 pq2 或使用者手上，本 skill 不自己做。**
 
-**觸發：** 使用者問「我該投多少」、「這檔值不值得加倉」、「我的 AI bucket 還有空間嗎」。
+| 類型 | 做完長什麼樣 | 停在哪 |
+|---|---|---|
+| 1 快速事實 | 2–5 段直接回答，每個主張帶 tier 與 source_ids，另寫「圖裡沒有的」 | 圖裡沒有就說沒有，不推斷填補 |
+| 2 Thesis 評估 | 位置 → 瓶頸 → 來源品質 → 財務＋信心度＋知識缺口；結論去處三擇一（`ra_admission`／Lane Memo／park 留 `trace_*`） | 要入圖就停在 pq2，不自己入圖 |
+| 3 Lane Memo | 使用者確認後寫入 `thesis/<company>_v<N>_lane_memo.md` | L8 gate 未過：說明缺哪類文件、不繼續（使用者 override 才繼續並在 memo 標注） |
+| 4 我該投多少 | 持倉、曝險（已知至少 X%）、離硬上限多遠、政策版本 | 不給尺寸；`GSHEETS_*` 未設定就照實說要設定 |
+| 公司不在圖中 | 引導 onboarding；或明標「非圖內資料，無法追溯」的初步看法＋最值得找的 3 種一手來源 | 不用 training data 冒充圖內資料 |
 
-**流程：**
-0. ⚠ **2026-09-22（Phase 0）：Engine D 的 `today`／`card`／`evaluate-signal`／重新評估
-   與 `record-choice`／`record-fill` 已退役**（ROADMAP Phase 0／G12：舊店凍結唯讀）。
-   既有持股的現況讀 `python -m crons.heartbeat` 段 4；**成交紀錄改由 `scripts/record_trade.py`
-   寫 Sheet 與 trade_log**，5% 單筆與 ETF 槓桿 cap 的硬擋在那條路上（批 4 落地），
-   `--override --reason` 才放行並留收據。**系統不給尺寸、不下單、不連 broker，永遠人工。**
-1. 執行 `python fetchers/gsheets.py --ticker <TICKER>` 取持倉資料
-2. 執行 `python fetchers/gsheets.py --summary` 取 ai_theme bucket 使用率
-3. 查 Engine C 估值數據：`python engine_c/checklist.py <TICKER>`
-4. 執行 `thesis.preconditions.check_all(<TICKER>)`；五項清單含 `manual_required` 或 `missing` 時，不得給倉位數字，只列待補項
-5. 全部 gate 通過後，呼叫 `thesis.investment_policy.calculate_position_limit(...)`；不可在 skill 內抄寫百分比或自行算另一套
-6. 讀最新 Portfolio Risk Snapshot（本機可跑 `& '.venv\Scripts\python.exe' scripts\daily_beta_snapshot.py --format json --no-refresh --risk-view full --no-record-risk`）：ETF 槓桿與 `single_position_nav_cap` 是 hard block；issuer concentration／alpha 總量只列 warning。回答必附 investment／beta `policy_version`、原始 analyst coverage、query-time coverage view，並明說 issuer look-through 若為 `partial` 不能冒充完整 ETF 成分覆蓋。
+## ④ 不做的
 
-conviction 由 thesis 評分（`thesis/scoring_rubric.md`）和 L8 來源品質共同決定。規則語意見 `docs/investment-sop.md`；當前數字唯一權威是 `config/investment_policy.json`。`crowding` 不寫入 Engine C。
+**不給尺寸、不下單、不入圖、不改 thesis；研究結論要動 authority 一律走 pq2。**
 
-**輸出格式：**
-```
-## 倉位建議（個人化）
-
-持倉狀態：[已持有 / 尚未持倉]
-AI 主題 bucket 使用率：XX%（建議上限 50%）
-
-Conviction 評估：[分數 / 理由]
-建議倉位：ai_theme bucket 的 X-Y%（相當於若 bucket 為 $N，建議 $N×X%）
-政策版本：<policy_version>
-
-⚠ 注意：
-- [若已持倉：說明是否建議加倉/持倉/減倉]
-- [若 L8 不足：提醒 Lane Memo 不能生成，建議先補文件]
-- [若估值過高：提醒估值風險]
-
-這是研究框架下的方向建議，不是買賣指令。最終決策由你做。
-```
-
-**GSHEETS 未設定時：**
-若 `GSHEETS_SPREADSHEET_ID` 未設定，告知使用者：
-「需要設定 Google Sheets 連接才能提供個人化倉位建議。
- 請在 `.env` 設定 `GSHEETS_SPREADSHEET_ID` 和 `GSHEETS_SERVICE_ACCOUNT_JSON`。
- 可先參考 `fetchers/gsheets.py` 的欄位格式建立工作表。」
-
----
-
-## 投資建議的邊界
+### 投資建議的邊界
 
 本系統是**研究工具，不是投資顧問**：
 
 - **Lane Memo**：方向性備忘，說「thesis 是否成立」，不說「買多少」。**它是隨叫隨到的一頁式視圖，不是流程的一站，不 gate 任何事**（`docs/ARCHITECTURE.md` §9）
-- **Decision cohort**：研究的終點層級。它回答「這一檔現在缺哪一格、注意力是 MONITOR 還是 REVIEW」
+- **敘事與個股故事**：研究的終點。敘事宣告候選狀態（可開／缺 X／不要／已持有，封閉字彙）與反證；故事頁是給人讀的長版（`skills/stock-story`）。兩者都不給尺寸（舊「Decision cohort」層 2026-09-22 隨 Engine D 研究側退役）
 - **買多少、何時買**：永遠是使用者自己判斷並手動下單，系統不給部位尺寸
 
 > ⚠ **2026-09-02 起沒有「Watchlist／Underwrite」這兩層了**（實測：升格標記在生產碼中沒有任何下游消費端）。若你在別處讀到「升格 Watchlist」，那是還沒清乾淨的遺物——**判準以 `ARCHITECTURE.md` §9 為準**。
 
-L9 三個前置條件（仍然有效，只是它們不再通往任何「層」）：
+Lane Memo 的四項前置條件（`thesis/preconditions.py`；舊稿稱「L9 三個前置條件」，與 AGENTS 現行 L9 不是同一條；仍然有效，只是它們不再通往任何「層」）：
 1. Lane Memo 評分通過（`thesis/scoring_rubric.md`）
 2. `variant_perception` 已明確寫出（股價隱含假設 X → 本 thesis 認為 Y → 催化劑 Z）
 3. 財務核驗清單 5 項完成（`engine_c/checklist.py`）
 4. 最小投資規則已定義：見 [`docs/investment-sop.md`](../../docs/investment-sop.md)（`thesis/preconditions.py` 的 L9 gate 依賴此檔）
+
+### 已退役、不得回填的
+
+- **倉位建議（舊類型 4 的第 5 步與輸出格式，2026-12-12 照現況退役）**：`thesis.investment_policy` 已不存在，同名的 `calculate_position_limit` 住 `risk/policy.py`、只給 paper 組合與測試用；AGENTS「系統不給部位尺寸」。舊流程與舊輸出格式逐字見 HISTORY H3。
+- **Engine D 的決策主幹**（`action`／`urgency`／paper／live 欄位）與**五軸 assessment 交給 Decision Lab 重算**：2026-09-22 Phase 0 退役，系統不再輸出 `action` 或 `urgency`（沿革見 HISTORY H1、H2）。
+
+- ~~Engine D operational workflow／explicit live facts~~：整組已於 2026-09-22（Phase 0）退役；
+  舊店只剩唯讀歷史（`python -m decision_lab history`／`status`）
+
+### 已知限制（等真實流量撞）
+
+- **variant_perception 的「股價隱含」那一半讀三條線卡 ②**：沒有卡的檔只能標 TODO，不自己算估值
+- **圖的範圍跟著題材走**：2026-12 已有 CPO、算力、記憶體、成熟／特殊製程、機器人、太空太陽能等領域；問到圖外的題材照「公司不在圖中時」走
+- **sole_source 常缺獨立確認**：供應商自報的關鍵主張（L8）需要客戶端文件補強（v0 當時的例子是 SIVE）
+- **backlog 和客戶集中度需手動輸入**：不是 yfinance 能自動抓的欄位
 
 ---
 
@@ -279,8 +304,6 @@ L9 三個前置條件（仍然有效，只是它們不再通往任何「層」�
 
 ## 與既有系統的接點
 
-- ~~Engine D operational workflow／explicit live facts~~：整組已於 2026-09-22（Phase 0）退役；
-  舊店只剩唯讀歷史（`python -m decision_lab history`／`status`）
 - 每日現況（零 LLM 五段）：`python -m crons.heartbeat`
 - 成交紀錄與硬擋：`scripts/record_trade.py`（寫 Sheet 與 `library/trades/trade_log.jsonl`）
 - 取圖 context：`query/graph_context.py`
@@ -289,11 +312,4 @@ L9 三個前置條件（仍然有效，只是它們不再通往任何「層」�
 - Lane Memo 評分：`thesis/scoring_rubric.md`
 - 新公司 onboarding：`skills/company-onboard/SKILL.md`
 - 個人持倉資料：`fetchers/gsheets.py`（需 `.env` 設 GSHEETS_*）
-- 來源分類標準：`AGENTS.md`「來源登記表」+ 證據四階
-
-## 已知限制（v0，等真實流量撞）
-
-- **variant_perception 需要估值數字**：Engine C 目前只有 yfinance 快照，缺 forward P/E 分析師估值細節時只能標 TODO
-- **圖只有 CPO/矽光子 + SIVE**：其他主題暫時沒有圖內資料
-- **sole_source 缺獨立確認**：目前 SIVE 的關鍵主張多為自我報告（L8），需要客戶端文件補強
-- **backlog 和客戶集中度需手動輸入**：不是 yfinance 能自動抓的欄位
+- 來源分類標準：`config/signal_sources.json`（訊號來源登記表，CONCEPTS「Signal Source Registry」）＋證據四階

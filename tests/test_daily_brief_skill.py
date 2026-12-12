@@ -154,7 +154,9 @@ def test_pq1_drain_keeps_the_admission_gate() -> None:
     text = _text()
     assert "依每輪 limit 自動跑" in text
     assert "scripts\\prepare_research_action.py --action-file" in text
-    assert "default store 的 Decision work orders" in text
+    # 2026-12-12（9D.8 照現況改）：drain 的 exit 2 只剩持股那一半——Decision work orders 2026-09-23 隨 Engine D 研究側退役
+    assert "不可讀時 exit 2，心跳仍輸出，但本輪不得用降級排序選 pq1" in text
+    assert "Decision work orders 或 Google Sheet 持股" not in text
     assert "持股靜默降成空集合" in text
     assert "Triage PASS 只授權研究、不授權入圖" in text
     assert "prepared RA 進 pq2 後才等待使用者 `go`" in text
@@ -173,7 +175,9 @@ def test_uses_persistent_todo_numbers_and_does_not_blindly_dispatch_batch() -> N
     assert "不得依當日排序" in text
     assert "todo batch" in text and "不會代做" in text
     assert "engine_b.todo complete-ra" in text
-    assert "action:<id>;digest:<sha256>;commit:<sha|not_required>;cohort:<dc_id>" in text
+    # 2026-12-12（9D.8 照現況改）：收據自 2026-09-23 不再帶 cohort（`engine_b/todo.py::complete_ra_admission`）
+    assert "`action:<id>;digest:<sha256>;commit:<sha|not_required>` resolve pq2" in text
+    assert "cohort:<dc_id>" not in text
     assert "權限與完成狀態綁 action type＋receipt，不綁 provider" in text
 
 

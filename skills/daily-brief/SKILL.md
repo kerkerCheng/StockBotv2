@@ -12,9 +12,33 @@ description: >
   每日摘要、今天有什麼、待判斷、今天需要動作嗎。
 ---
 
-# Daily Approval Brief Skill（v1.8）
+# Daily Approval Brief Skill（v2）
 
-> ## ⚠ 2026-09-24（Phase 1 Step 1.3）：本 skill **只在互動 session** 被叫
+> **讀法（2026-12-12 Phase 9D Step 9D.8 重排）：** 四段——① 這份 skill 回答什麼 → ② 現在照做的步驟（Step 1–8） → ③ 每一步的終局 → ④ 不做的；每段第一句是結論。
+> 事發經過搬到同資料夾的 [`HISTORY.md`](HISTORY.md)（不自動載入）；含退役機制名稱的退役註記留在原步驟裡當剎車（搬過去會讓 `scripts/retired_mechanism_grep.py` 的白名單變長），④ 列出它們各在哪一步。
+> **Step 5 的「待核准項目的內容密度」到「收尾建議摘要是義務」是所有 skill 共用的呈現契約，`AGENTS.md` 指名「不可退讓的一條」住這裡**——「不含」欄逐項寫出最相鄰的未授權動作、不得假設使用者能從 `co:*` ID 或內部術語還原主詞；瘦身時一個字都不刪。
+
+## ① 這份 skill 回答什麼
+
+**使用者在互動 session 說「daily brief」時：讀當天 daily 的輸出與待辦池現值，組一份 action-first 的 brief，給 pq2 建議與一行可複製的批次指令；不重跑 daily 已做的步驟、不下單、不自動入圖。**
+
+### 定位一句話
+
+**每天一份 action-first brief；routine 先把 PASS 線索研究成 prepared RA，使用者只核准完整 pq2。**
+
+系統做便宜的 harvest／triage，再依 priority 自動 drain pq1 到 prepared；人工判斷要不要入圖。
+無事時 brief 是一行 `MONITOR`。三道閘門永不自動：graph
+admission 必經核准 exact 對象、深挖由 priority 排序但入圖仍核准、live 資本永遠人工。
+
+> **介面是對話，不用 GitHub UI。** 現行排程是 Windows daily（見上）；本機 Claude Code 或 Codex 互動
+> session 執行本 skill，直接讀 repo、private runtime 與 `todo_pool.json`。本階段提到 Claude
+> 預設就是 Claude Code 本機；遠端操作走 Claude Code Remote Control 連同一個本機 session，
+> **沒有對外的寫入入口**（遠端 graph server 與 connector 已於 2026-09-25 Phase 2 Step 2.1 退役）。
+> 決策與 private authority 寫入只在本機；所有需要使用者決策的項目一律先進統一待辦池，brief
+> 不自行重編號。pq1／pq2 定義見 CONCEPTS.md。
+
+### 只在互動 session；無人值守的每日訊息是 Windows daily（2026-09-24 Phase 1 Step 1.3 起）
+
 >
 > **無人值守的每日訊息是 Windows daily**（`StockBotv2-Daily` → `crons/daily_task.py`）：它每天抓資料、跑機械段、
 > 外部雷達（2026-10-05 起：`claude -p` 只開 WebSearch 提議、程式驗證後寫 secondary lead）、
@@ -42,24 +66,9 @@ description: >
 > 研究（pq1 source-trace／extract／prepare RA）走 `skills/research-drain`；本檔下方 Step 3 的判準是它沿用的那一份。
 > 本檔任何句子與 `AGENTS.md` 衝突時以 `AGENTS.md` 為準。
 
-## 定位一句話
+## ② 現在照做的步驟
 
-**每天一份 action-first brief；routine 先把 PASS 線索研究成 prepared RA，使用者只核准完整 pq2。**
-
-系統做便宜的 harvest／triage，再依 priority 自動 drain pq1 到 prepared；人工判斷要不要入圖。
-無事時 brief 是一行 `MONITOR`。三道閘門永不自動：graph
-admission 必經核准 exact 對象、深挖由 priority 排序但入圖仍核准、live 資本永遠人工。
-
-> **介面是對話，不用 GitHub UI。** 現行排程是 Windows daily（見上）；本機 Claude Code 或 Codex 互動
-> session 執行本 skill，直接讀 repo、private runtime 與 `todo_pool.json`。本階段提到 Claude
-> 預設就是 Claude Code 本機；遠端操作走 Claude Code Remote Control 連同一個本機 session，
-> **沒有對外的寫入入口**（遠端 graph server 與 connector 已於 2026-09-25 Phase 2 Step 2.1 退役）。
-> 決策與 private authority 寫入只在本機；所有需要使用者決策的項目一律先進統一待辦池，brief
-> 不自行重編號。pq1／pq2 定義見 CONCEPTS.md。
-
----
-
-## 執行流程
+**八步依序：補 daily 沒跑成的 → triage → 機械段與 pq1 → 決策佇列與到期 → 同步待辦池並照呈現契約組 brief → 使用者回批次指令才 dispatch → 收尾物化 → 預設不發通知。** 每一步做完長什麼樣見 ③。
 
 ### Step 1 — 本機資料更新（零 token；Windows daily 每天已做，互動 session 只在它沒跑或失敗時補）
 
@@ -82,7 +91,7 @@ Runtime／JSON 只保留一條
 全部可供 Alpha 與 Beta 使用；2026-08-29 起它就是**可部署現金本身**，不再乘任何 pace 或單輪比例。
 不得再推導 5% operating reserve、3% alpha reserve、planned outflows，
 也不得恢復 Sheet／household 雙 cash view。Alpha／Beta 如何分配由 `config/target_allocation.json` 的目標配置
-比例、Decision sizing、單筆上限與風控另外決定，不能用 cash reserve 偷渡固定 sleeve 比例。
+比例（錨點不是 gate）、單筆上限與風控另外決定，不能用 cash reserve 偷渡固定 sleeve 比例。
 `Capital Authority` 以 `spreadsheets.readonly` 只讀 `cash_floor` 與 `credit_facility`；cash floor 缺失、stale 或 FX
 錯誤時，單一 self-funded range fail closed 歸零。`contingent_credit_available` 只顯示為「未動用貸款額度」，
 另列已借款與估計利息，明標不算自有現金；
@@ -127,12 +136,14 @@ coverage 為 `partial` 時一律顯示「已知至少 X%」，不得輸出成完
 若輸出 `event_search_requests`，只對該 packet 做一次 WebSearch，列可能原因、曝險與「未經查證」；不得
 建立 lead／pq1／pq2、不得寫 Engine A／C／D authority，深入研究必須另走 lead-intake。
 
-**Alpha live 部位另有一條獨立管道：`alpha_position_events`（2026-08-25 補）。** 它由
+**Alpha live 部位的事件監控是另一條管道：`alpha_position_events`（2026-08-25 補）。** 它由
 `alpha/position_events.py` 產出（行情由 `alpha/providers/close_series.py` 取），觸發依據是「**該 cohort 有沒有 live fill**」而非曝險占比——
 beta 的 20% 集中度門檻對單筆上限 5% 的 alpha 結構上恆不觸發（L14 第 4 點的「恆滅」）。處置與
 `event_search_requests` 完全相同：一次 WebSearch、標未經查證、不建任何 authority。輸出時**必須同時給
 單日跌幅與距進場損益**，後者才是使用者實際承受的數字。`alpha_position_events` 為 `null` 代表這個 surface
 不提供該能力（如遠端受限 surface），與空 list（有部位但今天沒事）不是同一件事，不得混用。
+
+⚠ **但它現在沒有接上（2026-12-12 Phase 9D Step 9D.8 查）：** 唯一的接口 `briefing/sources.py::fetch_alpha_position_events` 讀的是凍結舊店的 `open_live_positions`，沒有任何呼叫端——每天的 alpha live 部位只有心跳段 4 的回撤，沒有事件 packet。上面的處置規則留給接上之後；在那之前，部位表的監控覆蓋一欄照實寫「不在事件監控內（只印回撤）」，不得寫成覆蓋中（與 `skills/alpha-status` pane 4 第 3 點同一句話）。
 
 ### Step 2 — Triage 新 pending leads（依 signal-triage 判準）
 
@@ -166,13 +177,13 @@ PASS classification 的封閉字彙與判準只認 `skills/signal-triage/SKILL.m
 ```powershell
 & '.venv\Scripts\python.exe' -m engine_b.cli consume-fired          # 段 1：fired 的追源 watch 排回 pq1（sandbox 內）
 & '.venv\Scripts\python.exe' -m engine_b.todo sync                  # 段 1 的 pq2 型翻醒（既有）
-& '.venv\Scripts\python.exe' -m engine_b.todo standing-go --run     # 段 2b：常規授權類別直接下使用者本來會下的 go（exact rule）
+& '.venv\Scripts\python.exe' -m engine_b.todo standing-go --run     # 段 2b：常規授權類別（2026-12-06 Phase 9A Step 9A.3 起不在 daily：常規清單為空；CLI 留著手動相容）
 ```
 
 ⚠ 2026-09-22（Phase 0 Step 0a.1）：原本這裡有第三支 `engine_b.todo reassess-stale --run`（段 2）。
 段 2 隨 decision_lab 研究側退役，**佇列段序的封閉字彙已移除那一段**，所以它既不是機械段也不再有 rule。
 
-三支的輸出數字進 brief 首屏的「今日自動清了 N」計數器（見模板）；skipped 逐筆列理由。**判斷類（forward view、
+這幾支的輸出數字進 brief 首屏的「今日自動清了 N」計數器（見模板；第三支 2026-12-06 起不在 daily）；skipped 逐筆列理由。**判斷類（forward view、
 decision gap 研究）不在 daily 自動做**——LLM 無人值守寫判斷檔的 allowlist 縮不到安全範圍，那是 research-drain 的事。
 段序定義見 `engine_b/queue_segments.py`。
 
@@ -180,11 +191,11 @@ decision gap 研究）不在 daily 自動做**——LLM 無人值守寫判斷檔
 & '.venv\Scripts\python.exe' -m engine_b.cli drain
 ```
 
-default store 的 Decision work orders 或 Google Sheet 持股
-任一不可讀時 exit 2，心跳仍輸出，但本輪不得用降級排序選 pq1。
+default store 的 Google Sheet 持股
+不可讀時 exit 2，心跳仍輸出，但本輪不得用降級排序選 pq1（Decision work orders 那一半 2026-09-23 隨 Engine D 研究側退役）。
 
-列出接下來可研究的 bounded jobs。**使用者已明確 go 的 Decision gap work order 優先**，再以剩餘
-budget 取 leads（依 priority；pop triaged_go＋researching）。每輪 limit 由
+列出接下來可研究的 bounded jobs：依 priority 取 leads（pop triaged_go＋researching；
+舊的「使用者已明確 go 的 Decision gap work order 優先」2026-09-23 隨 Engine D 研究側退役）。每輪 limit 由
 `config/daily_routine.json` 控制；tracked tickers 預設由 lifecycle＋Decision cohorts 自動導出，
 需要臨時覆寫時才傳 `--limit`／`--tracked`。依每輪 limit 自動跑
 **pq1＝source-trace＋extraction**（`skills/source-trace`＋`skills/lead-intake` 的研究部分），逐則
@@ -253,10 +264,10 @@ pq1 是唯一昂貴階段（web search + 讀文件 + 抽 claim）——priority 
 若追源未果、原主張被一手資料否定，或結果依 L4 只屬 Engine C 時變 observation，就 park 並記 outcome，
 不為了讓每個 PASS 都進 pq2 而製造空 Research Action。drain 最遠到 prepared，**不入圖**。
 
-prepare 前先把「graph delta 涵蓋哪些公司」與「完成後唯一要建立／沿用哪個 Decision cohort」分開。
+prepare 前先把「graph delta 涵蓋哪些公司」與「這一包主要在研究哪一家（唯一 focus）」分開（舊稿的「Decision cohort」2026-09-23 隨 Engine D 研究側退役，入圖後不再自動建任何第二個物件）。
 把唯一 `focus_company_id` 寫入綁定 lead，並讓 `ra_admission` pq2 的 hint 明列
-`Decision handoff：co:x`；RA 內其他公司預設只作 evidence／relationship context，不自動建 cohort。
-若沒有唯一 focus，先留 pq1 修正；若確實要追多個投資標的，分開提出明確 handoff，不由「入圖多家公司」
+`focus company：co:x`；RA 內其他公司預設只作 evidence／relationship context，不自動建 cohort。
+若沒有唯一 focus，先留 pq1 修正；若確實要追多個投資標的，分開提出各自的包，不由「入圖多家公司」
 推定「全部開始投資追蹤」。
 
 有 graph delta 時，把 research-action/v1 request 寫到 ignored
@@ -366,8 +377,7 @@ L7 的原話是「欄位有填但沒有後續流程，等於貼了一個永遠�
 都是橫向捲動（`white-space: pre`），清單與段落才會自適應寬度。
 **唯一該用 code fence 的是「要一鍵複製的東西」**（批次行、查證命令），而那些本來就短。
 
-⚠ 2026-09-11 第一版改版時我把區塊放進 ```text fence——那等於換個方式製造同一個問題；
-同版還寫了「每行 30 個全形字以內」，那是憑空的數字，不適應任何裝置。兩者都已撤銷。
+（第一版改版時用過 code fence 與固定字數，兩者都已撤銷——事發見 HISTORY H1。）
 
 每個欄位一個 bullet，**bullet 前面要有欄位標籤**——這樣換行之後仍然讀得懂是哪一欄：
 
@@ -399,9 +409,7 @@ mutation、任何 `go` 都不含 live），否則使用者要靠記憶區分授�
 
 ### 這個區塊是所有 skill 共用的，不是 daily-brief 專屬（2026-09-11 使用者定案）
 
-`AGENTS.md` 早就寫著「待核准內容的呈現契約全文住本檔」，但實查（2026-09-11）只有
-`skills/alpha-status/SKILL.md` 指過來，`research-drain` 與 `development-flow` 各自造了
-一份格式——**三個 skill、兩份契約，其中一份自稱唯一**。那是 L16 在 skill 層的形狀。
+（為什麼共用：見 HISTORY H2。）
 凡是要使用者核准的輸出，一律用上面這個區塊，不得另造。
 
 **開發項不鑄號，用「收據行」不用決策行。** 開發項的唯一載體仍是
@@ -421,10 +429,7 @@ mutation、任何 `go` 都不含 live），否則使用者要靠記憶區分授�
 
 ⚠ **裸數字只屬於 pq2 編號空間，開發項不得用裸數字指稱**（2026-09-11 使用者當場抓到）。
 
-開發項**不鑄號**（載體是 ROADMAP，`AGENTS.md` 2026-08-31 未動）。但 2026-09-11 我在同一則
-訊息裡用 `9`、`11` 指 ROADMAP 的**列序號**，而同一則裡 `541`、`542` 是 pq2 編號——
-兩者長得一模一樣，還收在同一條批次行上叫使用者回 `9 11 go`。使用者當場問
-「所以現在開發項會鑄號？什麼時候變的」。**那不是誤會，是我把兩個命名空間混了。**
+（事發：把 ROADMAP 列序號和 pq2 編號寫在同一條批次行，見 HISTORY H3。）
 
 規則：
 - **pq2 編號**寫成 `[N]`，N 是純數字。這是唯一能出現在批次行的編號。
@@ -450,9 +455,7 @@ mutation、任何 `go` 都不含 live），否則使用者要靠記憶區分授�
 理由：使用者要核准的是**行為的改變**，不是實作方式。用實作名稱描述行為，等於要求他先讀
 程式碼才能核准——而「不必讀程式碼也能決定」正是這個區塊存在的全部理由，也是
 `AGENTS.md`「不得假設使用者能從 `co:*` ID 或內部術語自行還原主詞」那句話的同一條判準。
-事發（2026-09-13）：一輪 research-drain 的三個待決項被寫成「`*_fx_tolerated` 只在報表幣別
-≠ 共識幣別時才允許」「共識口徑核實加入第二條機械路徑（`interim_period_results`）」——
-使用者的回應是「推薦做法是否根解」。**他必須先反問一輪才能開始判斷，那一輪就是這條規則的成本。**
+事發見 HISTORY H4：使用者必須先反問一輪才能開始判斷，那一輪就是這條規則的成本。
 
 ⚠ **「會變的數字」與「可逆」兩格不得省略。** 前者是 L14（答不出哪個數字會變就不該做）；
 後者是這類改動能走常規授權的**唯一理由**——不可逆的東西不在常規授權範圍內，要另外問。
@@ -492,15 +495,14 @@ mutation、任何 `go` 都不含 live），否則使用者要靠記憶區分授�
 
 每一項附一句「**不做會怎樣**」；寫不出來就不提（它就不是缺陷，是偏好）。使用者回「都做」這類總括的話，**只涵蓋第一組**；
 第二組要做，使用者逐項點名（點名＝使用者指示，照常已授權）。
-事發（整體盲點審查 2026-11-01 §1.3）：10-28～11-01 五天 58 commit，開發 32、研究 11；failure log #116／#117／#119／#120／#121 都寫
-「過 gate？否（1 次；使用者指示）——10-31『都做』」——系統把第 1 次缺陷提成一張清單，一句「都做」就全部變成開發，開發 gate 等第 2 次的原意被繞過。
+（為什麼「都做」只涵蓋第一組：事發見 HISTORY H5。）
 
 
 **pq1 排序標籤必附圖例**（2026-08-31 使用者定案）：brief 出現 `候選集合·財務事實` 這類
 複合標籤時，同一節開頭固定放一行圖例，不得假設使用者記得字彙表：
-`標籤讀法：前段＝答案回來會改什麼（出場條件>候選集合>只是信心），後段＝材料是什麼（資本承諾/結構事實/財務事實/內部人/情緒）`。
-⚠ 2026-09-22（Phase 0／G1）：`排序` 那一值隨跨檔排序退役。封閉字彙本身在批 3 更新——
-**在那之前讀到它就當 `只是信心`，不得據它排序**。
+`標籤讀法：前段＝答案回來會改什麼（出場條件>候選集合>結構或讀圖會變>只是信心），後段＝材料是什麼（資本承諾/結構事實/財務事實/內部人/情緒）`。
+⚠ 舊值 `排序（legacy）` 2026-09-26（Phase 2 Step 2.8）起只留在舊 lead 上、名次與 `結構或讀圖會變` 同級，
+新分類不得寫它，**也不得據它做跨檔排序**。
 字彙 SSOT 仍是 `config/lead_classification.json`，圖例措辭與其 label 同步。
 
 **區塊依「現在能不能決定」分，不依類型分（2026-08-31 使用者定案）：** 四段固定為
@@ -513,15 +515,12 @@ mutation、任何 `go` 都不含 live），否則使用者要靠記憶區分授�
 `waiting_on` 有值才是真的在等外部事件，那種才可摺疊。`deferred_at` 只影響排序位置，
 不影響可見性。
 
-事發（2026-08-31）：brief 把 [193]（付費報告 access，已 defer 10 天）與 [230]
-（已 defer 6 天）跟「等事件」混在同一段摺疊，使用者當場指出「這個不應該被藏起來」——
-兩者 `waiting_on` 都是空的，是**欠著的決定**不是等待中的事件。
+（事發：付費報告 access 與「等事件」混在同一段摺疊，見 HISTORY H6。）
 附天數是為了讓拖延自己現形（L14：防呆要會自己出現，不是要人記得）。
 
 ### 面向使用者的措辭層（2026-08-31 使用者定案）
 
-這是同一個張力的第三次調整，方向一致、不是推翻前兩次——07-30 修的是「只給 `co:axt`
-無法還原主詞」，08-29 修的是「要讀完四段才知道要不要動作」，本次修的是**術語密度本身**。
+同一個張力的第三次調整（前兩次見 HISTORY H7），本次修的是**術語密度本身**。
 使用者原話：「我可能 care 這次核准建立了哪兩個公司之間的哪種關係，但他是怎麼在圖裡用
 什麼 property 表達，其實我不是很在意。」
 
@@ -697,9 +696,9 @@ TL;DR：<上線標的／可量測／結案歸因常駐計數器；真實部位�
 | 標的 | 進場 | 現價／損益 | catalyst（何時會知道） | disproof 是否觸發 | lifecycle／監控覆蓋 |
 |---|---|---|---|---|---|
 
-逐筆列出 `live_execution_reports` 中的部位。**進場價與 disproof 判準必須同列**。監控覆蓋一欄自
-2026-08-25 起由 `alpha_position_events` 回答：有 live fill 的部位一律在覆蓋內，該欄改記今日是否觸發
-（未觸發寫「覆蓋中／今日未觸發」，不得再寫「不在覆蓋範圍」）。
+逐筆列出 Sheet 持股（APP `positions` artifact；部位真相是 Google Sheet，舊 `live_execution_reports` 凍結唯讀）。**進場價與 disproof 判準必須同列**。監控覆蓋一欄
+照實寫：alpha 事件監控目前沒有接上（見 Step 1 末），一律寫「不在事件監控內（只印回撤）」；
+接上之後才改記今日是否觸發（未觸發寫「覆蓋中／今日未觸發」）。
 已持有部位必須列 disproof 狀態；`None` 或 lifecycle `expired` 要當成缺口提出。
 
 ## 賣出側：證偽條件與催化劑（無 pq2 編號）
@@ -713,7 +712,7 @@ TL;DR：<上線標的／可量測／結案歸因常駐計數器；真實部位�
 EDGAR Form 4 ×55、較舊 filing——預設摺疊只列數量（要看再展開）
 
 ## 無事項目
-paper 無異動｜live 無 pending fill｜...
+live 無新成交｜...
 
 ---
 回覆：`<編號…> go｜drop｜pending`（例：`3 4 go 5 drop`）
@@ -763,14 +762,14 @@ pq1／apply；沒有完成 receipt 的 `go` 會失敗並留在池中。必須先
 原 pq2 在 queued／researching 期間保持 active 但不重複詢問。只有 prepared action receipt，或誠實的 `trace:<trace_status>` parked receipt 才能結案；前者若需入圖，
 仍另建立 `ra_admission` pq2。新報告訂閱／購買需 exact 價格的獨立人工核准。
 
-`ra_admission` 顯示時必須讓 hint 明列唯一 `Decision handoff`。`focus_company_id` 是 pq1 在 RA 凍結前，
-依主要投資問題篩出的 cohort 目標，不等於 action 內唯一公司；使用者的 `go` 同時核准 exact graph delta
-與已揭露的 handoff。若 hint 顯示未聲明／多個 focus blocker，不得先 apply 再事後補選。
+`ra_admission` 顯示時必須讓 hint 明列唯一 `focus company`（舊稱 `Decision handoff`）。`focus_company_id` 是 pq1 在 RA 凍結前，
+依主要投資問題篩出的那一家，不等於 action 內唯一公司；使用者的 `go` 同時核准 exact graph delta
+與已揭露的 focus。若 hint 顯示未聲明／多個 focus blocker，不得先 apply 再事後補選。
 
 **go 一個 prepared RA ＝入圖**：在本機 session 跑 `python scripts/apply_ra_admission.py --pq2 <編號> --digest <digest>`（固定入口：四道檢查＋核准戳記，2026-10-01 起；一次確認；協定見 `prompts/intake_protocol.md`）
 → `advance <lead> applied --ref research_action_id=<ra_id> --ref action_digest=<digest> --ref focus_company_id=co:x`
 → `scripts/commit_pending_intake.py` 完成 durable publication → 用同一個 deterministic completion point 驗證
-apply／publish 並自動建立（或沿用）Decision Shadow：
+apply／publish（舊稿在這一步「自動建立（或沿用）Decision Shadow」，2026-09-23 已退役——入圖之後沒有任何自動建立的第二個物件）：
 
 ```powershell
 & '.venv\Scripts\python.exe' scripts\commit_pending_intake.py
@@ -778,10 +777,10 @@ apply／publish 並自動建立（或沿用）Decision Shadow：
 ```
 
 `complete-ra` 只有在 RA 為 `pushed`（local-only 則 `applied/not_required`）、所有文件／report receipt 完整、
-來源 lead 已 `applied` 且有唯一 `focus_company_id`、Decision handoff 回傳 cohort 後，才以
-`action:<id>;digest:<sha256>;commit:<sha|not_required>;cohort:<dc_id>` resolve pq2；中途失敗可安全重跑。
-已有 active cohort 時不重複建，後續由 evidence-delta 顯示新 action。**live 決策（record-choice／
-record-fill）不在批次動詞集合**——永遠本機明確 flags，不得由 recommendation 推定 choice、choice 推定
+來源 lead 已 `applied` 且有唯一 `focus_company_id`（`--company-id` 有給就必須和它一致；`--ticker` 只為呼叫端相容保留、不再使用）後，才以
+`action:<id>;digest:<sha256>;commit:<sha|not_required>` resolve pq2；中途失敗可安全重跑（2026-09-23 起收據不再帶 cohort）。
+後續的新證據由 evidence-delta 顯示。**live 決策（`scripts/record_trade.py` 的成交與 looked 紀錄；舊的 record-choice／
+record-fill 已退役）不在批次動詞集合**——永遠本機明確 flags，不得由 recommendation 推定 choice、choice 推定
 fill。系統不連 broker。
 
 Beta 的「低於目標、新資金可優先補」只是一個人工 capital discussion prompt，不因出現在 brief 就取得 pq2
@@ -838,9 +837,26 @@ stdin 設為 UTF-8。
 task 最終回覆必須原樣輸出送入 publisher 的 canonical Markdown；不得在取得 delivery receipt 後另產生
 精簡版、摘要版或重新措寫版。receipt 可附在完整 brief 後方，但不能取代、刪除或濃縮任何 section。
 
----
+## ③ 每一步的終局
 
-## 現行本機排程與遠端 fallback
+**每一步做完只有兩種樣子：照實印出它做了什麼，或照實寫出沒做成的原因——「沒做成」不得和「沒發生」同形（L12、L13）。**
+
+| 步驟 | 做完長什麼樣 | 停在哪／沒做成時 |
+|---|---|---|
+| Step 1 本機資料 | `daily_run_<日期>.json` 每一步 ok，或只補跑了失敗的那一步 | 補不成照實寫進健康段；來源失敗保留 `failure_class`，不寫成零筆 |
+| Step 2 triage | 每條新 pending 都有 go／no-go＋reason；PASS 帶 `content_type`／`decision_impact` | `classification-health` 非零逐筆列 |
+| Step 3 機械段與 pq1 | 機械段數字進首屏計數器；本輪每一件到 prepared、parked（附原因與 trace 欄）或延後（附原因與 score） | 要動 authority 就 checkpoint `awaiting_approval`、放回 pq2；`wake_state` 三種當場處置 |
+| Step 4 決策佇列與到期 | 四態計數＋逾期或即將到期的逐檔＋「N/M 檔有結構化催化劑日期」 | 讀不到就照實寫，不印 0 |
+| Step 5 brief | 第一行日期、第二行 watch 計數器、四段（建議 go／建議 drop／晚點再決定的／不用動）、每個編號整份只完整出現一次、最後一行批次指令 | 無事就一行 `MONITOR ＋日期` |
+| Step 6 dispatch | 每個 go 都有該類型要的 receipt 才結案 | 沒有 receipt 的 go 失敗、留在池中；live 永遠不在批次動詞裡 |
+| Step 7 收尾同步 | APP 物化成功；`finalize_daily_state.py` 驗四份 state 並放鎖 | 物化失敗只記健康段、brief 改印「APP 未更新：<原因>」 |
+| Step 8 通知 | 預設不發；要發時原樣送 canonical Markdown | 發送失敗只回 receipt、不阻斷 |
+
+## ④ 不做的
+
+**不下單、不自動入圖、不重編號、不重跑 daily 已做的步驟、不另造核准區塊；三道閘門永不自動，live 永遠人工。**
+
+### 不再跑的排程（原「現行本機排程與遠端 fallback」）
 
 **唯一的無人值守排程是 Windows daily**（`StockBotv2-Daily`；時間只住 `config/daily_routine.json`，改法與失敗長相見
 `docs/OPERATIONS.md`「Daily」節）。~~`crons/daily_brief_prompt.md`（Codex desktop 每日 scheduled task prompt）~~
@@ -848,7 +864,16 @@ task 最終回覆必須原樣輸出送入 publisher 的 canonical Markdown；不
 weekly 已於 Phase 1 Step 1.9 退役（題材掃描改互動 skill `skills/theme-scan`；舊 prompt 封存於 `docs/archive/`）。遠端操作只經 Remote Control 連本機 session；
 遠端永遠不得取代本機 decision／lifecycle authority。
 
-## 已知會壞的地方（v0，撞到回頭修）
+### 已退役、不得回填的（剎車句住在原步驟裡，這裡只列在哪）
+
+- 訊號整組（三態動作、RSI／MACD／tier、pace、單輪預算）與 🟡 舊燈號語意：Step 1。
+- Codex scheduled task 的權限契約（`.codex/rules`）：Step 1；Codex daily prompt：下一節。
+- `reassess-stale`（段 2）、`decision_review` 型的 `go`、`intent`／`research_status`、Decision gap work order 優先：Step 3。
+- 跨檔排序與「較昨變動」的排序基準、`--by-sector` 的 top-N：Step 4、Step 5 首屏。
+- Decision Shadow、收據的 `cohort:`、`record-choice`／`record-fill`：Step 6。
+- `--basket`、`--coverage`、`--watches`、`--scorecard`：Step 7。
+
+### 已知會壞的地方（v0，撞到回頭修）
 
 - priority 權重是拍腦袋 v0；用真實流量調（可重算所以能迭代）。
 - 初期流量稀，brief 常一行 `MONITOR`——來源清單問題，非管線問題。

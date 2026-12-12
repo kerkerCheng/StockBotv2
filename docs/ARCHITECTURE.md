@@ -237,7 +237,7 @@ fetchers/{edgar,mops,mfn,rns}.py ↑      engine_c/etl_yfinance.py → SQLite
 | **找帳號**（2026-12-12 Phase 9D Step 9D.4） | 互動 session 的 `python -m engine_b.source_scout backfill｜gap｜trail｜nominate`；Windows daily ①a `weekly`（harvest 之後、雷達之前；`writes=True`——別的 writer 持鎖整步跳過，花費帳只在單一 writer 下上限才成立） | **零 LLM**；付費 X API，上限住 `crons/harvest_config.json` 的 `x_scout`（一次性 10、每月 15 美元，稽核編號 [1045]） | 送前算最壞花費、該桶已花＋最壞超過上限就不送、記 `budget_exhausted`；出錯照最壞記帳；`enabled=false` 或單價沒用電表核過時每週那一步只印原因。只寫 `library/private/source_scout/`（derived，不是 authority）。**影子試用帳號的貼文不進 lead registry、不叫醒等待、不進 triage**——只給發現地圖的 `shadow` 區讀。查詢字機械產生（層名去括號＋括號裡的短寫法、中文標籤、名冊公司寫法最多 3 個），送前擋信箱樣式與設定的禁字。一手發布日與發現地圖同一支（含入圖包文件清單同一天才用）。提名單沒有分數、照帳號字母序，沒判讀的不計數 |
 | **T2 輪詢**（2026-10-06 使用者指示） | Windows daily 的 ⑩d–⑩g（⑩ sync 與預篩之後）：⑩d `engine_b/watch_poll.py` 挑到期該查的等待（與互動 `event_watch sweep` 同一份挑法），⑩e `claude -p` **與雷達同一組 argv**（只開 WebSearch），**每條等待一次呼叫**、每次一個收集器（逐次紀錄 `search_calls`），⑩g 驗證後寫 | 每日上限 `config/event_watch.json` 的 `sweep_budget_per_run`（20）；`poll_hits_per_watch`（每條每輪 3 則）；調 0 或 `llm.executor=none` 都能關 | 歸屬只認負責那條的那一次呼叫：回答出自那次 session、回報的查詢詞至少一個是那次真的送出的（否則那條不算查過）、網址是那次拿到的；**只記 `poll.last_checked`、只把命中掛在 `poll.hits`——不改 watch 狀態、不叫醒、不寫 lead**；判定只在互動（`watch_poll queue` → `judge`；觸及＝叫醒那條等待，之後照喚醒目標走既有的路）。心跳段 3 每天一行（本輪做了什麼＋命中待檢）、收據 `watch_poll_<日期>.json`；命中兩週沒判，QueueLiveness 亮紅 |
 | **每日摘要**（2026-10-07 使用者指示：「心跳太雜」「心跳沒有不能跑 LLM，必要就跑」） | Windows daily 的 ⑪b–⑪e：⑪b `engine_b/digest.py prepare` 只送近 26 小時**外部來源**的 lead（我們自己登記的研究題只計數）與雷達收據，⑪c `claude -p` **零工具**（與分類同一組 argv）寫兩段 TL;DR，⑪e 驗證後只寫 `library/private/heartbeat/digest_<日期>.json` | `max_llm_calls.digest` 1；調 0 或 `llm.executor=none` 都能關 | 每一句的 `lead_ids` 只能是這一批裡的 id（指不回去整句丟、照數，L18）；每句 ≤160 字、每段上限 leads 4／events 3；**只摘要不判定、不寫任何 authority**。外部雷達同日多一個**市場層**（`radar.market_topics` 四題、各一次搜尋；收據每列 `scope`＝market／theme／watch）回答「AI capex 整個市場這週發生什麼」（使用者：「不能見樹不見林」）。⑱ 心跳以同一份快照組 **Discord 短版**（`crons/daily_brief.py`：lead 抓了什麼／市場大事／待你決定／狀態與健康度——每天印候選各格、watch 今日、反證、無到期的等待、新點名／下一次研究），⑱b 照抄進 APP「每日」頁（kind `daily`），⑲ 只送短版；完整五段照樣落檔給互動 session。2026-12-11 Phase 9E Step 9E.6 起 ⑪f–⑪i 接在後面：**線索分流的影子**——每則待查線索提議一次停放／值得追（`engine_b/lead_split.py`；Sonnet、零工具；影響對照照抄 ⑪b 的 `impact_<日期>.json`），程式驗證後**只追加** `library/private/lead_split/` 的影子帳、不寫任何線索；研究那一輪不讀它（終局要獨立），放不放手在 9E.9 看並排報表（OPERATIONS 9E.6 那一節、CONCEPTS「線索分流的影子」；整理進本節是 9E.11 的事） |
-| **研究** | 互動 session 手動 research-drain | 有 | daily 的 `drain_limit_per_run` 歸零 |
+| **研究** | 互動 session 手動 research-drain；2026-12-06 起另有**排程 drain**（B 試跑，使用者同意）：daily ⑰b 只做 `schtasks /Run` 叫醒第二個 Windows 工作 `StockBotv2-Drain`（`crons/scheduled_drain.py`，沒有時間觸發），研究在那個工作自己的行程裡跑 | 有（排程 drain 的模型、effort、時限、試跑期住 `config/daily_routine.json` 的 `drain`） | daily 的 `drain_limit_per_run` 照舊是 0——**daily 本身不做研究**。拆成第二個工作是為了讓研究的失敗與逾時碰不到心跳；寫入身分 `scheduled_drain` 和互動視窗分開、權限不寬於互動視窗、先過 writer_guard 才叫模型；它不做深、不過任何 gate。取代 12-04 的 A 試跑（互動 session 裡的排程，行程一結束就無聲消失）。流程住 OPERATIONS「排程 drain」 |
 
 > **2026-10-22（使用者「要確保以後的東西都不會被計數漏掉」）待做清單**：短版 ⑤ 與段 3 開頭共用 `engine_b/todo_ledger.py`
 > 的待做格（心跳算一次、計數進快照 `todo.*`；格數查證 `python -c "from engine_b.todo_ledger import LEDGER; print(len(LEDGER))"`）。計數一律呼叫既有的唯一判定（佇列段、分類缺口、影響對照、到期計數…），新增的
@@ -304,7 +304,10 @@ fetchers/{edgar,mops,mfn,rns}.py ↑      engine_c/etl_yfinance.py → SQLite
 `config/daily_routine.json` 的 `discovery_map`，`engine_b.routine_config.load_discovery_map` 驗、壞了 fail closed）：滿兩個月看要不要另開主張帳；
 站隊與溫度計——任一領域（「未分組」不算）被證實的線索滿 `stance_min_confirmed` 則、或到 `stance_review_on`，先到的那個。使用者答了在 `answered`
 填日期就不再印（否則恆亮，L14-4）。artifact 讀不到照樣印提醒並說讀不到；設定讀不到就說設定讀不到。更新跑 `python -m webapp materialize --discovery-map`（daily ⑬ 帶這個旗標）。
-以下是舊帳號計分表的歷史規格（2026-09-24 起每天：tier 分布＋較昨；2026-10-28 前是獨立的帳號計分表頁，§6.9）：量測起始日與樣本數必印，讓「還沒量」看得見（2026-09-17 Phase 3 交付：D5 五欄＋已知偏差；2026-10-02 Phase 5 Step 5.5 加第三個基準「主題等權組（排除本檔）」與第四條偏差「主題等權組是回溯基準」；2026-10-06 起每則點名只跟**自己所屬的組**比，非組員的點名進 filter reasons（`not_in_any_cohort`），追蹤表同一支 `alpha.theme_cohort.cohort_for_row`，APP 計分表頁 `#/account-scorecard` 自同一天起才真的存在；**心跳只讀 `state/account_scorecard.json`，不自己算**——計分表要抓價格，而心跳零網路。更新跑 `python -m webapp materialize --scorecard`；讀不到就誠實說讀不到，不偷偷重建）。
+這一段以前是舊帳號計分表（2026-09-17 Phase 3 起，以點名後 30／90 天股價超額給帳號分 tier；每天印 tier 分布＋較昨）。它 2026-12-06 Phase 9A 退役、
+12-12 Phase 9D 連模組拆掉。為什麼：股價超額「測不到誰懂技術岔路與產業轉折」（`docs/reports/2026-12-06-phase7-period1-closeout.md` 第 4 條），
+來源可信度改量「依領域之一手證實命中率與早於一手天數」（AGENTS「量測」）。舊規格（基準、偏差、組別比對）逐字在 git 歷史；**留下來的形狀只有兩條**：
+心跳零網路、只讀 artifact 不自己算；量測起始日與樣本數必印，讓「還沒量」看得見——發現地圖照這兩條做。
    ⚠ **兩個基準必須都印**：2026-09-17 第一次量測，同一個帳號對 QQQ 是 −2.03%、對 SOXX 是 +3.06%——**相反符號**。只印一個會得到相反的結論，而兩個結論都是錯的。
    ⚠ 第 1 段另加**本月 X 花費／上限**與預算停抓列（`budget_exhausted` 刻意不是 `fetch_failed`：它是保護生效不是故障，塞進失敗會讓健康段恆亮，而恆亮等於零鑑別力）。
 
@@ -358,8 +361,10 @@ alpha 不得自建第二套結構評分；「下一個研究誰」由圖報洞�
    性且最難偽造，任何以「替代難度」為主的排序都抓不到後者。
 4. **標的純度** — 瓶頸業務占該公司多少。同為 `sub=5`，AVGO 的 CPO 只是一塊業務，
    AXTI／POET 才有資訊落差。市值與 `analyst_count` 在 Engine C，**不在排序內**。
-   ⚠ 2026-09-16 D11：市值與 `analyst_count` 仍不進排序，但它們是**篩選層 filter 的輸入**（覆蓋厚薄＝候選門檻，
-   不限上市地；非英語 filing 是加分不是門檻）。filter 只過濾、不打分（ROADMAP Phase 4）。
+   ⚠ 2026-09-16 D11 曾把市值與 `analyst_count` 做成**篩選層的硬門檻**（覆蓋厚薄＝候選門檻）；2026-12-06 Phase 9A 拆掉
+   （`config/alpha_screen.json` 的 `hard_gate_enabled=false`）——體量把中型的 2 倍以上 B 軌踢出主組（COHR 那一次），所以兩個數改作卡片參考資訊、
+   不擋起始門；需求錨的大買家另列 `excluded_mega_anchors`，只進大買家健康度、不進做深佇列（AGENTS「不設市值與分析師家數硬門檻」）。
+   非英語 filing 是加分不是門檻；兩個數仍不進排序。
 
 ### 排序驗證（已退役）
 
@@ -1711,16 +1716,20 @@ gate 只有一道門），drop 會把提案收掉、不換號重生。入口：`
 
 ---
 
-## 9. 報告產出：cohort 是研究終點
+## 9. 報告產出：敘事、故事頁與三條線卡是研究終點
 
-Decision cohort 就是終點層級——Watchlist／Underwrite 三級模板已於 2026-09-02 除役
-（實測：升格標記在生產碼中沒有任何下游消費端）。其中有價值的兩塊各有去處：
+一檔研究做到終點＝三份東西照現行規則都寫好：敘事（§6.11）、個股故事頁（§6.12，敘事的長版）、三條線賠率卡（§6.16）。
+三份都有，個股頁才上 APP；規則改了，那一頁退回名單直到重寫（AGENTS「照顧得來的才上頁」）。三份都是研究判斷（A3）：只能追加、可重算、
+不 gate 任何東西、不給尺寸。
 
-- **variant perception 收編進 cohort 的 thesis 欄位。** 操作定義：「當前股價／估值隱含
-  的假設是 X，本 thesis 認為真實情況會是 Y，催化劑 Z 會讓市場重新定價。」
-  重點是**股價說什麼**，不是「多數人信什麼」。
-- **Lane Memo 降級為隨叫隨到的視圖**（`thesis/generate_lane_memo.py`）：想要一頁式綜合
-  時從圖＋cohort＋variant perception 渲染。它是輸出格式，不是流程的一站，不 gate 任何事。
+**為什麼不是 Decision cohort：** 2026-09-02 起 cohort 當過終點（Watchlist／Underwrite 三級模板同日除役——升格標記在生產碼裡沒有任何下游消費端），
+2026-09-22 隨 Engine D 凍結（G12，§7）。研究判斷可重算、決定紀錄不可重算，兩者必須是兩個物件（AGENTS A3／A5）；
+「當時憑什麼決定」的收據改跟成交事件與看了沒買的選擇走（§1 A5 那一列、§7「看了沒買」）。
+
+- **variant perception 的家**（「股價說什麼」，不是「多數人信什麼」）：系統只剩三條線卡 ②（現價已結帳多少未來）一個來源；
+  舊 cohort 的 thesis 欄位凍結唯讀、不再寫。
+- **Lane Memo 照舊是隨叫隨到的視圖**（`thesis/generate_lane_memo.py`）：輸出格式，不是流程的一站，不 gate 任何事。
+  它的 variant perception 段仍從凍結的 Decision Store 唯讀取出，所以那一段是 2026-09-22 之前寫下的舊字。
 
 ---
 
