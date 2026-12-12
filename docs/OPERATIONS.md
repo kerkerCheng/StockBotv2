@@ -292,6 +292,23 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json            # b
 | **4 permission contract test** | `tests/test_missing_layer_loop_9d5.py`（門檻：兩家、同一家、同一網址、自家來源、買方資本承諾含「處分」在設定放鬆時照擋、設定讀不到 fail closed；鑄號一次與提示內容、重跑不重鑄、線索登記逐位元不變；上限滿、沒過、圖上已有、圖快照讀不到；drop→不拆不重生、drop 之後的新線索才重鑄、撤回後的第二道防線；go 了沒記拆不重鑄、記了拆才算、先記拆後 resolve 照算並印「開著但帳上已決定」；不養六種不該收的情形、收一次且不灌已排研究、等待到期才收、重問；預覽不寫檔；帳讀不懂或線索登記空就跳過；**sync 呼叫順序 retire→reconcile→collect→sync→缺層閉環→save，只對預設池**、閉環出錯 sync 照存；每日頁、短版、`awaiting_split`）、`tests/test_daily_page_layers_9c5.py`（改斷言：門檻說明、不拆帶 decision、兩家才進名單）。變異 28 條全紅；R2 條件修正後加：不拆記在 drop 的那一刻（drop 之後、下一次 sync 之前首見的線索照樣重問）、停放而追源狀態不是終局不收、入圖的層不算負擔、X 帳號寫法與 `x.com/i/status`——再加 5 條、共 33 條全紅（plan §0.6 第 16 條） |
 | **5 端到端 smoke** | 2026-12-12 晚，真資料的暫存副本回放 30 層：過門檻 4 層（AI 晶片最終測試、BBU／CBU、IC 載板設備、MLCC）都已排研究或已說不拆，鑄號 0；唯一等你說的那一層（載板自動化搬運）沒過門檻；不養 2 層（PCB 真空塞孔樹脂、microLED 光互連）；CPO 耦合有入圖包照留；重跑冪等。假設撤回那 4 層再回放：鑄 2 題、另 2 層上限滿、提示讀得懂、重跑「已開著」。真資料唯讀預覽與回放一致、真帳沒動；每日頁重物化＋重啟 8790、dump-dom 無 undefined／NaN。⚠ **L13 真驗收等 12-13 05:1x 真排程**：⑩ 那一行印「不養 2 層」、缺層帳多 2 列、沒有鑄號、每日頁變「已排研究 15 層」「不拆 12、不養 2」 |
 
+#### 發現地圖怎麼讀（2026-12-12：Phase 9D Step 9D.2／9D.3）
+
+每天 daily ⑬ 物化一次（`discovery_map` artifact），APP 成績單最下面「誰在指路」與心跳段 5 那一行都只照抄它；你不用叫它。
+要在 session 裡現算（唯讀、零網路、不讀價格、不寫任何 registry；真資料約 35 秒）：
+
+```powershell
+& '.venv\Scripts\python.exe' -m engine_b.discovery_map line                    # 心跳段 5 那一行（幾人、指過幾層、圖上沒有幾層、開獎各幾則）
+& '.venv\Scripts\python.exe' -m engine_b.discovery_map show --person <handle>  # 一個人：貼文數、開獎、早於一手、Path Finder K／N、他指過的層（新到舊）
+& '.venv\Scripts\python.exe' -m engine_b.discovery_map build [--out <json>]    # 整份地圖（JSON）
+& '.venv\Scripts\python.exe' -m webapp materialize --discovery-map             # 重物化進 APP（之後照「有改動就重啟 8790」）
+```
+
+- 讀法：人照代號、層照第一次指到新到舊——**不是名次**；證實不到 5 則，比例與中位數印「樣本不足」。「早於一手」兩邊日期缺一就是未知、照數，
+  模型說的日期另列（不算已知）。開獎五值與 Path Finder 的定義住 CONCEPTS。
+- 心跳段 5 同一行的**兩個到期提醒**（要不要另開主張帳；站隊與溫度計）的日期與門檻住 `config/daily_routine.json` 的 `discovery_map`；
+  你答了，在那一題的 `answered` 填日期就不再印。設定讀不到，心跳說設定讀不到、不猜。
+
 #### 找帳號怎麼跑（2026-12-12：Phase 9D Step 9D.4；付費上限 [1045]）
 
 上限與開關住 `crons/harvest_config.json` 的 `x_scout`（缺鍵、型別錯一律 fail closed）。**9D.10 用電表核單價之前**：`enabled=false`、
