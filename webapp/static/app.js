@@ -3340,9 +3340,14 @@ function renderMissingLayers(m) {
     sec.appendChild(el('p', 'warn', `▲ ${(m && m.absence && m.absence.reason) || '這一版每日頁沒算這一塊（舊版）'}`));
     return sec;
   }
-  // 已說不拆、之後沒有新線索的層（讀②修正 C）：收起來，只留一句檔數——新線索點名就列回來
+  // 已說不拆、之後沒有新線索的層（讀②修正 C）＋拆過而研究題都到終局的「不養」（9D.5）：收起來，只留一句層數——新線索點名就列回來
   const declined = m.declined || [];
-  const declinedLine = declined.length ? `已說不拆 ${declined.length} 層（之後有新線索點名同一層才列回來）` : null;
+  const closedCount = declined.filter((d) => d.decision === '不養').length;
+  const declinedLine = declined.length
+    ? `已說不拆／不養 ${declined.length} 層（不拆 ${declined.length - closedCount}、不養 ${closedCount}；之後有新線索點名同一層才列回來）`
+    : null;
+  // 沒過門檻的（9D.5）：只計數、不列名
+  const belowLine = m.below_threshold ? `沒過門檻 ${m.below_threshold} 層（只計數；不同來源不到 2 家、也沒有買方資本承諾的一手）` : null;
   // 已說拆的層（排進研究）：不再等你說，只留名字和研究題走到哪
   const queued = m.queued || [];
   const leadWord = { pending: '待判斷', triaged_go: '排隊中', researching: '研究中', action_prepared: '等入圖核准',
@@ -3359,6 +3364,7 @@ function renderMissingLayers(m) {
   };
   if (!(m.groups || []).length) {
     sec.appendChild(el('p', null, '目前沒有等你說的'));
+    if (belowLine) sec.appendChild(el('p', 'note', belowLine));
     const qb = queuedBlock();
     if (qb) sec.appendChild(qb);
     if (declinedLine) sec.appendChild(el('p', 'note', declinedLine));
@@ -3367,8 +3373,13 @@ function renderMissingLayers(m) {
   for (const g of m.groups) {
     const row = el('div', 'missing-layer');
     const parents = (g.parents || []).map((p) => p.name).join('、');
+    // 拆層提案的狀態（9D.5）：系統鑄了編號／go 了等研究 session 接／過門檻還沒鑄（同時最多 2 題）
+    const mark = g.pq2 ? `｜pq2 [${g.pq2}] 待你決定`
+      : g.go_unclaimed ? `｜[${g.go_unclaimed}] 已 go，等研究 session 登記研究題`
+        : g.gate ? '｜過門檻、還沒鑄號（同時最多 2 題）' : '';
     row.appendChild(el('div', 'missing-layer-head',
-      `${g.name}${parents ? `（掛在 ${parents}）` : ''}｜${g.count} 則｜最新 ${g.latest || '—'}｜${g.sources} 個來源`));
+      `${g.name}${parents ? `（掛在 ${parents}）` : ''}｜${g.count} 則｜最新 ${g.latest || '—'}｜${g.sources} 個來源${mark}`));
+    if (g.gate) row.appendChild(el('div', 'note', `門檻：${g.gate}`));
     if (g.reask) {
       row.appendChild(el('div', 'warn',
         `▲ ${g.reask.at} 說過不拆（${g.reask.why || '沒寫理由'}），之後又來 ${g.reask.new_since} 則——再問一次`));
@@ -3376,10 +3387,11 @@ function renderMissingLayers(m) {
     for (const t of g.titles || []) row.appendChild(el('div', 'touch-lead', `${t.text}（${t.short}）`));
     sec.appendChild(row);
   }
+  if (belowLine) sec.appendChild(el('p', 'note', belowLine));
   const qb = queuedBlock();
   if (qb) sec.appendChild(qb);
   if (declinedLine) sec.appendChild(el('p', 'note', declinedLine));
-  sec.appendChild(el('p', 'note', m.note || '要不要拆由你點名；系統不鑄號'));
+  sec.appendChild(el('p', 'note', m.note || '要不要拆由你點名'));
   return sec;
 }
 

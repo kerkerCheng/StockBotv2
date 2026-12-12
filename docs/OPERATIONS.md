@@ -237,6 +237,39 @@ schtasks /Query /TN StockBotv2-BriefDeadline /FO LIST /V            # Status=Rea
 Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json            # by／stopped_why／round_left
 ```
 
+#### 缺層閉環怎麼跑（2026-12-12：Phase 9D Step 9D.5）
+
+門檻住 `config/missing_layer_threshold.json`（讀不到或型別錯＝整段跳過、什麼都不鑄，fail closed）。
+**每天 ⑩ `todo sync` 的最後一步自己跑**（只對預設那一份待辦池），你不用叫它；要看它今天會做什麼，跑唯讀預覽：
+
+```powershell
+& '.venv\Scripts\python.exe' -m engine_b.missing_layers gate                 # 每一層過不過門檻、憑哪幾家
+& '.venv\Scripts\python.exe' -m engine_b.decompose_proposals layers           # 預覽：會鑄號／已開著／上限滿／沒過／drop→不拆／不養（不寫任何檔）
+& '.venv\Scripts\python.exe' -m engine_b.missing_layers split --name <層名> --lead <lead_id> --why "使用者 go 拆層提案 [N]"   # 研究 session 登記研究題之後記「拆」
+& '.venv\Scripts\python.exe' -m engine_b.todo resolve <N> --verb go --receipt "authority:missing_layer_split;ref:<lead_id>"
+```
+
+- **過門檻**＝點名同一層的線索來自不同來源至少 2 家（X 帳號照 handle、一手照來源字串、其餘照網址網域；同一網址只算一次；
+  `decompose:`／`directed:` 這種自家來源不算），或一則買方資本承諾的一手（MOPS 取得機器設備；處分、有價證券、股權不算）。
+  過了才鑄 `manual` pq2「拆層提案」，**拆層提案與 decompose 提案共用同時最多 2 題**；沒過的只計數（每日頁「沒過門檻 N 層」）。
+- `go`＝研究 session 照 `skills/system-decompose` Step 5 登記一題研究進 pq1、再記「拆」、最後帶收據 resolve（批次 `go` 沒有收據會被拒，
+  這是刻意的）；**go 不含入圖、不含 onboard**。`drop`＝下一次 sync 自己記「不拆」，之後要有 drop 之後才出現的新線索點名同一層才會再鑄。
+- sync 那一行讀法：`缺層閉環：鑄號 …｜已開著 …｜過門檻但上限滿 …｜沒過門檻 N 層｜drop→不拆 …｜go 了帳上還沒記拆 …｜不養 …`。
+  「go 了帳上還沒記拆」＝你 go 了、研究 session 還沒登記（不會重鑄）；「開著但帳上已決定」＝研究 session 記了拆、編號還沒帶收據 resolve——
+  程式不替你 resolve，照上面最後一條補。
+- **不養**＝記過「拆」的層，底下每一題研究都到終局（不是 parked 還在等、不是等你給文件、沒有入圖包、沒有排著的研究動作），
+  而圖上仍沒有這一層：程式記一次「不養」、之後不再列「已排研究」。之後有新線索點名同一層，照門檻重新來過。
+
+#### Sandbox impact review 五步（2026-12-12：Phase 9D Step 9D.5「缺層閉環」）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | daily ⑩ `python -m engine_b.todo sync` 的 **argv 一個字沒改**、時限 5 分不動、仍是 writes=True。新多的是 sync 的**最後一步**（在 `sync()` 全部做完、存檔之前；9E 正在量的等待比對、#209 回補、到期、預篩順序都在它前面，一步都沒挪）：唯讀線索登記、缺層帳、門檻設定、`graph_walk`／`structure_table`／`node_labels_zh` 三份 state artifact 與讀圖帳；寫入兩處——待辦池（拆層提案，同時最多 2 題、與 decompose 提案共用）與 `library/private/research/missing_layer_decisions.jsonl` 追加「不拆」（來自你的 drop）與「不養」（以前只有互動 session 寫；這兩種是 A3 研究標籤，不是 authority 動作）。**只對預設那一份待辦池**（測試與暫存池整步跳過）；出錯只記一行、不擋 sync 存檔（fail-soft）；真資料 1.8 秒。**不登記任何研究題、不寫線索登記、不碰圖、不叫醒等待**。`materialize --daily`（⑬）與心跳 ③ 多唯讀門檻設定與待辦池的拆層提案。排程 drain 不跑 sync（唯一呼叫者是 `crons/daily_task.py` 的 ⑩） |
+| **2 skill／prompt／本檔** | 本節與上一節「缺層閉環怎麼跑」；ARCHITECTURE 缺層一段（門檻、第二條鑄號路、收尾兩件、讀法、查證）；CONCEPTS 門檻與拆層提案、不養；`closed-vocabulary-registry.md` 一列；`skills/research-drain`（停放段＋進攻段：go 了的拆層提案怎麼收）、`skills/lead-intake`、`skills/system-decompose`（只養薄層）。不動排程 prompt |
+| **3 最窄 rule** | 不新增 `.codex/rules`、不改 `.claude/settings*.json`、不加任何放行：新的一步跑在已放行的 `python -m engine_b.todo sync` 裡；Windows 工作不用重登 |
+| **4 permission contract test** | `tests/test_missing_layer_loop_9d5.py`（門檻：兩家、同一家、同一網址、自家來源、買方資本承諾含「處分」在設定放鬆時照擋、設定讀不到 fail closed；鑄號一次與提示內容、重跑不重鑄、線索登記逐位元不變；上限滿、沒過、圖上已有、圖快照讀不到；drop→不拆不重生、drop 之後的新線索才重鑄、撤回後的第二道防線；go 了沒記拆不重鑄、記了拆才算、先記拆後 resolve 照算並印「開著但帳上已決定」；不養六種不該收的情形、收一次且不灌已排研究、等待到期才收、重問；預覽不寫檔；帳讀不懂或線索登記空就跳過；**sync 呼叫順序 retire→reconcile→collect→sync→缺層閉環→save，只對預設池**、閉環出錯 sync 照存；每日頁、短版、`awaiting_split`）、`tests/test_daily_page_layers_9c5.py`（改斷言：門檻說明、不拆帶 decision、兩家才進名單）。變異 28 條全紅 |
+| **5 端到端 smoke** | 2026-12-12 晚，真資料的暫存副本回放 30 層：過門檻 4 層（AI 晶片最終測試、BBU／CBU、IC 載板設備、MLCC）都已排研究或已說不拆，鑄號 0；唯一等你說的那一層（載板自動化搬運）沒過門檻；不養 2 層（PCB 真空塞孔樹脂、microLED 光互連）；CPO 耦合有入圖包照留；重跑冪等。假設撤回那 4 層再回放：鑄 2 題、另 2 層上限滿、提示讀得懂、重跑「已開著」。真資料唯讀預覽與回放一致、真帳沒動；每日頁重物化＋重啟 8790、dump-dom 無 undefined／NaN。⚠ **L13 真驗收等 12-13 05:1x 真排程**：⑩ 那一行印「不養 2 層」、缺層帳多 2 列、沒有鑄號、每日頁變「已排研究 15 層」「不拆 12、不養 2」 |
+
 #### 找帳號怎麼跑（2026-12-12：Phase 9D Step 9D.4；付費上限 [1045]）
 
 上限與開關住 `crons/harvest_config.json` 的 `x_scout`（缺鍵、型別錯一律 fail closed）。**9D.10 用電表核單價之前**：`enabled=false`、

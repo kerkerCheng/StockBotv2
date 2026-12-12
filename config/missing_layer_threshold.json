@@ -1,0 +1,14 @@
+{
+  "_doc": "缺層閉環的門檻（Phase 9D Step 9D.5，2026-12-12；讀者 engine_b/missing_layers.py::gate）。一層的點名線索裡①不同來源家族 ≥ min_source_families，或②有一則買方資本承諾的一手——過了才由 engine_b/decompose_proposals.py::layer_loop 鑄 pq2（同時 ≤ 2）。門檻放寬或收緊是使用者的決定（plan §1 9D.5 L11-6）。",
+  "min_source_families": 2,
+  "_internal_source_prefixes_doc": "我們自己登記的研究題：不算來源（拿自己的研究題當第二個來源＝自己證實自己）。",
+  "internal_source_prefixes": ["decompose:", "directed:"],
+  "_buyer_capex_doc": "②買方的資本承諾：MOPS 重訊（source_class=primary、來源 mops:）主旨的類別是 engine_b/announcement_category.py 的 asset_transaction（取得或處分資產），而且是「取得」＋下面任一字（設備、不動產廠房那幾類）；處分、有價證券與股權不算（那是處分或財務投資，不是買方擴產）。其他市場的一手沒有機械分類，照①算。",
+  "buyer_capex": {
+    "source_prefix": "mops:",
+    "category": "asset_transaction",
+    "require_word": "取得",
+    "exclude_words": ["處分", "有價證券", "股權"],
+    "asset_words": ["機器設備", "設備", "不動產", "廠房", "土地", "使用權資產"]
+  }
+}

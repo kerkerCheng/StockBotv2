@@ -737,8 +737,8 @@ Cloudflare Tunnel（既有那條）→ Cloudflare Access → iPhone Safari／桌
   `language_gap` 另計。對照檔不在或載入失敗＝缺席（寫理由），與「今天沒有」不同形。
 - **圖上還沒有的層**：仍在停放、登記了 `missing_layer_name`（＋選填 `missing_layer_parent`，`config/lead_ref_keys.json` 類別
   `missing_layer`）的線索照層名分組（空白與大小寫不分）：幾則、最新一則首見日、幾個不同來源、最新兩則。離開停放就消失；
-  **不鑄號、不排名**，區塊尾寫「要不要拆由你點名；系統不鑄號」。寫的人是停放的那一刻（`skills/research-drain`、`skills/lead-intake`
-  停放段；同一個 `advance … parked`，沒有新入口）。標籤可重建，不是 authority。
+  **不排名**。寫的人是停放的那一刻（`skills/research-drain`、`skills/lead-intake`
+  停放段；同一個 `advance … parked`，沒有新入口）。標籤可重建，不是 authority。（9C.5 時「不鑄號」；9D.5 起過門檻的層鑄拆層提案，見下面「缺層閉環」。）
 - **讀②修正（2026-12-10；使用者讀完 12-10 短版的五問）**：
   - **③ 待你選只算做完的**（A；「可開待我選是啥意思 是叫我去做深嗎？」）：`heartbeat._open_choice` 濾掉 `page_done(row) is False`
     的列；那幾檔由 `heartbeat.open_not_done` 另外數，③ 一句「另有可開但還沒做完 N 檔：在研究佇列…」（不靜默少印）。
@@ -755,6 +755,25 @@ Cloudflare Tunnel（既有那條）→ Cloudflare Access → iPhone Safari／桌
     ③（`crons/daily_brief.py::missing_layer_lines` ← `missing_layers.awaiting`）同一支（L16）。③ 那一行只在有層等你說時印、每天印到你回為止
     （「要你決定的住 Daily」），最多 5 個名字、③ 標題「＋拆層 N」，不占編號、不進批次指令；帳讀不到全部照列並說一句、lead 登記讀不到說讀不到。
     契約形狀只加不改（`daily/2` 不動），物化版本升 `webapp-materialize-daily/4`。
+- **缺層閉環**（2026-12-12 Phase 9D Step 9D.5；方向來源 brainstorm 2026-12-07 §一第 2 點「缺層線索沉底」與防胖兩條）：
+  - **門檻**（`missing_layers.gate`，純函式；設定 `config/missing_layer_threshold.json`，缺鍵 fail closed）：一層的點名線索裡①不同來源家族
+    ≥ 2——X 照 handle、一手 feed（`source_class=primary`）照來源字串（前綴＋公司）、其餘照網址網域（網址在 x.com 的照那個帳號）；
+    **同一個正規化網址只算最早那一則**；我們自己登記的研究題（`decompose:`、`directed:`）不算來源——或②一則買方資本承諾的一手
+    （MOPS 重訊、`announcement_category` 判 `asset_transaction`、主旨含「取得」、不含處分／有價證券／股權、含設備或不動產廠房字樣）。
+    回傳過了哪一條、憑哪幾則（L18）。其他市場的一手沒有機械分類，照①算。轉述同一事件的不同帳號程式分不出（L11-6 留給人看 hint 裡的日期與標題）。
+  - **第二條鑄號的路**（`decompose_proposals.layer_loop`，`todo sync` 最後一步、只在預設池）：處境 ask／reask、過門檻、不在圖的節點快照
+    （走圖 artifact 的節點 id＋結構表層名＋中文標籤的 `layer_key`）→ 鑄 `manual` pq2（ref `decompose:layer_<鍵雜湊>`、來源 `missing_layer_proposal`、
+    項目帶 `missing_layer_key`／`missing_layer_name`）。與第一條路共用 `MAX_OPEN`（2）與 `dropped_before`；hint 寫全部點名的 lead id（drop 之後才比得出新舊）、
+    過了哪一條、最早點名者在缺層這一類的紀錄（`discovery_map.path_finders`；樣本不足 5 只列件數）、系統負擔三個數、go／drop 的白話。開著就只更新 hint、編號不變。
+    快照讀不到、缺層帳有讀不懂的行、lead 登記讀到 0 則、門檻設定讀不懂：這一輪不鑄不記、照實印。
+  - **收尾兩件**：已 resolve 的拆層提案——`drop` 而鑄號之後帳上沒有任何一列 → 追加「不拆」；`go` 不代做研究（研究 session 照 system-decompose Step 5
+    登記研究題、`missing_layers split`、寫 go 的收據），帳上還沒有人接之前只計數、也不再鑄號。「拆」而研究題全到終局 → 追加「**不養**」：研究題＝「拆」那一列指回的
+    ＋登記了同一層名的 `decompose:` 線索；終局＝停放而**不再等**（`leads.trace_wait_plan` 為 None——建追源 watch 的同一支，L16——且不是等你給文件）或判不做，
+    而且沒有一題入圖或備包。處境多 `closed`（照「不拆」的規則重問）。開著而帳上已經不是等你說的拆層提案只列「開著但帳上已決定」，程式不代 resolve。
+  - **讀法**：`missing_layers.awaiting_split`／`proposal_marks` 一支，每日頁（`below_threshold` 只計數、`gate`／`pq2`／`go_unclaimed`、不養併進 `declined` 帶 `decision`）
+    與短版 ③（`daily_brief.brief_layer_rows`：只列過門檻而還沒鑄號的；沒過門檻的一個數）同一份判定。`daily/2` 只加欄位，物化版本 `webapp-materialize-daily/5`。
+  - 查證：`python -m engine_b.missing_layers gate`（每一層過不過、憑哪幾則）、`python -m engine_b.decompose_proposals layers`（唯讀預覽這一輪會怎樣）。
+    測試 `tests/test_missing_layer_loop_9d5.py`。
 - 測試：`tests/test_daily_open_choice_9c5.py`（③ 有變動、沒變動、昨天讀不到、快照存名單；只問做完的、沒做完的一句、頂端 drain 那一行）、
   `tests/test_daily_page_layers_9c5.py`（分組與分格加總、缺席與今天沒有、離開停放就消失、契約升版、物化端到端、字彙登記、兩個 skill、
   前端兩種空的形；不拆隱藏與重問、帳讀不到、寫入驗證；拆收進已排研究、研究題不在登記照印、四種處境、拆必指回研究題、

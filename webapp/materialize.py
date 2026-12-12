@@ -2747,7 +2747,7 @@ def materialize_discovery_map(*, store: StateArtifactStore | None = None, genera
 def materialize_daily(*, store: StateArtifactStore | None = None, day: date | None = None,
                       heartbeat_dir: Path | None = None, leads: Mapping[str, Mapping[str, Any]] | None = None,
                       generated_at: datetime | None = None,
-                      decisions_path: Path | None = None) -> tuple[Path, dict[str, Any]]:
+                      decisions_path: Path | None = None, pool_path: Path | None = None) -> tuple[Path, dict[str, Any]]:
     """「每日」頁（2026-10-07 使用者指示）：照抄 daily ⑱ 寫下的短版、當天的每日摘要與雷達收據的計數。**唯讀**。
     完整心跳五段不進這一頁（同日使用者：「不需要給我看的…拿掉」；細節照樣在 heartbeat 目錄給互動 session 查）。
     Phase 9C Step 9C.5：另組「今天的事碰到圖上哪一層」（照抄當天的 `impact_<日期>.json`，不重跑 `impact()`）與
@@ -2781,8 +2781,24 @@ def materialize_daily(*, store: StateArtifactStore | None = None, day: date | No
         decisions, decisions_problem = ml.latest_by_key(rows), None
     except (OSError, UnicodeDecodeError) as exc:
         decisions, decisions_problem = None, type(exc).__name__
+    # 缺層閉環（9D.5）：門檻設定與待辦池裡的拆層提案，都唯讀；讀不到各自照列並說一句
+    try:
+        gate_cfg, gate_problem = ml.load_threshold(), None
+    except (OSError, ValueError) as exc:
+        gate_cfg, gate_problem = None, type(exc).__name__
+    try:
+        from engine_b import todo as todo_mod
+        from engine_b.decompose_proposals import LAYER_REF_PREFIX
+
+        proposals: list[dict[str, Any]] | None = [
+            it for it in (todo_mod.load(pool_path) if pool_path else todo_mod.load()).get("items") or ()
+            if str(it.get("ref_id") or "").startswith(LAYER_REF_PREFIX)]
+        proposals_problem = None
+    except Exception as exc:  # noqa: BLE001
+        proposals, proposals_problem = None, type(exc).__name__
     missing = missing_layer_block(leads, layer_names=layer_names, decisions=decisions,
-                                  decisions_problem=decisions_problem)
+                                  decisions_problem=decisions_problem, gate_cfg=gate_cfg, gate_problem=gate_problem,
+                                  proposals=proposals, proposals_problem=proposals_problem)
 
     def text(name: str) -> str | None:
         path = folder / name

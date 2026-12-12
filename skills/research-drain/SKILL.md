@@ -510,6 +510,13 @@ verdict、理由與引文——程式會不會照預篩的「無關」讓等待�
 （守門那一格），照樣要到終局。各自的入口：使用者點名的題目照段 4 ② 那一段的 `directed:<出處>`＋`interactive:directed` 鑄號；
 decompose 題（使用者說某一層「拆」才有）照 ③「因為圖上沒有這一層而停放」那一段的「做那一題」；買方一手照段 5「完整重讀」(2)
 的路線（非 EDGAR 一手、買方重訊）；走圖的洞是下面的段 4。
+**`go` 過的拆層提案**（2026-12-12 Phase 9D Step 9D.5；`python -m engine_b.decompose_proposals layers` 的「go 了帳上還沒記拆」，
+`todo sync` 那一行同一句）：使用者的 `go` 就是「拆」——照 `skills/system-decompose` Step 5 登記研究題（hint 裡列的點名線索寫進理由），
+再記 `python -m engine_b.missing_layers split --name "<層名>" --why "使用者 go 拆層提案 [N]" --lead <研究題 lead_id>`，
+最後寫收據結案 `python -m engine_b.todo resolve <N> --verb go --receipt "authority:missing_layer_split;ref:<研究題 lead_id>"`
+（`manual` 的 go 一定要收據，批次裡的 bare go 會被拒——使用者在對話裡說 go 就是授權，由你寫收據）。記上「拆」之前那一層不會再鑄號；
+記了拆而編號沒結案的，`todo sync` 那一行印「開著但帳上已決定」，它佔著同時 2 題的一格。
+`go` 不含入圖、不含 onboard、不含提高 evidence tier、不含 live。`drop` 的由 `todo sync` 自己記「不拆」，不用你記。
 
 4. **走圖：圖上該去研究的洞**（段 key `graph_holes`；2026-09-26 Phase 2 Step 2.6 起取代原「3.5 結構讀圖過期」與
    「4 圖的覆蓋缺口」兩段）——只有前面各段清空後才做。清單不是自己列的：
@@ -660,7 +667,8 @@ watch 等的就是這句點名的已登記公司（2026-10-08）；沒點名任�
 被排回的 lead（drain 清單印「↩ 上一輪：…」）重新停放時要把 `trace_status` 換成不同的值，得加 `--replace-trace-status`。
 **因為「圖上沒有這一層」而停放時**（2026-12-09 Phase 9C Step 9C.5），同一個 `advance … parked` 再加 `--ref "missing_layer_name=<缺的那一層的白話名字>"`；
 知道它掛在哪個既有節點或需求錨底下就再加 `--ref missing_layer_parent=<節點 id 或需求錨鍵>`，不知道就不填。APP 每日頁「浮出來、圖上還沒有的層」照層名分組，
-要不要拆由使用者點名、系統不鑄號——只是點名圖上已有的層缺讀圖或缺座位的，不算缺層、不填。
+要不要拆由使用者點名；**過了門檻的層**（不同來源至少 2 家，或一則買方資本承諾的一手；`python -m engine_b.missing_layers gate` 看每一層）由 `todo sync` 最後一步自動鑄成拆層提案
+（pq2 `manual`，ref `decompose:layer_…`，同時最多 2 題；2026-12-12 Phase 9D Step 9D.5），沒過門檻的系統不鑄號、只計數——只是點名圖上已有的層缺讀圖或缺座位的，不算缺層、不填。
 使用者說某一層**不拆**（2026-12-10 讀②修正 C）：互動 session 照他的話記 `python -m engine_b.missing_layers decline --name "<層名>" --why "<他的話>"`
 （記錯了用 `undo`；`list` 看現況）——只能追加；那一層從每日頁收起來，之後停放的新線索又點名它才列回來重問。排程喚醒輪不記（那是使用者的判斷）。
 使用者說某一層**拆**（2026-12-10「第一堆直接先排拆吧」）：先照 `skills/system-decompose` Step 5 登記一題「誰供應〈層名〉？幾家能做、換掉要多久、

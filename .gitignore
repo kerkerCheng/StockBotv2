@@ -42,6 +42,7 @@ config/*.json
 !config/demand_anchor_series.json
 !config/node_labels_zh.json
 !config/three_lines.json
+!config/missing_layer_threshold.json
 
 # Claude Code 本機設定（不共用）；project skills 轉接層需納入版本控制
 .claude/*

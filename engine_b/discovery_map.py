@@ -284,8 +284,10 @@ def missing_layer_fates(leads: Mapping[str, Mapping[str, Any]], decisions: Seque
         decision = latest.get(key)
         if admitted:
             fate = "in_graph"
-        elif decision and decision.get("decision") == "不拆":
-            fate = "declined" if new_since(decision, group["first_seen"]) == 0 else "ask"
+        elif decision and decision.get("decision") in ("不拆", "不養"):
+            # 收起來的兩種：之後有新線索點名就回到「等你說」（9D.5：不養照不拆的規則重問）
+            resting = _DECISION_FATE[decision["decision"]]
+            fate = resting if new_since(decision, group["first_seen"]) == 0 else "ask"
         elif decision and decision.get("decision") in _DECISION_FATE:
             fate = _DECISION_FATE[decision["decision"]]
         else:

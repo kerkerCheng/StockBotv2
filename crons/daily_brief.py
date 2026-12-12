@@ -635,22 +635,34 @@ def _open_choice_block(lines: Sequence[str] | None, problem: str | None, waiting
 MISSING_LAYER_NAMES = 5
 
 
+def brief_layer_rows(split: Mapping[str, Sequence[Mapping[str, Any]]]) -> list[dict[str, Any]]:
+    """短版 ③ 要列名的層（9D.5）：`awaiting_split` 過了門檻、**還沒鑄號**的——鑄了號的已在上面的編號裡（不重複問），
+    go 了等研究 session 登記研究題的不是你的事。"""
+    return [dict(r) for r in split["passed"] if not r.get("pq2") and not r.get("go_unclaimed")]
+
+
 def missing_layer_lines(rows: Sequence[Mapping[str, Any]] | None, *, problem: str | None = None,
-                        decisions_problem: str | None = None) -> list[str]:
+                        decisions_problem: str | None = None, below: int = 0,
+                        gate_problem: str | None = None) -> list[str]:
     """③ 的「圖上還沒有的層等你說拆不拆」（2026-12-10 使用者：「我要手動去翻 app 的每日頁自己去看嗎？」）：
-    `rows` 是 `engine_b.missing_layers.awaiting` 的輸出（每日頁同一支判定，L16）——已說拆（排進研究）、已說不拆而之後
-    沒有新線索的層都不在裡面。0 層不印；None＝lead 登記讀不到，說讀不到（INV-3）。`decisions_problem`＝拆／不拆的帳讀不到：
-    全部照列並說一句（不當成沒人說過，也不當成說過）。不鑄號、不排名：名字照最新一則的首見日（新的先）。"""
+    `rows` 是 `engine_b.missing_layers.awaiting_split` 過了門檻、**還沒鑄號**的那幾列（每日頁同一支判定，L16）——
+    已說拆（排進研究）、已說不拆／不養而之後沒有新線索的、系統已鑄成拆層提案的（在上面的編號裡）都不在裡面。
+    `below`＝沒過門檻的層數：**只印一個數、不列名**（9D.5）。0 層不印；None＝lead 登記讀不到，說讀不到（INV-3）。
+    `decisions_problem`／`gate_problem`＝拆不拆的帳／門檻設定讀不到：全部照列並說一句（不當成沒人說過、也不當成沒過）。
+    不排名：名字照最新一則的首見日（新的先）。"""
     if rows is None:
         return [f"- 圖上還沒有的層：讀不到（{problem}）"]
+    below_text = f"沒過門檻 {below} 層只計數" if below else ""
     if not rows:
-        return []
+        return [f"- 圖上還沒有的層：{below_text}（不同來源不到 2 家、也沒有買方資本承諾的一手；細節在 APP 每日頁）"] if below else []
     names = [f"{g['name']}（{'重問，新 ' + str(g['reask']) if g.get('reask') else g['count']} 則）"
              for g in rows[:MISSING_LAYER_NAMES]]
     more = f"…等 {len(rows)} 層" if len(rows) > MISSING_LAYER_NAMES else ""
-    warn = f"（⚠ 拆／不拆的帳讀不到：{decisions_problem}，這一次全部照列）" if decisions_problem else ""
-    return [f"- **圖上還沒有的層 {len(rows)} 層等你說拆不拆**：{'、'.join(names)}{more}"
-            f"——回「拆 X」（排進研究）或「X 不拆」；細節在 APP 每日頁{warn}"]
+    warn = "".join([f"（⚠ 拆／不拆的帳讀不到：{decisions_problem}，這一次全部照列）" if decisions_problem else "",
+                    f"（⚠ 門檻設定讀不到：{gate_problem}，這一次全部照列）" if gate_problem else ""])
+    capped = "過了門檻、拆層提案同時最多 2 題而還沒鑄號" if not gate_problem else "門檻沒判"
+    return [f"- **圖上還沒有的層 {len(rows)} 層等你說拆不拆**（{capped}）：{'、'.join(names)}{more}"
+            f"——回「拆 X」（排進研究）或「X 不拆」；細節在 APP 每日頁{'；' + below_text if below_text else ''}{warn}"]
 
 
 #: 回法那一行（兩種印法共用）。
@@ -1133,7 +1145,8 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
         # 等你說拆不拆的層（2026-12-10）：每日頁同一支判定（`engine_b.missing_layers.awaiting`）；帳讀不到全部照列
         from engine_b import missing_layers as ml
 
-        layer_problem = decided_problem = None
+        layer_problem = decided_problem = gate_problem = None
+        below = 0
         try:
             parked = load_store().get("leads") or {}
         except Exception as exc:  # noqa: BLE001 — 讀不到說讀不到，不帶走 ③
@@ -1143,8 +1156,20 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
                 decided = ml.latest_by_key(ml.load(layer_decisions_path or ml.DECISIONS_PATH)[0])
             except (OSError, UnicodeDecodeError) as exc:
                 decided, decided_problem = None, type(exc).__name__
-            layer_rows = ml.awaiting(parked, decided)
-        layers = missing_layer_lines(layer_rows, problem=layer_problem, decisions_problem=decided_problem)
+            # 缺層閉環（9D.5）：每日頁同一支（`awaiting_split`）——沒過門檻的只計數；鑄了號的在上面的編號裡、
+            # go 了等研究 session 接的不是你的事，這一行只列過門檻而還沒鑄號（同時最多 2 題）的
+            try:
+                gate_cfg = ml.load_threshold()
+            except (OSError, ValueError) as exc:
+                gate_cfg, gate_problem = None, type(exc).__name__
+            from engine_b.decompose_proposals import LAYER_REF_PREFIX
+
+            proposals = None if problem else [it for it in pool.get("items") or ()
+                                              if str(it.get("ref_id") or "").startswith(LAYER_REF_PREFIX)]
+            split = ml.awaiting_split(parked, decided, gate_cfg, proposals)
+            layer_rows, below = brief_layer_rows(split), len(split["below"])
+        layers = missing_layer_lines(layer_rows, problem=layer_problem, decisions_problem=decided_problem,
+                                     below=below, gate_problem=gate_problem)
         # 板子比事件舊：與摘要行、④ 同一個快照計數（`heartbeat.candidate_board_staleness`）
         lines, batch[0] = decisions_block(actionable=actionable, problem=problem, todo_mod=todo_mod,
                                           open_choice=choice, open_problem=open_problem, open_waiting=waiting,

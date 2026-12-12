@@ -1808,6 +1808,20 @@ def _reconcile_disproof() -> dict[str, Any] | None:
         return None
 
 
+def _missing_layer_loop(pool: dict[str, Any], pool_path: str | Path, result: Mapping[str, Any]) -> dict[str, Any]:
+    """缺層閉環（Phase 9D Step 9D.5；`engine_b.decompose_proposals.run_layer_loop`）：`todo sync` 的最後一步。
+    只在預設池上跑——別的池（測試、暫存回放）不碰真的 lead 登記與缺層帳。fail-soft：失敗回 `{"error"}`，照實印、不阻斷 sync。"""
+    if Path(pool_path).resolve() != Path(DEFAULT_POOL_PATH).resolve():
+        return {"skipped": "池不是預設那一份（測試或暫存池），不碰真的缺層帳"}
+    try:
+        from engine_b.decompose_proposals import run_layer_loop
+
+        active = (result.get("watch_counters") or {}).get("active")
+        return run_layer_loop(pool, watches=active if isinstance(active, int) else None)
+    except Exception as exc:  # noqa: BLE001
+        return {"error": f"{type(exc).__name__}: {str(exc)[:200]}"}
+
+
 def _mark_disproof_handled(item: Mapping[str, Any], verb: str, stamp: str) -> None:
     """`thesis_lifecycle` 結案（go／drop）時，把它涵蓋的反證 watch 標 `judgment.handled`（C3）。
 
@@ -2800,6 +2814,8 @@ def main(argv: list[str] | None = None) -> int:
         result = sync(
             pool, collected.rows, healthy_sources=collected.healthy, reconciled=reconciled,
         )
+        # 缺層閉環（Phase 9D Step 9D.5）：加在既有步驟最後、不動前面的順序（9E 影子在量 sync 的前段）
+        result["missing_layer_loop"] = _missing_layer_loop(pool, args.pool, result)
         save(pool, args.pool)
         if args.json:
             print(json.dumps({**result, "items": active_items(pool)},
@@ -2837,6 +2853,9 @@ def main(argv: list[str] | None = None) -> int:
                 f"（新增 {result['added']}，目前 {result['active']} 項待辦"
                 f"{migration}{watch_line}{reconcile_line}）\n"
             )
+            from engine_b.decompose_proposals import loop_line
+
+            print(loop_line(result["missing_layer_loop"]))
             print(_render(pool))
         return 0
 

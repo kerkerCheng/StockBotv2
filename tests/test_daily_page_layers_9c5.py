@@ -93,7 +93,8 @@ def test_missing_layers_group_by_name_and_leave_when_the_lead_leaves_parked() ->
     }
     block = missing_layer_block(leads, layer_names={"tech:cpo": "共封裝光學"})
     assert block["absence"] is None and block["tagged"] == 4
-    assert block["note"].startswith("要不要拆由你點名；系統不鑄號") and block["declined"] == []
+    # 9D.5 起：過門檻的層系統鑄拆層提案；沒給門檻（gate_cfg=None）全部照列
+    assert block["note"].startswith("過門檻的層") and "沒過門檻的只計數" in block["note"] and block["declined"] == []
     cpo, glass = block["groups"]                       # 最新一則的首見日新的先
     assert cpo["reask"] is None
     assert cpo["count"] == 3 and cpo["latest"] == "2026-12-08" and cpo["sources"] == 2
@@ -126,7 +127,8 @@ def test_declined_layer_folds_away_until_a_newer_lead_names_it(tmp_path) -> None
     decisions = ml.latest_by_key(ml.load(ledger)[0])
     block = missing_layer_block(leads, layer_names={}, decisions=decisions)
     assert [g["name"] for g in block["groups"]] == ["玻璃基板"]
-    assert block["declined"] == [{"name": "CPO 光引擎", "count": 1, "at": "2026-12-10", "why": "使用者 12-10：大廠自己做"}]
+    assert block["declined"] == [{"name": "CPO 光引擎", "count": 1, "at": "2026-12-10", "why": "使用者 12-10：大廠自己做",
+                                  "decision": "不拆"}]
     assert block["tagged"] == 1
     # 之後又有一則（空白與大小寫不同也算同一層）：列回來重問，帶上次不拆的日子與理由
     leads["lead_777777777777"] = _parked("cpo光引擎", first_seen="2026-12-12T00:00:00Z")
@@ -180,12 +182,17 @@ def test_materialize_daily_reads_the_same_impact_file_and_injected_leads(tmp_pat
     beat.mkdir()
     (beat / "brief_2026-12-09.md").write_text("短版", encoding="utf-8")
     (beat / "impact_2026-12-09.json").write_text(json.dumps(IMPACT, ensure_ascii=False), encoding="utf-8")
-    leads = {**LEADS, "lead_777777777777": _parked("玻璃基板", first_seen="2026-12-03T00:00:00Z")}
+    leads = {**LEADS, "lead_777777777777": _parked("玻璃基板", first_seen="2026-12-03T00:00:00Z"),
+             "lead_888888888888": _parked("混合鍵合", first_seen="2026-12-04T00:00:00Z", source="x:a"),
+             "lead_999999999999": _parked("混合鍵合", first_seen="2026-12-05T00:00:00Z", source="x:b")}
     _path, payload = materialize_daily(store=StateArtifactStore(tmp_path / "state"), day=DAY, heartbeat_dir=beat,
-                                       leads=leads)
+                                       leads=leads, decisions_path=tmp_path / "d.jsonl",
+                                       pool_path=tmp_path / "pool.json")
     assert payload["touched"]["counts"]["leads"] == 6
     assert {g["node"] for g in payload["touched"]["groups"]} == {"tech:pd", "tech:laser"}   # 結構表讀不到：印節點 id
-    assert [g["name"] for g in payload["missing_layers"]["groups"]] == ["玻璃基板"]
+    # 9D.5：真的門檻設定——兩個帳號點名的過門檻照列；單一來源的只計數
+    assert [g["name"] for g in payload["missing_layers"]["groups"]] == ["混合鍵合"]
+    assert payload["missing_layers"]["below_threshold"] == 1
     assert payload["freshness_identity"]
 
 
@@ -200,7 +207,8 @@ def test_both_skills_tell_the_parker_to_fill_the_two_fields() -> None:
     for skill in ("research-drain", "lead-intake"):
         text = (ROOT / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
         assert "missing_layer_name" in text and "missing_layer_parent" in text, skill
-        assert "系統不鑄號" in text, skill
+        # 9D.5 起：過門檻的才鑄號，沒過門檻的系統不鑄號、只計數
+        assert "過了門檻" in text and "系統不鑄號、只計數" in text, skill
 
 
 def test_daily_page_renders_both_blocks_with_their_empty_and_absent_forms() -> None:
@@ -212,7 +220,7 @@ def test_daily_page_renders_both_blocks_with_their_empty_and_absent_forms() -> N
     touched = js[js.index("function renderTouched"):js.index("function renderMissingLayers")]
     assert "今天沒有" in touched and "t.absence.reason" in touched and "'#/graph/'" in touched
     missing = js[js.index("function renderMissingLayers"):js.index("async function renderDaily")]
-    assert "目前沒有" in missing and "系統不鑄號" in missing
+    assert "目前沒有" in missing and "m.below_threshold" in missing and "沒過門檻" in missing
     assert "m.queued" in missing and "已排研究" in missing       # 已說拆的層：只留名字與研究題走到哪
 
 
@@ -271,8 +279,8 @@ def test_standing_states_and_awaiting_order(tmp_path) -> None:
     assert [g["name"] for g in ml.awaiting(leads, None)] == ["CPO 光引擎", "混合鍵合", "玻璃基板"]
     leads["lead_666666666666"] = _parked("玻璃基板", first_seen="2026-12-11T00:00:00Z")
     out = ml.awaiting(leads, ml.latest_by_key(ml.load(ledger)[0]))
-    assert out == [{"name": "玻璃基板", "count": 2, "latest": "2026-12-11", "reask": 1},
-                   {"name": "混合鍵合", "count": 1, "latest": "2026-12-05", "reask": None}]
+    assert out == [{"key": "玻璃基板", "name": "玻璃基板", "count": 2, "latest": "2026-12-11", "reask": 1},
+                   {"key": "混合鍵合", "name": "混合鍵合", "count": 1, "latest": "2026-12-05", "reask": None}]
 
 
 def test_split_must_point_at_a_research_question(tmp_path) -> None:
