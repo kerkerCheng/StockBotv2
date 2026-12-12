@@ -171,13 +171,13 @@ def test_every_fetcher_drops_only_an_unfinished_bar_and_records_the_state(monkey
     start = today - timedelta(days=30)
 
     states: dict = {}
-    assert set(oist._provider_series("A", start, states=states)) == expect_days
+    # 2026-12-12（Phase 9D Step 9D.7）：history lane 的逐檔連外 `_provider_series` 隨取價改讀本機日線刪掉
     series, unit = oist._provider_close_series("B", start, states=states)
     assert set(series) == expect_days and unit == "TWD"
     assert set(oist._benchmark_series(["C"], start, today, states=states)["C"]) == expect_days
     rows = cs.fetch_close_series(["E"], sessions=10, states=states)["E"]
     assert {date.fromisoformat(r["session_date"]) for r in rows} == expect_days
-    assert states == {s: expect_state for s in "ABCE"}
+    assert states == {s: expect_state for s in "BCE"}
 
 
 # ---------------------------------------------------------------------------
@@ -191,8 +191,10 @@ def test_the_tracker_counts_what_its_default_fetchers_dropped(tmp_path, monkeypa
     monkeypatch.setattr(ew, "_local_timezone", lambda: timezone(timedelta(hours=8)))
     oist = ML.OIST
 
+    # 2026-12-12（Phase 9D Step 9D.7）：lane 與主題組讀本機日線（②b 寫入時就拿掉進行中的那一根，這裡不記狀態）；
+    # 連外的只剩基準與觀察名單裡本機沒有的成員——計數記的是它們。夾具的本機沒有觀察名單，所以 CRDO 走連外。
     def fake_close(symbol, start, *, states=None, failures=None):    # failures：2026-10-29 取價上限拿掉時多的例外種類
-        states[symbol] = "dropped_unfinished" if symbol == "AAA" else "closed"
+        states[symbol] = "dropped_unfinished" if symbol == "CRDO" else "closed"
         return ML._loader(symbol, start)
 
     def fake_bench(symbols, start, end, *, states=None):
@@ -201,11 +203,12 @@ def test_the_tracker_counts_what_its_default_fetchers_dropped(tmp_path, monkeypa
 
     monkeypatch.setattr(oist, "_provider_close_series", fake_close)
     monkeypatch.setattr(oist, "_benchmark_series", fake_bench)
-    collected = ML._collect(tmp_path, price_loader=None, benchmark_loader=None)
+    collected = ML._collect(tmp_path, price_loader=None, benchmark_loader=None, local_loader=ML._loader)
     bars = collected["price_budget"]["closing_bars"]
-    assert bars["dropped_unfinished"] == ["AAA"] and bars["close_unknown"] == ["QQQ"] and bars["checked"] >= 3
+    assert bars["dropped_unfinished"] == ["CRDO"] and bars["close_unknown"] == ["QQQ"] and bars["checked"] >= 3
+    assert "AAA" not in collected["price_budget"]["online"]                    # 本機有的不連外、也就不記狀態
     text = "\n".join(oist.render_lanes(collected))
-    assert "未收盤 K 棒：拿掉 1 檔（AAA）" in text and "收盤狀態未知 1 檔（QQQ" in text
+    assert "未收盤 K 棒：拿掉 1 檔（CRDO）" in text and "收盤狀態未知 1 檔（QQQ" in text
     # 注入的 loader 不記：計數是空的、那一行不印（daily 05:30 各市場都已收盤時也是這個樣子）
     plain = ML._collect(tmp_path)
     assert plain["price_budget"]["closing_bars"]["checked"] == 0

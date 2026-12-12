@@ -284,6 +284,30 @@ MUTATIONS: tuple[Mutation, ...] = (
         test="tests/test_narrative_v2.py::test_retired_rule_marks_are_refused_in_every_slot_and_the_reason",
         guards="Phase 0 退役的跨檔排序說法下次換版自然清掉（9C 結案 §4 第 5 條）",
     ),
+    Mutation(
+        name="成績單的 lane 代號本機沒有也連外補",
+        path="scripts/outcome_if_settled_today.py",
+        old="    if series or symbol not in listed:\n        return series, unit",
+        new="    if series:\n        return series, unit",
+        test="tests/test_measurement_lanes.py::test_a_lane_symbol_the_local_bars_do_not_have_is_absent_not_fetched",
+        guards="成績單取價改讀本機日線，本機沒有的照缺席、不連外補（9C 結案 §4 第 3 條；CCXI 那行的來源）",
+    ),
+    Mutation(
+        name="成績單 history lane 又逐檔連外",
+        path="scripts/outcome_if_settled_today.py",
+        old="                       else _local_close_series(ticker, start, conn=conn)[0]) if ticker else {})",
+        new="                       else _provider_close_series(ticker, start)[0]) if ticker else {})",
+        test="tests/test_measurement_lanes.py::test_the_history_lane_no_longer_fetches_one_ticker_at_a_time",
+        guards="history lane 的 22 檔也讀本機日線（9D.7）",
+    ),
+    Mutation(
+        name="成績單本機讀不到與本機沒有混成同一種",
+        path="scripts/outcome_if_settled_today.py",
+        old='        failures[symbol] = f"local:{type(exc).__name__}"',
+        new='        failures[symbol] = type(exc).__name__',
+        test="tests/test_measurement_lanes.py::test_a_lane_symbol_the_local_bars_do_not_have_is_absent_not_fetched",
+        guards="讀不到不是沒有（INV-3；L12）",
+    ),
     # 2026-12-12（Phase 9D Step 9D.7）：舊五軸轉換器 `alpha/legacy_axes.py` 退役，
     # 指向它的三條突變隨它刪；「證據品質上限不套用」改由逐軸上限的測試守。
     Mutation(

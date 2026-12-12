@@ -27,6 +27,11 @@ private runtime 檔——`library/private/decision_lab/outcome_aggregate.json`�
 欄位承載三種語意（L12），拿它當 as-of 會系統性差一天。現價改取 provider 最新**已收盤**
 bar 並帶明確交易日；Engine C 僅用於不依賴日期的單位量級 sanity check。
 
+⚠ **2026-12-12（Phase 9D Step 9D.7）：已收盤 bar 改讀本機日線**（Engine C `price_history`，daily ②b 每天整段重抓、
+寫入時已拿掉進行中的最後一根——9C 的本機價格底座；不是上面那張 `financial_snapshots`）。三條 lane 與主題等權組的成員
+全在名冊裡、本機就是它們的底座：**本機沒有的照缺席、逐檔列，不連外補**。連外只剩不在名冊裡的兩組固定清單——
+QQQ／SOXX 兩個基準、§5.2 觀察名單裡本機沒有的成員（拿掉它們會改掉主基準與第二基準的定義）。
+
 用法：
     python scripts/outcome_if_settled_today.py
     python scripts/outcome_if_settled_today.py --no-benchmark   # 不連外
@@ -200,28 +205,38 @@ def _snapshots(conn: sqlite3.Connection, ticker: str) -> list[sqlite3.Row]:
     ).fetchall()
 
 
-def _provider_series(ticker: str, start: date, *, states: dict[str, str | None] | None = None) -> dict[date, float]:
-    """provider 已收盤序列 {交易日: 收盤價}，單位為 provider 報價單位。
+def _local_close_series(symbol: str, start: date, *, conn: Any, as_of: date | None = None
+                        ) -> tuple[dict[date, float], str | None]:
+    """本機日線（Engine C `price_history`）→ `({交易日: 還原收盤}, 報價單位)`。**唯讀、零網路**（Phase 9D Step 9D.7）。
 
-    一次抓足回看窗與現價，避免同一檔重複請求。單位不在此正規化——本序列的兩個用途
-    （現價、錨點前漲幅）一個之後會正規化、一個是同序列相除，比值自動消單位。
-    盤中未收盤的當日 K 棒由 `alpha.providers.close_series.closed_points` 拿掉（Phase 6 Step 6.7c）；`states` 記最後一根的狀態。
-    """
-    from alpha.providers.close_series import closed_points
+    口徑與 `_provider_close_series` 相同：還原收盤（yfinance `history()` 預設的 `Close`）——現價、錨點前漲幅與期間高點都沿用這一欄，
+    換來源不換口徑。單位照名冊存的報價單位（②b 寫入時照抄，不改寫成 ISO code）。②b 寫入時已拿掉進行中的最後一根（#206），
+    這裡不再判收盤狀態。本機一列都沒有回 `({}, None)`，由呼叫端標缺席；取數走 `alpha.providers.close_series.local_close_series`
+    （同一張表只有一個讀法，L16）。"""
+    from alpha.providers.close_series import local_close_series
 
+    rows = local_close_series(conn, [symbol], as_of=as_of, start=start).get(symbol) or ()
+    series = {date.fromisoformat(r["session_date"]): float(r["close"]) for r in rows if r["close"] > 0}
+    unit = next((r.get("quote_unit") for r in reversed(rows) if r.get("quote_unit")), None)
+    return series, (str(unit) if unit else None)
+
+
+def _local_then_listed_online(symbol: str, start: date, *, local: Callable[[str, date], tuple[dict[date, float], str | None]],
+                              online: Callable[[str, date], tuple[dict[date, float], str | None]],
+                              listed: frozenset[str], fell_back: list[str], failures: dict[str, str]
+                              ) -> tuple[dict[date, float], str | None]:
+    """預設取價（9D.7）：**先本機**；本機一列都沒有、而且是固定登記清單（§5.2 觀察名單）的成員，才連外。
+    三條 lane 與主題等權組的成員都在名冊裡、本機就是它們的底座——本機沒有就是缺席，不連外補（`$CCXI: possibly delisted` 那行的來源）。
+    本機讀取出錯只讓那一檔缺席、例外種類記進 `failures`（與「本機沒有這一檔」分開，INV-3）。"""
     try:
-        import yfinance as yf
-
-        handle = yf.Ticker(ticker)
-        hist = handle.history(start=start.isoformat(), auto_adjust=True)["Close"]
-        metadata = getattr(handle, "history_metadata", None)
-    except Exception as exc:  # noqa: BLE001
-        print(f"  ⚠ {ticker} 收盤序列抓取失敗：{type(exc).__name__}: {exc}", file=sys.stderr)
-        return {}
-    points, state = closed_points(hist.items(), metadata)
-    if states is not None:
-        states[ticker] = state
-    return {ts.date(): close for ts, close in points}
+        series, unit = local(symbol, start)
+    except Exception as exc:  # noqa: BLE001 — 單檔讀不到只讓那一格缺席
+        failures[symbol] = f"local:{type(exc).__name__}"
+        series, unit = {}, None
+    if series or symbol not in listed:
+        return series, unit
+    fell_back.append(symbol)
+    return online(symbol, start)
 
 
 def _peak_since(series: dict[date, float], anchor: date | None) -> tuple[float | None, date | None]:
@@ -290,12 +305,13 @@ def _at_or_before(series: dict[date, float], target: date) -> tuple[date, float]
     return best, series[best]
 
 
-def _history_rows(*, states: dict[str, str | None] | None = None) -> tuple[list[dict], list[dict]]:
+def _history_rows(*, series_for: Callable[[str, date], dict[date, float]] | None = None) -> tuple[list[dict], list[dict]]:
     """history lane（舊店 observed shadow 的入圖日錨點；凍結只印、不再新增）。
 
     ⚠ **這是原 `collect()` 的逐列計算，一字不動地搬進自己的函式**（Phase 5 Step 5.2，plan §3：「程式路徑不動，只改名
     與分段」）。基準那段迴圈抽成 `_apply_benchmarks`，三條 lane 共用。回 `(results, unavailable)`。
-    `states`（Phase 6 Step 6.7c）：取價時逐檔記最後一根 K 棒的收盤狀態，`collect()` 計數；逐列計算不動。
+    2026-12-12（Phase 9D Step 9D.7）：取價由逐檔連外改讀本機日線（`_local_close_series`，同一個唯讀連線、同一個還原收盤口徑）；
+    逐列計算不動。`series_for` 給測試注入；本機沒有的檔寫「本機日線沒有這一檔」（原句寫 provider）。
     """
     shadows = _load_shadows()
     observed = [s for s in shadows if s["status"] == "observed"]
@@ -322,22 +338,16 @@ def _history_rows(*, states: dict[str, str | None] | None = None) -> tuple[list[
             # 取到 07-28 收盤 42.76，卻標 snapshot_date=07-29），盤中跑的那批則是
             # 盤中價。一個欄位承載三種語意（L12），拿它當 as-of 會系統性差一天。
             anchor_date = row["anchor_date"]
-            series = (
-                _provider_series(
-                    ticker,
-                    (anchor_date or date.today()) - timedelta(days=PRE_ANCHOR_DAYS + 15),
-                    states=states,
-                )
-                if ticker
-                else {}
-            )
+            start = (anchor_date or date.today()) - timedelta(days=PRE_ANCHOR_DAYS + 15)
+            series = ((series_for(ticker, start) if series_for is not None
+                       else _local_close_series(ticker, start, conn=conn)[0]) if ticker else {})
             if series:
                 bar_date = max(series)
                 row["current_date"], row["current_raw"] = bar_date, series[bar_date]
                 if anchor_date:
                     row["pre_anchor_return"] = _pre_anchor_return(series, anchor_date)
             else:
-                row["note"].append("provider 無此 ticker 的收盤序列 → 不計算")
+                row["note"].append("本機日線沒有這一檔的收盤序列 → 不計算")
 
             # 錨點永遠是 Shadow 價格（Decision Store 的追蹤起點 authority）。
             # 兩端各自正規化成結算幣別後才相除。
@@ -587,7 +597,7 @@ def _price_live_row(row: dict, *, series: Mapping[date, float], provider_unit: s
         bar = close_on_or_before(series, today) if series else None
         if bar is None:
             row["absence_kind"] = "no_price_series"
-            row["note"].append(f"provider 沒有 {row.get('execution_symbol')} 的收盤序列 → 不計算")
+            row["note"].append(f"本機日線沒有 {row.get('execution_symbol')} 的收盤序列 → 不計算")
             return
         if bar[0] < anchor:
             # 成交之後還沒有任何一根收盤（例：今天成交、序列最後一根是昨天）：窗是倒過來的——還量不到，不是 0（R2 F3 的對稱面）。
@@ -718,7 +728,7 @@ def paper_lane_plan(briefs: Mapping[str, tuple[Sequence[Any], Sequence[str]]], *
 
 
 def _price_paper_row(row: dict, *, series: Mapping[date, float], quote_unit: str | None, today: date) -> None:
-    """paper 列的報酬：錨點＝研究 ticker 的 provider 序列在錨點日或之前最近的收盤；終點＝today 或之前最近的收盤。
+    """paper 列的報酬：錨點＝研究 ticker 的本機日線（9D.7 前是 provider 序列）在錨點日或之前最近的收盤；終點＝today 或之前最近的收盤。
     兩端同一條序列、同一個報價單位，各自經 `_to_settlement`（GBp 不是 GBP）。"""
     from alpha.theme_cohort import close_on_or_before
 
@@ -727,7 +737,7 @@ def _price_paper_row(row: dict, *, series: Mapping[date, float], quote_unit: str
     anchor = row.get("anchor_date")
     if not series:
         row["absence_kind"] = "no_price_series"
-        row["note"].append("provider 沒有這檔的收盤序列 → 不計算")
+        row["note"].append("本機日線沒有這檔的收盤序列 → 不計算")
         return
     at = close_on_or_before(series, anchor) if anchor else None
     bar = close_on_or_before(series, today)
@@ -763,7 +773,8 @@ def _price_paper_row(row: dict, *, series: Mapping[date, float], quote_unit: str
 def _provider_close_series(symbol: str, start: date, *,
                            states: dict[str, str | None] | None = None,
                            failures: dict[str, str] | None = None) -> tuple[dict[date, float], str | None]:
-    """新 lane 的取價：provider 已收盤序列＋它自報的報價單位（yfinance `history_metadata.currency`）。NaN 與非正數不收
+    """連外取價（9D.7 起只剩 §5.2 觀察名單裡本機沒有的成員走這裡，見 `_local_then_listed_online`）：
+    provider 已收盤序列＋它自報的報價單位（yfinance `history_metadata.currency`）。NaN 與非正數不收
     （歐洲標的會回 NaN 的未完成 K 棒）；盤中未收盤的當日 K 棒由 `closed_points` 拿掉（Phase 6 Step 6.7c）。
     抓不到回 `({}, None)`，由呼叫端標缺席；`failures` 給了就記下例外的種類（單檔 `history()` 被限流時 yfinance 1.5 會丟
     `YFRateLimitError`——與「provider 沒有這檔」分開數，2026-10-29 取價上限拿掉時一起補）。"""
@@ -1017,14 +1028,18 @@ def collect(*, no_benchmark: bool = False, today: date | None = None,
             disproof_inputs: tuple[Sequence[Mapping[str, Any]] | None, Mapping[str, Any] | None] | None = None,
             access_loader: Callable[[], Mapping[str, Any]] | None = None,
             reading_kinds_loader: Callable[[], Mapping[str, str]] | None = None,
+            local_loader: Callable[[str, date], tuple[dict[date, float], str | None]] | None = None,
             ) -> dict[str, Any]:
     """三條 lane 的資料收集（Phase 5 Step 5.2）。**render 與 APP 讀同一個函式**——APP 端另算一份會立刻開始偏離（L13）。
 
     回 `{"lanes": {live, paper, history}, "benchmarks", "theme_cohort", "price_budget", "today"}`：每條 lane 的 `rows`
     各自帶錨點、報酬、對 QQQ／SOXX 與主題等權組的超額；history 的逐列計算是原 `collect()` 一字不動（`_history_rows`）。
     所有外部輸入都可注入（測試不打網路、不讀舊店）；預設值就是正式資料源。**本函式不寫任何東西**——寫聚合檔的是 render。
-    `price_budget.closing_bars`（Phase 6 Step 6.7c）：預設取價那幾支（含 history 與基準）逐檔記下的最後一根 K 棒狀態——
+    取價（2026-12-12 Phase 9D Step 9D.7）：預設 `_local_then_listed_online`——三條 lane 與主題等權組讀本機日線，本機沒有照缺席；
+    只有 §5.2 觀察名單裡本機沒有的成員連外。`local_loader` 換掉本機那一段（測試用；`price_loader` 給了就整段換掉、兩者都不用）。
+    `price_budget.closing_bars`（Phase 6 Step 6.7c）：連外那幾支（基準與觀察名單補抓的）逐檔記下的最後一根 K 棒狀態——
     盤中拿掉的、收盤狀態未知的各是哪幾檔（`alpha.providers.close_series.summarize_bar_states`；注入的 loader 不記）。
+    本機那一段不記：②b 寫入時就拿掉了進行中的最後一根（#206）。
     """
     from functools import partial
 
@@ -1032,7 +1047,7 @@ def collect(*, no_benchmark: bool = False, today: date | None = None,
 
     today = today or _local_day(datetime.now(timezone.utc).isoformat()) or date.today()
     bar_states: dict[str, str | None] = {}
-    results, unavailable = (history_loader or partial(_history_rows, states=bar_states))()
+    results, unavailable = (history_loader or _history_rows)()
 
     # ⚠ 新 lane 的任何一步讀壞（beta 政策檔、名冊、敘事 ledger、組 ledger），只讓**那一條 lane** 缺席——history 照走：
     # daily 步驟 05 在 5.2 之前不依賴這些檔，不得因為多了 lane 就整步失敗（L13：一格壞了其餘照發）。
@@ -1133,19 +1148,38 @@ def collect(*, no_benchmark: bool = False, today: date | None = None,
     always = [PRIMARY_BENCHMARK, REFERENCE_BENCHMARK]
     order = always + [s for s in wanted if s not in always]
     failures: dict[str, str] = {}
-    loader = price_loader or partial(_provider_close_series, states=bar_states, failures=failures)
+    fell_back: list[str] = []
+    owned_conn = None
+    if price_loader is not None:
+        loader = price_loader
+    else:
+        if local_loader is None:
+            owned_conn = _connect_ro(_engine_c_path())
+            local_loader = partial(_local_close_series, conn=owned_conn, as_of=today)
+        loader = partial(_local_then_listed_online, local=local_loader,
+                         online=partial(_provider_close_series, states=bar_states, failures=failures),
+                         listed=frozenset(WATCHLIST_BENCHMARK), fell_back=fell_back, failures=failures)
     series: dict[str, dict[date, float]] = {}
     units: dict[str, str | None] = {}
-    for symbol in order:
-        if symbol in always:
-            continue                         # 基準由 `_benchmark_series` 抓（既有路徑），這裡只算進檔數
-        series[symbol], units[symbol] = loader(symbol, wanted[symbol])
-    # 抓不到序列的逐檔列出：那幾列是 no_price_series 缺席。被限流（YFRateLimitError）的另外數——檔數每輪照印，
+    try:
+        for symbol in order:
+            if symbol in always:
+                continue                     # 基準由 `_benchmark_series` 抓（既有路徑），這裡只算進檔數
+            series[symbol], units[symbol] = loader(symbol, wanted[symbol])
+    finally:
+        if owned_conn is not None:
+            owned_conn.close()
+    # 取不到序列的逐檔列出：那幾列是 no_price_series 缺席。被限流（YFRateLimitError）的另外數——檔數每輪照印，
     # 一天突然變多就是取價出事，不是那幾檔沒有價（INV-3）。注入的 loader 不記例外種類。
     unpriced = [symbol for symbol in order if symbol not in always and not series.get(symbol)]
     budget = {"requested": len(order), "fetched": len(order), "unpriced": unpriced,
               "rate_limited": [symbol for symbol in unpriced if failures.get(symbol) == "YFRateLimitError"],
-              "note": "history lane 的 22 檔沿用原路徑、另外取價"}
+              # 9D.7：本機讀取出錯的（與「本機沒有這一檔」分開數——前者是讀不到，後者是沒有）
+              "local_unreadable": [symbol for symbol in unpriced if str(failures.get(symbol, "")).startswith("local:")],
+              # 9D.7：連外的只剩這幾檔（觀察名單裡本機沒有的）＋兩個基準；其餘都讀本機日線
+              "online": [*([] if no_benchmark else always), *fell_back] if price_loader is None else None,
+              "note": ("三條 lane 與主題等權組讀本機日線（Engine C price_history），本機沒有的照缺席；"
+                       "連外只剩 QQQ／SOXX 與 §5.2 觀察名單裡本機沒有的成員")}
 
     unit_of = quote_unit_for or _market_quote_unit
     for row in live["rows"]:
@@ -1675,10 +1709,12 @@ def render_lanes(collected: Mapping[str, Any]) -> list[str]:
     budget = collected.get("price_budget") or {}
     unpriced = budget.get("unpriced") or []
     limited = budget.get("rate_limited") or []
-    out.append(f"- 取價：{budget.get('requested')} 檔全部去抓（含 2 個基準；不設上限）"
-               + (f"｜**抓不到序列 {len(unpriced)} 檔（其中被限流 {len(limited)} 檔）：{'、'.join(unpriced)}**"
-                  if unpriced else "｜每一檔都抓到了")
-               + "｜history 的 22 檔沿用原路徑、另外取價")
+    online = budget.get("online")
+    out.append(f"- 取價：{budget.get('requested')} 檔全部去取（含 2 個基準；不設上限）"
+               + (f"｜連外 {len(online)} 檔（{'、'.join(online)}），其餘讀本機日線" if online is not None else "")
+               + (f"｜**取不到序列 {len(unpriced)} 檔（其中被限流 {len(limited)} 檔）：{'、'.join(unpriced)}**"
+                  if unpriced else "｜每一檔都取到了")
+               + "｜history 的 22 檔另外取（同樣讀本機日線）")
     # Phase 6 Step 6.7c：盤中跑時才會有東西（daily 05:30 各市場都已收盤）——有才印，檔名逐一列出（句子住 owner）。
     from alpha.providers.close_series import closing_bars_line
 

@@ -636,18 +636,98 @@ def test_symbols_without_a_series_are_listed_not_silently_dropped(tmp_path, coll
 
 
 def test_rate_limited_symbols_are_counted_apart_from_missing_ones(tmp_path, monkeypatch) -> None:
-    """被限流（YFRateLimitError）與「provider 沒有這檔」分開數：前者明天重抓會回來，後者不會（L12）。"""
+    """被限流（YFRateLimitError）與「provider 沒有這檔」分開數：前者明天重抓會回來，後者不會（L12）。
+    9D.7 起連外的只剩觀察名單裡本機沒有的成員——限流只會落在它們身上（夾具的本機沒有觀察名單，CRDO 走連外）。"""
     def fake(symbol, start, *, states=None, failures=None):
-        if symbol == "MEM1":
-            failures["MEM1"] = "YFRateLimitError"
+        if symbol == "CRDO":
+            failures["CRDO"] = "YFRateLimitError"
             return {}, None
         return _loader(symbol, start)
 
     monkeypatch.setattr(OIST, "_provider_close_series", fake)
-    out = _collect(tmp_path, price_loader=None)
+    out = _collect(tmp_path, price_loader=None, local_loader=_loader)
     budget = out["price_budget"]
-    assert budget["rate_limited"] == ["MEM1"] and set(budget["unpriced"]) - set(OIST.WATCHLIST_BENCHMARK) == {"BACKX", "MEM1"}
+    assert budget["rate_limited"] == ["CRDO"] and set(budget["unpriced"]) - set(OIST.WATCHLIST_BENCHMARK) == {"BACKX"}
     assert "被限流 1 檔" in "\n".join(OIST.render_lanes(out))
+
+
+#: lane 與主題組的夾具代號（本機 `_loader` 有的、加上回填的成交代號 BACKX）——這幾檔一檔都不得連外
+LANE_AND_COHORT = {"AAA", "GGG.L", "MEM1", "MEM2", "LIVEX", "EURX.F", "BACKX"}
+
+
+def _recording_online(monkeypatch, *, prices=None):
+    calls: list[str] = []
+
+    def fake(symbol, start, *, states=None, failures=None):
+        calls.append(symbol)
+        return (dict((prices or {}).get(symbol) or {}), "USD")
+
+    monkeypatch.setattr(OIST, "_provider_close_series", fake)
+    return calls
+
+
+def test_lanes_and_cohort_members_read_the_local_bars_and_never_go_online(tmp_path, monkeypatch) -> None:
+    """Phase 9D Step 9D.7（9C 結案 §4 第 3 條）：成績單的三條 lane 與主題等權組讀本機日線；連外的只剩 §5.2 觀察名單裡
+    本機沒有的成員（兩個基準另一條路徑）。報酬與對組超額跟「整段注入同一份價」算出來的一樣——換的是來源，不是算法。"""
+    calls = _recording_online(monkeypatch)
+    local = _collect(tmp_path, price_loader=None, local_loader=_loader)
+    assert calls and set(calls) <= set(OIST.WATCHLIST_BENCHMARK) and not set(calls) & LANE_AND_COHORT
+    assert local["price_budget"]["online"] == ["QQQ", "SOXX", *calls]
+    injected = _collect(tmp_path)
+    for lane, ticker in (("paper", "AAA"), ("paper", "GGG.L")):
+        a, b = _row(local, lane, ticker), _row(injected, lane, ticker)
+        for key in ("absolute_return", "excess_theme_cohort", "current_date", "absence_kind"):
+            assert a.get(key) == b.get(key), (ticker, key)
+    assert [r.get("absolute_return") for r in local["lanes"]["live"]["rows"]] == \
+        [r.get("absolute_return") for r in injected["lanes"]["live"]["rows"]]
+
+
+def test_a_lane_symbol_the_local_bars_do_not_have_is_absent_not_fetched(tmp_path, monkeypatch) -> None:
+    """本機沒有的 lane 代號照缺席、逐檔列——**不連外補**（連外那支這裡什麼都抓得到，一補就會有報酬）；本機讀取出錯的另外數。"""
+    many = {**BRIEFS, "NOPX": ([_Brief("ib_n1", "co:nopx", _at("2026-09-29"), candidate_state=_State("pass"))], [])}
+    calls = _recording_online(monkeypatch, prices={"NOPX": PRICES["AAA"], "MEM1": PRICES["MEM1"]})
+
+    def local(symbol, start):
+        if symbol == "MEM1":
+            raise OSError("夾具：本機讀不到")
+        return _loader(symbol, start)
+
+    out = _collect(tmp_path, briefs=many, price_loader=None, local_loader=local)
+    assert "NOPX" not in calls and "MEM1" not in calls
+    assert _row(out, "paper", "NOPX")["absence_kind"] == "no_price_series"
+    assert "本機日線沒有" in _row(out, "paper", "NOPX")["note"][-1]
+    budget = out["price_budget"]
+    assert {"NOPX", "MEM1"} <= set(budget["unpriced"]) and budget["local_unreadable"] == ["MEM1"]
+
+
+def test_local_close_series_reads_the_adjusted_close_from_start_to_as_of() -> None:
+    """本機那一段：還原收盤（與 yfinance `history()` 預設同一種口徑）、≥ start、≤ as_of；沒有還原收盤的列不收；單位照名冊存的。"""
+    import sqlite3
+
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    conn.execute("CREATE TABLE price_history (ticker TEXT, bar_date TEXT, close_raw REAL, close_adjusted REAL, "
+                 "quote_unit TEXT, settlement_currency TEXT)")
+    conn.executemany("INSERT INTO price_history VALUES (?,?,?,?,?,?)", [
+        ("GGG.L", "2026-09-24", 41.0, 40.0, "GBp", "GBP"),      # 早於 start
+        ("GGG.L", "2026-09-25", 46.0, 45.0, "GBp", "GBP"),
+        ("GGG.L", "2026-09-26", 47.0, None, "GBp", "GBP"),      # 沒有還原收盤
+        ("GGG.L", "2026-09-29", 48.0, 47.5, "GBp", "GBP"),
+        ("GGG.L", "2026-10-03", 50.0, 49.0, "GBp", "GBP"),      # 晚於 as_of
+    ])
+    series, unit = OIST._local_close_series("GGG.L", date(2026, 9, 25), conn=conn, as_of=date(2026, 10, 2))
+    assert series == {date(2026, 9, 25): 45.0, date(2026, 9, 29): 47.5} and unit == "GBp"
+    assert OIST._local_close_series("NOPE", date(2026, 9, 25), conn=conn, as_of=date(2026, 10, 2)) == ({}, None)
+
+
+def test_the_history_lane_no_longer_fetches_one_ticker_at_a_time() -> None:
+    """history lane 的取價改讀本機日線：那一段不再有逐檔連外的呼叫（原 `_provider_series` 已刪）。"""
+    import inspect
+
+    body = inspect.getsource(OIST._history_rows)
+    assert "_local_close_series" in body
+    for forbidden in ("yfinance", "yf.", "_provider_close_series", "_provider_series("):
+        assert forbidden not in body, forbidden
 
 
 def test_the_default_loader_records_the_exception_kind(monkeypatch) -> None:

@@ -239,6 +239,16 @@ schtasks /Query /TN StockBotv2-BriefDeadline /FO LIST /V            # Status=Rea
 Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json            # by／stopped_why／round_left
 ```
 
+#### Sandbox impact review 五步（2026-12-12：Phase 9D Step 9D.7 第 4 項「成績單抓價改讀本機日線」——命令字串不變、連外變少）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | daily ⑤ `scripts/outcome_if_settled_today.py` 與 ⑬ `materialize --positions` 的命令字串不動，同一支 `collect()`。變的是取價：三條 lane（live／paper／history）與主題等權組成員改讀本機日線（Engine C `price_history`，唯讀連線，經 `alpha.providers.close_series.local_close_series`——②b 每天整段重抓的那一張，9C.1 個股頁已在讀）；**本機沒有的照缺席、逐檔列，不連外補**。連外只剩兩組不在名冊裡的固定清單：QQQ／SOXX（`_benchmark_series`，原路徑）與 §5.2 觀察名單裡本機沒有的成員（12-12 實測 18 檔）——拿掉會改掉主基準與第二基準的定義。`price_budget` 多兩鍵：`online`（這一輪連外的是哪幾檔）、`local_unreadable`（本機讀取出錯、與「本機沒有」分開）。沒有新主機、沒有新 LLM、不寫任何 authority；⑤ 的兩個聚合檔照舊（值會跟著來源變一點，見 smoke）。**9E 正在量的步驟一個沒動** |
+| **2 skill／prompt／本檔** | 本節；`docs/ARCHITECTURE.md` 成績單那一段（取價來源一句）；讀者表 `docs/reports/2026-12-12-phase9d-cleanup-readers.md` §4；skill／prompt 不描述取價——不改 |
+| **3 最窄 rule** | 不新增 `.codex/rules`、不改 `.claude/settings*.json`、不加任何放行——只少連外 |
+| **4 permission contract test** | `tests/test_measurement_lanes.py`：lane 與組成員一檔都不連外、連外的只有觀察名單裡本機沒有的、報酬與對組超額跟「同一份價整段注入」一樣；本機沒有的 lane 代號缺席而且不連外補（連外那支什麼都抓得到也一樣）、本機讀取出錯另外數；本機那一段讀還原收盤、≥ start、≤ as_of、單位照名冊；history lane 不再逐檔連外。`tests/test_closing_bars.py`：收盤狀態計數只記連外那幾檔。突變三條實跑變紅 |
+| **5 端到端 smoke** | 2026-12-12 晚真資料：⑬ `--positions` 單跑 13.9 秒（9C 結案量的是約 51 秒，含逐檔連外）；改前改後兩份 artifact 逐列比——paper 168 列、history 22 列、live 0 列，**有差的每一列寫了原因**（讀者表 §4）：三個量裡 paper 的 n 167 → 168、籃子總報酬 −23.67% → −23.57% 全來自 CCXI（連外只剩 11-04 一根、量不到 → 本機留著整段、量得到，終點停在 11-04）；其餘是 12-11 那一根本機抓得早（ARBE、LIDR、POET，9C 結案 §4 第 10 條那道縫）、HPS-A.TO 12-11 除息連外已還原本機還沒（明天 ②b 整段重抓會收斂）、與表示精度。`$CCXI: possibly delisted` 那行不再出現（CCXI 不再連外）。⚠ **L13 真驗收等 12-13 05:1x 真排程**：看 ⑤ 與 ⑬ 的秒數、`price_budget.online` 是不是只有基準＋觀察名單那幾檔 |
+
 #### Sandbox impact review 五步（2026-12-12：Phase 9D Step 9D.6「雷達補繁中」——prompt 與批次形狀變了、命令字串不變）
 
 | 步 | 結論 |

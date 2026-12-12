@@ -871,7 +871,10 @@ Phase 9C.6 拆路由（kind 與物化照留：首頁名單、`#/stocks` 與心�
 這一段**不讀價格**（地圖本身零價格；小表的報酬是追蹤表已算好的）。`#/account-scorecard` 捲到這一段並說一句。圖預測對錯表照終局分組（`.meta.json` 的
 `prediction_outcomes`：順序與不算對錯的那兩種都只有 `alpha.structure_reading.predictions` 一份）——對、錯、現行點開才畫（有錯的預設打開），
 改寫與非斷言只印件數，層名照 `config/node_labels_zh.json`（沒有就印代號）。取價不設上限（2026-10-29 使用者；原本 60 檔照代號截後段、
-美歐掛牌先被截，brainstorm F8）：每一檔都去抓，抓不到序列的檔數與其中被限流幾檔照印（`price_budget.unpriced`／`rate_limited`）。positions 讀不到＝503，另兩份讀不到各自印缺席；
+美歐掛牌先被截，brainstorm F8）：每一檔都去取，取不到序列的檔數與其中被限流幾檔照印（`price_budget.unpriced`／`rate_limited`）。
+**取價來源（2026-12-12 Phase 9D Step 9D.7）：** 三條 lane 與主題等權組成員讀本機日線（Engine C `price_history`，9C 的本機價格底座），本機沒有的照缺席、逐檔列，
+不連外補；連外只剩不在名冊裡的兩組固定清單——QQQ／SOXX 與 §5.2 觀察名單裡本機沒有的成員（`price_budget.online` 逐檔列；本機讀取出錯另列 `local_unreadable`）。
+已下市、provider 不再給歷史的檔（CCXI），本機留著到最後一根，終點就停在那一天（列上 `current_date` 照印）。positions 讀不到＝503，另兩份讀不到各自印缺席；
 artifact 照留；`/api/v1/account-scorecard` 隨 kind 於 9A 退役，`/api/v1/positions` 於 2026-12-10 Phase 9C.6 拆路由（頁讀 `/report-card`）。
 
 **個股頁「問 Claude」（同一輪第五步；定案 8：APP 怎麼協助理解一間公司、跟 agent 對話展開）：** 頁首一顆按鈕把這一頁的現況組成一段提示
@@ -1007,9 +1010,9 @@ renderer 都還在那個 details 裡。
 **單檔走勢圖：** `alpha/providers/close_series.py` 取 180 個**已收盤**交易日（不含今天的盤中 bar，L12），
 在 materialize 端抓、存進 artifact 的 `price_series`。「最後一根收盤了沒」的**唯一 owner** 也住這支（2026-10-03 Phase 6 Step 6.7c；
 Phase 5 #12）：`bar_state`／`closed_points`——日期＝**交易所當地**今天、且現在早於 yfinance `currentTradingPeriod.regular.end`
-→ 拿掉並計數；拿不到交易時段 → 保留並計數「收盤狀態未知」。追蹤表三支取價（`_provider_series`／`_provider_close_series`／
-`_benchmark_series`）與計分表（`_yfinance_closes`）共用，計數在 `price_budget.closing_bars`（報告那一句 `closing_bars_line` 兩邊共用、
-APP 部位頁與計分表頁有才印）。在此之前本檔只丟「日期＝台北今天」那根——美股盤中（台北凌晨）的當日 K 棒日期是美東昨天，照樣混進來。它是**脈絡不是訊號**：不參與排序、不決定尺寸、
+→ 拿掉並計數；拿不到交易時段 → 保留並計數「收盤狀態未知」。追蹤表的連外取價（`_provider_close_series`／`_benchmark_series`；
+9D.7 起只剩基準與觀察名單補抓，history lane 的 `_provider_series` 隨改讀本機刪掉）共用，計數在 `price_budget.closing_bars`
+（報告那一句 `closing_bars_line` 共用、APP 成績單頁有才印；計分表 9A 退役）。在此之前本檔只丟「日期＝台北今天」那根——美股盤中（台北凌晨）的當日 K 棒日期是美東昨天，照樣混進來。它是**脈絡不是訊號**：不參與排序、不決定尺寸、
 不畫任何均線或動能指標（`tests/test_webapp_api.py` 掃這段程式碼）；`freshness_identity` 不含它——
 價格動了不算認知變了。抓失敗只是沒有折線，不讓整份 artifact 失敗。
 **UI 只改資訊階層，不產生任何新的 summary judgment**：頭條那句話取自
