@@ -76,6 +76,14 @@ def test_two_source_families_pass_and_one_family_does_not() -> None:
     assert ml.gate_text(one).startswith("沒過")
 
 
+def test_x_handle_spellings_are_one_family_and_status_urls_without_a_handle_do_not_invent_one() -> None:
+    """R2 F4：「x:@Alpha」「x: alpha」「x:alpha」是同一家（與發現地圖同一個寫法）；x.com/i/status 看不出帳號，不當成帳號 i。"""
+    fam = [ml.source_family({"source": s}, CFG) for s in ("x:@Alpha", "x: alpha", "x:alpha")]
+    assert fam == ["x:alpha"] * 3
+    assert ml.source_family({"source": "web_radar:x", "url": "https://x.com/i/status/123"}, CFG) == "web:x.com"
+    assert ml.source_family({"source": "web_radar:x", "url": "https://x.com/@Beta/status/9"}, CFG) == "x:beta"
+
+
 def test_same_normalized_url_counts_once_and_research_questions_do_not_count() -> None:
     leads = {
         "lead_bbbbbbbb0001": _lead("探針卡", source="web_radar:digitimes", url="https://www.digitimes.com/news/a1/"),
@@ -251,7 +259,9 @@ def test_split_layer_is_not_closed_while_any_research_question_is_open(tmp_path,
     ok, ids, why = ml.closable("玻纖布織機", ml.latest_by_key(ml.load(ledger)[0])["玻纖布織機"], leads)
     assert not ok and stuck in why and ids == ["lead_eeeeeeee0001"]
     out = _loop(todo.empty_pool(), leads, ledger)
-    assert out["closed"] == [] and out["queued_open"] == 1 and len(ml.load(ledger)[0]) == 1
+    # 研究題入圖＝這一層到了圖上（發現地圖的 in_graph）：不收成不養，也不算進「已排研究還沒到終局」（R2 F3）
+    landed = research["status"] == "applied"
+    assert out["closed"] == [] and out["queued_open"] == (0 if landed else 1) and len(ml.load(ledger)[0]) == 1
 
 
 def test_split_layer_with_all_research_settled_is_closed_once_and_reasks_on_a_new_lead(tmp_path) -> None:
@@ -275,6 +285,48 @@ def test_split_layer_with_all_research_settled_is_closed_once_and_reasks_on_a_ne
     assert ml.standing(ml.load(ledger)[0][-1], _rows(leads, "玻纖布織機"))[0] == "reask"
 
 
+@pytest.mark.parametrize("refs", [{}, {"trace_status": "partial"}, {"trace_status": "awaiting_named_disclosure"},
+                                  {"trace_status": "不在字彙裡"}])
+def test_parked_without_a_terminal_trace_status_is_not_closed(tmp_path, refs) -> None:
+    """R2 F2：停放而沒有追源結論（沒寫、非終局而沒有等待＝unwatched、要人處置）不是終局，不得記「不養」。"""
+    ledger, leads = _split_layer(tmp_path, {"status": "parked", "refs": refs})
+    ok, ids, why = ml.closable("玻纖布織機", ml.latest_by_key(ml.load(ledger)[0])["玻纖布織機"], leads)
+    assert not ok and "追源狀態不是終局" in why and ids == ["lead_eeeeeeee0001"]
+    out = _loop(todo.empty_pool(), leads, ledger)
+    assert out["closed"] == [] and out["queued_open"] == 1 and len(ml.load(ledger)[0]) == 1
+
+
+def test_burden_does_not_count_a_split_layer_that_reached_the_graph(tmp_path) -> None:
+    """R2 F3：「已排研究還沒到終局」不算已入圖的層（圖快照有、或點名它的線索入圖）。"""
+    ledger, leads = _split_layer(tmp_path, {"status": "triaged_go", "refs": {}})
+    assert _loop(todo.empty_pool(), leads, ledger)["queued_open"] == 1
+    on_graph = _loop(todo.empty_pool(), leads, ledger, snapshot=dp.snapshot_from([], ["玻纖布織機"]))
+    assert on_graph["queued_open"] == 0 and on_graph["closed"] == []
+    leads["lead_eeeeeeee0009"]["status"] = "applied"
+    assert _loop(todo.empty_pool(), leads, ledger)["queued_open"] == 0
+
+
+def test_drop_is_dated_at_the_drop_so_a_lead_seen_before_the_next_sync_reasks(tmp_path) -> None:
+    """R2 F1：「不拆」記在 drop 的那一刻——drop 之後、下一次 sync 之前才首見的線索不得被無聲吞掉（INV-3）。"""
+    pool, ledger, leads = todo.empty_pool(), tmp_path / "d.jsonl", _two_family_leads()
+    _loop(pool, leads, ledger)                                              # NOW 鑄 [1]
+    dropped = datetime(2026, 12, 13, 7, 30, tzinfo=timezone.utc)
+    todo.resolve(pool, 1, "drop", reason="不需要", at=dropped.isoformat())
+    leads["lead_aaaaaaaa0003"] = _lead("探針卡", source="x:gamma", first_seen="2026-12-13T08:30:00+00:00")
+    out = _loop(pool, leads, ledger, now=LATER)                             # 隔天才 sync
+    rows, _ = ml.load(ledger)
+    assert [(r["decision"], r["at"]) for r in rows] == [("不拆", dropped.isoformat())]
+    assert out["declined_by_drop"] == ["探針卡"] and out["minted"] == [{"n": 2, "name": "探針卡"}]
+    assert "lead_aaaaaaaa0003" in pool["items"][-1]["hint"]
+    # 寫帳那一支收到的時刻就是 drop 的那一刻（唯讀預覽的替身照它記 at）
+    seen = []
+    dp.layer_loop(copy.deepcopy(pool), leads=leads, decision_rows=[], decisions_path=ledger, cfg=CFG,
+                  snapshot=dp.snapshot_from([], []), burden=dp.Burden(readings=1, watches=1), now=LATER,
+                  record=lambda name, decision, why, **kw: seen.append(kw.get("now")) or
+                  {"name": name, "decision": decision, "why": why, "at": kw["now"].isoformat()})
+    assert seen == [dropped]
+
+
 # ---------------------------------------------------------------- 真帳那一支：唯讀預覽與讀不懂就不動
 
 
@@ -294,7 +346,8 @@ def _real_disk(monkeypatch, tmp_path, leads: dict, ledger_text: str | None = Non
 
 
 def test_preview_writes_nothing(tmp_path, monkeypatch) -> None:
-    ledger, leads = _split_layer(tmp_path, {"status": "parked", "refs": {"trace_trigger_kind": "none"}})
+    ledger, leads = _split_layer(tmp_path, {"status": "parked", "refs": {"trace_trigger_kind": "none",
+                                                                         "trace_status": "not_pursued"}})
     leads.update(_two_family_leads())
     text = ledger.read_text(encoding="utf-8")
     _real_disk(monkeypatch, tmp_path, leads, text)

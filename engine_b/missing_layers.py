@@ -241,7 +241,8 @@ def source_family(lead: Mapping[str, Any], cfg: Mapping[str, Any]) -> str | None
     if any(source.startswith(p) for p in cfg["internal_source_prefixes"]):
         return None
     if source.startswith("x:"):
-        return "x:" + source[2:].lower()
+        handle = source[2:].strip().lower().lstrip("@")       # 與發現地圖 `x_handle` 同一個寫法（另去 @）
+        return f"x:{handle}" if handle else "x:"
     if lead.get("source_class") == "primary":
         return source or None
     refs = lead.get("refs") or {}
@@ -249,8 +250,9 @@ def source_family(lead: Mapping[str, Any], cfg: Mapping[str, Any]) -> str | None
     host = _domain(url)
     if host in ("x.com", "twitter.com"):
         parts = [p for p in url.split("/") if p]
-        handle = parts[2].lower() if len(parts) > 2 else ""
-        return f"x:{handle}" if handle else "web:x.com"
+        handle = parts[2].lower().lstrip("@") if len(parts) > 2 else ""
+        # x.com/i/status/N 這種網址看不出帳號——照網域算一家（寧可少算）
+        return f"x:{handle}" if handle and handle != "i" else "web:x.com"
     if host:
         return f"web:{host}"
     return source or None
@@ -385,8 +387,10 @@ def closable(key: str, decision: Mapping[str, Any] | None, leads: Mapping[str, M
              ) -> tuple[bool, list[str], str]:
     """「拆」的層能不能記「不養」→（能不能, 研究題, 理由或卡在哪）。研究題全部在登記裡、全部到終局、
     而且沒有一則入圖或備包才能。**停放而還在等的不算終局**：等你給文件（`trace_requires_user`）、或有等待計畫
-    （`leads.trace_wait_plan`——建追源 watch 的同一支，L16）的，醒來就會接著研究；等待到期（`watch_expired`）或明示不等才算。
+    （`leads.trace_wait_plan`——建追源 watch 的同一支，L16）的，醒來就會接著研究；停放的還要追源狀態是終局
+（`config/lead_trace_status.json` 的 terminal，含等待到期 `watch_expired`）——沒寫或非終局而沒有等待的是 unwatched、要人處置。
     任何一題還在跑、還在等、不在登記、入圖或備包 → 不能（照實寫卡在哪）。"""
+    from engine_b.lead_refs import get_trace_status_registry
     from engine_b.leads import trace_wait_plan
 
     if not decision or decision.get("decision") != "拆":
@@ -407,6 +411,9 @@ def closable(key: str, decision: Mapping[str, Any] | None, leads: Mapping[str, M
             return False, ids, f"研究題 {lead_id} 停放在等你給文件"
         if status == "parked" and trace_wait_plan(lead) is not None:
             return False, ids, f"研究題 {lead_id} 停放還在等（{str(refs.get('trace_next_trigger') or '')[:60]}）"
+        # 停放而追源狀態不是終局（沒寫、非終局而沒有等待）＝wake_state=unwatched、要人處置，不是終局（R2 F2）
+        if status == "parked" and not get_trace_status_registry().is_terminal(str(refs.get("trace_status") or "")):
+            return False, ids, f"研究題 {lead_id} 停放但追源狀態不是終局（{refs.get('trace_status') or '沒寫'}）"
         reasons.append(f"{lead_id}：{' '.join(str(refs.get('parked_reason') or '（沒寫停放理由）').split())[:80]}")
     if not ids:
         return False, ids, "沒有研究題"

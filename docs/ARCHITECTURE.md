@@ -766,10 +766,12 @@ Cloudflare Tunnel（既有那條）→ Cloudflare Access → iPhone Safari／桌
     項目帶 `missing_layer_key`／`missing_layer_name`）。與第一條路共用 `MAX_OPEN`（2）與 `dropped_before`；hint 寫全部點名的 lead id（drop 之後才比得出新舊）、
     過了哪一條、最早點名者在缺層這一類的紀錄（`discovery_map.path_finders`；樣本不足 5 只列件數）、系統負擔三個數、go／drop 的白話。開著就只更新 hint、編號不變。
     快照讀不到、缺層帳有讀不懂的行、lead 登記讀到 0 則、門檻設定讀不懂：這一輪不鑄不記、照實印。
-  - **收尾兩件**：已 resolve 的拆層提案——`drop` 而鑄號之後帳上沒有任何一列 → 追加「不拆」；`go` 不代做研究（研究 session 照 system-decompose Step 5
+  - **收尾兩件**：已 resolve 的拆層提案——`drop` 而鑄號之後帳上沒有任何一列 → 追加「不拆」（`at`＝drop 的那一刻，不是 sync 的時刻：
+    中間首見的線索照樣算新的）；`go` 不代做研究（研究 session 照 system-decompose Step 5
     登記研究題、`missing_layers split`、寫 go 的收據），帳上還沒有人接之前只計數、也不再鑄號。「拆」而研究題全到終局 → 追加「**不養**」：研究題＝「拆」那一列指回的
-    ＋登記了同一層名的 `decompose:` 線索；終局＝停放而**不再等**（`leads.trace_wait_plan` 為 None——建追源 watch 的同一支，L16——且不是等你給文件）或判不做，
-    而且沒有一題入圖或備包。處境多 `closed`（照「不拆」的規則重問）。開著而帳上已經不是等你說的拆層提案只列「開著但帳上已決定」，程式不代 resolve。
+    ＋登記了同一層名的 `decompose:` 線索；終局＝停放而**不再等**（`leads.trace_wait_plan` 為 None——建追源 watch 的同一支，L16——且不是等你給文件、
+    追源狀態是 `config/lead_trace_status.json` 的終局；沒寫或非終局而沒有等待的是 unwatched、要人處置）或判不做，
+    而且沒有一題入圖或備包。系統負擔「已排研究還沒到終局」不算已入圖的層。處境多 `closed`（照「不拆」的規則重問）。開著而帳上已經不是等你說的拆層提案只列「開著但帳上已決定」，程式不代 resolve。
   - **讀法**：`missing_layers.awaiting_split`／`proposal_marks` 一支，每日頁（`below_threshold` 只計數、`gate`／`pq2`／`go_unclaimed`、不養併進 `declined` 帶 `decision`）
     與短版 ③（`daily_brief.brief_layer_rows`：只列過門檻而還沒鑄號的；沒過門檻的一個數）同一份判定。`daily/2` 只加欄位，物化版本 `webapp-materialize-daily/5`。
   - 查證：`python -m engine_b.missing_layers gate`（每一層過不過、憑哪幾則）、`python -m engine_b.decompose_proposals layers`（唯讀預覽這一輪會怎樣）。

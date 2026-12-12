@@ -316,8 +316,9 @@ def layer_loop(pool: dict[str, Any], *, leads: Mapping[str, Mapping[str, Any]], 
                            "dropped_no_new": [], "declined_by_drop": [], "go_unclaimed": [], "closed": [],
                            "no_snapshot": []}
 
-    def write(name: str, decision: str, why: str, *, lead_ids: Sequence[str] | None = None) -> None:
-        row = record(name, decision, why, path=decisions_path, now=now, leads=lead_ids)
+    def write(name: str, decision: str, why: str, *, lead_ids: Sequence[str] | None = None,
+              when: datetime | None = None) -> None:
+        row = record(name, decision, why, path=decisions_path, now=when or now, leads=lead_ids)
         rows.append(row)
         latest[ml.layer_key(name)] = row
 
@@ -343,7 +344,10 @@ def layer_loop(pool: dict[str, Any], *, leads: Mapping[str, Mapping[str, Any]], 
         if after:
             continue
         if item.get("resolution") == "drop":
-            write(name, "不拆", f"使用者 drop 拆層提案 [{item.get('n')}]（{str(item['resolved_at'])[:10]}）")
+            # 「不拆」記在 drop 的那一刻（不是 sync 的時刻）：drop 之後、這一次 sync 之前才首見的線索要算新的、重問
+            # （R2 F1：記成 sync 時刻會把那一段的新線索無聲吞掉，INV-3）
+            write(name, "不拆", f"使用者 drop 拆層提案 [{item.get('n')}]（{str(item['resolved_at'])[:10]}）",
+                  when=_instant(item.get("resolved_at")))
             out["declined_by_drop"].append(name)
         elif item.get("resolution") == "go":
             # go 不代做研究（研究 session 照 system-decompose Step 5 登記研究題＋missing_layers split）；
@@ -352,7 +356,10 @@ def layer_loop(pool: dict[str, Any], *, leads: Mapping[str, Mapping[str, Any]], 
             out["go_unclaimed"].append({"n": item.get("n"), "name": name})
 
     # ③ 拆而研究題全到終局 → 不養；同時數「已排研究還沒到終局的層數」（系統負擔）
+    # （已入圖的層——圖快照有、或點名它的線索有一則入圖——到了終局，不算進負擔；R2 F3）
     queued_open = 0
+    landed = {k for k, f in dm.missing_layer_fates(leads, rows).items() if f.get("fate") == "in_graph"}
+    landed |= set(snapshot.name_keys) if snapshot is not None else set()
     for key, decision in sorted(latest.items()):
         if decision.get("decision") != "拆":
             continue
@@ -360,7 +367,7 @@ def layer_loop(pool: dict[str, Any], *, leads: Mapping[str, Mapping[str, Any]], 
         if ok:
             write(str(decision.get("name")), "不養", why[:900], lead_ids=ids)
             out["closed"].append(str(decision.get("name")))
-        else:
+        elif key not in landed:
             queued_open += 1
 
     # ① 過門檻的層鑄號（閱讀順序同每日頁：最新一則的首見日新的先、同日照名字——不是名次）
@@ -483,8 +490,9 @@ def run_layer_loop(pool: dict[str, Any], *, now: datetime | None = None, dry_run
         pool = copy.deepcopy(pool)
 
         def record(name: str, decision: str, why: str, **_kw: Any) -> dict[str, Any]:  # noqa: F811 — 預覽不寫檔
+            when = _kw.get("now") or now
             return {"name": name, "key": ml.layer_key(name), "decision": decision, "why": why,
-                    "at": now.astimezone(timezone.utc).isoformat(), "leads": list(_kw.get("leads") or [])}
+                    "at": when.astimezone(timezone.utc).isoformat(), "leads": list(_kw.get("leads") or [])}
     return layer_loop(pool, leads=leads, decision_rows=rows, decisions_path=ml.DECISIONS_PATH, cfg=cfg,
                       snapshot=snapshot, burden=Burden(readings=readings, watches=watches), now=now, record=record)
 
