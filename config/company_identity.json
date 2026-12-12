@@ -3860,6 +3860,34 @@
         "中材科技",
         "Sinoma Science & Technology"
       ]
+    },
+    {
+      "company_id": "co:ase_technology_holding",
+      "research_ticker": "3711.TW",
+      "market_currency": "TWD",
+      "execution_currency": "TWD",
+      "execution_venue": "TWSE",
+      "display_name": "ASE Technology Holding Co., Ltd.",
+      "_display_name_source": "yfinance longName（2026-12-13）；MOPS 重訊發文公司「日月光投資控股」（3711）",
+      "_note": "隨日月光→牧德入圖包 staged（2026-12-13，排程 drain；入圖包見 ase_machvision_equipment_2026_12_13_action.json，drop 即回退）：只以重訊發文者身分登記（origin 解析）；需求錨大買家、超大型——只進大買家健康度觀測，不進 Alpha 做深佇列。⚠ 不放單詞「ASE」「日月光」（子公司另有一筆）",
+      "name_aliases": [
+        "日月光投控",
+        "日月光投資控股",
+        "日月光投資控股股份有限公司",
+        "ASE Technology Holding"
+      ]
+    },
+    {
+      "company_id": "co:ase_semiconductor_manufacturing",
+      "research_ticker": null,
+      "display_name": "日月光半導體製造股份有限公司",
+      "_display_name_source": "日月光投控 2026-09-11 重訊主旨「代子公司日月光半導體製造(股)公司」（(股)＝股份有限）",
+      "_note": "隨日月光→牧德入圖包 staged（2026-12-13，排程 drain；drop 即回退）：日月光投控（3711.TW）的子公司（重訊「代子公司」）、本身未上市，research_ticker 明確 null（INV-1／L9）；持有牧德股權（採權益法之關聯企業）。英文名未從一手核對，暫用中文登記名",
+      "name_aliases": [
+        "日月光半導體製造(股)公司",
+        "日月光半導體製造",
+        "日月光半導體"
+      ]
     }
   ]
 }

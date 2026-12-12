@@ -1,0 +1,22 @@
+SOURCE: Applied Optoelectronics, Inc.（AAOI）Preliminary Proxy Statement（Form PRE 14A），Special Meeting of Stockholders（日期未定，2027 年）
+URL: https://www.sec.gov/Archives/edgar/data/1158114/000110465926136552/tm2631408-1_pre14a.htm
+PUBLISHED: 2026-12-11（EDGAR filing date）
+RETRIEVED: 2026-12-13
+STORAGE: repo_excerpt（法定申報之有限逐字引文）
+NOTE: 由 X 貼文 lead_6ec09f9d 追回的一手；貼文的數字（1.2 億→2 億、93.4M 流通、91.1% 已用、剩 10.7M、三輪 ATM 13.8M 股）都對得上。
+
+[EXCERPT — 法定申報／一手文件之有限逐字引文]
+
+「…an amendment to the Company’s Restated Certificate of Incorporation to increase the number of authorized shares of capital stock to 205,000,000 and the number of authorized shares of common stock to 200,000,000.」
+
+「As of December 4, 2026, the Company had 93,422,747 shares of common stock and no shares of preferred stock issued and outstanding…」
+
+「…in February 2026, we entered into equity distribution agreements for at-the-market equity offerings pursuant to which we sold approximately 4.8 million shares of common stock for aggregate net proceeds of approximately $490 million; in May 2026, we entered into a new equity distribution agreement for at-the-market equity offerings pursuant to which we sold approximately 3.3 million shares of common stock for aggregate net proceeds of approximately $588 million; in August 2026, we entered into a new equity distribution agreement for at-the-market equity offerings pursuant to which we sold approximately 5.7 million shares of common stock for aggregate net proceeds of approximately $588 million; and in November 2026, we entered into a new equity distribution agreement pursuant to which we may issue and sell shares of common stock having an aggregate offering price of up to $550 million.」
+
+「…as of December 4, 2026, only 10,711,960 shares of our common stock (or approximately 8.9% of the total authorized shares of common stock) remained available for future issuance, excluding any shares that may be issued and sold under our November 2026 equity distribution agreement.」
+
+表（as of December 4, 2026）：Authorized for issuance 120,000,000｜Issued and outstanding 93,422,747｜Reserved for issuance upon exercise of outstanding warrants and conversion of convertible notes 11,623,356｜Issuable pursuant to outstanding equity awards 1,514,305｜Reserved and available under equity compensation plans 2,727,632｜Total share usage 109,288,040（91.1%）｜Remaining available 10,711,960（8.9%）
+
+「…on March 13, 2025, we issued a warrant to purchase up to an aggregate of 7,945,399 shares of common stock in connection with a commercial transaction agreement.」
+
+「Although the final determination is made by the NYSE, Proposals No. 1 and 2 are expected to be considered “routine” matters, which means that banks, brokerage firms or other nominees will have discretionary authority to vote on these matters.」

@@ -1,0 +1,12 @@
+SOURCE: CECO Environmental（CECO）2026 年第二季法說會逐字稿（Webull 新聞頁轉錄；第三方轉錄，不是公司書面文件）
+URL: https://www.webull.com/news/15418725596242944
+PUBLISHED: 2026-08-10（法說日；同日 8-K 新聞稿 ceco-ex99_1.htm 沒有這組占比）
+RETRIEVED: 2026-12-13
+STORAGE: repo_excerpt（法說逐字稿之有限逐字引文）
+NOTE: Zacks 09-21、10-14 報告「第二季在手訂單約一半連到發電、25% 連到工業空氣與水」的出處就是這段管理層口頭說明。CECO 投資人網站與 EDGAR 的第二季新聞稿都沒有這組數字；逐字稿提到「As we mentioned in the slide」，簡報本身沒拿到。發電專案是「power generation-related」合計，燃氣沒有單獨拆。
+
+[EXCERPT — 有限逐字引文]
+
+「Orders in the quarter benefited from projects and strong momentum in natural gas power generation, semiconductor, water and gas infrastructure, and this trend has continued into the third quarter. Power generation-related projects account for approximately 1/2 of our second quarter ending backlog with approximately 25% coming from industrial air and water projects and the remaining 25% of the backlog consisting of work in the natural gas and natural gas liquids infrastructure sector, hydrocarbon and chemical processing and other energy sector activities.」
+
+「It is always good to remind everyone that our backlog is firm and supported by legally binding purchase orders and project commitments with permits already obtained by our customers.」
