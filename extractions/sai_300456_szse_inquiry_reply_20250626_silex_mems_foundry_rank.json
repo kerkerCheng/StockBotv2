@@ -1,0 +1,185 @@
+{
+  "claims": [
+    {
+      "confidence": 0.55,
+      "demand_proof_level": "guided",
+      "disproof_condition": "條件：Yole 或其他第三方的 MEMS 代工營收排名寫出 Silex 不在前五、或純代工不是第一；或 Silex 自己的年報、公開說明書寫出不同的對手名單。核查頻率：每年（Silex 年報、Yole MEMS 年度報告的公開摘要）。觸發後 48 小時：降這條邊的 confidence，重讀 MEMS 鏡陣列層讀圖的「幾家能做」那一格與 SILEX.ST 敘事的對手段。",
+      "id": "sai_300456_szse_inquiry_reply_20250626_silex_mems_foundry_rank_cl1",
+      "source_ids": [
+        "sai_300456_szse_inquiry_reply_20250626_silex_mems_foundry_rank_s1",
+        "sai_300456_szse_inquiry_reply_20250626_silex_mems_foundry_rank_s2"
+      ],
+      "statement": "Seller-side statutory reply (Sai Microelectronics, the parent selling Silex, replying to the Shenzhen Stock Exchange, 2025-06-26): since 2012 Silex has ranked in the global top five of MEMS foundries by revenue, competing continuously with STMicroelectronics among others, and ranked first among pure-play MEMS foundries in 2019-2023. The ranking is attributed to industry statistics relayed by the seller (no Yole report read); this is a weak, self-interested claim made while selling the asset.",
+      "subject_id": "e1"
+    },
+    {
+      "confidence": 0.55,
+      "demand_proof_level": "guided",
+      "disproof_condition": "條件：Yole 或其他第三方的 MEMS 代工營收排名寫出 Silex 不在前五、或純代工不是第一；或 Silex 自己的年報、公開說明書寫出不同的對手名單。核查頻率：每年（Silex 年報、Yole MEMS 年度報告的公開摘要）。觸發後 48 小時：降這條邊的 confidence，重讀 MEMS 鏡陣列層讀圖的「幾家能做」那一格與 SILEX.ST 敘事的對手段。",
+      "id": "sai_300456_szse_inquiry_reply_20250626_silex_mems_foundry_rank_cl2",
+      "source_ids": [
+        "sai_300456_szse_inquiry_reply_20250626_silex_mems_foundry_rank_s1",
+        "sai_300456_szse_inquiry_reply_20250626_silex_mems_foundry_rank_s2"
+      ],
+      "statement": "Seller-side statutory reply (Sai Microelectronics, the parent selling Silex, replying to the Shenzhen Stock Exchange, 2025-06-26): since 2012 Silex has ranked in the global top five of MEMS foundries by revenue, competing continuously with Teledyne among others, and ranked first among pure-play MEMS foundries in 2019-2023. The ranking is attributed to industry statistics relayed by the seller (no Yole report read); this is a weak, self-interested claim made while selling the asset.",
+      "subject_id": "e2"
+    },
+    {
+      "confidence": 0.55,
+      "demand_proof_level": "guided",
+      "disproof_condition": "條件：Yole 或其他第三方的 MEMS 代工營收排名寫出 Silex 不在前五、或純代工不是第一；或 Silex 自己的年報、公開說明書寫出不同的對手名單。核查頻率：每年（Silex 年報、Yole MEMS 年度報告的公開摘要）。觸發後 48 小時：降這條邊的 confidence，重讀 MEMS 鏡陣列層讀圖的「幾家能做」那一格與 SILEX.ST 敘事的對手段。",
+      "id": "sai_300456_szse_inquiry_reply_20250626_silex_mems_foundry_rank_cl3",
+      "source_ids": [
+        "sai_300456_szse_inquiry_reply_20250626_silex_mems_foundry_rank_s1",
+        "sai_300456_szse_inquiry_reply_20250626_silex_mems_foundry_rank_s2"
+      ],
+      "statement": "Seller-side statutory reply (Sai Microelectronics, the parent selling Silex, replying to the Shenzhen Stock Exchange, 2025-06-26): since 2012 Silex has ranked in the global top five of MEMS foundries by revenue, competing continuously with TSMC among others, and ranked first among pure-play MEMS foundries in 2019-2023. The ranking is attributed to industry statistics relayed by the seller (no Yole report read); this is a weak, self-interested claim made while selling the asset.",
+      "subject_id": "e3"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {
+        "scope": "MEMS foundry revenue ranking (Yole, as relayed by the seller)"
+      },
+      "confidence": 0.6,
+      "dst_id": "co:stmicroelectronics",
+      "id": "e1",
+      "relation": "competes_with",
+      "source_ids": [
+        "sai_300456_szse_inquiry_reply_20250626_silex_mems_foundry_rank_s1",
+        "sai_300456_szse_inquiry_reply_20250626_silex_mems_foundry_rank_s2"
+      ],
+      "src_id": "co:silex_microsystems"
+    },
+    {
+      "attributes": {
+        "scope": "MEMS foundry revenue ranking (Yole, as relayed by the seller)"
+      },
+      "confidence": 0.6,
+      "dst_id": "co:teledyne",
+      "id": "e2",
+      "relation": "competes_with",
+      "source_ids": [
+        "sai_300456_szse_inquiry_reply_20250626_silex_mems_foundry_rank_s1",
+        "sai_300456_szse_inquiry_reply_20250626_silex_mems_foundry_rank_s2"
+      ],
+      "src_id": "co:silex_microsystems"
+    },
+    {
+      "attributes": {
+        "scope": "MEMS foundry revenue ranking (Yole, as relayed by the seller)"
+      },
+      "confidence": 0.6,
+      "dst_id": "co:tsmc",
+      "id": "e3",
+      "relation": "competes_with",
+      "source_ids": [
+        "sai_300456_szse_inquiry_reply_20250626_silex_mems_foundry_rank_s1",
+        "sai_300456_szse_inquiry_reply_20250626_silex_mems_foundry_rank_s2"
+      ],
+      "src_id": "co:silex_microsystems"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "device_chip",
+      "aliases": [
+        "Silex Microsystems",
+        "Silex Microsystems AB",
+        "Silex"
+      ],
+      "attributes": {},
+      "confidence": 0.9,
+      "id": "co:silex_microsystems",
+      "name": "Silex Microsystems",
+      "role": null,
+      "source_ids": [
+        "sai_300456_szse_inquiry_reply_20250626_silex_mems_foundry_rank_s1",
+        "sai_300456_szse_inquiry_reply_20250626_silex_mems_foundry_rank_s2"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "device_chip",
+      "aliases": [
+        "ST Microelectronics",
+        "意法半导体",
+        "意法半導體"
+      ],
+      "attributes": {
+        "ticker": "STM"
+      },
+      "confidence": 0.85,
+      "id": "co:stmicroelectronics",
+      "name": "STMicroelectronics N.V.",
+      "role": null,
+      "source_ids": [
+        "sai_300456_szse_inquiry_reply_20250626_silex_mems_foundry_rank_s1"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "device_chip",
+      "aliases": [
+        "Teledyne"
+      ],
+      "attributes": {
+        "ticker": "TDY"
+      },
+      "confidence": 0.8,
+      "id": "co:teledyne",
+      "name": "Teledyne Technologies Incorporated",
+      "role": null,
+      "source_ids": [
+        "sai_300456_szse_inquiry_reply_20250626_silex_mems_foundry_rank_s1"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "foundry_packaging",
+      "aliases": [
+        "台積電",
+        "2330.TW",
+        "TSM"
+      ],
+      "attributes": {
+        "ticker": "TSM"
+      },
+      "confidence": 0.95,
+      "id": "co:tsmc",
+      "name": "TSMC",
+      "role": null,
+      "source_ids": [
+        "sai_300456_szse_inquiry_reply_20250626_silex_mems_foundry_rank_s1"
+      ],
+      "type": "Company"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "sai_300456_szse_inquiry_reply_20250626_silex_mems_foundry_rank",
+    "evidence_tier": 1,
+    "origin_entity": "Beijing Sai Microelectronics Co., Ltd.",
+    "permission_basis": "深交所重組問詢函之法定回覆（巨潮資訊 static.cninfo.com.cn，2025-06-26）之有限逐字節錄；pypdf 本機抽字、空白正規化（庫內 sai_300456_szse_inquiry_reply_2025_06_26_silex_backlog_excerpt）。",
+    "published_at": "2025-06-26",
+    "publisher": "巨潮資訊（深交所指定披露）",
+    "retrieved_at": "2026-12-10",
+    "source_type": "filing",
+    "storage_permission": "repo_excerpt",
+    "title": "北京赛微电子（300456）2025-06-26 重組問詢函回覆：瑞典 Silex 行業地位——全球 MEMS 代工營收前五、與意法、Teledyne、台積電競爭，2019–2023 純代工第一",
+    "url": "http://static.cninfo.com.cn/finalpage/2025-06-26/1223999952.PDF"
+  },
+  "sources": [
+    {
+      "id": "sai_300456_szse_inquiry_reply_20250626_silex_mems_foundry_rank_s1",
+      "locator": "問題二 回覆——行業地位（PDF 第 27 頁）",
+      "quote": "2012 年至今，标的公司在全球MEMS 代工厂营收排名中一直位居前五，与意 法半导体（ST Microelectronics）、Teledyne、台积电（TSMC）等厂商持续竞争， 2019-2023 年在全球 MEMS 纯代工厂商中位居第一"
+    },
+    {
+      "id": "sai_300456_szse_inquiry_reply_20250626_silex_mems_foundry_rank_s2",
+      "locator": "問題二 回覆——主要客戶情況（PDF 第 27 頁）",
+      "quote": "客户转换成本很高，因此瑞典 Silex 的客户具有较强的粘性。"
+    }
+  ]
+}

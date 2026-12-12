@@ -1,0 +1,15 @@
+Source URL: http://static.cninfo.com.cn/finalpage/2025-06-26/1223999952.PDF
+
+Excerpt:
+SOURCE: 北京赛微电子股份有限公司——关于深圳证券交易所《关于对北京赛微电子股份有限公司的重组问询函》的回复（出售瑞典 Silex）
+URL: http://static.cninfo.com.cn/finalpage/2025-06-26/1223999952.PDF
+PUBLISHED: 2025-06-26
+RETRIEVED: 2026-12-10
+STORAGE: repo_excerpt（法定問詢回覆有限逐字節錄；pypdf 本機抽字、空白正規化）
+NOTE: 賣方（出售 Silex 的母公司）在交易所問詢下的回覆；排名引產業統計、本包沒讀原報告；評估機構同日回覆逐字重複同一段。
+
+【问题二 回复——行業地位（PDF 第 27 頁）】
+"2012 年至今，标的公司在全球MEMS 代工厂营收排名中一直位居前五，与意 法半导体（ST Microelectronics）、Teledyne、台积电（TSMC）等厂商持续竞争， 2019-2023 年在全球 MEMS 纯代工厂商中位居第一"
+
+【问题二 回复——主要客户情况（PDF 第 27 頁）】
+"客户转换成本很高，因此瑞典 Silex 的客户具有较强的粘性。"
