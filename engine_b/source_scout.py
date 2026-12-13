@@ -8,8 +8,10 @@
   搜一手發布日前 `window_days_before_primary` 天到前 1 天誰先講。先計數（便宜），0 就記「沒有人先講」（計數那一列本身就是資料），
   大於 0 才讀，最多 `max_posts_per_query` 則。
 - `gap` 從缺口找：`gap_queries` 的字搜近 90 天；命中另標 `has_checkable`（含數字加單位或連結——**只標不濾**）。
+  2026-12-13 起記每月那一桶（使用者選 A：一次性那一桶到上限後，剩下的缺口字改記每月、上限不動）；只有互動 session 下命令才送。
 - `trail` 順藤摸瓜：指定帳號最近 N 則貼文的引用與回覆對象。
-- `weekly` 影子試用：`shadow_accounts` 每週拉一次新貼文到 `shadow_posts.jsonl`，同一次對上次之後新證實的事件倒著找（記每月那一桶）。
+- `weekly` 影子試用：`shadow_accounts` 每週拉一次新貼文到 `shadow_posts.jsonl`（記每月那一桶）。
+  **不再順便倒著找**（2026-12-13 使用者同意關掉）：那一段用機械組的搜尋字，第一輪回推已知搜不到東西；倒著找只留手動的 `backfill --plan`。
 - `nominate` 提名單：每筆命中由人 `--mark` 判讀（yes／partial／no，追加不覆寫）；**沒判過的不進計數**。
   「在 2 件以上不同事件早於一手」的列在前段，其餘只計數；段內照帳號字母序，**沒有分數、不排名**（G1）。
 `spend` 印兩桶已花與上限；心跳段 1 的那一行由 `heartbeat_line` 組（零網路）。
@@ -76,11 +78,10 @@ REQUIRED_KEYS: tuple[str, ...] = (
     "window_days_before_primary", "max_posts_per_query", "weekly_weekday", "shadow_accounts", "gap_queries",
     "query_forbidden_terms",
 )
-#: 每條路記在哪一桶：回推與一次性的探索記一次性，每週那一步記每月（plan §1 9D.4 第 4 點）。
-ROUTE_BUCKET: Mapping[str, str] = {"backfill": "one_time", "gap": "one_time", "trail": "one_time", "weekly": "monthly"}
+#: 每條路記在哪一桶：回推與順藤摸瓜記一次性，每週那一步與從缺口找記每月（plan §1 9D.4 第 4 點；
+#: 從缺口找 2026-12-13 由一次性改記每月——使用者選 A）。⚠ 每一列在寫入時記下自己的桶：改這張表不會回頭搬舊帳。
+ROUTE_BUCKET: Mapping[str, str] = {"backfill": "one_time", "gap": "monthly", "trail": "one_time", "weekly": "monthly"}
 GAP_WINDOW_DAYS = 90
-#: 每週那一步第一次跑時，倒著找只取一手發布日在這幾天內的事件（之後取「上一次每週那一步還沒看過的」）。
-WEEKLY_FIRST_LOOKBACK_DAYS = 14
 #: 一個事件最多帶幾個公司寫法進查詢字（plan：最多 3 個）。
 MAX_COMPANY_FORMS = 3
 #: 全歷史搜尋查詢字上限（docs.x.com：1,024 字元）。
@@ -901,9 +902,12 @@ def _shadow_pull(session: Session, handle: str, *, today: date) -> str:
             "——since_id 沒有推進，下次從斷點接著抓" + (f"（之前抓過的 {repeat} 則不重寫）" if repeat else ""))
 
 
-def weekly(session: Session, *, today: date, load_inputs: Callable[[], Any] | None = None,
-           load_vocab_fn: Callable[[Any], Vocab] | None = None, own: set[str] | None = None) -> tuple[int, list[str]]:
-    """daily ①a。(exit code, 要印的行)。關著／不是那一天／單價沒核過／這週跑過：只印原因、exit 0、**不送任何請求**。"""
+def weekly(session: Session, *, today: date) -> tuple[int, list[str]]:
+    """daily ①a：只拉影子帳號的新貼文。(exit code, 要印的行)。
+    關著／不是那一天／單價沒核過／這週跑過：只印原因、exit 0、**不送任何請求**。
+
+    ⚠ 2026-12-13 起這一步不搜尋、不計數：原本順便「對上次之後新證實的事件倒著找」，用的是機械組的搜尋字，
+    第一輪回推已知那種字搜不到東西（plan §0.6 第 34、45 條），使用者同意關掉。倒著找要跑就手動 `backfill --plan`。"""
     cfg = session.cfg
     if not cfg["enabled"]:
         return 0, ["找帳號每週那一步：關著（x_scout.enabled=false）——沒有送任何請求"]
@@ -914,33 +918,15 @@ def weekly(session: Session, *, today: date, load_inputs: Callable[[], Any] | No
     state = _load_state(session.scout_dir)
     if state.get("last_weekly") == today.isoformat():
         return 0, [f"找帳號每週那一步：今天（{today.isoformat()}）已經跑過"]
-    from fetchers.x_api import SCOUT_USER_AGENT
-
     lines: list[str] = []
     try:
         for handle in cfg["shadow_accounts"]:
             lines.append(_shadow_pull(session, handle, today=today))
-        inputs = (load_inputs or _load_map_inputs)()
-        events, skipped = scout_events(inputs)
-        # 「上次之後新證實的」＝上一次每週那一步還沒看過的事件（一手日期舊、這週才入圖的也算新）；
-        # 第一次跑沒有上一次，只取一手發布日在最近 WEEKLY_FIRST_LOOKBACK_DAYS 天內的（舊的歸一次性回推，不吃每月那一桶）
-        seen = state.get("weekly_seen_events")
-        if isinstance(seen, list):
-            fresh = [e for e in events if e["event_id"] not in set(seen)]
-            basis = "上次每週那一步之後新證實的事件"
-        else:
-            floor = (today - timedelta(days=WEEKLY_FIRST_LOOKBACK_DAYS)).isoformat()
-            fresh = [e for e in events if str(e["primary_published_at"]) >= floor]
-            basis = f"第一次跑：一手發布日 {floor} 起的事件"
-        summary = backfill(session, fresh, (load_vocab_fn or (lambda i: load_vocab(i.node_names)))(inputs),
-                           route="weekly", own=own)
-        lines.append(f"倒著找（{basis}，{len(fresh)}／{len(events)} 件）：{summary['counts'] or '無'}｜跳過 {skipped or '無'}")
     except ScoutStop as exc:
         lines.append(f"⚠ {_stop_reason(exc)}、停下等你：{exc}")
-        return 0, lines                               # 不記 last_weekly 與看過的事件：下週同一批重來（已查完的由帳去重）
+        return 0, lines                               # 不記 last_weekly：下次從各帳號的 since_id 或斷點接著抓
     state = _load_state(session.scout_dir)
     state["last_weekly"] = today.isoformat()
-    state["weekly_seen_events"] = sorted(e["event_id"] for e in events)
     _save_state(session.scout_dir, state)
     return 0, lines
 
@@ -1008,7 +994,8 @@ def mark(scout_dir: Path, candidate_id: str, verdict: str, *, by: str, now: date
 
 def heartbeat_line(*, scout_dir: Path | None = None, config_path: Path | None = None, now: datetime | None = None) -> str:
     """心跳段 1：「找帳號：本月 $a／15｜一次性回推 $b／10｜影子試用 N 個帳號｜上次每週那一步 MM-DD」；
-    任一桶最近一次是被上限擋下就印「⚠ 已達上限、停下等你」。設定讀不到就說讀不到。"""
+    任一桶最近一次是被上限擋下就印「⚠ 已達上限、停下等你」——只看**現在還記這一桶的路**：
+    一條路改記別桶之後，它在舊桶留下的那一列「被擋下」已經由那個決定解掉，再亮就是恆亮（L14）。設定讀不到就說讀不到。"""
     scout_dir = scout_dir or SCOUT_DIR
     now = now or datetime.now(timezone.utc)
     try:
@@ -1028,9 +1015,11 @@ def heartbeat_line(*, scout_dir: Path | None = None, config_path: Path | None = 
     blocked = []
     month = now.astimezone(timezone.utc).strftime("%Y-%m")
     for bucket in BUCKETS:
-        # 只看有結果的列（佔位不算）；每月那一桶只看本月——上個月被擋，這個月已經重新計（R2 F8）
+        # 只看有結果的列（佔位不算）；每月那一桶只看本月——上個月被擋，這個月已經重新計（R2 F8）；
+        # 那一列的路現在改記別桶的不看（沒記是哪條路的舊列照算，寧可多亮）
         mine = [r for r in rows if r.get("bucket") == bucket and r.get("result") != "reserved"
-                and (bucket != "monthly" or str(r.get("at") or "")[:7] == month)]
+                and (bucket != "monthly" or str(r.get("at") or "")[:7] == month)
+                and ROUTE_BUCKET.get(str(r.get("route")), bucket) == bucket]
         if mine and mine[-1].get("result") == "budget_exhausted":
             blocked.append("一次性" if bucket == "one_time" else "每月")
     open_calls = unsettled(rows)
@@ -1180,7 +1169,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 2
     try:
         if args.command == "weekly":
-            code, lines = weekly(session, today=datetime.now().date(), own=own)
+            code, lines = weekly(session, today=datetime.now().date())
             for line in lines:
                 print(line)
             return code

@@ -321,7 +321,7 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json            # b
 & '.venv\Scripts\python.exe' -m engine_b.source_scout backfill --dry-run [--limit N] # 只列會搜的事件與搜尋字，不送
 & '.venv\Scripts\python.exe' -m engine_b.source_scout backfill --limit N            # 倒著找（記一次性那一桶）
 & '.venv\Scripts\python.exe' -m engine_b.source_scout backfill --plan <清單.json> [--dry-run]  # 只搜清單上的事件、照它的順序與搜尋字
-& '.venv\Scripts\python.exe' -m engine_b.source_scout gap [--dry-run]               # 從缺口找（gap_queries 18 組；12-13 跑了前 6 組）
+& '.venv\Scripts\python.exe' -m engine_b.source_scout gap [--dry-run]               # 從缺口找（gap_queries 18 組；記每月那一桶；12-13 全部跑完）
 & '.venv\Scripts\python.exe' -m engine_b.source_scout trail <handle> [--max N]      # 順藤摸瓜
 & '.venv\Scripts\python.exe' -m engine_b.source_scout nominate                      # 提名單；--mark <candidate_id> yes|partial|no --by <誰>
 ```
@@ -341,9 +341,12 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json            # b
 
 - 帳都在 `library/private/source_scout/`：`runs.jsonl`（每一次呼叫兩列、同一個 `call_id`：送之前 `reserved` 照最壞佔位，送完 `ok` 記實際／`error` 照最壞；
   欄位有端點、查詢字原文與雜湊、回幾個、花費、哪一桶；被擋記 `budget_exhausted`）、`candidates.jsonl`（命中；同一個 `candidate_id` 只寫一次）、
-  `judgments.jsonl`（判讀，追加）、`shadow_posts.jsonl`（影子試用的貼文）、`state.json`（user id 快取、since_id、影子翻頁斷點、上次每週那一步、看過的事件）、
+  `judgments.jsonl`（判讀，追加）、`shadow_posts.jsonl`（影子試用的貼文）、`state.json`（user id 快取、since_id、影子翻頁斷點、上次每週那一步）、
   `.runs.lock`（帳鎖，只存在幾毫秒）。
 - **到上限＝停下等你**：心跳段 1 印「⚠ …已達上限、停下等你」。一次性那一桶從頭累計、不會自己歸零；每月那一桶照 UTC 月份。要加錢＝改上限＝新的付費核准（鑄 `manual` pq2 編號記稽核）。
+  這個燈只看**現在還記這一桶的路**最後一次有沒有被擋：一條路改記別桶之後，它在舊桶留下的那一列不再讓燈亮（12-13 從缺口找在一次性那一桶被擋、之後改記每月——不這樣那個燈會永遠亮著）。
+- **哪條路記哪一桶（2026-12-13 起）**：一次性＝倒著找回推、順藤摸瓜；每月＝每週影子試用、從缺口找。每一列在寫入時記下自己的桶，改對照表不會回頭搬舊帳
+  （前 6 組缺口字的 1.41 美元留在一次性那一桶）。**每週那一步只抓影子帳號**——不搜尋、不計數、不讀線索與等待；倒著找要跑就手動 `backfill --plan`。
 - **心跳印「N 次送出後沒記到結果（照最壞記帳）」**＝送出後行程被砍，佔位照最壞算進已花（寧可多記）。不用修；要對帳就拿 `call_id` 對電表。
 - **心跳印「⚠ 帳有 N 行讀不懂（讀懂之前不送）」**＝上限算不準，一個請求都不送（每週那一步印「⚠ 花費帳有讀不懂的行、停下等你」、exit 0）。
   修法：打開 `runs.jsonl` 找那幾行（通常是寫到一半被砍的最後一行）；**只准把它改成合法的一列、照最壞花費記**，不准刪掉花過的錢。
@@ -351,8 +354,8 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json            # b
 - 同一件事（查詢字 × 時間窗）計數 0（而且沒有翻頁截斷）或讀過一頁就不再送；要重搜得換查詢字。缺口那一條的窗口取整天，同一天重跑不再付錢。
 - 影子試用帳號寫進 `shadow_accounts`、`enabled` 改 true 的那一刻起，每週那一步（`weekly_weekday`，ISO 星期）開始記每月那一桶。
   一個帳號一次最多翻 5 頁；還有下一頁就印「⚠ …還有更早的沒抓完」、since_id 不推進、下次從斷點接（斷點作廢就從 since_id 重翻）。
-- **第一輪跑完的狀態（2026-12-13）**：一次性那一桶帳記 9.81／10、**已到上限**——倒著找、從缺口找、順藤摸瓜三條路都記這一桶，所以現在三條都會被擋
-  （印「one_time 那一桶已花…> 上限」）。`gap_queries` 的 18 組只跑了前 6 組；剩下 12 組要跑，得先由使用者決定它記哪一桶或加上限（報告 §5 第 3 點）。
+- **第一輪跑完的狀態（2026-12-13）**：一次性那一桶帳記 9.81／10、**已到上限**——倒著找回推與順藤摸瓜現在都會被擋（印「one_time 那一桶已花…> 上限」），要再跑得由使用者加上限。
+  `gap_queries` 的 18 組全部跑完：前 6 組記一次性那一桶，使用者選 A 之後剩下 12 組記每月那一桶（2.74 美元）。
   每週那一步不跑缺口字。判讀怎麼判、三條路的問句各是什麼：`docs/reports/2026-12-13-phase9d-discovery-first-read.md` §2。
 - **`nominate` 的「其餘」那一行只點名有 yes 的帳號**，yes 0 的印個數（「另有 N 個帳號 yes 0」）。大量判讀時 `--mark` 一次一則太慢：
   互動 session 寫一支暫存腳本迴圈呼叫模組的 `mark()`（同一個寫入端：不認識的 `candidate_id` 與字彙外的判讀照樣拒收），不自己拼列；判讀帳只追加、最新一筆為準（改判＝再記一筆）。
@@ -382,6 +385,16 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json            # b
 | **3 最窄 rule** | 不新增 `.codex/rules`、不改 `.claude/settings*.json`、不加任何放行；Windows 工作不用重登 |
 | **4 permission contract test** | `tests/test_source_scout.py` 多 7 條：憑證不在不佔位不送（含每週那一步）、`.env` 載入且不覆蓋環境、清單的順序與 `query_mechanical` 與查不到的事件計數、清單形狀、電表三行與提醒門檻、CLI 讀電表不記帳不建資料夾、兩個用量端點的形狀與 UA。變異 11 條全紅（憑證不在照樣佔位、不載 `.env`、`.env` 蓋掉環境、清單順序不照、查不到的靜默丟、不記原本那一串、清單的字不過禁字那一關、讀電表建資料夾、不提醒、電表帶專案名的 UA、餘額形狀不對照回）。真設定那一條改成斷言「關著、單價已核、三個單價就是核過的那三個數」 |
 | **5 端到端 smoke** | 12-13 真資料：`meter` 連讀三次餘額不變（讀電表不花錢）；探針三步每步前後讀餘額（讀數見上一節），帳記 0.18、電表實扣 0.14；`backfill --plan … --dry-run` 34 件全部對得到事件；`weekly` 照舊印「關著」。①a 開了以後的真排程核對留到使用者選了影子帳號、`enabled` 改 true 的隔天（L13） |
+
+#### Sandbox impact review 五步（2026-12-13 晚：Phase 9D Step 9D.10 第 6 點續「每週那一步不再倒著找、從缺口找改記每月那一桶、心跳的燈」）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | **無人值守的可執行面變小。** daily 的命令字串一個字沒改（①a 還是 `python -m engine_b.source_scout weekly`）；`weekly()` 拿掉「對上次之後新證實的事件倒著找」那一段——從此 ①a 走到的端點只剩查帳號 id 與讀它的貼文，**不再呼叫全歷史搜尋與計數、不再讀線索與等待 registry、不再寫候選帳**，一週最壞花費從「影子 1.5 美元＋每件新事件 0.33」變成只有影子 1.5 美元。`state.json` 不再寫 `weekly_seen_events`（舊檔有這個鍵也沒人讀）。從缺口找改記每月那一桶：`gap` 只有互動 session 下命令才送、①a 不讀 `gap_queries`，所以無人值守不受影響；每月上限 15 美元沒動，兩條路合起來照樣被它擋。心跳那一行的「已達上限」燈少亮一種情況（一條路改記別桶後留在舊桶的那一列）；沒記是哪條路的舊列照亮。沒有新增連網主機、憑證、寫入路徑 |
+| **2 skill／prompt／本檔** | 本節；「找帳號怎麼跑」那一節（哪條路記哪一桶、第一輪跑完的狀態、`state.json` 的欄位）；`harvest_config.json` 的 `_doc`；ARCHITECTURE 找帳號那一列與心跳段 1。不動排程 prompt、不動任何 9E 正在量的步驟 |
+| **3 最窄 rule** | 不新增 `.codex/rules`、不改 `.claude/settings*.json`、不加任何放行；Windows 工作不用重登 |
+| **4 permission contract test** | `tests/test_source_scout.py`：原「只倒著找沒看過的」那一條改成「每週那一步只抓影子帳號——讀線索與等待的入口一被叫就炸、送出的只有兩種呼叫、帳上只有兩種端點、不建候選帳；沒有影子帳號時一個請求都不送」；缺口那一條多斷言「全記每月那一桶」；心跳那一條多三句（改記別桶的舊列不亮、還記這一桶的路被擋照亮、兩桶都擋就兩個都印）。9D.4 原有的不動：影子貼文碰不到 registry 寫入端、上限 fail closed、憑證不在不送、帳讀不懂不送 |
+| **5 端到端 smoke** | 12-13 晚真資料：`spend` 由「⚠ …已達上限、停下等你（一次性）」變成沒有 ⚠ 的那一行；`gap --dry-run` 列 12 組、已搜過的 6 組由帳去重；`gap` 真的送：12 組、188 則、帳記每月那一桶 2.74 美元、一次性那一桶仍是 9.81。⚠ **L13 真驗收併入 12-14 05:1x 真排程**：①a 三個帳號各一行、**沒有「倒著找（…）」那一行**、帳上當天的列只有 `user_lookup` 與 `user_posts` 兩種端點、心跳那一行沒有 ⚠ |
 
 #### Sandbox impact review（2026-12-13：Phase 9D Step 9D.10 第 2–5 點「回推跑完、讀帳切行、提名單那一行、缺口字」）
 

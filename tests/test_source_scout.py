@@ -202,9 +202,7 @@ def test_monthly_bucket_is_separate_and_resets_by_month(tmp_path: Path) -> None:
               {"at": NOW.isoformat(), "bucket": "one_time", "cost_usd": 10.0, "result": "ok"})
     client = FakeClient(timeline=[{"id": "9", "text": "hi", "created_at": "2026-12-13T00:00:00Z"}])
     session = make_session(tmp_path, client, shadow_accounts=["shadowguy"])
-    code, lines = ss.weekly(session, today=TODAY, load_inputs=lambda: Inputs(leads={}, watches=[],
-                                                                                  layers_of=lambda _l: LayerHits()),
-                            load_vocab_fn=lambda _i: VOCAB)
+    code, lines = ss.weekly(session, today=TODAY)
     assert code == 0 and not any("上限" in line for line in lines)
     assert [c[0] for c in client.calls] == ["get_user_id", "get_user_posts_page"]
     # 這個月每月那一桶差 0.01 就滿：快取了 user id，讀一頁最壞 20 × 0.005 = 0.10 放不下 → 一個請求都不送
@@ -214,8 +212,7 @@ def test_monthly_bucket_is_separate_and_resets_by_month(tmp_path: Path) -> None:
     state.pop("last_weekly")
     (tmp_path / "scout" / "state.json").write_text(json.dumps(state), encoding="utf-8")
     client.calls.clear()
-    code, lines = ss.weekly(session, today=TODAY, load_inputs=lambda: pytest.fail("上限擋下後不該再往下走"),
-                            load_vocab_fn=lambda _i: VOCAB)
+    code, lines = ss.weekly(session, today=TODAY)
     assert code == 0 and client.calls == []
     assert any(line.startswith("⚠ 已達上限、停下等你") for line in lines)
     assert "⚠" in ss.heartbeat_line(scout_dir=tmp_path / "scout", config_path=tmp_path / "harvest_config.json", now=NOW)
@@ -274,8 +271,7 @@ def test_unreadable_ledger_sends_nothing(tmp_path: Path) -> None:
         ss.backfill(make_session(tmp_path, client), [EVENT], VOCAB)
     session = make_session(tmp_path, client, shadow_accounts=["shadowguy"])
     (tmp_path / "scout" / "state.json").write_text(json.dumps({"user_ids": {"shadowguy": "4242"}}), encoding="utf-8")
-    code, lines = ss.weekly(session, today=TODAY, load_inputs=lambda: pytest.fail("停下後不該往下走"),
-                            load_vocab_fn=lambda _i: VOCAB)
+    code, lines = ss.weekly(session, today=TODAY)
     assert code == 0 and lines[-1].startswith("⚠ 花費帳有讀不懂的行、停下等你")
     assert client.calls == []
     assert "⚠ 帳有 1 行讀不懂（讀懂之前不送）" in ss.heartbeat_line(
@@ -464,6 +460,8 @@ def test_gap_marks_checkable_without_filtering(tmp_path: Path) -> None:
     assert (client.calls[0][1]["start"], client.calls[0][1]["end"]) == ("2026-09-15T00:00:00Z", "2026-12-13T23:59:59Z")
     cands = ss._read_jsonl(tmp_path / "scout" / "candidates.jsonl")[0]  # noqa: SLF001
     assert [(c["handle"], c["has_checkable"]) for c in cands] == [("a", True), ("b", False)]   # 兩則都記
+    # 2026-12-13 使用者選 A：從缺口找改記每月那一桶（一次性那一桶花滿也不擋它；它自己被每月上限擋）
+    assert {r["bucket"] for r in runs(tmp_path)} == {"monthly"}
     # R2 F6：同一天重跑不再付錢、不灌候選
     client.calls.clear()
     assert ss.gap(session)["counts"] == {"already_searched": 1} and client.calls == []
@@ -503,8 +501,7 @@ def test_trail_records_quoted_and_replied_authors_with_worst_case_3n(tmp_path: P
 def test_weekly_off_sends_nothing(tmp_path: Path, over: dict[str, Any], needle: str) -> None:
     client = FakeClient(timeline=[{"id": "1"}])
     session = make_session(tmp_path, client, shadow_accounts=["shadowguy"], **over)
-    code, lines = ss.weekly(session, today=TODAY, load_inputs=lambda: pytest.fail("不該讀帳"),
-                            load_vocab_fn=lambda _i: VOCAB)
+    code, lines = ss.weekly(session, today=TODAY)
     # 在每週那一步的門口就停（只印一行原因），不是走進去才被 Session.call 的第二道擋下
     assert code == 0 and len(lines) == 1 and lines[0].startswith("找帳號每週那一步：") and needle in lines[0]
     assert client.calls == [] and not (tmp_path / "scout").exists()
@@ -532,7 +529,7 @@ def test_shadow_posts_never_reach_the_lead_registry(tmp_path: Path, monkeypatch:
                 {"id": "99", "text": "older", "created_at": "2026-12-10T00:00:00Z"}]
     client = FakeClient(timeline=timeline)
     session = make_session(tmp_path, client, shadow_accounts=["ShadowGuy"])
-    code, lines = ss.weekly(session, today=TODAY, load_inputs=inputs_fixture, load_vocab_fn=lambda _i: VOCAB)
+    code, lines = ss.weekly(session, today=TODAY)
     assert code == 0, lines
     assert _lead_registry_digest() == before
     shadow, bad = ss.read_shadow_posts(tmp_path / "scout")
@@ -549,13 +546,12 @@ def test_shadow_timeline_paginates_resumes_and_holds_since_id_while_truncated(tm
                                                                               monkeypatch: pytest.MonkeyPatch) -> None:
     """R2 F3：翻到上限還有下一頁＝截斷：印出來、since_id 不推進、斷點存起來，下次從斷點接著抓；翻完才推進。"""
     monkeypatch.setattr(ss, "SHADOW_MAX_PAGES", 2)
-    empty = lambda: Inputs(leads={}, watches=[], layers_of=lambda _l: LayerHits())  # noqa: E731
     pages = [{"posts": [{"id": "300"}, {"id": "299"}], "next_token": "t1"},
              {"posts": [{"id": "298"}], "next_token": "t2"},
              {"posts": [{"id": "297"}], "next_token": None}]
     client = FakeClient(pages=pages)
     session = make_session(tmp_path, client, shadow_accounts=["shadowguy"])
-    code, lines = ss.weekly(session, today=TODAY, load_inputs=empty, load_vocab_fn=lambda _i: VOCAB)
+    code, lines = ss.weekly(session, today=TODAY)
     assert code == 0 and lines[0].startswith("⚠ 影子試用 shadowguy：新貼文 3 則，還有更早的沒抓完")
     state = json.loads((tmp_path / "scout" / "state.json").read_text(encoding="utf-8"))
     assert "shadowguy" not in (state.get("since_ids") or {})                              # 截斷不推進
@@ -567,8 +563,8 @@ def test_shadow_timeline_paginates_resumes_and_holds_since_id_while_truncated(tm
     state.pop("last_weekly")
     (tmp_path / "scout" / "state.json").write_text(json.dumps(state), encoding="utf-8")
     client.calls.clear()
-    code, lines = ss.weekly(session, today=TODAY, load_inputs=empty, load_vocab_fn=lambda _i: VOCAB)
-    assert lines[0] == "影子試用 shadowguy：新貼文 1 則"
+    code, lines = ss.weekly(session, today=TODAY)
+    assert lines == ["影子試用 shadowguy：新貼文 1 則"]
     sent = [c[1] for c in client.calls if c[0] == "get_user_posts_page"]
     assert [(s["pagination_token"], s["start_time"], s["since_id"]) for s in sent] == [
         ("t2", "2026-12-07T00:00:00Z", None)]
@@ -586,9 +582,7 @@ def test_shadow_refetch_does_not_rewrite_posts_already_kept(tmp_path: Path) -> N
     (tmp_path / "scout" / "state.json").write_text(json.dumps({
         "user_ids": {"shadowguy": "4242"}, "since_ids": {"shadowguy": "100"}}), encoding="utf-8")
     ss._append(tmp_path / "scout" / "shadow_posts.jsonl", {"handle": "shadowguy", "post_id": "150"})  # noqa: SLF001
-    code, lines = ss.weekly(session, today=TODAY, load_inputs=lambda: Inputs(leads={}, watches=[],
-                                                                              layers_of=lambda _l: LayerHits()),
-                            load_vocab_fn=lambda _i: VOCAB)
+    code, lines = ss.weekly(session, today=TODAY)
     assert lines[0] == "影子試用 shadowguy：新貼文 1 則（之前抓過的 1 則不重寫）"
     assert [p["post_id"] for p in ss.read_shadow_posts(tmp_path / "scout")[0]] == ["150", "151"]
 
@@ -603,7 +597,7 @@ def test_shadow_resume_token_that_fails_is_dropped(tmp_path: Path) -> None:
         "shadow_resume": {"shadowguy": {"since_id": "100", "start_time": None, "pagination_token": "old",
                                         "newest_id": "150"}}}), encoding="utf-8")
     with pytest.raises(XApiError):
-        ss.weekly(session, today=TODAY, load_inputs=lambda: pytest.fail("x"), load_vocab_fn=lambda _i: VOCAB)
+        ss.weekly(session, today=TODAY)
     state = json.loads((tmp_path / "scout" / "state.json").read_text(encoding="utf-8"))
     assert state["shadow_resume"] == {} and state["since_ids"] == {"shadowguy": "100"}
 
@@ -626,17 +620,24 @@ def test_source_scout_imports_no_registry_writer() -> None:
                        "query.bottleneck.company_name_forms"}
 
 
-def test_weekly_backfills_only_events_it_has_not_seen(tmp_path: Path) -> None:
-    client = FakeClient(total=0)
-    session = make_session(tmp_path, client)
-    (tmp_path / "scout").mkdir()
-    (tmp_path / "scout" / "state.json").write_text(json.dumps({"weekly_seen_events": ["lead:L1#n:oe"]}), encoding="utf-8")
-    code, lines = ss.weekly(session, today=TODAY, load_inputs=inputs_fixture, load_vocab_fn=lambda _i: VOCAB)
-    assert code == 0
-    assert len([c for c in client.calls if c[0] == "count_all"]) == 1                      # 只有 watch:w1
-    assert "1／2 件" in lines[-1]
-    state = json.loads((tmp_path / "scout" / "state.json").read_text(encoding="utf-8"))
-    assert state["weekly_seen_events"] == ["lead:L1#n:oe", "watch:w1"]
+def test_weekly_only_pulls_shadow_accounts_and_never_searches(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """2026-12-13 使用者同意關掉：每週那一步不再順便對新證實的事件倒著找（機械組的搜尋字第一輪已知搜不到東西）。
+    無人值守走到的端點只剩查帳號 id 與讀它的貼文——不讀線索與等待、不計數、不搜尋。"""
+    monkeypatch.setattr(ss, "_load_map_inputs", lambda: pytest.fail("每週那一步不該讀線索與等待"))
+    client = FakeClient(total=5, posts=[{"id": "1", "username": "x", "created_at": "2026-11-01T00:00:00Z"}],
+                        timeline=[{"id": "7", "text": "hi", "created_at": "2026-12-13T00:00:00Z"}])
+    session = make_session(tmp_path, client, shadow_accounts=["shadowguy"])
+    code, lines = ss.weekly(session, today=TODAY)
+    assert code == 0 and lines == ["影子試用 shadowguy：新貼文 1 則"]
+    assert [c[0] for c in client.calls] == ["get_user_id", "get_user_posts_page"]
+    assert {r["endpoint"] for r in runs(tmp_path)} == {"user_lookup", "user_posts"}
+    assert not (tmp_path / "scout" / "candidates.jsonl").exists()
+    # 沒有影子帳號時這一步什麼都不送，照樣記今天跑過
+    quiet = FakeClient()
+    (tmp_path / "quiet").mkdir()
+    code, lines = ss.weekly(make_session(tmp_path / "quiet", quiet), today=TODAY)
+    assert (code, lines, quiet.calls) == (0, [], [])
+    assert ss._load_state(tmp_path / "quiet" / "scout") == {"last_weekly": "2026-12-14"}  # noqa: SLF001
 
 
 # ---------------------------------------------------------------- 提名單
@@ -743,6 +744,14 @@ def test_heartbeat_line_reads_both_buckets_and_flags(tmp_path: Path) -> None:
     # 每月那一桶上個月被擋，這個月已經重新計：不亮
     seed_runs(tmp_path, {"at": "2026-11-30T23:00:00+00:00", "bucket": "monthly", "cost_usd": 0, "result": "budget_exhausted"})
     assert "已達上限" not in ss.heartbeat_line(scout_dir=tmp_path / "scout", config_path=config, now=NOW)
+    # 一條路改記別桶之後，它在舊桶留下的「被擋下」不再亮（2026-12-13：從缺口找在一次性那一桶被擋、之後改記每月）；
+    # 還記這一桶的路被擋照亮
+    seed_runs(tmp_path, {"at": NOW.isoformat(), "bucket": "one_time", "route": "gap", "cost_usd": 0, "result": "budget_exhausted"})
+    assert "已達上限" not in ss.heartbeat_line(scout_dir=tmp_path / "scout", config_path=config, now=NOW)
+    seed_runs(tmp_path, {"at": NOW.isoformat(), "bucket": "one_time", "route": "backfill", "cost_usd": 0, "result": "budget_exhausted"})
+    assert "**已達上限、停下等你**（一次性）" in ss.heartbeat_line(scout_dir=tmp_path / "scout", config_path=config, now=NOW)
+    seed_runs(tmp_path, {"at": NOW.isoformat(), "bucket": "monthly", "route": "gap", "cost_usd": 0, "result": "budget_exhausted"})
+    assert "（一次性、每月）" in ss.heartbeat_line(scout_dir=tmp_path / "scout", config_path=config, now=NOW)
     broken = tmp_path / "broken.json"
     broken.write_text("{}", encoding="utf-8")
     assert "設定讀不到" in ss.heartbeat_line(scout_dir=tmp_path / "scout", config_path=broken, now=NOW)
@@ -797,7 +806,7 @@ def test_missing_credential_books_nothing_and_sends_nothing(tmp_path: Path) -> N
     assert ss.spent(runs(tmp_path), "one_time", now=NOW) == 0
     # 每週那一步：印一行原因、exit 0、不記今天跑過（下次同一批重來）
     weekly = make_session(tmp_path, NoTokenClient(), shadow_accounts=["shadowa"])
-    code, lines = ss.weekly(weekly, today=TODAY, load_inputs=inputs_fixture, load_vocab_fn=lambda _i: VOCAB)
+    code, lines = ss.weekly(weekly, today=TODAY)
     assert code == 0 and lines == ["⚠ 憑證讀不到、停下等你：X API 憑證讀不到（missing_x_bearer_token）——沒有送、沒有記帳"]
     assert runs(tmp_path) == [] and "last_weekly" not in ss._load_state(tmp_path / "scout")  # noqa: SLF001
 
