@@ -142,7 +142,11 @@ def test_real_config_is_closed_and_capped_as_approved() -> None:
     assert (cfg["enabled"], cfg["unit_prices_verified"]) == (False, True)
     assert cfg["unit_prices"] == {"post_read": 0.005, "user_read": 0.01, "counts_request": 0.01}
     assert (cfg["one_time_cap_usd"], cfg["monthly_cap_usd"]) == (10, 15)
-    assert cfg["shadow_accounts"] == [] and cfg["gap_queries"] == []
+    assert cfg["shadow_accounts"] == []
+    # 缺口搜尋字 9D.10 填（使用者要補的散熱、電力、台日供應鏈排最前，接著是「拆」的 15 層）：每一組都過得了送出前那一關、不重複
+    gaps = cfg["gap_queries"]
+    assert len(gaps) == len(set(gaps)) == 18
+    assert all(ss.check_query(f"{q} -is:retweet", cfg) for q in gaps)
     assert all("@" not in t for t in cfg["query_forbidden_terms"])
 
 
@@ -663,6 +667,17 @@ def test_nominations_have_no_score_fixed_order_and_skip_unjudged() -> None:
     assert "score" not in flat and "rank" not in flat
 
 
+def test_printed_nominations_name_only_accounts_with_a_yes(capsys: pytest.CaptureFixture[str]) -> None:
+    """其餘那一行只點名有 yes 的帳號，yes 0 的印個數（2026-12-13 第一輪把幾百個 yes 0 印成一行、讀不了；不靜默丟，INV-3）。"""
+    cands = [_cand("l1", "late", "e5", -3), _cand("q1", "quiet", "e1", 2), _cand("r1", "rare", "e1", 4)]
+    marks = [{"candidate_id": "l1", "mark": "yes"}, {"candidate_id": "q1", "mark": "no"},
+             {"candidate_id": "r1", "mark": "partial"}]
+    ss._print_nominations(ss.nominations(cands, marks))  # noqa: SLF001
+    out = capsys.readouterr().out
+    assert "late yes 1" in out and "另有 2 個帳號 yes 0" in out
+    assert "quiet" not in out and "rare" not in out
+
+
 def test_mark_appends_and_rejects_unknown(tmp_path: Path) -> None:
     scout = tmp_path / "scout"
     ss._append(scout / "candidates.jsonl", _cand("k1", "kim", "e1", 3))  # noqa: SLF001
@@ -673,6 +688,18 @@ def test_mark_appends_and_rejects_unknown(tmp_path: Path) -> None:
         ss.mark(scout, "nope", "yes", by="tester", now=NOW)
     with pytest.raises(ValueError):
         ss.mark(scout, "k1", "great", by="tester", now=NOW)
+
+
+def test_post_text_with_unicode_line_separators_stays_one_row(tmp_path: Path) -> None:
+    """貼文原文帶 U+2028／U+2029／U+0085 時那一列不得被從中間切開（2026-12-13 回推 537 筆實際撞到 1 筆）。"""
+    scout = tmp_path / "scout"
+    odd = _cand("u1", "uma", "e1", 3) | {"text": "first\u2028second\u2029third\u0085fourth"}
+    ss._append(scout / "candidates.jsonl", odd)  # noqa: SLF001
+    ss._append(scout / "candidates.jsonl", _cand("u2", "uma", "e2", 4))  # noqa: SLF001
+    rows, bad = ss._read_jsonl(scout / "candidates.jsonl")  # noqa: SLF001
+    assert (bad, [r["candidate_id"] for r in rows]) == (0, ["u1", "u2"])
+    assert rows[0]["text"] == odd["text"]
+    ss.mark(scout, "u1", "yes", by="tester", now=NOW)                                        # 判得到那一筆
 
 
 # ---------------------------------------------------------------- 心跳那一行

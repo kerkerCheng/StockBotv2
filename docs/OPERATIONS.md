@@ -320,7 +320,7 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json            # b
 & '.venv\Scripts\python.exe' -m engine_b.source_scout backfill --dry-run [--limit N] # 只列會搜的事件與搜尋字，不送
 & '.venv\Scripts\python.exe' -m engine_b.source_scout backfill --limit N            # 倒著找（記一次性那一桶）
 & '.venv\Scripts\python.exe' -m engine_b.source_scout backfill --plan <清單.json> [--dry-run]  # 只搜清單上的事件、照它的順序與搜尋字
-& '.venv\Scripts\python.exe' -m engine_b.source_scout gap [--dry-run]               # 從缺口找（gap_queries；9D.10 填）
+& '.venv\Scripts\python.exe' -m engine_b.source_scout gap [--dry-run]               # 從缺口找（gap_queries 18 組；12-13 跑了前 6 組）
 & '.venv\Scripts\python.exe' -m engine_b.source_scout trail <handle> [--max N]      # 順藤摸瓜
 & '.venv\Scripts\python.exe' -m engine_b.source_scout nominate                      # 提名單；--mark <candidate_id> yes|partial|no --by <誰>
 ```
@@ -350,6 +350,13 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json            # b
 - 同一件事（查詢字 × 時間窗）計數 0（而且沒有翻頁截斷）或讀過一頁就不再送；要重搜得換查詢字。缺口那一條的窗口取整天，同一天重跑不再付錢。
 - 影子試用帳號寫進 `shadow_accounts`、`enabled` 改 true 的那一刻起，每週那一步（`weekly_weekday`，ISO 星期）開始記每月那一桶。
   一個帳號一次最多翻 5 頁；還有下一頁就印「⚠ …還有更早的沒抓完」、since_id 不推進、下次從斷點接（斷點作廢就從 since_id 重翻）。
+- **第一輪跑完的狀態（2026-12-13）**：一次性那一桶帳記 9.81／10、**已到上限**——倒著找、從缺口找、順藤摸瓜三條路都記這一桶，所以現在三條都會被擋
+  （印「one_time 那一桶已花…> 上限」）。`gap_queries` 的 18 組只跑了前 6 組；剩下 12 組要跑，得先由使用者決定它記哪一桶或加上限（報告 §5 第 3 點）。
+  每週那一步不跑缺口字。判讀怎麼判、三條路的問句各是什麼：`docs/reports/2026-12-13-phase9d-discovery-first-read.md` §2。
+- **`nominate` 的「其餘」那一行只點名有 yes 的帳號**，yes 0 的印個數（「另有 N 個帳號 yes 0」）。大量判讀時 `--mark` 一次一則太慢：
+  互動 session 寫一支暫存腳本迴圈呼叫模組的 `mark()`（同一個寫入端：不認識的 `candidate_id` 與字彙外的判讀照樣拒收），不自己拼列；判讀帳只追加、最新一筆為準（改判＝再記一筆）。
+- **讀這裡的 JSONL 只照 `\n` 切行**（別用 `splitlines()`）：貼文原文會帶 U+2028、U+2029、U+0085，`splitlines()` 會把那一列從中間切開、變成「讀不懂的行」
+  （12-13 回推 537 筆裡撞到 1 筆；模組自己的讀法已改，另寫腳本讀帳時照做）。
 
 #### Sandbox impact review 五步（2026-12-12：Phase 9D Step 9D.4「找帳號的機制」）
 
@@ -374,6 +381,15 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json            # b
 | **3 最窄 rule** | 不新增 `.codex/rules`、不改 `.claude/settings*.json`、不加任何放行；Windows 工作不用重登 |
 | **4 permission contract test** | `tests/test_source_scout.py` 多 7 條：憑證不在不佔位不送（含每週那一步）、`.env` 載入且不覆蓋環境、清單的順序與 `query_mechanical` 與查不到的事件計數、清單形狀、電表三行與提醒門檻、CLI 讀電表不記帳不建資料夾、兩個用量端點的形狀與 UA。變異 11 條全紅（憑證不在照樣佔位、不載 `.env`、`.env` 蓋掉環境、清單順序不照、查不到的靜默丟、不記原本那一串、清單的字不過禁字那一關、讀電表建資料夾、不提醒、電表帶專案名的 UA、餘額形狀不對照回）。真設定那一條改成斷言「關著、單價已核、三個單價就是核過的那三個數」 |
 | **5 端到端 smoke** | 12-13 真資料：`meter` 連讀三次餘額不變（讀電表不花錢）；探針三步每步前後讀餘額（讀數見上一節），帳記 0.18、電表實扣 0.14；`backfill --plan … --dry-run` 34 件全部對得到事件；`weekly` 照舊印「關著」。①a 開了以後的真排程核對留到使用者選了影子帳號、`enabled` 改 true 的隔天（L13） |
+
+#### Sandbox impact review（2026-12-13：Phase 9D Step 9D.10 第 2–5 點「回推跑完、讀帳切行、提名單那一行、缺口字」）
+
+**daily 的命令字串一個字沒改、沒有新增連網主機、憑證、寫入路徑；`enabled` 仍是 false、`shadow_accounts` 仍是空的（①a 照舊只印「關著」）。** 改的三樣：
+①讀帳只照 `\n` 切行（原本 `splitlines()` 會把帶 U+2028 類字元的那一列切壞）——每週那一步開了以後讀同一本帳，行為只差「原本讀不懂的那種列現在讀得懂」，
+花費帳（`runs.jsonl`）裝的是查詢字不是貼文原文，沒有實例受影響；②`nominate` 其餘那一行的排版（只有互動 session 會跑）；③`gap_queries` 由空填成 18 組——
+只有互動 session 下 `gap` 才會送，每週那一步不讀它，而且一次性那一桶已到上限、現在下了也會被擋。心跳段 1 那一行從今天起印「⚠ …已達上限、停下等你（一次性）」，到使用者決定之前每天都印。
+測試：`tests/test_source_scout.py` 多 2 條（帶分行字元的一列讀回來還是一列且判得到；其餘那一行只點名有 yes 的、yes 0 印個數），真設定那一條改成「18 組、不重複、每組過信箱與禁字那一關」。
+端到端：真帳 656 筆候選 `nominate` 印「沒判過的 0 筆」、`spend` 印一次性 9.81／10。
 
 #### Sandbox impact review 五步（2026-12-12：Phase 9D Step 9D.3「成績單接上發現地圖、最早提到它的管道、心跳段 5 一行與兩個到期提醒；拆舊帳號計分表殘骸」）
 

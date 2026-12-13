@@ -210,11 +210,14 @@ def query_hash(query: str) -> str:
 
 
 def _read_jsonl(path: Path) -> tuple[list[dict[str, Any]], int]:
-    """(讀得懂的列, 讀不懂的行數)。檔不存在＝還沒有任何一列。"""
+    """(讀得懂的列, 讀不懂的行數)。檔不存在＝還沒有任何一列。
+
+    只照 `\\n` 切行，不用 `splitlines()`：貼文原文會帶 U+2028／U+2029／U+0085，`json.dumps(ensure_ascii=False)` 不轉義它們，
+    `splitlines()` 會把那一列從中間切開、兩半都讀不懂（2026-12-13 回推 537 筆裡實際撞到）。"""
     if not path.exists():
         return [], 0
     rows, bad = [], 0
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8").split("\n"):
         if not line.strip():
             continue
         try:
@@ -1082,7 +1085,9 @@ def _print_nominations(result: Mapping[str, Any]) -> None:
             print(f"    · {y['event_id'] or '（沒有事件）'}｜早 {y['days_early']} 天｜{y['route']}｜{str(y['text'] or '')[:120]}")
     if not result["front"]:
         print("  （沒有）")
-    print("— 其餘（只計數）：" + ("、".join(f"{e['handle']} yes {len(e['yes'])}" for e in result["rest"]) or "（沒有）"))
+    named = [e for e in result["rest"] if e["yes"]]          # yes 0 的只印個數：第一輪 366 個帳號裡 329 個是 yes 0
+    print("— 其餘（只計數）：" + ("、".join(f"{e['handle']} yes {len(e['yes'])}" for e in named) or "（沒有 yes）")
+          + f"｜另有 {len(result['rest']) - len(named)} 個帳號 yes 0")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
