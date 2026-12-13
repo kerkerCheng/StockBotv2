@@ -2802,3 +2802,52 @@ lead 到終局 27（停放 26、入圖包 1）／lead 新登 15／節錄新存 4
 - **大掃除：33 個 tmp_* 的活指法只有「library/private/tmp_X」一種**｜9D.7 私有暫存｜已改：搬到 source_trace／drain_tools，舊名殘留指向 0
 
 **本段候選狀態移動 0（宣告都沒改）／鑄 ra_admission 2（[1047] 被 [1048] 取代）／抽查 1（乾淨，事後抓到缺陷 1）／名冊隨包 staged 2 家／節錄新存 5／程式 0 處。**
+
+## 七十八、2026-12-14 清晨（排程喚醒）：守門清完後進攻走圖——第 6、7 型全部到終局，OCS 四條非 MEMS 路線各有具名供應商的包
+
+**做了什麼**：
+- 守門：判語意等待 307 對；線索 62 則到終局（含 18 則 SNS 缺層線索逐則停放、附缺層名）。結帳 round_left 空、closure-gate exit 0，之後轉進攻。
+- 進攻（走圖九型，題庫、不進結帳）：登記走圖線索 28 則，做到終局 27 則、排入 pq1 1 則。
+  - 第 6 型「供貨走不到錨」10 家全部處理。Navitas 部分停放並記缺層「AI 伺服器電源」；Hammond 等具名揭露；Ewellix 已有舊線索、沒重做。
+    Sandisk 補 [1055]（`tech:ai_compute_buildout enables tech:nand`，用 Micron 10-K 已在圖上的兩句）。
+    FTAI、Intel、Agility 是走圖不沿 is_variant_of 的假陽性；Ouster、Arbe 經 robotaxi（錨刻意不登記）；中科院微電子所是建模洞。
+  - 第 7 型「沒人供應」18 格全部處理。OCS 四條非 MEMS 路線各鑄一包：液晶 Coherent [1049]、機械手 Telescent [1052]、壓電 HUBER+SUHNER [1053]、矽光 iPronics [1054]。
+    scale_out／scale_up_cpo、logistics_tote_transfer、non_leading_edge_fab 是覆蓋掃描不算 is_variant_of 的假陽性；robotaxi_fleet 是需求端系統節點。
+    scale_across_components 交給第 9 型的重複判定；ILM 與 module_integrated_laser_source 還沒有廠商具名發表；兩個孤立節點與 robotaxi 的相機、超音波兩格不在本題材。
+    燃料氣處理已有 10-27 的停放線索。
+  - 第 8 型「建模待補」6 格做了 3 格。AMD [1056]（補兩條 develops，純機械）；POET [1057]（6-K s9 補直接供貨邊）。
+    星形耦合器排入 pq1：舊引文 s3 寫「OEM partner」，抽取記的 URL（Sivers 官網）寫「ODM partner」，引文出自 Enablence 版本的同一份稿。
+    重切 s1–s4 會連動 ENA.V 判讀、`prod_els_8ch_module` 讀圖與 fact_anchors 的引用，留給下一輪。
+- 鑄號 [1049]–[1057]，其中 [1050]、[1051] 是 sync 自動鑄的拆層提案；抽查都沒抽中。名冊 staged 2 家：HUBER+SUHNER（HUBN.SW）、iPronics（私人公司，代號 null）。
+
+**自己的錯（當下改）**：
+①Coherent 走廊重放的 supersedes 一開始用檔案位元組的 sha256，被判 conflict。改用 `canonical_extraction_hash` 後通過。
+②線索從 triaged_go 直接推 action_prepared 是非法轉移，要先經 researching。
+③燃料氣處理那格沒先查舊線索就登記、triage、重搜了一次；舊線索 10-27 已誠實停放。重送的轉移被拒收、帳沒有變。之後的腳本改成先查、已有就跳過。
+④送出一條空的 `python -` 佔位命令，卡住後在背景被停掉；查過沒有殘留行程。
+⑤POET 那包為了取線索 id 又重跑了登記腳本。重送的 triage 與 advance 都被拒收，狀態核過沒亂。
+⑥星形耦合器線索的 triage 理由寫「收工時刻到、排入 pq1」，但當時是 07:11、還沒到 07:20。真正的原因是重切引文的連動來不及核，以本段為準。
+
+**收尾**：07:15 停開新題，比收工時刻早 5 分鐘，停下原因記 time。第 8 型剩下的三格都要讀新文件；`wafer_level_photonic_integration` 和 [1057] 是同一份 6-K，不能拆兩包。
+做深與三條線卡改版照排程喚醒的規則沒開。本輪沒有新錨。
+
+**發現**（連到哪個目標｜落在哪）：
+- **走圖兩支掃描都不沿 is_variant_of**：bottleneck 的往上索引、coverage_gaps 的間接第二跳都不算。今天命中的有 FTAI、Intel、Agility（第 6 型），以及 scale_out_cpo、scale_up_cpo、logistics_tote_transfer、non_leading_edge_fab（第 7 型），共 7 例｜走圖的訊噪比｜只記：is_variant_of 是否傳需求、是否算覆蓋屬走圖規則的開發判斷，7 例列在本節，研究這一側不處置
+- **OCS 四條非 MEMS 路線的具名供應商**：液晶 Coherent、機械手 Telescent、壓電 HUBER+SUHNER（白皮書自述 DirectLight 用壓電致動器）、矽光 iPronics（2026-09 Series B、NVIDIA 參投）｜MEMS 鏡陣列層「什麼會讓它被換掉」｜[1049] [1052] [1053] [1054]
+- **NAND 製造層沒接到任何錨**：圖上唯一接到錨的 NAND 節點 `tech:3d_nand_manufacturing` 是 [505] 刻意不併的證據不足節點｜需求鏈｜[1055]
+- **KV 快取儲存層 `tech:ai_context_memory_storage` 也沒有往上的邊**：Micron、NVIDIA 經別的路徑有錨，所以走圖不會命中｜需求鏈｜只記：補了不讓走圖任何一格變，等有只供這一層的公司時再補
+- **Enablence 新聞稿的舊引文與 URL 版本不符（OEM／ODM）**，和 Coherent 舊引文同型｜引文逐字（L6）｜`lead_24634e326d84955d5cd459a3dabb94e0`
+- **台達 2025 年報沒寫資料中心電源用 GaN 或 SiC；TI 2023 客戶案例具名台達伺服器電源用 TI GaN**｜NVTS「什麼會讓它被換掉」｜`lead_0ccecc4ab79d7882b9575ce51a9a1da0`
+- **NVIDIA 10-Q（0001045810-26-000101）：媒體說的 neocloud 融資挫折，原文是承諾以融資為條件（320 億美元）**｜需求錨大買家健康度｜只記
+- **日月光、矽品 11–12 月向 16 家設備商、9 家廠務商各下十億元級採購**｜封測設備與廠務兩層｜[1050] [1051]
+- **臻鼎（禮鼎）向 GIGAVIS 取得設備 18.65 億元，ew_3712 沒有連到這則**｜載板設備層｜只記
+- **Hammond 積壓訂單連兩季環比下降**｜變壓器層｜`lead_9487f426`
+- **耐特的 25.76% 是半導體加 BBU 合計，BBU 單獨約 6.6%**｜BBU 層｜`lead_9f042218`
+- **Forgent 10-K 核實 Powertrain 營收數字**｜PCR 層｜`lead_13b7e476`
+- **漢測與 ficonTEC 合作 CPO 測試（中央社）**：可能就是 ew_4331 問的羅博特科台灣夥伴；獵奇是第二家耦合設備商的候選（ew_4313 等一手）｜CPO 耦合與測試｜只記
+- **以下各項沒找到要的資料（負面結果）**｜各題｜負面結果：
+  - Niterra 的 1,200 億日圓目標
+  - 資料中心燃料氣處理撬的具名訂單（Parker 那則是燃機進氣過濾）
+  - UCL 2024 Optics Express 論文（PDF 回 500、Optica 全文頁是驗證碼、不繞過）
+
+**本段候選狀態移動 0／鑄 ra_admission 7（[1049] [1052]–[1057]）＋拆層提案 2（[1050] [1051]）／抽查 0／名冊隨包 staged 2 家／節錄新存 0（入圖時才寫）／程式 0 處。**
