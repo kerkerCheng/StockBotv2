@@ -312,7 +312,7 @@ def test_frontend_people_table_stays_a_table_and_empty_channels_collapse() -> No
         assert jargon not in body and jargon not in fn("discoveryPersonLine"), jargon
     gist = fn("reportCardGist")
     assert ".reduce(" not in gist and ".sort(" not in gist           # 頁首幾句只照抄已經算好的格子
-    assert "app.appendChild(reportCardGist(payload));" in fn("renderReportCard")
+    assert "app.appendChild(reportCardGist(payload, Boolean(glance)));" in fn("renderReportCard")
 
 
 def test_frontend_block_only_lays_out_and_reads_labels_from_the_artifact() -> None:

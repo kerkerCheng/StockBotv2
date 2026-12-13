@@ -740,6 +740,30 @@ def _discovery_view(payload: Mapping[str, Any] | None) -> dict[str, Any] | None:
             "absences": payload.get("absences") or {}, "freshness": payload.get("freshness")}
 
 
+#: 成績單頁真的讀的 positions 欄（2026-12-13 使用者：「成績單頁面舊的部分要刪嗎? 現在應該拆光了?」）。原本整份 artifact 照送：
+#: 1.2 MB 裡頁面讀的不到三成——舊店那幾段（入圖日那條線、舊店逐列與計數、賭注收斂）10-07 起畫面就不印，卻每次都送到手機。
+#: 只**挑**欄、不重算；其餘照留在 artifact（心跳與 outcome 腳本照讀）。paper 線的逐列不在這裡——分好組的那一份在 `claims`。
+_REPORT_POSITIONS_KEYS = ("kind", "generated_at", "theme_cohort", "price_budget")
+_REPORT_LANES = ("live", "paper")
+
+#: paper 線逐列、圖預測逐列：只送畫面印的欄（查核欄——線索 id、錨點來源字串、敘事 id、各基準的原始值——留在 artifact）。
+_CLAIM_ROW_KEYS = ("ticker", "company_id", "anchor_date", "anchor_state", "current_state", "absolute_return",
+                   "pre_anchor_return", "excess_QQQ", "excess_theme_cohort", "theme_cohort_absence", "note",
+                   "first_named_by", "first_named_absence")
+
+
+_PREDICTION_ROW_KEYS = ("node", "unit", "kind", "outcome", "wrong_kind", "created_on", "expires")
+
+
+def _positions_view(positions: Mapping[str, Any]) -> dict[str, Any]:
+    view: dict[str, Any] = {k: positions.get(k) for k in _REPORT_POSITIONS_KEYS}
+    lanes = positions.get("lanes")
+    view["lanes"] = None if lanes is None else {
+        lane: {k: v for k, v in (lanes.get(lane) or {}).items() if not (lane == "paper" and k == "rows")}
+        for lane in _REPORT_LANES if lane in lanes}
+    return view
+
+
 async def report_card(request: Request) -> Response:
     """「成績單」頁：我們說過的話、追過的來源，後來對不對。
 
@@ -748,7 +772,8 @@ async def report_card(request: Request) -> Response:
     paper 線照「寫下判斷那天宣告的候選狀態」分組——組照 `.meta.json` 的 `claim_groups`（敘事現在能宣告的幾種，0 也印），
     退役的宣告值（11-03 前的等回落，中文在 `retired_states`）、字彙外或沒記下的狀態照列在後面（不消失，INV-3；
     當時說的話照當時的字分組，不改寫成今天的讀法——INV-6）；組內照 artifact 的列序（代號字母序），**不照報酬排**（排了就是
-    跨檔全序，G1），也不算組平均（量測才幾週，平均是雜訊；brainstorm F4）。
+    跨檔全序，G1）。每一組的等權與同期比 QQQ（`summary`）**照抄** outcome 腳本算好的 `by_anchor_state`——本路由不算任何平均
+    （2026-12-13 使用者「上」：10-28 定的「不上頁」改掉；跟每週一短版那一行「紙上籃子」同一格數字）。
     positions 讀不到＝整頁 503（骨架就是它）；另兩份讀不到，那一段寫讀不到、別段照出。"""
     discovery, discovery_absence = _optional_state(request, "discovery_map")
     positions, missing = _optional_state(request, "positions")
@@ -764,17 +789,22 @@ async def report_card(request: Request) -> Response:
               for g in vocab.get(key) or ()}
     labels.setdefault(CLAIM_UNRECORDED, "寫下那天的狀態沒記下")
 
-    # 每列多兩個中文標籤（複本，不動讀進來的 payload）；其餘照抄
-    rows = [{**row, "anchor_label": labels.get(str(row.get("anchor_state")), row.get("anchor_state")),
+    # 每列只挑畫面印的欄、多兩個中文標籤（複本，不動讀進來的 payload）
+    paper = (positions.get("lanes") or {}).get("paper") or {}
+    rows = [{**{k: row.get(k) for k in _CLAIM_ROW_KEYS},
+             "anchor_label": labels.get(str(row.get("anchor_state")), row.get("anchor_state")),
              "current_label": labels.get(str(row.get("current_state")), row.get("current_state"))}
-            for row in ((positions.get("lanes") or {}).get("paper") or {}).get("rows") or ()]
+            for row in paper.get("rows") or ()]
     keys = list(declared)
     keys += sorted({str(r.get("anchor_state") or CLAIM_UNRECORDED) for r in rows} - set(keys))
+    # 每組的等權與同期比 QQQ：照抄 outcome 腳本的 `by_anchor_state`（沒記下狀態的那一組，它的鍵叫 unknown）；舊 artifact 沒有＝None
+    by_state = paper.get("by_anchor_state") or {}
     claims = []
     for key in keys:
         members = [r for r in rows if str(r.get("anchor_state") or CLAIM_UNRECORDED) == key]
         claims.append({"key": key, "label": labels.get(key, key), "declared": key in declared, "n": len(members),
-                       "measured": sum(1 for r in members if r.get("absolute_return") is not None), "rows": members})
+                       "measured": sum(1 for r in members if r.get("absolute_return") is not None), "rows": members,
+                       "summary": by_state.get("unknown" if key == CLAIM_UNRECORDED else key)})
 
     # 圖預測對錯表：照終局分組（組序照 `.meta.json` 的 `prediction_outcomes.order`，字彙外的照列在後面）；每列多層名與讀法的
     # 中文（複本）。不算對錯的終局（改寫、非斷言）畫面只印件數——由 `prediction_outcomes.unjudged` 宣告，讀不到就全部當判過的列出。
@@ -791,7 +821,8 @@ async def report_card(request: Request) -> Response:
         order += sorted((set(outcome_labels) | {str(r.get("outcome")) for r in p_rows}) - set(order))
         prediction_groups = []
         for key in order:
-            members = [{**r, "node_label": names.get(str(r.get("node"))) or r.get("node"),
+            members = [{**{k: r.get(k) for k in _PREDICTION_ROW_KEYS},
+                        "node_label": names.get(str(r.get("node"))) or r.get("node"),
                         "kind_label": (kinds.get(str(r.get("kind"))) or {}).get("short") or r.get("kind")}
                        for r in p_rows if str(r.get("outcome")) == key]
             if members:
@@ -801,13 +832,15 @@ async def report_card(request: Request) -> Response:
     return _json({
         "api_version": API_VERSION,
         "title": "成績單",
-        "positions": positions,
+        "positions": _positions_view(positions),
         "claims": claims,
         "claims_absence": (None if declared else {
             "kind": "vocabulary_unavailable",
             "reason": "`.meta.json` 沒有 claim_groups（字彙表早於成績單）——這次照 artifact 裡出現的狀態分組、"
                       "0 檔的組不印；重跑 materialize 就會補上"}),
-        "predictions": predictions,
+        # 逐份已經分好組在 `prediction_groups`——同一批列不送兩次（分不了組時 predictions 本身就是缺席或 None，照原樣送）
+        "predictions": ({k: v for k, v in predictions.items() if k != "rows"}
+                        if prediction_groups is not None else predictions),
         "prediction_groups": prediction_groups,
         "discovery_map": _discovery_view(discovery),
         "absences": {"structure_readings": readings_absence, "discovery_map": discovery_absence},

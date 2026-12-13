@@ -2022,9 +2022,8 @@ def build_positions_artifact(results: Sequence[Mapping[str, Any]],
         # NAV 摘要（Phase 1 Step 1.8）：bucket 分布、最大單筆占 NAV——**只呈現**，心跳段 4 讀它。
         # `None` ＝ 這次沒算（舊呼叫端），不是「沒有持股」；讀不到持股時 `status` 照實帶出來。
         "nav_exposure": None if nav_exposure is None else dict(nav_exposure),
-        # 時序（2026-09-11）。**照抄 `outcome_if_settled_today` 落的檔案，不重算**——
-        # 沒有歷史就做不了樣本外驗證（ROADMAP §F：保存當時的 PIT view，事後對 actual 算誤差）。
-        "aggregate_series": _outcome_series(),
+        # ⚠ 2026-12-13：`aggregate_series`（每天把 outcome 腳本落的等權時序最後 180 列抄進來，約 0.9 MB）拿掉——
+        # 全庫沒有任何讀者（畫面 10-07 起不印、心跳與測試都不讀）。歷史本身照舊住 outcome 腳本落的那個檔，沒動。
         "anchor_health": None if health is None else {
             **{k: v for k, v in health.items() if k not in {"first", "last"}},
             "first": _iso(health["first"]), "last": _iso(health["last"]),
@@ -2873,29 +2872,6 @@ def _source_doc_published() -> dict[str, Any]:
                 "MATCH (d:SourceDoc) WHERE d.id IS NOT NULL RETURN d.id AS id, d.published_at AS published_at")}
     finally:
         driver.close()
-
-
-def _outcome_series(limit: int = 180) -> dict[str, Any]:
-    """等權聚合的時序。唯讀既有檔案；壞掉的行跳過但**不靜默丟掉整串**（INV-3）。"""
-    path = (Path(__file__).resolve().parents[1] / "library" / "private" / "decision_lab"
-            / "outcome_aggregate.jsonl")
-    if not path.is_file():
-        return {"rows": [], "skipped": 0,
-                "reason": "尚無時序——2026-09-11 起才累積；在那之前是覆寫制，"
-                          "只有當天一個快照（所以歷史拿不回來，不是讀不到）"}
-    rows: list[dict[str, Any]] = []
-    skipped = 0
-    for line in path.read_text(encoding="utf-8").splitlines():
-        text = line.strip()
-        if not text:
-            continue
-        try:
-            rows.append(json.loads(text))
-        except ValueError:
-            skipped += 1
-    rows.sort(key=lambda r: str(r.get("date") or ""))
-    return {"rows": rows[-limit:], "skipped": skipped,
-            "reason": None if rows else "檔案存在但沒有可解析的列"}
 
 
 #: 「沒有產頁」的規則句（Phase 9C 第 6 題）——跟著 `.meta.json` 的 `no_page` 走到 API 與前端。

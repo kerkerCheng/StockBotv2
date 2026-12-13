@@ -2552,10 +2552,6 @@ const PREDICTION_COLUMNS = [
   { title: '寫下', cell: (row) => el('td', 'nowrap', row.created_on) },
   { title: '到期', cell: (row) => el('td', 'nowrap', row.expires) },
 ];
-const PREDICTION_WRONG_COLUMN = {
-  title: '錯的種類', cell: (row, labels) => el('td', null, row.wrong_kind ? ((labels.wrong_kinds || {})[row.wrong_kind] || row.wrong_kind) : '—'),
-};
-
 function predictionTable(rows, columns, labels) {
   const wrap = el('div', 'table-wrap');
   const t = el('table', 'rank');
@@ -2620,9 +2616,6 @@ function renderPredictions(table, groups) {
       });
       sec.appendChild(more);
     });
-  } else {
-    // 舊路徑（沒有分組，例如 API 早於成績單）：照整張印，不藏
-    sec.appendChild(predictionTable(table.rows || [], [...PREDICTION_COLUMNS, PREDICTION_WRONG_COLUMN], labels));
   }
   if ((table.unreadable_nodes || []).length) {
     sec.appendChild(el('p', 'warn', `▲ ledger 有壞行的節點不在表內：${table.unreadable_nodes.map((n) => n.node).join('、')}`));
@@ -2764,6 +2757,8 @@ function renderPositionLanes(payload, detailSet, card) {
   if (barsNote) sec.appendChild(barsNote);
   for (const lane of LANE_ORDER) {
     const entry = lanes[lane] || {};
+    // 真的買的那條線是空的、也沒出事：頁首那一句已經說了「還沒有成交紀錄」，這裡不再放一個空的小節（同一件事全頁一次）
+    if (lane === 'live' && !entry.n && !entry.absence && !(entry.unmatched_sells || []).length && !(entry.problems || []).length) continue;
     sec.appendChild(el('h3', null, LANE_TITLES[lane]));
     if (entry.absence) {
       sec.appendChild(el('p', 'warn', `▲ ${entry.absence.reason}（${entry.absence.kind}）——不是 0，也不是「還沒有列」。`));
@@ -2785,7 +2780,8 @@ function renderPositionLanes(payload, detailSet, card) {
     if (powerLaw) facts.appendChild(el('li', null, powerLaw));
     sec.appendChild(facts);
     if (lane === 'paper') {
-      // 成績單（2026-10-28）：照寫下判斷那天宣告的候選狀態分組（/api/v1/report-card 分好、組內照代號）；不照報酬排、不算組平均
+      // 成績單（2026-10-28）：照寫下判斷那天宣告的候選狀態分組（/api/v1/report-card 分好、組內照代號）；不照報酬排。
+      // 各組的等權 2026-12-13 起印（使用者「上」；照抄 outcome 腳本那一格，前端不算）
       sec.appendChild(el('p', 'note', '下面照當時說的分組：一點一檔，越右邊漲越多。'));
       if (card && card.claims_absence) sec.appendChild(el('p', 'warn', `▲ ${card.claims_absence.reason}`));
       ((card && card.claims) || []).forEach((group) => sec.appendChild(claimGroup(group, detailSet)));
@@ -2798,12 +2794,13 @@ function renderPositionLanes(payload, detailSet, card) {
 /* ⚠ 2026-10-28：「追蹤表」頁（renderPositions）與「帳號計分表」頁（renderScorecard）併成「成績單」（renderReportCard，下面）。
    各段去處：兩條線的樣本數、量測起始、power-law 三量→照留在最上面；paper 線逐檔長表→照「當時說的」分組＋點圖，逐檔點開才畫；
    圖預測對錯表→照留；帳號計分表→最下面一段一帳號一列（三個基準並排），完整格點開那個帳號才畫；取價筆數與組成員清單是查核用，拿掉
-   （截掉、缺價、組讀不到照樣說）。`/api/v1/positions` 照留；舊 `account_scorecard` artifact 與 `/api/v1/account-scorecard` 已於 2026-12-06（Phase 9A）退役。 */
+   （截掉、缺價、組讀不到照樣說）。`/api/v1/positions` 2026-12-10 拆掉（畫面只讀 `/api/v1/report-card`）；舊 `account_scorecard` artifact 與 `/api/v1/account-scorecard` 已於 2026-12-06（Phase 9A）退役。 */
 
 /* ---------- 成績單（2026-10-28 使用者照推薦：追蹤表、帳號計分表併成一頁；brainstorm 2026-10-28 定案 7） ----------
    回答「我們說過的話、追過的來源，後來對不對」。資料由 /api/v1/report-card 接好、分好（paper 線照寫下那天宣告的候選狀態分組，
    組內照代號）；這裡只畫。每組一張點圖：一點一檔、橫軸是寫下後到現在的報酬，落在同一格的往上疊——
-   **不照報酬排、不算平均**（量測才幾週，排出來的是雜訊；brainstorm F4）：點圖只讓你看分布長什麼樣、離 2 倍多遠。 */
+   **不照報酬排**（量測才幾週，排出來的是雜訊；brainstorm F4）：點圖只讓你看分布長什麼樣、離 2 倍多遠。
+   各組的等權與同期比 QQQ 原本也不印（同一條 F4）；2026-12-13 使用者改成印——數字照抄 outcome 腳本，這裡不算。 */
 
 /** 一組的點圖。座標換算只住這裡：格寬從 5 個百分點起跳，點會擠在一起才放寬（版面，不是分級）。 */
 function claimDots(rows) {
@@ -2872,6 +2869,12 @@ function claimGroup(group, detailSet) {
   const box = el('div', 'claim-group');
   box.appendChild(el('h3', null, `當時說「${group.label}」：${group.n} 檔` + (group.n ? `（算得出報酬 ${group.measured}）` : '')));
   if (!group.n) return box;
+  // 這一組的等權（2026-12-13 使用者「上」）：照抄 outcome 腳本算好的那一格；量不到的組不印這一行
+  const agg = (group.summary || {}).aggregate || {};
+  if (agg.measured) {
+    box.appendChild(el('p', 'note', `等權 ${signedPct(agg.absolute)}｜同期比 ${agg.benchmark || 'QQQ'} ${signedPct(agg.excess)}`
+      + `｜${group.summary.measurement_start || '—'} 起` + (group.summary.small_sample ? '｜小樣本' : '')));
+  }
   box.appendChild(claimDots(group.rows) || el('p', 'note', '這一組還沒有一檔算得出報酬——每一檔的原因在逐檔表。'));
   const more = el('details', 'claim-rows');
   more.appendChild(el('summary', null, `逐檔（${group.n}，照代號）`));
@@ -3063,9 +3066,82 @@ function renderDiscoveryMap(map, absence) {
   return sec;
 }
 
+/* 一眼（2026-12-13 使用者：「有沒有一個指標能一目了然，現在看不太出來」；同一則「照建議」把各組的等權搬上頁）：
+   這一頁最上面先回答一件事——**照我們寫下判斷那天說「可開」的買，後來同期比 QQQ 多還是少**（跟每週一短版那一行
+   「紙上籃子」同一格數字，不另立定義）。其餘各組並排當對照：可開那一條上色、其餘灰色（主角一個，其餘是脈絡）。
+   每個數都是 outcome 腳本算好、/report-card 照抄的（`claims[].summary`）——這裡不相加、不相減、不排序：組序照字彙表宣告的
+   順序。條的長度只是版面（同一把尺、零線＝QQQ），不是分級；樣本多短（最久幾天、滿 12 個月幾檔）印在同一塊，不印每次都一樣的警語。 */
+const HEADLINE_CLAIM = 'open';
+
+function reportCardGlance(payload) {
+  const number = (g) => ((g.summary || {}).aggregate || {}).excess;
+  const groups = (payload.claims || []).filter((g) => g.n);
+  const measured = groups.filter((g) => typeof number(g) === 'number');
+  // 小樣本的組不畫條（三檔的平均會把整把尺拉長、搶走主角）——數字照印在下面那一行，不消失；主角那一組再小也畫
+  const drawn = measured.filter((g) => g.key === HEADLINE_CLAIM || !g.summary.small_sample);
+  if (!drawn.length) return null;
+  const lead = drawn.find((g) => g.key === HEADLINE_CLAIM);
+  const bench = ((drawn[0].summary.aggregate || {}).benchmark) || 'QQQ';
+  const box = el('section', 'panel glance');
+  box.appendChild(el('h2', null, `照我們當時說的買，後來比 ${bench} 多還是少`));
+  if (lead) {
+    const hero = el('div', 'hero-num ' + signClass(number(lead)), signedPct(number(lead)));
+    box.appendChild(hero);
+    box.appendChild(el('p', 'hero-cap', `當時說「${lead.label}」的 ${lead.n} 檔等權，各從寫下那天起算`
+      + `（最早 ${lead.summary.measurement_start || '—'}），同期比 ${bench}`
+      + (lead.summary.small_sample ? '｜小樣本' : '')));
+  } else {
+    box.appendChild(el('p', 'hero-cap', '還沒有一檔是寫下時就說「可開」而且量得到報酬的——下面是其他各組。'));
+  }
+  let extent = 0.05;
+  drawn.forEach((g) => { extent = Math.max(extent, Math.abs(number(g))); });
+  extent *= 1.15;
+  const pct = (v) => 50 + (v / extent) * 50;
+  const rows = el('div', 'glance-rows');
+  drawn.forEach((g) => {
+    const v = number(g);
+    const agg = g.summary.aggregate || {};
+    const row = el('div', 'glance-row' + (g === lead ? ' lead' : ''));
+    const who = el('div', 'who', g.label);
+    who.appendChild(el('small', null, `${g.n} 檔` + (g.summary.small_sample ? '・小樣本' : '')));
+    row.appendChild(who);
+    const track = el('div', 'gap-track');
+    const zero = el('div', 'gap-zero');
+    zero.style.left = '50%';
+    track.appendChild(zero);
+    const bar = el('div', 'glance-bar ' + (v < 0 ? 'neg' : 'pos'));
+    bar.style.left = pct(Math.min(0, v)) + '%';
+    bar.style.width = Math.max(pct(Math.max(0, v)) - pct(Math.min(0, v)), 0.6) + '%';
+    track.title = `當時說「${g.label}」：等權 ${signedPct(agg.absolute)}，同期比 ${bench} ${signedPct(v)}`
+      + `（${agg.measured ?? '—'}/${g.n} 檔量得到，${g.summary.measurement_start || '—'} 起）`;
+    track.appendChild(bar);
+    row.appendChild(track);
+    row.appendChild(el('div', 'val', signedPct(v)));
+    rows.appendChild(row);
+  });
+  const axis = el('div', 'glance-row glance-axis');
+  axis.appendChild(el('div'));
+  const ends = el('div', 'ends');
+  [`輸 ${bench}`, bench, `贏 ${bench}`].forEach((text) => ends.appendChild(el('span', null, text)));
+  axis.appendChild(ends);
+  axis.appendChild(el('div'));
+  rows.appendChild(axis);
+  box.appendChild(rows);
+  const small = measured.filter((g) => !drawn.includes(g));
+  const unmeasured = groups.filter((g) => typeof number(g) !== 'number');
+  const left = small.map((g) => `「${g.label}」${g.n} 檔 ${signedPct(number(g))}（小樣本）`)
+    .concat(unmeasured.map((g) => `「${g.label}」${g.n} 檔（還算不出，不是 0）`));
+  if (left.length) box.appendChild(el('p', 'note', `沒畫的：${left.join('、')}`));
+  const pl = (((payload.positions || {}).lanes || {}).paper || {}).power_law || {};
+  const year = (pl.maturity || {})['12m'] || {};
+  box.appendChild(el('p', 'note', `到過 2 倍的 ${pl.reached_2x_ever ?? '—'} 檔｜最久的一檔才 ${pl.max_days_held ?? '—'} 天`
+    + `（滿 12 個月的 ${year.matured ?? '—'} 檔）`));
+  return box;
+}
+
 /* 頁首幾句（2026-12-13 使用者：「想一下我會想看到甚麼，甚麼對我有幫助」）：這一頁每一段先給一句答案。
-   數字全是 artifact 已經算好的那幾格——不相加、不另算、不比哪一組好。 */
-function reportCardGist(payload) {
+   數字全是 artifact 已經算好的那幾格——不相加、不另算、不比哪一組好。「我們寫下判斷的」那一句在上面那一塊（一眼）印過了就不再印。 */
+function reportCardGist(payload, hasGlance) {
   const box = el('section', 'panel gist');
   const list = el('ul', 'fact-lines gist-lines');
   const add = (label, text) => {
@@ -3076,7 +3152,7 @@ function reportCardGist(payload) {
   };
   const lanes = (payload.positions || {}).lanes || {};
   const paper = lanes.paper || {};
-  if (paper.n) {
+  if (paper.n && !hasGlance) {
     const agg = paper.aggregate || {};
     const pl = paper.power_law || {};
     add('我們寫下判斷的', `${paper.n} 檔（${paper.measurement_start || '—'} 起算）等權 ${signedPct(agg.absolute)}，`
@@ -3124,7 +3200,9 @@ async function renderReportCard(anchor) {
     head.appendChild(badges);
   }
   app.appendChild(head);
-  app.appendChild(reportCardGist(payload));
+  const glance = reportCardGlance(payload);
+  if (glance) app.appendChild(glance);
+  app.appendChild(reportCardGist(payload, Boolean(glance)));
 
   // 兩條線（Phase 5）：我們真的買的、我們寫下判斷的——分母分開；樣本數與量測起始日在每條線的第一行，先於報酬（樣本效度先於數字）。
   // paper 線照「寫下那天宣告的候選狀態」分組（不是一張照代號的長表）。

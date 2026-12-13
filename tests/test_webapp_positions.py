@@ -233,16 +233,26 @@ def client(tmp_path):
     return TestClient(create_app(tmp_path))
 
 
-def test_report_card_serves_the_artifact_verbatim(client) -> None:
-    """2026-12-10（Phase 9C Step 9C.6）：獨立的 `/api/v1/positions` 拆掉（404，不留別名）——畫面讀成績單那一條，照抄同一份。"""
+def test_report_card_only_carries_what_the_page_reads(client) -> None:
+    """2026-12-10（Phase 9C Step 9C.6）：獨立的 `/api/v1/positions` 拆掉（404，不留別名）——畫面讀成績單那一條。
+    2026-12-13（使用者：「成績單頁面舊的部分要刪嗎? 現在應該拆光了?」）：成績單那一條只送畫面讀的欄——舊店的逐列、計數、
+    賭注收斂、入圖日那條線照留在 artifact（心跳與 outcome 腳本讀），不再每次送到手機；照抄、不重算。"""
     assert client.get("/api/v1/positions").status_code == 404
     body = client.get("/api/v1/report-card").json()
     payload = fake_positions_payload()
     positions = body["positions"]
     assert positions["kind"] == "positions"
-    assert positions["rows"] == payload["rows"] and positions["live"] == payload["live"]
-    assert positions["counters"] == payload["counters"]
+    for old in ("rows", "live", "counters", "bet_convergence", "aggregate", "power_law", "notes", "nav_exposure"):
+        assert old in payload and old not in positions, old
+    assert positions["theme_cohort"] == payload.get("theme_cohort") and positions["price_budget"] == payload.get("price_budget")
     assert body["analyst_view_tickers"] == ["COHR"]
+
+
+def test_positions_artifact_no_longer_copies_the_outcome_series() -> None:
+    """`aggregate_series`（outcome 腳本落的等權時序抄一份，約 0.9 MB）全庫沒有讀者——拿掉；時序本身照舊住 outcome 腳本落的檔。"""
+    assert "aggregate_series" not in fake_positions_payload()
+    source = (ROOT / "webapp" / "materialize.py").read_text(encoding="utf-8")
+    assert "def _outcome_series(" not in source and '"aggregate_series":' not in source
 
 
 def test_absent_is_503_with_its_own_remedy(tmp_path) -> None:

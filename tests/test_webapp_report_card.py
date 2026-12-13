@@ -3,7 +3,8 @@
 守四件事：
 1. **照我們說過的話分組、組只有一份**：組＝敘事能宣告的四種候選狀態（`CANDIDATE_STATES_DECLARABLE`，0 也印）；
    字彙外或沒記下的狀態照列在後面——每一列恰好一組，不會從成績單安靜消失（INV-3）。
-2. **不排、不算**：組內照 artifact 的列序（代號），不照報酬排（G1）；路由不算任何組平均；「現在」的狀態字跟著字彙走
+2. **不排、不算**：組內照 artifact 的列序（代號），不照報酬排（G1）；路由不算任何組平均——2026-12-13 起每組帶一塊
+   `summary`，是 outcome 腳本算好的那一格照抄；「現在」的狀態字跟著字彙走
    （撤回、舊版這兩個出口的標籤住 `alpha.candidates.PAPER_STATE_EXITS`，L16）。
 3. **讀不到的分開說**：positions 讀不到＝503；計分表／讀圖讀不到＝那一段寫讀不到、別段照出；字彙表沒有分組＝照出現的狀態分、說原因。
 4. **畫面**：導覽列 5 頁、`#/account-scorecard` 落到成績單最下面那一段（2026-12-12 起是「誰在指路」）、點圖不排序。
@@ -102,6 +103,46 @@ def test_group_rows_keep_the_artifact_order_and_no_average_is_computed(tmp_path)
         assert not any(k in c for k in ("mean", "median", "average", "rank")), c["key"]
 
 
+def test_group_summary_is_copied_from_the_outcome_script_not_computed_here(tmp_path) -> None:
+    """2026-12-13 使用者「上」：每組的等權與同期比 QQQ 上頁。數字**照抄** outcome 腳本的 `by_anchor_state`（跟每週一短版
+    ④ 那一行同一格）——故意放一個跟逐列對不起來的值，證明路由沒有自己算；沒記下狀態那一組對到腳本的 `unknown`；
+    舊 artifact 沒有這一塊＝None（畫面那一行不印），不是 0。"""
+    by_state = {"pass": {"n": 2, "aggregate": {"absolute": 0.777, "excess": -0.123, "benchmark": "QQQ", "measured": 2},
+                         "measurement_start": "2026-10-05", "small_sample": True},
+                "unknown": {"n": 1, "aggregate": {"absolute": None, "excess": None, "measured": 0}}}
+    lanes = {"live": {"n": 0, "rows": []},
+             "paper": {"n": len(PAPER), "measured": 4, "rows": PAPER, "by_anchor_state": by_state}}
+    state = StateArtifactStore(tmp_path / "state")
+    state.write(fake_positions_payload(lanes=lanes))
+    write_vocabularies(ArtifactStore(tmp_path))
+    body = TestClient(create_app(tmp_path)).get("/api/v1/report-card").json()
+    by = {c["key"]: c for c in body["claims"]}
+    assert by["pass"]["summary"] == by_state["pass"]                           # 0.777 不是 (−0.2＋0.1)/2：照抄
+    assert by["unrecorded"]["summary"] == by_state["unknown"]
+    assert by["missing"]["summary"] is None and by["open"]["summary"] is None
+    old = {c["key"]: c for c in _client(tmp_path / "old").get("/api/v1/report-card").json()["claims"]}
+    assert all(c["summary"] is None for c in old.values())
+
+
+def test_the_page_payload_carries_each_row_once_and_only_printed_columns(tmp_path) -> None:
+    """同一批列不送兩次（paper 逐列只在 `claims`、圖預測逐份只在 `prediction_groups`）；每列只帶畫面印的欄——
+    查核欄（敘事 id、錨點來源字串）留在 artifact。"""
+    rows = [{**r, "brief_id": "ib_x", "anchor_source": "paper@…"} for r in PAPER]
+    lanes = {"live": {"n": 0, "rows": []}, "paper": {"n": len(rows), "measured": 4, "rows": rows}}
+    state = StateArtifactStore(tmp_path / "state")
+    state.write(fake_positions_payload(lanes=lanes))
+    write_vocabularies(ArtifactStore(tmp_path))
+    from webapp.structure_readings import build_structure_readings_artifact
+    state.write(build_structure_readings_artifact(rows=[], predictions=PREDICTIONS))
+    body = TestClient(create_app(tmp_path)).get("/api/v1/report-card").json()
+    assert "rows" not in body["positions"]["lanes"]["paper"] and body["positions"]["lanes"]["paper"]["n"] == len(rows)
+    assert set(body["positions"]["lanes"]) == {"live", "paper"}
+    shipped = [r for c in body["claims"] for r in c["rows"]]
+    assert len(shipped) == len(rows) and not any("brief_id" in r or "anchor_source" in r for r in shipped)
+    assert "rows" not in body["predictions"] and body["predictions"]["wrong_total"] == 1
+    assert sum(g["n"] for g in body["prediction_groups"]) == len(PREDICTIONS["rows"])
+
+
 def test_current_state_labels_follow_the_vocabulary(tmp_path) -> None:
     body = _client(tmp_path).get("/api/v1/report-card").json()
     rows = {r["ticker"]: r for c in body["claims"] for r in c["rows"]}
@@ -176,3 +217,35 @@ def test_frontend_report_card_page() -> None:
     assert "function renderReportCard(" in source and "function claimDots(" in source
     assert "function renderScorecardRetired(" not in source and "function renderDiscoveryMap(" in source
     assert ".sort(" not in source
+
+
+def test_frontend_glance_leads_with_one_number_and_computes_nothing() -> None:
+    """2026-12-13 使用者：「有沒有一個指標能一目了然，現在看不太出來」——頁首一塊：主角是當時說「可開」那一組同期比 QQQ
+    （跟每週一短版 ④ 那一行同一格），其餘各組並排當對照。照抄 `claims[].summary`：不相加、不相減、不排序（組序照字彙表）；
+    小樣本的組不畫條、數字照印（不消失）；真的買的那條線是空的就不再放一個空小節；預測表的舊路徑（沒分組照整張印）拆掉。"""
+    source = (ROOT / "webapp" / "static" / "app.js").read_text(encoding="utf-8")
+
+    def fn(name: str) -> str:
+        return source.split(f"function {name}(", 1)[1].split("\n}\n", 1)[0]
+
+    assert "const HEADLINE_CLAIM = 'open';" in source
+    glance = fn("reportCardGlance")
+    assert ".reduce(" not in glance and ".sort(" not in glance
+    assert "g.summary" in glance and "small_sample" in glance and "沒畫的" in glance and "max_days_held" in glance
+    assert "g.key === HEADLINE_CLAIM || !g.summary.small_sample" in glance
+    page = fn("renderReportCard")
+    assert page.index("reportCardGlance(payload)") < page.index("reportCardGist(payload") < page.index("renderPositionLanes(")
+    assert "group.summary" in fn("claimGroup")
+    assert "if (lane === 'live' && !entry.n && !entry.absence" in fn("renderPositionLanes")
+    assert "PREDICTION_WRONG_COLUMN" not in source and "舊路徑（沒有分組" not in source
+
+
+def test_stylesheet_has_no_rule_for_a_class_nothing_produces() -> None:
+    """2026-12-13 大掃除：樣式表裡 80 個沒有任何頁面會產生的 class（舊排名表、舊帳號計分表、舊論證卡、舊圖表）拆掉。
+    這裡守的是其中幾個代表不再回來；`badge-ready`／`badge-blocked` 是 `statusBadge` 拼出來的（字面 grep 不到），必須留著。"""
+    css = (ROOT / "webapp" / "static" / "styles.css").read_text(encoding="utf-8")
+    for dead in (".excess-triple", ".account-detail", ".rank-num", ".pick-rank", ".argument-card", ".scale-row", ".ruler-axis",
+                 ".mix-row", ".path-hop", ".counter-bar"):
+        assert dead not in css, dead
+    assert ".badge-ready {" in css and ".badge-blocked {" in css
+    assert "'badge badge-' +" in (ROOT / "webapp" / "static" / "app.js").read_text(encoding="utf-8")
