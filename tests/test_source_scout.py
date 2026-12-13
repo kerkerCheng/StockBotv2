@@ -714,6 +714,59 @@ def test_mark_appends_and_rejects_unknown(tmp_path: Path) -> None:
         ss.mark(scout, "k1", "great", by="tester", now=NOW)
 
 
+def test_yes_without_landing_is_counted_until_it_has_one(tmp_path: Path) -> None:
+    """判成「是」的不能停在判讀帳（INV-3／INV-4；使用者 2026-12-13：「我在意的是flow 不漏」）：
+    沒有事件的兩條路每一則「是」都要有去向，沒有的照數印出來。倒著找的「是」不算——它的去向就是那個事件。"""
+    scout = tmp_path / "scout"
+    config = write_config(tmp_path)
+    rows = [_cand("g1", "gil", None, None) | {"route": "gap"}, _cand("g2", "gil", None, None) | {"route": "gap"},
+            _cand("g3", "hal", None, None) | {"route": "gap"}, _cand("t1", "tom", None, None) | {"route": "trail"},
+            _cand("b1", "bob", "e1", 3)]
+    for row in rows:
+        ss._append(scout / "candidates.jsonl", row)  # noqa: SLF001
+    assert ss.unlanded(scout) == ([], 0) and ss.short_lines(scout_dir=scout) == []          # 還沒判：不算、短版不印
+    for cid, verdict in (("g1", "yes"), ("g2", "yes"), ("g3", "partial"), ("t1", "yes"), ("b1", "yes")):
+        ss.mark(scout, cid, verdict, by="tester", now=NOW)
+    assert [c["candidate_id"] for c in ss.unlanded(scout)[0]] == ["g1", "g2", "t1"]           # 部分與倒著找的不算
+    assert "判成「是」還沒有去向 3 則" in ss.heartbeat_line(scout_dir=scout, config_path=config, now=NOW)
+    assert ss.short_lines(scout_dir=scout) == ["- 找帳號：判成「是」還沒有去向 **3** 則（登記成線索／庫裡已有／不追，三選一）"]
+
+    ss.land(scout, "g1", "lead", "lead_abc", by="tester", now=NOW)
+    ss.land(scout, "t1", "skip", "同一則新聞稿的轉貼", by="tester", now=NOW)
+    assert [c["candidate_id"] for c in ss.unlanded(scout)[0]] == ["g2"]
+    ss.mark(scout, "g2", "partial", by="tester", now=NOW)                                    # 改判成不是「是」：不再欠去向
+    assert ss.unlanded(scout) == ([], 0) and ss.short_lines(scout_dir=scout) == []
+    assert "還沒有去向" not in ss.heartbeat_line(scout_dir=scout, config_path=config, now=NOW)
+
+
+@pytest.mark.parametrize(("cid", "landing", "ref"), [
+    ("g1", "done", "lead_abc"),          # 字彙外
+    ("g1", "skip", "  "),                # 沒有依據的「不追」＝靜默丟
+    ("g1", "lead", "一筆線索"),           # lead 要帶 lead id
+    ("g9", "have", "庫裡有"),             # 沒有這一筆候選
+    ("g3", "have", "庫裡有"),             # 沒判成 yes
+])
+def test_landing_rejects_what_would_hide_a_drop(tmp_path: Path, cid: str, landing: str, ref: str) -> None:
+    scout = tmp_path / "scout"
+    for row in (_cand("g1", "gil", None, None) | {"route": "gap"}, _cand("g3", "hal", None, None) | {"route": "gap"}):
+        ss._append(scout / "candidates.jsonl", row)  # noqa: SLF001
+    ss.mark(scout, "g1", "yes", by="tester", now=NOW)
+    ss.mark(scout, "g3", "partial", by="tester", now=NOW)
+    with pytest.raises(ValueError):
+        ss.land(scout, cid, landing, ref, by="tester", now=NOW)
+    assert not (scout / "landings.jsonl").exists()
+    assert [c["candidate_id"] for c in ss.unlanded(scout)[0]] == ["g1"]
+
+
+def test_unreadable_landing_ledger_is_said_not_zeroed(tmp_path: Path) -> None:
+    scout = tmp_path / "scout"
+    ss._append(scout / "candidates.jsonl", _cand("g1", "gil", None, None) | {"route": "gap"})  # noqa: SLF001
+    ss.mark(scout, "g1", "yes", by="tester", now=NOW)
+    (scout / "landings.jsonl").write_text("{broken\n", encoding="utf-8")
+    assert ss.unlanded(scout)[1] == 1
+    assert ss.short_lines(scout_dir=scout) == ["- **找帳號的帳有 1 行讀不懂**——「是」還沒有去向的至少 1 則"]
+
+
 def test_post_text_with_unicode_line_separators_stays_one_row(tmp_path: Path) -> None:
     """貼文原文帶 U+2028／U+2029／U+0085 時那一列不得被從中間切開（2026-12-13 回推 537 筆實際撞到 1 筆）。"""
     scout = tmp_path / "scout"

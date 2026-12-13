@@ -72,6 +72,11 @@ NODE_LABELS_ZH = ROOT / "config" / "node_labels_zh.json"
 BUCKETS: tuple[str, ...] = ("one_time", "monthly")
 ROUTES: tuple[str, ...] = ("backfill", "gap", "trail", "weekly")
 MARKS: tuple[str, ...] = ("yes", "partial", "no")
+#: 判成「是」的候選要有**去向**（INV-3／INV-4：判讀的下游指得出來；使用者 2026-12-13：「我在意的是flow 不漏」）。封閉字彙：
+#: lead＝登記成線索（依據＝lead id）；have＝線索庫裡已經有這件事（依據＝哪一筆或怎麼查到的）；skip＝不追（依據＝一句理由）。
+LANDINGS: tuple[str, ...] = ("lead", "have", "skip")
+#: 要記去向的路：沒有事件的兩條。倒著找的「是」對的是已經在帳上的事件——它的去向就是那個事件，不用另記。
+LANDING_ROUTES: frozenset[str] = frozenset({"gap", "trail"})
 PRICE_KEYS: tuple[str, ...] = ("post_read", "user_read", "counts_request")
 REQUIRED_KEYS: tuple[str, ...] = (
     "enabled", "unit_prices_verified", "one_time_cap_usd", "monthly_cap_usd", "unit_prices",
@@ -942,10 +947,7 @@ def _load_map_inputs() -> Any:
 
 def nominations(candidates: Sequence[Mapping[str, Any]], judgments: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     """判讀為 yes 的命中照帳號列。沒判過的只計數；段內照帳號字母序（沒有分數、不照件數排）。"""
-    latest: dict[str, str] = {}
-    for row in judgments:
-        if row.get("mark") in MARKS:
-            latest[str(row.get("candidate_id"))] = str(row["mark"])
+    latest = _latest_marks(judgments)
     by_handle: dict[str, dict[str, Any]] = {}
     unjudged = judged_no_handle = 0
     seen: set[str] = set()
@@ -989,6 +991,63 @@ def mark(scout_dir: Path, candidate_id: str, verdict: str, *, by: str, now: date
                                             "at": now.astimezone(timezone.utc).isoformat()})
 
 
+# ---------------------------------------------------------------- 去向：判成「是」的不能停在判讀帳
+
+
+def _latest_marks(judgments: Iterable[Mapping[str, Any]]) -> dict[str, str]:
+    latest: dict[str, str] = {}
+    for row in judgments:
+        if row.get("mark") in MARKS:
+            latest[str(row.get("candidate_id"))] = str(row["mark"])
+    return latest
+
+
+def unlanded(scout_dir: Path | None = None) -> tuple[list[dict[str, Any]], int]:
+    """(判成「是」、該記去向而還沒記的候選——照候選帳的順序, 三份帳讀不懂的行數)。
+    判讀後來改成不是「是」的不算；去向以帳上有一列為準（append-only，不回頭改）。"""
+    scout_dir = scout_dir or SCOUT_DIR
+    cands, bad_c = _read_jsonl(scout_dir / "candidates.jsonl")
+    marks, bad_j = _read_jsonl(scout_dir / "judgments.jsonl")
+    lands, bad_l = _read_jsonl(scout_dir / "landings.jsonl")
+    latest = _latest_marks(marks)
+    done = {str(r.get("candidate_id")) for r in lands if r.get("landing") in LANDINGS}
+    waiting, seen = [], set()
+    for cand in cands:
+        cid = str(cand.get("candidate_id"))
+        if cid in seen:
+            continue
+        seen.add(cid)
+        if latest.get(cid) == "yes" and cand.get("route") in LANDING_ROUTES and cid not in done:
+            waiting.append(cand)
+    return waiting, bad_c + bad_j + bad_l
+
+
+def land(scout_dir: Path, candidate_id: str, landing: str, ref: str, *, by: str, now: datetime) -> None:
+    """記一筆候選的去向。只收判成「是」的（還沒判或判成別的，先去判）；每一種去向都要帶依據——沒有依據的「不追」就是靜默丟。"""
+    if landing not in LANDINGS:
+        raise ValueError(f"去向只收 {'／'.join(LANDINGS)}")
+    ref = str(ref or "").strip()
+    if not ref:
+        raise ValueError("去向要帶依據：lead 帶 lead id、have 帶哪一筆或怎麼查到的、skip 帶一句理由")
+    if landing == "lead" and not ref.startswith("lead_"):
+        raise ValueError("lead 的依據要是線索帳的 lead id（lead_…）")
+    cands = {str(c.get("candidate_id")): c for c in _read_jsonl(scout_dir / "candidates.jsonl")[0]}
+    if candidate_id not in cands:
+        raise ValueError(f"沒有這一筆候選：{candidate_id}")
+    if _latest_marks(_read_jsonl(scout_dir / "judgments.jsonl")[0]).get(candidate_id) != "yes":
+        raise ValueError(f"{candidate_id} 沒有判成 yes——只有「是」的要記去向")
+    _append(scout_dir / "landings.jsonl", {"candidate_id": candidate_id, "landing": landing, "ref": ref, "by": by,
+                                           "at": now.astimezone(timezone.utc).isoformat()})
+
+
+def short_lines(*, scout_dir: Path | None = None) -> list[str]:
+    """每日短版 ④ 的一行：還有幾則判成「是」的沒有去向。0 則不印（那一行每天一樣就是雜訊）；帳讀不懂照印——不印成 0。"""
+    waiting, bad = unlanded(scout_dir)
+    if bad:
+        return [f"- **找帳號的帳有 {bad} 行讀不懂**——「是」還沒有去向的至少 {len(waiting)} 則"]
+    return [f"- 找帳號：判成「是」還沒有去向 **{len(waiting)}** 則（登記成線索／庫裡已有／不追，三選一）"] if waiting else []
+
+
 # ---------------------------------------------------------------- 心跳那一行（零網路）
 
 
@@ -1025,6 +1084,9 @@ def heartbeat_line(*, scout_dir: Path | None = None, config_path: Path | None = 
     open_calls = unsettled(rows)
     if open_calls:
         text += f"｜{open_calls} 次送出後沒記到結果（照最壞記帳）"
+    waiting, _bad = unlanded(scout_dir)
+    if waiting:
+        text += f"｜判成「是」還沒有去向 {len(waiting)} 則"
     if bad:
         text += f"｜⚠ 帳有 {bad} 行讀不懂（讀懂之前不送）"
     if blocked:
@@ -1128,6 +1190,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     sub.add_parser("weekly", help="daily ①a（關著或不是那一天只印原因）")
     p_nom = sub.add_parser("nominate")
     p_nom.add_argument("--mark", nargs=2, metavar=("CANDIDATE_ID", "VERDICT"))
+    p_nom.add_argument("--land", nargs=3, metavar=("CANDIDATE_ID", "LANDING", "REF"),
+                       help="記去向：lead <lead id>｜have <哪一筆或怎麼查到的>｜skip <一句理由>")
+    p_nom.add_argument("--unlanded", action="store_true", help="列出判成「是」還沒有去向的候選（唯讀）")
     p_nom.add_argument("--by", default="interactive")
     args = parser.parse_args(argv)
 
@@ -1136,6 +1201,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.mark:
             mark(SCOUT_DIR, args.mark[0], args.mark[1], by=args.by, now=now)
             print(f"✓ 判讀 {args.mark[0]} → {args.mark[1]}（{args.by}）")
+            return 0
+        if args.land:
+            try:
+                land(SCOUT_DIR, args.land[0], args.land[1], args.land[2], by=args.by, now=now)
+            except ValueError as exc:
+                print(f"✗ {exc}", file=sys.stderr)
+                return 2
+            print(f"✓ 去向 {args.land[0]} → {args.land[1]}（{args.land[2][:60]}）")
+            return 0
+        if args.unlanded:
+            waiting, bad = unlanded(SCOUT_DIR)
+            for cand in waiting:
+                print(f"· {cand.get('candidate_id')}｜@{cand.get('handle')}｜{str(cand.get('post_published_at') or '')[:10]}"
+                      f"｜{cand.get('route')}｜{str(cand.get('text') or '').replace(chr(10), ' ')[:100]}")
+            print(f"判成「是」還沒有去向 {len(waiting)} 則" + (f"｜帳有 {bad} 行讀不懂" if bad else ""))
             return 0
         _print_nominations(nominations(_read_jsonl(SCOUT_DIR / "candidates.jsonl")[0],
                                        _read_jsonl(SCOUT_DIR / "judgments.jsonl")[0]))

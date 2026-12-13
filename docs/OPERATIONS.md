@@ -325,7 +325,18 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json            # b
 & '.venv\Scripts\python.exe' -m engine_b.source_scout gap [--dry-run]               # 從缺口找（gap_queries 18 組；記每月那一桶；12-13 全部跑完）
 & '.venv\Scripts\python.exe' -m engine_b.source_scout trail <handle> [--max N]      # 順藤摸瓜
 & '.venv\Scripts\python.exe' -m engine_b.source_scout nominate                      # 提名單；--mark <candidate_id> yes|partial|no --by <誰>
+& '.venv\Scripts\python.exe' -m engine_b.source_scout nominate --unlanded           # 判成「是」還沒有去向的候選（唯讀）
+& '.venv\Scripts\python.exe' -m engine_b.source_scout nominate --land <candidate_id> lead <lead_id>      # 去向：登記成線索了
+& '.venv\Scripts\python.exe' -m engine_b.source_scout nominate --land <candidate_id> have "<哪一筆或怎麼查到的>"   # 去向：線索庫裡已經有
+& '.venv\Scripts\python.exe' -m engine_b.source_scout nominate --land <candidate_id> skip "<一句理由>"   # 去向：不追
 ```
+
+- **判成「是」的每一則都要有去向（2026-12-13；使用者：「我在意的是flow 不漏」）**：從缺口找與順藤摸瓜判成「是」的貼文，三選一——
+  登記成線索（`lead`＋lead id）、線索庫裡已經有（`have`＋哪一筆）、不追（`skip`＋一句理由）；每一種都要帶依據，沒有依據的「不追」拒收。
+  倒著找的「是」不用記（它對的是已經在帳上的事件）。**還沒有去向的幾則每天自己印出來**：心跳段 1 找帳號那一行尾巴、每日短版 ④ 多一行（0 則不印）。
+  **登記成線索不用鑄 pq2 編號**——那只是排研究（來源寫 `directed:scout_gap`、網址用那則貼文、發布日用貼文的日子、`--classified-by interactive:directed`，
+  標題寫要回哪份一手核）；要你 `go` 的是後面的入圖包與拆層提案。`directed:` 是自家來源：不算缺層門檻的「不同來源」，也不會被發現地圖當成正式帳號；
+  季檢時這種線索算指路那個帳號的，不算我們自己先有。去向帳 `landings.jsonl` 只追加；判讀後來改成不是「是」的不再欠去向。
 
 - **錢夠不夠先看 `meter`**（2026-12-13 使用者：「其實我不知道我的X API還有多少錢」）：X API 是預付餘額，**每日抓取和找帳號扣的是同一筆**；
   我們自己的兩桶上限（`spend`）只管找帳號花了多少，不知道帳戶裡還剩多少。`meter` 印餘額、近 14 天每天讀了幾個資源、照日均粗估還能撐幾天（不到 14 天加一句「該儲值了」）。
@@ -342,7 +353,7 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json            # b
 
 - 帳都在 `library/private/source_scout/`：`runs.jsonl`（每一次呼叫兩列、同一個 `call_id`：送之前 `reserved` 照最壞佔位，送完 `ok` 記實際／`error` 照最壞；
   欄位有端點、查詢字原文與雜湊、回幾個、花費、哪一桶；被擋記 `budget_exhausted`）、`candidates.jsonl`（命中；同一個 `candidate_id` 只寫一次）、
-  `judgments.jsonl`（判讀，追加）、`shadow_posts.jsonl`（影子試用的貼文）、`state.json`（user id 快取、since_id、影子翻頁斷點、上次每週那一步）、
+  `judgments.jsonl`（判讀，追加）、`landings.jsonl`（判成「是」的去向，追加）、`shadow_posts.jsonl`（影子試用的貼文）、`state.json`（user id 快取、since_id、影子翻頁斷點、上次每週那一步）、
   `.runs.lock`（帳鎖，只存在幾毫秒）。
 - **到上限＝停下等你**：心跳段 1 印「⚠ …已達上限、停下等你」。一次性那一桶從頭累計、不會自己歸零；每月那一桶照 UTC 月份。要加錢＝改上限＝新的付費核准（鑄 `manual` pq2 編號記稽核）。
   這個燈只看**現在還記這一桶的路**最後一次有沒有被擋：一條路改記別桶之後，它在舊桶留下的那一列不再讓燈亮（12-13 從缺口找在一次性那一桶被擋、之後改記每月——不這樣那個燈會永遠亮著）。
@@ -396,6 +407,16 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json            # b
 | **3 最窄 rule** | 不新增 `.codex/rules`、不改 `.claude/settings*.json`、不加任何放行；Windows 工作不用重登 |
 | **4 permission contract test** | `tests/test_source_scout.py`：原「只倒著找沒看過的」那一條改成「每週那一步只抓影子帳號——讀線索與等待的入口一被叫就炸、送出的只有兩種呼叫、帳上只有兩種端點、不建候選帳；沒有影子帳號時一個請求都不送」；缺口那一條多斷言「全記每月那一桶」；心跳那一條多三句（改記別桶的舊列不亮、還記這一桶的路被擋照亮、兩桶都擋就兩個都印）。9D.4 原有的不動：影子貼文碰不到 registry 寫入端、上限 fail closed、憑證不在不送、帳讀不懂不送 |
 | **5 端到端 smoke** | 12-13 晚真資料：`spend` 由「⚠ …已達上限、停下等你（一次性）」變成沒有 ⚠ 的那一行；`gap --dry-run` 列 12 組、已搜過的 6 組由帳去重；`gap` 真的送：12 組、188 則、帳記每月那一桶 2.74 美元、一次性那一桶仍是 9.81。⚠ **L13 真驗收併入 12-14 05:1x 真排程**：①a 五個帳號各一行（同日晚上使用者加了兩個）、**沒有「倒著找（…）」那一行**、帳上當天的列只有 `user_lookup` 與 `user_posts` 兩種端點、心跳那一行沒有 ⚠ |
+
+#### Sandbox impact review 五步（2026-12-13 深夜：Phase 9D Step 9D.10 第 6 點續「判成『是』的要有去向、心跳與短版各多一截」）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | **無人值守多的只有讀三份私有帳、多印一截字。** daily 的命令字串一個字沒改。心跳段 1 找帳號那一行（`heartbeat_line`）尾巴多「判成『是』還沒有去向 N 則」（0 則不加）；每日短版 ④（`crons/daily_brief.py` 的狀態塊）多一行、0 則不印。兩處都只讀 `library/private/source_scout/` 的 `candidates.jsonl`、`judgments.jsonl`、`landings.jsonl`——零網路、不寫任何檔、不讀線索與等待 registry。心跳那一行原本就包在 try 裡（組不出來印「這一行組不出來」）、短版那一行走既有的 `line()`（讀不到印「讀不到」），都不帶走別的行。**記去向（`nominate --land`）只有互動 session 下命令才寫**，寫的是私有區新的 `landings.jsonl`（只追加）。沒有新增連網主機、憑證；備份照舊涵蓋整個 `library/private/source_scout/` |
+| **2 skill／prompt／本檔** | 本節；「找帳號怎麼跑」那一節（三個新命令、去向的規則、登記成線索的寫法、帳的清單）；ARCHITECTURE 心跳段 1 與找帳號那一列；CONCEPTS「去向」。不動排程 prompt、不動 `skills/research-drain`、不動任何 9E 正在量的步驟——清掉還沒有去向的那幾則現在是互動 session 的事，不是排程那一輪的 |
+| **3 最窄 rule** | 不新增 `.codex/rules`、不改 `.claude/settings*.json`、不加任何放行；Windows 工作不用重登 |
+| **4 permission contract test** | `tests/test_source_scout.py` 多三條：「是」沒有去向照數印（部分與倒著找的不算；記了去向或改判就不再欠；0 則短版不印）、五種會把丟掉藏起來的寫法全部拒收而且不建去向帳（字彙外、沒有依據的不追、lead 不帶 lead id、沒有這一筆、沒判成是）、去向帳讀不懂時說讀不懂不印成 0 |
+| **5 端到端 smoke** | 12-13 深夜真資料：判成「是」而要記去向的 112 則（缺口 111、順藤摸瓜 1）；對過庫的 40 件記了 46 則（登記成線索 20、庫裡已有 26），`spend` 尾巴印「判成『是』還沒有去向 66 則」、`nominate --unlanded` 列同一個數。⚠ **L13 真驗收併入 12-14 05:1x 真排程**：完整心跳找帳號那一行尾巴有那一截、短版 ④ 有「找帳號：判成『是』還沒有去向」那一行、數字和 `nominate --unlanded` 當下的一樣 |
 
 #### Sandbox impact review（2026-12-13：Phase 9D Step 9D.10 第 2–5 點「回推跑完、讀帳切行、提名單那一行、缺口字」）
 
