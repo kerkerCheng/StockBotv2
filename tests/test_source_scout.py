@@ -136,9 +136,11 @@ def inputs_fixture() -> Inputs:
 
 
 def test_real_config_is_closed_and_capped_as_approved() -> None:
-    """[1045]：一次性 10、每月 15；9D.10 用電表核之前關著、單價標未核。公開 repo 的禁字不得是人名或信箱。"""
+    """[1045]：一次性 10、每月 15；每週那一步在使用者選影子帳號之前關著。公開 repo 的禁字不得是人名或信箱。
+    單價 2026-12-13 用餘額電表核過（9D.10）：核過的就是這三個數——改任何一個都要重核。"""
     cfg = ss.load_config()
-    assert (cfg["enabled"], cfg["unit_prices_verified"]) == (False, False)
+    assert (cfg["enabled"], cfg["unit_prices_verified"]) == (False, True)
+    assert cfg["unit_prices"] == {"post_read": 0.005, "user_read": 0.01, "counts_request": 0.01}
     assert (cfg["one_time_cap_usd"], cfg["monthly_cap_usd"]) == (10, 15)
     assert cfg["shadow_accounts"] == [] and cfg["gap_queries"] == []
     assert all("@" not in t for t in cfg["query_forbidden_terms"])
@@ -725,6 +727,138 @@ def test_cli_spend_and_weekly_closed_are_zero_network(tmp_path: Path, monkeypatc
     out = capsys.readouterr().out
     assert "本月 $0.00／15" in out and "關著（x_scout.enabled=false）" in out
     assert not (tmp_path / "scout").exists()
+
+
+# ---------------------------------------------------------------- 9D.10：憑證、清單、電表
+
+
+class NoTokenClient(FakeClient):
+    def bearer_token(self) -> str:
+        raise XApiError("missing_x_bearer_token")
+
+
+def test_missing_credential_books_nothing_and_sends_nothing(tmp_path: Path) -> None:
+    """9D.10：環境裡沒有 token 時，原本是先佔位、送出時才發現沒有憑證、照最壞記一筆沒發生的花費。憑證不在就不佔位。"""
+    client = NoTokenClient()
+    session = make_session(tmp_path, client)
+    with pytest.raises(ss.CredentialMissing) as caught:
+        ss.backfill(session, [EVENT], VOCAB)
+    assert "missing_x_bearer_token" in str(caught.value) and "沒有記帳" in str(caught.value)
+    assert client.calls == [] and runs(tmp_path) == []
+    assert ss.spent(runs(tmp_path), "one_time", now=NOW) == 0
+    # 每週那一步：印一行原因、exit 0、不記今天跑過（下次同一批重來）
+    weekly = make_session(tmp_path, NoTokenClient(), shadow_accounts=["shadowa"])
+    code, lines = ss.weekly(weekly, today=TODAY, load_inputs=inputs_fixture, load_vocab_fn=lambda _i: VOCAB)
+    assert code == 0 and lines == ["⚠ 憑證讀不到、停下等你：X API 憑證讀不到（missing_x_bearer_token）——沒有送、沒有記帳"]
+    assert runs(tmp_path) == [] and "last_weekly" not in ss._load_state(tmp_path / "scout")  # noqa: SLF001
+
+
+def test_default_client_loads_repo_env_without_overriding(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / ".env").write_text("X_BEARER_TOKEN=from-file\n", encoding="utf-8")
+    monkeypatch.setattr(ss, "ROOT", tmp_path)
+    monkeypatch.setenv("X_BEARER_TOKEN", "placeholder")     # 先設再刪：收尾時 monkeypatch 才會把 .env 載進來的值清掉
+    monkeypatch.delenv("X_BEARER_TOKEN")
+    assert ss._default_client() is x_api and x_api.bearer_token() == "from-file"  # noqa: SLF001
+    monkeypatch.setenv("X_BEARER_TOKEN", "from-shell")                           # 已經在環境裡的不覆蓋
+    ss._default_client()  # noqa: SLF001
+    assert x_api.bearer_token() == "from-shell"
+
+
+EVENT_B = {**EVENT, "event_id": "lead:L2#n:oe", "source_id": "L2", "primary_published_at": "2026-10-20"}
+
+
+def test_plan_picks_events_orders_them_and_keeps_the_mechanical_query(tmp_path: Path) -> None:
+    client = FakeClient(total=0)
+    session = make_session(tmp_path, client)
+    plan = [{"event_id": "lead:L2#n:oe", "query": '"optical engine" (ramp OR yield)'},
+            {"event_id": "lead:gone#n:x", "query": "anything"},
+            {"event_id": "lead:L1#n:oe"}]
+    result = ss.backfill(session, [EVENT, EVENT_B], VOCAB, plan=plan)
+    assert result["counts"] == {"no_one_earlier": 2, "plan_event_unknown": 1, "query_overridden": 1}
+    assert [c[1]["query"] for c in client.calls] == [
+        '"optical engine" (ramp OR yield) -is:retweet',                         # 清單的順序、清單的字（補上 -is:retweet）
+        '("Optical Engine" OR "光引擎") AAA -is:retweet']                       # 沒寫 query 的照機械的
+    booked = [r for r in runs(tmp_path) if r["result"] == "ok"]
+    assert booked[0]["query_mechanical"] == '("Optical Engine" OR "光引擎") AAA -is:retweet'   # 換過的字照記原本那一串
+    assert "query_mechanical" not in booked[1]
+    assert [r["event_id"] for r in booked] == ["lead:L2#n:oe", "lead:L1#n:oe"]
+    # 清單上的字一樣過查詢字那一關
+    refused = ss.backfill(make_session(tmp_path, FakeClient()), [EVENT], VOCAB,
+                          plan=[{"event_id": "lead:L1#n:oe", "query": "SecretProject optics"}])
+    assert refused["counts"] == {"query_overridden": 1, "query_refused": 1}
+
+
+def test_plan_file_shape_is_checked(tmp_path: Path) -> None:
+    good = tmp_path / "plan.json"
+    good.write_text(json.dumps([{"event_id": "lead:L1#n:oe", "query": "q", "note": "為什麼換"}]), encoding="utf-8")
+    assert ss.load_plan(good)[0]["event_id"] == "lead:L1#n:oe"
+    for bad in ({"event_id": "x"}, [{"query": "q"}], [{"event_id": "x", "query": "  "}], [{"event_id": 3}]):
+        path = tmp_path / "bad.json"
+        path.write_text(json.dumps(bad), encoding="utf-8")
+        with pytest.raises(ValueError):
+            ss.load_plan(path)
+
+
+class MeterClient:
+    def __init__(self, balance: float, usage: list[int]):
+        self.balance, self.usage = balance, usage
+
+    def get_credits(self) -> dict[str, float]:
+        return {"total_balance": self.balance, "prepaid_balance": self.balance, "free_balance": 0.0}
+
+    def get_daily_usage(self, days: int) -> list[dict[str, Any]]:
+        return [{"date": f"2026-12-{i + 1:02d}", "resources": n} for i, n in enumerate(self.usage)]
+
+
+def test_meter_prints_balance_usage_and_runway() -> None:
+    lines = ss.meter_lines(MeterClient(2.42, [40, 60]), post_price=0.005)
+    assert lines[0] == "X API 餘額 $2.42（儲值 $2.42、贈送 $0.00）"
+    assert "近 2 天讀了 100 個資源（日均 50；2026-12-01～2026-12-02，UTC 日）：40 60" == lines[1]
+    assert lines[2] == "照日均與讀一則 $0.005 粗估：一天約 $0.25，餘額約可再撐 10 天——**該儲值了**"
+    assert "該儲值了" not in ss.meter_lines(MeterClient(25.0, [40, 60]), post_price=0.005)[2]     # 100 天：不提醒
+    assert ss.meter_lines(MeterClient(1.0, []), post_price=0.005)[-1] == "近 14 天沒有用量紀錄"
+    assert len(ss.meter_lines(MeterClient(1.0, [0, 0]), post_price=0.005)) == 2                   # 用量 0：不除以零
+
+
+def test_cli_meter_reads_without_booking(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                         capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.setattr(ss, "SCOUT_DIR", tmp_path / "scout")
+    monkeypatch.setattr(ss, "CONFIG_PATH", write_config(tmp_path, enabled=False, unit_prices_verified=False))
+    monkeypatch.setattr(ss, "_default_client", lambda: MeterClient(2.42, [50]))
+    assert ss.main(["meter"]) == 0
+    assert "X API 餘額 $2.42" in capsys.readouterr().out
+    assert not (tmp_path / "scout").exists()                                     # 讀電表不記帳、不建資料夾
+
+    class Down:
+        def get_credits(self) -> dict[str, float]:
+            raise XApiError("http_503")
+
+    monkeypatch.setattr(ss, "_default_client", lambda: Down())
+    assert ss.main(["meter"]) == 1
+    assert "電表讀不到：http_503" in capsys.readouterr().err
+
+
+def test_usage_endpoints_parse_and_refuse_odd_shapes(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("X_BEARER_TOKEN", "t")
+    seen: list[tuple[str, dict[str, Any], str]] = []
+
+    def fake_get(path: str, params: dict[str, Any], token: str, *, user_agent: str) -> dict[str, Any]:
+        seen.append((path, params, user_agent))
+        if path == "/usage/credits":
+            return {"data": {"free_balance": 0.0, "free_grants": [], "prepaid_balance": 2.42, "total_balance": 2.42}}
+        return {"data": {"daily_project_usage": {"project_id": "1", "usage": [
+            {"date": "2026-12-02T00:00:00.000Z", "usage": "63"}, {"date": "2026-12-01T00:00:00.000Z", "usage": "72"}]}}}
+
+    monkeypatch.setattr(x_api, "_get", fake_get)
+    assert x_api.get_credits() == {"total_balance": 2.42, "prepaid_balance": 2.42, "free_balance": 0.0}
+    assert x_api.get_daily_usage(2) == [{"date": "2026-12-01", "resources": 72}, {"date": "2026-12-02", "resources": 63}]
+    assert [s[0] for s in seen] == ["/usage/credits", "/usage/tweets"]
+    assert all(s[2] == x_api.SCOUT_USER_AGENT for s in seen)                     # 不帶專案名
+    monkeypatch.setattr(x_api, "_get", lambda *_a, **_k: {"data": {"total_balance": "n/a"}})
+    with pytest.raises(XApiError, match="credits_shape_unexpected"):
+        x_api.get_credits()
+    with pytest.raises(XApiError, match="usage_days_out_of_range"):
+        x_api.get_daily_usage(0)
 
 
 # ---------------------------------------------------------------- 發現地圖的影子區

@@ -22,7 +22,8 @@
 3. 單價還沒用電表核過（`unit_prices_verified=false`）時，會花錢的子命令要帶 `--confirm-unverified-prices` 才送（只有 9D.10 的探針用）；
    無人值守的 `weekly` 單價沒核過就一律不送。
 4. 送了但出錯照**最壞**花費記帳（不知道對方算了幾次，寧可多記，上限只會更早擋）；任何例外（含 Ctrl-C）都一樣。
-5. 憑證只經 `fetchers.x_api.bearer_token()` 從環境變數讀；本模組碰不到 token，錯誤訊息只有 `XApiError` 的穩定代碼。
+5. 憑證只經 `fetchers.x_api.bearer_token()` 從環境變數讀（真的傳輸層第一次被拿的時候把 repo 的 `.env` 載進環境，與 harvest 同一個做法）；
+   本模組不留、不印 token，錯誤訊息只有 `XApiError` 的穩定代碼。**憑證讀不到就不佔位、不送、不記帳**（`CredentialMissing`；9D.10）。
 6. 查詢字會送到外部：不得含信箱樣式與設定的禁字（`query_forbidden_terms`），擋下的那一件計數、不送。
 7. **帳有讀不懂的行就不送**（上限算不準）；「查上限＋記佔位」包在跨行程的帳鎖裡（`runs.lock`），兩個行程不會同時看見同一個餘額。
 
@@ -31,8 +32,10 @@
 
 用法：
     python -m engine_b.source_scout spend
+    python -m engine_b.source_scout meter                                   # X API 餘額與近 14 天用量（唯讀、不花錢、不記帳）
     python -m engine_b.source_scout backfill --dry-run [--limit N]          # 只列會搜的事件與搜尋字，不送
     python -m engine_b.source_scout backfill --confirm-unverified-prices [--limit N]
+    python -m engine_b.source_scout backfill --plan <清單.json> [--dry-run]  # 只搜清單上的事件、用清單的字（機械的那一串照記）
     python -m engine_b.source_scout gap [--dry-run] [--confirm-unverified-prices]
     python -m engine_b.source_scout trail <handle> [--max N] --confirm-unverified-prices
     python -m engine_b.source_scout weekly                                  # daily ①a；關著或不是那一天只印原因、exit 0
@@ -118,6 +121,10 @@ class LedgerUnreadable(ScoutStop):
 
 class LedgerBusy(ScoutStop):
     """花費帳被另一個行程鎖著：不送（R2 F5）。"""
+
+
+class CredentialMissing(ScoutStop):
+    """憑證讀不到：沒有送、沒有佔位、沒有記帳（9D.10：原本是佔了位、送出時才發現沒有憑證，照最壞記一筆沒發生的花費）。"""
 
 
 class QueryRefused(ValueError):
@@ -287,6 +294,14 @@ def _save_state(scout_dir: Path, state: Mapping[str, Any]) -> None:
 
 
 def _default_client() -> Any:
+    """真的傳輸層。先把 repo 的 `.env` 載進這個行程的環境（與 harvest 同一個做法：無人值守的行程不靠父 shell 注入；
+    已經在環境裡的不覆蓋）——token 仍只經 `fetchers.x_api.bearer_token()` 從環境變數讀。關著、乾跑、被上限擋下都走不到這裡。"""
+    try:
+        from dotenv import load_dotenv
+    except ImportError:
+        pass
+    else:
+        load_dotenv(ROOT / ".env", override=False)
     from fetchers import x_api
 
     return x_api
@@ -377,6 +392,7 @@ class Session:
                 _append(self.runs_path, {**base, "result": "budget_exhausted", "cost_usd": 0.0,
                                          "spent_before_usd": used, "cap_usd": cap})
                 raise BudgetExhausted(bucket, used, worst, cap)
+            self._require_credential()
             _append(self.runs_path, {**base, "result": "reserved", "cost_usd": round(worst, 6)})
         from fetchers.x_api import XApiError
 
@@ -393,6 +409,19 @@ class Session:
             raise
         self._settle(base, outcome)
         return result
+
+    def _require_credential(self) -> None:
+        """佔位之前確認憑證在；不在就不佔位、不送——否則那一次會被照最壞記成花掉了，上限被沒發生的花費一筆一筆吃掉。
+        只問「在不在」，拿到的值不留、不印；假的傳輸層沒有這一支就當作在。"""
+        probe = getattr(self.api(), "bearer_token", None)
+        if not callable(probe):
+            return
+        from fetchers.x_api import XApiError
+
+        try:
+            probe()
+        except XApiError as exc:
+            raise CredentialMissing(f"X API 憑證讀不到（{exc}）——沒有送、沒有記帳") from None
 
     def _settle(self, base: Mapping[str, Any], outcome: Mapping[str, Any]) -> None:
         """記結果那一列。鎖拿不到就留著預扣（照最壞算，只會多記）並說一聲，不帶走已經拿到的結果。"""
@@ -606,9 +635,23 @@ def _search(session: Session, *, route: str, query: str, start: str, end: str, m
         meta=common)
 
 
+def load_plan(path: Path | str) -> list[dict[str, Any]]:
+    """互動 session 給的清單（9D.10：機械產生的字太寬或太窄時，由讀過那件事的人換成更準的技術字眼）。
+    JSON list，每列 `{"event_id": …, "query": …（省略＝照機械的）, "note": …（省略可）}`；形狀不對一律 ValueError。"""
+    rows = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(rows, list) or not all(
+            isinstance(r, dict) and isinstance(r.get("event_id"), str) and r["event_id"].strip()
+            and (r.get("query") is None or (isinstance(r["query"], str) and r["query"].strip())) for r in rows):
+        raise ValueError("清單必須是 list，每列有 event_id（字串），query 省略或是非空字串")
+    return rows
+
+
 def backfill(session: Session, events: Sequence[Mapping[str, Any]], vocab: Vocab, *, route: str = "backfill",
-             dry_run: bool = False, limit: int | None = None, own: set[str] | None = None) -> dict[str, Any]:
-    """倒著找。到上限（`BudgetExhausted`）往上丟，呼叫端印「停下等你」。"""
+             dry_run: bool = False, limit: int | None = None, own: set[str] | None = None,
+             plan: Sequence[Mapping[str, Any]] | None = None) -> dict[str, Any]:
+    """倒著找。到上限（`BudgetExhausted`）往上丟，呼叫端印「停下等你」。
+    給了 `plan` 就只搜清單上的事件、照清單的順序；清單寫了 `query` 的用它（機械產生的那一串照記在帳上 `query_mechanical`），
+    清單上有而事件表沒有的計數、不靜默丟。"""
     own = own or set()
     window_days = int(session.cfg["window_days_before_primary"])
     done = _done_keys(session.rows())
@@ -616,11 +659,28 @@ def backfill(session: Session, events: Sequence[Mapping[str, Any]], vocab: Vocab
     planned: list[dict[str, Any]] = []
     sent = 0
     known = _known_candidates(session)
-    for event in events:
-        query = event_query(event, vocab)
+    if plan is None:
+        ordered: list[tuple[Mapping[str, Any], str | None]] = [(event, None) for event in events]
+    else:
+        by_id = {str(event["event_id"]): event for event in events}
+        ordered = []
+        for row in plan:
+            event = by_id.get(str(row.get("event_id")))
+            if event is None:
+                counts["plan_event_unknown"] += 1
+                continue
+            words = str(row.get("query") or "").strip()
+            ordered.append((event, (words if "-is:retweet" in words else f"{words} -is:retweet") if words else None))
+    for event, override in ordered:
+        mechanical = event_query(event, vocab)
+        query = override or mechanical
         if query is None:
             counts["no_query_terms"] += 1
             continue
+        meta: dict[str, Any] = {"event_id": event["event_id"]}
+        if override and override != mechanical:
+            meta["query_mechanical"] = mechanical       # 換過的字：原本機械產生的那一串照記（plan §1 9D.10 第 2 點）
+            counts["query_overridden"] += 1
         try:
             check_query(query, session.cfg)
         except QueryRefused:
@@ -638,8 +698,7 @@ def backfill(session: Session, events: Sequence[Mapping[str, Any]], vocab: Vocab
             planned.append({"event_id": event["event_id"], "primary_published_at": event["primary_published_at"],
                             "query": query, "window": [start, end]})
             continue
-        found = _search(session, route=route, query=query, start=start, end=end,
-                        meta={"event_id": event["event_id"]})
+        found = _search(session, route=route, query=query, start=start, end=end, meta=meta)
         done.add((query_hash(query), start, end))
         if found is None:
             counts["no_one_earlier"] += 1
@@ -764,6 +823,8 @@ def _stop_reason(exc: ScoutStop) -> str:
         return "花費帳有讀不懂的行"
     if isinstance(exc, LedgerBusy):
         return "花費帳被另一個行程鎖著"
+    if isinstance(exc, CredentialMissing):
+        return "憑證讀不到"
     return "單價還沒用電表核過"
 
 
@@ -979,6 +1040,34 @@ def heartbeat_line(*, scout_dir: Path | None = None, config_path: Path | None = 
     return text
 
 
+# ---------------------------------------------------------------- 電表（唯讀；不記帳——讀它不花錢）
+
+#: 餘額夠每日抓取再撐不到這幾天就加一句提醒（只是提醒的字，不擋任何東西）。
+METER_LOW_DAYS = 14
+METER_USAGE_DAYS = 14
+
+
+def meter_lines(client: Any, *, post_price: float) -> list[str]:
+    """餘額與近 14 天每天讀了幾個資源。「還能撐幾天」＝餘額 ÷（日均資源數 × 讀一則的單價）——粗估：
+    每日抓取幾乎全是讀貼文；找帳號那幾天的用量也在裡面（會讓日均偏高、天數偏短），所以只當提醒。"""
+    credits = client.get_credits()
+    lines = [f"X API 餘額 ${credits['total_balance']:.2f}（儲值 ${credits['prepaid_balance']:.2f}、"
+             f"贈送 ${credits['free_balance']:.2f}）"]
+    usage = [row for row in client.get_daily_usage(METER_USAGE_DAYS)]
+    if not usage:
+        return [*lines, f"近 {METER_USAGE_DAYS} 天沒有用量紀錄"]
+    total = sum(int(row["resources"]) for row in usage)
+    average = total / len(usage)
+    lines.append(f"近 {len(usage)} 天讀了 {total} 個資源（日均 {average:.0f}；{usage[0]['date']}～{usage[-1]['date']}，UTC 日）："
+                 + " ".join(str(row["resources"]) for row in usage))
+    burn = average * post_price
+    if burn > 0:
+        days = credits["total_balance"] / burn
+        lines.append(f"照日均與讀一則 ${post_price:g} 粗估：一天約 ${burn:.2f}，餘額約可再撐 {days:.0f} 天"
+                     + ("——**該儲值了**" if days < METER_LOW_DAYS else ""))
+    return lines
+
+
 # ---------------------------------------------------------------- CLI
 
 
@@ -1000,12 +1089,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m engine_b.source_scout", description="找帳號（Phase 9D Step 9D.4）")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("spend", help="兩桶已花與上限")
+    sub.add_parser("meter", help="X API 餘額與近 14 天用量（唯讀、不花錢、不記帳）")
     for name in ("backfill", "gap"):
         p = sub.add_parser(name)
         p.add_argument("--dry-run", action="store_true", help="只列會搜的與搜尋字，不送")
         p.add_argument("--confirm-unverified-prices", action="store_true")
         if name == "backfill":
             p.add_argument("--limit", type=int, default=None, help="這一輪最多送幾件事件")
+            p.add_argument("--plan", default=None, help="只搜這份清單上的事件、照它的順序與搜尋字（JSON list）")
     p_trail = sub.add_parser("trail")
     p_trail.add_argument("handle")
     p_trail.add_argument("--max", type=int, default=None)
@@ -1037,6 +1128,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     own = own_handles()
     from fetchers.x_api import XApiError
 
+    if args.command == "meter":
+        try:
+            for line in meter_lines(session.api(), post_price=session.price("post_read")):
+                print(line)
+        except XApiError as exc:
+            print(f"✗ 電表讀不到：{exc}（讀電表不花錢，沒有記帳）", file=sys.stderr)
+            return 1
+        return 0
+    plan = None
+    if getattr(args, "plan", None):
+        try:
+            plan = load_plan(args.plan)
+        except (OSError, ValueError) as exc:
+            print(f"✗ 清單讀不到或形狀不對：{exc}——不送任何請求", file=sys.stderr)
+            return 2
     try:
         if args.command == "weekly":
             code, lines = weekly(session, today=datetime.now().date(), own=own)
@@ -1053,7 +1159,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             events, skipped = scout_events(inputs)
             print(f"事件 {len(events)} 件（跳過：{skipped or '無'}）")
             result = backfill(session, events, load_vocab(inputs.node_names), dry_run=args.dry_run,
-                              limit=args.limit, own=own)
+                              limit=args.limit, own=own, plan=plan)
         for row in result["planned"]:
             print(f"· {row.get('event_id') or ''} {row.get('primary_published_at') or ''}｜{row['window'][0][:10]}～{row['window'][1][:10]}｜{row['query']}")
         print(f"{'（乾跑，沒有送）' if getattr(args, 'dry_run', False) else ''}{result['counts']}")

@@ -389,6 +389,36 @@ def get_user_posts_with_references(user_id: str, *, max_results: int, token: str
             "referenced_returned": len(referenced), "users_returned": len(users)}
 
 
+# 電表（Phase 9D Step 9D.10，2026-12-13）：兩支都只讀帳號自己的用量，不讀任何貼文。
+#   使用者 12-13：「其實我不知道我的X API還有多少錢」——當天讀到 2.42 美元，每日抓取一天約 0.25，不儲值約九天就斷。
+
+
+def get_credits(token: str | None = None) -> dict[str, float]:
+    """餘額（美元；`GET /2/usage/credits`）：`total_balance`＝`prepaid_balance`（儲值）＋`free_balance`（贈送）。"""
+    token = token or bearer_token()
+    data = (_get("/usage/credits", {}, token, user_agent=SCOUT_USER_AGENT) or {}).get("data") or {}
+    try:
+        return {key: float(data[key]) for key in ("total_balance", "prepaid_balance", "free_balance")}
+    except (KeyError, TypeError, ValueError):
+        raise XApiError("credits_shape_unexpected") from None
+
+
+def get_daily_usage(days: int = 14, token: str | None = None) -> list[dict[str, Any]]:
+    """近 `days` 天每個 UTC 日讀了幾個資源（`GET /2/usage/tweets`）。回 [{"date": "YYYY-MM-DD", "resources": n}]，舊到新。"""
+    if not 1 <= int(days) <= 90:
+        raise XApiError("usage_days_out_of_range")
+    token = token or bearer_token()
+    data = (_get("/usage/tweets", {"days": int(days), "usage.fields": "daily_project_usage"}, token,
+                 user_agent=SCOUT_USER_AGENT) or {}).get("data") or {}
+    rows = []
+    for row in ((data.get("daily_project_usage") or {}).get("usage") or []):
+        try:
+            rows.append({"date": str(row["date"])[:10], "resources": int(row["usage"])})
+        except (KeyError, TypeError, ValueError):
+            raise XApiError("usage_shape_unexpected") from None
+    return sorted(rows, key=lambda r: r["date"])
+
+
 def _hydrate_posts(payload: dict[str, Any]) -> list[dict[str, Any]]:
     """把 X includes.media 接回各貼文，並以 note_tweet.text 優先。"""
     media_by_key = {

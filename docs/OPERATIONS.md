@@ -311,17 +311,32 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json            # b
 
 #### 找帳號怎麼跑（2026-12-12：Phase 9D Step 9D.4；付費上限 [1045]）
 
-上限與開關住 `crons/harvest_config.json` 的 `x_scout`（缺鍵、型別錯一律 fail closed）。**9D.10 用電表核單價之前**：`enabled=false`、
-`unit_prices_verified=false`——每週那一步只印原因；會花錢的子命令要帶 `--confirm-unverified-prices` 才送，而且只有 9D.10 的探針用它。
+上限與開關住 `crons/harvest_config.json` 的 `x_scout`（缺鍵、型別錯一律 fail closed）。`enabled=false`——每週那一步只印原因，等使用者選了影子帳號才開。
+**單價 2026-12-13 用餘額電表核過**（`unit_prices_verified=true`；之後改任何一個單價先改回 false 再重核——沒核過時會花錢的子命令要帶 `--confirm-unverified-prices` 才送）。
 
 ```powershell
+& '.venv\Scripts\python.exe' -m engine_b.source_scout meter                         # X API 餘額與近 14 天用量（唯讀、不花錢、不記帳）
 & '.venv\Scripts\python.exe' -m engine_b.source_scout spend                         # 兩桶已花／上限（＝心跳段 1 那一行）
 & '.venv\Scripts\python.exe' -m engine_b.source_scout backfill --dry-run [--limit N] # 只列會搜的事件與搜尋字，不送
-& '.venv\Scripts\python.exe' -m engine_b.source_scout backfill --limit N --confirm-unverified-prices   # 倒著找（記一次性那一桶）
+& '.venv\Scripts\python.exe' -m engine_b.source_scout backfill --limit N            # 倒著找（記一次性那一桶）
+& '.venv\Scripts\python.exe' -m engine_b.source_scout backfill --plan <清單.json> [--dry-run]  # 只搜清單上的事件、照它的順序與搜尋字
 & '.venv\Scripts\python.exe' -m engine_b.source_scout gap [--dry-run]               # 從缺口找（gap_queries；9D.10 填）
 & '.venv\Scripts\python.exe' -m engine_b.source_scout trail <handle> [--max N]      # 順藤摸瓜
 & '.venv\Scripts\python.exe' -m engine_b.source_scout nominate                      # 提名單；--mark <candidate_id> yes|partial|no --by <誰>
 ```
+
+- **錢夠不夠先看 `meter`**（2026-12-13 使用者：「其實我不知道我的X API還有多少錢」）：X API 是預付餘額，**每日抓取和找帳號扣的是同一筆**；
+  我們自己的兩桶上限（`spend`）只管找帳號花了多少，不知道帳戶裡還剩多少。`meter` 印餘額、近 14 天每天讀了幾個資源、照日均粗估還能撐幾天（不到 14 天加一句「該儲值了」）。
+  儲值只有使用者能做（X 開發者後台）。餘額歸零之後每日抓取那一步預期會被 API 拒絕、當天沒有 X 線索（還沒實際發生過，回什麼代碼沒驗）。
+- **單價怎麼核的**（12-13，事件 `watch:ew_1756_2026-10-29`、每一步前後各讀一次餘額）：全歷史計數 90 天窗＝3 次請求，餘額 2.42 → 2.39（每次請求 0.01；
+  隔幾分鐘同一串字再數一次照收，計數不去重）；讀 7 則不帶作者 2.39 → 2.36（餘額只顯示到分：7 × 0.005＝0.035）；同一串字再讀一次、帶 5 位作者，連同計數 3 次 2.36 → 2.28
+  （0.03＋5 × 0.01，**同一個 UTC 日重讀的那 7 則沒有再收**——用量電表那一天只多 7、不是 14；用量只數貼文、不數作者）。讀一則 0.005 另有 11-25 的讀數佐證（42 則＋20 位作者差 0.41）。
+  帳上記 0.18、電表實扣 0.14——差的是重讀那 7 則（帳照回傳數算、不認去重，只會多記）。
+- **搜尋回的比要的少**：同一次探針計數 1,081 則，照相關度要 10 則只回 7 則。「讀到幾則」不是「有幾則」；有幾則看計數那一列。
+- **清單（`--plan`）**：JSON list，每列 `{"event_id", "query"（省略＝照機械的）, "note"}`。機械產生的字（層的英文節點名＋公司寫法）多半太寬或沒有人照打，
+  9D.10 起由互動 session 讀過那件事再寫字；換過的字在 `runs.jsonl` 那一列多一格 `query_mechanical` 記原本那一串。清單上有而事件表沒有的印 `plan_event_unknown`。
+- **憑證讀不到＝不送、不記帳**（印「憑證讀不到」）：真的傳輸層第一次被拿的時候把 repo 的 `.env` 載進行程環境（與 harvest 同一個做法，已在環境裡的不覆蓋）。
+  12-13 之前沒有這一步：環境裡沒有 token 時第一次呼叫先佔位、送出才發現沒有憑證——整個命令失敗，還照最壞記了一筆沒發生的花費。
 
 - 帳都在 `library/private/source_scout/`：`runs.jsonl`（每一次呼叫兩列、同一個 `call_id`：送之前 `reserved` 照最壞佔位，送完 `ok` 記實際／`error` 照最壞；
   欄位有端點、查詢字原文與雜湊、回幾個、花費、哪一桶；被擋記 `budget_exhausted`）、`candidates.jsonl`（命中；同一個 `candidate_id` 只寫一次）、
@@ -349,6 +364,16 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json            # b
 窄範圍覆核後加：影子重翻不重寫、Windows 鎖檔 PermissionError 照等、記結果失敗不蓋掉結果）、
 `tests/test_discovery_map.py`（入圖包文件同一天才用；日期從包裡來時文件欄指包裡那一份）、`tests/test_daily_task.py`（①a 的 argv 逐字、續期失敗那條多數一個寫入步驟）、`tests/test_x_harvest.py`（假 `_get` 收 `user_agent`）、`tests/test_webapp_request_path.py`。變異 15 條全紅（超過上限照送、影子寫進 registry 兩種寫法、`enabled=false` 照送、錯誤訊息帶 token、提名單照件數排、乾跑照送、單價沒核照送兩處、出錯記 0 元、一手日期讀不到靜默丟兩處、入圖包日期不一也挑一個、括號長名字整串當片語、沒判讀也計數；影子那兩條只寫測試暫存目錄——第一版會碰真的 lead registry，被分類器擋下，改了才跑）；R2 條件修正後再加 23 條、窄範圍覆核後再加 3 條，共 42 條全紅（見 plan §0.6 第 13、14 條） |
 | **5 端到端 smoke** | 2026-12-12 晚真資料、**一毛沒花**：`spend` 印「本月 $0.00／15｜一次性回推 $0.00／10｜影子試用 0 個帳號｜上次每週那一步 還沒跑過（每週那一步關著）｜單價還沒用電表核過」；`weekly` 印「關著（x_scout.enabled=false）——沒有送任何請求」exit 0；`backfill --dry-run` 列 285 件事件與搜尋字、`library/private/source_scout/` 沒有被建出來（跳過：入圖包日期不一 90、讀不到 8、入圖線索對不到層 41、等待對不到層 11、等待讀不到日期 19）。發現地圖重物化：早於一手已知 89→112 則（aleabitoreddit 36→49、carrioresearch 49→58、jukan05 3→4）。⚠ **L13 真驗收等 12-13 05:1x 真排程**：①a 那一步 ok、印「關著」那一行、0 秒級；心跳段 1 多那一行 |
+
+#### Sandbox impact review 五步（2026-12-13：Phase 9D Step 9D.10 第 1 點「電表、憑證、清單」）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | **daily 的命令字串一個字沒改、沒有新增連網主機、`enabled` 仍是 false（①a 照舊只印「關著」、不拿傳輸層）。** 改的是 ①a 開了以後才走得到的那一段：真的傳輸層第一次被拿時把 repo 的 `.env` 載進行程環境（`override=False`；harvest ① 本來就這樣讀同一個檔、同一個變數）；佔位之前多問一次「憑證在不在」，不在就丟 `CredentialMissing`（每週那一步印「⚠ 憑證讀不到、停下等你」、exit 0、不記帳、不記今天跑過）。`unit_prices_verified` 改 true 只拿掉「單價沒核不送」那一道，`enabled`、兩桶上限、帳鎖、佔位照舊。互動 session 多兩樣：`meter`（兩個唯讀端點 `GET /2/usage/credits`、`/2/usage/tweets`，同一台 `api.x.com`、UA `research-reader/1.0`、不寫任何檔）與 `backfill --plan`（讀一份本機 JSON；清單的字照樣過信箱與禁字那一關） |
+| **2 skill／prompt／本檔** | 本節與「找帳號怎麼跑」（錢夠不夠先看 `meter`、單價怎麼核的、清單、憑證）；模組說明第 5 點；`harvest_config.json` 的 `_doc`。不動排程 prompt、不動任何 9E 正在量的步驟 |
+| **3 最窄 rule** | 不新增 `.codex/rules`、不改 `.claude/settings*.json`、不加任何放行；Windows 工作不用重登 |
+| **4 permission contract test** | `tests/test_source_scout.py` 多 7 條：憑證不在不佔位不送（含每週那一步）、`.env` 載入且不覆蓋環境、清單的順序與 `query_mechanical` 與查不到的事件計數、清單形狀、電表三行與提醒門檻、CLI 讀電表不記帳不建資料夾、兩個用量端點的形狀與 UA。變異 11 條全紅（憑證不在照樣佔位、不載 `.env`、`.env` 蓋掉環境、清單順序不照、查不到的靜默丟、不記原本那一串、清單的字不過禁字那一關、讀電表建資料夾、不提醒、電表帶專案名的 UA、餘額形狀不對照回）。真設定那一條改成斷言「關著、單價已核、三個單價就是核過的那三個數」 |
+| **5 端到端 smoke** | 12-13 真資料：`meter` 連讀三次餘額不變（讀電表不花錢）；探針三步每步前後讀餘額（讀數見上一節），帳記 0.18、電表實扣 0.14；`backfill --plan … --dry-run` 34 件全部對得到事件；`weekly` 照舊印「關著」。①a 開了以後的真排程核對留到使用者選了影子帳號、`enabled` 改 true 的隔天（L13） |
 
 #### Sandbox impact review 五步（2026-12-12：Phase 9D Step 9D.3「成績單接上發現地圖、最早提到它的管道、心跳段 5 一行與兩個到期提醒；拆舊帳號計分表殘骸」）
 
