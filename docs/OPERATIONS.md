@@ -311,8 +311,9 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json            # b
 
 #### 找帳號怎麼跑（2026-12-12：Phase 9D Step 9D.4；付費上限 [1045]）
 
-上限與開關住 `crons/harvest_config.json` 的 `x_scout`（缺鍵、型別錯一律 fail closed）。**2026-12-13 起 `enabled=true`**：使用者選了三個影子帳號
-（`qq_timmy`、`latent_value7`、`outerninth`），每週一 daily 的 ①a 抓它們的新貼文、記每月那一桶；要停＝把 `enabled` 改回 false（那一步只印原因、不送請求）。
+上限與開關住 `crons/harvest_config.json` 的 `x_scout`（缺鍵、型別錯一律 fail closed）。**2026-12-13 起 `enabled=true`**：使用者選了五個影子帳號
+（下午 `qq_timmy`、`latent_value7`、`outerninth`；晚上讀完缺口字的結果後加 `bluejay87476298`、`leoskie_l`——只改設定裡的名單，命令、主機、憑證、寫入路徑都沒變；
+一週最壞 2.5 美元、五個週一 12.5 美元仍在每月 15 美元內），每週一 daily 的 ①a 抓它們的新貼文、記每月那一桶；要停＝把 `enabled` 改回 false（那一步只印原因、不送請求）。
 **單價 2026-12-13 用餘額電表核過**（`unit_prices_verified=true`；之後改任何一個單價先改回 false 再重核——沒核過時會花錢的子命令要帶 `--confirm-unverified-prices` 才送）。
 
 ```powershell
@@ -394,7 +395,7 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json            # b
 | **2 skill／prompt／本檔** | 本節；「找帳號怎麼跑」那一節（哪條路記哪一桶、第一輪跑完的狀態、`state.json` 的欄位）；`harvest_config.json` 的 `_doc`；ARCHITECTURE 找帳號那一列與心跳段 1。不動排程 prompt、不動任何 9E 正在量的步驟 |
 | **3 最窄 rule** | 不新增 `.codex/rules`、不改 `.claude/settings*.json`、不加任何放行；Windows 工作不用重登 |
 | **4 permission contract test** | `tests/test_source_scout.py`：原「只倒著找沒看過的」那一條改成「每週那一步只抓影子帳號——讀線索與等待的入口一被叫就炸、送出的只有兩種呼叫、帳上只有兩種端點、不建候選帳；沒有影子帳號時一個請求都不送」；缺口那一條多斷言「全記每月那一桶」；心跳那一條多三句（改記別桶的舊列不亮、還記這一桶的路被擋照亮、兩桶都擋就兩個都印）。9D.4 原有的不動：影子貼文碰不到 registry 寫入端、上限 fail closed、憑證不在不送、帳讀不懂不送 |
-| **5 端到端 smoke** | 12-13 晚真資料：`spend` 由「⚠ …已達上限、停下等你（一次性）」變成沒有 ⚠ 的那一行；`gap --dry-run` 列 12 組、已搜過的 6 組由帳去重；`gap` 真的送：12 組、188 則、帳記每月那一桶 2.74 美元、一次性那一桶仍是 9.81。⚠ **L13 真驗收併入 12-14 05:1x 真排程**：①a 三個帳號各一行、**沒有「倒著找（…）」那一行**、帳上當天的列只有 `user_lookup` 與 `user_posts` 兩種端點、心跳那一行沒有 ⚠ |
+| **5 端到端 smoke** | 12-13 晚真資料：`spend` 由「⚠ …已達上限、停下等你（一次性）」變成沒有 ⚠ 的那一行；`gap --dry-run` 列 12 組、已搜過的 6 組由帳去重；`gap` 真的送：12 組、188 則、帳記每月那一桶 2.74 美元、一次性那一桶仍是 9.81。⚠ **L13 真驗收併入 12-14 05:1x 真排程**：①a 五個帳號各一行（同日晚上使用者加了兩個）、**沒有「倒著找（…）」那一行**、帳上當天的列只有 `user_lookup` 與 `user_posts` 兩種端點、心跳那一行沒有 ⚠ |
 
 #### Sandbox impact review（2026-12-13：Phase 9D Step 9D.10 第 2–5 點「回推跑完、讀帳切行、提名單那一行、缺口字」）
 

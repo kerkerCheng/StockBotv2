@@ -138,13 +138,14 @@ def inputs_fixture() -> Inputs:
 def test_real_config_is_closed_and_capped_as_approved() -> None:
     """[1045]：一次性 10、每月 15。公開 repo 的禁字不得是人名或信箱。
     單價 2026-12-13 用餘額電表核過（9D.10）：核過的就是這三個數——改任何一個都要重核。
-    每週那一步與三個影子帳號是使用者 2026-12-13 讀完第一輪報告後開的（「影子帳號可以」）；加帳號＝他再選一次，不是改這條測試。"""
+    每週那一步與前三個影子帳號是使用者 2026-12-13 讀完第一輪報告後開的（「影子帳號可以」）；後兩個是他同日晚上讀完缺口字的結果後加的
+    （「影子可以加」）。加帳號＝他再選一次，不是改這條測試。"""
     cfg = ss.load_config()
     assert (cfg["enabled"], cfg["unit_prices_verified"]) == (True, True)
     assert cfg["unit_prices"] == {"post_read": 0.005, "user_read": 0.01, "counts_request": 0.01}
     assert (cfg["one_time_cap_usd"], cfg["monthly_cap_usd"]) == (10, 15)
-    assert cfg["shadow_accounts"] == ["qq_timmy", "latent_value7", "outerninth"]
-    # 一週最壞：每個帳號 SHADOW_MAX_PAGES 頁 × 每頁則數 × 讀一則的單價——三個帳號一個月（五個週一）也在每月上限裡
+    assert cfg["shadow_accounts"] == ["qq_timmy", "latent_value7", "outerninth", "bluejay87476298", "leoskie_l"]
+    # 一週最壞：每個帳號 SHADOW_MAX_PAGES 頁 × 每頁則數 × 讀一則的單價——五個帳號一個月（五個週一）也在每月上限裡
     weekly_worst = len(cfg["shadow_accounts"]) * ss.SHADOW_MAX_PAGES * cfg["max_posts_per_query"] * cfg["unit_prices"]["post_read"]
     assert weekly_worst * 5 <= cfg["monthly_cap_usd"]
     # 缺口搜尋字 9D.10 填（使用者要補的散熱、電力、台日供應鏈排最前，接著是「拆」的 15 層）：每一組都過得了送出前那一關、不重複
