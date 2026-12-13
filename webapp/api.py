@@ -731,8 +731,12 @@ def _discovery_view(payload: Mapping[str, Any] | None) -> dict[str, Any] | None:
         conf = row.get("confirmed_by") or {}
         rows.append({**{k: row.get(k) for k in _DISCOVERY_ROW_KEYS},
                      "days_early": conf.get("days_early"), "post_layers": conf.get("post_layers")})
+    shadow = payload.get("shadow") or {}
     return {"people": list(payload.get("people") or ()), "rows": rows, "counts": payload.get("counts") or {},
             "labels": payload.get("labels") or {}, "channels": payload.get("channels") or {},
+            # 影子試用那一區只給每人摘要（逐層留在 artifact）；找帳號現況照抄（舊 artifact 沒有＝None，畫面那一行不印）
+            "shadow": {"people": list(shadow.get("people") or ()), "posts": shadow.get("posts") or 0},
+            "scout": payload.get("scout"),
             "absences": payload.get("absences") or {}, "freshness": payload.get("freshness")}
 
 

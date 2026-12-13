@@ -136,13 +136,17 @@ def inputs_fixture() -> Inputs:
 
 
 def test_real_config_is_closed_and_capped_as_approved() -> None:
-    """[1045]：一次性 10、每月 15；每週那一步在使用者選影子帳號之前關著。公開 repo 的禁字不得是人名或信箱。
-    單價 2026-12-13 用餘額電表核過（9D.10）：核過的就是這三個數——改任何一個都要重核。"""
+    """[1045]：一次性 10、每月 15。公開 repo 的禁字不得是人名或信箱。
+    單價 2026-12-13 用餘額電表核過（9D.10）：核過的就是這三個數——改任何一個都要重核。
+    每週那一步與三個影子帳號是使用者 2026-12-13 讀完第一輪報告後開的（「影子帳號可以」）；加帳號＝他再選一次，不是改這條測試。"""
     cfg = ss.load_config()
-    assert (cfg["enabled"], cfg["unit_prices_verified"]) == (False, True)
+    assert (cfg["enabled"], cfg["unit_prices_verified"]) == (True, True)
     assert cfg["unit_prices"] == {"post_read": 0.005, "user_read": 0.01, "counts_request": 0.01}
     assert (cfg["one_time_cap_usd"], cfg["monthly_cap_usd"]) == (10, 15)
-    assert cfg["shadow_accounts"] == []
+    assert cfg["shadow_accounts"] == ["qq_timmy", "latent_value7", "outerninth"]
+    # 一週最壞：每個帳號 SHADOW_MAX_PAGES 頁 × 每頁則數 × 讀一則的單價——三個帳號一個月（五個週一）也在每月上限裡
+    weekly_worst = len(cfg["shadow_accounts"]) * ss.SHADOW_MAX_PAGES * cfg["max_posts_per_query"] * cfg["unit_prices"]["post_read"]
+    assert weekly_worst * 5 <= cfg["monthly_cap_usd"]
     # 缺口搜尋字 9D.10 填（使用者要補的散熱、電力、台日供應鏈排最前，接著是「拆」的 15 層）：每一組都過得了送出前那一關、不重複
     gaps = cfg["gap_queries"]
     assert len(gaps) == len(set(gaps)) == 18
@@ -676,6 +680,24 @@ def test_printed_nominations_name_only_accounts_with_a_yes(capsys: pytest.Captur
     out = capsys.readouterr().out
     assert "late yes 1" in out and "另有 2 個帳號 yes 0" in out
     assert "quiet" not in out and "rare" not in out
+
+
+def test_page_summary_counts_without_ranking(tmp_path: Path) -> None:
+    """成績單頁那一塊：只計數（幾件事有人先講、幾個帳號、誰中兩件）；缺口那條路的 yes 不算早；設定讀不到＝absence、不印成 0。"""
+    config = write_config(tmp_path, enabled=True, shadow_accounts=["a", "b"])
+    scout = tmp_path / "scout"
+    for cand in (_cand("z1", "zed", "e1", 5), _cand("z2", "zed", "e2", 9), _cand("a1", "amy", "e1", 3),
+                 _cand("l1", "late", "e3", -2), _cand("g1", "gil", None, None) | {"route": "gap"}):
+        ss._append(scout / "candidates.jsonl", cand)  # noqa: SLF001
+    for cid in ("z1", "z2", "a1", "l1", "g1"):
+        ss.mark(scout, cid, "yes", by="tester", now=NOW)
+    got = ss.page_summary(scout_dir=scout, config_path=config)
+    assert (got["shadow_accounts"], got["enabled"], got["absence"]) == (["a", "b"], True, None)
+    assert got["backfill"] == {"events": 3, "posts": 4, "unjudged": 0, "events_with_early": 2,
+                               "accounts_with_early": 2, "early_twice": ["zed"]}
+    flat = json.dumps(got, ensure_ascii=False)
+    assert "score" not in flat and "rank" not in flat
+    assert ss.page_summary(scout_dir=scout, config_path=tmp_path / "nope.json")["absence"]
 
 
 def test_mark_appends_and_rejects_unknown(tmp_path: Path) -> None:

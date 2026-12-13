@@ -19,8 +19,8 @@
     "monthly_spend_cap_usd": 10
   },
   "x_scout": {
-    "_doc": "找帳號（Phase 9D Step 9D.4；engine_b/source_scout.py）。使用者 2026-12-12 核准：一次性 10 美元（倒著找回推、從缺口找、順藤摸瓜）、每月 15 美元（每週影子試用與順便倒著找）；稽核編號 [1045]。每個鍵都必填，缺鍵或越界 fail closed（比照 x_accounts.monthly_spend_cap_usd）。enabled 只管 daily 的每週那一步；unit_prices_verified=false 時任何會花錢的子命令都要帶 --confirm-unverified-prices 才送（只有 9D.10 的電表探針用），無人值守的每週那一步一律不送。unit_prices 是 2026-12-12 讀 docs.x.com 定價頁的值（讀一則貼文、每位作者、全歷史計數每次請求）；2026-12-13 用餘額電表核過（9D.10：計數 3 次請求差 0.03、5 位作者差 0.05、7 則貼文差 0.035，同一天重讀的貼文不再收；逐步讀數在 OPERATIONS「找帳號怎麼跑」），unit_prices_verified 改 true——之後改任何一個單價都要重核、先改回 false。weekly_weekday 是 ISO 星期（1＝週一）。gap_queries 是 2026-12-13 填的 18 組（使用者點名要補的散熱、電力、台日供應鏈各一組，其餘是拆出來的缺層；中、簡中、日、英的寫法 OR 在一起）：只有互動 session 下 gap 子命令才送、每週那一步不讀它；那一天跑了前 6 組就到一次性上限，剩下 12 組等使用者決定記哪一桶（plan §0.6 第 41 條）。query_forbidden_terms 不得放任何人名或信箱（這份檔公開）；信箱樣式由程式另擋。",
-    "enabled": false,
+    "_doc": "找帳號（Phase 9D Step 9D.4；engine_b/source_scout.py）。使用者 2026-12-12 核准：一次性 10 美元（倒著找回推、從缺口找、順藤摸瓜）、每月 15 美元（每週影子試用與順便倒著找）；稽核編號 [1045]。每個鍵都必填，缺鍵或越界 fail closed（比照 x_accounts.monthly_spend_cap_usd）。enabled 只管 daily 的每週那一步；unit_prices_verified=false 時任何會花錢的子命令都要帶 --confirm-unverified-prices 才送（只有 9D.10 的電表探針用），無人值守的每週那一步一律不送。unit_prices 是 2026-12-12 讀 docs.x.com 定價頁的值（讀一則貼文、每位作者、全歷史計數每次請求）；2026-12-13 用餘額電表核過（9D.10：計數 3 次請求差 0.03、5 位作者差 0.05、7 則貼文差 0.035，同一天重讀的貼文不再收；逐步讀數在 OPERATIONS「找帳號怎麼跑」），unit_prices_verified 改 true——之後改任何一個單價都要重核、先改回 false。weekly_weekday 是 ISO 星期（1＝週一）。shadow_accounts 三個帳號與 enabled=true 是使用者 2026-12-13 讀完第一輪報告後選的（「影子帳號可以」）——那一刻起每週那一步開始記每月那一桶；影子貼文只進私有區 shadow_posts.jsonl、不進 lead registry。gap_queries 是 2026-12-13 填的 18 組（使用者點名要補的散熱、電力、台日供應鏈各一組，其餘是拆出來的缺層；中、簡中、日、英的寫法 OR 在一起）：只有互動 session 下 gap 子命令才送、每週那一步不讀它；那一天跑了前 6 組就到一次性上限，剩下 12 組等使用者決定記哪一桶（plan §0.6 第 41 條）。query_forbidden_terms 不得放任何人名或信箱（這份檔公開）；信箱樣式由程式另擋。",
+    "enabled": true,
     "unit_prices_verified": true,
     "one_time_cap_usd": 10,
     "monthly_cap_usd": 15,
@@ -32,7 +32,11 @@
     "window_days_before_primary": 90,
     "max_posts_per_query": 20,
     "weekly_weekday": 1,
-    "shadow_accounts": [],
+    "shadow_accounts": [
+      "qq_timmy",
+      "latent_value7",
+      "outerninth"
+    ],
     "gap_queries": [
       "(CDU OR \"cold plate\" OR 水冷板 OR 冷板 OR \"quick disconnect\" OR 快接頭 OR 快接头 OR コールドプレート OR manifold OR 分歧管) (\"liquid cooling\" OR 液冷 OR 水冷) (shortage OR 缺貨 OR 缺货 OR \"lead time\" OR 交期 OR \"sole supplier\" OR 獨家 OR 独家 OR 認證 OR 认证 OR 受注)",
       "(transformer OR switchgear OR 變壓器 OR 变压器 OR 開關設備 OR 开关柜 OR 変圧器 OR 配電盤) (\"lead time\" OR \"lead times\" OR 交期 OR 納期 OR backlog) (\"data center\" OR 資料中心 OR 数据中心 OR データセンター) (10-K OR filing OR 公告 OR 決算 OR 法說)",

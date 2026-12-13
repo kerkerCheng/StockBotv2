@@ -1043,6 +1043,36 @@ def heartbeat_line(*, scout_dir: Path | None = None, config_path: Path | None = 
     return text
 
 
+def page_summary(*, scout_dir: Path | None = None, config_path: Path | None = None) -> dict[str, Any]:
+    """成績單頁「誰在指路」要的找帳號現況（唯讀、零網路；物化時讀一次，不在 request path）：
+    影子試用哪幾個帳號、每週那一步開了沒與上次哪天跑、倒著查的判讀計數。**只計數、不排名**：
+    `early_twice`＝在 2 件以上不同事件早於一手的帳號（照代號字母序）。設定或帳讀不到＝`absence`，不印成 0。"""
+    scout_dir = scout_dir or SCOUT_DIR
+    try:
+        cfg = load_config(config_path)
+    except (OSError, ValueError) as exc:
+        return {"absence": f"找帳號的設定讀不到（{type(exc).__name__}）"}
+    cands, bad_c = _read_jsonl(scout_dir / "candidates.jsonl")
+    marks, bad_j = _read_jsonl(scout_dir / "judgments.jsonl")
+    result = nominations(cands, marks)
+    everyone = [*result["front"], *result["rest"]]
+    back = [c for c in {str(c.get("candidate_id")): c for c in cands}.values() if c.get("route") == "backfill"]
+    early = [(e["handle"], y["event_id"]) for e in everyone for y in e["yes"]
+             if y["route"] == "backfill" and y["event_id"] and isinstance(y["days_early"], int) and y["days_early"] > 0]
+    return {
+        "enabled": bool(cfg["enabled"]), "weekly_weekday": int(cfg["weekly_weekday"]),
+        "shadow_accounts": [str(h) for h in cfg["shadow_accounts"]],
+        "last_weekly": _load_state(scout_dir).get("last_weekly"),
+        "backfill": {"events": len({str(c.get("event_id")) for c in back if c.get("event_id")}),
+                     "posts": len(back), "unjudged": result["unjudged"],
+                     "events_with_early": len({event for _handle, event in early}),
+                     "accounts_with_early": len({handle for handle, _event in early}),
+                     "early_twice": [e["handle"] for e in result["front"]]},
+        "unreadable_rows": bad_c + bad_j,
+        "absence": None,
+    }
+
+
 # ---------------------------------------------------------------- 電表（唯讀；不記帳——讀它不花錢）
 
 #: 餘額夠每日抓取再撐不到這幾天就加一句提醒（只是提醒的字，不擋任何東西）。

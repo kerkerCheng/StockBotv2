@@ -21,7 +21,7 @@ MIN_SAMPLE = 5
 
 #: 來源家族（封閉字彙，順序就是表的列序）。「對不到」＝lead registry 裡沒有任何一則具名它（或這一列沒有 company_id）。
 CHANNEL_FAMILIES: tuple[tuple[str, str], ...] = (
-    ("unmatched", "對不到"), ("x", "X"), ("radar", "雷達"), ("primary_feed", "一手 feed"), ("directed", "你點名"),
+    ("unmatched", "沒有線索點名過"), ("x", "X"), ("radar", "雷達"), ("primary_feed", "一手 feed"), ("directed", "你點名"),
     ("decompose", "拆層"), ("graph_walk", "走圖"), ("other", "其他"),
 )
 #: 線索 `source` 的前綴 → 家族。沒列的歸「其他」（Yahoo 新聞、題材掃描、早期一次性題號等）。
@@ -110,8 +110,11 @@ def channel_table(positions: Mapping[str, Any], leads: Mapping[str, Mapping[str,
 
 
 def build_discovery_map_artifact(map_payload: Mapping[str, Any], *, channels: Mapping[str, Any],
-                                 generated_at: datetime | None = None) -> dict[str, Any]:
-    """**純函式**：`engine_b.discovery_map.build` 的輸出＋管道小表 → state artifact。地圖的鍵照抄，不重算。"""
+                                 generated_at: datetime | None = None,
+                                 scout: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """**純函式**：`engine_b.discovery_map.build` 的輸出＋管道小表 → state artifact。地圖的鍵照抄，不重算。
+    `scout`（2026-12-13）：找帳號的現況（`engine_b.source_scout.page_summary`：影子試用哪幾個、倒著查的計數）——照抄；
+    沒給＝這份 artifact 沒有那一塊（畫面那一行不印）。"""
     stamp = (generated_at or datetime.now(timezone.utc)).astimezone(timezone.utc)
     body = {k: v for k, v in map_payload.items() if k not in ("schema", "generated_at")}
     payload: dict[str, Any] = {
@@ -129,6 +132,7 @@ def build_discovery_map_artifact(map_payload: Mapping[str, Any], *, channels: Ma
         "map_schema": map_payload.get("schema"),
         **body,
         "channels": dict(channels),
+        "scout": dict(scout) if scout is not None else None,
         "this_is_not": list(DISCOVERY_MAP_THIS_IS_NOT),
         "materializer": {"version": DISCOVERY_MAP_MATERIALIZER_VERSION,
                          "python": f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}",

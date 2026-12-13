@@ -655,6 +655,23 @@ table.pt-table th, table.pt-table td { vertical-align: top; overflow-wrap: anywh
 .account-detail { margin: 6px 0 10px; }
 .excess-triple div { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
+/* 成績單 2026-12-13（使用者：「太亂看不懂，太多空格，以及展開頁」）：一行一件事的清單；欄少字短的小表在手機上照樣是表
+   （不拆成一格一行）；頁首幾句字大一級。 */
+.fact-lines { list-style: none; margin: 6px 0 0; padding: 0; }
+.fact-lines li { padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 13px; overflow-wrap: anywhere; }
+.fact-lines li:last-child { border-bottom: none; }
+.fact-line { font-size: 13px; margin: 8px 0 0; overflow-wrap: anywhere; }
+.gist-lines li { font-size: 14px; line-height: 1.5; }
+.layer-lines li { font-size: 12px; }
+table.rank.mini { margin-top: 6px; }
+table.rank.mini th, table.rank.mini td { padding: 7px 8px 7px 0; vertical-align: top; font-variant-numeric: tabular-nums; }
+table.rank.mini th:last-child, table.rank.mini td:last-child { padding-right: 0; }
+table.rank.mini td.who { white-space: normal; overflow-wrap: anywhere; font-weight: 600; }
+table.rank.mini .dim { font-size: 11px; font-weight: 400; }
+#accounts h3 { font-size: 14px; margin: 18px 0 2px; }
+.discovery-more { margin-top: 12px; }
+.discovery-person > summary { cursor: pointer; color: var(--accent); font-size: 13px; padding: 4px 0; }
+
 /* 個股頁「問 Claude」（2026-10-28）：一顆按鈕，複製不了時攤開那一段讓人自己複製 */
 .ask-claude { margin-top: 8px; }
 .ask-btn { font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 8px; cursor: pointer;

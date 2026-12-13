@@ -21,7 +21,8 @@ import crons.heartbeat as hb
 from engine_b import discovery_map as dm
 from engine_b.routine_config import load_discovery_map
 from webapp.api import create_app
-from webapp.discovery_map import CHANNEL_FAMILIES, MIN_SAMPLE, channel_family, channel_table
+from webapp.discovery_map import (CHANNEL_FAMILIES, MIN_SAMPLE, build_discovery_map_artifact, channel_family,
+                                  channel_table)
 from webapp.materialize import _outcome_module, materialize_discovery_map
 from webapp.store import StateArtifactStore
 
@@ -277,6 +278,41 @@ def test_report_card_carries_the_map_summary_and_only_picks_columns(tmp_path) ->
     assert "lead_ids" not in view["rows"][0] and "watch_ids" not in view["rows"][0]    # 查核欄留在 artifact
     confirmed = next(r for r in view["rows"] if r["outcome"] == "confirmed")
     assert confirmed["days_early"] == 10 and confirmed["post_layers"] == 1
+    # 找帳號現況照抄（測試注入 inputs 時沒有那一塊＝None，畫面那一行不印）；影子區只給每人摘要，逐層留在 artifact
+    assert view["scout"] == payload["scout"] and set(view["shadow"]) == {"people", "posts"}
+
+
+def test_artifact_copies_the_scout_summary_verbatim() -> None:
+    scout = {"enabled": True, "shadow_accounts": ["a"], "last_weekly": None, "absence": None,
+             "backfill": {"events": 2, "posts": 9, "unjudged": 0, "events_with_early": 1, "accounts_with_early": 1,
+                          "early_twice": []}}
+    with_scout = build_discovery_map_artifact({"people": [], "rows": [], "counts": {}}, channels={"lanes": [], "absence": None},
+                                              scout=scout)
+    without = build_discovery_map_artifact({"people": [], "rows": [], "counts": {}}, channels={"lanes": [], "absence": None})
+    assert with_scout["scout"] == scout and without["scout"] is None
+
+
+def test_frontend_people_table_stays_a_table_and_empty_channels_collapse() -> None:
+    """2026-12-13 使用者讀完第一版（「太亂看不懂，太多空格，以及展開頁」）：一人一列的小表在手機上不拆成一格一行；
+    0 檔的管道併成一句；找帳號現況各一句、舊 artifact 沒有就不印；記帳用語（Path Finder、開獎）不上頁。"""
+    source = (ROOT / "webapp" / "static" / "app.js").read_text(encoding="utf-8")
+
+    def fn(name: str) -> str:
+        return source.split(f"function {name}(", 1)[1].split("\n}\n", 1)[0]
+
+    assert "stackTable(" not in fn("miniTable") and "'rank compare mini'" in fn("miniTable")
+    body = fn("renderDiscoveryMap")
+    assert "miniTable(DISCOVERY_HEADS" in body and "rankTable(" not in body
+    assert "discoveryScoutLines(map)" in body and "discoveryFirstNamed(people, labels)" in body
+    channel = fn("channelTable")
+    assert "filter((g) => g.n)" in channel and "還沒有任何一檔的管道" in channel and "rankTable(" not in channel
+    scout = fn("discoveryScoutLines")
+    assert "if (!scout) return [];" in scout and "不是 0" in scout
+    for jargon in ("Path Finder", "開獎："):
+        assert jargon not in body and jargon not in fn("discoveryPersonLine"), jargon
+    gist = fn("reportCardGist")
+    assert ".reduce(" not in gist and ".sort(" not in gist           # 頁首幾句只照抄已經算好的格子
+    assert "app.appendChild(reportCardGist(payload));" in fn("renderReportCard")
 
 
 def test_frontend_block_only_lays_out_and_reads_labels_from_the_artifact() -> None:

@@ -2735,7 +2735,12 @@ def materialize_discovery_map(*, store: StateArtifactStore | None = None, genera
         outcome = _outcome_module()
         channels = channel_table(positions, data.leads, first_named_by=outcome.first_named_by,
                                  power_law_aggregate=outcome.power_law_aggregate)
-    payload = build_discovery_map_artifact(map_payload, channels=channels, generated_at=stamp)
+    scout = None
+    if inputs is None:                                 # 真資料才讀找帳號的帳（測試注入 inputs 時不碰私有區）
+        from engine_b.source_scout import page_summary
+
+        scout = page_summary()
+    payload = build_discovery_map_artifact(map_payload, channels=channels, generated_at=stamp, scout=scout)
     return target.write(payload), payload
 
 

@@ -2577,7 +2577,7 @@ function predictionTable(rows, columns, labels) {
 
 function renderPredictions(table, groups) {
   const sec = el('section', 'panel');
-  sec.appendChild(el('h2', null, '圖預測對錯表：讀圖說的，後來對了嗎'));
+  sec.appendChild(el('h2', null, '讀圖說的，後來對了嗎'));
   if (!table) {
     sec.appendChild(el('p', 'note', '這份 artifact 還沒有預測表——跑一次 `python -m webapp materialize --structure-readings` 產生（不是 0）。'));
     return sec;
@@ -2589,28 +2589,37 @@ function renderPredictions(table, groups) {
   const c = table.counts || {};
   const wrongBy = (kind) => ['reversed', 'disproof_touched', 'retracted'].reduce((n, o) => n + ((c[o] || {})[kind] || 0), 0);
   sec.appendChild(kpiRow([
-    { label: '對', value: String(c.held || 0), sub: '同讀法、圖有變（帶新來源）或已到期後重讀' },
+    { label: '對', value: String(c.held || 0), sub: '重讀後讀法沒變' },
     { label: '錯', value: String(table.wrong_total || 0),
-      sub: `當時已有 ${wrongBy('already_available')}／之後才出現 ${wrongBy('emerged_later')}／未定日 ${wrongBy('undated')}` },
-    { label: '現行', value: String(c.open || 0), sub: table.earliest_open_expiry ? `最早 ${table.earliest_open_expiry} 到期` : '—' },
-    { label: '改寫／非斷言', value: `${c.rewritten || 0}／${c.non_assertion || 0}`, sub: '不算對錯' },
+      sub: `反證當時就有 ${wrongBy('already_available')}｜後來才出現 ${wrongBy('emerged_later')}｜日期不明 ${wrongBy('undated')}` },
+    { label: '還在等', value: String(c.open || 0), sub: table.earliest_open_expiry ? `最早 ${table.earliest_open_expiry} 到期` : '—' },
+    { label: '不算對錯', value: `${c.rewritten || 0}＋${c.non_assertion || 0}`, sub: '只是改寫＋當時就沒下判斷' },
   ]));
   const labels = table.labels || {};
   if (Array.isArray(groups)) {
     groups.filter((g) => g.judged).forEach((g) => {
+      if (g.wrong) {
+        // 錯的直接列出來、一行一份（2026-12-13：原本是表，手機上每一份被拆成十行標籤加值）
+        if (!g.rows.length) return;
+        sec.appendChild(el('h3', null, `錯的 ${g.n} 份`));
+        const list = el('ul', 'fact-lines');
+        g.rows.forEach((row) => {
+          const line = el('li');
+          line.appendChild(el('strong', null, (row.node_label || row.node) + (row.unit === 'socket' ? '［插槽］' : '')));
+          const kind = row.wrong_kind ? ((labels.wrong_kinds || {})[row.wrong_kind] || row.wrong_kind) : '—';
+          line.appendChild(document.createTextNode(`｜當時讀成「${row.kind_label || row.kind}」（${row.created_on} 寫下）｜${kind}`));
+          list.appendChild(line);
+        });
+        sec.appendChild(list);
+        return;
+      }
       const more = el('details', 'claim-rows');
       more.appendChild(el('summary', null, `${g.label}：${g.n} 份`));
-      const columns = g.wrong ? [...PREDICTION_COLUMNS, PREDICTION_WRONG_COLUMN] : PREDICTION_COLUMNS;
-      const fill = () => { if (more.open && more.childElementCount === 1) more.appendChild(predictionTable(g.rows, columns, labels)); };
-      more.addEventListener('toggle', fill);
-      more.open = Boolean(g.wrong);
-      fill();
+      more.addEventListener('toggle', () => {
+        if (more.open && more.childElementCount === 1) more.appendChild(predictionTable(g.rows, PREDICTION_COLUMNS, labels));
+      });
       sec.appendChild(more);
     });
-    const unjudged = groups.filter((g) => !g.judged);
-    if (unjudged.length) {
-      sec.appendChild(el('p', 'note', '不算對錯的（逐份留在 artifact）：' + unjudged.map((g) => `${g.label} ${g.n} 份`).join('；')));
-    }
   } else {
     // 舊路徑（沒有分組，例如 API 早於成績單）：照整張印，不藏
     sec.appendChild(predictionTable(table.rows || [], [...PREDICTION_COLUMNS, PREDICTION_WRONG_COLUMN], labels));
@@ -2619,7 +2628,8 @@ function renderPredictions(table, groups) {
     sec.appendChild(el('p', 'warn', `▲ ledger 有壞行的節點不在表內：${table.unreadable_nodes.map((n) => n.node).join('、')}`));
   }
   if (table.source_dates !== 'available') sec.appendChild(el('p', 'warn', '▲ SourceDoc 日期這次讀不到：錯的種類是「日期讀不到」，不是未定日。'));
-  sec.appendChild(el('p', 'note', table.stale_note || ''));
+  // 「圖變了、還沒重讀的 N 份不在這張表」：N 是 0 的時候是每次都一樣的說明，不印
+  if (table.stale_note && !/還沒重讀的 0 份/.test(table.stale_note)) sec.appendChild(el('p', 'note', table.stale_note));
   return sec;
 }
 
@@ -2665,8 +2675,8 @@ function returnCell(value) {
    ①–⑤（舊 Decision Store 計數、入圖日 cohort 的聚合與逐檔、賭注收斂）不再印——artifact 照樣帶著，心跳與 outcome 腳本照讀。 */
 const LANE_ORDER = ['live', 'paper'];
 const LANE_TITLES = {
-  live: 'live：我們真的買的（trade_log 的成交；起算＝成交價）',
-  paper: 'paper：我們寫下判斷的（每檔第一份 v2 敘事那天；起算＝那天收盤）',
+  live: '真的買的（從成交價起算）',
+  paper: '寫下判斷的（從寫下那天的收盤起算）',
 };
 
 /* 多主題等權組 S1（2026-10-06）：每一列只跟自己所屬的組比；沒有值的列印「為什麼沒有」，不印 0、不印空白。
@@ -2697,17 +2707,15 @@ function laneSummaryText(entry) {
   const agg = entry.aggregate || {};
   const ex = entry.theme_cohort_excess || {};
   const pl = entry.power_law || {};
-  const labels = ex.absent_labels || {};
-  const absent = Object.entries(ex.absent || {}).map(([kind, tickers]) => `${labels[kind] || kind} ${tickers.length} 列`);
-  return [`${entry.n} 列（算得出報酬 ${entry.measured}）`, `量測起始 ${entry.measurement_start || '—'}`,
-    `等權 ${signedPct(agg.absolute)}`, `比 ${agg.benchmark || 'QQQ'} ${signedPct(agg.excess)}`,
-    (ex.n ? `比自己所屬的組 ${signedPct(ex.mean)}（${ex.n}/${ex.of} 列）` : '比自己所屬的組：還沒有值')
-      + (absent.length ? `（不比：${absent.join('、')}）` : ''),
-    // 第二基準（registration 2026-11-03 ②）：§5.2 觀察名單等權，只並印；舊 artifact 沒有這一格就照說
-    !entry.watchlist_excess ? '比 §5.2 觀察名單：artifact 還沒有這一格'
-      : (entry.watchlist_excess.n ? `比 §5.2 觀察名單 ${signedPct(entry.watchlist_excess.mean)}（${entry.watchlist_excess.n}/${entry.watchlist_excess.of} 列）`
-        : '比 §5.2 觀察名單：還沒有值'),
-    `曾達 2 倍 ${pl.reached_2x_ever ?? '—'}/${pl.n ?? '—'}（現價仍達 ${pl.reached_2x_now ?? '—'}）`].join('｜');
+  // 一行一件事（2026-12-13：原本用「｜」串成一長條，手機上讀不動）。樣本數與起算日排第一行，先於任何報酬。
+  // 「不比」的逐類檔數是查核用（artifact 的 theme_cohort_excess.absent），畫面只印幾檔有組可比。
+  return [`${entry.n} 檔（算得出報酬 ${entry.measured}），${entry.measurement_start || '—'} 起算`,
+    `等權 ${signedPct(agg.absolute)}｜同期比 ${agg.benchmark || 'QQQ'} ${signedPct(agg.excess)}`,
+    (ex.n ? `比自己所屬的題材組 ${signedPct(ex.mean)}（${ex.n}/${ex.of} 檔有組可比）` : '比自己所屬的題材組：還沒有值'),
+    // 第二基準（registration 2026-11-03 ②）：觀察名單等權，只並印；舊 artifact 沒有這一格就照說
+    !entry.watchlist_excess ? '比觀察名單等權：artifact 還沒有這一格'
+      : (entry.watchlist_excess.n ? `比觀察名單等權 ${signedPct(entry.watchlist_excess.mean)}` : '比觀察名單等權：還沒有值'),
+    `到過 2 倍的 ${pl.reached_2x_ever ?? '—'}/${pl.n ?? '—'} 檔（現在還在 2 倍以上 ${pl.reached_2x_now ?? '—'}）`];
 }
 
 /* power-law 三量（D15；AGENTS「追蹤表印三個 power-law 統計量」）：原本只在舊店那一格印，舊店拿掉後跟著每條線走。
@@ -2718,36 +2726,30 @@ function lanePowerLawText(entry) {
   if (!pl.n) return '';
   const top = pl.top_contributor || {};
   const mat = pl.maturity || {};
-  const share = ['12m', '24m'].map((k) => {
+  const share = [['12m', '12 個月'], ['24m', '24 個月']].map(([k, name]) => {
     const m = mat[k] || {};
-    return m.matured ? `${k} ${m.reached_2x}/${m.matured} 檔（${fmtRatioPct(m.share, 0) || '—'}）` : `${k} 分母還沒出現`;
+    return m.matured ? `滿 ${name}的 ${m.matured} 檔裡 ${m.reached_2x} 檔到 2 倍（${fmtRatioPct(m.share, 0) || '—'}）` : `還沒有一檔滿 ${name}`;
   }).join('、');
-  return [`power-law 三量：籃子總報酬 ${signedPct(pl.basket_total_return)}`,
-    `最大單檔 ${top.ticker || '—'} 貢獻 ${signedPct(top.contribution)}（該檔 ${signedPct(top.absolute_return)}）`
-      + `＋其餘 ${top.rest_n ?? '—'} 檔合計 ${signedPct(top.rest_contribution)}`,
-    `達 2 倍的比例 ${share}`].join('｜');
+  return [`整籃 ${signedPct(pl.basket_total_return)}＝貢獻最多的一檔 ${top.ticker || '—'} ${signedPct(top.contribution)}`
+      + `（它自己 ${signedPct(top.absolute_return)}）＋其餘 ${top.rest_n ?? '—'} 檔 ${signedPct(top.rest_contribution)}`,
+    share].join('｜');
 }
 
 function renderPositionLanes(payload, detailSet, card) {
   const sec = el('section', 'panel callout');
-  sec.appendChild(el('h2', null, '兩條線：我們真的買的、我們寫下判斷的'));
+  sec.appendChild(el('h2', null, '我們的判斷，後來怎麼樣'));
   const lanes = payload.lanes;
   if (!lanes) {
     sec.appendChild(el('p', 'note', '這份 artifact 還沒有三條 lane——跑一次 `python -m webapp materialize --positions` 產生（不是 0）。'));
     return sec;
   }
-  sec.appendChild(mdParagraph((payload.notes || {}).lanes || ''));
+  // 2026-12-13 使用者（「太亂看不懂…只是把你的數字用表格印上來」）：分母怎麼算、主題等權組有哪幾組、每一列跟誰比的說明
+  // 是每次都一樣的記帳說明——拿掉（artifact 的 notes.lanes 與 theme_cohort 照留）；出事（組讀不到、舊 artifact）才印。
   const cohort = payload.theme_cohort || {};
   if (cohort.absence) {
     sec.appendChild(el('p', 'warn', `主題等權組：${cohort.absence.reason}（${cohort.absence.kind}）——比主題等權組那一格全部缺席，不是 0。`));
   } else if (!Array.isArray(cohort.cohorts)) {
     sec.appendChild(el('p', 'note', '這份 artifact 早於「每一列只跟自己所屬的組比」——跑一次 `python -m webapp materialize --positions` 重算（不是 0）。'));
-  } else {
-    // 組的 id（tc_…雜湊）不印——那是給程式對帳用的；人讀題材名就夠（2026-10-07：「不需要給我看的…拿掉」）。
-    // 2026-10-28 成績單：每組一行的成員取價清單收成一行總數（查核用；逐組在 artifact 的 theme_cohort）
-    const missingTotal = cohort.cohorts.reduce((n, entry) => n + (entry.missing_members || []).length, 0);
-    sec.appendChild(el('p', 'note', `主題等權組 ${cohort.cohorts.length} 組（${cohort.cohorts.map((entry) => entry.theme).join('、')}）：`
-      + `每一列只跟自己所屬的組比（排除本檔）；不是組員的列印「不比」，不借別的題材的組｜組裡取不到價的成員 ${missingTotal} 檔，不進組平均。`));
   }
   const budget = payload.price_budget || {};
   // 2026-10-29 使用者：取價上限拿掉（原本照代號截掉後段、美歐掛牌先被截）。每一檔都去抓；抓不到序列的檔數照印——
@@ -2768,28 +2770,27 @@ function renderPositionLanes(payload, detailSet, card) {
       continue;
     }
     if (lane === 'live') {
-      sec.appendChild(el('p', 'note', `beta 事件 ${entry.beta_events ?? '—'} 不進 lane。`
-        + ((entry.unmatched_sells || []).length ? `配對不到的賣出：${entry.unmatched_sells.join('；')}` : '')
-        + ((entry.problems || []).length ? `▲ ${entry.problems.join('；')}` : '')));
+      // 出事才印（配對不到的賣出、讀檔問題）；「beta 事件不進這條線」是每次都一樣的記帳說明，拿掉
+      const trouble = ((entry.unmatched_sells || []).length ? `配對不到的賣出：${entry.unmatched_sells.join('；')}` : '')
+        + ((entry.problems || []).length ? `▲ ${entry.problems.join('；')}` : '');
+      if (trouble) sec.appendChild(el('p', 'warn', trouble));
     }
     if (!entry.n) {
-      sec.appendChild(el('p', 'note', entry.empty_text || '還沒有列'));
+      sec.appendChild(el('p', 'note', lane === 'live' ? '還沒有成交紀錄。' : (entry.empty_text || '還沒有列')));
       continue;
     }
-    sec.appendChild(el('p', null, laneSummaryText(entry)));
+    const facts = el('ul', 'fact-lines');
+    laneSummaryText(entry).forEach((text) => facts.appendChild(el('li', null, text)));
     const powerLaw = lanePowerLawText(entry);
-    if (powerLaw) sec.appendChild(el('p', 'note', powerLaw));
+    if (powerLaw) facts.appendChild(el('li', null, powerLaw));
+    sec.appendChild(facts);
     if (lane === 'paper') {
-      // 成績單（2026-10-28）：照寫下判斷那天宣告的候選狀態分組（/api/v1/report-card 分好、組內照代號）
-      sec.appendChild(el('p', 'note', '照寫下判斷那天宣告的候選狀態分組（組內照代號）；一點一檔，橫軸是寫下後到現在的報酬——'
-        + '不照報酬排、不算組平均（量測才幾週，排出來的是雜訊）。'));
+      // 成績單（2026-10-28）：照寫下判斷那天宣告的候選狀態分組（/api/v1/report-card 分好、組內照代號）；不照報酬排、不算組平均
+      sec.appendChild(el('p', 'note', '下面照當時說的分組：一點一檔，越右邊漲越多。'));
       if (card && card.claims_absence) sec.appendChild(el('p', 'warn', `▲ ${card.claims_absence.reason}`));
       ((card && card.claims) || []).forEach((group) => sec.appendChild(claimGroup(group, detailSet)));
     }
     if (lane === 'live') sec.appendChild(rankTable(entry.rows || [], LIVE_LANE_COLUMNS, detailSet));
-    for (const bias of ((entry.power_law || {}).known_biases || []).slice(-1)) {
-      sec.appendChild(el('p', 'note', `▲ ${bias}`));
-    }
   }
   return sec;
 }
@@ -2889,81 +2890,125 @@ function claimGroup(group, detailSet) {
    這裡只排版。人照代號字母序、層照第一次指到的日子新到舊——都是 artifact 的列序，**不照命中率排**、不算總分。
    每份都一樣的警語不印（使用者 12-07）；只在那一格樣本不足時印「樣本不足」。字彙（開獎、缺層去向、當時圖上有沒有）跟著 artifact 走。 */
 
-const DISCOVERY_OUTCOME_KEYS = ['confirmed', 'expired_unconfirmed', 'closed_unconfirmed', 'waiting'];
+/* 2026-12-13 使用者讀完第一版：「太亂看不懂，太多空格，以及展開頁…只是把你的數字用表格印上來」。這一段的排法照四條：
+   ①一張**不拆散**的小表，一人一列、四個數（手機上把表拆成一格一行，五個人就是五十行標籤加值——那就是「太多空格」）；
+   ②空的不印（0 檔的管道併成一句）；③一人只留一個展開（他指過的層，一行一層）；
+   ④記帳用語不上頁（Path Finder 寫成「最早點名的層」、過分類比例與等待筆數留在 artifact）。 */
 
 function discoveryLabel(labels, group, key) {
   return ((labels || {})[group] || {})[key] || key || '—';
 }
 
+/** 欄少、字短的小表：手機上照樣是表（不走 `stackTable`）。`rows`＝每列一串 td。 */
+function miniTable(heads, rows) {
+  const table = el('table', 'rank compare mini');
+  const head = el('thead');
+  const hr = el('tr');
+  heads.forEach((h) => hr.appendChild(th(h)));
+  head.appendChild(hr);
+  table.appendChild(head);
+  const body = el('tbody');
+  rows.forEach((cells) => {
+    const tr = el('tr');
+    cells.forEach((cell) => tr.appendChild(cell));
+    body.appendChild(tr);
+  });
+  table.appendChild(body);
+  return table;
+}
+
+const DISCOVERY_HEADS = ['帳號', '新的層', '證實', '打臉', '比一手'];
+const DISCOVERY_LEGEND = '新的層＝他指過、圖上還沒有的層｜證實＝他講的層後來有一手文件證實（小字是那則貼文只講這一層的）'
+  + '｜打臉＝被一手文件反駁的貼文｜比一手＝追得到一手的貼文裡，比一手早或晚的則數';
+
 function discoveryPersonLine(p, labels) {
   const o = p.outcomes_rows || {};
   const d = p.days_early || {};
-  const pf = p.path_finder || {};
-  const outcomes = DISCOVERY_OUTCOME_KEYS.map((k) => `${discoveryLabel(labels, 'outcomes', k)} ${o[k] || 0}`
-    + (k === 'confirmed' ? `（只點這一層 ${p.confirmed_rows_specific || 0}）` : '')).join('、');
-  let early = `早幾天：樣本不足（${d.known || 0} 筆）`;
-  if (!d.insufficient && typeof d.median === 'number') {
-    early = `中位${d.median < 0 ? '晚' : '早'} ${Math.abs(d.median)} 天（${d.known} 筆）`;
+  const confirmed = el('td', 'nowrap', String(o.confirmed || 0));
+  if (o.confirmed) confirmed.appendChild(el('div', 'dim', `單層 ${p.confirmed_rows_specific || 0}`));
+  const waiting = o.waiting ? `｜${discoveryLabel(labels, 'outcomes', 'waiting')} ${o.waiting}` : '';
+  const who = el('td', 'who', p.handle);
+  who.appendChild(el('div', 'dim', `${p.posts} 則${waiting}`));
+  return [who, el('td', 'nowrap', String(p.layers_not_on_graph || 0)), confirmed,
+    el('td', 'nowrap', String(p.refuted || 0)),
+    d.insufficient ? el('td', 'note', '樣本不足') : el('td', 'nowrap', `早 ${d.earlier_than_primary || 0}／晚 ${d.later_than_primary || 0}`)];
+}
+
+/** 他最早點名、當時圖上沒有的層——寫名字與後來的去向（已拆、已入圖、不拆、不養），不寫幾分之幾。 */
+function discoveryFirstNamed(people, labels) {
+  const box = el('div', 'first-named');
+  people.forEach((p) => {
+    const layers = (p.path_finder || {}).layers || [];
+    if (!layers.length) return;
+    const line = el('p', 'fact-line');
+    line.appendChild(el('strong', null, `${p.handle}：`));
+    line.appendChild(document.createTextNode(layers.map((l) => `${l.name}（${discoveryLabel(labels, 'fates', l.fate)}）`).join('、')));
+    box.appendChild(line);
+  });
+  return box.childElementCount ? box : null;
+}
+
+function discoveryLayerLine(r, labels) {
+  const where = r.kind === 'missing_layer' ? `圖上沒有·${discoveryLabel(labels, 'fates', r.fate)}`
+    : discoveryLabel(labels, 'on_graph_then', r.on_graph_then);
+  let outcome = discoveryLabel(labels, 'outcomes', r.outcome);
+  if (typeof r.days_early === 'number' && r.days_early !== 0) {
+    outcome += `（${r.days_early > 0 ? '早' : '晚'}於一手 ${Math.abs(r.days_early)} 天）`;
   }
-  return `${p.handle}｜貼文 ${p.posts}｜指過 ${p.layers} 層（圖上沒有 ${p.layers_not_on_graph || 0}）`
-    + `｜開獎：${outcomes}｜${early}｜Path Finder ${pf.k || 0}／${pf.n || 0}`;
+  if (r.outcome === 'confirmed' && r.post_layers > 1) outcome += `·那則貼文對到 ${r.post_layers} 層`;
+  const line = el('li');
+  line.appendChild(el('strong', null, r.name));
+  line.appendChild(document.createTextNode(`｜${r.first_pointed || '日期未知'}｜${where}｜${outcome}`));
+  return line;
 }
 
-function discoveryLayerColumns(labels) {
-  return [
-    { title: '層', cell: (r) => el('td', null, r.kind === 'missing_layer' ? `${r.name}（缺層）` : r.name) },
-    { title: '第一次指到', cell: (r) => el('td', 'nowrap', r.first_pointed || '日期未知') },
-    { title: '圖上', cell: (r) => el('td', null, r.kind === 'missing_layer'
-        ? `缺層·${discoveryLabel(labels, 'fates', r.fate)}` : discoveryLabel(labels, 'on_graph_then', r.on_graph_then)) },
-    { title: '開獎', cell: (r) => {
-      let text = discoveryLabel(labels, 'outcomes', r.outcome);
-      if (typeof r.days_early === 'number' && r.days_early !== 0) {
-        text += `（${r.days_early > 0 ? '早' : '晚'}於一手 ${Math.abs(r.days_early)} 天）`;
-      }
-      if (r.outcome === 'confirmed' && r.post_layers > 1) text += `｜那則貼文對到 ${r.post_layers} 層`;
-      return el('td', null, text);
-    } },
-    { title: '挖了', cell: (r) => {
-      const dug = r.dug || {};
-      const done = [dug.reading ? '讀圖' : null, dug.narrative ? '敘事' : null].filter(Boolean);
-      return el('td', 'nowrap', done.length ? done.join('／') : '—');
-    } },
-    { title: '貼文', cell: (r) => el('td', 'nowrap', String(r.posts)) },
-  ];
+/** 找帳號的現況（`scout`，物化時照抄）：倒著查的結論一句、影子試用哪幾個一句。舊 artifact 沒有這一塊＝不印。 */
+function discoveryScoutLines(map) {
+  const scout = map.scout;
+  if (!scout) return [];
+  if (scout.absence) return [el('p', 'warn', `▲ ${scout.absence}——不是 0。`)];
+  const out = [];
+  const b = scout.backfill || {};
+  if (b.events) {
+    const twice = (b.early_twice || []).length ? b.early_twice.join('、') : '沒有人';
+    out.push(el('p', 'fact-line', `倒著查：拿 ${b.events} 件已經證實的事回頭找誰先講（讀了 ${b.posts} 則貼文）——`
+      + `${b.events_with_early} 件有人比我們的一手早，共 ${b.accounts_with_early} 個帳號；兩件以上都早的：${twice}。`
+      + (b.unjudged ? `（還有 ${b.unjudged} 則沒讀）` : '')));
+  }
+  const accounts = scout.shadow_accounts || [];
+  if (accounts.length) {
+    const posts = (map.shadow || {}).posts || 0;
+    out.push(el('p', 'fact-line', `影子試用（只觀察、不進線索）：${accounts.map((h) => '@' + h).join('、')}——`
+      + (scout.enabled ? `每週抓一次，${scout.last_weekly ? '上次 ' + scout.last_weekly : '還沒抓過'}` : '每週那一步關著')
+      + (posts ? `；已抓 ${posts} 則` : '') + '。'));
+  }
+  return out;
 }
 
-function channelCell(group, pick) {
-  if (!group.n) return el('td', 'note', '—');
-  if (!group.power_law) return el('td', 'note', '樣本不足');
-  return pick(group.power_law);
+function channelLine(g) {
+  if (!g.power_law) return `${g.label}：${g.n} 檔（樣本不足，不算報酬）`;
+  const top = g.power_law.top_contributor;
+  return `${g.label}：${g.n} 檔｜等權 ${signedPct(g.power_law.basket_total_return)}`
+    + (top ? `｜貢獻最多的一檔 ${top.ticker} ${signedPct(top.contribution, 2)}` : '');
 }
-
-const CHANNEL_COLUMNS = [
-  { title: '管道', cell: (g) => el('td', null, g.label) },
-  { title: '檔數', cell: (g) => el('td', 'nowrap', g.n ? `${g.n}（算得出報酬 ${g.measured}）` : '0') },
-  { title: '籃子總報酬（等權）', cell: (g) => channelCell(g, (p) => returnCell(p.basket_total_return)) },
-  { title: '最大單檔貢獻', cell: (g) => channelCell(g, (p) => {
-    const t = p.top_contributor;
-    return el('td', null, t ? `${t.ticker} ${signedPct(t.contribution, 2)}（其餘 ${t.rest_n} 檔 ${signedPct(t.rest_contribution, 2)}）` : '—');
-  }) },
-  { title: '達 2 倍（滿 12 個月的）', cell: (g) => channelCell(g, (p) => {
-    const m = (p.maturity || {})['12m'] || {};
-    return el('td', 'nowrap', m.matured ? `${m.reached_2x}／${m.matured}` : '還沒有一檔滿 12 個月');
-  }) },
-];
 
 function channelTable(channels) {
   const box = el('div', 'channel-table');
-  box.appendChild(el('h3', null, '最早提到它的管道'));
-  box.appendChild(el('p', 'note', '「最早提到」不等於「因為它才挖」：日子用的是我們第一次登記那則線索的那天。'));
+  box.appendChild(el('h3', null, '我們追的每一檔，最早是哪個管道提到的'));
   if (channels.absence) {
-    box.appendChild(el('p', 'warn', `▲ 這張表這次沒算：${channels.absence.reason}`));
+    box.appendChild(el('p', 'warn', `▲ 這一段這次沒算：${channels.absence.reason}`));
     return box;
   }
-  (channels.lanes || []).forEach((lane) => {
-    box.appendChild(el('h4', null, `${lane.label}：${lane.n} 檔`));
-    box.appendChild(rankTable(lane.groups || [], CHANNEL_COLUMNS, new Set()));
+  // 只印成績單上面那一條線（寫下判斷的）；入圖日起算的那一條 2026-10-07 起不上頁，artifact 照留
+  (channels.lanes || []).filter((lane) => LANE_ORDER.includes(lane.lane)).forEach((lane) => {
+    const groups = lane.groups || [];
+    const list = el('ul', 'fact-lines');
+    groups.filter((g) => g.n).forEach((g) => list.appendChild(el('li', null, channelLine(g))));
+    box.appendChild(list);
+    const empty = groups.filter((g) => !g.n).map((g) => g.label);
+    if (empty.length) box.appendChild(el('p', 'note', `還沒有任何一檔的管道：${empty.join('、')}`));
   });
+  box.appendChild(el('p', 'note', '「最早提到」不等於「因為它才挖」：日子用的是我們第一次登記那則線索的那天。'));
   return box;
 }
 
@@ -2979,20 +3024,82 @@ function renderDiscoveryMap(map, absence) {
   const missing = Object.keys(map.absences || {});
   if (missing.length) sec.appendChild(el('p', 'warn', `▲ 有上游這次讀不到：${missing.map((k) => map.absences[k]).join('；')}`));
   const people = map.people || [];
-  if (!people.length) sec.appendChild(el('p', 'note', '還沒有任何 X 帳號的線索。'));
-  people.forEach((p) => {
-    const box = el('details', 'discovery-person');
-    box.appendChild(el('summary', null, discoveryPersonLine(p, labels)));
-    box.addEventListener('toggle', () => {
-      if (!box.open || box.childElementCount > 1) return;
-      const rows = (map.rows || []).filter((r) => r.handle === p.handle);
-      box.appendChild(rows.length ? rankTable(rows, discoveryLayerColumns(labels), new Set())
-        : el('p', 'note', '他的貼文一層都沒對到。'));
+  if (!people.length) {
+    sec.appendChild(el('p', 'note', '還沒有任何 X 帳號的線索。'));
+  } else {
+    sec.appendChild(miniTable(DISCOVERY_HEADS, people.map((p) => discoveryPersonLine(p, labels))));
+    sec.appendChild(el('p', 'note', DISCOVERY_LEGEND));
+  }
+  discoveryScoutLines(map).forEach((line) => sec.appendChild(line));
+  const shadowPeople = (map.shadow || {}).people || [];
+  if (shadowPeople.length) {
+    sec.appendChild(el('h3', null, '影子試用的帳號（同一套算法，另外一張）'));
+    sec.appendChild(miniTable(DISCOVERY_HEADS, shadowPeople.map((p) => discoveryPersonLine(p, labels))));
+  }
+  const firstNamed = discoveryFirstNamed(people, labels);
+  if (firstNamed) {
+    sec.appendChild(el('h3', null, '他們最早點名、當時圖上沒有的層（括號是我們後來怎麼處理）'));
+    sec.appendChild(firstNamed);
+  }
+  if (people.length) {
+    // 一人一個展開：他指過的每一層，一行一層（層照第一次指到的日子新到舊——artifact 的列序）
+    const more = el('div', 'discovery-more');
+    people.forEach((p) => {
+      const box = el('details', 'discovery-person');
+      box.appendChild(el('summary', null, `${p.handle} 指過的 ${p.layers} 層`));
+      box.addEventListener('toggle', () => {
+        if (!box.open || box.childElementCount > 1) return;
+        const rows = (map.rows || []).filter((r) => r.handle === p.handle);
+        if (!rows.length) { box.appendChild(el('p', 'note', '他的貼文一層都沒對到。')); return; }
+        const list = el('ul', 'fact-lines layer-lines');
+        rows.forEach((r) => list.appendChild(discoveryLayerLine(r, labels)));
+        box.appendChild(list);
+      });
+      more.appendChild(box);
     });
-    sec.appendChild(box);
-  });
+    sec.appendChild(more);
+  }
   sec.appendChild(channelTable(map.channels || {}));
   return sec;
+}
+
+/* 頁首幾句（2026-12-13 使用者：「想一下我會想看到甚麼，甚麼對我有幫助」）：這一頁每一段先給一句答案。
+   數字全是 artifact 已經算好的那幾格——不相加、不另算、不比哪一組好。 */
+function reportCardGist(payload) {
+  const box = el('section', 'panel gist');
+  const list = el('ul', 'fact-lines gist-lines');
+  const add = (label, text) => {
+    const line = el('li');
+    line.appendChild(el('strong', null, `${label}：`));
+    line.appendChild(document.createTextNode(text));
+    list.appendChild(line);
+  };
+  const lanes = (payload.positions || {}).lanes || {};
+  const paper = lanes.paper || {};
+  if (paper.n) {
+    const agg = paper.aggregate || {};
+    const pl = paper.power_law || {};
+    add('我們寫下判斷的', `${paper.n} 檔（${paper.measurement_start || '—'} 起算）等權 ${signedPct(agg.absolute)}，`
+      + `同期比 ${agg.benchmark || 'QQQ'} ${signedPct(agg.excess)}；到過 2 倍的 ${pl.reached_2x_ever ?? '—'} 檔。`);
+  }
+  const live = lanes.live || {};
+  if (!live.absence) add('真的買的', live.n ? `${live.n} 筆，逐筆在下面。` : '還沒有成交紀錄。');
+  const pred = payload.predictions;
+  if (pred && !pred.absence) {
+    const c = pred.counts || {};
+    add('讀圖說的', `對 ${c.held || 0} 份、錯 ${pred.wrong_total || 0} 份；還在等 ${c.open || 0} 份`
+      + (pred.earliest_open_expiry ? `（最早 ${pred.earliest_open_expiry} 到期）。` : '。'));
+  }
+  const map = payload.discovery_map;
+  if (map) {
+    const c = map.counts || {};
+    const b = (map.scout || {}).backfill || {};
+    const twice = (b.early_twice || []).length ? `${b.early_twice.length} 個帳號` : '沒有人';
+    add('X 上的來源', `${c.people || 0} 個帳號指過 ${c.layers || 0} 層，其中 ${c.layers_not_on_graph || 0} 層圖上沒有`
+      + (b.events ? `；倒著查 ${b.events} 件事，${twice}兩次比我們的一手早。` : '。'));
+  }
+  box.appendChild(list);
+  return box;
 }
 
 async function renderReportCard(anchor) {
@@ -3017,6 +3124,7 @@ async function renderReportCard(anchor) {
     head.appendChild(badges);
   }
   app.appendChild(head);
+  app.appendChild(reportCardGist(payload));
 
   // 兩條線（Phase 5）：我們真的買的、我們寫下判斷的——分母分開；樣本數與量測起始日在每條線的第一行，先於報酬（樣本效度先於數字）。
   // paper 線照「寫下那天宣告的候選狀態」分組（不是一張照代號的長表）。

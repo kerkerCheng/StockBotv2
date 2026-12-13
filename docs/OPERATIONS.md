@@ -311,7 +311,8 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json            # b
 
 #### 找帳號怎麼跑（2026-12-12：Phase 9D Step 9D.4；付費上限 [1045]）
 
-上限與開關住 `crons/harvest_config.json` 的 `x_scout`（缺鍵、型別錯一律 fail closed）。`enabled=false`——每週那一步只印原因，等使用者選了影子帳號才開。
+上限與開關住 `crons/harvest_config.json` 的 `x_scout`（缺鍵、型別錯一律 fail closed）。**2026-12-13 起 `enabled=true`**：使用者選了三個影子帳號
+（`qq_timmy`、`latent_value7`、`outerninth`），每週一 daily 的 ①a 抓它們的新貼文、記每月那一桶；要停＝把 `enabled` 改回 false（那一步只印原因、不送請求）。
 **單價 2026-12-13 用餘額電表核過**（`unit_prices_verified=true`；之後改任何一個單價先改回 false 再重核——沒核過時會花錢的子命令要帶 `--confirm-unverified-prices` 才送）。
 
 ```powershell
@@ -390,6 +391,16 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json            # b
 只有互動 session 下 `gap` 才會送，每週那一步不讀它，而且一次性那一桶已到上限、現在下了也會被擋。心跳段 1 那一行從今天起印「⚠ …已達上限、停下等你（一次性）」，到使用者決定之前每天都印。
 測試：`tests/test_source_scout.py` 多 2 條（帶分行字元的一列讀回來還是一列且判得到；其餘那一行只點名有 yes 的、yes 0 印個數），真設定那一條改成「18 組、不重複、每組過信箱與禁字那一關」。
 端到端：真帳 656 筆候選 `nominate` 印「沒判過的 0 筆」、`spend` 印一次性 9.81／10。
+
+#### Sandbox impact review 五步（2026-12-13：Phase 9D Step 9D.10 第 6 點「每週那一步打開、三個影子帳號」）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | **daily 的命令字串一個字沒改**（①a 還是 `python -m engine_b.source_scout weekly`）；改的是設定：`x_scout.enabled` true、`shadow_accounts` 三個帳號（使用者 12-13：「影子帳號可以」）。從 12-14 起 ①a 每週一真的連 `api.x.com`（harvest 本來就在用的那一台、同一個憑證、UA `research-reader/1.0`）：三個帳號各取 user id（第一次）＋最多 5 頁 × 20 則貼文，寫 `library/private/source_scout/shadow_posts.jsonl`、`state.json`、`runs.jsonl`——**不呼叫 lead registry 與等待 registry 的任何寫入端**（9D.4 的哨兵測試守）。同一步順便對「上次之後新證實的事件」用機械搜尋字倒著找（plan 9D.4 定的；12-14 第一次預覽 0 件）。花費記每月那一桶（上限 15，到了自己停、印「⚠ …停下等你」）；一週最壞：影子 1.5 美元＋每件新事件 0.33。別的 writer 持鎖時整步跳過（照舊）。⑬ 發現地圖多讀一樣：物化時叫 `page_summary`（讀同一個私有資料夾與 `x_scout` 設定、零網路），寫進 artifact 的 `scout` |
+| **2 skill／prompt／本檔** | 本節；「找帳號怎麼跑」那一節第一段；`harvest_config.json` 的 `_doc`；ARCHITECTURE 成績單那一節。不動排程 prompt、不動任何 9E 正在量的步驟 |
+| **3 最窄 rule** | 不新增 `.codex/rules`、不改 `.claude/settings*.json`、不加任何放行；Windows 工作不用重登 |
+| **4 permission contract test** | `tests/test_source_scout.py`：真設定那一條改成斷言「開著、就是這三個帳號、五個週一的最壞花費在每月上限裡」；多一條 `page_summary`（只計數、缺口那條路的 yes 不算早、設定讀不到＝absence）。9D.4 原有的不動：影子貼文碰不到 registry 寫入端、上限 fail closed、憑證不在不送、帳讀不懂不送 |
+| **5 端到端 smoke** | 12-13（週日）真資料：`weekly` 印「今天不是設定的那一天（ISO 星期 1）——沒有送任何請求」；`spend` 印「影子試用 3 個帳號｜上次每週那一步 還沒跑過」；發現地圖重物化、APP 重啟，成績單頁印出影子試用那一句。⚠ **L13 真驗收等 12-14 05:1x 真排程**：①a 那一步 ok、三個帳號各一行「影子試用 <帳號>：新貼文 N 則」、每月那一桶 > 0、`shadow_posts.jsonl` 有列、lead registry 列數不因它變 |
 
 #### Sandbox impact review 五步（2026-12-12：Phase 9D Step 9D.3「成績單接上發現地圖、最早提到它的管道、心跳段 5 一行與兩個到期提醒；拆舊帳號計分表殘骸」）
 

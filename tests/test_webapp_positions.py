@@ -285,10 +285,14 @@ def test_frontend_puts_sample_validity_before_the_numbers() -> None:
     summary = _js_function(source, "laneSummaryText")
     assert summary.index("算得出報酬") < summary.index("等權"), "樣本數必須排在報酬之前"
     # 第二基準（registration 2026-11-03 ②）在主題組那一格之後並印；舊 artifact 沒有這一格要照說
-    assert summary.index("比自己所屬的組") < summary.index("比 §5.2 觀察名單") and "artifact 還沒有這一格" in summary
+    assert summary.index("比自己所屬的題材組") < summary.index("比觀察名單等權") and "artifact 還沒有這一格" in summary
+    assert "].join(" not in summary, "一行一件事：不再用「｜」串成一長條（2026-12-13 使用者：手機上讀不動）"
     power = _js_function(source, "lanePowerLawText")
-    for field in ("basket_total_return", "top_contributor", "rest_contribution", "maturity", "分母還沒出現"):
+    for field in ("basket_total_return", "top_contributor", "rest_contribution", "maturity", "還沒有一檔滿"):
         assert field in power, field
+    # 2026-12-13：每次都一樣的記帳說明不上頁（分母怎麼算、主題等權組清單、beta 事件不進這條線、已知偏差那一句）
+    for bookkeeping in ("notes || {}).lanes", "missing_members", "beta_events", "known_biases", "trade_log", "v2 敘事"):
+        assert bookkeeping not in page, bookkeeping
     for token in ("該買", "建議買", "績效", ".sort("):
         assert token not in page and token not in power, token
     html = (ROOT / "webapp" / "static" / "index.html").read_text(encoding="utf-8")
