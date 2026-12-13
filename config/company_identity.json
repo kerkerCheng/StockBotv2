@@ -3888,6 +3888,31 @@
         "日月光半導體製造",
         "日月光半導體"
       ]
+    },
+    {
+      "company_id": "co:huber_suhner",
+      "research_ticker": "HUBN.SW",
+      "market_currency": "CHF",
+      "display_name": "Huber+Suhner AG",
+      "_display_name_source": "yfinance longName（2026-12-14）「Huber+Suhner AG」；公司 POLATIS 白皮書自稱「HUBER+SUHNER」（全大寫是品牌排版）",
+      "_note": "隨壓電 OCS（POLATIS）入圖包 staged（2026-12-14，排程 drain；入圖包見 huber_suhner_polatis_piezo_ocs_2026_12_14_action.json，drop 即回退）。瑞士 SIX 掛牌、使用者券商可否下單未確認，故不填 execution 欄位",
+      "name_aliases": [
+        "HUBER+SUHNER",
+        "Huber+Suhner",
+        "HUBER+SUHNER AG",
+        "Huber+Suhner Polatis",
+        "HUBER+SUHNER Polatis"
+      ]
+    },
+    {
+      "company_id": "co:ipronics",
+      "research_ticker": null,
+      "display_name": "iPronics",
+      "_display_name_source": "iPronics 2026-09-02 Series B 通稿逐字「iPronics announced $125 million in Series B funding」（vmblog 全文轉載）；法定全名未從一手核對",
+      "_note": "隨矽光波導 OCS 入圖包 staged（2026-12-14，排程 drain；入圖包見 ipronics_sip_ocs_2026_12_14_action.json，drop 即回退）：西班牙 Valencia 的私人公司，research_ticker 明確 null（INV-1／L9）",
+      "name_aliases": [
+        "iPronics"
+      ]
     }
   ]
 }
