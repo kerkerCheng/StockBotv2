@@ -1,0 +1,106 @@
+{
+  "claims": [
+    {
+      "confidence": 0.6,
+      "demand_proof_level": "guided",
+      "disproof_condition": "條件：Telescent 的發稿或第三方一手寫出這套 G5 機器人交叉連接停產、只做實驗室自動化不進 AI 叢集，或被併購後停線。核查頻率：每半年（Telescent 新聞稿與 OFC 展前發稿）。觸發後 48 小時：降這條邊的 confidence，重讀 MEMS 鏡陣列層讀圖的替代路線一格。",
+      "id": "telescent_robotic_ocs_dr4_dr8_announcement_cl1",
+      "source_ids": [
+        "telescent_robotic_ocs_dr4_dr8_announcement_s1",
+        "telescent_robotic_ocs_dr4_dr8_announcement_s2",
+        "telescent_robotic_ocs_dr4_dr8_announcement_s3",
+        "telescent_robotic_ocs_dr4_dr8_announcement_s4"
+      ],
+      "statement": "Telescent (own media announcement, reprinted by Pipeline Publishing; date not on the page) introduced a high-density robotic cross-connect system — headlined as optical circuit switches — for DR4/DR8 parallel-optics interconnects in AI training clusters, built on its G5 robotic platform. Vendor self-report: no named customer, volume or price in this document.",
+      "subject_id": "e1"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {
+        "sole_source": false
+      },
+      "confidence": 0.65,
+      "dst_id": "tech:ocs_robotic",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "telescent_robotic_ocs_dr4_dr8_announcement_s1",
+        "telescent_robotic_ocs_dr4_dr8_announcement_s2",
+        "telescent_robotic_ocs_dr4_dr8_announcement_s3",
+        "telescent_robotic_ocs_dr4_dr8_announcement_s4"
+      ],
+      "src_id": "co:telescent"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "network_systems",
+      "aliases": [
+        "Telescent"
+      ],
+      "attributes": {},
+      "confidence": 0.9,
+      "id": "co:telescent",
+      "name": "Telescent Inc.",
+      "role": null,
+      "source_ids": [
+        "telescent_robotic_ocs_dr4_dr8_announcement_s1",
+        "telescent_robotic_ocs_dr4_dr8_announcement_s2"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "device_chip",
+      "aliases": [
+        "robotic OCS"
+      ],
+      "attributes": {},
+      "confidence": 0.7,
+      "id": "tech:ocs_robotic",
+      "name": "Robotic (mechanical fiber) optical circuit switch",
+      "role": null,
+      "source_ids": [
+        "telescent_robotic_ocs_dr4_dr8_announcement_s1",
+        "telescent_robotic_ocs_dr4_dr8_announcement_s2"
+      ],
+      "type": "TechNode"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "telescent_robotic_ocs_dr4_dr8_announcement",
+    "evidence_tier": 2,
+    "origin_entity": "Telescent Inc.（公司發稿）",
+    "permission_basis": "Telescent 發稿（Pipeline Publishing 新聞中心全文轉載，頁尾「Source: Telescent media announcement」）；只保留研究必要的逐字。Business Wire 原稿（疑為 2026-03-12 那則）抓取回 403、未讀；轉載頁沒有日期，published_at 留空。",
+    "published_at": null,
+    "publisher": "Pipeline Publishing（轉載 Telescent media announcement）",
+    "retrieved_at": "2026-12-14",
+    "source_type": "news",
+    "storage_permission": "repo_excerpt",
+    "title": "Telescent Introduces Highest Density Optical Circuit Switches for 1.6T DR4 and DR8 Interconnects in GPU Clusters（Telescent 發稿，Pipeline Publishing 轉載）",
+    "url": "https://pipelinepub.com/news/telescent-introduces-highest-density-optical-circuit-switches"
+  },
+  "sources": [
+    {
+      "id": "telescent_robotic_ocs_dr4_dr8_announcement_s1",
+      "locator": "標題",
+      "quote": "Telescent Introduces Highest Density Optical Circuit Switches for 1.6T DR4 and DR8 Interconnects in GPU Clusters"
+    },
+    {
+      "id": "telescent_robotic_ocs_dr4_dr8_announcement_s2",
+      "locator": "第一段首句",
+      "quote": "Telescent announced a new high‑density robotic cross‑connect system."
+    },
+    {
+      "id": "telescent_robotic_ocs_dr4_dr8_announcement_s3",
+      "locator": "第一段第二句",
+      "quote": "Designed specifically for DR4 and DR8 parallel‑optics interconnects in AI training clusters, the new system extends the company’s G5 robotic platform to manage the hundreds of thousands of fiber connections in large‑scale GPU fabrics, enabling automated turn‑up and reconfiguration while reducing errors and downtime."
+    },
+    {
+      "id": "telescent_robotic_ocs_dr4_dr8_announcement_s4",
+      "locator": "第三段",
+      "quote": "The new system builds upon Telescent’s proven G5 robotic platform, extending its capabilities to support the high fiber counts inherent to AI cluster topologies."
+    }
+  ]
+}

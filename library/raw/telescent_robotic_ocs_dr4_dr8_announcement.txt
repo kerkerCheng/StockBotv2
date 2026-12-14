@@ -1,0 +1,16 @@
+Source URL: https://pipelinepub.com/news/telescent-introduces-highest-density-optical-circuit-switches
+
+Excerpt:
+SOURCE: Telescent 發稿〈Telescent Introduces Highest Density Optical Circuit Switches for 1.6T DR4 and DR8 Interconnects in GPU Clusters〉（Pipeline Publishing 新聞中心全文轉載）
+URL: https://pipelinepub.com/news/telescent-introduces-highest-density-optical-circuit-switches
+PUBLISHED: 不明（轉載頁沒有日期；Business Wire 原稿疑為 2026-03-12 那則，抓取回 403 未讀——published_at 留空，不拿抓取日冒充）
+RETRIEVED: 2026-12-14
+STORAGE: repo_excerpt（公開新聞稿之有限逐字引文）
+NOTE: 頁尾寫「Source: Telescent media announcement」。產品是光纖機器人交叉連接（robotic cross-connect），標題稱 optical circuit switches；對應 12-12 入圖的 OCS 機械手路線（tech:ocs_robotic）。供應商自述，沒有客戶、量或價。
+
+[EXCERPT — 公開新聞稿之有限逐字引文]
+
+標題：Telescent Introduces Highest Density Optical Circuit Switches for 1.6T DR4 and DR8 Interconnects in GPU Clusters
+第一段首句：Telescent announced a new high‑density robotic cross‑connect system.
+第一段第二句：Designed specifically for DR4 and DR8 parallel‑optics interconnects in AI training clusters, the new system extends the company’s G5 robotic platform to manage the hundreds of thousands of fiber connections in large‑scale GPU fabrics, enabling automated turn‑up and reconfiguration while reducing errors and downtime.
+第三段：The new system builds upon Telescent’s proven G5 robotic platform, extending its capabilities to support the high fiber counts inherent to AI cluster topologies.
