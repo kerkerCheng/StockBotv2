@@ -444,7 +444,8 @@ def apply(result_path: Path, batch_path: Path, run_id: str, *, ledger: Path = LE
                "rejected": sum(1 for r in rows if not r["valid"]), "missing": len(missing),
                "unsent": len(unsent), "reasons": dict(reasons)}
     _append(runs, [summary])
-    return summary
+    return {**summary, "rejected_rows": [{"lead_id": r["lead_id"], "rejections": r["rejections"]}
+                                         for r in rows if not r["valid"]]}
 
 
 # ---------------------------------------------------------------------------
@@ -581,7 +582,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.cmd == "prepare":
             print(json.dumps(prepare(args.run_id, args.out, today=_today_local()), ensure_ascii=False))
         elif args.cmd == "apply":
-            print(json.dumps(apply(args.file, args.batch, args.run_id), ensure_ascii=False))
+            # daily ⑪i 的包裝只認 {"summary": {...}, "rejected": [...]}，與其他 apply 同形。2026-12-15：原本印攤平的
+            # summary（rejected 是計數），拒收 1 則那天被當清單切片，影子帳已寫好、整步卻報 TypeError。
+            summary = apply(args.file, args.batch, args.run_id)
+            rejected = summary.pop("rejected_rows")
+            print(json.dumps({"summary": summary, "rejected": rejected[:30]}, ensure_ascii=False))
         elif args.cmd == "report":
             from engine_b import leads as leads_mod
 

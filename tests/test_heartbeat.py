@@ -794,3 +794,17 @@ def test_candidate_counts_do_not_count_a_company_it_cannot_buy_as_a_narrative_ga
         {"ticker": "688836.SS", "edge": {"state": "not_edge"}, "access": no}]}
     c = hb.candidate_counts(board)
     assert (c["edge_gap"], c["unmeasured"], c["not_buyable"], c["non_edge"]) == (1, 1, 2, 1)
+
+
+def test_thesis_line_delegates_due_to_is_due(tmp_path: Path) -> None:
+    """「該核查」只認 lifecycle_schedule.is_due。2026-12-15 實檔：自己比 next_check 的版本印出已 retired 的
+    AXTI／SIVE.ST，卻漏掉 review_required、next_check 還沒到的 COHR。"""
+    path = tmp_path / "lifecycle.json"
+    path.write_text(json.dumps({
+        "axt_inp": {"ticker": "AXTI", "status": "retired", "next_check": "2026-11-15"},
+        "coherent_cpo": {"ticker": "COHR", "status": "review_required", "next_check": "2026-12-19"},
+        "x_active": {"ticker": "XA", "status": "active", "next_check": "2026-12-01"},
+        "y_active": {"ticker": "YA", "status": "active", "next_check": "2027-03-01"}}), encoding="utf-8")
+    line = hb._thesis_line(now=datetime(2026, 12, 15, tzinfo=timezone.utc), thesis_path=path)
+    assert "**該核查 2 檔**：COHR（review_required）、XA（到期 2026-12-01）" in line, line
+    assert "AXTI" not in line and "YA" not in line

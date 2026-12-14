@@ -233,6 +233,21 @@ def test_apply_appends_the_shadow_ledger_and_never_touches_leads(tmp_path: Path,
         ls.apply(*_files(tmp_path, [], run_id="other"), "r1", ledger=ledger, runs=runs)
 
 
+def test_cli_apply_prints_the_shape_daily_reads(tmp_path: Path, monkeypatch, capsys) -> None:
+    """daily ⑪i 照其他 apply 的形狀讀 stdout 第一行：summary 是物件、rejected 是清單。2026-12-15 拒收 1 則時
+    印的是攤平的 summary（rejected＝計數），包裝層切片丟 TypeError，影子帳已寫好、整步卻報錯。"""
+    import functools
+
+    ledger, runs = tmp_path / "p.jsonl", tmp_path / "runs.jsonl"
+    monkeypatch.setattr(ls, "apply", functools.partial(ls.apply, ledger=ledger, runs=runs))
+    result, batch = _files(tmp_path, [{**GOOD, "session_id": "s1"}, {**GOOD, "lead_id": "LX", "session_id": "s1"}])
+    assert ls.main(["apply", "--file", str(result), "--batch", str(batch), "--run-id", "r1"]) == 0
+    applied = json.loads(capsys.readouterr().out.strip().splitlines()[0])      # crons/daily_task.py 的讀法
+    assert applied["summary"]["rejected"] == 1 and "rejected_rows" not in applied["summary"]
+    assert (applied.get("rejected") or [])[:30] == [{"lead_id": "LX", "rejections": ["not_in_batch"]}]
+    assert "rejected_rows" not in ls.read_rows(runs)[-1]                       # 影子 runs 帳的形狀不變
+
+
 # ---------------------------------------------------------------------------
 # 並排報表與心跳
 # ---------------------------------------------------------------------------

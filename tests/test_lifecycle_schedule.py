@@ -105,6 +105,13 @@ def test_review_required_is_always_due() -> None:
     assert reason == "review_required"
 
 
+def test_retired_is_never_due_even_with_stale_dates() -> None:
+    """retired 是終局：殘留的 next_check 與催化劑都不是下一個核查點（2026-12-15：axt_inp／sivers 黃燈恆亮一個月）。"""
+    entry = _entry(status="retired", next_check="2026-08-01", last_checked="2026-06-01",
+                   catalyst_checkpoints=[{"date": "2026-08-01", "what": "已過的催化劑"}])
+    assert is_due(entry, today=TODAY) == (False, "")
+
+
 def test_unparseable_checkpoints_are_skipped_not_crashing() -> None:
     entry = _entry(catalyst_checkpoints=[{"what": "沒有日期"}, "不是物件", {"date": "not-a-date"}])
     assert catalyst_checkpoints(entry) == []

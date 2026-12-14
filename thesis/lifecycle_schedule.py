@@ -26,6 +26,7 @@ CATALYST = "catalyst"
 REVIEW_REQUIRED = "review_required"
 #: 2026-09-15：thesis 兌現（目標價已達）。與 review_required 一樣恆視為到期——對了也要重看是收割還是上修。
 REALIZED = "realized"
+RETIRED = "retired"
 UNSCHEDULED = "unscheduled"
 
 
@@ -142,8 +143,12 @@ def effective_next_check(
 
 
 def is_due(entry: Mapping[str, Any], *, today: date | None = None) -> tuple[bool, str]:
-    """回傳 (是否到期, 人可讀的原因)。``review_required`` 恆視為到期。"""
+    """回傳 (是否到期, 人可讀的原因)。``review_required`` 恆視為到期；``retired`` 永不到期。"""
     today = today or date.today()
+    if entry.get("status") == RETIRED:
+        # retired 是終局（pending_lifecycle 不准轉出）：殘留的 next_check 不是下一個核查點。2026-12-15：
+        # 11-17 只在 pq2 收集器排除，健康審查與心跳兩個對稱面漏掉——axt_inp／sivers 黃燈恆亮一個月（L17-3）。
+        return False, ""
     if entry.get("status") == REVIEW_REQUIRED:
         return True, REVIEW_REQUIRED
     if entry.get("status") == REALIZED:
@@ -166,6 +171,7 @@ def is_due(entry: Mapping[str, Any], *, today: date | None = None) -> tuple[bool
 __all__ = [
     "CADENCE",
     "CATALYST",
+    "RETIRED",
     "REVIEW_REQUIRED",
     "UNSCHEDULED",
     "catalyst_checkpoints",

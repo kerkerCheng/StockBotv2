@@ -84,6 +84,7 @@ from alpha.candidates import GROUPS as CANDIDATE_GROUPS  # noqa: E402
 from alpha.candidates import SIDE_GROUPS as CANDIDATE_SIDE_GROUPS  # noqa: E402
 from alpha.candidates import SIDE_LABELS as CANDIDATE_SIDE_LABELS  # noqa: E402
 from engine_b.todo_ledger import LEDGER as TODO_LEDGER  # noqa: E402
+from thesis.lifecycle_schedule import is_due as lifecycle_is_due  # noqa: E402
 
 #: 段序是封閉字彙：**五段，不多不少**。ARCHITECTURE §4.1 是它的規格來源。
 SECTION_TITLES: tuple[str, ...] = (
@@ -1777,9 +1778,11 @@ def _thesis_line(*, now: datetime, thesis_path: Path) -> str:
         status = str(entry.get("status") or "?")
         ticker = str(entry.get("ticker") or "?")
         by_status.setdefault(status, []).append(ticker)
-        due = _as_date(entry.get("next_check"))
-        if due is not None and due <= today:
-            overdue.append(f"{ticker}（{due.isoformat()}）")
+        # 到期只委派 lifecycle_schedule.is_due（唯一 owner）。2026-12-15：這裡原本自己比 next_check——
+        # 印出已 retired 的 AXTI／SIVE.ST，卻漏掉 review_required 的 COHR（next_check 還沒到）。
+        due_now, reason = lifecycle_is_due(entry, today=today)
+        if due_now:
+            overdue.append(f"{ticker}（{reason}）")
     shape = "、".join(f"{k} {len(v)}" for k, v in sorted(by_status.items())) or "0"
     line = f"thesis：{shape}"
     if overdue:
