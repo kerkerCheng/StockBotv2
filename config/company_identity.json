@@ -3920,6 +3920,17 @@
       "name_aliases": [
         "iPronics"
       ]
+    },
+    {
+      "company_id": "co:dingtai_xinyuan",
+      "research_ticker": null,
+      "display_name": "鼎泰芯源",
+      "_display_name_source": "珠海博杰电子股份有限公司《投资者关系活动记录表》2026-008（2026-11-10，巨潮）逐字「鼎泰芯源」；財聯社 2026-08-22 寫「珠海鼎泰芯源」；法定全名未從一手核對",
+      "_note": "隨 InP 基板層第七家入圖包 staged（2026-12-15，排程 drain；入圖包見 inp_substrate_dingtai_xinyuan_2026_12_15_action.json，drop 即回退）：未上市，research_ticker 明確 null（INV-1／L9）。和博杰股份（002975.SZ）的持股關係沒核（線索寫控股、財聯社 08-22 寫參股），本包不建母子邊、不登記博杰。不是 co:guangdong_dtech（鼎泰高科 301377，PCB 鑽針）",
+      "name_aliases": [
+        "鼎泰芯源",
+        "珠海鼎泰芯源"
+      ]
     }
   ]
 }
