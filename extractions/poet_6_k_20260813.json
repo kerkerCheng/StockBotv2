@@ -163,16 +163,31 @@
         "poet_6_k_20260813_s9"
       ],
       "src_id": "tech:ai_compute_buildout"
+    },
+    {
+      "attributes": {
+        "sole_source": false
+      },
+      "confidence": 0.9,
+      "dst_id": "tech:chip_to_chip_optical",
+      "id": "e_c2c_supply",
+      "relation": "supplies_to",
+      "source_ids": [
+        "poet_6_k_20260813_s9"
+      ],
+      "src_id": "co:poet_technologies"
     }
   ],
   "nodes": [
     {
       "abstraction_level": "module_subsystem",
       "aliases": [
-        "POET"
+        "POET",
+        "POET Technologies"
       ],
       "attributes": {
-        "ramp_difficulty_intrinsic": 4
+        "ramp_difficulty_intrinsic": 4,
+        "ticker": "POET"
       },
       "confidence": 0.9,
       "id": "co:poet_technologies",
@@ -186,7 +201,9 @@
     {
       "abstraction_level": "module_subsystem",
       "aliases": [],
-      "attributes": {},
+      "attributes": {
+        "ticker": null
+      },
       "confidence": 0.9,
       "id": "co:lumilens",
       "name": "Lumilens",
@@ -198,8 +215,21 @@
     },
     {
       "abstraction_level": "end_demand",
-      "aliases": [],
-      "attributes": {},
+      "aliases": [
+        "AI data center buildout",
+        "AI system performance drive",
+        "AI frontier lab compute",
+        "AI XPU platform",
+        "HPC AI cluster",
+        "hyperscale AI infrastructure",
+        "AI factory buildout",
+        "agentic AI infrastructure"
+      ],
+      "attributes": {
+        "concentration_score": null,
+        "intrinsic_cycle_time_weeks": null,
+        "ramp_difficulty_intrinsic": null
+      },
       "confidence": 0.9,
       "id": "tech:ai_compute_buildout",
       "name": "AI training/inference cluster buildout",
@@ -212,7 +242,9 @@
     {
       "abstraction_level": "module_subsystem",
       "aliases": [
-        "POET Optical Interposer®"
+        "Optical Interposer platform",
+        "POET Optical Interposer®",
+        "Optical Interposer"
       ],
       "attributes": {
         "ramp_difficulty_intrinsic": 4
@@ -229,6 +261,7 @@
     {
       "abstraction_level": "module_subsystem",
       "aliases": [
+        "EOI-based engines",
         "optical engine"
       ],
       "attributes": {
@@ -236,7 +269,7 @@
       },
       "confidence": 0.9,
       "id": "prod:poet_optical_engine",
-      "name": "POET Optical Interposer-based optical engine",
+      "name": "EOI-based optical engine",
       "role": null,
       "source_ids": [
         "poet_6_k_20260813_s2"
@@ -246,6 +279,7 @@
     {
       "abstraction_level": "device_chip",
       "aliases": [
+        "Blazar",
         "Blazar®"
       ],
       "attributes": {
@@ -253,7 +287,7 @@
       },
       "confidence": 0.9,
       "id": "prod:poet_blazar",
-      "name": "Blazar hybrid laser",
+      "name": "POET Blazar hybrid laser ELS",
       "role": null,
       "source_ids": [
         "poet_6_k_20260813_s7"
@@ -263,7 +297,17 @@
     {
       "abstraction_level": "device_chip",
       "aliases": [
-        "external light source engine"
+        "ELS",
+        "pluggable laser source",
+        "external light source engine",
+        "external laser sources",
+        "light engines",
+        "External Laser Small Form Factor Pluggable",
+        "ELSFP",
+        "external laser module",
+        "ELS module",
+        "turnkey ELS module",
+        "turnkey ELS"
       ],
       "attributes": {
         "ramp_difficulty_intrinsic": 5
@@ -279,7 +323,9 @@
     },
     {
       "abstraction_level": "foundry_packaging",
-      "aliases": [],
+      "aliases": [
+        "wafer-level semiconductor manufacturing"
+      ],
       "attributes": {
         "ramp_difficulty_intrinsic": 5
       },
@@ -294,7 +340,12 @@
     },
     {
       "abstraction_level": "module_subsystem",
-      "aliases": [],
+      "aliases": [
+        "optical I/O chiplet",
+        "in-package optics",
+        "chip-to-chip optical interconnect",
+        "in-package optical I/O"
+      ],
       "attributes": {},
       "confidence": 0.85,
       "id": "tech:chip_to_chip_optical",
@@ -316,7 +367,7 @@
     "retrieved_at": "2026-12-12",
     "source_type": "filing",
     "storage_permission": "repo_full",
-    "supersedes_extraction_sha256": "b8ebccf2efccce52e4731cb4619609760d73b0ff4e3cc4ed9c825fea3f1d8e94",
+    "supersedes_extraction_sha256": "e771398ab13f4718474cd5a159d602f16742017987edf62e82a7c3757e373ce4",
     "title": "POET Technologies Q2 2026 Results (6-K Ex-99.1, 2026-08-13)",
     "url": "https://www.sec.gov/Archives/edgar/data/1437424/000117184326005485/exh_991.htm"
   },
