@@ -1,4 +1,18 @@
 Source URL: https://www.coherent.com/news/press-releases/optical-circuit-switch-for-data-centers-live-demo-at-ofc-2024-based-on-ultrareliable-dlx-technology
 
 Excerpt:
-Coherent announces optical circuit switch for data centers... a 300-port x 300-port OCS... based on the company's field-proven and ultrareliable digital liquid-crystal technology... Volume shipments were expected to begin in 2025. (Coherent PR, 2024-03-25)
+SOURCE: Coherent Corp. 新聞稿〈Coherent Announces Optical Circuit Switch for Data Centers〉（副標：Live Demonstration at OFC 2024 Based on Ultrareliable DLX™ Technology）
+URL: https://www.coherent.com/news/press-releases/optical-circuit-switch-for-data-centers-live-demo-at-ofc-2024-based-on-ultrareliable-dlx-technology（2026-12-14 轉到 IR 首頁；逐字取自 https://www.nasdaq.com/press-release/coherent-announces-optical-circuit-switch-for-data-centers-2024-03-25 轉載的 GlobeNewswire 全文）
+PUBLISHED: 2024-03-25（GlobeNewswire 發稿日）
+RETRIEVED: 2026-12-14
+STORAGE: repo_excerpt（公開新聞稿之有限逐字引文）
+NOTE: 走廊重放取代 2026-09-02 的舊抽取：舊 s2「the company's field-proven and ultrareliable digital liquid-crystal technology」不是原文逐字（原文首句寫的是 Datacenter Lightwave Cross-Connect (DLX™)；液晶寫在第五段），舊兩句也沒具名 Coherent。頁面把上標 ™ 去標籤後印成「DLXTM」，照抄。
+
+[EXCERPT — 公開新聞稿之有限逐字引文]
+
+新聞稿首段：Coherent Corp. (NYSE: COHR), a global leader in optical communications materials, components, and subsystems, announced today the introduction of a new optical circuit switch (OCS) based on the company’s field-proven and ultrareliable Datacenter Lightwave Cross-Connect (DLX™).
+第五段（液晶技術）：Coherent pioneered the use of digital liquid-crystal technology in wavelength selective switches (WSSs) over 18 years ago and has shipped more than 160,000 such WSS systems, including solutions for ultrahigh-reliability undersea applications. The company has now adapted this liquid-crystal technology into the DLXTM platform that forms the core of this OCS.
+首段（AI 叢集）：Deploying an OCS-based architecture enables operators of artificial intelligence (AI) clusters to dramatically reduce the number of electrical switches required in data center networks
+首段（光域傳輸）：In an OCS, data signals remain in the optical domain as they transit the switch; eliminating OEO conversion can provide dramatic cost and power consumption savings.
+第六段（OFC 展示）：Coherent will demonstrate a 300-port x 300-port OCS based on DLXTM technology at OFC 2024
+第六段（量產時程）：Volume shipments of the DLXTM OCS are expected to commence in 2025.

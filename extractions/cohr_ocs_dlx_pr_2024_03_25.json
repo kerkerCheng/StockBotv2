@@ -3,14 +3,29 @@
     {
       "confidence": 0.75,
       "demand_proof_level": "guided",
-      "disproof_condition": "Downgrade if the DLX OCS line is discontinued or loses to MEMS/robotic alternatives without disclosed wins; upgrade when a hyperscaler is named as customer or shipment volumes appear in Coherent's statutory reporting.",
+      "disproof_condition": "條件：Coherent 的 10-K、10-Q 或法說寫出 OCS 產品線停止、延到沒有時程，或只剩展示沒有出貨。核查頻率：每季（Coherent 10-Q 與法說）。觸發後 48 小時：降這條邊的 confidence，重讀 OCS 層與 MEMS 鏡陣列層的替代路線一格。",
       "id": "cohr_ocs_dlx_pr_2024_03_25_cl1",
       "source_ids": [
         "cohr_ocs_dlx_pr_2024_03_25_s1",
-        "cohr_ocs_dlx_pr_2024_03_25_s2"
+        "cohr_ocs_dlx_pr_2024_03_25_s2",
+        "cohr_ocs_dlx_pr_2024_03_25_s3",
+        "cohr_ocs_dlx_pr_2024_03_25_s6"
       ],
-      "statement": "Coherent entered the OCS product market with a liquid-crystal (LCoS/DLX) 300x300-port optical circuit switch demonstrated at OFC 2024, a technology path distinct from Google's MEMS-based Palomar and Lumentum's MEMS OCS — adding a second at-scale merchant OCS supplier candidate to the graph. Limits: vendor self-report demo announcement; no named customer; third-party estimates of 2026 shipment volumes exist but are not ingested.",
+      "statement": "Coherent (own press release, 2024-03-25) introduced an optical circuit switch built on its DLX platform for AI cluster data center networks, demonstrated a 300x300-port unit at OFC 2024, and expected volume shipments to commence in 2025. Vendor self-report: no named customer, no shipped volume in this document.",
       "subject_id": "e1"
+    },
+    {
+      "confidence": 0.7,
+      "demand_proof_level": "guided",
+      "disproof_condition": "條件：Coherent 的申報或法說寫出 OCS 改用液晶以外的切換技術，或停止液晶 OCS 產品線。核查頻率：每季（Coherent 10-Q 與法說）。觸發後 48 小時：降這條邊的 confidence，重讀 MEMS 鏡陣列層讀圖「什麼會讓它被換掉」那一格。",
+      "id": "cohr_ocs_dlx_pr_2024_03_25_cl2",
+      "source_ids": [
+        "cohr_ocs_dlx_pr_2024_03_25_s2",
+        "cohr_ocs_dlx_pr_2024_03_25_s5",
+        "cohr_ocs_dlx_pr_2024_03_25_s6"
+      ],
+      "statement": "Coherent says it adapted its digital liquid-crystal technology (used in its wavelength selective switches for over 18 years, more than 160,000 WSS shipped) into the DLX platform that forms the core of this OCS — i.e. Coherent is a named supplier of the liquid-crystal OCS route, as of the 2024 announcement (qualifying, not confirmed volume).",
+      "subject_id": "e2"
     }
   ],
   "edges": [
@@ -25,7 +40,24 @@
       "relation": "supplies_to",
       "source_ids": [
         "cohr_ocs_dlx_pr_2024_03_25_s1",
-        "cohr_ocs_dlx_pr_2024_03_25_s2"
+        "cohr_ocs_dlx_pr_2024_03_25_s2",
+        "cohr_ocs_dlx_pr_2024_03_25_s4"
+      ],
+      "src_id": "co:coherent"
+    },
+    {
+      "attributes": {
+        "qualification_status": "qualifying",
+        "sole_source": false
+      },
+      "confidence": 0.7,
+      "dst_id": "tech:ocs_liquid_crystal",
+      "id": "e2",
+      "relation": "supplies_to",
+      "source_ids": [
+        "cohr_ocs_dlx_pr_2024_03_25_s2",
+        "cohr_ocs_dlx_pr_2024_03_25_s5",
+        "cohr_ocs_dlx_pr_2024_03_25_s6"
       ],
       "src_id": "co:coherent"
     }
@@ -34,33 +66,54 @@
     {
       "abstraction_level": "device_chip",
       "aliases": [
-        "COHR"
+        "COHR",
+        "Coherent Corp"
       ],
       "attributes": {
+        "ramp_difficulty_intrinsic": null,
         "ticker": "COHR"
       },
       "confidence": 0.9,
       "id": "co:coherent",
-      "name": "Coherent Corp",
-      "role": null,
+      "name": "Coherent",
+      "role": "bottleneck_supplier",
       "source_ids": [
-        "cohr_ocs_dlx_pr_2024_03_25_s1"
+        "cohr_ocs_dlx_pr_2024_03_25_s1",
+        "cohr_ocs_dlx_pr_2024_03_25_s2"
       ],
       "type": "Company"
     },
     {
       "abstraction_level": "network_systems",
       "aliases": [
-        "optical circuit switch",
-        "光路交換"
+        "OCS",
+        "optical switches",
+        "optical circuit switch"
       ],
-      "attributes": {},
+      "attributes": {
+        "ramp_difficulty_intrinsic": 4
+      },
       "confidence": 0.9,
       "id": "tech:ocs",
-      "name": "Optical Circuit Switching (OCS)",
+      "name": "Optical Circuit Switch",
       "role": null,
       "source_ids": [
         "cohr_ocs_dlx_pr_2024_03_25_s1"
+      ],
+      "type": "TechNode"
+    },
+    {
+      "abstraction_level": "device_chip",
+      "aliases": [
+        "liquid crystal OCS"
+      ],
+      "attributes": {},
+      "confidence": 0.7,
+      "id": "tech:ocs_liquid_crystal",
+      "name": "Liquid crystal optical circuit switch",
+      "role": null,
+      "source_ids": [
+        "cohr_ocs_dlx_pr_2024_03_25_s2"
       ],
       "type": "TechNode"
     }
@@ -70,25 +123,46 @@
     "doc_id": "cohr_ocs_dlx_pr_2024_03_25",
     "evidence_tier": 2,
     "origin_entity": "Coherent（發行人官方新聞稿）",
-    "permission_basis": "Public press release; URL and short excerpts.",
+    "permission_basis": "Coherent 官方新聞稿（2024-03-25，GlobeNewswire 發布）；公開新聞稿、只保留研究必要的逐字。原網址 2026-12-14 轉到 IR 首頁，逐字取自 Nasdaq 轉載的同一份 GlobeNewswire 全文（標題、日期一致）。",
     "published_at": "2024-03-25",
     "publisher": "Coherent",
-    "retrieved_at": "2026-09-02",
+    "retrieved_at": "2026-12-14",
     "source_type": "news",
     "storage_permission": "repo_excerpt",
+    "supersedes_extraction_sha256": "d908489b3267c3d95e2145a8292dda245cc1c3d75a658ff8a720f765eb38db1e",
     "title": "Coherent — Optical Circuit Switch for Data Centers, live demo at OFC 2024 (DLX liquid-crystal)",
     "url": "https://www.coherent.com/news/press-releases/optical-circuit-switch-for-data-centers-live-demo-at-ofc-2024-based-on-ultrareliable-dlx-technology"
   },
   "sources": [
     {
       "id": "cohr_ocs_dlx_pr_2024_03_25_s1",
-      "locator": "PR — OCS demo",
-      "quote": "a 300-port x 300-port OCS"
+      "locator": "新聞稿首段",
+      "quote": "Coherent Corp. (NYSE: COHR), a global leader in optical communications materials, components, and subsystems, announced today the introduction of a new optical circuit switch (OCS) based on the company’s field-proven and ultrareliable Datacenter Lightwave Cross-Connect (DLX™)."
     },
     {
       "id": "cohr_ocs_dlx_pr_2024_03_25_s2",
-      "locator": "PR — technology and value",
-      "quote": "the company's field-proven and ultrareliable digital liquid-crystal technology... In an OCS, data signals remain in the optical domain as they transit the switch; eliminating OEO conversion can provide dramatic cost and power consumption savings."
+      "locator": "第五段（液晶技術）",
+      "quote": "Coherent pioneered the use of digital liquid-crystal technology in wavelength selective switches (WSSs) over 18 years ago and has shipped more than 160,000 such WSS systems, including solutions for ultrahigh-reliability undersea applications. The company has now adapted this liquid-crystal technology into the DLXTM platform that forms the core of this OCS."
+    },
+    {
+      "id": "cohr_ocs_dlx_pr_2024_03_25_s3",
+      "locator": "首段（AI 叢集）",
+      "quote": "Deploying an OCS-based architecture enables operators of artificial intelligence (AI) clusters to dramatically reduce the number of electrical switches required in data center networks"
+    },
+    {
+      "id": "cohr_ocs_dlx_pr_2024_03_25_s4",
+      "locator": "首段（光域傳輸）",
+      "quote": "In an OCS, data signals remain in the optical domain as they transit the switch; eliminating OEO conversion can provide dramatic cost and power consumption savings."
+    },
+    {
+      "id": "cohr_ocs_dlx_pr_2024_03_25_s5",
+      "locator": "第六段（OFC 展示）",
+      "quote": "Coherent will demonstrate a 300-port x 300-port OCS based on DLXTM technology at OFC 2024"
+    },
+    {
+      "id": "cohr_ocs_dlx_pr_2024_03_25_s6",
+      "locator": "第六段（量產時程）",
+      "quote": "Volume shipments of the DLXTM OCS are expected to commence in 2025."
     }
   ]
 }
