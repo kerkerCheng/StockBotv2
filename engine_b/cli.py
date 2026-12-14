@@ -1001,6 +1001,31 @@ def _cmd_related(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_find(args: argparse.Namespace) -> int:
+    """線索帳關鍵字查詢（唯讀）：每個字都要在那一則裡出現才算——不分大小寫，比的是整則（標題、網址、分類與停放理由、refs、具名標的）。
+    回答「這件事我們有沒有」：找帳號的貼文對庫（research-drain「找帳號的貼文」段）、追源前先查自家庫（L11④）。
+    **0 則只說明這幾個字沒出現，不等於庫裡沒有這件事**（L11⑤）——換公司的別種寫法、產品名、型號再查。新的在前，不是相關度。"""
+
+    store = leads.load(args.leads)
+    terms = [t.casefold() for t in args.terms if t.strip()]
+    if not terms:
+        print("✗ 至少給一個字", file=sys.stderr)
+        return 2
+    everything = store.get("leads") or {}
+    hits = []
+    for lead_id, lead in everything.items():
+        blob = json.dumps(lead, ensure_ascii=False).casefold()
+        if all(term in blob for term in terms):
+            hits.append((str(lead.get("published_at") or lead.get("first_seen") or ""), str(lead_id), lead))
+    hits.sort(key=lambda hit: (hit[0], hit[1]), reverse=True)
+    for stamp, lead_id, lead in hits[: args.limit]:
+        print(f"· {lead_id}｜{lead.get('status')}｜{lead.get('source')}｜{stamp[:10]}｜{str(lead.get('title') or '')[:90]}")
+    more = f"（只列最新 {args.limit} 則）" if len(hits) > args.limit else ""
+    tail = "" if hits else "｜0 則＝這幾個字沒出現，不等於庫裡沒有這件事：換別種寫法再查"
+    print(f"命中 {len(hits)} 則{more}｜查的字：{'＋'.join(args.terms)}｜線索帳共 {len(everything)} 則{tail}")
+    return 0
+
+
 def _cmd_backfill_entities(args: argparse.Namespace) -> int:
     """替既有 lead 補上具名標的與主題標記（一次性；register 之後會自動帶）。"""
 
@@ -1238,6 +1263,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="要搜尋的狀態，預設只找 parked",
     )
     p_related.set_defaults(func=_cmd_related)
+
+    p_find = sub.add_parser(
+        "find",
+        help="線索帳關鍵字查詢（唯讀）：每個字都出現才算、不分大小寫；0 則不等於庫裡沒有這件事",
+    )
+    p_find.add_argument("terms", nargs="+", help="公司名、產品名、型號…（多個字＝都要出現）")
+    p_find.add_argument("--limit", type=int, default=20, help="最多列幾則（新的在前；預設 20）")
+    p_find.set_defaults(func=_cmd_find)
 
     p_backfill = sub.add_parser(
         "backfill-entities",

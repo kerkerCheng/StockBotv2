@@ -742,3 +742,32 @@ def test_drain_still_says_empty_when_the_queue_is_genuinely_empty(tmp_path, caps
     out = capsys.readouterr().out
     assert "佇列已空" in out
     assert "drain_limit_per_run=0" not in out
+
+
+def test_find_needs_every_term_ignores_case_and_never_calls_zero_hits_absent(tmp_path, capsys) -> None:
+    """線索帳關鍵字查詢（唯讀；2026-12-14 找帳號的貼文對庫用）：每個字都要出現、不分大小寫、比到理由與 refs；
+    0 則照實說「這幾個字沒出現」，不說庫裡沒有這件事（L11⑤）。查完線索帳一個位元組都不變。"""
+    path = tmp_path / "pending_leads.json"
+    store = leads.empty_store()
+    first, _ = leads.register(store, source="web_radar:power", url="https://x.io/sst",
+                              title="Heron Power 固態變壓器供貨協議", published_at="2026-11-02")
+    second, _ = leads.register(store, source="edgar:COHR", url="https://x.io/cohr", title="COHR 8-K",
+                               published_at="2026-11-20")
+    leads.annotate_refs(store, second, refs={"parked_reason": "等 Heron 的下一份文件"})
+    leads.save(store, path)
+    before = path.read_bytes()
+
+    assert cli.main(["--leads", str(path), "find", "heron"]) == 0
+    out = capsys.readouterr().out
+    assert out.index(second) < out.index(first)                  # 新的在前（固定順序，不是相關度）
+    assert "命中 2 則" in out and "線索帳共 2 則" in out
+    assert cli.main(["--leads", str(path), "find", "HERON", "固態變壓器"]) == 0
+    out = capsys.readouterr().out
+    assert first in out and second not in out and "命中 1 則" in out
+    assert cli.main(["--leads", str(path), "find", "heron", "--limit", "1"]) == 0
+    out = capsys.readouterr().out
+    assert second in out and first not in out and "命中 2 則（只列最新 1 則）" in out
+    assert cli.main(["--leads", str(path), "find", "沒有這個字"]) == 0
+    out = capsys.readouterr().out
+    assert "命中 0 則" in out and "不等於庫裡沒有這件事" in out
+    assert path.read_bytes() == before

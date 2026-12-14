@@ -103,6 +103,13 @@ LEDGER: tuple[LedgerRow, ...] = (
               "research-drain「會計師意見」段（母體：已持有＋已做深故事頁）：讀最新一份年度查核報告、看有沒有繼續經營重大不確定性段 → "
               "`engine_c.pending_observations.propose`（Python 呼叫，JSON 不經 PowerShell 傳參）→ `python -m engine_b.todo sync` "
               "鑄號 → 使用者 go → `python -m engine_b.todo complete-observation <n>`"),
+    # Phase 9D（2026-12-14 使用者「go A」；前一晚：「我在意的是flow 不漏」「還是包在 research drain? 統一入口?」）：找帳號從缺口找與
+    # 順藤摸瓜判成「是」的貼文，每一則要有去向（`engine_b.source_scout.unlanded`）。歸 round——排程的與互動的都清；
+    # 排程那一輪在找帳號只做得了讀候選、記去向（付費的三條路與改判讀在無人值守的身分下機械拒絕，L15 放行與收緊同時發生）
+    LedgerRow("todo.scout_landing", "找帳號的貼文還沒有去向", "則",
+              "research-drain「找帳號的貼文」段：`python -m engine_b.source_scout nominate --unlanded` → 每一則拿它指的事對線索庫 → "
+              "`nominate --land <id> lead <lead id>`（庫裡沒有：先照 `directed:scout_gap` 登記成線索）｜`have <哪一筆>`｜`skip <一句理由>`"
+              "——不跑任何會花錢的子命令"),
 )
 #: 每週要開的做深檔數（使用者 2026-12-04）；本週＝排程時區的週一起。使用者點名的也登同一種來源、一起算——額度是 token，不是誰點的
 DEEP_DIVES_PER_WEEK = 2
@@ -297,6 +304,11 @@ COVERAGE: Mapping[str, str] = {
     "admission_audit:sampled_unreviewed": "todo.admission_audit",
     "admission_audit:reviewed": "terminal",
     "admission_audit:dropped": "terminal",       # 抽中但使用者已 drop：gate 已經說不，不必再核
+    # --- 找帳號判成「是」的去向（engine_b.source_scout.LANDING_STATES；Phase 9D，2026-12-14）
+    "scout_landing:unlanded": "todo.scout_landing",
+    "scout_landing:lead": "terminal",            # 去向記完；登記的那一則線索自己走 lead:* 那幾列（待查線索 → 終局）
+    "scout_landing:have": "terminal",
+    "scout_landing:skip": "terminal",            # 帶一句理由（沒有理由的寫入端拒收）
 }
 
 
@@ -427,7 +439,8 @@ def collect(*, today: date, leads_store: Mapping[str, Any], watches: Sequence[Ma
             loaders: Mapping[str, Callable[[], Any]] | None = None) -> list[LedgerCount]:
     """⑤ 每一格的計數。注入的值是呼叫端讀過的 authority（心跳讀 artifact 與 ledger）；None＝那個 authority 沒讀到。
     `loaders`：要另外讀檔才算得出的格（停放沒交代碰到的等待、名冊重算、缺分類、故事頁該對版、頁首還沒寫與會計師意見母體
-    〔`current_stories`、`story_page_companies`〕、入圖包抽查帳、待核會計師意見、三條線卡的清單〔`three_line_cards`〕）——測試可換掉。"""
+    〔`current_stories`、`story_page_companies`〕、入圖包抽查帳、待核會計師意見、三條線卡的清單〔`three_line_cards`〕、
+    找帳號還沒有去向的候選〔`scout_unlanded`〕）——測試可換掉。"""
     from engine_b import event_watch as ew
     from engine_b import queue_segments as qs
 
@@ -847,6 +860,20 @@ def collect(*, today: date, leads_store: Mapping[str, Any], watches: Sequence[Ma
         put("todo.retired_ruler", len(hit), note="被動格：換版時照新題目寫，不專程清" if hit else None)
 
     guarded("todo.retired_ruler", retired_ruler)
+
+    def scout_landing() -> None:
+        # 找帳號判成「是」、該記去向而還沒記的（`engine_b.source_scout.unlanded`——`nominate --unlanded` 同一份判定，L16）。
+        # 三份帳任何一份有讀不懂的行＝不知道哪幾則記過：未讀到，不是 0（INV-3）。最老天數從找到那一刻算（不是貼文的發布日——
+        # 缺口字搜的是近 90 天的舊貼文，拿發布日算第一天就會亮「最老 ≥ 7 天」的警報）
+        from engine_b import source_scout as scout
+
+        waiting, bad = (loaders.get("scout_unlanded") or scout.unlanded)()
+        if bad:
+            rows["todo.scout_landing"].reason = f"找帳號的帳有 {bad} 行讀不懂（還沒有去向的至少 {len(waiting)} 則）"
+            return
+        put("todo.scout_landing", len(waiting), oldest_days=_oldest((c.get("found_at") for c in waiting), today))
+
+    guarded("todo.scout_landing", scout_landing)
     return [rows[r.key] for r in LEDGER]
 
 

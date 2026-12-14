@@ -32,6 +32,13 @@ BASE = {
 }
 
 
+@pytest.fixture(autouse=True)
+def _no_writer_identity(monkeypatch: pytest.MonkeyPatch) -> None:
+    """測試從哪個身分的行程被跑起來都一樣（排程研究的行程帶 `STOCKBOT_WRITER_OWNER=scheduled_drain`）；
+    要驗無人值守的那幾支自己 setenv。"""
+    monkeypatch.delenv(ss.OWNER_ENV, raising=False)
+
+
 def write_config(tmp_path: Path, **over: Any) -> Path:
     section = {**json.loads(json.dumps(BASE)), **over}
     path = tmp_path / "harvest_config.json"
@@ -618,7 +625,9 @@ def test_source_scout_imports_no_registry_writer() -> None:
     assert project == {"fetchers", "fetchers.x_api", "fetchers.x_api.XApiError", "fetchers.x_api.SCOUT_USER_AGENT",
                        "fetchers.x_api.COUNTS_DAYS_PER_PAGE", "engine_b", "engine_b.discovery_map",
                        "identity.registry", "identity.registry.get_registry", "query.bottleneck",
-                       "query.bottleneck.company_name_forms"}
+                       "query.bottleneck.company_name_forms",
+                       # 2026-12-14：只拿互動身分那個字（判斷寫入身分是不是無人值守）——鎖的模組，不碰線索帳
+                       "engine_b.writer_lock", "engine_b.writer_lock.INTERACTIVE_OWNER"}
 
 
 def test_weekly_only_pulls_shadow_accounts_and_never_searches(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -724,19 +733,19 @@ def test_yes_without_landing_is_counted_until_it_has_one(tmp_path: Path) -> None
             _cand("b1", "bob", "e1", 3)]
     for row in rows:
         ss._append(scout / "candidates.jsonl", row)  # noqa: SLF001
-    assert ss.unlanded(scout) == ([], 0) and ss.short_lines(scout_dir=scout) == []          # 還沒判：不算、短版不印
+    assert ss.unlanded(scout) == ([], 0)                                                     # 還沒判：不算
     for cid, verdict in (("g1", "yes"), ("g2", "yes"), ("g3", "partial"), ("t1", "yes"), ("b1", "yes")):
         ss.mark(scout, cid, verdict, by="tester", now=NOW)
     assert [c["candidate_id"] for c in ss.unlanded(scout)[0]] == ["g1", "g2", "t1"]           # 部分與倒著找的不算
-    assert "判成「是」還沒有去向 3 則" in ss.heartbeat_line(scout_dir=scout, config_path=config, now=NOW)
-    assert ss.short_lines(scout_dir=scout) == ["- 找帳號：判成「是」還沒有去向 **3** 則（登記成線索／庫裡已有／不追，三選一）"]
+    # 2026-12-14：這個數住待做清單的一格（tests/test_todo_ledger.py），心跳找帳號那一行不再帶（同一件事只印一次）
+    assert "還沒有去向" not in ss.heartbeat_line(scout_dir=scout, config_path=config, now=NOW)
+    assert not hasattr(ss, "short_lines")
 
     ss.land(scout, "g1", "lead", "lead_abc", by="tester", now=NOW)
     ss.land(scout, "t1", "skip", "同一則新聞稿的轉貼", by="tester", now=NOW)
     assert [c["candidate_id"] for c in ss.unlanded(scout)[0]] == ["g2"]
     ss.mark(scout, "g2", "partial", by="tester", now=NOW)                                    # 改判成不是「是」：不再欠去向
-    assert ss.unlanded(scout) == ([], 0) and ss.short_lines(scout_dir=scout) == []
-    assert "還沒有去向" not in ss.heartbeat_line(scout_dir=scout, config_path=config, now=NOW)
+    assert ss.unlanded(scout) == ([], 0)
 
 
 @pytest.mark.parametrize(("cid", "landing", "ref"), [
@@ -763,8 +772,103 @@ def test_unreadable_landing_ledger_is_said_not_zeroed(tmp_path: Path) -> None:
     ss._append(scout / "candidates.jsonl", _cand("g1", "gil", None, None) | {"route": "gap"})  # noqa: SLF001
     ss.mark(scout, "g1", "yes", by="tester", now=NOW)
     (scout / "landings.jsonl").write_text("{broken\n", encoding="utf-8")
-    assert ss.unlanded(scout)[1] == 1
-    assert ss.short_lines(scout_dir=scout) == ["- **找帳號的帳有 1 行讀不懂**——「是」還沒有去向的至少 1 則"]
+    waiting, bad = ss.unlanded(scout)
+    assert ([c["candidate_id"] for c in waiting], bad) == (["g1"], 1)      # 壞行數照回；待做清單那一格拿它印「未讀到」
+
+
+# ---------------------------------------------------------------- 無人值守的身分（2026-12-14 使用者「go A」）
+
+
+def _unattended_owners() -> tuple[str, ...]:
+    from engine_b.writer_lock import DRAIN_OWNER, SCHEDULED_OWNER
+
+    return (DRAIN_OWNER, SCHEDULED_OWNER, "someone_new")
+
+
+@pytest.mark.parametrize("route", ["backfill", "gap", "trail"])
+def test_unattended_identity_cannot_send_any_paid_route_but_weekly(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                                   route: str) -> None:
+    """研究的一輪清去向，換來的收緊（L15）：無人值守的身分下，倒著找、從缺口找、順藤摸瓜**不送、不佔位、不記帳**。
+    白名單——daily、排程研究、認不得的身分都擋；每週那一步（daily ①a 自己就是無人值守）照送。
+    變異：拿掉 `Session.call` 開頭那一段 → 三條路各送出去、帳上多了佔位，本條紅。"""
+    send = {"backfill": lambda s: ss.backfill(s, [EVENT], VOCAB), "gap": ss.gap,
+            "trail": lambda s: ss.trail(s, "seed", max_posts=10)}[route]
+    for n, owner in enumerate(_unattended_owners()):
+        monkeypatch.setenv(ss.OWNER_ENV, owner)
+        client = FakeClient(total=3, posts=[{"id": "1", "username": "x", "created_at": "2026-11-01T00:00:00Z"}])
+        root = tmp_path / f"u{n}"
+        root.mkdir()
+        session = make_session(root, client, gap_queries=["glass substrate"])
+        with pytest.raises(ss.UnattendedRefused) as caught:
+            send(session)
+        assert owner in str(caught.value) and route in str(caught.value)
+        assert client.calls == [] and not (root / "scout" / "runs.jsonl").exists()
+        assert not (root / "scout" / "candidates.jsonl").exists()
+
+    # 每週那一步：同一個無人值守的身分照送（它是 daily 的步驟）
+    from engine_b.writer_lock import INTERACTIVE_OWNER, SCHEDULED_OWNER
+
+    monkeypatch.setenv(ss.OWNER_ENV, SCHEDULED_OWNER)
+    weekly_client = FakeClient(timeline=[{"id": "7", "text": "hi", "created_at": "2026-12-13T00:00:00Z"}])
+    (tmp_path / "w").mkdir()
+    code, lines = ss.weekly(make_session(tmp_path / "w", weekly_client, shadow_accounts=["shadowguy"]), today=TODAY)
+    assert code == 0 and lines == ["影子試用 shadowguy：新貼文 1 則"]
+    # 互動身分與沒標身分（你自己在終端機跑）：照送
+    for n, owner in enumerate((INTERACTIVE_OWNER, None)):
+        monkeypatch.setenv(ss.OWNER_ENV, owner) if owner else monkeypatch.delenv(ss.OWNER_ENV, raising=False)
+        client = FakeClient(total=0)
+        root = tmp_path / f"i{n}"
+        root.mkdir()
+        send(make_session(root, client, gap_queries=["glass substrate"]))
+        assert client.calls, f"{owner!r} 應該送得出去"
+
+
+def test_unattended_identity_can_land_but_cannot_change_a_judgment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                                   capsys: pytest.CaptureFixture[str]) -> None:
+    """排程那一輪在找帳號只做得了兩件事：讀還沒有去向的、記去向（每一種都帶依據）。改判讀會讓一則「是」不留去向就離開計數——拒收。
+    它記的去向帳上一定寫它的身分（`--by` 蓋不掉）。變異：拿掉 `mark` 開頭那一段 → 判讀被改、那一則從計數消失，本條紅。"""
+    from engine_b.writer_lock import DRAIN_OWNER
+
+    scout = tmp_path / "scout"
+    monkeypatch.setattr(ss, "SCOUT_DIR", scout)
+    for row in (_cand("g1", "gil", None, None) | {"route": "gap"}, _cand("g2", "gil", None, None) | {"route": "gap"}):
+        ss._append(scout / "candidates.jsonl", row)  # noqa: SLF001
+    ss.mark(scout, "g1", "yes", by="tester", now=NOW)
+    ss.mark(scout, "g2", "yes", by="tester", now=NOW)
+
+    monkeypatch.setenv(ss.OWNER_ENV, DRAIN_OWNER)
+    with pytest.raises(ss.UnattendedRefused):
+        ss.mark(scout, "g1", "no", by="tester", now=NOW)
+    assert ss.main(["nominate", "--mark", "g1", "no"]) == 2
+    assert "不得改判讀" in capsys.readouterr().err
+    assert [r["mark"] for r in ss._read_jsonl(scout / "judgments.jsonl")[0]] == ["yes", "yes"]  # noqa: SLF001
+    assert [c["candidate_id"] for c in ss.unlanded(scout)[0]] == ["g1", "g2"]
+
+    assert ss.main(["nominate", "--unlanded"]) == 0                                           # 唯讀：照列
+    assert "還沒有去向 2 則" in capsys.readouterr().out
+    assert ss.main(["nominate", "--land", "g1", "skip", "同一則新聞稿的轉貼", "--by", "interactive"]) == 0
+    assert ss.main(["nominate", "--land", "g2", "skip", "  "]) == 2                           # 沒有依據照樣拒收
+    landed = ss._read_jsonl(scout / "landings.jsonl")[0]  # noqa: SLF001
+    assert [(r["candidate_id"], r["landing"], r["by"]) for r in landed] == [("g1", "skip", DRAIN_OWNER)]
+    assert [c["candidate_id"] for c in ss.unlanded(scout)[0]] == ["g2"]
+
+
+def test_cli_refuses_a_paid_route_under_an_unattended_identity(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                               capsys: pytest.CaptureFixture[str]) -> None:
+    """命令列：被擋的是拒絕（exit 2、stderr 說身分與那條路），不是「已達上限、停下等你」那種 exit 0。"""
+    from engine_b.writer_lock import DRAIN_OWNER
+
+    client = FakeClient(total=3)
+    session = make_session(tmp_path, client, gap_queries=["glass substrate"])
+    monkeypatch.setattr(ss, "load_config", lambda *_a, **_k: session.cfg)
+    monkeypatch.setattr(ss, "Session", lambda **_k: session)
+    monkeypatch.setattr(ss, "own_handles", lambda *_a, **_k: set())
+    monkeypatch.setenv(ss.OWNER_ENV, DRAIN_OWNER)
+    assert ss.main(["gap"]) == 2
+    err = capsys.readouterr().err
+    assert DRAIN_OWNER in err and "gap" in err and "沒有送" in err
+    assert client.calls == [] and not (tmp_path / "scout" / "runs.jsonl").exists()
+    assert ss.main(["gap", "--dry-run"]) == 0 and client.calls == []                          # 乾跑不送，照舊可以
 
 
 def test_post_text_with_unicode_line_separators_stays_one_row(tmp_path: Path) -> None:

@@ -158,13 +158,6 @@ def test_power_law_render_never_prints_a_hardcoded_current_state() -> None:
     assert _render_power_law_line(None) == [], "沒有這一欄就整行不印，不印 0"
 
 
-def test_positions_artifact_carries_the_series_and_never_recomputes_it() -> None:
-    """APP 端照抄檔案，不自己算聚合——那是 `outcome_if_settled_today` 的職責。"""
-    import inspect
-
-    from webapp.materialize import _outcome_series
-
-    source = inspect.getsource(_outcome_series)
-    assert "outcome_aggregate.jsonl" in source
-    for forbidden in ("mean(", "sum(", "/ len("):
-        assert forbidden not in source, f"_outcome_series 不該自己算聚合：{forbidden}"
+# 「APP 端照抄等權時序、不自己算聚合」那一條 2026-12-14 拿掉：它驗的 `webapp.materialize._outcome_series` 12-13 已隨成績單頁拆舊刪除
+# （那份抄本全庫沒有讀者），留著只會因為 import 不到而紅。守著「不再抄、也不得長回來」的是
+# `tests/test_webapp_positions.py::test_positions_artifact_no_longer_copies_the_outcome_series`。

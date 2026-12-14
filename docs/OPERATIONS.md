@@ -324,8 +324,9 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json            # b
 & '.venv\Scripts\python.exe' -m engine_b.source_scout backfill --plan <清單.json> [--dry-run]  # 只搜清單上的事件、照它的順序與搜尋字
 & '.venv\Scripts\python.exe' -m engine_b.source_scout gap [--dry-run]               # 從缺口找（gap_queries 18 組；記每月那一桶；12-13 全部跑完）
 & '.venv\Scripts\python.exe' -m engine_b.source_scout trail <handle> [--max N]      # 順藤摸瓜
-& '.venv\Scripts\python.exe' -m engine_b.source_scout nominate                      # 提名單；--mark <candidate_id> yes|partial|no --by <誰>
+& '.venv\Scripts\python.exe' -m engine_b.source_scout nominate                      # 提名單；--mark <candidate_id> yes|partial|no --by <誰>（判讀只在互動 session）
 & '.venv\Scripts\python.exe' -m engine_b.source_scout nominate --unlanded           # 判成「是」還沒有去向的候選（唯讀）
+& '.venv\Scripts\python.exe' -m engine_b.cli find "<公司名>" "<產品或型號>"            # 對庫：線索帳關鍵字查詢（唯讀；每個字都出現才算，0 則不等於庫裡沒有）
 & '.venv\Scripts\python.exe' -m engine_b.source_scout nominate --land <candidate_id> lead <lead_id>      # 去向：登記成線索了
 & '.venv\Scripts\python.exe' -m engine_b.source_scout nominate --land <candidate_id> have "<哪一筆或怎麼查到的>"   # 去向：線索庫裡已經有
 & '.venv\Scripts\python.exe' -m engine_b.source_scout nominate --land <candidate_id> skip "<一句理由>"   # 去向：不追
@@ -333,7 +334,11 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json            # b
 
 - **判成「是」的每一則都要有去向（2026-12-13；使用者：「我在意的是flow 不漏」）**：從缺口找與順藤摸瓜判成「是」的貼文，三選一——
   登記成線索（`lead`＋lead id）、線索庫裡已經有（`have`＋哪一筆）、不追（`skip`＋一句理由）；每一種都要帶依據，沒有依據的「不追」拒收。
-  倒著找的「是」不用記（它對的是已經在帳上的事件）。**還沒有去向的幾則每天自己印出來**：心跳段 1 找帳號那一行尾巴、每日短版 ④ 多一行（0 則不印）。
+  倒著找的「是」不用記（它對的是已經在帳上的事件）。**還沒有去向的則數是待做清單的一格**（短版 ⑤「找帳號的貼文還沒有去向」；
+  2026-12-14 使用者「go A」，前一晚印在心跳那一行尾巴與短版 ④ 的那兩處同日拿掉）：**研究的一輪清它**——排程那一輪與你貼的 `/research-drain` 都做，
+  步驟住 `skills/research-drain` 段「找帳號的貼文」（列出 → 對庫 → 三選一）。
+  **排程那一輪在找帳號只做得了這件事**：寫入身分不是互動 session 時，`backfill`／`gap`／`trail` 與 `nominate --mark` 被程式拒絕
+  （exit 2；不送、不佔位、不記帳、不寫）——只有 daily ①a 的 `weekly` 照送。排程那一輪記的去向，帳上的 `by` 是 `scheduled_drain`。
   **登記成線索不用鑄 pq2 編號**——那只是排研究（來源寫 `directed:scout_gap`、網址用那則貼文、發布日用貼文的日子、`--classified-by interactive:directed`，
   標題寫要回哪份一手核）；要你 `go` 的是後面的入圖包與拆層提案。`directed:` 是自家來源：不算缺層門檻的「不同來源」，也不會被發現地圖當成正式帳號；
   季檢時這種線索算指路那個帳號的，不算我們自己先有。去向帳 `landings.jsonl` 只追加；判讀後來改成不是「是」的不再欠去向。
@@ -417,6 +422,16 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json            # b
 | **3 最窄 rule** | 不新增 `.codex/rules`、不改 `.claude/settings*.json`、不加任何放行；Windows 工作不用重登 |
 | **4 permission contract test** | `tests/test_source_scout.py` 多三條：「是」沒有去向照數印（部分與倒著找的不算；記了去向或改判就不再欠；0 則短版不印）、五種會把丟掉藏起來的寫法全部拒收而且不建去向帳（字彙外、沒有依據的不追、lead 不帶 lead id、沒有這一筆、沒判成是）、去向帳讀不懂時說讀不懂不印成 0 |
 | **5 端到端 smoke** | 12-13 深夜真資料：判成「是」而要記去向的 112 則（缺口 111、順藤摸瓜 1）；對過庫的 40 件記了 46 則（登記成線索 20、庫裡已有 26），`spend` 尾巴印「判成『是』還沒有去向 66 則」、`nominate --unlanded` 列同一個數。⚠ **L13 真驗收併入 12-14 05:1x 真排程**：完整心跳找帳號那一行尾巴有那一截、短版 ④ 有「找帳號：判成『是』還沒有去向」那一行、數字和 `nominate --unlanded` 當下的一樣 |
+
+#### Sandbox impact review 五步（2026-12-14：Phase 9D「去向併進研究的一輪；無人值守的身分在找帳號只做得了記去向」，使用者「go A」）
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | **排程那一輪多做一段、少能做三件事。** 多的：待做清單 ⑤ 多一格「找帳號的貼文還沒有去向」（歸一輪；`engine_b/todo_ledger.py` 讀 `source_scout.unlanded`，只讀 `library/private/source_scout/` 三份帳，零網路），排程 drain 照 `skills/research-drain` 段「找帳號的貼文」跑 `nominate --unlanded`（唯讀）、`engine_b.cli find`（**新命令**，唯讀：線索帳關鍵字查詢，不寫任何檔）、`nominate --land`（追加 `landings.jsonl` 一列）、`engine_b.cli register`／`triage`（登記線索——它本來就會，進攻開題走同一條路）。少的：寫入身分（`STOCKBOT_WRITER_OWNER`）不是互動 session 時，`Session.call` 對 `weekly` 以外的路一律拒絕（不拿傳輸層、不佔位、不記帳），`mark` 拒寫——白名單，daily 的 `scheduled`、排程 drain 的 `scheduled_drain`、任何認不得的身分都擋；沒標身分（你自己在終端機跑）與互動身分照舊。**daily ①a 不受影響**（它走的是 `weekly` 那條路）。不新增外部主機、不碰憑證讀法、不寫任何 authority（去向帳與候選帳都是私有區的 derived 檔）；四個 gate 一個沒碰——登記成線索不是入圖 |
+| **2 skill／prompt／本檔** | 本節；「找帳號怎麼跑」那一節（命令清單加 `find`、去向那一條改寫）；`skills/research-drain/SKILL.md` 守門段加段「找帳號的貼文」、排程喚醒那一段加一條（差別由六件變七件）——**沒有動判等待段**（9D 不可越線第 1 條）；ARCHITECTURE 心跳段 1 與找帳號那一列；CONCEPTS「去向」與「待做清單的格名」。排程 prompt 一個字沒改（它叫的是整份 skill） |
+| **3 最窄 rule** | 不新增 `.codex/rules`、不改 `.claude/settings*.json`、不加任何放行——排程 drain 照舊是 auto 模式同一個分類器；被擋就是不做、寫進收尾（skill 寫明不換入口再試）。Windows 工作不用重登 |
+| **4 permission contract test** | `tests/test_source_scout.py` 多三條＋一個 autouse（測試從哪個身分的行程跑起來都一樣）：三條付費的路在三種無人值守身分下各自拒絕、傳輸層零呼叫、花費帳與候選帳都沒建，而每週那一步照送、互動與沒標身分照送；排程身分改判讀被拒（函式與命令列各一次）、記去向照收而且 `by` 被寫成它的身分（`--by interactive` 蓋不掉）、沒有依據照樣拒收；命令列被擋是 exit 2 不是「停下等你」的 exit 0、乾跑照舊。`tests/test_todo_ledger.py` 多兩條＋字彙列舉多 `scout_landing`（新增一種去向狀態沒登記就紅）：計數等於 `unlanded`、最老天數從找到那一刻算、沒換掉讀帳函式時讀的是真的三份帳；帳有壞行是未讀到不是 0、而且留在「這一輪沒清完」裡。`tests/test_engine_b_cli.py` 多一條：`find` 每個字都要中、不分大小寫、0 則照實說、線索帳位元組不變。六個變異（拿掉付費路的鎖、拿掉改判讀的鎖、命令列把拒絕當成停下等你、壞行當成 0、最老天數改拿貼文發布日、`--by` 蓋得掉身分）各自讓對應的那一條紅 |
+| **5 端到端 smoke** | 12-14 真環境：以 `STOCKBOT_WRITER_OWNER=scheduled_drain` 跑 `trail qq_timmy --max 1` → exit 2「無人值守的排程不得送 trail 這條付費的路…（沒有送、沒有記帳）」，花費帳仍是 275 列、最後一列是當天早上的每週那一步（另把憑證變數設成空的再跑，就算鎖壞了也送不出去）；同身分 `nominate --mark` → exit 2、`nominate --unlanded` 照列 66 則。待做清單真資料：新的一格 66 則、最老 1 天；開場提示「之後新進 66 件，明早那一輪清」（今早那一輪的收尾紀錄沒有這一格，所以第一天被算成新進）。⚠ **L13 真驗收是 12-15 起的排程那一輪**：短版 ⑤ 有這一格、排程 drain 的收尾結帳裡它有往下降（一輪清不完會印「這一輪沒清完：找帳號的貼文還沒有去向 N（收工時刻到）」——那是照實，不是壞了）、`landings.jsonl` 新列的 `by` 是 `scheduled_drain`、花費帳當天沒有 `weekly` 以外的列。這一格自己就是計數器：沒人接它會每天印在短版，滿 7 天升成警報 |
 
 #### Sandbox impact review（2026-12-13：Phase 9D Step 9D.10 第 2–5 點「回推跑完、讀帳切行、提名單那一行、缺口字」）
 
@@ -1804,6 +1819,7 @@ python scripts/backup_private.py auth            # 一次性 OAuth 瀏覽器授�
 & '.venv\Scripts\python.exe' -m engine_b.cli advance <lead_id> <status> [--ref k=v]
 & '.venv\Scripts\python.exe' -m engine_b.cli trace-backlog          # parked 追源未果與 trigger
 & '.venv\Scripts\python.exe' -m engine_b.cli related <lead_id>      # 共用具名標的的其他 lead
+& '.venv\Scripts\python.exe' -m engine_b.cli find "<字>" ["<字>"…]    # 關鍵字查詢（唯讀；每個字都出現才算、不分大小寫、新的在前；0 則不等於庫裡沒有這件事）
 & '.venv\Scripts\python.exe' -m engine_b.cli harvest-health         # 各來源最新未恢復失敗
 & '.venv\Scripts\python.exe' -m engine_b.cli onboard-candidates --min-leads 3
 & '.venv\Scripts\python.exe' -m engine_b.cli decompose-propose --system "<一台實體>" --anchor <tech:x> --why "<為什麼是新錨>" [--lead <id>] [--dry-run]   # 新需求錨才鑄 pq2；drop 過不重生；open ≤2

@@ -122,7 +122,9 @@ def test_todo_ledger_has_24_focused_cells_and_fails_closed_on_broken_story_pages
 
     # 9A.4 收成 24 格；Phase 9C Step 9C.2（使用者 2026-12-09 第 4 題）加「三條線卡該改版」一格＝25
     # 修訂 A9（2026-12-09 舊尺全拆）加被動格「敘事還在用舊尺」＝26（被動：計數、不進「下一步」）
-    assert len(tl.LEDGER) == 26 and "todo.three_lines_card" in tl.LEDGER_KEYS and "todo.retired_ruler" in tl.PASSIVE_KEYS
+    # Phase 9D（2026-12-14 使用者「go A」）加「找帳號的貼文還沒有去向」＝27（歸一輪；不是行政填空——每一則是一件還沒對過庫的事）
+    assert len(tl.LEDGER) == 27 and "todo.three_lines_card" in tl.LEDGER_KEYS and "todo.retired_ruler" in tl.PASSIVE_KEYS
+    assert "todo.scout_landing" in tl.ROUND_KEYS
     monkeypatch.setattr(story_pages, "current_pages", lambda: ({}, ["story_pages.jsonl:1: bad"]))
     board = {
         "counts": {},
@@ -148,7 +150,8 @@ def test_todo_ledger_has_24_focused_cells_and_fails_closed_on_broken_story_pages
             loaders={"classification_gaps": lambda: [], "undisposed": lambda: [], "parked_without_expiry": lambda: [],
                      "stale_lead_entities": lambda: 0, "story_page_gaps": lambda: [], "current_stories": lambda: {},
                      "admission_audit_ledger": lambda: ([], []), "pending_going_concern": lambda: {},
-                     "three_line_cards": lambda: {"cards": [], "ledger_errors": []}},
+                     "three_line_cards": lambda: {"cards": [], "ledger_errors": []},
+                     "scout_unlanded": lambda: ([], 0)},
         )
     }
     assert rows["todo.going_concern"].count is None and "壞行" in (rows["todo.going_concern"].reason or "")

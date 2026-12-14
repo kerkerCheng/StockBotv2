@@ -9,6 +9,7 @@ from __future__ import annotations
 import ast
 import inspect
 from datetime import date, datetime, timezone
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -42,8 +43,10 @@ def _vocabularies() -> dict[str, set[str]]:
     from engine_b import event_watch as ew
     from engine_b import hypotheses, leads
     from engine_b import queue_segments as qs
+    from engine_b import source_scout
 
     return {
+        "scout_landing": set(source_scout.LANDING_STATES),
         "lead": set(leads.ALL_STATUSES),
         "segment": {s.key for s in qs.SEGMENTS},
         "watch": set(qs.WATCH_STATUSES),
@@ -69,7 +72,7 @@ def _vocabularies() -> dict[str, set[str]]:
 @pytest.mark.parametrize("prefix", ["lead", "segment", "watch", "expiry", "dispatch", "hypothesis", "thesis",
                                     "candidate", "reading", "story", "story_page", "fact_check", "fact_anchor",
                                     "admission_audit", "bet_line", "doubling", "going_concern", "cohort",
-                                    "three_lines_card"])
+                                    "three_lines_card", "scout_landing"])
 def test_every_state_in_every_vocabulary_has_a_registered_destination(prefix: str) -> None:
     missing = sorted(v for v in _vocabularies()[prefix] if f"{prefix}:{v}" not in tl.COVERAGE)
     assert not missing, (f"{prefix} 有狀態沒登記去處：{missing}——新增狀態時先在 engine_b/todo_ledger.py 的 COVERAGE "
@@ -125,7 +128,8 @@ def _collect(**over):
                "stale_lead_entities": lambda: 0, "story_page_gaps": lambda: [],
                "story_page_companies": lambda: set(), "current_stories": lambda: {},
                "admission_audit_ledger": lambda: ([], []), "pending_going_concern": lambda: {},
-               "three_line_cards": lambda: {"cards": [], "ledger_errors": []}}
+               "three_line_cards": lambda: {"cards": [], "ledger_errors": []},
+               "scout_unlanded": lambda: ([], 0)}
     loaders.update(over.pop("loaders", {}))       # 只換掉測試點名的那幾個；其餘不讀真的 ledger
     params.update(over, loaders=loaders)
     return {row.key: row for row in tl.collect(**params)}
@@ -397,6 +401,59 @@ def test_pending_admission_tickers_skips_a_superseded_packet(monkeypatch) -> Non
     pool = {"items": [{"n": 1025, "type": "ra_admission", "ref_id": "ra_old"},
                       {"n": 1027, "type": "ra_admission", "ref_id": "ra_new"}]}
     assert provider.pending_admission_tickers(pool) == {"6656.T": 1027}
+
+
+def test_scout_posts_without_a_landing_are_a_round_cell(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """找帳號判成「是」還沒有去向的是研究的一輪要清的一格（使用者 2026-12-14「go A」；前一晚：「我在意的是flow 不漏」）。
+    計數就是 `source_scout.unlanded`（`nominate --unlanded` 同一份判定，L16）；最老天數從**找到那一刻**算，不是貼文的發布日
+    （缺口字搜的是近 90 天的舊貼文——拿發布日算，第一天就會亮「最老 ≥ 7 天」的警報）。"""
+    from engine_b import source_scout as ss
+
+    assert tl.LEDGER_BY_KEY["todo.scout_landing"].owner == "round" and "todo.scout_landing" in tl.ROUND_KEYS
+    assert tl.LEDGER[-1].key == "todo.scout_landing"            # 新的格加在最後（9D 不可越線第 1 條：既有的順序不動）
+    waiting = [{"candidate_id": "g1", "found_at": "2026-10-20T03:00:00+00:00", "post_published_at": "2026-08-01T00:00:00Z"},
+               {"candidate_id": "g2", "found_at": "2026-10-21T03:00:00+00:00", "post_published_at": "2026-07-01T00:00:00Z"}]
+    row = _collect(loaders={"scout_unlanded": lambda: (waiting, 0)})["todo.scout_landing"]
+    assert (row.count, row.oldest_days, row.reason) == (2, (TODAY - date(2026, 10, 20)).days, None)
+    assert _collect()["todo.scout_landing"].count == 0
+
+    # 沒換掉讀帳的那一支時，讀的就是找帳號自己的三份帳（接線是真的，不是只有注入的那條路）
+    scout = tmp_path / "scout"
+    monkeypatch.setattr(ss, "SCOUT_DIR", scout)
+    monkeypatch.delenv(ss.OWNER_ENV, raising=False)
+    now = datetime(2026, 10, 22, 3, 0, tzinfo=timezone.utc)
+    for cid, route in (("g1", "gap"), ("t1", "trail"), ("b1", "backfill")):
+        ss._append(scout / "candidates.jsonl", {"candidate_id": cid, "route": route, "handle": "h",  # noqa: SLF001
+                                                 "found_at": "2026-10-20T03:00:00+00:00"})
+        ss.mark(scout, cid, "yes", by="tester", now=now)
+
+    def from_the_real_ledger() -> int | None:
+        others = {"classification_gaps": lambda: [], "undisposed": lambda: [], "parked_without_expiry": lambda: [],
+                  "stale_lead_entities": lambda: 0, "story_page_gaps": lambda: [], "story_page_companies": lambda: set(),
+                  "current_stories": lambda: {}, "admission_audit_ledger": lambda: ([], []),
+                  "pending_going_concern": lambda: {}, "three_line_cards": lambda: {"cards": [], "ledger_errors": []}}
+        cells = tl.collect(today=TODAY, leads_store={"leads": {}}, watches=[], todo_items=[], hypotheses=[], briefs=[],
+                           reading_needs_reread=0, layer_note_reread=0, candidates=None, thesis_due=[], loaders=others)
+        return {r.key: r for r in cells}["todo.scout_landing"].count
+
+    assert from_the_real_ledger() == 2                          # 倒著找的「是」不用記去向
+    ss.land(scout, "g1", "have", "lead_abc 已經有這件事", by="tester", now=now)
+    ss.land(scout, "t1", "skip", "同一則新聞稿的轉貼", by="tester", now=now)
+    assert from_the_real_ledger() == 0
+
+
+def test_unreadable_scout_ledger_is_unread_not_zero() -> None:
+    """三份帳任何一份有讀不懂的行＝不知道哪幾則記過去向：那一格是未讀到（None），不是 0（INV-3）——
+    它歸一輪，未讀到會留在「這一輪沒清完」裡，不會被當成清完。變異：把 `if bad:` 那一段拿掉 → count 變 1、本條紅。"""
+    rows = _collect(loaders={"scout_unlanded": lambda: ([{"candidate_id": "g1"}], 2)})
+    cell = rows["todo.scout_landing"]
+    assert cell.count is None and "2 行讀不懂" in cell.reason and "至少 1 則" in cell.reason
+    assert "todo.scout_landing" in {r["key"] for r in tl.round_left(list(rows.values()))}
+
+    def boom():
+        raise OSError("disk")
+
+    assert _collect(loaders={"scout_unlanded": boom})["todo.scout_landing"].count is None
 
 
 # ---------------------------------------------------------------------------

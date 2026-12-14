@@ -355,6 +355,39 @@ verdict、理由與引文——程式會不會照預篩的「無關」讓等待�
 & '.venv\Scripts\python.exe' -m webapp materialize <T…> --candidates
 ```
 
+**段「找帳號的貼文」（⑤「找帳號的貼文還沒有去向」；Phase 9D，2026-12-14 使用者「go A」；排程輪與互動輪都做）**：
+找帳號從缺口找與順藤摸瓜搜到、已經判成「是」的貼文（＝它指到一件可以回一手核的事、而且在我們缺的那一層），每一則要記**去向**，
+不然它就停在判讀帳裡沒有下游（12-13 第一次對庫：40 件裡 18 件線索帳沒有）。**SNS 不是證據**——這一段只回答「這件事我們有沒有」；
+有價值的是它指到的那份一手，那是登記成線索之後照「待查線索」那一格去追的事。
+
+```powershell
+& '.venv\Scripts\python.exe' -m engine_b.source_scout nominate --unlanded      # 每則一行：候選編號｜帳號｜貼文日期｜哪條路｜原句前 100 字
+& '.venv\Scripts\python.exe' -m engine_b.cli find "<公司名>" "<產品或型號>"       # 線索帳關鍵字查詢（唯讀；每個字都出現才算）
+```
+
+每一則拿它指的那件事（公司、產品、數字）對線索帳，三選一，**都帶依據**（寫入端拒收沒有依據的）：
+
+- **庫裡已有** → `nominate --land <候選編號> have "<lead id 與它講的是同一件事的那一句>"`。同一件事的另一則貼文也是 `have`（依據寫先登記的那一則 lead id）。
+- **庫裡沒有** → 先登記成線索、再記去向。來源固定 `directed:scout_gap`（自家來源：不算缺層門檻的「不同來源」、不會被發現地圖當成正式帳號），
+  網址＝那則貼文、發布日＝貼文的日子、標題寫「缺層「<層名>」｜<要核的事>——@<帳號> 指的」、分類理由寫要回哪份一手核與候選編號：
+
+  ```powershell
+  & '.venv\Scripts\python.exe' -m engine_b.cli register --source directed:scout_gap --url "<貼文網址>" --title "<標題>" --published-at <貼文日期>
+  & '.venv\Scripts\python.exe' -m engine_b.cli triage <lead_id> --go --tier 4 --reason "<回哪份一手核；候選 cand_…>" --content-type structural_fact --decision-impact candidate_set --classified-by interactive:directed
+  & '.venv\Scripts\python.exe' -m engine_b.source_scout nominate --land <候選編號> lead <lead_id>
+  ```
+
+  登記完它就是一則待查線索，**同一輪照線索的路做到終局**（追源、入圖包或誠實停放）——不鑄 pq2 編號（那只是排研究）。
+- **不追** → `nominate --land <候選編號> skip "<一句理由>"`。只收指得出理由的：重讀原句發現它講的不是可核的事（純看法、沒有具名對象）、
+  或它指的事已被一手否定。**「查不到」不是不追的理由**——查不到就是庫裡沒有，登記成線索。
+
+**0 則命中不等於庫裡沒有**（L11⑤：「我找不到」與「它不存在」是兩個主張）：`find` 回 0 之後至少換一種寫法再查（公司的別名或代號、
+產品名、型號——名冊 `config/company_identity.json` 查得到別名），兩次都 0 才算沒有。寧可多登記一則，不可把沒查到的記成 `have`。
+
+**這一段一毛錢都不花、也不改判讀**：`backfill`／`gap`／`trail`（會花錢的三條路）與 `nominate --mark`（改判讀）在排程輪的寫入身分下
+被程式拒絕（exit 2）；互動輪要再搜或改判是另一件事、不在這一段。排程輪記的去向，帳上的 `by` 是它自己的身分。
+帳讀不懂時這一格印「未讀到」——照 OPERATIONS「找帳號怎麼跑」修帳，不當成 0。
+
 **⑤「敘事還在用舊尺」是被動格，不在「每格歸零」裡（2026-12-09 Phase 9C 修訂 A9）**：它數的是現行敘事還帶退役記號
 （舊尺三個 placeholder、「自家三年」、「非邊緣」——寫入端 ⑮ 同一個判法）的份數。**不專程清、不為它開一段**：敘事因別的原因換版時，
 已定價照三條線卡的 ② 寫（`python -m alpha three-lines card <T>`；沒卡寫現價對應哪一年的共識）、候選理由不引已拆的門檻，它自己就會降。
@@ -615,7 +648,7 @@ daily 寫完收工標記後由 ⑰b（2026-12-10 前是最後一步 ⑳）啟動
 它是**另一個 writer**，所以有自己的寫入身分：入口先以 `scheduled_drain` 身分跑 `writer_guard check`（不過就記 skipped、不叫模型）、
 再取鎖，並以環境變數把身分交給本 session——本 session 裡的 `writer_guard check／acquire／release` 都自動用這個身分
 （自己的鎖不擋自己；使用者在別的視窗跑 check 會被它擋，反之亦然）。權限模式寫死 auto：和互動視窗同一個分類器，
-不另加放行、不跳過檢查；init 不是 auto 就被入口殺掉。和單次跑只差六件事：
+不另加放行、不跳過檢查；init 不是 auto 就被入口殺掉。和單次跑只差七件事：
 
 - **Step 0 不過就跳過，不重試**：`writer_guard check` exit 2（鎖在別人手上、working tree 不乾淨、還在避讓窗）
   → 回覆只印一行「排程喚醒跳過：<原因>」就結束：不寫任何檔、不排下一輪（明天 daily 會再觸發）。入口照這一行記 skipped。
@@ -626,6 +659,9 @@ daily 寫完收工標記後由 ⑰b（2026-12-10 前是最後一步 ⑳）啟動
 - **不做深**：做深那一邊（⑤ 末段：段「做深挑選」「三條線卡改版」）本來就不在一輪裡，排程輪更不開——做深要開偵探子代理（`skills/detective`「無人值守永遠不跑」），使用者不在場時不花那份 token；
   ⑤「做深本週還沒開」留給互動 session；寫卡只在互動 session（`add_card` 拒收無人值守的寫入身分），⑤「三條線卡該改版」留著。
   其餘各段（含入圖包抽查）照單次跑。
+- **找帳號不花錢、不改判讀**（2026-12-14）：段「找帳號的貼文」照做（讀還沒有去向的、對庫、記去向、登記線索），
+  但 `engine_b.source_scout` 的 `backfill`／`gap`／`trail` 與 `nominate --mark` 在這個寫入身分下被程式拒絕（exit 2、沒有送、沒有記帳）——
+  被拒絕就是不做，不換別的入口再試；覺得該再搜的字、該改判的那一則寫進收尾摘要，留給互動 session。
 - **gate 一個都不鬆**：排程叫醒的那一輪沒有任何 `go`；撞到 gate 照 Step 2–3 掛號、接著做下一件。
   沒有人在場可以按允許：被分類器擋下的動作就是不做，寫進收尾摘要（例如 push 被擋→commit 留在本機，收尾寫明）。
 - **收工時刻**（2026-12-10 讀②修正；使用者選「07:30 前」）：使用者的 Discord 短版等這一輪收尾才寄，最晚

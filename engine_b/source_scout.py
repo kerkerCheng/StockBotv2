@@ -28,6 +28,11 @@
    本模組不留、不印 token，錯誤訊息只有 `XApiError` 的穩定代碼。**憑證讀不到就不佔位、不送、不記帳**（`CredentialMissing`；9D.10）。
 6. 查詢字會送到外部：不得含信箱樣式與設定的禁字（`query_forbidden_terms`），擋下的那一件計數、不送。
 7. **帳有讀不懂的行就不送**（上限算不準）；「查上限＋記佔位」包在跨行程的帳鎖裡（`runs.lock`），兩個行程不會同時看見同一個餘額。
+8. **無人值守的身分只送得了每週那一步**（`STOCKBOT_WRITER_OWNER` 不是互動身分時，`backfill`／`gap`／`trail` 在 `Session.call` 被擋：
+   不送、不佔位、不記帳；改判讀 `nominate --mark` 也拒收）。研究的一輪只能讀候選、記去向（`nominate --unlanded`／`--land`）。
+
+**判成「是」之後（2026-12-13／14）：** 從缺口找與順藤摸瓜判成「是」的每一則要有去向（`landings.jsonl`，只追加）：登記成線索／庫裡已有／不追，
+各帶依據。還沒有去向的則數是待做清單的一格（`todo.scout_landing`），研究的一輪清——排程的與互動的都清。
 
 **影子貼文不進 lead registry**：本模組不 import 任何 lead registry 的寫入函式；`shadow_posts.jsonl` 只給發現地圖的 `shadow` 區讀，
 不叫醒等待、不進 triage。輸出全是 `library/private/source_scout/` 的 derived 檔，不是 authority。
@@ -41,7 +46,9 @@
     python -m engine_b.source_scout gap [--dry-run] [--confirm-unverified-prices]
     python -m engine_b.source_scout trail <handle> [--max N] --confirm-unverified-prices
     python -m engine_b.source_scout weekly                                  # daily ①a；關著或不是那一天只印原因、exit 0
-    python -m engine_b.source_scout nominate [--mark <candidate_id> yes|partial|no [--by <誰>]]
+    python -m engine_b.source_scout nominate [--mark <candidate_id> yes|partial|no [--by <誰>]]   # 判讀只在互動 session
+    python -m engine_b.source_scout nominate --unlanded                     # 判成「是」還沒有去向的（唯讀）
+    python -m engine_b.source_scout nominate --land <candidate_id> lead|have|skip <依據>
 """
 from __future__ import annotations
 
@@ -77,6 +84,13 @@ MARKS: tuple[str, ...] = ("yes", "partial", "no")
 LANDINGS: tuple[str, ...] = ("lead", "have", "skip")
 #: 要記去向的路：沒有事件的兩條。倒著找的「是」對的是已經在帳上的事件——它的去向就是那個事件，不用另記。
 LANDING_ROUTES: frozenset[str] = frozenset({"gap", "trail"})
+#: 一則該記去向的「是」所在的狀態（待做清單的涵蓋登記表列舉這一份：`engine_b.todo_ledger.COVERAGE` 的 `scout_landing:*`）。
+LANDING_STATES: tuple[str, ...] = ("unlanded", *LANDINGS)
+#: 寫入身分的環境變數（與 `scripts/writer_guard.py`、`crons/scheduled_drain.py` 的 `OWNER_ENV` 同一個名字）。
+OWNER_ENV = "STOCKBOT_WRITER_OWNER"
+#: 無人值守的身分下也准送的路——只有 daily ①a 的每週那一步。倒著找、從缺口找、順藤摸瓜要人挑字、挑人，只在互動 session
+#: （使用者 2026-12-14「go A」：研究的一輪清去向，換來的收緊是它一毛錢都花不了、也改不了判讀——L15 放行與收緊同時發生）。
+UNATTENDED_ROUTES: frozenset[str] = frozenset({"weekly"})
 PRICE_KEYS: tuple[str, ...] = ("post_read", "user_read", "counts_request")
 REQUIRED_KEYS: tuple[str, ...] = (
     "enabled", "unit_prices_verified", "one_time_cap_usd", "monthly_cap_usd", "unit_prices",
@@ -133,8 +147,21 @@ class CredentialMissing(ScoutStop):
     """憑證讀不到：沒有送、沒有佔位、沒有記帳（9D.10：原本是佔了位、送出時才發現沒有憑證，照最壞記一筆沒發生的花費）。"""
 
 
+class UnattendedRefused(ScoutStop):
+    """無人值守的身分碰互動專用的動作（付費的三條路、改判讀）：沒有送、沒有佔位、沒有記帳、沒有寫。"""
+
+
 class QueryRefused(ValueError):
     pass
+
+
+def unattended_owner() -> str | None:
+    """寫入身分不是互動 session 時回那個身分；沒標（你自己在終端機跑）或互動回 None。
+    白名單（與三條線卡寫入端同一個判法）：daily、排程研究、任何認不得的身分都算無人值守。"""
+    from engine_b.writer_lock import INTERACTIVE_OWNER
+
+    owner = os.environ.get(OWNER_ENV, "").strip()
+    return owner if owner and owner != INTERACTIVE_OWNER else None
 
 
 # ---------------------------------------------------------------- 設定
@@ -380,11 +407,18 @@ class Session:
              cost: Callable[[dict[str, Any]], float], returned: Callable[[dict[str, Any]], dict[str, Any]],
              meta: Mapping[str, Any]) -> dict[str, Any]:
         """先擋、再預扣、再送、最後記結果。
+        0. 無人值守的身分送每週那一步以外的路 → 不送、不佔位、不記帳（`UnattendedRefused`；每一條付費的路都經過這裡，
+           所以不管從哪個入口進來都擋得到）。
         1. 單價沒核又沒帶旗標 → 不送。
         2. 鎖裡：帳有讀不懂的行 → 不送（上限算不準；R2 F2）；該桶已花（含沒記到結果的預扣）＋最壞 > 上限 → 記 `budget_exhausted`、不送；
            否則先記一列 `reserved`（最壞花費）。
         3. 送。結果（成功的實際花費／出錯照最壞）記一列，同一個 `call_id`；任何例外（含 Ctrl-C）都照最壞記了再丟出去；
            行程在送出後被砍就只剩預扣那一列——照最壞算（R2 F1）。"""
+        if route not in UNATTENDED_ROUTES:
+            owner = unattended_owner()
+            if owner:
+                raise UnattendedRefused(f"寫入身分是 {owner!r}：無人值守的排程不得送 {route} 這條付費的路——"
+                                        "倒著找、從缺口找、順藤摸瓜只在互動 session（沒有送、沒有記帳）")
         if not self.cfg["unit_prices_verified"] and not self.confirm_unverified:
             raise PricesUnverified("單價還沒用電表核過（x_scout.unit_prices_verified=false）——要送請帶 --confirm-unverified-prices")
         bucket = ROUTE_BUCKET[route]
@@ -826,6 +860,8 @@ def trail(session: Session, handle: str, *, max_posts: int | None = None, own: s
 
 
 def _stop_reason(exc: ScoutStop) -> str:
+    if isinstance(exc, UnattendedRefused):
+        return "無人值守的身分不得做這件事"
     if isinstance(exc, BudgetExhausted):
         return "已達上限"
     if isinstance(exc, LedgerUnreadable):
@@ -982,6 +1018,12 @@ def nominations(candidates: Sequence[Mapping[str, Any]], judgments: Sequence[Map
 
 
 def mark(scout_dir: Path, candidate_id: str, verdict: str, *, by: str, now: datetime) -> None:
+    """記一筆判讀（追加不覆寫）。**只在互動 session**：把「是」改判成別的，那一則就離開「還沒有去向」的計數而不留去向——
+    研究的一輪要清那一格只能走 `land`（每一種去向都帶依據）。"""
+    owner = unattended_owner()
+    if owner:
+        raise UnattendedRefused(f"寫入身分是 {owner!r}：無人值守的排程不得改判讀——判讀只在互動 session；"
+                                "要清「還沒有去向」走 nominate --land（沒有寫）")
     if verdict not in MARKS:
         raise ValueError(f"判讀只收 {'／'.join(MARKS)}")
     known = {str(c.get("candidate_id")) for c in _read_jsonl(scout_dir / "candidates.jsonl")[0]}
@@ -1040,13 +1082,8 @@ def land(scout_dir: Path, candidate_id: str, landing: str, ref: str, *, by: str,
                                            "at": now.astimezone(timezone.utc).isoformat()})
 
 
-def short_lines(*, scout_dir: Path | None = None) -> list[str]:
-    """每日短版 ④ 的一行：還有幾則判成「是」的沒有去向。0 則不印（那一行每天一樣就是雜訊）；帳讀不懂照印——不印成 0。"""
-    waiting, bad = unlanded(scout_dir)
-    if bad:
-        return [f"- **找帳號的帳有 {bad} 行讀不懂**——「是」還沒有去向的至少 {len(waiting)} 則"]
-    return [f"- 找帳號：判成「是」還沒有去向 **{len(waiting)}** 則（登記成線索／庫裡已有／不追，三選一）"] if waiting else []
-
+# 「還沒有去向」的則數住待做清單（`engine_b.todo_ledger` 的 `todo.scout_landing`，研究的一輪清——使用者 2026-12-14「go A」）；
+# 12-13 深夜加在心跳這一行尾巴與短版 ④ 的那兩處同日拿掉（同一件事只印一次）。
 
 # ---------------------------------------------------------------- 心跳那一行（零網路）
 
@@ -1084,9 +1121,6 @@ def heartbeat_line(*, scout_dir: Path | None = None, config_path: Path | None = 
     open_calls = unsettled(rows)
     if open_calls:
         text += f"｜{open_calls} 次送出後沒記到結果（照最壞記帳）"
-    waiting, _bad = unlanded(scout_dir)
-    if waiting:
-        text += f"｜判成「是」還沒有去向 {len(waiting)} 則"
     if bad:
         text += f"｜⚠ 帳有 {bad} 行讀不懂（讀懂之前不送）"
     if blocked:
@@ -1193,18 +1227,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_nom.add_argument("--land", nargs=3, metavar=("CANDIDATE_ID", "LANDING", "REF"),
                        help="記去向：lead <lead id>｜have <哪一筆或怎麼查到的>｜skip <一句理由>")
     p_nom.add_argument("--unlanded", action="store_true", help="列出判成「是」還沒有去向的候選（唯讀）")
-    p_nom.add_argument("--by", default="interactive")
+    p_nom.add_argument("--by", default=None, help="誰記的（預設＝寫入身分；沒標就是 interactive）")
     args = parser.parse_args(argv)
 
     now = datetime.now(timezone.utc)
     if args.command == "nominate":
+        by = unattended_owner() or args.by or "interactive"   # 排程那一輪記的去向，帳上一定寫它的身分（--by 蓋不掉）
         if args.mark:
-            mark(SCOUT_DIR, args.mark[0], args.mark[1], by=args.by, now=now)
-            print(f"✓ 判讀 {args.mark[0]} → {args.mark[1]}（{args.by}）")
+            try:
+                mark(SCOUT_DIR, args.mark[0], args.mark[1], by=by, now=now)
+            except UnattendedRefused as exc:
+                print(f"✗ {exc}", file=sys.stderr)
+                return 2
+            print(f"✓ 判讀 {args.mark[0]} → {args.mark[1]}（{by}）")
             return 0
         if args.land:
             try:
-                land(SCOUT_DIR, args.land[0], args.land[1], args.land[2], by=args.by, now=now)
+                land(SCOUT_DIR, args.land[0], args.land[1], args.land[2], by=by, now=now)
             except ValueError as exc:
                 print(f"✗ {exc}", file=sys.stderr)
                 return 2
@@ -1268,7 +1307,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"· {row.get('event_id') or ''} {row.get('primary_published_at') or ''}｜{row['window'][0][:10]}～{row['window'][1][:10]}｜{row['query']}")
         print(f"{'（乾跑，沒有送）' if getattr(args, 'dry_run', False) else ''}{result['counts']}")
         return 0
-    except PricesUnverified as exc:
+    except (PricesUnverified, UnattendedRefused) as exc:
         print(f"✗ {exc}", file=sys.stderr)
         return 2
     except ScoutStop as exc:
