@@ -1,0 +1,138 @@
+{
+  "claims": [
+    {
+      "confidence": 0.8,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "條件：日月光投控的重訊、年報或財報寫出向牧德的這批採購取消或退回，或處分牧德持股。核查頻率：每月（MOPS 重訊）＋每年（日月光投控年報關係人交易）。觸發後 48 小時：降這條邊的 confidence，重讀牧德敘事「誰在買」與「卡在哪」兩格",
+      "id": "mops_3711_ann_20260911_machvision_equipment_cl1",
+      "source_ids": [
+        "mops_3711_ann_20260911_machvision_equipment_s1",
+        "mops_3711_ann_20260911_machvision_equipment_s2",
+        "mops_3711_ann_20260911_machvision_equipment_s3",
+        "mops_3711_ann_20260911_machvision_equipment_s4",
+        "mops_3711_ann_20260911_machvision_equipment_s5",
+        "mops_3711_ann_20260911_machvision_equipment_s6"
+      ],
+      "statement": "Customer-side capital commitment (ASE Technology Holding material announcement on behalf of its subsidiary 日月光半導體製造, 2026-09-11): the subsidiary acquired one batch of operating machinery from Machvision (牧德科技) for NT$334,297 thousand before tax, over 2025-10-09 to 2026-09-11, for production and operations. Machvision is an equity-method associate of the subsidiary (a related-party transaction); the stated reason is stable supply of the subsidiary's machine needs and lower supply-chain risk. The filing does not state the equipment type, what it inspects, or any end customer.",
+      "subject_id": "e1"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.85,
+      "dst_id": "co:ase_semiconductor_manufacturing",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "mops_3711_ann_20260911_machvision_equipment_s1",
+        "mops_3711_ann_20260911_machvision_equipment_s2",
+        "mops_3711_ann_20260911_machvision_equipment_s3",
+        "mops_3711_ann_20260911_machvision_equipment_s4",
+        "mops_3711_ann_20260911_machvision_equipment_s5",
+        "mops_3711_ann_20260911_machvision_equipment_s6"
+      ],
+      "src_id": "co:machvision"
+    },
+    {
+      "attributes": {
+        "control": false
+      },
+      "confidence": 0.85,
+      "dst_id": "co:machvision",
+      "id": "e2",
+      "relation": "invests_in",
+      "source_ids": [
+        "mops_3711_ann_20260911_machvision_equipment_s4"
+      ],
+      "src_id": "co:ase_semiconductor_manufacturing"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "equipment_epitaxy",
+      "aliases": [
+        "牧德",
+        "牧德科技",
+        "牧德科技股份有限公司",
+        "MACHVISION",
+        "Machvision"
+      ],
+      "attributes": {
+        "ticker": "3563.TW"
+      },
+      "confidence": 0.9,
+      "id": "co:machvision",
+      "name": "Machvision Inc.",
+      "role": null,
+      "source_ids": [
+        "mops_3711_ann_20260911_machvision_equipment_s4"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "foundry_packaging",
+      "aliases": [
+        "日月光半導體製造(股)公司",
+        "日月光半導體製造",
+        "日月光半導體"
+      ],
+      "attributes": {},
+      "confidence": 0.9,
+      "id": "co:ase_semiconductor_manufacturing",
+      "name": "日月光半導體製造股份有限公司",
+      "role": null,
+      "source_ids": [
+        "mops_3711_ann_20260911_machvision_equipment_s1",
+        "mops_3711_ann_20260911_machvision_equipment_s4"
+      ],
+      "type": "Company"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "mops_3711_ann_20260911_machvision_equipment",
+    "evidence_tier": 1,
+    "origin_entity": "ASE Technology Holding Co., Ltd.",
+    "permission_basis": "台灣上市公司重大訊息（MOPS 歷史重大訊息查詢，日月光投控 3711 代子公司日月光半導體製造，發言時間 2026-09-11 15:51:33）；全文短、只保留研究必要的逐字。published_at 取發言日期；網址只當識別（歷史重訊是表單頁）。",
+    "published_at": "2026-09-11",
+    "publisher": "公開資訊觀測站（MOPS 重大訊息）",
+    "retrieved_at": "2026-12-13",
+    "source_type": "filing",
+    "storage_permission": "repo_excerpt",
+    "title": "日月光投控（3711）重大訊息 2026-09-11：代子公司日月光半導體製造向關係人牧德科技取得供營業用之機器設備一批、新台幣 3.34 億元（未稅）",
+    "url": "https://mopsov.twse.com.tw/mops/web/t05st01?co_id=3711&spoke_date=20260911"
+  },
+  "sources": [
+    {
+      "id": "mops_3711_ann_20260911_machvision_equipment_s1",
+      "locator": "主旨",
+      "quote": "主旨：代子公司日月光半導體製造(股)公司公告 向關係人牧德科技(股)公司取得供營業用之機器設備"
+    },
+    {
+      "id": "mops_3711_ann_20260911_machvision_equipment_s2",
+      "locator": "說明 2. 事實發生日",
+      "quote": "2.事實發生日:114/10/9~115/9/11"
+    },
+    {
+      "id": "mops_3711_ann_20260911_machvision_equipment_s3",
+      "locator": "說明 5. 交易數量與金額",
+      "quote": "5.交易數量：一批／每單位價格計：新台幣334,297仟元(未稅)／累計交易總金額計：新台幣334,297仟元(未稅)"
+    },
+    {
+      "id": "mops_3711_ann_20260911_machvision_equipment_s4",
+      "locator": "說明 6. 交易相對人與關係",
+      "quote": "6.交易相對人：牧德科技(股)公司／與公司之關係：為子公司日月光半導體製造(股)公司(以下簡稱「日月光公司」)採權益法之關聯企業"
+    },
+    {
+      "id": "mops_3711_ann_20260911_machvision_equipment_s5",
+      "locator": "說明 7. 選定關係人為交易對象之原因",
+      "quote": "7.選定關係人為交易對象之原因：可穩定供應日月光公司機台需求且可有效降低其供應鏈風險"
+    },
+    {
+      "id": "mops_3711_ann_20260911_machvision_equipment_s6",
+      "locator": "說明 23. 具體目的或用途",
+      "quote": "23.取得或處分之具體目的或用途: 供生產及營運用"
+    }
+  ]
+}
