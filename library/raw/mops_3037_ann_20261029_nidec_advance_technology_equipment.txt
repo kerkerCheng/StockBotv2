@@ -1,0 +1,18 @@
+Source URL: https://mopsov.twse.com.tw/mops/web/t05st01?co_id=3037&spoke_date=20261029
+
+Excerpt:
+SOURCE: 公開資訊觀測站（MOPS）——欣興電子（3037）重大訊息「本公司取得機器設備之相關資料」（2026-10-29 第 3 則）
+URL: https://mopsov.twse.com.tw/mops/web/ajax_t05st01（POST step=2；co_id=3037，spoke_date=20261029，spoke_time=152648，seq_no=3）
+PUBLISHED: 2026-10-29 15:26:48（MOPS 發言日期與時間）
+RETRIEVED: 2026-12-14
+STORAGE: repo_excerpt（法定公開申報之有限逐字引文）
+NOTE: 買方一手、對手那一邊：欣興一年內向日本 NIDEC ADVANCE TECHNOLOGY（舊名 Nidec-Read，做基板與封裝電測機）累計取得機器設備 11.65 億元。重訊只寫「機器設備」，沒寫種類——是不是電測機是推一步（這家公司的產品頁把它的 GATS 系列列在 Automatic electrical inspection equipment，見 nidec_at_gats7861_product_page_excerpt.txt）。欣興 2025-01～2026-12-14 共 11 則取得機器設備重訊，沒有一則的相對人是牧德（逐則說明頁都看過）。
+
+[EXCERPT — 法定申報之有限逐字引文]
+
+主旨："本公司取得機器設備之相關資料"
+"1.標的物之名稱及性質（如坐落台中市北區ＸＸ段ＸＸ小段土地）: 機器設備"
+"2.事實發生日:115/1/21~115/10/29"
+"4.其他核決日期: 核決層級:董事長核決 民國115年10月29日"
+"5.交易單位數量（如ＸＸ平方公尺，折合ＸＸ坪）、每單位價格及交易總金額: 交易單位數量：一批；交易總金額：新台幣1,164,713,465元"
+"6.交易相對人及其與公司之關係（交易相對人如屬自然人，且非公司之關 係人者，得免揭露其姓名）: NIDEC ADVANCE TECHNOLOGY CORPORATION；非關係人"

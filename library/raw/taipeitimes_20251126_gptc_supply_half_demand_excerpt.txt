@@ -1,0 +1,33 @@
+Source URL: https://www.taipeitimes.com/News/biz/archives/2025/11/26/2003847824
+
+Excerpt:
+SOURCE: Taipei Times, "Grand Process faces excessive demand", By Lisa Wang / Staff reporter
+URL: https://www.taipeitimes.com/News/biz/archives/2025/11/26/2003847824（GET，通用 UA 下載 HTML、本機抽字）
+PUBLISHED: Wed, Nov 26, 2025（page 9）
+RETRIEVED: 2026-12-14
+STORAGE: repo_excerpt（媒體報導之有限逐字引文）
+NOTE: 2025-11-25 櫃買業績發表會場邊，弘塑副總梁勝銓的說法（媒體轉述，tier3）。「主要客戶含日月光投控與南韓記憶體廠」是記者寫的，不是買方的話；「只能供應客戶需求的一半」「新廠 2026 年第二季營運、產能翻倍」是自述。2026-11-30 另一份報導說「2026年新竹總廠二期已讓產能翻倍」——這是同一個新廠的前後兩次說法。
+
+[EXCERPT — 媒體報導之有限逐字引文]
+
+Grand Process Technology Corp (GPTC, 弘塑科技), a supplier of advanced chip packaging equipment to Taiwan Semiconductor Manufacturing Co (TSMC, 台積電), yesterday said it can only supply half of customers’ demand through the first half of next year due to excessive demand for artificial intelligence (AI) applications.
+
+“We expect our factories to continue operating at 100 percent through the first half of next year,” GPTC vice president Travis Liang (梁勝銓) said on the sidelines of an investors' conference in Taipei.
+
+“Our supply lags far behind customers’ demand,” he added.
+
+GPTC supplies semiconductor wet processing equipment for CoWoS packaging technology, including wet benches, wet cleaning and single wafer set processing systems. The company counts ASE Technology Holding Co (日月光投控) and South Korean memory makers among its major customers.
+
+GPTC said it has shipped the first batch of equipment for panel-level packaging technology to a customer this year.
+
+GPTC expects shipments to increase mildly next year due to capacity scarcity, Liang said.
+
+The company’s installed capacity is expected to double next year after a new manufacturing facility starts operations in the second quarter of next year, he said.
+
+GPTC is jointly developing equipment for new panel-level packaging technology called chip-on-panel-on-substrate (CoPoS), Liang said.
+
+The CoPoS technology, developed by TSMC, is expected to enter volume production in 2028 at the earliest, he said.
+
+Gross margin improved slightly to 40.7 percent from 40.6 percent in the second quarter, a decline from 48.1 percent in the third quarter last year.
+
+GPTC said it expects gross margin to start picking up gradually after hitting the bottom last quarter.

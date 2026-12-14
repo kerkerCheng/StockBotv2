@@ -1,0 +1,16 @@
+Source URL: https://mopsov.twse.com.tw/mops/web/ajax_t05st01（POST step=2, co_id=3563, TYPEK=sii, year=115, spoke_date=20261126, spoke_time=172028, seq_no=1）
+
+Excerpt:
+SOURCE: 牧德（3563）重大訊息，公開資訊觀測站（tier1）
+URL: https://mopsov.twse.com.tw/mops/web/t05st01（歷史重大訊息；逐則說明走上列 ajax 端點）
+PUBLISHED: 2026-11-26 17:20:28
+RETRIEVED: 2026-12-14
+STORAGE: repo_excerpt（法定公開申報之有限逐字引文）
+NOTE: 全文短，說明欄逐字照錄。這是下一場法說的日期，給等待登記用（電測機是否開始貢獻營收、2027.1.1 新廠是否如期、合約負債與交期的最新說法）。
+
+[EXCERPT — 法定申報之有限逐字引文]
+主旨：「本公司受邀參加台新綜合證券舉辦之法人說明會」
+「1.召開法人說明會之日期：115/12/22」
+「2.召開法人說明會之時間：14 時 30 分」
+「3.召開法人說明會之地點：線上法人說明會。」
+「4.法人說明會擇要訊息：本公司受邀參加台新綜合證券舉辦之法人說明會，針對公司營運狀況說明。」

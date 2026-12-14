@@ -1,0 +1,21 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/928876/000117891326001695/zk2634949.htm
+
+Excerpt:
+SOURCE: Tower Semiconductor Ltd. 兩份 Form 6-K（2026-03-25）：accession 0001178913-26-001693（zk2634948.htm，Tower 與 Nuvoton 聯合新聞稿〈Strategic Business Restructuring of TPSCo〉）與 0001178913-26-001695（zk2634949.htm，〈Tower Semiconductor Announces Plans to Expand 300mm Capacity in Japan to Support Strong Customer Demand〉）
+URL: https://www.sec.gov/Archives/edgar/data/928876/000117891326001693/zk2634948.htm ；https://www.sec.gov/Archives/edgar/data/928876/000117891326001695/zk2634949.htm（Python urllib＋通用 UA，HTTP 200）
+PUBLISHED: 2026-03-25
+RETRIEVED: 2026-12-14
+STORAGE: repo_excerpt（法定公開申報之有限逐字引文）
+NOTE: 回答「Fab 7 是哪座廠」：Fab 7＝日本魚津（Uozu）300mm 廠，原屬 TPSCo（Tower 51%／NTCJ 49%），2027-04-01 交割後由 Tower 全資；Fab 5＝200mm（Tonami 礪波）歸 NTCJ。四倍產能目標的原文。NTCJ 是 2025 年 11% 營收的最大客戶（20-F）——交割後關係改為長期供應協議。
+
+[EXCERPT — 法定申報之有限逐字引文]
+
+[zk2634948.htm]
+TPSCo, headquartered in Japan, is a Japanese corporation in which Tower holds a 51% equity interest and NTCJ holds the remaining 49% equity interest. TPSCo provides wafer processing and assembly services and currently operates a 12‑inch fabrication facility in Uozu, Japan, and an 8‑inch fabrication facility in Tonami, Japan. Under the framework agreement, upon closing of the transaction, Tower will gain full ownership and operational control of TPSCo’s 12‑inch fab and foundry business, while TPSCo’s 8‑inch fab and foundry business will remain within TPSCo, which will become a wholly owned subsidiary of NTCJ, for consideration of $25 million payment by NTCJ to Tower on the closing date.
+
+The transaction is expected to close on April 1, 2027, subject to the satisfaction of customary closing conditions and receipt of applicable regulatory approvals.
+
+[zk2634949.htm]
+under which Tower will take full ownership of the 300mm facility (Fab 7) to be organized under a fully owned Japanese subsidiary of Tower, while NTCJ will take full ownership of the 200mm facility (Fab 5). As part of this strategic restructuring, the companies will enter into mutual long-term supply agreements, ensuring continued support for existing customers of both companies.
+
+Contingent upon subsidy approval from Japan’s Ministry of Economy, Trade and Industry (METI), following the formal application, Tower will purchase the adjacent land under pre-agreed terms between Tower and NTCJ to support the expansion of its 300mm capacity and capabilities. Tower targets the combined capacity across the existing facility and the intended adjacent expansion to result in four times the current Uozu 300mm capacity once completed. Given that the company’s photonics technologies are already qualified and shipping in volume from F7 Uozu, Tower believes this intended capacity investment to full volume shipments will be substantially accelerated.

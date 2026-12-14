@@ -1,0 +1,21 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/1122411/（ASE Technology Holding 20-F FY2025 與 2026-08-03 送件的 6-K：2026 年第一季合併財報）
+
+Excerpt:
+SOURCE: 日月光投控（ASE Technology Holding，CIK 1122411）向 SEC 申報的 20-F（FY2025）與 6-K（三個月截至 2026-03-31 的合併財報＋會計師核閱報告）＝法定申報（tier1，買方／大股東一手）
+URL: EDGAR Archives，CIK 1122411 底下的 20-F（FY2025）與 6-K（2026-08-03）
+PUBLISHED: 20-F：2026 年上半年（FY2025 年報）；6-K：2026-08-03
+RETRIEVED: 2026-12-14（通用 UA；本機下載後以 Python 抽字）
+STORAGE: repo_excerpt（法定公開申報之有限逐字引文）
+NOTE: 兩份都把牧德列為關聯企業（持股 23.08%、帳面金額單位千元新台幣）。20-F 第 4 項列出的封裝設備與測試機主要供應商沒有牧德（全文搜 machvision 只命中關聯企業表與 XBRL 標籤）；買方這一側的一手沒有拆出向牧德買了多少。牧德那一側的數字見 mops_3563_fs_2025_major_customers_related_party_excerpt.txt（關係人銷貨 2025 年 368,536 千元）。fair value／市價那幾欄刻意不錄（不看價格）。2025-12-31 帳面金額兩份不同（20-F 2,120,140；6-K 2,130,873），原文沒說明原因，照抄不調和。20-F 裡 "lnternational" 是原文拼法（小寫 L），照抄。
+
+[EXCERPT — 法定申報之有限逐字引文：20-F FY2025 關聯企業表]
+"MACHVISION,INC. (“MACHVISION”) Engaged in the manufacturing and trading of non-contact optical inspection equipment R.O.C. 2,055,590 2,120,140 67,585"（欄位：December 31 2024 NT$｜2025 NT$｜2025 US$）
+"MACHVISION 23.08 % 23.08 %"（欄位：December 31 2024｜2025）
+
+[EXCERPT — 法定申報之有限逐字引文：20-F FY2025 Item 4 設備]
+"We purchase our packaging equipment from major international manufacturers, including All Ring Tech Co., Ltd., Marketech lnternational Corp., Grand Process Technology Corporation, Tokyo Electron Limited, and Lam Research Corporation."
+"We purchase testers from major international manufacturers, primarily Teradyne, Inc., Tokyo Electron Limited, and Advantest Corporation."
+
+[EXCERPT — 法定申報之有限逐字引文：6-K 2026-08-03（2026Q1 合併財報）]
+"MACHVISION,INC. (“MACHVISION”) Engaged in the manufacturing and trading of non-contact optical inspection equipment R.O.C 2,040,920 2,130,873 2,010,959"（欄位：March 31, 2025｜December 31, 2025｜March 31, 2026，NT$ 千元）
+"MACHVISION 23.08% 23.08% 23.08%"（欄位：March 31, 2025｜December 31, 2025｜March 31, 2026）

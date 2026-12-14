@@ -1,0 +1,19 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/928876/000117891326002609/zk2635309.htm
+
+Excerpt:
+SOURCE: Tower Semiconductor Ltd. Form 6-K（2026-05-13，accession 0001178913-26-002609）新聞稿〈Tower Semiconductor Signs Customer Contracts for $1.3 Billion Silicon Photonics Revenue for 2027〉
+URL: https://www.sec.gov/Archives/edgar/data/928876/000117891326002609/zk2635309.htm（Python urllib＋通用 UA，HTTP 200）
+PUBLISHED: 2026-05-13
+RETRIEVED: 2026-12-14
+STORAGE: repo_excerpt（法定公開申報之有限逐字引文）
+NOTE: 庫裡 tower_sipho_contracts_6k_2026_05_13.txt 只有一段；本檔補標題、「with its largest customers」（複數）、「超過 50 家活躍客戶」、與當時（2026-05）的 2028 模型 28 億／7.5 億（2026-07-14 的 6-K 升到 36 億／12 億，見庫裡 tsem_6_k_20260714.txt）。沒有寫客戶名字、家數、退款條款。
+
+[EXCERPT — 法定申報之有限逐字引文]
+
+Tower Semiconductor Signs Customer Contracts for $1.3 Billion Silicon Photonics Revenue for 2027
+2028 Contracts Demonstrate Substantially Higher Sipho Capacity Reservations
+Customer Prepayments of $290 Million Have Been Received
+
+MIGDAL HAEMEK, Israel, May 13, 2026 - Tower Semiconductor (NASDAQ/TASE: TSEM), the leading foundry for high-value analog semiconductor solutions, today announced it has signed Silicon Photonics (SiPho) contracts for $1.3 billion for 2027 revenue with its largest customers, and the receipt of $290 million in customers’ prepayments for capacity reservation. This initial commitment is further reinforced by an even larger contractual wafer commitment for 2028 for which additional associated prepayments are due by January 2027.
+
+The pre-paid capacity reservation is the customer contractual commitment, with their full demand and Tower shipment forecast being higher. The total 2027 customer demand is further augmented by healthy forecasts from the rich and broad SiPho customer base of over 50 active customers across wide-ranging SiPho based applications. To support this accelerating demand, Tower is in the midst of substantial capacity ramp to expand its worldwide multi-fab SiPho capacity, the foundation to achieve the 2028 model of $2.8 billion revenue with $750 million net profit in 2028.

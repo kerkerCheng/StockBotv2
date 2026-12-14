@@ -1,0 +1,62 @@
+Source URL: https://data.sec.gov/api/xbrl/companyfacts/CIK0000928876.json
+
+Excerpt:
+SOURCE: SEC XBRL companyfacts API — Tower Semiconductor Ltd.（CIK 0000928876）年度營收、歸屬母公司淨利、一次性項目、年底資產負債表列
+URL: https://data.sec.gov/api/xbrl/companyfacts/CIK0000928876.json（Python urllib＋通用 UA，HTTP 200；同一年度多次申報時取最晚申報的值）
+PUBLISHED: 各列的 accession 即申報（2012-08-10 至 2026-04-30）
+RETRIEVED: 2026-12-14
+STORAGE: repo_excerpt（法定公開申報之 XBRL 數值）
+NOTE: companyfacts API。2026 年各季 6-K 沒有 XBRL（最晚一筆 2025-12-31），2026 季數字見 tsem_6k_20261102_q3_2026_financial_tables_excerpt.txt。營收概念 2009、2013–2015 用 SalesRevenueNet，其餘用 Revenues；NetIncomeLoss＝歸屬母公司。一次性項目四筆：2014 與 2016 的 bargain purchase gain（併購利益）、2017 所得稅利益、2023 Intel 併購終止費（公司新聞稿口徑：淨額 2.90 億＋重組收益 0.11 億，見 tsem 2024-02-14 6-K exhibit_99-1，accession 0001178913-24-000527）。
+
+[XBRL — 概念名 | 期間 | 值 | 單位 | accession]
+
+us-gaap:SalesRevenueNet | 2009-01-01..2009-12-31 | 298812000 | USD | 0001178913-12-002248
+us-gaap:Revenues | 2010-01-01..2010-12-31 | 509262000 | USD | 0001178913-13-001288
+us-gaap:Revenues | 2011-01-01..2011-12-31 | 611023000 | USD | 0001178913-13-001288
+us-gaap:Revenues | 2012-01-01..2012-12-31 | 638831000 | USD | 0001178913-13-001288
+us-gaap:SalesRevenueNet | 2013-01-01..2013-12-31 | 505009000 | USD | 0001178913-16-005389
+us-gaap:SalesRevenueNet | 2014-01-01..2014-12-31 | 828008000 | USD | 0001178913-17-001103
+us-gaap:SalesRevenueNet | 2015-01-01..2015-12-31 | 960561000 | USD | 0001178913-18-001356
+us-gaap:Revenues | 2016-01-01..2016-12-31 | 1249634000 | USD | 0001178913-19-001206
+us-gaap:Revenues | 2017-01-01..2017-12-31 | 1387310000 | USD | 0001178913-20-001277
+us-gaap:Revenues | 2018-01-01..2018-12-31 | 1304034000 | USD | 0001178913-21-001533
+us-gaap:Revenues | 2019-01-01..2019-12-31 | 1234003000 | USD | 0001178913-22-001694
+us-gaap:Revenues | 2020-01-01..2020-12-31 | 1265684000 | USD | 0001178913-23-001918
+us-gaap:Revenues | 2021-01-01..2021-12-31 | 1508166000 | USD | 0001178913-24-001397
+us-gaap:Revenues | 2022-01-01..2022-12-31 | 1677614000 | USD | 0001178913-25-001537
+us-gaap:Revenues | 2023-01-01..2023-12-31 | 1422680000 | USD | 0001178913-26-002318
+us-gaap:Revenues | 2024-01-01..2024-12-31 | 1436122000 | USD | 0001178913-26-002318
+us-gaap:Revenues | 2025-01-01..2025-12-31 | 1566104000 | USD | 0001178913-26-002318
+
+us-gaap:NetIncomeLoss | 2009-01-01..2009-12-31 | -120459000 | USD | 0001178913-12-002248
+us-gaap:NetIncomeLoss | 2010-01-01..2010-12-31 | -42367000 | USD | 0001178913-13-001288
+us-gaap:NetIncomeLoss | 2011-01-01..2011-12-31 | -18530000 | USD | 0001178913-14-001662
+us-gaap:NetIncomeLoss | 2012-01-01..2012-12-31 | -70269000 | USD | 0001178913-15-001676
+us-gaap:NetIncomeLoss | 2013-01-01..2013-12-31 | -107660000 | USD | 0001178913-16-005389
+us-gaap:NetIncomeLoss | 2014-01-01..2014-12-31 | 4263000 | USD | 0001178913-17-001103
+us-gaap:NetIncomeLoss | 2015-01-01..2015-12-31 | -29647000 | USD | 0001178913-18-001356
+us-gaap:NetIncomeLoss | 2016-01-01..2016-12-31 | 203924000 | USD | 0001178913-19-001206
+us-gaap:NetIncomeLoss | 2017-01-01..2017-12-31 | 298011000 | USD | 0001178913-20-001277
+us-gaap:NetIncomeLoss | 2018-01-01..2018-12-31 | 135579000 | USD | 0001178913-21-001533
+us-gaap:NetIncomeLoss | 2019-01-01..2019-12-31 | 90048000 | USD | 0001178913-22-001694
+us-gaap:NetIncomeLoss | 2020-01-01..2020-12-31 | 82302000 | USD | 0001178913-23-001918
+us-gaap:NetIncomeLoss | 2021-01-01..2021-12-31 | 150012000 | USD | 0001178913-24-001397
+us-gaap:NetIncomeLoss | 2022-01-01..2022-12-31 | 264569000 | USD | 0001178913-25-001537
+us-gaap:NetIncomeLoss | 2023-01-01..2023-12-31 | 518494000 | USD | 0001178913-26-002318
+us-gaap:NetIncomeLoss | 2024-01-01..2024-12-31 | 207864000 | USD | 0001178913-26-002318
+us-gaap:NetIncomeLoss | 2025-01-01..2025-12-31 | 220470000 | USD | 0001178913-26-002318
+
+us-gaap:BusinessCombinationBargainPurchaseGainRecognizedAmount | 2014-01-01..2014-12-31 | 166404000 | USD | 0001178913-17-001103
+us-gaap:BusinessCombinationBargainPurchaseGainRecognizedAmount | 2016-01-01..2016-12-31 | 50471000 | USD | 0001178913-19-001206
+us-gaap:IncomeTaxExpenseBenefit | 2017-01-01..2017-12-31 | -99888000 | USD | 0001178913-20-001277
+us-gaap:OperatingIncomeLoss | 2023-01-01..2023-12-31 | 547264000 | USD | 0001178913-26-002318
+us-gaap:RestructuringCharges | 2023-01-01..2023-12-31 | 19662000 | USD | 0001178913-26-002318
+
+us-gaap:CashAndCashEquivalentsAtCarryingValue | 2025-12-31 | 235369000 | USD | 0001178913-26-002318
+us-gaap:OtherShortTermInvestments | 2025-12-31 | 916541000 | USD | 0001178913-26-002318
+us-gaap:DeferredRevenueCurrent | 2025-12-31 | 25581000 | USD | 0001178913-26-002318
+us-gaap:CustomerAdvancesNoncurrent | 2025-12-31 | 1932000 | USD | 0001178913-26-002318
+us-gaap:CustomerAdvancesNoncurrent | 2024-12-31 | 7690000 | USD | 0001178913-26-002318
+
+[2023 一次性項目原字 — Tower 6-K 2024-02-14 Exhibit 99.1（https://www.sec.gov/Archives/edgar/data/928876/000117891324000527/exhibit_99-1.htm）]
+Net profit for the full year of 2023 was $518 million, or $4.70 basic and $4.66 diluted earnings per share and included $290 million, net, due to the payment by Intel of merger contract termination fees and $11 million restructuring income, net.

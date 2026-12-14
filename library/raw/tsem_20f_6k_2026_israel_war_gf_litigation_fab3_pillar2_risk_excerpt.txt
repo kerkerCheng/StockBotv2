@@ -1,0 +1,39 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/928876/000117891326002318/zk2635149.htm
+
+Excerpt:
+SOURCE: Tower Semiconductor Ltd. Form 20-F（2025 會計年度，2026-04-30 申報，accession 0001178913-26-002318）Item 3.D 風險因素中以色列戰事、設備廠商無法入境、保險三段；以及 Form 6-K（2026-07-14，accession 0001178913-26-003477）前瞻聲明風險清單中 GlobalFoundries 三件專利訴訟、Fab 3 房東爭議、Pillar Two 稅率、以色列廠營運四項
+URL: https://www.sec.gov/Archives/edgar/data/928876/000117891326002318/zk2635149.htm ；https://www.sec.gov/Archives/edgar/data/928876/000117891326003477/zk2635682.htm
+PUBLISHED: 2026-04-30（20-F）；2026-07-14（6-K）
+RETRIEVED: 2026-12-14（自家庫 library/raw/tsem_20_f_20260430.txt 第 1824–1831、2107–2114、3363–3418 行與 library/raw/tsem_6_k_20260714.txt 第 244–246、252–253、263–266、275–277 行讀取；庫檔是 SEC 原檔轉文字，20-F 庫檔為截斷版）
+STORAGE: repo_excerpt（法定公開申報之有限逐字引文）
+NOTE: 發行人自述的風險揭露（tier1 申報，但內容是發行人自己的判斷）。重點：①2026 年 2 月起的美伊／以伊／以真主黨衝突「has prevented vendors from arriving in Israel」——9.2 億擴產有一部分裝在以色列 Fab 2（以色列北部）；Q3 法說（2026-11-02）說投資「progressing ahead of schedule」，所以到 11 月為止沒有變成實際延誤（自述）。②GlobalFoundries 對 Tower 提三件專利侵權訴訟，案號、法院、涉及的製程本檔沒有；③Fab 3（美國加州 Newport Beach，旭創 NPO 首款元件在「Tower's US CA factory」投產）房東主張「material non-curable breach」；④以色列 7.5% 優惠稅率到 2025 年止，2026 年起適用 15% 全球最低稅（常態淨利率的稅率逆風）。& 符號照原文的 HTML 實體還原。
+
+[EXCERPT — 法定申報之有限逐字引文]
+
+[20-F, Item 3.D, capex risk（庫檔 1824–1831 行）]
+During the last two years, we have initiated plans to invest an aggregate of $920 million in capital expenditures (primarily machinery and facilities), mainly to expand our silicon photonics (SiPho) and silicon germanium (SiGe) capacity and capabilities, as well as to enhance our power, next-generation and other capacity. There is no assurance that we will be able to complete the installation and qualification of all such machinery in a timely manner to satisfy our customers’ demand, due to reasons such as the conflicts between the United States and Iran, Israel and Iran and Israel and Hezbollah that commenced in February 2026 which has prevented vendors from arriving in Israel and to our fab to install the tools,  and there is no assurance that, by the time all such machinery is installed and qualified, customer demand will require the full or high utilization of such machinery tools.
+
+[20-F, Item 3.D, equipment lead time（庫檔 2107–2114 行）]
+In periods of high market demand, the lead times from order to delivery of equipment could be as long as 12 to 18 months. We also procure used equipment, which can take a long time to qualify, potentially causing delays in our operations.
+
+[20-F, Item 3.D, Israel（庫檔 3363–3365、3374–3378 行）]
+Our Fab 2 facility, our design center and certain of our corporate and sales offices are located in Israel. In addition, most our officers and directors are residents of Israel. Accordingly, political, economic and military conditions in Israel and the surrounding region may directly affect our business.
+Most recently, in February 2026, hostilities escalated across the region, involving Iran attacks on Israel, renewed conflicts between Israel and Hezbollah, and Iranian strikes against U.S. and other targets in the Gulf region. While temporary ceasefires between the United States, Israel, and Iran, and between Israel and Hezbollah, were reached in April 2026 and remain in effect as of the date hereof, there can be no assurance that the temporary ceasefire agreements will be upheld or that permanent ceasefires will be reached, and the situation in Israel and the region remains highly volatile.
+
+[20-F, Item 3.D, vendors and northern fab（庫檔 3400–3408 行）]
+there is no assurance that the renewal or continuation of the US/Iran/Israel/Hezbollah conflict will not negatively impact our ability to install the machinery in our Israeli fab located in the northern part of Israel, as a result of vendors’ inability to arrive to Israel, damage to the fab or otherwise.
+
+[20-F, Item 3.D, insurance（庫檔 3414–3418 行）]
+Although the Israeli government currently covers the reinstatement value of direct damages that are caused by terrorist attacks or acts of war, we cannot assure you that this government coverage will be maintained or, if maintained, will be sufficient to compensate us fully for all damages incurred.
+
+[6-K 2026-07-14, forward-looking risk list（庫檔 244–246 行）]
+(vi) over demand for our foundry services and/ or products that may result in operational bottlenecks, extend cycle times, reduce yield, delay delivery schedules, that may result in compensation, penalties and/ or prepayment repayments, loss of customers, revenues, profits and/ or reputation, including with respect to SiPho customer prepayments received for certain minimum capacity commitments, due to inability to fulfill, in whole or in part, all such demand and commitments in a timely manner or at all,
+
+[6-K 2026-07-14（庫檔 252–253 行）]
+(xv) receipt of orders that are lower than the customer purchase commitments or forecast and/or failure to receive customer orders currently expected,
+
+[6-K 2026-07-14（庫檔 263–266 行）]
+including risks and uncertainties associated with the three infringement claims that the Company is currently party to, brought by GlobalFoundries alleging infringement of certain of its patents, (xxviii) Fab 3 landlord’s alleged claims regarding noise abatement and request for judicial declaration of material non-curable breach of the Fab3 lease, and in addition, claims by a third-party with whom the landlord is engaged pertaining to the Fab3 site, where such third party believes he has certain rights with respect to the lease extension,
+
+[6-K 2026-07-14（庫檔 275–276 行）]
+(xxxviii) Pillar Two tax rules and regulations previously released by the OECD, which require a minimum effective corporate income tax rate of 15% applicable in every jurisdiction in which the company operates, which will result in additional income tax expenses for the years 2026 and beyond, mainly with respect to the Company’s Israeli operations in which the Company was subject to 7.5% preferred tax rate until 2025 under Israeli laws,

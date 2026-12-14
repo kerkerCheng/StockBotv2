@@ -1,0 +1,14 @@
+Source URL: https://eetimes.itmedia.co.jp/ee/articles/2603/09/news041.html
+
+Excerpt:
+SOURCE: EE Times Japan（杉山康介），〈歩留まり改善を加速、SCREEN PE初の基板リペア装置〉
+URL: https://eetimes.itmedia.co.jp/ee/articles/2603/09/news041.html（GET，通用 UA；頁面是 Shift_JIS，本機以 cp932 解碼後抽字）
+PUBLISHED: 2026年03月09日 15時30分 公開（頁面原字）；SCREEN PE 自己的發表日 2026年3月6日（報導原字）
+RETRIEVED: 2026-12-14
+STORAGE: repo_excerpt（媒體報導之有限逐字引文）
+NOTE: 供給時鐘：牧德年報點名的線路 AOI 對手 Screen（SCREEN PE ソリューションズ）2026 年新出的是「修補機」（リペア装置），不是新的 AOI 檢測機——它站在 GIGAVIS 的 AOR 那一站、牧德不做修補（推一步：牧德年報產品線沒有修補機）。Screen 的 AOI 產能或新機種，這篇沒寫；Screen 自己的 IR 沒查。
+
+[EXCERPT — 媒體報導之有限逐字引文]
+
+「SCREEN PE ソリューションズ（以下、SCREEN PE）は2026年3月6日、プリント基板向けリペア装置「SpairD（スペアード）」の開発を発表した。同社初の基板リペア装置で、本製品によってリペア工程にもソリューションを提供していく。」
+「L/S（ライン/スペース）が15μmの「SPD15」とL/Sが5μmの「SP-D5」の2モデル展開で、SPD15は同年3月、SP-D5は6月に発売する。」

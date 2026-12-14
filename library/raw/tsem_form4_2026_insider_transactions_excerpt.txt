@@ -1,0 +1,39 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/928876/000197640826000719/primary_doc.xml
+
+Excerpt:
+SOURCE: Tower Semiconductor Ltd.（CIK 0000928876）2026 年 Form 4（內部人持股變動申報）16 份，申報代理人 accession 前綴 0001976408-26-
+URL: https://www.sec.gov/Archives/edgar/data/928876/<accession 去橫線>/primary_doc.xml（例：000197640826000719、000197640826000651、000197640826001040、000197640826000839、000197640826000984、000197640826000985、000197640826000628～000197640826000637；先讀各自的 index.json；Python urllib＋通用 UA，HTTP 200）
+PUBLISHED: 2026-07-06（10 份）、2026-07-15、2026-08-12、2026-09-14、2026-11-30（2 份）、2026-12-09
+RETRIEVED: 2026-12-14
+STORAGE: repo_excerpt（法定公開申報之結構化欄位＋有限逐字引文）
+NOTE: 只抄持有人、職務、交易日、交易代碼（S＝公開市場賣出、A＝授予）、股數、交易後直接持股與註腳原文；價格欄與加權均價註腳刻意不抄（不看價格）。submissions.json 的 recent 清單（回溯到 2008-08）裡，Tower 的 Form 3 最早出現在 2026-05-28／29（共 14 份），在那之前沒有任何 Form 3／4／5——所以 2026 年 5 月以前的內部人買賣在 EDGAR 上看不到（原因未核；以色列證券局 ISA／TASE 的申報沒查）。四份賣出的 aff10b5One 欄都是 0（沒有勾 10b5-1 框）；CEO 兩份的 F1 註腳另寫是 2026-03-12 設定的預先排程賣單。COO 2026-12-07 那份沒有這句註腳。賣出都在特拉維夫證交所、以新謝克爾成交（註腳原文）。2025-11-19 有一份 Form 144（accession 0001968582-25-001081），本檔沒讀。
+
+[FORM 4 — 持有人 | 職務 | 交易日 | 代碼 | 股數（逐筆加總） | 交易後直接持股 | accession]
+
+Ellwanger Russell Craig | Chief Executive Officer | 2026-07-02 | A | 22,918 | 775,287 | 0001976408-26-000637
+Ellwanger Russell Craig | Chief Executive Officer | 2026-07-13 | S（10 筆）| 66,964 | 708,323 | 0001976408-26-000651
+Ellwanger Russell Craig | Chief Executive Officer | 2026-08-10～2026-08-11 | S（27 筆）| 181,535 | 526,788 | 0001976408-26-000719
+Mor Rafy | Chief Operating Officer | 2026-12-07 | S（8 筆）| 36,250 | 82,386 | 0001976408-26-001040
+Chelouche Yoav | Director | 2026-09-10 | S | 232 | 33,734 | 0001976408-26-000839
+Racanelli Marco | President | 2026-11-25 | A | 3,004 | 124,315 | 0001976408-26-000984
+Shirazi Oren | Chief Financial Officer | 2026-11-25 | A | 586 | 83,156 | 0001976408-26-000985
+Elstein Amir | Director | 2026-07-02 | A | 1,222 | 126,556 | 0001976408-26-000636
+Kaufman Kalman | Director | 2026-07-02 | A | 814 | 10,583 | 0001976408-26-000635
+Chelouche Yoav | Director | 2026-07-02 | A | 814 | 33,966 | 0001976408-26-000634
+Hasson Avi | Director | 2026-07-02 | A | 814 | 20,270 | 0001976408-26-000633
+Avner Iris | Director | 2026-07-02 | A | 814 | 21,223 | 0001976408-26-000632
+Vakrat Wolkin Michal | Director | 2026-07-02 | A | 814 | 17,575 | 0001976408-26-000631
+Gross Dana Rebecca | Director | 2026-07-02 | A | 814 | 9,916 | 0001976408-26-000630
+Ben Moshe Sagi | Director | 2026-07-02 | A | 814 | 9,916 | 0001976408-26-000629
+Seward Carolin T | Director | 2026-07-02 | A | 814 | 4,996 | 0001976408-26-000628
+
+[EXCERPT — 法定申報之有限逐字引文]
+
+[0001976408-26-000651 與 0001976408-26-000719，footnote F1]
+The sales reported in this Form 4 relate to restricted stock units, each of which represents a contingent right to receive one share of ordinary stock of Tower Semiconductor Ltd. (the "Company"), that the Reporting Person was granted more than 3 years ago, hence all has become fully vested; the sale was effected pursuant to a pre-arranged, pre-scheduled order instruction established by the Reporting Person on March 12, 2026, when the reporting Person was not in possession of material non-public information.
+
+[0001976408-26-001040，footnote F8]
+These shares were sold on the Tel Aviv Stock Exchange in New Israeli Shekels (ILS). The exchange rate in effect on the transaction date was 3.289 ILS to $1.000 .
+
+[0001976408-26-000637，footnote F1（CEO 授予）]
+The Reporting Person was granted restricted stock units ("RSUs"), each of which represents a contingent right to receive one share of ordinary stock of Tower Semiconductor Ltd. (the "Company"). 7,639 will vest on 07/02/2027, additional 7,639 will vest on 07/02/2028 and the remaining 7,640 will vest

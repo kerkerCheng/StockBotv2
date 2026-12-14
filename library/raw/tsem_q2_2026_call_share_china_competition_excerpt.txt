@@ -1,0 +1,25 @@
+Source URL: https://gloom.sh/stocks/tsem/transcripts/q2-2026
+
+Excerpt:
+SOURCE: Tower Semiconductor 2026 年第二季法說會逐字稿（第三方機器轉錄：gloom.sh）——預付入帳、主要客戶份額、競爭產能、對中國光學出口限制的提問
+URL: https://gloom.sh/stocks/tsem/transcripts/q2-2026（Python urllib＋通用 UA 抓 HTML，去標籤後逐字比對）
+PUBLISHED: 2026-08-04（法說會日期；同日 6-K Exhibit 99.1 已在庫 tsem_6k_20260804_exhibit_99_1.txt）
+RETRIEVED: 2026-12-14
+STORAGE: repo_excerpt（逐字稿有限節錄）
+NOTE: 第三方機器轉錄、發行人自述（L8 弱證據）。「Site for Customers」＝SiPho customers 的誤轉，Inalight＝Innolight，照原樣保留。存這份是為了：①經營層自己說不知道對手新增多少產能；②對「美國可能限制中國光學技術」的提問拒答——中國收發器客戶是預付與份額的大頭，這是反證的入口。
+
+[EXCERPT — 法說會逐字稿（第三方機器轉錄）之有限逐字引文]
+
+[CFO — balance sheet]
+"Moving to our balance sheet, as we previously announced, we received $290 million in prepayment from Site for Customers in the first quarter of 2026, mostly towards 2027 capacity reservations. These customer prepayments are included in the balance sheet as of the end of June 2026 as liabilities under short- and long-term customer advances and are included in the cash flow report for Q126 and for H126 as cash for operating activities."
+
+[Q&A — CEO, competitor capacity and share]
+"I don't necessarily have too good of a feeling for how much added capacity will be coming into the market. I've honestly not followed up on that so strongly. Our focus has really just been how we maintain sole share or majority share of our lead customers and we're in very good shape there."
+
+"there's typically exclusivity agreements on both sides. And, you know, we would enable a lead customer to have a head start, especially for any module that's joint developed, and we would request 100% market share."
+
+[Q&A — analyst (Benchmark StoneX) and CEO, China optical exports]
+"did mention Inalight. I don't know if you had a chance. I know you're busy this morning, but to see some of the press reports that the administration is maybe looking to limit exports of Chinese technology into the U. S. from an optical standpoint. Just wondering if you had any thoughts there. Many thoughts, but nothing that I would want to say publicly."
+
+[Q&A — CFO, model sensitivity]
+"One of them is the selling price per wafer. The second is the cost assumptions, the time of installation and qualification."

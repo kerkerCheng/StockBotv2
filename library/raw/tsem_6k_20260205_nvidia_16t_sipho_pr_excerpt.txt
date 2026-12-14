@@ -1,0 +1,15 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/928876/000117891326000303/zk2634292.htm
+
+Excerpt:
+SOURCE: Tower Semiconductor Ltd. Form 6-K（2026-02-05，accession 0001178913-26-000303）新聞稿〈Tower Semiconductor Teams with NVIDIA to Advance AI Infrastructure with 1.6T Data Center Optical Modules〉
+URL: https://www.sec.gov/Archives/edgar/data/928876/000117891326000303/zk2634292.htm（Python urllib＋通用 UA，HTTP 200）
+PUBLISHED: 2026-02-05
+RETRIEVED: 2026-12-14
+STORAGE: repo_excerpt（法定公開申報之有限逐字引文）
+NOTE: 發行人新聞稿（自述）裡有 NVIDIA 網路部門資深副總的具名引述——是買方側的話，但載體是供應商的文件。原字是「1.6T data center optical modules designed for NVIDIA networking protocols」與 NVIDIA「is collaborating with Tower」：沒有寫 NVIDIA 直接向 Tower 下晶圓單，也沒寫 NVIDIA 付預付款；Tower 的直接客戶可能是做這些模組的收發器廠（推一步）。NVIDIA 自己的 10-K／10-Q／8-K（2025-06-01 到 2026-12-14）全文搜尋沒有「Tower Semiconductor」。
+
+[EXCERPT — 法定申報之有限逐字引文]
+
+MIGDAL HAEMEK, Israel – February 05, 2026 –Tower Semiconductor (NASDAQ/ TASE: TSEM), the leading foundry of high value analog semiconductor solutions, today announced it is scaling AI infrastructure deployments with high performance silicon photonics for 1.6T data center optical modules designed for NVIDIA networking protocols. Tower Semiconductor’s silicon photonics enables up to double the data-rate compared to prior silicon photonics solutions, providing increased bandwidth and throughput for optical connectivity, speeding AI application performance on AI infrastructure.
+
+“The exponential growth of AI is driving the need for a new class of high-speed, scalable networking to connect AI infrastructure,” said Gilad Shainer, Senior Vice President, Networking, NVIDIA. “NVIDIA is collaborating with Tower Semiconductor to advance the ecosystem, enabling more efficient AI infrastructure through next-generation silicon photonics and accelerating AI applications at scale.”

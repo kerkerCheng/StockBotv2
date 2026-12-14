@@ -1,0 +1,25 @@
+Source URL: https://www.taipeitimes.com/News/biz/archives/2026/07/02/2003860073 ；https://www.taipeitimes.com/News/biz/archives/2026/10/01/2003865160
+
+Excerpt:
+SOURCE: Taipei Times 商業版（2026-07-02 牧德法說報導；2026-10-01〈Machvision boosts capacity target〉，By Lisa Wang／Staff Reporter）
+URL: 同上兩個（GET，通用 UA，本機抽字）
+PUBLISHED: 2026-07-02（網址日期）；Thu, Oct 01, 2026（頁面原字）
+RETRIEVED: 2026-12-14
+STORAGE: repo_excerpt（媒體報導之有限逐字引文）
+NOTE: 媒體轉述公司法說（tier3，內容是公司自述，L8：弱）。存它是因為①公司自己點名的板廠客戶（欣興、南電、景碩）——這三家 2025–2026 的 MOPS 取得機器設備重訊沒有一則相對人是牧德（欣興門檻 10 億元、南電與景碩 5 億元），對得上「在門檻以下」，不是互相矛盾；②Wafer AVI 約八成市占、光模組初步訂單 20 億元、交期約六個月、預收 2.5 億元、產能目標 60 億元→100 億元、零件備料 1.5 倍——都是公司說的。7-02 那篇後段的第一季淨利、每股盈餘、毛利率是財報數字，這裡不錄（MOPS 有一手）。
+
+[EXCERPT — 媒體報導之有限逐字引文：2026-07-02]
+"“We are very optimistic about order visibility from the third quarter this year to the first half of next year,” Machvision chief executive officer Jasper Chen (陳復生) said at an online earnings conference on Tuesday. “The challenge is not to secure more orders, but rather securing [sufficient] material capacity.”"
+"Machvision hiked prices by about 5 to 8 percent in May to pass higher raw material costs on to customers, he said."
+"Machvision has received orders to deliver 20 units of wafer automated visual inspection (AVI) systems, signaling better demand than last year, he said."
+"Machvision commands about an 80 percent share of that market, it said."
+"In addition, Machvision has secured preliminary orders of NT$2 billion (US$62.7 million) to supply optical transceiver modules from several first-tier printed circuit board clients, Chen said. The company plans to start shipments this quarter, he said."
+"Because of strong customer demand, Machvision saw strong order backlog with a longer lead time of about six months, compared with two-and-a-half to three months in the past, Chen said. The company has received customer prepayment of NT$250 million, he said."
+"The company said it has secured orders from multiple clients, dismissing speculation that it only supplies wafer automated vision inspection systems to its major shareholder ASE Technology Holding Co (日月光投控)."
+"The company also counts the nation’s major PCB suppliers, including Unimicron Technology Corp (欣興電子), Nan Ya Printed Circuit Board Corp (南亞電路板) and Kinsus Interconnect Technology Corp (景碩), among its customers, it said."
+
+[EXCERPT — 媒體報導之有限逐字引文：2026-10-01]
+"Automated optical inspection (AOI) equipment supplier Machvision Inc (牧德) yesterday raised its annual capacity expansion target by more than 60 percent, aiming for a production output of NT$10 billion (US$314 million) from the NT$6 billion it estimated in March, driven by a surge in demand for artificial intelligence (AI)-related applications."
+"Machvision chief executive officer Jasper Chen (陳復生) said that among the company’s four major product lines, AOI tools for semiconductors and substrates would have the strongest growth momentum, with order visibility exceeding one year, and some substrate inspection orders even reaching three years."
+"Within two years, the company’s semiconductor AOI equipment is expected to surpass substrate inspection tools, underpinned by the vast scale of the broader semiconductor inspection market that is worth NT$30 billion a year, he said."
+"To overcome this, Machvision said it has boosted its component inventory to 1.5 times of their lead time and added new suppliers."

@@ -1391,6 +1391,13 @@
       "display_name": "Tower Semiconductor Ltd.",
       "name_aliases": [
         "Tower"
+      ],
+      "ordinary_per_listed_unit": [
+        {
+          "effective_from": null,
+          "ordinary_shares": 1,
+          "source": "20-F FY2025（filed 2026-04-30）封面 Section 12(b) 表：「Ordinary Shares, par value New Israeli Shekels 15.00 per share」｜「TSEM」｜「NASDAQ Global Select Market」；Item 9：「Our ordinary shares are listed and traded on the NASDAQ Stock Market … and on the TASE under the symbol “TSEM”」——普通股直接掛牌，不是 ADS"
+        }
       ]
     },
     {

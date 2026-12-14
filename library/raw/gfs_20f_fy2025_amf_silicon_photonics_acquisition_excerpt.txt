@@ -1,0 +1,13 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/1709048/000170904826000022/gfs-20251231.htm
+
+Excerpt:
+SOURCE: GlobalFoundries Inc. Form 20-F（2025 會計年度，accession 0001709048-26-000022）Note 5 Business Combinations——收購新加坡矽光代工廠 Advanced Micro Foundry（AMF）
+URL: https://www.sec.gov/Archives/edgar/data/1709048/000170904826000022/gfs-20251231.htm（Python urllib＋通用 UA，HTTP 200）
+PUBLISHED: 2026 年（20-F 申報日本輪沒另核；以 accession 為準）
+RETRIEVED: 2026-12-14
+STORAGE: repo_excerpt（法定公開申報之有限逐字引文）
+NOTE: 供給時鐘：Tower 最直接的矽光代工對手 GF 在 2025-11-18 以 4.53 億美元現金買下專業矽光代工廠 AMF。GF 2026 年第三季法說（自家庫 library/raw/gfs_q3_2026_results_call_excerpt.txt，第三方轉錄）另說 2027 年產能約三倍、2027 年底年化約 10 億美元、2027 已訂滿。GF 對 Tower 提三件專利侵權訴訟（Tower 2026-07-14 6-K）。
+
+[EXCERPT — 法定申報之有限逐字引文]
+
+Acquisition of Advanced Micro Foundry Pte. Ltd. – On November 18, 2025, the Company completed its acquisition of Advanced Micro Foundry Pte. Ltd. (“AMF”). AMF is a pioneering silicon photonics foundry based in Singapore. The acquisition is expected to enhance the Company’s scale, differentiation and customer base in silicon photonics. The total purchase consideration was $453 million in cash paid on the closing date.

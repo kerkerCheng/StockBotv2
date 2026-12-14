@@ -1,0 +1,25 @@
+Source URL: https://gloom.sh/stocks/tsem/transcripts/q3-2026
+
+Excerpt:
+SOURCE: Tower Semiconductor 2026 年第三季法說會逐字稿（第三方機器轉錄：gloom.sh）——長約價格條款、新進者削價、NPO 定價、9.2 億擴產的廠別
+URL: https://gloom.sh/stocks/tsem/transcripts/q3-2026（Python urllib＋通用 UA 抓 HTML，去標籤後逐字比對）
+PUBLISHED: 2026-11-02（法說會日期）
+RETRIEVED: 2026-12-14
+STORAGE: repo_excerpt（逐字稿有限節錄）
+NOTE: 第三方機器轉錄、發行人自述（L8 弱證據）。「learned-to-arm／learned term」＝long-term 的誤轉，「Cypher／CIFO／SIFO」＝SiPho，「CIGI」＝SiGe，「Uzo」＝Uozu，「MPO」＝NPO，照原樣保留。存這份是為了價格那一格：經營層承認「從時間到時間有一些壓抑漲價的輸入」、新進者用「deeply discounting」搶市，以及合約只「set a bar of a starting position」、市場真要降價時會「reasonable with our customers」——這是長約價格不是鎖死價的自述。另收 9.2 億擴產分布在哪幾座廠（以色列、Newport Beach、Texas 的 8 吋廠＋魚津 12 吋）。
+
+[EXCERPT — 法說會逐字稿（第三方機器轉錄）之有限逐字引文]
+
+[Q&A — analyst (Mizuho) question]
+"Just a question on the Cypher side. Obviously, you're doing multiple versions of NPO. you have external laser, internal integrated lasers. Can you talk to how you're seeing the pricing and contracts line up as you look at some of the newer layouts in NPO going up?"
+
+[Q&A — CEO Russell Ellwanger]
+"Our long-term contracts include pricing targets. There been maybe some inputs from time to time that curtail price increases but it does the opposite As new players possibly come into the game one way that they try to get into market is by deeply discounting. Now, those that deeply discount typically do it because they don't compete technically. But what our contracts do is that they set a bar of a starting position, not that if market really would demand some lowering of prices that we wouldn't adhere to being reasonable with our customers, but our pricing is set very, very well in our learned-to-arm contracts and pricing targets are within all of our contracts. NPO, I don't want to give an exact number for NPO. I don't think that that would be a proper thing to do. But NPO certainly stays with our trend of any new platform, resets a pricing curve as far as getting a higher ASP."
+
+"So I would just want to say that our pricing is solid, it's good, and it's very sustainable through the way that we have gone about our learned term agreements. NPO will have a higher starting point than a pluggable and that makes sense as it's a more advanced technology platform."
+
+[CFO — capex plan, fabs]
+"As previously announced, in order to support the increasing CIFO and CIGI demand, we are executing a $920 million investment plan to expand capacity and capability of CIGI and CIFO equipment across our 8-inch FABs in Israel, Newport Beach, and Texas, as well as our 12-inch Uzo FAB in Japan. Investments are progressing ahead of schedule in terms of on-schedule tool, technology, process qualification, equipment arrivals, and ramp plans, and are supported by customer contracts and prepayments."
+
+[CEO prepared remarks — BCD (power management) pricing]
+"Demand for Towers BCD technologies continues to strengthen across both 200mm and 300mm platforms with about 10% year-over-year growth. This growth is driven not only by the rapid expansion of AI and cloud data centers, but but also by growing customer success in mobile and automotive applications. This momentum is reflected in increasing customer commitments, with several strategic accounts entering into long-term agreements at higher ASPs, resulting in forecasted 20% higher blended prices for 2027 versus 2026."

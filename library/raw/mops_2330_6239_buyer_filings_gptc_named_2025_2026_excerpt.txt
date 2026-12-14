@@ -1,0 +1,29 @@
+Source URL: https://mopsov.twse.com.tw/mops/web/ajax_t05st01
+
+Excerpt:
+SOURCE: 公開資訊觀測站（MOPS）——台積電（2330）董事會核准資本預算案（預期交易相對人名單）＋力成科技（6239）訂購機器設備公告（相對人：弘塑科技）
+URL: https://mopsov.twse.com.tw/mops/web/ajax_t05st01（歷史重大訊息；內容頁 POST step=2, firstin=true, off=1, co_id=2330 TYPEK=sii／co_id=6239 TYPEK=sii, spoke_date, spoke_time, seq_no 取自列表按鈕）
+PUBLISHED: 台積電 2026-02-10（發言時間 19:37:30、序號 6）；力成 2026-03-02（發言時間 16:12:27、序號 1）
+RETRIEVED: 2026-12-14
+STORAGE: repo_excerpt（法定公開申報之有限逐字引文）
+NOTE: 買方一手。台積電：2025-02～2026-11 共讀 8 則「核准機器設備、不動產及資本化租賃資產資本預算案」（114/02/12、114/05/13、114/08/12、114/11/11、115/02/10、115/05/12、115/08/11、115/11/10），只有 115/02/10 那一則在「先進封裝、成熟及/或特殊製程產能機器設備」的預期交易相對人點名 Grand Process Technology Corp.（其餘 7 則全文 grep「Grand Process」0 筆；名單都只點名一部分，後面寫「等 N 家公司」，所以沒點名≠沒下單）。台積電原文自己寫「實際交易相對人應依本公司訂單為準」——這是預期相對人，不是訂單，也沒有金額分到弘塑。同業辛耘（Scientech Corporation）在 114/02/12、115/02/10 兩則被點名。台積電不發逐相對人的設備取得重訊（2025-01～2026-12 的台積電重訊裡沒有，我只讀了上述資本預算與 2026-10-29 取得廠房一則）。力成：2025-01～2026-12 共 42 則機器設備公告逐則讀過，相對人是弘塑的只有下面 1 則；力成這 42 則最小一筆約 5.0 億元（推一步：力成的公告門檻在 5 億附近，我沒去核力成實收資本額與適用條文）。京元電（2449）2025-01～2026-12 共 25 則機器設備公告逐則讀過，沒有弘塑、佳霖、佳宸、辛耘（相對人是測試機與分選機廠）。
+
+[EXCERPT — 法定公開申報之有限逐字引文]
+
+【台積電 2330｜發言日期 115/02/10｜本公司董事會核准機器設備、不動產及資本化租賃資產資本預算案】
+"(1) 先進製程產能機器設備 美金18,921佰萬元 (2) 先進封裝、成熟及/或特殊製程產能機器設備 美金4,670佰萬元 (3) 不動產及資本化租賃資產 美金21,372佰萬元"
+"預期交易相對人及其與公司之關係（實際交易相對人應依本公司訂單為準）："
+"(2) 先進封裝、成熟及/或特殊製程產能機器設備： Accretech Taiwan Co., Ltd.; Advantest Corporation; Applied Materials South East Asia Pte. Ltd.; ASMPT Technology Limited Taiwan Branch; Besi Singapore Pte. Ltd.; C SUN MFG. LTD.; Canon Semiconductor Equipment Taiwan, Inc.; Disco Hi-Tec Taiwan Co., Ltd.; EBARA Corporation; Grand Process Technology Corp.; Keysight Technologies Singapore (Sales) Pte. Ltd.; KLA Corporation; Kokusai Electric Corporation; Kulicke and Soffa Industries, Inc.; Lam Research International Sarl; Murata Machinery Taiwan, LTD.; Scientech Corporation; SCREEN Semiconductor Solutions Co., Ltd.; Shibaura Mechatronics Corp.; SUSS MicroTec Photomask Equipment GmbH and Co. KG; Teradyne Asia Pte. Ltd.; Tokyo Electron Ltd.; ULVAC, Inc. 等94家公司；與公司關係：皆無。"
+
+【台積電 2330｜發言日期 114/02/12｜同類資本預算案（對照：點名辛耘、沒點名弘塑）】
+"(2)先進封裝、成熟及/或特殊製程產能機器設備： Applied Materials South East Asia Pte. Ltd.; Besi Singapore Pte. Ltd.; Canon Semiconductor Equipment Taiwan, Inc.; DAIFUKU CO., LTD; Disco Hi-Tec Taiwan Co., Ltd.; EBARA Corporation; HON. PRECISION, INC.; KLA Corporation; Lam Research International Sarl; Murata Machinery Taiwan, LTD.; Scientech Corporation; Shibaura Mechatronics Corp.; Tokyo Electron Ltd. 等90家公司；與公司關係：皆無。"
+
+【台積電 2330｜發言日期 115/11/10｜同類資本預算案（最新一則）】
+"(2) 先進封裝、成熟及/或特殊製程產能機器設備 美金4,626佰萬元"
+"(2) 先進封裝、成熟及/或特殊製程產能機器設備： Advantest Corporation; Lam Research International Sarl 等77家公司；與公司關係：皆無。"
+
+【力成 6239｜發言日期 115/03/02｜本公司訂購機器設備公告】
+"1.標的物之名稱及性質（如坐落台中市北區ＸＸ段ＸＸ小段土地）: 封裝設備及其零配件。 2.事實發生日:114/4/11~115/3/2"
+"4.其他核決日期: 核決層級:董事長 民國115年3月2日 5.交易單位數量（如ＸＸ平方公尺，折合ＸＸ坪）、每單位價格及交易總金額: 一批；交易總金額：新台幣861,076,172元。"
+"弘塑科技股份有限公司；與公司關係：無。"
+"依公司採購相關辦法程序進行比價及議價，經權責主管核准後進行採購。"

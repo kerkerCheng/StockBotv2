@@ -1,0 +1,38 @@
+Source URL: https://www1.hkexnews.hk/listedco/listconews/sehk/2026/0722/2026072200013.pdf
+
+Excerpt:
+SOURCE: Zhongji Innolight Co., Ltd.（中际旭创，A 股 300308；港股 03308）H 股上市招股章程（Prospectus，476 頁 PDF，香港交易所披露易）——五大供應商表（2023、2024、2025、2026Q1 四期）、附錄一會計師報告 Note 20 預付款、Business 風險段
+URL: https://www1.hkexnews.hk/listedco/listconews/sehk/2026/0722/2026072200013.pdf（Python urllib＋通用 UA 下載，HTTP 200，11,428,912 bytes；pypdf 6.14.2 本機抽字）
+PUBLISHED: 2026-07-22（披露易檔名日期）
+RETRIEVED: 2026-12-14
+STORAGE: repo_excerpt（港股招股章程有限逐字節錄）
+NOTE: 買方（收發器廠）一手文件，補庫裡 innolight_hk_prospectus_20260722_suppliers_siph_excerpt.txt 沒收的兩件事：①2026 年第一季五大供應商第 3 名「Supplier H」＝「Nasdaq 上市、總部在以色列的半導體製造公司」，關係始於 2019、一季採購 4.791 億人民幣（3.8%）——招股書不具名，對到 Tower 是推一步（Tower 在 Nasdaq／TASE 掛牌、總部以色列 Migdal HaEmek、是晶圓代工；Tower 自己 2026-11-03 的 6-K 說旭創是它四座廠的 cornerstone manufacturing customer）；2023–2025 三年的五大裡沒有它。②預付款由 2025 年底 2.081 億人民幣跳到 2026-03-31 的 16.993 億，非流動部分 0.740 億→12.205 億，附註寫非流動部分含「capacity reservation and commitment for raw materials」——沒寫是付給哪一家；Tower 第一季收到 2.9 億美元預付，時點相同，但金額歸屬推不出來（可能含雷射、DSP 等其他料）。表格每格抽字時分多行，這裡接成一行；版面符號 /H1100 已去掉。
+
+[EXCERPT — 港股招股章程之有限逐字引文]
+
+[Business — five largest suppliers, For the three months ended March 31, 2026（第 189 頁；欄位 Rank、Supplier、Type of Purchase、Supplier Background、Credit Terms、Year of Commencing Business Relationship、Purchase Amount（RMB in millions）、% of Total Purchase Amount）]
+1. Supplier A Electrical and optical chips A company listed on Taiwan Stock Exchange, providing electronic components, headquartered in Taiwan region. 30 to 90 days 2008 4,854.8 38.3
+2. Supplier D Electrical and optical chips A private company engaging in the application of laser and optical technologies, headquartered in Hong Kong. By irrevocable letter of credit at 60 days 2008 494.4 3.9
+3. Supplier H Electrical and optical chips A public company listed on Nasdaq engaging in the semiconductor manufacturing, headquartered in Israel. 30 days 2019 479.1 3.8
+4. Supplier I Passive optical components A private company engaging in R&D and manufacturing of optical products for optical transmission, headquartered in PRC. 90 days 2013 447.9 3.5
+5. Supplier E Passive optical components A private company engaging in R&D and manufacturing of optical products for optical transmission, headquartered in PRC. 90 days 2012 362.5 2.9
+Total 6,638.6 52.4
+
+[Business — five largest suppliers, For the year ended December 31, 2025（第 188 頁）]
+1 Supplier A ... 8,885.9 35.8
+2 Supplier F Electrical and optical chips A private company engaging in providing components and integrated solutions in optical communications, microwave, and industrial modules, headquartered in PRC. 60 days 2016 1,230.0 5.0
+3 Supplier D ... 1,119.0 4.5
+4 Supplier B Electrical and optical chips A dual-listed company, providing electronic components, headquartered in Japan. 30 to 45 days 2011 789.7 3.2
+5 Supplier E ... 772.3 3.1
+Total 12,796.8 51.5
+
+[Appendix I Accountant's Report — 20. PREPAYMENTS, OTHER RECEIVABLES AND OTHER ASSETS（The Group；RMB’000；As at December 31, 2023 | 2024 | 2025 | As at March 31, 2026）]
+Prepayments 427,875 503,703 208,091 1,699,306
+Less: non-current portion (a) (423,782) (423,367) (73,981) (1,220,508)
+(a) The non-current portion mainly comprise prepaid construction equipment, export guarantee deposits, capacity reservation and commitment for raw materials and V A T refund receivables.
+
+[Risk Factors — customers]
+Our major customers generally do not enter into long-term purchase commitments and may adjust their order volumes, modify product specifications, or delay project schedules at any time due to changes in their internal procurement strategies, business cycles or market conditions.
+
+[Future plans and use of proceeds]
+Approximately 10.0% or HK$5,451.3 million will be allocated for working capital and general corporate purposes, including making prepayments to secure key materials and components from suppliers.

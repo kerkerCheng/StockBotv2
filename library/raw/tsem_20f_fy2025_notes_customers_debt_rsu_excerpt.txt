@@ -1,0 +1,58 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/928876/000117891326002318/zk2635149.htm
+
+Excerpt:
+SOURCE: Tower Semiconductor Ltd. Form 20-F（2025 會計年度，2026-04-30 申報，accession 0001178913-26-002318）財報附註：Note 9 Long-term Debt（R16.htm）、Note 12 Commitments and Contingencies（R19.htm）、Note 13 Shareholders' Equity（R20.htm）、Information on Geographic Areas and Major Customers（R21.htm）、資產負債表（R2.htm）、Summary of Significant Accounting Policies（R9.htm）
+URL: https://www.sec.gov/Archives/edgar/data/928876/000117891326002318/R16.htm 、R19.htm、R20.htm、R21.htm、R2.htm、R9.htm（先讀 FilingSummary.xml；Python urllib＋通用 UA，HTTP 200）
+PUBLISHED: 2026-04-30
+RETRIEVED: 2026-12-14
+STORAGE: repo_excerpt（法定公開申報之有限逐字引文）
+NOTE: 庫裡 tsem_20_f_20260430.txt 是截斷版（truncated: true），F 頁附註不在；本檔補財報三陷阱要的附註原字。附註裡沒有矽光子預付合約的條款（預付在 2026 年才收；20-F 本文只有一句「credited to them against their future purchases」，見庫裡 tsem_20_f_20260430.txt:3661）。客戶集中度附註不具名（Customer A／B）；20-F 本文 4123 行把 Customer A 寫成 NTCJ。沒有受限現金列、沒有可轉債、沒有選擇權餘額（只剩 RSU／PSU／MSU）。
+
+[EXCERPT — 法定申報之有限逐字引文]
+
+[R2 — CONSOLIDATED BALANCE SHEETS ($ in Thousands) | Dec. 31, 2025 | Dec. 31, 2024]
+Cash and cash equivalents | $ 235,369 | $ 271,894
+Short-term deposits | 916,541 | 946,351
+Current maturities of long-term debt | 28,112 | 48,376
+Deferred revenue and customers' advances | 25,581 | 21,655
+LONG-TERM DEBT | 133,406 | 132,437
+LONG-TERM CUSTOMERS' ADVANCES | 1,932 | 7,690
+Ordinary shares of NIS 15 par value: 150,000 authorized as of December 31, 2025 and 2024 and 112,621 and 112,534 issued and outstanding, respectively, as of December 31, 2025
+Non-controlling interest | (14,704) | (13,138)
+
+[R9 — Short Term Interest-Bearing Deposits]
+Short-term deposits include bank deposits with original maturities greater than three months and with remaining maturities of less than one year. Such deposits are presented at cost plus accrued interest, which approximates their fair value.
+
+[R16 — NOTE 9: LONG-TERM DEBT, A. Composition, As of December 31, 2025 and 2024]
+JPY loans - principal amount - see Notes 9B and 9C below | $ 92,568 | $ 98,962
+Capital leases and other long-term liabilities - see Note 9D below | 52,928 | 73,977
+Operating leases - see Note 9E below | 16,022 | 7,874
+Less - current maturities | (28,112 ) | (48,376 )
+| $ 133,406 | $ 132,437
+B. Repayment Schedule of Long-term JPY Loans As of December 31, 2025: Interest Rate 2.0 | 2026 $ - | 2027 $ 13,224 | 2028 $ 26,448 | 2029 $ 26,448 | 2030 $ 26,448 | Total $ 92,568
+The 2024 JPY Loan carries a fixed interest rate of 2% per annum with principal payable in seven semiannual payments from December 2027 to December 2030. The 2024 JPY Loan is secured mainly by a lien over the machinery and equipment of TPSCo located in the Uozu and Tonami facilities.
+TPSCo’s obligations pursuant to the JPY Loan are not guaranteed by Tower, NTCJ, or any of their affiliates.
+
+[R19 — NOTE 12: COMMITMENTS AND CONTINGENCIES]
+In 2022, Tower, TPSCo and NTCJ extended certain agreements with respect to TPSCo through March 2027 under certain amended terms, including changes to the commercial pricing for the services provided by TPSCo and enhanced financial support from Tower and NTCJ to TPSCo.
+In September 2023, Tower and Intel signed an agreement under which Intel has committed to build a capacity corridor at Tower’s instructions, in order for Intel to manufacture wafers for Tower’s customers in Intel’s 300mm facility in New Mexico, USA. Under this agreement, Tower has committed to invest up to $300,000 for equipment and other fixed assets to be owned by Tower and to be installed and qualified for Tower processes and for its customer products in this Intel facility. As of December 31, 2025, the corridor was in the initial equipment procurement and installation stage and not qualified for production. Recently, Intel has expressed its intention not to perform under the agreement and the parties are presently in a mediation process.
+
+[R20 — NOTE 13: SHAREHOLDERS’ EQUITY]
+As of December 31, 2025, Tower had 150 million authorized ordinary shares, par value NIS 15.00 each, of which approximately 112.5 million were outstanding.
+RSUs awards | 2025: Outstanding as of beginning of year 2,398,135 | Granted 781,952 | Converted (983,643 ) | Forfeited (49,820 ) | Outstanding as of end of year (*) 2,146,624
+(*) Include (i) 717,148, 736,014 and 559,184 PSUs as of December 31, 2025, 2024 and 2023, respectively and (ii) 535,809 and 649,249 MSUs as of December 31, 2025 and 2024, respectively.
+Total stock-based compensation expense | 2025 $ 37,768 | 2024 $ 33,837 | 2023 $ 27,931
+
+[R21 — INFORMATION ON GEOGRAPHIC AREAS AND MAJOR CUSTOMERS]
+Revenue by Geographic Area - as Percentage of Total Revenue | 2025 | 2024 | 2023
+USA | 42 % | 42 % | 46 %
+Japan | 13 | 16 | 17
+Asia (other than Japan) | 39 | 33 | 27
+Europe | 6 | 9 | 10
+The basis of attributing revenue from external customers to a certain geographic area is based on the headquarters’ location of the customer issuing the purchase order.
+As of December 31, 2025 and 2024, one and two customers, respectively exceeded 10% of the net accounts receivable balance.
+Major Customers - as Percentage of Total Revenue | 2025 | 2024 | 2023
+Customer A | 11 % | 13 % | 14 %
+Customer B | 7 | 11 | 9
+Other customers * | 32 | 16 | 21
+* Represents aggregated revenue to six customers that accounted for between 4% and 7% of total revenue during 2025, to three customers that accounted for between 3% and 9% of total revenue during 2024, and to three customers that accounted for between 3% and 9% of total revenue during 2023.

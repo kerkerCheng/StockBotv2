@@ -1,0 +1,15 @@
+Source URL: https://www.nidec.com/en/nidec-advancetechnology/product/search/category/B104/M108/S100/NRCJ-GATS-7861
+
+Excerpt:
+SOURCE: NIDEC ADVANCE TECHNOLOGY CORPORATION 官網產品頁 GATS®-7861（Semiconductor Package Inspection System）
+URL: https://www.nidec.com/en/nidec-advancetechnology/product/search/category/B104/M108/S100/NRCJ-GATS-7861（通用 UA 直接抓 HTML 去標籤）
+PUBLISHED: （頁面沒有日期——published_at 留空，不用抓取日冒充）
+RETRIEVED: 2026-12-14
+STORAGE: repo_excerpt（公司文件之有限逐字引文）
+NOTE: 對手自己的產品頁（自述、L8 弱）。用途只有一個：說明欣興 2026-10-29 重訊的相對人 NIDEC ADVANCE TECHNOLOGY 是做「基板自動電測（Open/Leak）」的公司——它和牧德的四線電測機站在同一站。搜尋摘要另外說它有 FC-BGA、FOPLP（GATS-7885）、IC 內埋基板（R-5940）機型，那幾頁沒抓、沒核，不加引號。
+
+[EXCERPT — 公司文件之有限逐字引文]
+
+"Home Product Information Inspection and measuring equipment Automatic electrical inspection equipment Semiconductor Package Inspection System GATS®-7861"
+"Company：NIDEC ADVANCE TECHNOLOGY CORPORATION High speed shuttle, step and repeat style, Open/Leak automatic substrate inspection system"
+"・Double side Auto Alignment ・Comprehensive alignment accuracy ±5.0μm ・Twin-table ・Upper & Lower shuttle style ・Inspection by step & repeat for each pieces. ・Available to embedded IC components test (Option)"

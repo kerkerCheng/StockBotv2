@@ -1,0 +1,19 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/928876/000117891326000404/exhibit_99-1.htm
+
+Excerpt:
+SOURCE: Tower Semiconductor Ltd. Form 6-K（2026-02-11，accession 0001178913-26-000404）Exhibit 99.1 新聞稿〈Tower Semiconductor Reports Record Revenue for the Fourth Quarter of 2025 Further Expanding SiPho Capacity and Capability with Additional $270 Million Cap-Ex Investments to Support Increasing Demand〉
+URL: https://www.sec.gov/Archives/edgar/data/928876/000117891326000404/exhibit_99-1.htm（Python urllib＋通用 UA，HTTP 200）
+PUBLISHED: 2026-02-11
+RETRIEVED: 2026-12-14
+STORAGE: repo_excerpt（法定公開申報之有限逐字引文）
+NOTE: 9.2 億美元擴產的原文、「超過 70% 的矽光子產能已保留或正在保留到 2028」、「1.6T 收發器的主要供應者」（自述，L8）、Intel 新墨西哥產能走廊不履約與客戶轉回 Fab 7。發行人自述。
+
+[EXCERPT — 法定申報之有限逐字引文]
+
+Revenue for the full year of 2025 was $1.57 billion, representing 9% growth as compared to $1.44 billion in 2024. Gross profit and operating profit for 2025 were $364 million and $194 million, respectively, and net profit was $220 million, reflecting $1.97 basic and $1.94 diluted earnings per share.
+
+SiPho and SiGe demand continues to grow, and hence aligned with key customers, in addition to the previously announced and presently acting upon $650 million CapEx plans, the Company is further executing on an additional $270 million of equipment investment for SiPho capacity and next generation capabilities, resulting in a total of $920 million SiPho and SiGe investments. The Company targets installation and full qualification of the entirety of the CapEx to be completed in the fourth quarter of 2026, enabling full starts commencing 2027. This total capacity is targeted to be greater than 5X of the fourth quarter 2025 annualized wafer shipment run-rate. Over 70% of the total SiPho capacity is either presently reserved or in the process of being reserved through 2028, firmly backed with customers’ prepayments.
+
+Considering our market position, and the extremely high adoption rate of SiPho for 1.6T transceivers, for which Tower is the primary provider, we announce today an additional $270 million investment for the expansion of SiPho capacity and capability. The resultant of the $920 million total investment targets December 2026 SiPho wafer starts capacity greater than five times the actual fourth quarter 2025 SiPho wafer monthly shipments, with customer committed consumption.
+
+In September 2023 Intel signed a contract with Tower to manufacture 300mm wafers for Tower’s customers in Intel’s New Mexico facility. Recently, Intel has expressed its intention not to perform under the agreement. The parties are presently in a mediation process. The flows which have been transferred, or were in the process of being transferred, were originally qualified in Tower’s Fab7 in Japan. Customers are now being redirected to be supported by Fab7.

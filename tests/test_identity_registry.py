@@ -286,12 +286,14 @@ def test_a_malformed_listed_unit_ratio_refuses_to_load_the_whole_registry(tmp_pa
 
 
 def test_real_registry_listed_unit_ratios_name_their_filing() -> None:
-    """名冊現值：三家 20-F 申報人登記了比率（ARBE、POET 普通股直接掛牌＝1；HIMX 2009-08-10 起 1 ADS＝2 股），每段都寫出處。"""
+    """名冊現值：四家 20-F 申報人登記了比率（ARBE、POET、TSEM 普通股直接掛牌＝1——TSEM 2026-12-14 三條線卡補；
+    HIMX 2009-08-10 起 1 ADS＝2 股），每段都寫出處。"""
     from datetime import date
 
     registry = get_registry()
     got = {c.company_id: c for c in registry.companies if c.ordinary_per_listed_unit}
-    assert set(got) == {"co:arbe_robotics", "co:himax", "co:poet_technologies"}
+    assert set(got) == {"co:arbe_robotics", "co:himax", "co:poet_technologies", "co:tower_semiconductor"}
+    assert got["co:tower_semiconductor"].ordinary_per_listed_unit_on(date(2026, 12, 14)).ordinary_shares == 1.0
     assert got["co:himax"].ordinary_per_listed_unit_on(date(2026, 11, 3)).ordinary_shares == 2.0
     assert got["co:himax"].ordinary_per_listed_unit_on(date(2009, 8, 9)).ordinary_shares == 1.0
     assert all("20-F" in e.source or "同一句" in e.source for c in got.values() for e in c.ordinary_per_listed_unit)

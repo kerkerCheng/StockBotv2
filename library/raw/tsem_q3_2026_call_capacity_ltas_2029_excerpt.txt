@@ -1,0 +1,49 @@
+Source URL: https://gloom.sh/stocks/tsem/transcripts/q3-2026
+
+Excerpt:
+SOURCE: Tower Semiconductor 2026 年第三季法說會逐字稿（第三方機器轉錄：gloom.sh）——產能、預付入帳、2029 長約、Fab 7 月產能、競爭段
+URL: https://gloom.sh/stocks/tsem/transcripts/q3-2026（Python urllib＋通用 UA 抓 HTML，去標籤後逐字比對）
+PUBLISHED: 2026-11-02（法說會日期；同日 6-K accession 0001178913-26-004949）
+RETRIEVED: 2026-12-14
+STORAGE: repo_excerpt（逐字稿有限節錄）
+NOTE: 第三方機器轉錄、非發行人申報（tier3 等級的轉錄，內容是發行人自述＝L8 弱證據）。ASR 把 silicon photonics 轉成「SIFO／CIFO／Cypher」、Uozu 轉成「WOZO」、Arai 轉成「RAI／ARRI」、tract＝track，照原樣保留。庫裡同場的 tsem_q3_2026_call_inp_laser_integration_excerpt.txt 只收 InP 段；本檔收的是預付、產能數字、2029、競爭。「Q3 SiPho 約 2.4 億美元」只在這份轉錄出現，新聞稿沒有。
+
+[EXCERPT — 法說會逐字稿（第三方機器轉錄）之有限逐字引文]
+
+[CEO prepared remarks]
+"Additionally, the execution of our released Track 1 300mm expansion is progressing ahead of schedule with all tools ordered and slotted with full production starts targeted for Q3-2027. including the Track 1 300mm expansion, our silicon photonic start capacity is targeted to increase by 3x versus the level that supported the Q3 2026 250 million SIFO or 240 million SIFO shipments. Importantly, this capacity is spoken for. Through a combination of signed agreements and contracts in advanced stages of negotiation, we have secured customer demand commitments for both 200mm and 300mm production, and now having extended it to include 2029, at which time our incremental Track 2 plan capacity ramp is well underway, ultimately quadrupling our 300mm Japan capacity. Of note, all expansion is planned to continue to be self-funded."
+
+"having achieved majority share of pluggable scale-out market."
+
+"As a summary point, our Q426 SIFO annualized run rate is expected to exceed $1.1 billion with significant target further increases in Q1 27."
+
+[CEO prepared remarks — utilization]
+"Looking at utilization, during the third quarter, all of our 200mm fabs operated at utilization levels of 85 to 90%. Our 300mm 12 inch fab continues to be fully utilized well above our 85% utilization model."
+
+[CFO — balance sheet]
+"Moving to our balance sheet, prepayments received from CIFO customers mostly towards 2027 capacity reservation, including the $290 million previously announced prepayments received in the first quarter of 2026, are presented in the balance sheet as liabilities under short and long-term customers' advances and are included in the 2026 cash flow report as cash flow from operating activities."
+
+[CFO — capex]
+"Approximately 65 percent of these $920 million CAPEX investments has been paid to date and is included in our cash flow for investing activities for the reporting period. through the third quarter of 2026, while the remaining 35% is expected to be paid during Q426 and H127."
+
+"In addition, we are executing on the Track 1 Japan 300mm CAPEX plan by issuing purchase orders for 12-inch SIFO capacity and capability tools that will significantly increase our 12-inch SIFO capacity. These CAPEX payments are scheduled for 2027 and 2028."
+
+[Q&A — CEO, capacity run rate]
+"But the capacity, if you go against the multiplications that I talked about, that would give somewhere of a $2.85 to $2.9 billion SIFO run rate as of Q3 in start rates. However, that is really not 100% accurate because it does not include what we're doing with integrated laser."
+
+[Q&A — CFO]
+"today the total revenue from that the shipments of Q3 reflected is 240 million. And tripling it means 720, not 960. So 720 per quarter run rate towards, I think it was Cody's question about 2028. So Russell said Q327 capacity baseline can support capacity 720 a quarter."
+
+[Q&A — CEO, Fab 7 capacity]
+"If we're talking specifically about the quadrupling, we're quadrupling what we're talking of the present capacity, which is somewhere about 10K wafer per month in our Fab 7 300 millimeter. And that will be quadrupled to 40,000 wafer per month, approximately. I mean, we don't know the exact numbers as of yet. the build hasn't been done."
+
+[Q&A — CEO, Track 2 timing]
+"28, we'll start with the buildings. In 29, when we have our last contracts that we are signing now, again, we extended our capacity contracts to 2029, which is a very, very good thing for us."
+
+[Q&A — President Marco Racanelli, competition]
+"And with a market that's growing at this rapid pace, there's obviously room for more than one player and that's what we're seeing as you described a little bit of competition what I can say is that we have we were the first to ramp and 200 millimeter to very high not only capacity but also very high yields with very good performance and as was just talked about previously we were also the first to ramp and 300 millimeter with very high yields and very high quality and performance so that is giving us confidence and giving our customers the confidence to extend the LTAs as we talked about into 2029."
+
+"So, we anticipate not only short-term maintaining very good market share, but certainly there will be others competing with us in the market."
+
+[Q&A — CFO, incremental margin]
+"So we will experience additional depreciation coming in later. And this is why the long-term model, I don't think, has the 65% incremental gross margin that we saw this quarter and has like 55-58 usually."

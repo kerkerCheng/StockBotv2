@@ -1,0 +1,19 @@
+Source URL: https://technews.tw/2026/09/02/advanced-packaging-panel-level-optimization-acm-research-foplp-electroplating-cleaning-wet-etching/
+
+Excerpt:
+SOURCE: TechNews 科技新報〈先進封裝邁向「化圓為方」！美商 ACM Research 卡位 FOPLP，電鍍、清洗、濕式蝕刻「三箭齊發」〉
+URL: 同上（GET，通用 UA 下載 HTML、本機抽字）
+PUBLISHED: 2026-09-02 9:00（頁面時間戳）
+RETRIEVED: 2026-12-14
+STORAGE: repo_excerpt（媒體報導之有限逐字引文）
+NOTE: 供給時鐘用：濕製程對手 ACM Research（盛美母公司）的面板級清洗／電鍍／邊緣蝕刻機種與訂單時程（媒體轉述公司資料，tier3；訂單沒具名客戶）；文中引 TrendForce 的台積電 CoPoS 時程（二手轉述研調）。沒有寫打進台積電 CoWoS／SoIC。
+
+[EXCERPT — 媒體報導之有限逐字引文]
+
+研調機構 TrendForce 指出，台積電目前正加速 CoPoS 開發，並以 310×310 mm 面板作為標準規格，2026 年將成為相關設備與材料供應商的關鍵驗證期，預計 2027 年進入試產，2028 年下半年進一步邁向量產。
+
+在 FOPLP 領域，美商 ACM Research 分別推出 Ultra C vac-p 助焊劑清洗設備、Ultra ECP ap-p 面板級水平電鍍設備、Ultra C bev-p 面板級邊緣濕式蝕刻設備等解決方案，分別從電鍍、清洗與邊緣蝕刻三個關鍵製程切入，來解決大型面板在量產過程中的核心痛點。
+
+目前 Ultra ECP ap-p 已取得兩筆訂單，其中一筆來自中國大陸先進封裝客戶的首張量產訂單，設備尺寸為 510×515mm，預計於 2027 年上半年交付；另一筆來自亞洲領先面板製造商，為 310×310mm 設備訂單，預計今年第四季交付。
+
+美商 ACM Research 自 1998 年於美國矽谷成立以來，持續擴大產品佈局，目前已涵蓋清洗、電鍍、先進封裝濕式蝕刻、塗膠顯影、PECVD、立式爐管、面板級封裝及無應力拋光等八大產品領域，產品可覆蓋約 200 億美元的市場規模，並持續拓展全球市場，落實「客戶全球化」策略，客戶版圖遍佈美國、韓國、台灣、新加坡及其他東南亞地區市場。

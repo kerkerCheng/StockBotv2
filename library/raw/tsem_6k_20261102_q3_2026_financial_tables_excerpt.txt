@@ -1,0 +1,75 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/928876/000117891326004949/exhibit_99-1.htm
+
+Excerpt:
+SOURCE: Tower Semiconductor Ltd. Form 6-K（2026-11-02）Exhibit 99.1 新聞稿之財報表（資產負債表、損益表三個期間、GAAP→調整後淨利調節、Sources and Uses、現金流量表）
+URL: https://www.sec.gov/Archives/edgar/data/928876/000117891326004949/exhibit_99-1.htm（Python urllib＋通用 UA 直接取得 SEC 原檔，HTTP 200）
+PUBLISHED: 2026-11-02
+RETRIEVED: 2026-12-14
+STORAGE: repo_excerpt（法定公開申報之有限逐字引文）
+NOTE: 補庫裡 tsem_6k_20261102_q3_2026_results_excerpt.txt 沒收的列：GAAP 歸屬母公司淨利（＝新聞稿「excluding non-recurring items」的 1.20 億；公司的「調整後」口徑另外排除股份基礎給付與併購無形資產攤銷，是 1.31 億）、加權股數、九個月累計、客戶預付的現金流列。表格是 HTML 去標籤後逐列照抄，單位千美元，括號＝負數。
+
+[EXCERPT — 法定申報之有限逐字引文]
+
+Net profit for the third quarter of 2026 was a record of $120 million (excluding non-recurring items), representing 23% net margin and reflecting $1.06 basic and $1.05 diluted earnings per share. This net profit is a multiple of 2.2X of the $54 million net profit in the third quarter of 2025.
+
+These adjusted financial measures are calculated excluding the following: (i) amortization of acquired intangible assets as included in our costs and expenses, and (ii) compensation expenses in respect of equity grants to directors, officers, and employees as included in our costs and expenses.
+
+We target to begin 2027 avoiding first quarter’s typical industry seasonality, with clear visibility to incremental sequential revenues with accompanying margins’ growth.
+
+CONDENSED CONSOLIDATED BALANCE SHEETS (UNAUDITED) (dollars in thousands) | September 30, 2026 | December 31, 2025
+Cash and cash equivalents | $ 250,748 | $ 235,369
+Short-term deposits | 1,222,124 | 916,541
+Trade accounts receivable | 226,845 | 222,795
+Inventories | 263,448 | 256,855
+Other current assets | 47,548 | 78,062
+Total current assets | 2,010,713 | 1,709,622
+PROPERTY AND EQUIPMENT, NET | 1,825,403 | 1,463,056
+OTHER LONG-TERM ASSETS, NET | 181,091 | 149,612
+TOTAL ASSETS | $ 4,017,207 | $ 3,322,290
+Short-term debt | $ 13,452 | $ 28,112
+Trade accounts payable | 193,858 | 123,915
+Deferred revenue and customers' advances | 248,930 | 25,581
+Other current liabilities | 84,673 | 86,139
+Total current liabilities | 540,913 | 263,747
+LONG-TERM DEBT | 140,275 | 133,406
+LONG-TERM CUSTOMERS' ADVANCES | 92,052 | 1,932
+OTHER LONG-TERM LIABILITIES | 35,843 | 18,622
+TOTAL LIABILITIES | 809,083 | 417,707
+TOTAL SHAREHOLDERS' EQUITY | 3,208,124 | 2,904,583
+
+CONDENSED CONSOLIDATED STATEMENTS OF OPERATIONS (dollars and share count in thousands) | Three months ended September 30, 2026 | June 30, 2026
+REVENUE | $ 526,161 | $ 460,079
+GROSS PROFIT | 178,759 | 137,772
+OPERATING PROFIT | 127,135 | 90,290
+FINANCING AND OTHER INCOME, NET | 11,943 | 15,902
+INCOME TAX EXPENSE, NET | (19,193 ) | (15,573 )
+NET PROFIT | 119,885 | 90,619
+Net loss attributable to non-controlling interest | 371 | 150
+NET PROFIT ATTRIBUTABLE TO THE COMPANY | $ 120,256 | $ 90,769
+BASIC EARNINGS PER SHARE | $ 1.06 | $ 0.80
+Weighted average number of shares | 113,324 | 112,910
+DILUTED EARNINGS PER SHARE | $ 1.05 | $ 0.79
+Weighted average number of shares | 114,463 | 114,427
+GAAP NET PROFIT ATTRIBUTABLE TO THE COMPANY | $ 120,256 | $ 90,769
+Stock based compensation and amortization of acquired intangible assets | 11,042 | 9,941
+ADJUSTED NET PROFIT ATTRIBUTABLE TO THE COMPANY | $ 131,298 | $ 100,710
+
+Three months ended September 30, 2025: REVENUE $ 395,667 | NET PROFIT ATTRIBUTABLE TO THE COMPANY $ 53,645
+
+Nine months ended September 30, 2026 | September 30, 2025
+REVENUE | $ 1,399,871 | $ 1,125,898
+GROSS PROFIT | 427,482 | 246,242
+OPERATING PROFIT | 281,990 | 123,343
+NET PROFIT ATTRIBUTABLE TO THE COMPANY | $ 276,057 | $ 140,338
+DILUTED EARNINGS PER SHARE | $ 2.41 | $ 1.24
+Weighted average number of shares (diluted) | 114,383 | 113,397
+ADJUSTED NET PROFIT ATTRIBUTABLE TO THE COMPANY | $ 306,481 | $ 170,379
+
+CONSOLIDATED SOURCES AND USES REPORT (Three months ended September 30, 2026 | September 30, 2025)
+Net cash provided by operating activities, excluding customers' advances, net | 162,311 | 142,005
+Increase (decrease) in customers' advances, net | 22,848 | (2,582 )
+Investments in property and equipment, net | (190,683 ) | (103,490 )
+Debt repaid, net | (7,301 ) | (6,875 )
+Proceeds from (investments in) deposits | 30,000 | (20,000 )
+CASH AND CASH EQUIVALENTS - END OF PERIOD | $ 250,748 | $ 272,742
+Net cash provided by operating activities | 185,159 | 139,423

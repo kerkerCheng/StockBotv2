@@ -85,7 +85,7 @@
       }
     ],
     "check_interval_days": 90,
-    "last_checked": "2026-11-06",
+    "last_checked": "2026-12-14",
     "memo": "thesis/coherent_cpo_v4_lane_memo.md",
     "mutations": [
       {
@@ -137,11 +137,41 @@
         "proposal_id": "tm_12ea4d53697f794de6f2af0acaddbd96",
         "rationale": "【[836] 研究完成：COHR thesis v3 lane memo，提案 revised → active】\n\n依據：2026-09-21 [636] revise 決議（tm_19715e67）列的四處改寫已在 thesis/coherent_cpo_v3_lane_memo.md 完成：\n①§1 差異點拿掉「唯一供應商溢價」，改成三家具名 ELS 供應商（NVIDIA 文章點名 Lumentum、住友、Coherent）之下的自有 InP 產能位置與份額；\n②§4 sole_source 寫成已否證；Coherent→NVIDIA 的 substitutability=5 保留，但標明全為自報（resolved_confidence 0.6）；\n③§6 補 Open CPX 整合雷射模組（ILM）這條品類層的路，註明規格允許、沒有具名客戶或出貨；\n④[641] 盯營收的反證併入 §6——原條文的門檻來自多年橋，多年橋已在 Phase 0 退役，改成盯公司 2026-11-04 自己寫下的三個數（PhotonLink 2027-03 季 >1 億美元、CY27 底前每季 >2.5 億、FY2027 pro forma 營收成長 >60%）。\n\n新事實（2026-11-04 第一季 FY2027；圖外，pq1 等入圖）：8-K 投影片寫自有 InP 產能年增一倍、比承諾早一季，CY27 底前再倍增——v2 的 12 月檢核點提前回答（原承諾寫產量、這次寫產能）；\n第一季另簽約 200 億美元／五年的 PhotonLink 長約，CY2028 初開始認列；10-Q 寫 InP「industry-wide shortage」，協議 non-exclusive 不變。\n法說（gloom.sh 自動轉錄、弱）說那份長約的客戶不是 NVIDIA、CPO 用的 400mW CW 雷射本季開始有營收、基板有五家以上供應商。v2 的五條反證（ew_0102–0106）本季都判無關。\n\n為什麼轉 active、不續留 revised：revised 只允許轉 active（L7）；09-21 決議要的改寫已完成。留在 revised 等於繼續拿 v2 盯反證——v2 第 3 條（第二供應商 qualify）的同義條件 09-19 已在判斷層觸發（[629]），第 1 條（12 月檢核點）已被 11-04 的 8-K 回答，等於盯錯的東西。\n\n核准後同一個 change 會做（只寫 thesis/lifecycle.json，不寫圖）：status → active、next_check → 2027-02-12（第二季財報後）；memo 指標 v2 → v3；\ncatalyst_checkpoints 的「2026-12-01 六吋倍增」換成三個：2027-02 第二季財報（400mW CW 雷射的 CPO 營收開始）、2027-05 第三季財報（PhotonLink 2027-03 季是否破 1 億美元）、2028-02（CY27 底的再倍增與每季 2.5 億）；\n之後 `todo sync` 自動收掉 v2 的五條 watch、登記 v3 的五條。\n\n不含：入圖（11-04 的 COHR 8-K、10-Q 與 LITE 10-Q 都還在 pq1，入圖另走 ra_admission）、任何資本動作與 live、v3 memo 以外的敘事改寫。\n\nEvidence gate：manifest 通過；gate 未過只因 E16、E17 兩條可替代性值全為 Coherent 自報（刻意單列、照實標記），memo 維持 Research Note。memo 不 gate 任何東西。",
         "to": "active"
+      },
+      {
+        "at": "2026-12-14T05:54:20.030119+00:00",
+        "author": "claude-code-session-2026-12-12（Phase 9D Step 9D.7 第 6 項）",
+        "evidence_refs": [
+          "brief:ib_e260ac97584ba251",
+          "docs/ROADMAP.md",
+          "docs/reports/2026-12-12-phase9d-cleanup-readers.md#6",
+          "reading:sr_abbfbb5cb23631f6",
+          "skills/research-drain/SKILL.md",
+          "thesis/coherent_cpo_v4_lane_memo.md#6",
+          "thesis/lifecycle.json#coherent_cpo.catalyst_checkpoints",
+          "watch:ew_4028_2026-11-28",
+          "watch:ew_4029_2026-11-28",
+          "watch:ew_4030_2026-11-28",
+          "watch:ew_4031_2026-11-28",
+          "watch:ew_4032_2026-11-28",
+          "watch:ew_4033_2026-11-28",
+          "watch:ew_4034_2026-11-28",
+          "watch:ew_4035_2026-11-28",
+          "watch:ew_4045_2026-11-29",
+          "watch:ew_4046_2026-11-29",
+          "watch:ew_4189_2026-12-05",
+          "watch:ew_4192_2026-12-05",
+          "watch:ew_4196_2026-12-05"
+        ],
+        "from": "active",
+        "proposal_id": "tm_60bd51ac590c67576887fbfd313d88d8",
+        "rationale": "【Phase 9D Step 9D.7 第 6 項：thesis coherent_cpo 歸檔的第一步——提案 active → review_required】\n\n為什麼提：ROADMAP Phase 9D ④ 大掃除列了「thesis/ 單筆 coherent_cpo 歸檔走 pq2」。lifecycle.json 三筆裡只剩它是 active（axt_inp 2026-11-13、sivers 2026-12-01 已 retired）；COHR 的研究判斷現在由敘事 ib_e260ac97584ba251（2026-12-09 版）與 CW DFB 雷射層讀圖 sr_abbfbb5cb23631f6 承接。狀態機沒有 active → retired，走得到 retired 的只有 review_required。這一筆的 review_required 不是反證觸發：v4 §6 八條 watch（ew_4028–ew_4035）到 2026-12-12 共 14 筆判定，全是不相關、0 條觸及。它是「這份 thesis 還該不該存在」的複查。\n\n對照表（thesis 的三個檢核點與八條反證 → 現行 COHR 敘事與讀圖的等待；照 event_watches.json 2026-12-12 現值）：\n檢核點\nK1 2027-02-12 第二季 FY2027 財報（400mW CW 雷射開始認列 CPO 營收）→ 對不上：敘事「何時」格只有文字、沒有登記等待，也沒有任何反證盯「沒開始認列」。\nK2 2027-05-14 第三季 FY2027（PhotonLink 2027-03 季超過 1 億美元）→ 對不上：只有 thesis 反證 4（ew_4031）在盯，敘事「何時」格只有文字。\nK3 2028-02-11 第二季 FY2028（PhotonLink 每季超過 2.5 億、自有 InP 產能再倍增）→ 對不上：只有 thesis 反證 1、4（ew_4028、ew_4031）在盯。\n反證\n1 六吋線良率／產能出問題，或 CY27 底再倍增延後、下修（ew_4028，到期 2028-02-29）→ 對不上。敘事「什麼必須為真」寫「六吋產能倍增是否如期……由本層讀圖在盯」，但讀圖第 4 條（ew_4192）盯的是相反方向的「六吋 InP 產能瓶頸解除」，而且是整層、不是 Coherent 自己延後——敘事這一句指的等待不存在。\n2 第四家 ELS／高功率 CW 雷射供應商在 NVIDIA 或 PhotonLink 長約客戶處拿到量產份額，或 Coherent 在 NVIDIA 的份額被具名縮減（ew_4029）→ 部分：讀圖第 1 條（新產能、圖上 15 家以外的新進者首次量產，ew_4189）、第 2 條（某一家拿到客戶端或第三方印證，ew_4190）、第 7 條（穩懋 CW-DFB 量產，ew_4195）盯的是整層；「在 NVIDIA／長約客戶處」與「Coherent 份額縮減」沒人盯。\n3 Open CPX 整合雷射模組（ILM）有具名客戶或出貨進入量產（ew_4030）→ 對不上。讀圖第 5 條（下游 CPO／ELS 改用非 DFB 光源，ew_4193）是另一件事：ILM 可能仍用 DFB，只是不用外部光源。\n4 PhotonLink 2027-03 季沒超過 1 億、CY27 底沒到每季 2.5 億，或 FY2027 pro forma 營收成長 >60% 的指引下修（ew_4031）→ 部分：敘事反證 3（ew_4045）只盯最後一道——約 200 億美元的長約 2028-06-30 前沒開始認列。\n5 中國 InP 出口管制升級讓 AXT 北京廠的基板出不了貨，且 Coherent 沒寫出替代來源（ew_4032）→ 對不上（敘事「量級」格只有文字）。\n6 中際旭創或新易盛寫出客戶砍單、延後拉貨或存貨退潮，或 Coherent 連兩季存貨增加且營收落在指引下緣以下（ew_4033）→ 部分：讀圖第 8 條（ew_4196）盯 CW 雷射供應商的訂單遞延、取消與價格下滑；模組廠的存貨與 Coherent 自己的存貨沒人盯。\n7 長約以外降價、毛利率目標（2028 年底前單季 45% 以上）下修，或 MACOM、AOI、Aeva、Lumentum 第五座廠的高功率 CW 雷射量產出貨（ew_4034）→ 部分：讀圖第 8 條盯價格下滑（含 Coherent 的外售部分），第 1 條盯 15 家以外的新進者首次量產；毛利率目標下修沒人盯。\n8 光智科技子公司先锐拿不到六吋磷化銦基板的出口許可，或和 Coherent 的最終協議沒簽（ew_4035）→ 對不上。\n合計：11 項裡 0 項完全對上、4 項部分（反證 2、4、6、7）、7 項對不上（K1–K3、反證 1、3、5、8）。另外讀圖九條 2027-03-24／03-31 到期，thesis 那幾條到 2027-05-27／2028-02-29。\n\n另兩處對不上的是規則與文字：\n(a) COHR 是已持有（2026-12-12 21:12 產生的候選板：held），敘事判「不要」。research-drain SKILL 的加碼條件那一條寫「持有但判『不要』的持股其反證與加碼住 thesis，走 thesis mutation（人工 gate）」；敘事自己也寫「它的加碼條件與反證主要住 thesis」「檢核點住 thesis，改它要另外核准」。直接 retire，這檔持股的出場條件就只剩敘事 3 條加讀圖 9 條，上表 7 項沒人盯（INV-3）。\n(b) memo v4 第 5、7 行寫「thesis 狀態仍是 revised」，lifecycle 自 2026-11-06（[906]）已經是 active——memo 開頭過期了；go 之前不改。\n\n所以順序是：①本筆 go → status review_required、next_check 2026-12-19；v4 八條 watch 一條都不動（todo sync 只在 retired 時收）。②研究 session 把 COHR 敘事換一版，接手上表 11 項：每一項要嘛登記成敘事自己的反證或加碼條件，要嘛寫出為什麼不接；同時改掉「六吋產能倍增由讀圖在盯」那一句。③敘事換版之後才提 review_required → retired；那一筆 go 之後，todo sync 收掉 ew_4028–ew_4035（note「thesis retired」）。④同一個時點把 research-drain SKILL 那一句改成「住敘事」（開發項，走 ROADMAP，不在本筆）。\n如果不歸檔（drop）：coherent_cpo 維持 active，繼續當這檔持股的反證住處；ROADMAP 那一項以「不歸檔」收。⚠ drop 一筆 thesis_mutation 時，提案檔不會跟著結案，下次 todo sync 會換號重生（engine_c 的觀測提案 2026-10-14 補過這一面，thesis 這一面沒補；池子裡 8 筆 thesis_mutation 全是 go，從沒撞過）——要 drop 時同一個 session 把提案檔標成 dropped。\n\n核准後同一個 change 會做（只寫 thesis/lifecycle.json）：status → review_required、last_checked → 核准日、next_check → 2026-12-19、mutations 多一筆。\n不含：入圖、任何資本動作與 live、COHR 敘事換版（研究判斷、另做）、retired 的結論（下一筆提案）、research-drain SKILL 的規則修改（開發項）、memo 內容的任何改寫。",
+        "to": "review_required"
       }
     ],
-    "next_check": "2027-02-12",
+    "next_check": "2026-12-19",
     "note": "memo 於 2026-11-05 改寫為 v3（[836]，[906] 核准轉 active）；v2 的 12 月六吋 InP 倍增檢核點已由 2026-11-04 8-K 投影片提前回答（產能年增一倍、早一季，Coherent 自報）",
-    "status": "active",
+    "status": "review_required",
     "ticker": "COHR"
   },
   "sivers": {

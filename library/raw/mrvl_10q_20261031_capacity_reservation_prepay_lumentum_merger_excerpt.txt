@@ -1,0 +1,23 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/1835632/000183563226000034/mrvl-20261031.htm
+
+Excerpt:
+SOURCE: Marvell Technology, Inc. Form 10-Q（期間截至 2026-10-31，accession 0001835632-26-000034）——其他非流動資產表的產能保留預付、承諾附註、晶圓廠集中度風險、期後併購 Lumentum
+URL: https://www.sec.gov/Archives/edgar/data/1835632/000183563226000034/mrvl-20261031.htm（Python urllib＋通用 UA，HTTP 200；HTML 轉文字後逐字照抄，表格儲存格以「 | 」接）
+PUBLISHED: 2026-12-01（申報日）
+RETRIEVED: 2026-12-14
+STORAGE: repo_excerpt（法定公開申報之有限逐字引文）
+NOTE: 客戶／第三方側查核：Marvell 是 Tower 新聞稿裡具名引述的矽光生態夥伴。這份 10-Q 全文沒有「Tower」字樣（ctx 搜尋 0 筆）；產能保留預付只寫「foundries, substrate partners, and test and assembly partners」，晶圓廠只點名 TSMC（先進製程唯一來源）。所以 Marvell 的 7.425 億產能保留預付不能歸給 Tower。期後（2026-11-01）簽約併購 Lumentum：合併後的 Marvell 自己就有雷射、收發器與化合物半導體製造——對 Tower 是客戶結構變化的入口（方向推不出來）。單位：百萬美元。
+
+[EXCERPT — 法定申報之有限逐字引文]
+
+[Other non-current assets]
+| October 31, 2026 | | January 31, 2026 | Other non-current assets: | | | | Prepayments on supply capacity reservation agreements | $ | 742.5 | | | $ | 278.8 |
+
+[Commitments]
+The Company’s commitments primarily consist of purchase obligations with foundry partners and substrate partners, supply capacity reservation payment commitments with foundries, substrate partners, and test and assembly partners, technology license fee obligations and minimum purchase commitments under technology service agreements.
+
+[Risk factors — Regional Concentration]
+Taiwan Semiconductor Manufacturing Company Limited ("TSMC") is currently our sole source foundry for all of our advanced process-node wafers.
+
+[Subsequent event]
+Subsequent to quarter end, on November 1, 2026, we entered into an Agreement and Plan of Merger (“Merger Agreement”) to acquire Lumentum Holdings Inc. (“Lumentum”), a provider of high-performance lasers, optical transceivers, optical circuit switching (“OCS”) and specialized compound semiconductor manufacturing. The merger with Lumentum is expected to offer a highly complementary portfolio spanning leading-edge CMOS, silicon photonics, compound semiconductors, advanced packaging and manufacturing capabilities.
