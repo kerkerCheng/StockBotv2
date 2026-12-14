@@ -1,0 +1,26 @@
+SOURCE: 住友電氣工業（5802）兩份一手：①《Summary of Q&A from FY2026 Interim Financial Results Briefing》（2026-11-30 發布；說明會 2026-11-12 15:00–16:30 線上）②《[Info-communications] Growth strategy of data center-related business》簡報（2026-11-12）第 11 頁
+URL: https://sumitomoelectric.com/sites/default/files/2026-12/download_documents/2026_IR_summaryofqa.pdf ；https://sumitomoelectric.com/sites/default/files/2026-11/download_documents/20261112_ceo_data.pdf
+PUBLISHED: 2026-11-30（問答摘要）／2026-11-12（簡報）
+RETRIEVED: 2026-12-14（通用 UA；pypdf 抽字，逐字）
+STORAGE: repo_excerpt（問答摘要節錄 Info-communications 四題全文；簡報第 11 頁抄抽得出的字，圖上倍數對到哪一年另看渲染圖、標 NOTE）
+NOTE: 同層對手（磷化銦基板第一大，自述）的公司整理問答，不是逐字稿。新的數字：磷化銦基板產能 2029 年為 2024 年的 4.5 倍——我們先前讀到的是 FY2028 達 FY2024 的 3.1 倍（日經）與 2.4 倍（2025-11 簡報），這次把時程延到 2029、倍數拉到 4.5（推一步：2028 那一格沒有提前，加的是 2029 年那一段）。第 11 頁圖註「Standardized by size」「Including non-data center applications」——倍數是折算尺寸、含非資料中心用途。同一頁左圖：資料中心內用的光元件產能 2029 年為 2024 年的 7 倍（2026、2028 各 2 倍、2029 再 1.7 倍；讀圖）。另：資料中心需求「currently unable to meet the demand」；CPO 用 CW-LD「gain traction around 2028」；超大規模業者開始直接簽長約。
+
+【問答摘要｜Info-communications: Overview】
+"Q．In light of the U.S. midterm elections, are there any concerns we should keep an eye on going forward? A．Even if the growth rate of future data center construction were to fall short of expectations, we are currently unable to meet the demand for products for the data centers currently under construction. We will continue to closely monitor the outlook for future demand."
+
+【問答摘要｜Info-communications: Optical Devices, Compound Semiconductor Substrates】
+"Q．What is your approach to expanding the customer base? A．While contracts with transceiver manufacturers are currently the norm, hyperscalers are now taking the initiative to secure devices themselves, creating a trend toward direct contracts with hyperscalers. We will prioritize customers who are willing to sign long-term contracts and expand our customer base primarily among hyperscalers and transceiver manufacturers with whom we can engage in open technical discussions."
+"Q．When do you expect demand in products for CPO to take off? A．We expect demand for CW-LD products for CPO to gain traction around 2028."
+"Q．Sumitomo Electric manufactures not only optical devices but also InP substrates. What are the advantages of this vertical integration? A．There are two advantages to manufacturing InP substrates in-house. First, it ensures a stable supply of substrates. Second, since the quality of the InP substrates determines the performance and quality of the laser diodes, we can gather feedback internally and apply the accumulated expertise to laser development."
+"Q． The plan is to increase InP substrate production capacity in 2029 to 4.5 times the 2024 level. However, compared to competitors, a 4.5-fold increase seems low. A．To begin with, there is a difference in current production volumes, so our starting points are different. Our company holds the top global market share for InP substrates, and since our volume will increase 4.5 times that figure, we believe we hold an advantage in absolute quantity."
+
+【簡報第 11 頁｜抽得出的字】
+"Production Capacity for Optical Devices and InP Substrates"
+"Accelerating the expansion of our production capacity"
+"Optical Devices for Intra-DC & InP substrates"
+"Features : ✓ Large-diameter (4-6 inches) ✓ High quality"
+"Production Capacity InP Substrate (Standardized by size) (Including non-data center applications)"
+"Production Capacity Optical Devices for Intra-DC"
+圖上的字：「2024 2026 2028 2029」「7x」「4.5x」「1.7x」「1.8x」「1.5x」「2x」——抽字後順序打散；下面兩列的年份配對是主 session 2026-12-14 看同一頁的渲染圖讀的（不是抽字）：
+NOTE（讀圖）：左圖「Production Capacity Optical Devices for Intra-DC」：2024→2026「2x」、2026→2028「2x」、2028→2029「1.7x」，2024→2029 大箭頭「7x」。
+NOTE（讀圖）：右圖「Production Capacity InP Substrate」：2024→2026「1.8x」、2026→2028「1.7x」、2028→2029「1.5x」，2024→2029 大箭頭「4.5x」——推一步：2028 年約 3.06 倍（和日經的 3.1 倍同一格，沒有提前），多出來的是 2029 年那一段 1.5 倍。

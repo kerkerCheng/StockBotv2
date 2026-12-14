@@ -1,0 +1,44 @@
+Source URL: https://data.sec.gov/submissions/CIK0001051627.json
+Form 4 URL: https://www.sec.gov/Archives/edgar/data/1051627/000143774926037777/rdgdoc.xml
+Schedule 13G URL: https://www.sec.gov/Archives/edgar/data/1051627/000110465926133869/primary_doc.xml
+Form 144 URL: https://www.sec.gov/Archives/edgar/data/1051627/000194984626000712/primary_doc.xml
+
+Excerpt:
+[EXCERPT — 有限逐字引文] AXT, Inc.（CIK 1051627）2026-11-13 到 2026-12-14 的 SEC 申報：只有三份——Form 4（2026-11-19）、SCHEDULE 13G（2026-12-02）、Form 144（2026-12-08）
+DATE: 2026-11-19／2026-12-02／2026-12-08（各份的 EDGAR 申報日）
+RETRIEVED: 2026-12-14（SEC EDGAR 原檔 XML；通用 UA；逐字）
+NOTE: 申報清單（submissions JSON，2026-12-14 抓）在 10-Q（2026-11-12）之後只有這三份：沒有 8-K、S-3、424B、SC 13D。EDGAR 全文搜尋「Tongmei」2026-11-13 到 2026-12-14、不限申報人：0 筆（讀網頁子代理查，主 session 沒重跑）——通美私募的交割（合約 12-20 期限）、新長約、出口許可、擴產、客戶要回預付，在 SEC 上都還沒有申報；「SEC 上沒有」不等於事情沒發生（公司投資人關係網站 SSL 憑證過期，沒讀到）。
+NOTE: 價格欄（Form 4 的履約價、Form 144 的總市值）照蒐證規則不抄。
+
+【Form 4｜2026-11-19｜accession 0001437749-26-037777】
+<rptOwnerName>YOUNG MORRIS S</rptOwnerName>
+<isDirector>1</isDirector> <isOfficer>1</isOfficer> <officerTitle>CEO</officerTitle>
+<aff10b5One>0</aff10b5One>
+Table I：<transactionDate><value>2026-11-17</value></transactionDate> <transactionCode>M</transactionCode> <transactionShares><value>10526</value> … <transactionAcquiredDisposedCode><value>A</value> … <sharesOwnedFollowingTransaction><value>2182209</value> … <directOrIndirectOwnership><value>D</value>
+Table II：<value>Stock Option (Right to Buy)</value> … <transactionShares><value>10526</value> … <transactionAcquiredDisposedCode><value>D</value> … <expirationDate><value>2027-10-27</value></expirationDate> … <sharesOwnedFollowingTransaction><value>79271</value>
+F1："Represents the exercise of stock options originally granted on 10/27/2017, which first became exercisable on 10/27/2018. All shares subject to this option are fully vested."
+F2："Includes shares held by the Young Family Trust DTD and the Morris Young Family Ltd. Partnership."
+<signatureName>/s/ Jeff Sensiba, Attorney-in-Fact</signatureName> <signatureDate>2026-11-19</signatureDate>
+NOTE: 執行長行使 2017 年授予、2027-10-27 到期的選擇權 10,526 股（代碼 M），這份申報沒有賣出；交易後持股 2,182,209 股含家族信託與家族合夥名下。
+
+【SCHEDULE 13G｜2026-12-02｜accession 0001104659-26-133869】
+<eventDateRequiresFilingThisStatement>11/24/2026</eventDateRequiresFilingThisStatement>
+<designateRulePursuantThisScheduleFiled>Rule 13d-1(c)</designateRulePursuantThisScheduleFiled>
+"1. Citadel Securities LLC may be deemed to beneficially own 3,018,245 Shares."
+"2. Each of Citadel Securities Group LP and Citadel Securities GP LLC may be deemed to beneficially own 3,672,052 Shares."
+"4. Mr. Griffin may be deemed to beneficially own 3,672,052 Shares."
+"2. The number of Shares that each of Citadel Securities Group LP and Citadel Securities GP LLC may be deemed to beneficially own constitutes 5.6% of the Shares outstanding."
+"The percentages reported in this Schedule 13G are based upon 65,722,351 Shares outstanding as of November 4, 2026 (according to the issuer's Form 10-Q as filed with the Securities and Exchange Commission on November 12, 2026)."
+NOTE: 造市商 Citadel Securities 依被動投資人規則申報，持股 5.6%；投票與處分權全是 shared。是外部股東的持股，不是公司增資、不稀釋。
+
+【Form 144｜2026-12-08｜accession 0001949846-26-000712】
+<nameOfPersonForWhoseAccountTheSecuritiesAreToBeSold>CHEN JESSE</nameOfPersonForWhoseAccountTheSecuritiesAreToBeSold>
+<relationshipToIssuer>Director</relationshipToIssuer>
+<noOfUnitsSold>3500</noOfUnitsSold>
+<noOfUnitsOutstanding>65722351</noOfUnitsOutstanding>
+<approxSaleDate>12/08/2026</approxSaleDate>
+<acquiredDate>05/15/2026</acquiredDate>
+<natureOfAcquisitionTransaction>Equity Compensation</natureOfAcquisitionTransaction>
+<nameOfPersonfromWhomAcquired>Issuer</nameOfPersonfromWhomAcquired>
+<nothingToReportFlagOnSecuritiesSoldInPast3Months>Y</nothingToReportFlagOnSecuritiesSoldInPast3Months>
+NOTE: 董事 Jesse Chen 預告賣出 3,500 股（2026-05 拿到的股權報酬），過去三個月沒有賣過；Form 144 只是預告，到 12-14 EDGAR 還沒有對應的 Form 4（讀網頁子代理查他本人的申報清單），實際賣了沒、賣幾股查不到。3,500 股約是流通股數的 0.005%。

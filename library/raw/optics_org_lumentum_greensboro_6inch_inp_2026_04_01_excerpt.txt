@@ -1,0 +1,9 @@
+SOURCE: optics.org〈Lumentum to scale InP lasers at new US fab〉
+URL: https://optics.org/news/lumentum-to-fabricate-inp-lasers-at-major-new-us-fab
+PUBLISHED: 2026-04-01（頁面日期列）
+RETRIEVED: 2026-12-14（通用 UA；HTML 去標籤、空白攤平後逐字照抄）
+STORAGE: repo_excerpt（技術媒體的有限節錄）
+NOTE: 買方（AXT 的六年產能保留協議客戶）的六吋時程：北卡 Greensboro 廠改做六吋磷化銦、2028 年放量；廠房買自 Qorvo（報導約 1,800 萬美元）。技術媒體轉述公司公告，沒寫基板向誰買。和 Coherent（2025 年起量產六吋）對照：第二大雷射廠的六吋晚約三年。
+
+"Lumentum to scale InP lasers at new US fab 6-inch wafer diameter production line in North Carolina will ramp to volume for data center applications in 2028."
+"The 240,000-square-foot site in Greensboro, North Carolina, which has been acquired from RF and power chip specialist Qorvo for a reported $18 million, will be adapted to fabricate photonic components on 6-inch indium phosphide (InP) diameter wafers."

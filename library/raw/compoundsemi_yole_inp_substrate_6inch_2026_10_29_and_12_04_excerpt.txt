@@ -1,0 +1,16 @@
+SOURCE: Compound Semiconductor 兩篇：①〈AI optics: a $30b market waiting on InP〉（2026-10-29，轉述 Yole Group 分析師）②〈A seismic shift in the supply chain〉（2026-12-04，Yole Group 的 Ahmad Abbas、Roy Dagher 署名，出自其報告《Photonics InP and GaAs for AI 2026》）
+URL: https://compoundsemiconductor.net/article/125737/AI_optics_a_USD30b_market_waiting_on_InP ；https://compoundsemiconductor.net/article/126056/A_seismic_shift_in_the_supply_chain
+PUBLISHED: 2026-10-29／2026-12-04（頁面日期列）
+RETRIEVED: 2026-12-14（通用 UA；HTML 去標籤、空白攤平後逐字照抄）
+STORAGE: repo_excerpt（技術媒體的有限節錄）
+NOTE: 研究機構（第三方，不是基板廠）的估計，經技術媒體刊出；各家擴產數字是轉述各廠自己的說法，不是 Yole 另外量的。對 AXT 要緊的三件：①六吋占基板「產值」2026 年 36%、2031 年 93%（產值不是片數——六吋單價高，片數占比會更低）；②「whichever of JX, Sumitomo, AXT and Vital ramps 6-inch yields first will capture most of the market」；③紙上產能約是需求兩倍，扣掉不合格片、出口許可延遲、長約鎖住的量後，可賣的只蓋得住 2026 年需求的一部分，缺口要兩到三年補。2026 年八成雷射還長在 4 吋以下。
+
+【①2026-10-29】
+"Substrate makers are moving just as fast. AXT is doubling capacity in 2026 and again in 2027; Sumitomo targets three times its fiscal-2024 output by fiscal 2028; JX has committed up to around $760m (JPY 120b) to grow seven to ten times, and Vital Materials’ Quzhou project adds 3 million substrates a year by 2029. Despite this investment, InP wafer supply is the real constraint. Capacity looks roughly twice the demand on paper, but once off-spec wafers, export-license delays, and volumes locked by long-term agreements are removed, sellable supply will only cover a portion of the 2026 demand, with a two-to-three-year gap to close."
+"Since February 2025, every Chinese InP shipment needs government approval, which has impacted wafer prices: for example, 6-inch InP wafer prices increased about 70 percent between 2024 and 2026 to roughly $4,000. 3- and 4-inch wafer ASPs follow the same trend in 2026, as AI demand continues to grow."
+"6-inch wafers will comprise 93 percent of InP substrate value by 2031, up from 36 percent today, and whichever of JX, Sumitomo, AXT and Vital ramps 6-inch yields first will capture most of the market. Coherent already produces on 6-inch, yet most laser dies still run on 3-inch and 4-inch. In 2026, 80 percent of lasers are grown on 2, 3 and 4-inch InP wafers. The hard part is crystal growth: InP is brittle and prone to dislocations. The 2.25x area on 6-inch wafers only pays off if regrowth, passivation, and testing yields hold through."
+"By 2031, scale-up links inside the rack will capture 74 percent of bare die value, and three InP technologies, CW-DFB lasers, DWDM laser arrays, and IQ modulators, will take 82 percent of it."
+
+【②2026-12-04（Yole 署名）】
+"With these factors at play, this year’s available supply is falling short of what’s needed, and industry faces a two-to-three-year catch-up. The winners in the InP substrate supply market will be those excelling in shipping the 6-inch format. By 2031, 6-inch InP is expected to represent 93 percent of InP substrate value, compared with 36 percent today. Leading this transition, in terms of device manufacture, is Coherent – it already runs a 6-inch InP production line. But this year, 80 percent of lasers are still produced from 2-inch, 3-inch and 4-inch epiwafers. Hampering efforts to scale production of InP substrates to the 6-inch format are difficulties associated with growing large InP crystals."
+"How much InP epitaxy will IDMs outsource, as their capacity is stretched?"

@@ -1,0 +1,26 @@
+SOURCE: AXT, Inc.（AXTI）在 30th Annual UBS Global Technology and AI Conference 的對談逐字稿（出席：財務長 Gary Fischer、業務開發副總 Tim Bettles；主持 UBS Rob Ruple）——stockanalysis.com 第三方轉錄
+URL: https://stockanalysis.com/stocks/axti/transcripts/821537-30th-annual-ubs-global-technology-and-ai-conference/
+PUBLISHED: 2026-12-02（頁面標的會議日）
+RETRIEVED: 2026-12-14（通用 UA；HTML 去標籤、空白攤平後逐字照抄）
+STORAGE: repo_excerpt（第三方轉錄的有限節錄）
+NOTE: 供應商自述，第三方轉錄、非公司逐字稿。新的話：①六吋——「one company that's leading the way on 6-inch」它在和那一家做開發協議、還在訂規格（沒點名；推一步是 Coherent：同一週 Coherent 自己說是全球第一家把六吋量產的）；②產能——2026 年「more than doubled」、2027 年再翻倍（片數口徑，和 10-29 法說同方向）；③競爭——說日本兩家擴產有困難、日本一家宣布擴 10 倍「about 10%-15% of the total available market by 2032」、中國有新對手；④香港上市——中國子公司赴港 IPO「towards the end of 2027」（贖回條款的合格上市期限是交割後三年）；⑤CPO／scale-in 約 2029 開始。「only three indium phosphide core suppliers」「highest quality」都是自述（L8 弱主張）。頁首帶股價列，照規則不抄。
+
+【Tim Bettles｜2026 年為什麼轉折、對手】
+"Really, there's only three indium phosphide core suppliers in the world. It's been a relatively small market up until recently. We've seen as little as just less than $100 million in total available market, even three or four years ago."
+"Two of our competitors are based in Japan, having a real challenge in increasing capacity of their indium phosphide substrates. Our manufacturing is done in Beijing, in China, and we're in a really fortunate position that we've been able to expand into brownfield facilities within China extremely rapidly. That's why we've seen huge adoption of AXT material over the last 12 months or so."
+
+【Tim Bettles｜scale-in 與 CPO 的時程】
+"We are probably looking in the 2029 kind of range for some scale-in, the beginnings of scale-in. We still have plenty of time to grow. Again, as I want to point out, 2029 may seem like a long time away, but it is coming up real quick. If we need to grow 100x between now and then for the scale-up market, then we have our work cut out in the next few years."
+
+【Tim Bettles｜3 吋→4 吋→6 吋】
+"We're seeing a transition from 3-inch to 4-inch within the community on the laser side of the business right now. 6-inch is real. It's coming. It's happening. Of course, there's one company that's leading the way on 6-inch. We're developing 6-inch product with them. We have a development agreement with that company that we're developing specs. We do engineering products into commercially viable 6-inch."
+
+【Tim Bettles｜毛利率】
+"What we're also seeing is as we've scaled from 3 inch - 6 inch, we're seeing better gross margin from the scaling of the wafer size itself, but we've had to redesign new tool sets and build our own new tool sets for the 6 inch. Now that most of our tool sets coming through are 6 inch compatible, the productivity on these new tool sets is much high"
+
+【Tim Bettles｜接下來 12 個月要看什麼】
+"If you look at it on a pure wafer basis, individual wafers, we more than doubled our capacity in 2026. We've still got some brownfield sites that we'll continue to build capacity in. We'll double those through 2027."
+"And then, of course, we have the IPO on the Hong Kong Stock Exchange for our Chinese subsidiary, something to watch out for as we go towards the end of 2027."
+
+【Tim Bettles｜競爭與擴產】
+"There's a lot of people out there talking about increasing capacity. And we certainly do see some more new competitors come up, certainly in China. One of our Japanese competitors announced a great report two weeks ago about increasing their capacity 10X. That takes them to about, what I would say was about 10%-15% of the total available market by 2032."

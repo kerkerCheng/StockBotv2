@@ -1,0 +1,12 @@
+SOURCE: Applied Optoelectronics（AAOI）在 Raymond James TMT and Consumer Conference 的對談逐字稿（財務長兼策略長 Stefan Murry）——stockanalysis.com 第三方轉錄
+URL: https://stockanalysis.com/stocks/aaoi/transcripts/812488-raymond-james-tmt-and-consumer-conference/
+PUBLISHED: 2026-12-09（頁面標的會議日）
+RETRIEVED: 2026-12-14（通用 UA；HTML 去標籤、空白攤平後逐字照抄）
+STORAGE: repo_excerpt（第三方轉錄的有限節錄）
+NOTE: 買方（光模組廠，向雲南鑫耀簽 2027–2031 年 4 吋長約）的財務長在問「最大的限制」時答磷化銦：供給到 2028 年底都夠、「anticipated shortage kind of didn't really materialize」——比 11-05 法說的「fine through 2027」再往後推一年。是一家買方對自己供給的說法，不是產業全量；全文沒有「substrate」這個字（問題問的是 indium phosphide wafers）。
+
+【Raymond James 分析師提問】
+"If we were to think about maybe risk assessment, what do you see as sort of the biggest constraints? I know we get a lot of questions on indium phosphide wafers. I would love to hear about your commitment there as well."
+
+【Stefan Murry（AOI 財務長）】
+"Yeah. I mean, on indium phosphide, we've said pretty consistently we're okay on indium phosphide. We've got adequate supply through 2027, and as far as we can see right now, well into 2028 or even to the end of 2028. We're not really all that critically focused on indium phosphide right now. As an industry, I think we've done a pretty good job of building indium phosphide capacity so that that anticipated shortage kind of didn't really materialize. We'll see how that plays out in the future, but so far, so good on that, and we feel very confident on that."

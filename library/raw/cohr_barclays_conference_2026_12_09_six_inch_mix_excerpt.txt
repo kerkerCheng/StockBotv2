@@ -1,0 +1,15 @@
+SOURCE: Coherent Corp.（COHR）在 Barclays 24th Annual Global Technology Conference 的對談逐字稿（執行長 Jim Anderson；主持 Barclays Thomas James O'Malley）——stockanalysis.com 第三方轉錄
+URL: https://stockanalysis.com/stocks/cohr/transcripts/827871-barclays-24th-annual-global-technology-conference/
+PUBLISHED: 2026-12-09（頁面標的會議日）
+RETRIEVED: 2026-12-14（通用 UA；HTML 去標籤、空白攤平後逐字照抄）
+STORAGE: repo_excerpt（第三方轉錄的有限節錄）
+NOTE: 買方（基板客戶、自己有雷射廠）的執行長。講的是它自己的磷化銦「元件」產能（雷射與檢光器晶圓廠），不是基板供應商：9 月那一季六吋與三吋各半、明年底約 75% 以上是六吋、明年再翻倍以上、不到 24 個月四倍；「primary constraint has been around indium phosphide capacity」指的是它自己的元件產能；「not 100% insourced」是雷射自製率。全文沒有「substrate」這個字、沒有點名任何基板供應商。推一步：它的新增量幾乎全是六吋，而 AXT 的六吋還在和「leading the way on 6-inch」那一家做開發協議（AXT 12-02 UBS）。
+
+【Jim Anderson｜六吋與產能】
+"We are the first in the world to ramp six-inch into full volume production. We started that now over a year ago. We're ramping at two different manufacturing sites, soon to be a third manufacturing site. As of the September quarter, we had doubled year-over-year our indium phosphide, our total indium phosphide output, including both three-inch and six-inch. As of the September quarter, we were at about a 50/50 mix, about half is six-inch capacity, about half is three-inch capacity. And then, I think you asked, by the end of next year, we'll probably be about a 75%, maybe a little bit more six-inch versus three-inch. What we're planning to do is more than double capacity again by this time next year. The vast majority of that expansion will be six-inch capacity, because by using six-inch wafers, we can scale capacity much faster, and the cost structure is much better. It is less than half the cost of producing on three-inch wafers. We are very, very aggressively ramping our capacity. Over a less than 24-month period, we will have quadrupled our indium phosphide capacity."
+
+【Jim Anderson｜限制在哪】
+"Yeah, and the constraint, I think if you look over the last 12-18 months, our primary constraint has been around indium phosphide capacity. That's why we've been so focused on expanding that, right? That's why we doubled year-over-year. We're planning to more than double over the next year"
+
+【Jim Anderson｜自製率與毛利】
+"In addition, a really meaningful driver here will be increasing the percentage of our internal indium phosphide products. As we do that has a meaningful impact to our gross margin. Because right now, we're not 100% insourced. While we've been doubling and more than doubling, I think by now we've probably quadrupled our indium phosphide capacity, but our transceiver revenue has also doubled."

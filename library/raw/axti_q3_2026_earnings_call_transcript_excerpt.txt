@@ -36,3 +36,14 @@ NOTE: 第三方機器轉錄（非發行人申報、tier 1-2）；ASR 把「indiu
 
 [轉錄站自寫的摘要欄（不是講者原話，只當索引）]
 "Q4 realizable revenue approximately $90 million permits secured or not required Q4 non-GAAP operating expenses approximately $13 million Q4 non-GAAP net income 57 to 59 cents per share Q4 GAAP net income 56 to 58 cents per share"
+
+【2026-12-14 補節錄】（同一頁 gloom.sh 逐字稿，2026-12-14 重抓、HTML 攤平、空白正規化，逐字；補第四季展望與毛利率兩段。ASR 把 GAAP 轉成「gap」、Morris 轉成「Morse」，照轉錄稿保留）
+
+[19:05 Gary Fischer, Chief Financial Officer（同一段，接在「approximately 90 million in revenue」之後）]
+"Further improvement depends on a number of factors, including total revenue as it relates to revenue mixed by product, absorption of fixed costs, and our ability to continue to drive better manufacturing efficiency. With regards to operating expense, we expect that it will be approximately 13 million in Q4 on a non-gap basis and approximately our non-gap net income will be in the range of 57 to 59 cents, and gap net income will be in the range of 56 to 58 cents. We estimate the share count for Q4 will be approximately 66.1 million shares."
+
+[27:08 Gary Fischer, Chief Financial Officer]
+"But I do think our gross margin will go up some more. I don't think we peaked. And I think it's reasonable to expect that it could begin with a six in the next quarter, not a high six."
+
+NOTE: 第二份全文逐字稿（investing.com，本機下載 403，讀網頁子代理經 WebFetch 讀到）同一段寫「non-GAAP net income will be in the range of $0.57-$0.59」「GAAP net income will be in the range of $0.56-$0.58.」，另有「approximately $14 million on a GAAP basis」（GAAP 營業費用）——未逐字核對，只當交叉核對。兩份都沒有給第四季毛利率的數字，只有上面那句。新聞稿（8-K 附件 99.1）沒有展望段。
+NOTE（推一步，主 session 算）：GAAP 每股 0.56–0.58 美元 × 約 6,610 萬股＝約 3,700–3,830 萬美元，÷ 約 9,000 萬營收＝約 41–43% 淨利率（歸屬母公司、通美私募交割前的持股）。
