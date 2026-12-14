@@ -1,0 +1,110 @@
+{
+  "claims": [
+    {
+      "confidence": 0.55,
+      "demand_proof_level": "guided",
+      "disproof_condition": "條件：iPronics 或第三方一手寫出它的 OCS 不是矽光波導切換（改用 MEMS 等其他核心）、停產或公司解散／被併後停線。核查頻率：每半年（iPronics 新聞稿與 OFC 展前發稿）。觸發後 48 小時：降這條邊的 confidence，重讀 MEMS 鏡陣列層讀圖的替代路線一格。",
+      "id": "ipronics_series_b_sip_ocs_2026_09_02_cl1",
+      "source_ids": [
+        "ipronics_series_b_sip_ocs_2026_09_02_s1",
+        "ipronics_series_b_sip_ocs_2026_09_02_s3",
+        "ipronics_series_b_sip_ocs_2026_09_02_s4",
+        "ipronics_series_b_sip_ocs_2026_09_02_s5"
+      ],
+      "statement": "iPronics' own 2026-09-02 Series B release (reprinted in full by VMblog) says it has developed a compact, purpose-built OCS platform built on silicon photonics for AI infrastructure and scale-up networking; a co-lead investor calls it solid-state optical switching. NVIDIA joined the round. Vendor self-report: no named customer, volume or price; investor participation is not a purchase.",
+      "subject_id": "e1"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {
+        "sole_source": false
+      },
+      "confidence": 0.6,
+      "dst_id": "tech:ocs_waveguide_sip",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "ipronics_series_b_sip_ocs_2026_09_02_s2",
+        "ipronics_series_b_sip_ocs_2026_09_02_s3",
+        "ipronics_series_b_sip_ocs_2026_09_02_s4",
+        "ipronics_series_b_sip_ocs_2026_09_02_s5"
+      ],
+      "src_id": "co:ipronics"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "network_systems",
+      "aliases": [],
+      "attributes": {},
+      "confidence": 0.9,
+      "id": "co:ipronics",
+      "name": "iPronics",
+      "role": null,
+      "source_ids": [
+        "ipronics_series_b_sip_ocs_2026_09_02_s1",
+        "ipronics_series_b_sip_ocs_2026_09_02_s4"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "device_chip",
+      "aliases": [
+        "waveguide OCS",
+        "SiP waveguide OCS"
+      ],
+      "attributes": {},
+      "confidence": 0.7,
+      "id": "tech:ocs_waveguide_sip",
+      "name": "Waveguide (SiP) optical circuit switch",
+      "role": null,
+      "source_ids": [
+        "ipronics_series_b_sip_ocs_2026_09_02_s4",
+        "ipronics_series_b_sip_ocs_2026_09_02_s5"
+      ],
+      "type": "TechNode"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "ipronics_series_b_sip_ocs_2026_09_02",
+    "evidence_tier": 2,
+    "origin_entity": "iPronics（公司通稿）",
+    "permission_basis": "iPronics 2026-09-02 Series B 通稿（vmblog 全文轉載，頁首「Published: September 2, 2026」）；只保留研究必要的逐字。HPCwire 轉載抓取連線失敗、未讀；optics.org 2026-09-03 改寫版讀過、不入包。",
+    "published_at": "2026-09-02",
+    "publisher": "VMblog（轉載 iPronics 通稿）",
+    "retrieved_at": "2026-12-14",
+    "source_type": "news",
+    "storage_permission": "repo_excerpt",
+    "title": "iPronics Raises $125 Million to Scale Programmable Optical Networking for AI Data Centers（iPronics 通稿，vmblog 轉載）",
+    "url": "https://vmblog.com/news/ipronics-raises-125-million-to-scale-programmable-optical-networking-for-ai-data-centers/"
+  },
+  "sources": [
+    {
+      "id": "ipronics_series_b_sip_ocs_2026_09_02_s1",
+      "locator": "第一段",
+      "quote": "iPronics announced $125 million in Series B funding co-led by Maverick Silicon and Light Street Capital. NVIDIA joined the round, with participation from new and existing investors including Triatomic Capital, Bosch Ventures, Catalight Capital, European Innovation Council Fund, The Tate Family Trust, Fine Structure Ventures, Amadeus Capital Partners, Build Collective, and Criteria Venture Tech."
+    },
+    {
+      "id": "ipronics_series_b_sip_ocs_2026_09_02_s2",
+      "locator": "第三段首句",
+      "quote": "The adoption of optical circuit switching (OCS) is accelerating across AI data center networks, with deployments across a range of connectivity applications."
+    },
+    {
+      "id": "ipronics_series_b_sip_ocs_2026_09_02_s3",
+      "locator": "第三段第二句",
+      "quote": "As AI clusters grow, the demands of scale-up networking are accelerating the transition from copper to optics and creating the need for a new generation of high-density scale-up switching solutions."
+    },
+    {
+      "id": "ipronics_series_b_sip_ocs_2026_09_02_s4",
+      "locator": "第三段第三句",
+      "quote": "Built on silicon photonics, iPronics has developed a compact, purpose-built OCS platform designed to address the connectivity requirements of AI infrastructure, helping hyperscalers expand AI capacity while managing cost, power and complexity."
+    },
+    {
+      "id": "ipronics_series_b_sip_ocs_2026_09_02_s5",
+      "locator": "Light Street Capital 合夥人引言",
+      "quote": "We believe iPronics offers the most scalable and cost-effective approach to solid-state optical switching at the interconnect layer, a critical requirement for meeting AI compute demand over the next decade."
+    }
+  ]
+}

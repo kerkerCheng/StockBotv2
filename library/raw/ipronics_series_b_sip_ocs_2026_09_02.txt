@@ -1,0 +1,17 @@
+Source URL: https://vmblog.com/news/ipronics-raises-125-million-to-scale-programmable-optical-networking-for-ai-data-centers/
+
+Excerpt:
+SOURCE: iPronics 通稿〈iPronics Raises $125 Million to Scale Programmable Optical Networking for AI Data Centers〉（VMblog 全文轉載）
+URL: https://vmblog.com/news/ipronics-raises-125-million-to-scale-programmable-optical-networking-for-ai-data-centers/
+PUBLISHED: 2026-09-02（轉載頁頁首「Published: September 2, 2026」；optics.org 改寫版 2026-09-03）
+RETRIEVED: 2026-12-14
+STORAGE: repo_excerpt（公開新聞稿之有限逐字引文）
+NOTE: 通稿只寫「Built on silicon photonics」與投資人說的「solid-state optical switching」，沒有直接寫 waveguide；對應 12-12 入圖的 Lumentum ITU 比較表「Waveguide … (SiP)」那條路線（tech:ocs_waveguide_sip）是本包的判讀。NVIDIA 參投不是採購。
+
+[EXCERPT — 公開新聞稿之有限逐字引文]
+
+第一段：iPronics announced $125 million in Series B funding co-led by Maverick Silicon and Light Street Capital. NVIDIA joined the round, with participation from new and existing investors including Triatomic Capital, Bosch Ventures, Catalight Capital, European Innovation Council Fund, The Tate Family Trust, Fine Structure Ventures, Amadeus Capital Partners, Build Collective, and Criteria Venture Tech.
+第三段首句：The adoption of optical circuit switching (OCS) is accelerating across AI data center networks, with deployments across a range of connectivity applications.
+第三段第二句：As AI clusters grow, the demands of scale-up networking are accelerating the transition from copper to optics and creating the need for a new generation of high-density scale-up switching solutions.
+第三段第三句：Built on silicon photonics, iPronics has developed a compact, purpose-built OCS platform designed to address the connectivity requirements of AI infrastructure, helping hyperscalers expand AI capacity while managing cost, power and complexity.
+Light Street Capital 合夥人引言：We believe iPronics offers the most scalable and cost-effective approach to solid-state optical switching at the interconnect layer, a critical requirement for meeting AI compute demand over the next decade.
