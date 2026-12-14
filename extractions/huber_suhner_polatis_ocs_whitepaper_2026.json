@@ -1,0 +1,106 @@
+{
+  "claims": [
+    {
+      "confidence": 0.65,
+      "demand_proof_level": "guided",
+      "disproof_condition": "條件：HUBER+SUHNER 年報或新聞稿寫出 POLATIS 停產、出售，或改用 MEMS／其他切換核心；或第三方一手寫出 DirectLight 不是壓電致動。核查頻率：每半年（HUBER+SUHNER 半年報與年報）。觸發後 48 小時：降這條邊的 confidence，重讀 MEMS 鏡陣列層讀圖的替代路線一格。",
+      "id": "huber_suhner_polatis_ocs_whitepaper_2026_cl1",
+      "source_ids": [
+        "huber_suhner_polatis_ocs_whitepaper_2026_s1",
+        "huber_suhner_polatis_ocs_whitepaper_2026_s2",
+        "huber_suhner_polatis_ocs_whitepaper_2026_s3"
+      ],
+      "statement": "HUBER+SUHNER's own POLATIS white paper (undated) states the POLATIS switching core does not use robotic arms or MEMS-mounted mirrors; its patented DirectLight beam-steering uses compact piezo-electric actuators to align collimated beams, and POLATIS OCS are offered for colocation, hyperscale and telecom data centers. Vendor self-report: no named customer, volume or price in this document.",
+      "subject_id": "e1"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {
+        "sole_source": false
+      },
+      "confidence": 0.7,
+      "dst_id": "tech:ocs_piezoelectric",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "huber_suhner_polatis_ocs_whitepaper_2026_s1",
+        "huber_suhner_polatis_ocs_whitepaper_2026_s2",
+        "huber_suhner_polatis_ocs_whitepaper_2026_s3",
+        "huber_suhner_polatis_ocs_whitepaper_2026_s4"
+      ],
+      "src_id": "co:huber_suhner"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "network_systems",
+      "aliases": [
+        "HUBER+SUHNER",
+        "Huber+Suhner Polatis"
+      ],
+      "attributes": {},
+      "confidence": 0.9,
+      "id": "co:huber_suhner",
+      "name": "Huber+Suhner AG",
+      "role": null,
+      "source_ids": [
+        "huber_suhner_polatis_ocs_whitepaper_2026_s2",
+        "huber_suhner_polatis_ocs_whitepaper_2026_s3"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "device_chip",
+      "aliases": [
+        "piezo-electric OCS"
+      ],
+      "attributes": {},
+      "confidence": 0.7,
+      "id": "tech:ocs_piezoelectric",
+      "name": "Piezo-electric optical circuit switch",
+      "role": null,
+      "source_ids": [
+        "huber_suhner_polatis_ocs_whitepaper_2026_s1",
+        "huber_suhner_polatis_ocs_whitepaper_2026_s2"
+      ],
+      "type": "TechNode"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "huber_suhner_polatis_ocs_whitepaper_2026",
+    "evidence_tier": 2,
+    "origin_entity": "HUBER+SUHNER（公司文件）",
+    "permission_basis": "HUBER+SUHNER 公司官網公開的 POLATIS 產品白皮書 PDF〈Advancing software-controlled optical circuit switching〉；只保留研究必要的逐字。文件內沒有發佈日期（PDF 中繼資料 CreationDate 2026-05-25 是檔案產生日、不當發佈日），published_at 留空。",
+    "published_at": null,
+    "publisher": "HUBER+SUHNER",
+    "retrieved_at": "2026-12-14",
+    "source_type": "datasheet",
+    "storage_permission": "repo_excerpt",
+    "title": "Advancing software-controlled optical circuit switching（HUBER+SUHNER POLATIS 產品白皮書）",
+    "url": "https://www.hubersuhner.com/Asset/eyJpZGVudGlmaWVyIjo3MzcxNSwidHlwZSI6ImFzc2V0In0%3D/kDYJ752w_7qwYtUL/Advancing_software_-_controlled_optical_circuit_switching.pdf"
+  },
+  "sources": [
+    {
+      "id": "huber_suhner_polatis_ocs_whitepaper_2026_s1",
+      "locator": "第 13 頁〈The patented DirectLight™ optical switch technology〉第一句",
+      "quote": "The POLATIS optical switching core does not rely on moving parts such as robotic arms or MEMS-mounted mirrors to create and maintain optical connections."
+    },
+    {
+      "id": "huber_suhner_polatis_ocs_whitepaper_2026_s2",
+      "locator": "第 13 頁同節第二句",
+      "quote": "Instead, the HUBER+SUHNER-patented DirectLight™ beam-steering technology makes connections using compact piezo-electric actuators to align collimated beams of light from opposing arrays of input and output fibers with minimal loss, distortion or interference between paths."
+    },
+    {
+      "id": "huber_suhner_polatis_ocs_whitepaper_2026_s3",
+      "locator": "第 8 頁〈POLATIS applications〉前言",
+      "quote": "POLATIS offers software-controlled optical circuit switches for provisioning, protecting and monitoring within colocation, hyperscale and telecoms data centers and in broadcasting production centers."
+    },
+    {
+      "id": "huber_suhner_polatis_ocs_whitepaper_2026_s4",
+      "locator": "第 1 頁 簡介",
+      "quote": "The POLATIS range is equipped with our patented DirectLight™ technology, making it the only optical circuit switch that can hold dark fiber connections"
+    }
+  ]
+}

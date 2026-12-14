@@ -1,0 +1,16 @@
+Source URL: https://www.hubersuhner.com/Asset/eyJpZGVudGlmaWVyIjo3MzcxNSwidHlwZSI6ImFzc2V0In0%3D/kDYJ752w_7qwYtUL/Advancing_software_-_controlled_optical_circuit_switching.pdf
+
+Excerpt:
+SOURCE: HUBER+SUHNER POLATIS 產品白皮書〈Advancing software-controlled optical circuit switching〉（公司官網 PDF）
+URL: https://www.hubersuhner.com/Asset/eyJpZGVudGlmaWVyIjo3MzcxNSwidHlwZSI6ImFzc2V0In0%3D/kDYJ752w_7qwYtUL/Advancing_software_-_controlled_optical_circuit_switching.pdf
+PUBLISHED: 不明（文件內沒有日期；PDF 中繼資料 CreationDate 2026-05-25 是檔案產生日——published_at 留空，不拿抓取日冒充）
+RETRIEVED: 2026-12-14
+STORAGE: repo_excerpt（公開產品文件之有限逐字引文）
+NOTE: 本機沒有 PDF 套件，用標準庫解開 FlateDecode 串流拼字；PDF 字型把 st／rt／rf／ft／ff／tf 排成合字，已還原成兩個字母，斷行連字號（collimat- ed）已接回——除此之外逐字。第 13 頁另寫 POLATIS 核心不用機械手臂也不用 MEMS 鏡，和 12-12 入圖的 Lumentum ITU 投影片註腳「Huber+Suhner Polatis [piezo-electric]」是同一件事的公司自述。
+
+[EXCERPT — 公開產品文件之有限逐字引文]
+
+第 13 頁〈The patented DirectLight™ optical switch technology〉第一句：The POLATIS optical switching core does not rely on moving parts such as robotic arms or MEMS-mounted mirrors to create and maintain optical connections.
+第 13 頁同節第二句：Instead, the HUBER+SUHNER-patented DirectLight™ beam-steering technology makes connections using compact piezo-electric actuators to align collimated beams of light from opposing arrays of input and output fibers with minimal loss, distortion or interference between paths.
+第 8 頁〈POLATIS applications〉前言：POLATIS offers software-controlled optical circuit switches for provisioning, protecting and monitoring within colocation, hyperscale and telecoms data centers and in broadcasting production centers.
+第 1 頁 簡介：The POLATIS range is equipped with our patented DirectLight™ technology, making it the only optical circuit switch that can hold dark fiber connections
