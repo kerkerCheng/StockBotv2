@@ -233,6 +233,8 @@ def processing_lines(store: Mapping[str, Any], *, now: datetime, hours: int | No
             else:
                 by_rule += 1
         for move in lead.get("transitions") or ():
+            if (move or {}).get("via"):
+                continue  # 簿記改站（`leads.reconcile_action_leads`）不是研究到終局（L14-5）
             moment = _stamp((move or {}).get("at"))
             if moment is not None and moment >= cutoff and move.get("to") in finished:
                 finished[move["to"]] += 1

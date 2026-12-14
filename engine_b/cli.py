@@ -333,6 +333,28 @@ def _cmd_trace_watch_sync(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_reconcile_action_leads(args: argparse.Namespace) -> int:
+    """線索的站跟著它綁的入圖包走（`leads.reconcile_action_leads`）：停放卻有包的改回已備包或已入圖。
+
+    `audit invariants` 的 Lifecycle 報「停放卻綁著有效入圖包」時跑這一個。純簿記、零 token、只動 pq1 狀態；
+    `--dry-run` 只印收據不寫檔。改到已備包的，接著照常 complete-ra。
+    """
+    store = leads.load(args.leads)
+    result = leads.reconcile_action_leads(store)
+    if not args.dry_run and result["moved"]:
+        leads.save(store, args.leads)
+    if args.json:
+        print(json.dumps({**result, "dry_run": bool(args.dry_run)}, ensure_ascii=False, indent=2))
+        return 0
+    station = {"action_prepared": "已備包", "applied": "已入圖", "parked": "停放"}
+    print(f"線索對站{'（試跑，未寫檔）' if args.dry_run else ''}：看了 {result['examined']} 則綁著入圖包的線索，"
+          f"改站 {len(result['moved'])} 則")
+    for row in result["moved"]:
+        number = f"[{row['pq2']}]" if row.get("pq2") else row["research_action_id"]
+        print(f"  {row['lead_id']}：{station.get(row['from'], row['from'])} → {station.get(row['to'], row['to'])}（包 {number}）")
+    return 0
+
+
 def _cmd_drain(args: argparse.Namespace) -> int:
     """列出 pq1 接下來的 bounded jobs，供 agent 逐個研究與 checkpoint。
 
@@ -1094,6 +1116,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_sync.add_argument("--dry-run", action="store_true", help="只印收據，不寫檔")
     p_sync.add_argument("--json", action="store_true")
     p_sync.set_defaults(func=_cmd_trace_watch_sync)
+
+    p_reconcile = sub.add_parser(
+        "reconcile-action-leads",
+        help="線索的站跟著它綁的入圖包走：停放卻有包的改回已備包／已入圖（Lifecycle 稽核報紅時跑；零 token）",
+    )
+    p_reconcile.add_argument("--dry-run", action="store_true", help="只印收據，不寫檔")
+    p_reconcile.add_argument("--json", action="store_true")
+    p_reconcile.set_defaults(func=_cmd_reconcile_action_leads)
 
     p_drain = sub.add_parser("drain", help="列出 pq1 接下來該處理的 leads（依 priority）")
     p_drain.add_argument("--limit", type=int, default=None,

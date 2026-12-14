@@ -18,7 +18,7 @@ import os
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable, Mapping
+from typing import Any, Callable, Iterable, Mapping
 from urllib.parse import urlsplit, urlunsplit
 
 from access_failures import FAILURE_CLASSES
@@ -665,6 +665,136 @@ def _record_trace_history(lead: dict[str, Any], updates: Mapping[str, Any], *, a
         lead.setdefault("trace_history", []).append({"at": at, **before})
 
 
+# ---------------------------------------------------------------------------
+# 有包的線索不停放（2026-12-14 使用者「改吧」）
+# ---------------------------------------------------------------------------
+# 事發：12-13 排程那一輪把 [1048] 的來源線索從 researching 直接停放（包已備好、等核准），complete-ra 把停放讀成
+# 「我們決定不要」所以拒收——兩邊各自正確，合起來是一個洞（L12：停放一個字裝了「等事件」「判不入圖」「做完等核准」三種意思）。
+# 同日盤點另有一則（Tower 7 月 6-K）：包 7 月就入圖，線索一直沒記 applied，11-04 被叫醒後又停回去。
+# research-drain 的「產出入圖包 → advance action_prepared」早就寫著，排程沒照做——所以擋在寫入端，不靠段落。
+
+#: Research Action 狀態（`intake.actions` 的封閉字彙）裡，內容已在圖上的。
+RA_IN_GRAPH_STATES = frozenset({"applied", "committed_not_pushed", "pushed"})
+#: 已備包、還沒入圖的。
+RA_PREPARED_STATES = frozenset({"ready", "applying", "partial"})
+#: 有「站」可對的線索狀態：applied 是終點；triaged_no_go 綁著包是別處自相矛盾，不在這裡改。
+_RECONCILABLE_STATUSES = frozenset({"pending", "triaged_go", "researching", "action_prepared", "parked"})
+
+
+def live_action_binding(
+    refs: Mapping[str, Any] | None,
+    *,
+    action_state: str | None,
+    pool_items: Iterable[Mapping[str, Any]] | None,
+) -> dict[str, Any] | None:
+    """線索綁的入圖包（`refs.research_action_id`）還有效嗎？有效就回它該在的站，沒有包或包已失效回 None。
+
+    「停放」只留給沒有包的線索（在等事件，或判定不入圖）；綁著有效的包，站只能是 `action_prepared`（等核准）
+    或 `applied`（已入圖）。機械判法，只讀 RA 自己的狀態與待辦池：
+    ① 待辦池有這個包、還沒結 → 等核准，`action_prepared`（核准後 complete-ra 自己記成 applied）；
+    ② RA 內容已在圖上 → `applied`；
+    ③ 包被 drop → 沒有包（可以停放）；
+    ④ 已備包、還沒鑄號（prepare 完、`todo sync` 前）→ `action_prepared`；
+    ⑤ 其餘（過期、讀不到）→ 不算有效。
+    """
+    ra = str((refs or {}).get("research_action_id") or "").strip()
+    if not ra:
+        return None
+    entries = [item for item in pool_items or ()
+               if item.get("type") == "ra_admission" and item.get("ref_id") == ra]
+    still_open = next((item for item in entries if not item.get("resolution")), None)
+    if still_open is not None:
+        return {"research_action_id": ra, "where": "awaiting", "target": "action_prepared",
+                "pq2": still_open.get("n")}
+    if action_state in RA_IN_GRAPH_STATES:
+        return {"research_action_id": ra, "where": "in_graph", "target": "applied", "pq2": None}
+    if any(item.get("resolution") == "drop" for item in entries):
+        return None
+    if action_state in RA_PREPARED_STATES:
+        return {"research_action_id": ra, "where": "awaiting", "target": "action_prepared", "pq2": None}
+    return None
+
+
+def _action_facts(action_id: str) -> tuple[str | None, list[dict[str, Any]]]:
+    """RA 自己的狀態＋待辦池項目（測試 monkeypatch 這一個）。讀不到的 RA 當成沒有有效的包——
+    擋的是「明知有包還停放」，不是 RA 檔的健康（那由 complete-ra 與 Lifecycle 稽核各自管）。"""
+    try:
+        from intake.actions import read_action
+
+        state = (read_action(action_id) or {}).get("state")
+    except Exception:  # noqa: BLE001 — id 不合法、檔不在、壓縮過：都不是「有效的包」
+        state = None
+    try:
+        from engine_b import todo
+
+        items = list(todo.load().get("items") or [])
+    except Exception:  # noqa: BLE001 — 待辦池讀不到時只剩 RA 狀態可判（②④ 照擋）
+        items = []
+    return state, items
+
+
+def _refuse_parking_a_live_action(lead_id: str, refs: Mapping[str, Any]) -> None:
+    ra = str(refs.get("research_action_id") or "").strip()
+    if not ra:
+        return
+    state, items = _action_facts(ra)
+    binding = live_action_binding(refs, action_state=state, pool_items=items)
+    if binding is None:
+        return
+    if binding["where"] == "awaiting":
+        number = f"[{binding['pq2']}]" if binding.get("pq2") else "還沒鑄號"
+        where = f"還在等核准（{number}）"
+        fix = (f"改 `advance {lead_id} action_prepared --ref research_action_id={ra}`，"
+               "核准後 complete-ra 會把它記成 applied")
+    else:
+        where = "已入圖"
+        fix = "它該是 applied：跑 `python -m engine_b.cli reconcile-action-leads`"
+    raise LeadStateError(
+        f"{lead_id} 綁著入圖包 {ra}（{where}）——有包的線索不停放：{fix}。"
+        "還想等下一個事件，就登記成等待（敘事的反證或加碼條件），不靠停放")
+
+
+#: 簿記改站寫進 `transitions` 時帶的 `via`——每日訊息的「研究到終局」與待做清單的處理數不把它算成研究（L14-5）。
+RECONCILE_VIA = "reconcile_action_leads"
+
+
+def reconcile_action_leads(
+    store: dict[str, Any],
+    *,
+    facts: Callable[[str], tuple[str | None, list[dict[str, Any]]]] | None = None,
+    at: str | None = None,
+) -> dict[str, Any]:
+    """線索的站跟著它綁的入圖包走：停放卻有包、或站不對的，改到 `live_action_binding` 說的那一站。
+
+    純簿記——包的狀態是既成事實，不判斷、不動圖、不重寫 triage；原本的停放理由照留在 refs，
+    每筆留 `reconciled` 收據並在 `transitions` 帶 `via`。這是刻意繞過 `ALLOWED_TRANSITIONS` 的唯一一條路
+    （停放 → applied 不在表上），所以只准走到包決定的那一站。`audit invariants` 的 Lifecycle 對
+    「停放卻綁著有效入圖包」報 FAIL，consumer 就是這一個（INV-4）。
+    """
+    lookup = facts or _action_facts
+    stamp = at or _now()
+    examined = 0
+    moved: list[dict[str, Any]] = []
+    for lead_id, lead in store["leads"].items():
+        status = str(lead.get("status") or "")
+        refs = lead.get("refs") or {}
+        ra = str(refs.get("research_action_id") or "").strip()
+        if status not in _RECONCILABLE_STATUSES or not ra:
+            continue
+        examined += 1
+        state, items = lookup(ra)
+        binding = live_action_binding(refs, action_state=state, pool_items=items)
+        if binding is None or binding["target"] == status:
+            continue
+        move = {"at": stamp, "from": status, "to": binding["target"], "via": RECONCILE_VIA}
+        lead["status"] = binding["target"]
+        lead.setdefault("transitions", []).append(move)
+        receipt = {**move, "research_action_id": ra, "where": binding["where"], "pq2": binding.get("pq2")}
+        lead.setdefault("reconciled", []).append(receipt)
+        moved.append({"lead_id": lead_id, **receipt})
+    return {"at": stamp, "examined": examined, "moved": moved}
+
+
 def advance(
     store: dict[str, Any],
     lead_id: str,
@@ -695,6 +825,7 @@ def advance(
             f"{lead_id} 被排回前的結論是 trace_status={previous}（停放理由：{str(refs_before.get('parked_reason') or '')[:80]}）；"
             f"這次要改成 {incoming}——確定前次結論不再成立就加 --replace-trace-status（舊值會留在 trace_history）")
     if to_status == "parked":
+        _refuse_parking_a_live_action(lead_id, {**refs_before, **cleaned_ref})
         merged = {**refs_before, **cleaned_ref}
         trigger = str(merged.get("trace_next_trigger") or "").strip()
         explicit = {"trace_trigger_kind", "trace_trigger_entities"} & set(cleaned_ref)

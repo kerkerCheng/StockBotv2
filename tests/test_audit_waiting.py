@@ -157,6 +157,31 @@ def test_legitimate_watch_states_pass_lifecycle(world) -> None:
     assert checks.check_lifecycle().status.name == "PASS"
 
 
+def test_parked_lead_bound_to_a_live_package_fails_lifecycle(world, monkeypatch) -> None:
+    """停放卻綁著有效入圖包（2026-12-14：[1048] 那則等核准、Tower 7 月 6-K 那則已入圖）——應恆為 0；
+    被 drop 的包不算（照樣能停放）。consumer 是 `reconcile-action-leads`。"""
+    open_ra, pushed_ra, dropped_ra = ("ra_" + c * 32 for c in "abc")
+    states = {open_ra: "pushed", pushed_ra: "pushed", dropped_ra: "partial"}
+    monkeypatch.setattr(sources, "research_action_state", states.get)
+    world["items"] = [_item(1048, "ra_admission", ref_id=open_ra),
+                      _item(1047, "ra_admission", ref_id=dropped_ra, resolution="drop", resolved_at=_ago(days=1))]
+    world["leads"] = {
+        "lead_wait": {"status": "parked", "refs": {"research_action_id": open_ra}},
+        "lead_done": {"status": "parked", "refs": {"research_action_id": pushed_ra}},
+        "lead_drop": {"status": "parked", "refs": {"research_action_id": dropped_ra}},
+        "lead_applied": {"status": "applied", "refs": {"research_action_id": pushed_ra}},
+    }
+    result = checks.check_lifecycle()
+    assert result.status.name == "FAIL"
+    text = _findings(result)
+    assert "lead_wait" in text and "[1048]" in text and "已備包" in text
+    assert "lead_done" in text and "已入圖" in text
+    assert "lead_drop" not in text and "lead_applied" not in text
+
+    del world["leads"]["lead_wait"], world["leads"]["lead_done"]
+    assert checks.check_lifecycle().status.name == "PASS"
+
+
 # ---------------------------------------------------------------------------
 # Expiry（A7：到期之後有沒有去處）
 # ---------------------------------------------------------------------------

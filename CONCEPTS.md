@@ -134,6 +134,14 @@ The set of claims whose sources all share a single `origin_entity`, derived on d
 The set of `parked` leads whose source tracing did not reach a verbatim primary document, each carrying `trace_status`, `trace_next_trigger`, `trace_attempts_ref` and `trace_requires_user` in its `refs`. Listed by `engine_b.cli trace-backlog`. Leads whose trace succeeded (`original_obtained`) are filtered out — "traced but not graph-worthy" and "could not trace" are different dispositions and only the latter belongs here. `trace_requires_user=false` means a scheduled or event-triggered recheck suffices and it consumes no pq2 number. Distinct from Corroboration Backlog (single-origin claims already in the graph) and from a company's order backlog.
 *Avoid:* park list, unresolved leads
 
+### 停放（parked）
+一則 lead 不再往入圖走、離開工作中，但不刪。lead 的路是 待判 → 判 go → 研究中 → 已備包（`action_prepared`）→ 已入圖（`applied`，終點）；
+停放是除了已入圖以外每一站都能走的側門，出口只有回待判、或被等待叫醒排回 pq1。停的當下寫三件事：追源結論（`trace_status`，是否終局分開「在等事件」與「判不入圖」）、
+停放理由、什麼會叫醒它（寫「無」＝明確不等，只有追源已到終局才准）；寫了觸發條件就建一條等待，parked 60 天沒動標 `expired`、不刪。
+**有包的線索不停放**（2026-12-14）：綁著還有效的入圖包，站只能是已備包（等核准）或已入圖——寫入端拒收；存量用 `engine_b.cli reconcile-action-leads` 改回包決定的那一站，
+`audit invariants` 的 Lifecycle 數它、應恆為 0。
+*Avoid:* 把「做完了、等核准」記成停放；用停放留「下一份文件來了再看」——那要登記成等待（敘事的反證或加碼條件）
+
 ### 停放的等待（觸發標的）
 一則停放的 lead 在等什麼（2026-10-08 起）：`trace_next_trigger` 給人讀；機器等的是觸發條件**點名**的已登記公司（追源還沒結束的另加發文公司），
 預設**只等一手**（持股申報、回補的舊文件不算事件）；沒點名任何已登記公司就等日子（叫醒＝重跑一次路線）；寫「無」＝明確不等。

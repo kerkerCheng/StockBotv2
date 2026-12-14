@@ -59,6 +59,16 @@ def todo_items() -> list[dict]:
     return got
 
 
+def research_action_state(action_id: str) -> str | None:
+    """Research Action 自己的狀態；檔不在或 id 不合法回 None（＝不算有效的包，同 `leads._action_facts`）。"""
+    from intake.actions import read_action
+
+    try:
+        return (read_action(action_id) or {}).get("state")
+    except (FileNotFoundError, ValueError):
+        return None
+
+
 def event_watches() -> list[dict]:
     data = _load_json(LEADS_DIR / "event_watches.json")
     got = data.get("watches")

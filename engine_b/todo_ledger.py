@@ -1005,7 +1005,7 @@ def terminal_counts(*, since: datetime, until: datetime, leads_store: Mapping[st
     return {
         "todo.pending_triage": sum(1 for lead in leads.values() if inside((lead.get("triage") or {}).get("decided_at"))),
         "todo.leads": sum(1 for lead in leads.values() for t in lead.get("transitions") or ()
-                          if isinstance(t, Mapping) and t.get("from") in _LEAD_WORK_STATES
+                          if isinstance(t, Mapping) and not t.get("via") and t.get("from") in _LEAD_WORK_STATES
                           and t.get("to") not in _LEAD_WORK_STATES and inside(t.get("at"))),
         "todo.semantic": sum(1 for w in watches if w.get("kind") == SEMANTIC_KIND
                              for j in (w.get("judgment"), *(w.get("judgments") or ()))

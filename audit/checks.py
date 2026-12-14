@@ -315,6 +315,29 @@ def _watch_lifecycle_findings(watches: list[dict]) -> list[str]:
     return out
 
 
+def _parked_live_action_findings(leads: dict[str, dict], items: list[dict]) -> tuple[list[str], int]:
+    """停放卻綁著有效入圖包的線索（2026-12-14：[1048] 與 Tower 7 月 6-K 兩則）。停放只留給沒有包的線索；
+    寫入端 `leads.advance` 已擋，這裡數存量與繞過寫入端的路——應該恆為 0，consumer 是 `reconcile-action-leads`。"""
+    from engine_b.leads import live_action_binding
+
+    findings: list[str] = []
+    examined = 0
+    for lead_id, lead in leads.items():
+        ra = str((lead.get("refs") or {}).get("research_action_id") or "").strip()
+        if lead.get("status") != "parked" or not ra:
+            continue
+        examined += 1
+        binding = live_action_binding(lead.get("refs"), action_state=sources.research_action_state(ra),
+                                      pool_items=items)
+        if binding is None:
+            continue
+        station = "已備包" if binding["target"] == "action_prepared" else "已入圖"
+        number = f"[{binding['pq2']}]" if binding.get("pq2") else ra
+        findings.append(f"{lead_id} 停放卻綁著有效入圖包 {number}——該是{station}"
+                        "（跑 `python -m engine_b.cli reconcile-action-leads`）")
+    return findings, examined
+
+
 def check_lifecycle() -> AuditResult:
     """terminal 狀態與收據必須同進退：待辦池的 resolution／resolved_at、watch 的狀態與到期處置。
 
@@ -338,12 +361,15 @@ def check_lifecycle() -> AuditResult:
                     f"resolved_at={item.get('resolved_at')!r} 不一致"
                     "（一個說結案了、一個說沒有）")
         findings.extend(_watch_lifecycle_findings(watches))
+        bound = _parked_live_action_findings(sources.leads(), items)
+        examined += bound[1]
+        findings.extend(bound[0])
 
         if findings:
             return fail("Lifecycle", f"{len(findings)} 筆生命週期狀態自相矛盾",
                         _clip(findings), examined)
-        return ok("Lifecycle", f"待辦池 {len(items)} 項結案狀態一致；watch {len(watches)} 筆狀態與收據相符",
-                  examined)
+        return ok("Lifecycle", f"待辦池 {len(items)} 項結案狀態一致；watch {len(watches)} 筆狀態與收據相符；"
+                  f"停放的線索沒有綁著有效入圖包（看了 {bound[1]} 則）", examined)
 
     return _guard("Lifecycle", run)
 

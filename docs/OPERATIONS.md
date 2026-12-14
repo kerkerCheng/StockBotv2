@@ -3385,6 +3385,9 @@ pq1 每次因 `isolated_tier_3`／截圖／paywall 未果而 park 時，必須�
 「任何提及就醒」（`related_entity_signal`）要明示才用。被排回過的 lead 重新停放時要把前次 `trace_status` 換成不同的值，
 得加 `--replace-trace-status`（前次結論一律進 lead 的 `trace_history`；drain 清單會印上一輪的結論）。
 存量對齊、名冊變動後重算：`& '.venv\Scripts\python.exe' -m engine_b.cli trace-watch-sync [--dry-run]`（零 token、只動 pq1 狀態）。
+**有包的線索不停放**（2026-12-14）：`advance parked` 時 lead 綁著還有效的入圖包（`research_action_id`：待辦池未結、已備包或內容已在圖上）就拒收並指路——
+等核准的改 `advance <lead> action_prepared`，已入圖的跑 `& '.venv\Scripts\python.exe' -m engine_b.cli reconcile-action-leads [--dry-run]`
+（存量改回包決定的那一站；`audit invariants` 的 Lifecycle 報「停放卻綁著有效入圖包」時也跑它）。下一份文件來了再看，登記成等待，不靠停放。
 同標的的新 lead 通過 triage 後，會把不需人工 access／付費的 parked trace 排回 bounded pq1，留下 triggering lead receipt。
 
 一般 scheduled／event-triggered 重查仍屬 pq1，不占 pq2；只有需要使用者提供合法 access、
