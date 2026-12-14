@@ -50,13 +50,36 @@
         "amd_anthropic_helios_partnership_20260722_s2"
       ],
       "src_id": "prod:amd_instinct_mi455x"
+    },
+    {
+      "confidence": 0.9,
+      "dst_id": "prod:amd_helios_mi450",
+      "id": "e3",
+      "relation": "develops",
+      "source_ids": [
+        "amd_anthropic_helios_partnership_20260722_s1",
+        "amd_anthropic_helios_partnership_20260722_s2"
+      ],
+      "src_id": "co:amd"
+    },
+    {
+      "confidence": 0.9,
+      "dst_id": "prod:amd_instinct_mi455x",
+      "id": "e4",
+      "relation": "develops",
+      "source_ids": [
+        "amd_anthropic_helios_partnership_20260722_s2"
+      ],
+      "src_id": "co:amd"
     }
   ],
   "nodes": [
     {
       "abstraction_level": "end_demand",
       "aliases": [],
-      "attributes": {},
+      "attributes": {
+        "ticker": null
+      },
       "confidence": 0.9,
       "id": "co:anthropic",
       "name": "Anthropic",
@@ -100,6 +123,24 @@
         "amd_anthropic_helios_partnership_20260722_s2"
       ],
       "type": "Product"
+    },
+    {
+      "abstraction_level": "device_chip",
+      "aliases": [
+        "AMD"
+      ],
+      "attributes": {
+        "ticker": "AMD"
+      },
+      "confidence": 0.95,
+      "id": "co:amd",
+      "name": "Advanced Micro Devices",
+      "role": null,
+      "source_ids": [
+        "amd_anthropic_helios_partnership_20260722_s1",
+        "amd_anthropic_helios_partnership_20260722_s2"
+      ],
+      "type": "Company"
     }
   ],
   "schema_version": "0.1",
@@ -112,6 +153,7 @@
     "retrieved_at": "2026-08-12",
     "source_type": "ir_deck",
     "storage_permission": "repo_excerpt",
+    "supersedes_extraction_sha256": "5b33b7cbc11955f35b8cfde5cc09fcac291b772017633ffe1b5cd94ff7ffeb53",
     "title": "AMD and Anthropic Announce Strategic Partnership to Deploy Up to 2 Gigawatts of AMD Instinct MI450 Series GPUs",
     "url": "https://ir.amd.com/news-events/press-releases/detail/1292/amd-and-anthropic-announce-strategic-partnership-to-deploy-up-to-2-gigawatts-of-amd-instinct-mi450-series-gpus"
   },
