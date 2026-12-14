@@ -23,6 +23,18 @@
       ],
       "statement": "Micron FY2026 10-K: in January 2026 Micron broke ground on an additional advanced wafer fab within its existing Singapore NAND manufacturing complex, providing additional cleanroom space when operational in 2H calendar 2028, to address NAND demand driven by AI and data-centric applications; in 2026 it began volume production of G9 NAND-based PCIe Gen6 data center SSDs for AI training and inference.",
       "subject_id": "e1"
+    },
+    {
+      "confidence": 0.7,
+      "demand_proof_level": "guided",
+      "disproof_condition": "條件：Micron、Sandisk 或 Kioxia 的申報寫出資料中心 NAND 需求轉弱（企業級 SSD 營收連兩季下滑、或取消／延後加建 NAND 晶圓廠）。核查頻率：每季（Micron 10-Q、Sandisk 10-Q）。觸發後 48 小時：降這條需求邊的 confidence，重讀 NAND 那一層的讀圖。",
+      "id": "mu_10_k_20261009_cl_ai_nand_demand",
+      "source_ids": [
+        "mu_10_k_20261009_s3",
+        "mu_10_k_20261009_s4"
+      ],
+      "statement": "Micron's FY2026 10-K states AI-driven data-center growth has accelerated demand for memory and storage faster than industry supply (supply allocation, higher pricing), and that its new NAND fab space (2H CY2028) addresses NAND demand driven by the rapid expansion of AI. Supplier's own filing on the demand side — no customer named.",
+      "subject_id": "e2"
     }
   ],
   "edges": [
@@ -36,6 +48,18 @@
         "mu_10_k_20261009_s2"
       ],
       "src_id": "co:micron_technology"
+    },
+    {
+      "confidence": 0.75,
+      "dst_id": "tech:nand",
+      "id": "e2",
+      "relation": "enables",
+      "source_ids": [
+        "mu_10_k_20261009_s2",
+        "mu_10_k_20261009_s3",
+        "mu_10_k_20261009_s4"
+      ],
+      "src_id": "tech:ai_compute_buildout"
     }
   ],
   "nodes": [
@@ -45,7 +69,9 @@
         "Micron",
         "MU"
       ],
-      "attributes": {},
+      "attributes": {
+        "ticker": "MU"
+      },
       "confidence": 0.9,
       "id": "co:micron_technology",
       "name": "Micron Technology",
@@ -65,7 +91,11 @@
         "Flash memory",
         "flash memory"
       ],
-      "attributes": {},
+      "attributes": {
+        "concentration_score": null,
+        "intrinsic_cycle_time_weeks": null,
+        "ramp_difficulty_intrinsic": 4
+      },
       "confidence": 0.9,
       "id": "tech:nand",
       "name": "NAND / Non-Volatile Memory Manufacturing",
@@ -73,6 +103,33 @@
       "source_ids": [
         "mu_10_k_20261009_s1",
         "mu_10_k_20261009_s2",
+        "mu_10_k_20261009_s3",
+        "mu_10_k_20261009_s4"
+      ],
+      "type": "TechNode"
+    },
+    {
+      "abstraction_level": "end_demand",
+      "aliases": [
+        "AI data center buildout",
+        "AI system performance drive",
+        "AI frontier lab compute",
+        "AI XPU platform",
+        "HPC AI cluster",
+        "hyperscale AI infrastructure",
+        "AI factory buildout",
+        "agentic AI infrastructure"
+      ],
+      "attributes": {
+        "concentration_score": null,
+        "intrinsic_cycle_time_weeks": null,
+        "ramp_difficulty_intrinsic": null
+      },
+      "confidence": 0.9,
+      "id": "tech:ai_compute_buildout",
+      "name": "AI training/inference cluster buildout",
+      "role": null,
+      "source_ids": [
         "mu_10_k_20261009_s3",
         "mu_10_k_20261009_s4"
       ],
@@ -90,6 +147,7 @@
     "retrieved_at": "2026-10-27",
     "source_type": "filing",
     "storage_permission": "repo_excerpt",
+    "supersedes_extraction_sha256": "74f7f4ece2e0727249e2750671e88448f304bf63599be81104601ccc0cff81db",
     "title": "Micron Technology FY2026 Form 10-K（2026-10-09 申報，FY 截至 2026-09-03）：AI 帶動的記憶體與儲存需求快過產業供給、已在做供給分配；新加坡 NAND 廠區加建晶圓廠 2028 下半年啟用；G9 NAND PCIe Gen6 資料中心 SSD 量產",
     "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000023/mu-20260903.htm"
   },
