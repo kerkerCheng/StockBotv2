@@ -1,0 +1,110 @@
+{
+  "claims": [
+    {
+      "confidence": 0.8,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "條件：日月光投控（代子公司日月光半導體製造）的重訊、年報或財報寫出向弘塑的這批採購取消或退回，或弘塑年報主要客戶表顯示這家買方不再是客戶。核查頻率：每月（MOPS 重訊）＋每年（買方年報、弘塑年報）。觸發後 48 小時：降這條邊的 confidence，重讀弘塑敘事「誰在買」與「卡在哪」兩格。",
+      "id": "mops_3711_ann_20261028_gptc_equipment_cl1",
+      "source_ids": [
+        "mops_3711_ann_20261028_gptc_equipment_s1",
+        "mops_3711_ann_20261028_gptc_equipment_s2",
+        "mops_3711_ann_20261028_gptc_equipment_s3",
+        "mops_3711_ann_20261028_gptc_equipment_s4"
+      ],
+      "statement": "Customer-side capital commitment (ASE Technology Holding material announcement on behalf of its subsidiary 日月光半導體製造, 2026-10-28): the subsidiary acquired one batch of operating machinery from Grand Process Technology (弘塑科技) for NT$1,006,592 thousand before tax, cumulated over 2026-01-26 to 2026-10-28; the counterparty is not a related party. The filing does not state the equipment type or end use. Earlier filings by the same subsidiary with the same counterparty: 2025-01-03 (NT$1,033,004 thousand) and 2026-01-23 (NT$1,032,366 thousand).",
+      "subject_id": "e1"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.85,
+      "dst_id": "co:ase_semiconductor_manufacturing",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "mops_3711_ann_20261028_gptc_equipment_s1",
+        "mops_3711_ann_20261028_gptc_equipment_s2",
+        "mops_3711_ann_20261028_gptc_equipment_s3",
+        "mops_3711_ann_20261028_gptc_equipment_s4"
+      ],
+      "src_id": "co:grand_process"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "equipment_epitaxy",
+      "aliases": [
+        "弘塑",
+        "弘塑科技",
+        "弘塑科技股份有限公司",
+        "Grand Process Technology",
+        "GPTC"
+      ],
+      "attributes": {
+        "ticker": "3131.TWO"
+      },
+      "confidence": 0.9,
+      "id": "co:grand_process",
+      "name": "Grand Process Technology Corporation",
+      "role": null,
+      "source_ids": [
+        "mops_3711_ann_20261028_gptc_equipment_s4"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "foundry_packaging",
+      "aliases": [
+        "日月光半導體製造(股)公司",
+        "日月光半導體製造",
+        "日月光半導體"
+      ],
+      "attributes": {},
+      "confidence": 0.9,
+      "id": "co:ase_semiconductor_manufacturing",
+      "name": "日月光半導體製造股份有限公司",
+      "role": null,
+      "source_ids": [
+        "mops_3711_ann_20261028_gptc_equipment_s1"
+      ],
+      "type": "Company"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "mops_3711_ann_20261028_gptc_equipment",
+    "evidence_tier": 1,
+    "origin_entity": "ASE Technology Holding Co., Ltd.",
+    "permission_basis": "台灣上市公司重大訊息（MOPS 歷史重大訊息查詢）；全文短、只保留研究必要的逐字。published_at 取發言日期；網址只當識別（歷史重訊是表單頁）。",
+    "published_at": "2026-10-28",
+    "publisher": "公開資訊觀測站（MOPS 重大訊息）",
+    "retrieved_at": "2026-12-14",
+    "source_type": "filing",
+    "storage_permission": "repo_excerpt",
+    "title": "日月光投控（3711）重大訊息 2026-10-28：代子公司日月光半導體製造向弘塑科技取得供營業用之機器設備一批、新台幣 10.07 億元（未稅）",
+    "url": "https://mopsov.twse.com.tw/mops/web/t05st01?co_id=3711&spoke_date=20261028&seq_no=3"
+  },
+  "sources": [
+    {
+      "id": "mops_3711_ann_20261028_gptc_equipment_s1",
+      "locator": "主旨",
+      "quote": "代子公司日月光半導體製造(股)公司公告 向弘塑科技股份有限公司取得供營業用之機器設備"
+    },
+    {
+      "id": "mops_3711_ann_20261028_gptc_equipment_s2",
+      "locator": "說明 2. 事實發生日",
+      "quote": "2.事實發生日:115/1/26~115/10/28"
+    },
+    {
+      "id": "mops_3711_ann_20261028_gptc_equipment_s3",
+      "locator": "說明 5. 交易數量與金額",
+      "quote": "交易數量：一批 每單位價格計：新台幣1,006,592仟元(未稅) 累計交易總金額計：新台幣1,006,592仟元(未稅)"
+    },
+    {
+      "id": "mops_3711_ann_20261028_gptc_equipment_s4",
+      "locator": "說明 6. 交易相對人與關係",
+      "quote": "交易相對人：弘塑科技股份有限公司 與公司之關係：無"
+    }
+  ]
+}
