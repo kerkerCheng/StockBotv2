@@ -717,12 +717,15 @@ def run(*, tickers: Sequence[str] | None, mode: str, dry_run: bool, replace: boo
         report["write"] = {"outcome": "dry_run"}
         report["rows_preview"] = {t: b["rows"] for t, b in collected["tickers"].items()}
         return report
-    from engine_b.writer_lock import INTERACTIVE_OWNER, hold
+    from engine_b.writer_lock import INTERACTIVE_OWNER, SCHEDULED_OWNER, env_owner, hold
     from engine_c.history_backfill import _open
 
+    # 互動＝interactive；daily ②c（`engine_c.filing_autosync`）的子行程＝scheduled，持的是 daily 外層那把鎖（nested、不動 TTL）。
+    # 排程 drain 的身分不收（2026-12-15 sandbox review：只放行 daily 那一條）。
+    owner = env_owner((INTERACTIVE_OWNER, SCHEDULED_OWNER))
     conn = _open(db)
     try:
-        with hold(INTERACTIVE_OWNER, ttl_minutes=15, purpose="EDINET 回填寫入 fundamental_history"):
+        with hold(owner, ttl_minutes=15, purpose="EDINET 回填寫入 fundamental_history"):
             report["write"] = write(conn, collected, replace=replace)
     finally:
         conn.close()
@@ -747,7 +750,8 @@ def filing_freshness(conn: Any, tickers: Sequence[str], *, today: date) -> dict[
     - 落後：已抓到的最新一期（不分指標）之後的下一期已過法定期限、表上還沒有——`--sync` 修得了；
     - 營收不能用：抓到的最新一期沒有半年營收（下半年推不出來、白名單拒寫）——`--sync` 修不了，看報告的拒寫與缺上半年。
     """
-    out: dict[str, Any] = {"have": [], "empty": [], "lagging": [], "unusable": [], "latest": None}
+    # lagging_due：同一份落後的結構化版（daily ②c `engine_c.filing_autosync` 用期限判「這一期過了期限之後補過沒有」）
+    out: dict[str, Any] = {"have": [], "empty": [], "lagging": [], "lagging_due": [], "unusable": [], "latest": None}
     for ticker in tickers:
         rows = conn.execute("SELECT metric, period_end, form FROM fundamental_history WHERE ticker = ? AND source = ? "
                             "AND filed <= ?", (ticker, SOURCE_EDINET, today.isoformat())).fetchall()
@@ -768,6 +772,7 @@ def filing_freshness(conn: Any, tickers: Sequence[str], *, today: date) -> dict[
         due = nxt + timedelta(days=45) if annual else _add_months(nxt, 3)
         if today > due:
             out["lagging"].append(f"{ticker}（{nxt} 那一期，期限 {due}）")
+            out["lagging_due"].append({"ticker": ticker, "period": nxt.isoformat(), "due": due.isoformat()})
         out["latest"] = max(out["latest"] or end, end)
     return out
 
@@ -867,6 +872,14 @@ def main(argv: list[str] | None = None) -> int:
         finally:
             conn.close()
         return 0
+    if not args.dry_run:      # 身分不收就在連網之前停（寫入那一刻 `run` 還會再擋一次）
+        from engine_b.writer_lock import INTERACTIVE_OWNER, SCHEDULED_OWNER, WriterOwnerRefused, env_owner
+
+        try:
+            env_owner((INTERACTIVE_OWNER, SCHEDULED_OWNER))
+        except WriterOwnerRefused as exc:
+            print(f"edinet_history：{exc}", file=sys.stderr)
+            return 2
     try:
         from dotenv import load_dotenv
 

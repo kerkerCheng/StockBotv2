@@ -86,6 +86,9 @@ from alpha.candidates import SIDE_LABELS as CANDIDATE_SIDE_LABELS  # noqa: E402
 from engine_b.todo_ledger import LEDGER as TODO_LEDGER  # noqa: E402
 from thesis.lifecycle_schedule import is_due as lifecycle_is_due  # noqa: E402
 
+#: 財報「落後」的處置句（2026-12-15 起 daily ②c 自動補；字面不 import 那支會連網的模組——心跳零網路）。
+AUTOSYNC_HINT = "daily ②c 過了期限自動補；補過仍落後＝對方還沒交，7 天重查，要提早補跑 `python -m engine_c.filing_autosync`"
+
 #: 段序是封閉字彙：**五段，不多不少**。ARCHITECTURE §4.1 是它的規格來源。
 SECTION_TITLES: tuple[str, ...] = (
     "資料新鮮",
@@ -921,8 +924,7 @@ def _tw_share_capital_line(*, now: datetime, conn: Any = None) -> str:
     if short:
         line += (f"｜三年窗不滿 {len(short)} 檔（回補不夠的跑 `python -m engine_c.tw_share_capital --backfill 20`）："
                  + "、".join(short))
-    line += (f"｜⚠ 落後 {lag} 季（跑 `python -m engine_c.tw_share_capital --sync`）" if lag > 0
-             else "｜已跟上法定期限")
+    line += (f"｜⚠ 落後 {lag} 季（{AUTOSYNC_HINT}）" if lag > 0 else "｜已跟上法定期限")
     return line
 
 
@@ -1004,7 +1006,8 @@ def _jp_kr_filings_line(*, now: datetime, conn: Any = None) -> str:
             if fresh["unusable"]:
                 part += "、營收不能用（`--sync` 修不了，看回填報告）：" + "、".join(fresh["unusable"])
             if fresh["lagging"]:
-                part += f"、⚠ 落後法定期限 {len(fresh['lagging'])} 檔：" + "、".join(fresh["lagging"]) + f"（跑 `{command}`）"
+                part += (f"、⚠ 落後法定期限 {len(fresh['lagging'])} 檔：" + "、".join(fresh["lagging"])
+                         + f"（{AUTOSYNC_HINT}）")
             elif fresh["have"]:      # 一檔都沒有值時不說「跟上了」（成功與失敗不得同形，L13-2）
                 part += "、已跟上法定期限"
             if last is None:

@@ -171,3 +171,18 @@ def test_run_marker_records_failed_runs_too(tmp_path) -> None:
     mark_run_finished(status="push_failed", path=marker)
 
     assert run_finished_at(marker) is not None
+
+
+def test_env_owner_reads_the_identity_and_fails_closed_outside_the_allowed_set(monkeypatch) -> None:
+    """2026-12-15 財報落後自動補：工具持鎖的身分照環境變數（daily 子行程＝scheduled）；不在白名單＝拒絕，不是猜成互動。"""
+    from engine_b.writer_lock import INTERACTIVE_OWNER, SCHEDULED_OWNER, WriterOwnerRefused, env_owner
+
+    allowed = (INTERACTIVE_OWNER, SCHEDULED_OWNER)
+    monkeypatch.delenv("STOCKBOT_WRITER_OWNER", raising=False)
+    assert env_owner(allowed) == INTERACTIVE_OWNER
+    monkeypatch.setenv("STOCKBOT_WRITER_OWNER", "scheduled")
+    assert env_owner(allowed) == SCHEDULED_OWNER
+    for bad in ("scheduled_drain", "someone_else"):
+        monkeypatch.setenv("STOCKBOT_WRITER_OWNER", bad)
+        with pytest.raises(WriterOwnerRefused):
+            env_owner(allowed)

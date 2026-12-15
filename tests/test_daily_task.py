@@ -50,6 +50,8 @@ EXPECTED_STEPS = (
     ("02_engine_c_etl", ("engine_c/etl_yfinance.py",), 15, True, True, "command", False, None, None, None),
     ("02b_history_incremental", ("-m", "engine_c.history_backfill", "--incremental"), 15, True, True,
      "command", False, None, None, None),
+    # ②c 財報落後自動補（2026-12-15 使用者「Ok go」）：過了法定期限還沒拿到才連網、只走 sync
+    ("02c_filing_autosync", ("-m", "engine_c.filing_autosync"), 15, True, True, "command", False, None, None, None),
     ("03_fx_sync", ("scripts/sync_fx_observations.py",), 5, True, True, "command", False, None, None, None),
     ("04_beta_snapshot", ("scripts/daily_beta_snapshot.py", "--format", "markdown", "--risk-view", "changes"),
      10, True, True, "command", False, None, None, None),
@@ -546,8 +548,9 @@ def test_failed_renewal_skips_the_remaining_write_steps(tmp_path: Path, monkeypa
 
     def flaky(owner, **kw):
         calls["n"] += 1
-        # 開頭一次＋前五個寫入步驟（①①a②②b③；②b 是 Phase 3 Step 3.2、①a 是 Phase 9D Step 9D.4 新增的）續期成功，之後被外人接手
-        if calls["n"] > 6:
+        # 開頭一次＋前六個寫入步驟（①①a②②b②c③；②b 是 Phase 3 Step 3.2、①a 是 Phase 9D Step 9D.4、②c 是 2026-12-15
+        # 財報落後自動補新增的）續期成功，之後被外人接手
+        if calls["n"] > 7:
             raise writer_lock.WriterLockHeld({"owner": "interactive", "expires_at": "2999-01-01"})
         return real(owner, **kw)
 

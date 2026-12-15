@@ -520,12 +520,14 @@ def run(*, tickers: Sequence[str] | None, mode: str, dry_run: bool, replace: boo
         report["write"] = {"outcome": "dry_run"}
         report["rows_preview"] = {t: b["rows"] for t, b in collected["tickers"].items()}
         return report
-    from engine_b.writer_lock import INTERACTIVE_OWNER, hold
+    from engine_b.writer_lock import INTERACTIVE_OWNER, SCHEDULED_OWNER, env_owner, hold
     from engine_c.history_backfill import _open
 
+    # 同 edinet_history：互動或 daily ②c 的 scheduled；排程 drain 的身分不收（2026-12-15 sandbox review）。
+    owner = env_owner((INTERACTIVE_OWNER, SCHEDULED_OWNER))
     conn = _open(db)
     try:
-        with hold(INTERACTIVE_OWNER, ttl_minutes=15, purpose="OpenDART 回填寫入 fundamental_history"):
+        with hold(owner, ttl_minutes=15, purpose="OpenDART 回填寫入 fundamental_history"):
             report["write"] = write(conn, collected, replace=replace)
     finally:
         conn.close()
@@ -535,7 +537,8 @@ def run(*, tickers: Sequence[str] | None, mode: str, dry_run: bool, replace: boo
 def filing_freshness(conn: Any, tickers: Sequence[str], *, today: date) -> dict[str, Any]:
     """心跳段 1 的「韓國」那半行（零網路）。法定期限：分기／반기報告＝季後 45 日、사업보고서＝年度後 90 日。
     「落後」（下一期過了期限、表上還沒有——`--sync` 修得了）與「營收不能用」（抓到的最新一期沒有季營收）分開。"""
-    out: dict[str, Any] = {"have": [], "empty": [], "lagging": [], "unusable": [], "latest": None}
+    # lagging_due：同一份落後的結構化版（daily ②c `engine_c.filing_autosync` 用）
+    out: dict[str, Any] = {"have": [], "empty": [], "lagging": [], "lagging_due": [], "unusable": [], "latest": None}
     for ticker in tickers:
         rows = conn.execute("SELECT metric, period_end FROM fundamental_history WHERE ticker = ? AND source IN (?, ?) "
                             "AND filed <= ?", (ticker, SOURCE_DART, SOURCE_DART_SHARES, today.isoformat())).fetchall()
@@ -556,6 +559,7 @@ def filing_freshness(conn: Any, tickers: Sequence[str], *, today: date) -> dict[
         due = nxt + timedelta(days=90 if nxt.month == 12 else 45)
         if today > due:
             out["lagging"].append(f"{ticker}（{nxt} 那一期，期限 {due}）")
+            out["lagging_due"].append({"ticker": ticker, "period": nxt.isoformat(), "due": due.isoformat()})
         out["latest"] = max(out["latest"] or end, end)
     return out
 
@@ -646,6 +650,14 @@ def main(argv: list[str] | None = None) -> int:
         finally:
             conn.close()
         return 0
+    if not args.dry_run:      # 身分不收就在連網之前停（寫入那一刻 `run` 還會再擋一次）
+        from engine_b.writer_lock import INTERACTIVE_OWNER, SCHEDULED_OWNER, WriterOwnerRefused, env_owner
+
+        try:
+            env_owner((INTERACTIVE_OWNER, SCHEDULED_OWNER))
+        except WriterOwnerRefused as exc:
+            print(f"dart_history：{exc}", file=sys.stderr)
+            return 2
     try:
         from dotenv import load_dotenv
 

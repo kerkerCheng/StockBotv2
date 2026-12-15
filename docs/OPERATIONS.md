@@ -63,6 +63,7 @@ Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json    # 每步 st
 | MOPS 全市場重訊抓不到、或來源版型變了 | 段 1「MOPS 全市場重訊（最後一輪）：上市 輸入 N｜名冊內 A｜名冊外 B｜代號解析不出 C；上櫃 …」——抓不到那個市場印「**抓不到**（原因）」、不留上一輪的數；「代號解析不出」突然非 0＝版型變了（2026-11-03 起；harvest_log 每市場每輪一筆 `mops-batch:<市場>`，不算一個來源） |
 | MOPS 重訊回補抓不到、說明沒抓到、或當日批次漏了 | 段 1「MOPS 重訊回補（各檔最後一輪，N 檔）：補進每日漏抓的 a 則＋90 天回補 b 則｜池裡已有 c｜說明沒抓到 d 則｜90 天回補待做 e 檔｜抓不到 f 檔」——d 非 0 標粗（那幾檔這輪不算補完、下輪從同一天再來）；抓不到的檔照樣進上一行的失敗清單（`mops-history:<代號>`，算一個來源）；連續 3 檔抓不到本輪停打 MOPS、其餘記 `filter.not_attempted`。a 是「當日批次漏了幾則」的常駐計數器（failure log #148 的中迴路；2026-11-10 起，見下方「台股重訊回補」） |
 | EDGAR Form 4 的交易代碼讀不到 | 段 1「EDGAR Form 4（各檔最後一輪，N 檔有新申報）：新 N｜公開市場買進 P（留給分類層）｜**交易代碼讀不到 U**」——讀不到的照舊 auto no_go（與改動前相同），只是數得出來；U 突然接近「新」＝SEC 的網址或版型變了。查一份：`python -c "from fetchers.edgar import fetch_form4_transaction_codes as f; print(f('<lead 的 url>'))"`（2026-11-03 起；harvest log 每個 `edgar:<T>` 那一輪的 `filter`） |
+| ②c 財報落後自動補失敗或對方遲交 | 補失敗：段 1「失敗 1：02c_filing_autosync」，stdout 第一行「財報落後自動補｜台股季報股數：…｜日本：…→ 補失敗（…）｜韓國：…」（一個來源壞掉不帶走其他來源）。對方遲交：段 1 台股／日韓那幾行照印「⚠ 落後…（daily ②c 過了期限自動補；補過仍落後＝對方還沒交，7 天重查…）」，②c 只每 7 天重查一次。提早補或看判斷：`python -m engine_c.filing_autosync --dry-run`（不連網）；只停它：從 `crons/daily_task.py` 拿掉 ②c 那一列（2026-12-15，見「Sandbox impact review 結論（2026-12-15：daily ②c 財報落後自動補）」） |
 | ⑯ Drive 上傳失敗（`auth_expired`／`delivery_failed`） | 段 1「失敗 1：16_backup」＋備份行 ⚠「Drive <狀態>（最後成功上傳：N 天前）」；本機那份照留、⑯b 照驗。修好後 `python scripts\backup_private.py upload` 補傳（token 過期先 `auth`） |
 | T2 輪詢（⑩d–⑩g）沒跑完或一直「沒真的查」 | 段 3「T2 輪詢：本輪沒跑完（<步驟> <狀態>：<理由>）」或拒收裡「沒真的查 N」；有該查的、卻超過 `min_recheck_days` 沒有任何一次輪詢時整行 ⚠＋摘要行「T2 輪詢 N 天沒跑」。回滾：`config/event_watch.json` 的 `sweep_budget_per_run` 調 0（或 `llm.executor=none` 連同其他 LLM 步驟一起停） |
 | T2 命中掛著沒人判定 | 段 3「**命中待檢 N**（最老 D 天）」；超過兩週 `audit invariants` 的 QueueLiveness 亮紅。判定：`python -m engine_b.watch_poll queue` → `judge` |
@@ -1086,13 +1087,27 @@ summary 多 `prices_quote_check`）——同一條命令、同一個請求、同
 | **3 最窄 rule** | daily argv 不變；不新增 step、allowlist、APP 路由、rule；`.codex/rules` 固定條目數不變。測試用的 `--no-fetch` 只關掉抓取（要抓的記「超過本輪抓取上限」、不送分類），不放寬任何東西 |
 | **4 contract test** | `tests/test_lead_text.py`（11 條；變異 6／6 轉紅：無內文的也送、附件不放封面前、舊封面存檔照用、prompt 不帶事實句、附件看檔名、心跳不印）：附件看 Type 欄不看檔名（GFS 的 `gfpressreleasefinal.htm`）、`/ix?doc=` 連結；6-K 附件在封面前、10-Q 不抓附件；索引頁抓不到＝抓不到、不留只有封面的存檔；#105 前只有封面的存檔會重抓、新版逐字含舊文；八個狀態各一則、只有帶內文的送分類、順序不變、截斷標明；`--no-fetch` 不呼叫 fetcher；`held_pending` 只數 pending、不連網；prompt 帶全文與事實句、不帶雷達理由、規則 9 寫明；端到端 `list --triage-batch --json --no-fetch` 的 stdout 不含無內文的、stderr 說出來；心跳那一行與「只能用不連網那一支」。`tests/test_triage_batch.py` 的真庫測試加 `--no-fetch`；`tests/test_daily_task.py` ⑥ 時限 6；`tests/test_radar.py` 的批次測試讓雷達 lead 帶事實句（真實資料的形狀）。相關 15 個測試檔 482 條全過 |
 | **5 端到端 smoke** | 真資料（EDGAR UA 以環境變數覆寫成不含個資的字串）：09-01 起理由寫「原文為空」一類的 no_go 43 則——雷達 21 則全部帶得出事實句；EDGAR 8 則全部抓到（POET、CCXI、TSLA、GFS、TSEM 一份是附件在前，TSM 與 TSEM 兩份沒有 EX-99、主文件就是內容）；MFN／Sivers 官網 7 則抓到；另 7 則是 X 貼文只有一條短網址（有 `raw_text`，不在本修法範圍，見 failure log #105 處置欄）。GFS 6-K 原本的存檔 950 字只有封面，附件其實是「GlobalFoundries 獲選在紐約營運兩座新晶圓廠（美日協議）」 |
+### Sandbox impact review 結論（2026-12-15：daily ②c 財報落後自動補）
+
+使用者 2026-12-15「Ok go」。重做下面 10-21（日韓財報）與「台股季報股數」10-05 兩份 review 的第 3 步「要改成排程必須重做本 review」。
+事發：三個入口只准互動跑、代價交給心跳段 1 的計數器——那一行一個月沒人讀：11-15～12-15 日本 12 檔、韓國 7 檔、台股 1 季落後，
+三條線卡與已定價那一格一直用舊一期的財報。「漏抓補得回來」（L10）對資料成立，對用它的東西不成立。
+
+| 步 | 結論 |
+|---|---|
+| **1 path／side effect／capability** | daily 多一步 ②c `python -m engine_c.filing_autosync`（寫入、連網、非 essential、時限 15 分）。它先零網路判三個來源（台股季報股數 `tw_share_capital.lagging`、日本 `edinet_history.filing_freshness` 的 `lagging_due`、韓國 `dart_history.filing_freshness` 的 `lagging_due`——與心跳那幾行同一支）：**沒有已過法定期限、庫裡還沒有那一期的檔就不連網**；有，且其中一期的期限在上一次補當天或之後（＝過了期限還沒為它補過）才補；補過仍落後（對方遲交，例 6594.T）每 7 天重查一次。補＝只走各模組既有的 sync（日韓 CLI `--sync`、台股 `sync_latest`），連的主機、寫的表、快取、key 的讀法與遮罩都和互動跑一模一樣（`api.edinet-fsa.go.jp`、`opendart.fss.or.kr`、`mopsov.twse.com.tw`；Engine C `fundamental_history`、`tw_share_capital_observations`，可重建投影）；**不回補、不整檔重建、不全部重抓**。範圍是那個來源的整份名冊（多一檔幾乎不多花；模組的上一輪報告是整份名冊的，只跑幾檔會蓋掉其他檔的紀錄）。多寫一個自己的紀錄檔 `library/private/engine_c/filing_autosync.json`（每個來源最後一次補的時間與結果；derived、不是 authority）。寫入身分：daily 子行程的 `STOCKBOT_WRITER_OWNER=scheduled`——日韓模組寫庫時改用 `engine_b.writer_lock.env_owner((interactive, scheduled))` 持鎖（daily 外層那把鎖已在，nested、不動 TTL；原本寫死 interactive，在 daily 底下會撞鎖）。不跑 LLM、不碰任何人工 gate |
+| **2 canonical skill／prompt／本檔** | 本節；上面 Daily 失敗長相表 ②c 一列；下面兩份舊 review 的第 3 步加指向；Engine C 命令段加一行。不動任何 skill、prompt；排程 drain 的 prompt 不提它 |
+| **3 最窄 rule** | `.codex/rules` 仍 0 條（daily 不經 Codex）；harvest 不碰；daily 只多一條固定 argv。**排程 drain 不放行**：`filing_autosync` 入口、日韓模組的 CLI 入口（連網之前）與寫庫那一刻各擋一次，身分只收 interactive／scheduled，`scheduled_drain` 與未知值 fail closed（`WriterOwnerRefused`）。台股模組本身不持鎖（同互動跑），由 daily 外層鎖與 ②c 入口的身分檢查約束 |
+| **4 permission contract test** | `tests/test_codex_daily_permissions.py::test_filing_syncs_reach_daily_only_through_the_autosync_step`（daily 只有 ②c 這一條碰到三個模組、直接叫模組不行；rules、harvest 沒有；心跳不得 import 它與抓取函式、不得出現 key 名稱）＋`::test_the_autosync_step_only_syncs_and_refuses_the_drain_identity`（只走 sync、沒有回補／重建／全部重抓；三支都用 `env_owner((INTERACTIVE_OWNER, SCHEDULED_OWNER))`）；`tests/test_filing_autosync.py`（判斷六格、只補落後的來源、同日不重跑、乾跑不寫、一個來源壞掉不帶走其他、錯誤訊息遮掉兩把 key、排程 drain 身分在入口與日韓模組連網前被拒）；`tests/test_writer_lock.py::test_env_owner_reads_the_identity_and_fails_closed_outside_the_allowed_set`；`tests/test_daily_task.py` 步驟表與續期計數 |
+| **5 端到端 smoke** | 2026-12-15 真實工作樹、照 daily 的條件（外層先以 `scheduled` 身分持鎖，子行程帶 `STOCKBOT_WRITER_OWNER=scheduled`）：①`filing_autosync` exit 0——台股沒有落後、韓國沒有落後、日本「仍落後 1 檔（6594.T）：2026-12-15 補過、對方還沒交，2026-12-22 再查」，三個都沒連網；②`edinet_history --sync` 以 scheduled 身分真寫一次 exit 0，跑完外層鎖仍由 scheduled 持有（nested 沒拆鎖）；stdout、stderr、`last_write_report.json` 掃兩把 key 0 命中；③`scheduled_drain` 身分跑 `filing_autosync` 與 `dart_history --sync` 都 exit 2、沒連網。⚠ **L13 真驗收等 12-16 05:1x 真排程**：`daily_run_2026-12-16.json` 有 `02c_filing_autosync` 一列 exit 0、stdout 有一行「財報落後自動補｜…」寫出三個來源各自的判斷；心跳日韓那一行若仍有落後，處置句是 daily ②c 那一句、不再叫人手動跑 |
+
 ### Sandbox impact review 結論（2026-10-21：日韓財報來源 S1–S4——EDINET、OpenDART）
 
 | 步 | 結論 |
 |---|---|
 | **1 path／side effect／capability** | 兩個新的**互動式**入口 `python -m engine_c.edinet_history`、`python -m engine_c.dart_history`：只連官方主機 `api.edinet-fsa.go.jp`（コードリスト `disclosure2dl.edinet-fsa.go.jp`，不帶 key）與 `opendart.fss.or.kr`；key 只從 `.env` 讀，每一條離開抓取層的字串先遮罩（例外、報告、快取掃描 0 命中）。寫 Engine C SQLite 的 `fundamental_history`（可重建投影，L10；`--replace` 只刪自己來源的列），寫入那一刻持 writer lock；快取只留白名單列（`library/private/engine_c/{edinet,dart}/`，原檔不留、PDL1.0 內容不進 repo）。**不在無人值守路徑上**。無人值守路徑上只多**讀**與一個既有序列：daily ⑬ materialize（argv 不變）的日韓頁三題改讀新列；心跳段 1 多一行「日韓財報」（只讀本機）；daily ②b 的匯率步驟因為表上出現 KRW 季營收，多抓一條 FRED `DEXKOUS`（同一主機、argv 不變）。S1 的 `fundamental_history` CHECK 遷移（加 `revenue_half`、`operating_income_half`）已於 10-21 對正式庫 `--apply`（10,106 列對帳一致） |
 | **2 canonical skill／prompt／本檔** | 本節；本檔「Engine C」命令；計畫 `docs/plans/2026-10-21-002-feat-jp-kr-filings-plan.md`；ROADMAP「海外財報來源」③④。不動任何 skill、prompt |
-| **3 最窄 rule** | daily argv 不變；不新增 step、allowlist、APP 路由、rule；`tests/test_codex_daily_permissions.py::test_edinet_and_dart_history_stay_interactive_entries` 鎖住 rules、harvest、daily 步驟不得出現兩個入口、心跳不得出現抓取函式與 key 名稱；要改成排程必須重做本 review |
+| **3 最窄 rule** | daily argv 不變；不新增 step、allowlist、APP 路由、rule；`tests/test_codex_daily_permissions.py::test_edinet_and_dart_history_stay_interactive_entries` 鎖住 rules、harvest、daily 步驟不得出現兩個入口、心跳不得出現抓取函式與 key 名稱；要改成排程必須重做本 review——**2026-12-15 已重做**：`--sync` 改由 daily ②c 在落後時自動跑（上面「daily ②c 財報落後自動補」那一節），那條測試由 `test_filing_syncs_reach_daily_only_through_the_autosync_step` 取代 |
 | **4 contract test** | `tests/test_edinet_history.py`（DEI 決定 context、member context 不收、白名單歧異拒寫、只扣自己保有、`－`＝0、缺那一行拒寫、股類／核對、七種具名結局、身分對不上整份不用、下半年的 PIT、缺上半年不估、年度列不寫、key 不外洩、節流、限流退避後中止並計數、コード 0／多筆拒收、整輪端到端與快取、CHECK 沒遷移不寫、路徑上各層的半年缺席、心跳兩條）變異 10／10；`tests/test_dart_history.py`（單季與累計欄、第 1 分期核對、IS／CIS 歧異、可知日對不到拒寫、股數只算普通股與四種寫法、第四季 filed 取較晚、901 中止、key 不外洩、晚知道計數、非 12 月決算、新鮮度）變異 9／9；S1 `tests/test_three_questions_semiannual.py` 變異 7／7 |
 | **5 端到端 smoke** | 韓國：6/6 檔寫入 416 列（清單 21 期全用、拒寫 0、第四季推 10／檔；更正版晚知道 12 期——曉星重工 2024 年報原件 03-12、只拿得到 08-14 更正版）；股數第一輪只認「보통주」漏了삼성전기、HD 현대일렉트릭兩檔（寫法是「…(보통주)」「보통주식」），當下修（L17）；KRW 匯率 1,246 筆；materialize 後韓國 6 頁三題①與營收序列 6/6 有值。日本：書類一覧 1,946 天＋文件 246 份（約 70 分鐘、2,170 次呼叫、失敗 0），13/13 檔寫入 512 列、拒寫 0；3110.T 上半年 FY2025 營收 57,412,000,000／營業利益 9,454,000,000／股數 36,580,712 與原文一致；同一份書類重列兩天（6268 S100WHTQ）當下修成以 docID 去重；materialize 後已定價① 12/13 有值＋5016.T 窗不滿三年、營收序列 13/13；快取與報告掃 key 0 命中 |
 
@@ -2240,8 +2255,10 @@ Engine C 沒有可比的數＝印「沒核」（不擋、記在帳上、卡頭�
 & '.venv\Scripts\python.exe' scripts\writer_guard.py acquire --minutes 30 --purpose "EDGAR 非增量回填"
 & '.venv\Scripts\python.exe' -m engine_c.history_backfill --no-prices --report <file.json>
 & '.venv\Scripts\python.exe' scripts\writer_guard.py release
-# 日韓財報（2026-10-21 日韓財報來源；互動式，**不進 daily**——兩個來源永久可查、帶 API key）。key 只放 .env：
-# EDINET_API_KEY、OPENDART_API_KEY。寫入那一刻自己持 writer lock（巢狀於 session 鎖）；快取在 library/private/engine_c/{edinet,dart}/
+# 日韓財報（2026-10-21 日韓財報來源；兩個來源永久可查、帶 API key）。--sync 自 2026-12-15 起由 daily ②c 在過了法定期限、
+# 庫裡還沒有那一期時自動跑（engine_c.filing_autosync；補過仍落後＝對方遲交，7 天重查）；回補與單檔查仍只在互動跑。key 只放 .env：
+# EDINET_API_KEY、OPENDART_API_KEY。寫入那一刻以 STOCKBOT_WRITER_OWNER 的身分持 writer lock（巢狀於 session／daily 鎖；
+# 只收 interactive／scheduled，排程 drain 被拒）；快取在 library/private/engine_c/{edinet,dart}/
 & '.venv\Scripts\python.exe' -m engine_c.edinet_history --backfill --dry-run       # 日本：書類一覧逐日掃 5 年（首次約 70 分鐘、可續跑）
 & '.venv\Scripts\python.exe' -m engine_c.edinet_history --backfill                 # 走快取、只重抓還沒定案的日期，然後寫入
 & '.venv\Scripts\python.exe' -m engine_c.edinet_history --sync                     # 半期報告書／有報交件後：重掃最近 30 天
@@ -2249,7 +2266,8 @@ Engine C 沒有可比的數＝印「沒核」（不擋、記在帳上、卡頭�
 & '.venv\Scripts\python.exe' -m engine_c.dart_history --backfill --dry-run         # 韓國：約 260 次呼叫、約 5 分鐘
 & '.venv\Scripts\python.exe' -m engine_c.dart_history --sync                       # 季報交件後：清單重抓、期末 400 天內的報告重抓
 & '.venv\Scripts\python.exe' -m engine_c.dart_history --ticker 000660.KS          # 印已存序列（不連網）
-# 什麼時候跑：心跳段 1「日韓財報」那一行印「落後法定期限 N 檔」時跑 --sync；「營收不能用」--sync 修不了，看
+# 什麼時候跑：平常不用跑——daily ②c 自己補；要提早補跑 python -m engine_c.filing_autosync（--dry-run 只看判斷）。
+# 「營收不能用」--sync 修不了，看
 # library/private/engine_c/{edinet,dart}/last_report.json 的 rejected／h2_missing_h1／q4_missing。
 # 韓國的季營收是 KRW：寫完之後 daily ②b 會多抓 FRED DEXKOUS（同一主機、argv 不變）；急著看「吃到多少」可先跑
 # `python -m engine_c.history_backfill --no-prices --no-edgar --incremental --tickers 000660.KS`（只抓匯率）。
@@ -2963,11 +2981,14 @@ Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json          # 03_
 
 已定價①（自家三年 P/S 百分位）要「當天的市值」＝當天收盤 × **當時已知的**股數；TWSE／TPEx 開放資料只有當期股本，
 所以台股的這一格到 2026-10-05 一律缺席。來源是 MOPS 資產負債表彙總 `ajax_t163sb05`（一季一份、全市場），
-**與月營收同性質**（按季永久可查，漏抓補得回來，L10）→ **互動式入口**，不進無人值守；心跳第 1 段印最舊哪一季、落後幾季、
-核對沒過幾筆。
+**與月營收同性質**（按季永久可查，漏抓補得回來，L10）→ 原本只有互動式入口；**2026-12-15 起 daily ②c 在過了法定期限、
+庫裡還沒有那一季時自動跑一次 `--sync`**（`engine_c.filing_autosync`，review 見上面「daily ②c 財報落後自動補」那一節）；
+回補與單檔查仍只在互動跑。心跳第 1 段印最舊哪一季、落後幾季、核對沒過幾筆。
 
 ```powershell
-# 每季法定期限（5/15、8/14、11/14、次年 3/31）過後跑一次 --sync 就跟得上；重跑冪等
+# 每季法定期限（5/15、8/14、11/14、次年 3/31）過後 daily ②c 自己補；要提早補或手動補跑下面任一條，重跑冪等
+& '.venv\Scripts\python.exe' -m engine_c.filing_autosync --dry-run   # 只看三個來源判斷，不連網、不寫
+& '.venv\Scripts\python.exe' -m engine_c.filing_autosync
 & '.venv\Scripts\python.exe' -m engine_c.tw_share_capital --ticker 3081.TWO
 & '.venv\Scripts\python.exe' -m engine_c.tw_share_capital --sync
 & '.venv\Scripts\python.exe' -m engine_c.tw_share_capital --backfill 14
@@ -2987,8 +3008,8 @@ Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json          # 03_
 |---|---|
 | **1 path／side effect／capability** | 新端點 `mopsov.twse.com.tw/mops/web/ajax_t163sb05`（POST、公開、無憑證；主機已是月營收在用的那一台）。寫 Engine C SQLite 的 `tw_share_capital_observations`（ignored private runtime、可重建）。**不在無人值守路徑上**；心跳只讀本機。 |
 | **2 skill／prompt／本檔** | 不動 daily prompt；本節。plan（2026-10-05-001）原寫「S3 daily 接線」——照月營收先例改成互動式＋心跳計數器，比排程窄。 |
-| **3 最窄 rule** | **沒有新增任何 rule**。要改成排程必須重做一次本 review。 |
-| **4 permission contract test** | `test_tw_share_capital_stays_an_interactive_entry`（rules 與 harvest 都不得出現）、`test_heartbeat_monthly_revenue_line_reads_no_network`（擴充：`sync_latest`／`fetch_balance_sheet` 不得出現在心跳）。 |
+| **3 最窄 rule** | **沒有新增任何 rule**。要改成排程必須重做一次本 review——**2026-12-15 已重做**：`--sync` 改由 daily ②c 在落後時自動跑，見「daily ②c 財報落後自動補」那一節。 |
+| **4 permission contract test** | `test_tw_share_capital_stays_an_interactive_entry`（rules 與 harvest 都不得出現；2026-12-15 由 `test_filing_syncs_reach_daily_only_through_the_autosync_step` 取代）、`test_heartbeat_monthly_revenue_line_reads_no_network`（擴充：`sync_latest`／`fetch_balance_sheet` 不得出現在心跳）。 |
 | **5 端到端 smoke** | 2026-10-05 實跑：`--backfill 14` 寫入 12 檔 × 14 季＝168 筆、失敗 0；交叉核對攔下 4 筆（3081.TWO 2026Q2 股本含待分配股票股利、3017.TW 三季）；月營收 `--backfill 48` 補到 2022-10；12 檔台股已定價① 12/12 由缺席變有值（第 88–100 百分位，窗 1,087–1,092 天、覆蓋率 1.0）。R2 另抽線上 115Q2：上市收 1,053 列、拒 31 列（銀行、金控、保險、證券），上櫃收 884、拒 7（證券期貨）。 |
 
 ### 台股年報地區別（個股頁 S3d 第二段，2026-10-14 完成 sandbox impact review——見本檔開頭 S3d 第二段那一節）

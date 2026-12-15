@@ -49,6 +49,22 @@ INTERACTIVE_OWNER = "interactive"
 #: 它不能也叫 interactive：同 owner＝續期，於是排程 drain 拿著鎖時，你在別的視窗跑 `writer_guard check` 也會放行，
 #: 兩個 writer 疊在一起。身分由 `crons/scheduled_drain.py` 以環境變數交給它開的 claude（`scripts/writer_guard.py`）。
 DRAIN_OWNER = "scheduled_drain"
+#: 寫入身分的環境變數（daily 的子行程＝scheduled、排程 drain＝scheduled_drain；沒設＝互動）。
+OWNER_ENV = "STOCKBOT_WRITER_OWNER"
+
+
+class WriterOwnerRefused(RuntimeError):
+    """這支工具不收眼前的寫入身分（fail closed；不是鎖被別人拿著）。"""
+
+
+def env_owner(allowed: tuple[str, ...]) -> str:
+    """工具內部持鎖用的身分：讀 `STOCKBOT_WRITER_OWNER`，沒設＝interactive；不在 `allowed` 之內 fail closed。
+    `allowed` 由呼叫端寫死——放行哪幾種寫入身分是那支工具的 sandbox 決定（例：日韓財報只收 interactive／scheduled，
+    排程 drain 照舊寫不進去；OPERATIONS「財報落後自動補」2026-12-15）。"""
+    owner = (os.environ.get(OWNER_ENV) or "").strip() or INTERACTIVE_OWNER
+    if owner not in allowed:
+        raise WriterOwnerRefused(f"{OWNER_ENV}={owner!r} 不在 {allowed} 之內——這支工具不給這個身分寫（fail closed）")
+    return owner
 
 
 class WriterLockHeld(RuntimeError):

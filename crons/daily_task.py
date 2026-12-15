@@ -172,6 +172,10 @@ DAILY_STEPS: tuple[DailyStep, ...] = (
     # EDGAR 只在 submissions 有新申報時重抓 companyfacts。零 LLM；單檔失敗記進報告、不 fail 整步。
     DailyStep("02b_history_incremental", "Engine C 機械歷史表增量（收盤、EDGAR 新申報、封面股數）",
               ("-m", "engine_c.history_backfill", "--incremental"), 15, True, True),
+    # ②c 財報落後自動補（2026-12-15 使用者「Ok go」；OPERATIONS「財報落後自動補」sandbox review）：台股季報股數、日本、
+    # 韓國——過了法定期限、庫裡還沒有那一期才連網，補過仍落後的 7 天重查；只走各模組的 sync。
+    DailyStep("02c_filing_autosync", "財報落後自動補（台股季報股數、日本、韓國；過了法定期限還沒拿到才連網）",
+              ("-m", "engine_c.filing_autosync"), 15, True, True),
     DailyStep("03_fx_sync", "FX 觀測同步（取代 StockBotv2-FxSync）",
               ("scripts/sync_fx_observations.py",), 5, True, True),
     DailyStep("04_beta_snapshot", "beta 技術面與曝險快照",

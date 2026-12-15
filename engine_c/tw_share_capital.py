@@ -292,6 +292,19 @@ def share_capital_series(conn, ticker: str) -> list[dict[str, Any]]:
     return [dict(zip(names, r)) for r in cur.fetchall()]
 
 
+def lagging(conn, tickers: Iterable[str], *, today: date) -> list[dict[str, str]]:
+    """已抓到的最新一季（不分能不能用，同心跳那一行的判準）早於已過法定期限的最近一季的檔；一筆都沒有的不算
+    （那要 `--backfill`）。給 daily ②c `engine_c.filing_autosync` 判要不要補（2026-12-15）。"""
+    year, quarter = latest_due_quarter(today)
+    out = []
+    for ticker in tickers:
+        rows = share_capital_series(conn, ticker)
+        if rows and max((int(r["fiscal_year"]), int(r["quarter"])) for r in rows) < (year, quarter):
+            out.append({"ticker": str(ticker).strip().upper(), "period": quarter_end(year, quarter),
+                        "due": statutory_deadline(year, quarter)})
+    return out
+
+
 def _format(ticker: str, rows: list[dict[str, Any]]) -> str:
     lines = [f"{ticker}｜{len(rows)} 季｜股數＝股本×{UNIT_SCALE}÷{PAR_VALUE} 元－庫藏股；可知日＝法定期限"]
     for r in rows:

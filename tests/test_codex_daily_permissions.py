@@ -164,32 +164,42 @@ def test_tw_region_revenue_stays_an_interactive_entry_and_the_heartbeat_only_rea
         assert network_entry not in heartbeat, network_entry
 
 
-def test_tw_share_capital_stays_an_interactive_entry() -> None:
-    """季報股數與月營收同性質（MOPS 按季永久可查，漏抓補得回來，L10）：刻意留互動式——不進任何無人值守 rule，
-    要改成排程必須重做一次 sandbox impact review（OPERATIONS「台股季報股數」）。"""
-    rules = RULES.read_text(encoding="utf-8")
-    assert "tw_share_capital" not in rules
-    assert "tw_share_capital" not in (ROOT / "crons" / "harvest_leads.py").read_text(encoding="utf-8")
-
-
-def test_edinet_and_dart_history_stay_interactive_entries() -> None:
-    """日韓財報來源（2026-10-21）：EDINET 保存 10 年、DART 2015 起可查，漏抓補得回來（L10），而且兩個入口都帶 API key——
-    不進任何無人值守路徑（rules、harvest、daily 步驟），心跳也不得連 EDINET／OpenDART。要改成排程必須重做 sandbox impact
-    review（OPERATIONS「日韓財報」）。"""
+def test_filing_syncs_reach_daily_only_through_the_autosync_step() -> None:
+    """財報落後自動補（2026-12-15 使用者「Ok go」；OPERATIONS「財報落後自動補」重做 10-05 台股季報股數與 10-21 日韓財報
+    兩次 sandbox review）：原本三個入口只准互動跑、代價交給心跳段 1 的計數器——那一行一個月沒人讀（日本 12／韓國 7／台股
+    1 季落後）。新的邊界：daily 只經 ②c `engine_c.filing_autosync` 這一條固定 argv 碰到它們；rules、harvest 照舊沒有；
+    心跳照舊零網路。"""
     from crons.daily_task import DAILY_STEPS
 
     rules = RULES.read_text(encoding="utf-8")
     harvest = (ROOT / "crons" / "harvest_leads.py").read_text(encoding="utf-8")
+    steps = [(s.key, s.argv) for s in DAILY_STEPS if "filing_autosync" in " ".join(s.argv)]
+    assert steps == [("02c_filing_autosync", ("-m", "engine_c.filing_autosync"))]
     daily_tokens = " ".join(token for step in DAILY_STEPS for token in step.argv)
-    for entry in ("edinet_history", "dart_history"):
+    for entry in ("edinet_history", "dart_history", "tw_share_capital", "filing_autosync"):
         assert entry not in rules, entry
         assert entry not in harvest, entry
-        assert entry not in daily_tokens, entry
+    for entry in ("edinet_history", "dart_history", "tw_share_capital"):
+        assert entry not in daily_tokens, entry             # 直接叫模組不行，只能經 ②c
     heartbeat = (ROOT / "crons" / "heartbeat.py").read_text(encoding="utf-8")
-    assert "_jp_kr_filings_line" in heartbeat          # 不排程的代價由會自己出現的計數器承擔（L14）
+    assert "_jp_kr_filings_line" in heartbeat
     for network_entry in ("fetchers.edinet", "fetchers.opendart", "fetch_csv_zip", "single_account_all",
-                          "EDINET_API_KEY", "OPENDART_API_KEY"):
-        assert network_entry not in heartbeat, network_entry
+                          "EDINET_API_KEY", "OPENDART_API_KEY", "import filing_autosync", "filing_autosync import",
+                          "sync_latest"):
+        assert network_entry not in heartbeat, network_entry           # 提示字可以寫命令，不可以 import 它
+
+
+def test_the_autosync_step_only_syncs_and_refuses_the_drain_identity() -> None:
+    """②c 只走各模組的 sync：日韓的 CLI `--sync`、台股的 `sync_latest`——不回補、不整檔重建、不全部重抓；
+    寫入身分只收 interactive／scheduled（排程 drain 在 ②c 與日韓模組的入口、寫入各擋一次）。"""
+    source = (ROOT / "engine_c" / "filing_autosync.py").read_text(encoding="utf-8")
+    assert 'main(["--sync"])' in source and "sync_latest(conn" in source
+    for verb in ('"--backfill"', '"--replace"', '"--refresh"', "backfill(", "replace=True", "refresh_all"):
+        assert verb not in source, verb
+    for module in ("filing_autosync", "edinet_history", "dart_history"):
+        text = (ROOT / "engine_c" / f"{module}.py").read_text(encoding="utf-8")
+        assert "env_owner((INTERACTIVE_OWNER, SCHEDULED_OWNER))" in text, module
+        assert "DRAIN_OWNER" not in text, module
 
 
 def test_tagline_ledger_is_written_only_interactively() -> None:
