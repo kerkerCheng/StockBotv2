@@ -1,0 +1,112 @@
+{
+  "claims": [
+    {
+      "confidence": 0.55,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "條件：博杰股份的定期報告或公告寫出鼎泰芯源磷化銦襯底停產、在手訂單大幅取消，或出售／退出鼎泰芯源以致不再揭露；或第三方（客戶 filing、海關或產業報告）顯示它沒有實際出貨。核查頻率：每季（博杰季報與巨潮調研紀錄）。觸發後 48 小時：e1 的 claim 降信心或提撤回，重讀 InP 基板層（mat:inp_substrate）的供給側列舉與層讀圖反證①。",
+      "id": "bojay_002975_ir_2026_008_dingtai_inp_substrate_cl1",
+      "source_ids": [
+        "bojay_002975_ir_2026_008_dingtai_inp_substrate_s1",
+        "bojay_002975_ir_2026_008_dingtai_inp_substrate_s2",
+        "bojay_002975_ir_2026_008_dingtai_inp_substrate_s3",
+        "bojay_002975_ir_2026_008_dingtai_inp_substrate_s4",
+        "bojay_002975_ir_2026_008_dingtai_inp_substrate_s5"
+      ],
+      "statement": "Bojay (002975.SZ) investor-relations record 2026-008 (on-site research meeting 2026-11-10, attended by Dingtai Xinyuan's general manager and chief scientist) states that Dingtai Xinyuan (鼎泰芯源) has supplied 4-inch indium phosphide substrates in small batches since 2023, now has 6-inch mass-production capability, and has 8-inch crystal growth in R&D; its new plant is designed for 200k InP substrate wafers per year (effective capacity up to 250k as yield improves) and is still ramping; citing the Q3 2026 report, InP substrate orders on hand total about 200k wafers, and about 40k wafers of overseas orders are awaiting MOFCOM dual-use export review. New investors include an entity 99.9988% owned by Cambridge Technology (a downstream optical-module maker). Supplier-side self-report in an unaudited Q&A: it shows Dingtai Xinyuan is an existing commercial InP substrate supplier, not its market share, wafer size of the 200k figure, customer identities or qualification status at any named customer.",
+      "subject_id": "e1"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.7,
+      "dst_id": "mat:inp_substrate",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "bojay_002975_ir_2026_008_dingtai_inp_substrate_s1",
+        "bojay_002975_ir_2026_008_dingtai_inp_substrate_s3",
+        "bojay_002975_ir_2026_008_dingtai_inp_substrate_s4"
+      ],
+      "src_id": "co:dingtai_xinyuan"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "materials_substrate",
+      "aliases": [
+        "鼎泰芯源",
+        "珠海鼎泰芯源"
+      ],
+      "attributes": {},
+      "confidence": 0.85,
+      "id": "co:dingtai_xinyuan",
+      "name": "Dingtai Xinyuan (鼎泰芯源)",
+      "role": null,
+      "source_ids": [
+        "bojay_002975_ir_2026_008_dingtai_inp_substrate_s1",
+        "bojay_002975_ir_2026_008_dingtai_inp_substrate_s3"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "materials_substrate",
+      "aliases": [
+        "InP",
+        "indium phosphide"
+      ],
+      "attributes": {
+        "ramp_difficulty_intrinsic": 5
+      },
+      "confidence": 0.9,
+      "id": "mat:inp_substrate",
+      "name": "Indium Phosphide (InP) substrate",
+      "role": null,
+      "source_ids": [
+        "bojay_002975_ir_2026_008_dingtai_inp_substrate_s1"
+      ],
+      "type": "Material"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "bojay_002975_ir_2026_008_dingtai_inp_substrate",
+    "evidence_tier": 1,
+    "origin_entity": "珠海博杰电子股份有限公司",
+    "permission_basis": "深交所上市公司依規在巨潮資訊網發布的《投资者关系活动记录表》（编号 2026-008）；只保留研究必要的有限逐字節錄。published_at 取記錄表的活動日期 2026-11-10（巨潮檔案路徑 finalpage/2026-11-10 同日）；調研現場問答整理、未經審計。",
+    "published_at": "2026-11-10",
+    "publisher": "深圳证券交易所（巨潮资讯网）",
+    "retrieved_at": "2026-12-14",
+    "source_type": "filing",
+    "storage_permission": "repo_excerpt",
+    "title": "珠海博杰电子股份有限公司 投资者关系活动记录表（编号 2026-008，2026-11-10 特定对象调研、现场参观；鼎泰芯源总经理、首席科学家出席）",
+    "url": "http://static.cninfo.com.cn/finalpage/2026-11-10/1225666271.PDF"
+  },
+  "sources": [
+    {
+      "id": "bojay_002975_ir_2026_008_dingtai_inp_substrate_s1",
+      "locator": "问答 2",
+      "quote": "鼎泰芯源 4 英寸磷化铟衬底自 2023 年起已实现小批量供货，近年来产品工艺成熟度与交付稳定性得到持续验证，目前已具备 6 英寸磷化铟衬底的量产水平，8 英寸单晶生长技术已进入研发阶段"
+    },
+    {
+      "id": "bojay_002975_ir_2026_008_dingtai_inp_substrate_s2",
+      "locator": "问答 3（产能）",
+      "quote": "新厂落成将形成年加工磷化铟衬底晶圆 20 万片的规模，随着良率逐步提升，实际有效产能有望达到 25 万片/年。当前该项目仍在产能爬坡阶段"
+    },
+    {
+      "id": "bojay_002975_ir_2026_008_dingtai_inp_substrate_s3",
+      "locator": "问答 3（在手订单）",
+      "quote": "根据 2026 年三季度报告披露，鼎泰芯源目前磷化铟衬底在手订单合计约 20 万片，和目前规划产能基本匹配。"
+    },
+    {
+      "id": "bojay_002975_ir_2026_008_dingtai_inp_substrate_s4",
+      "locator": "问答 5（出口许可）",
+      "quote": "截至三季度末，约 4 万片海外客户磷化铟衬底订单处于商务部两用物料出口审核阶段"
+    },
+    {
+      "id": "bojay_002975_ir_2026_008_dingtai_inp_substrate_s5",
+      "locator": "问答 4（投资方）",
+      "quote": "本轮投资方包括嘉兴沪江，剑桥科技持有其 99.9988%的股权，属于下游光模块行业。"
+    }
+  ]
+}
