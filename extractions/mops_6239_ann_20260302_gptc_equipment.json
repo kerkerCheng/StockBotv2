@@ -1,0 +1,125 @@
+{
+  "claims": [
+    {
+      "confidence": 0.8,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "條件：力成的重訊、年報或財報寫出向弘塑的這批訂購取消或退回，或弘塑年報主要客戶表顯示力成不再是客戶。核查頻率：每月（MOPS 重訊）＋每年（力成年報、弘塑年報）。觸發後 48 小時：降這條邊的 confidence，重讀弘塑敘事「誰在買」與「卡在哪」兩格。",
+      "id": "mops_6239_ann_20260302_gptc_equipment_cl1",
+      "source_ids": [
+        "mops_6239_ann_20260302_gptc_equipment_s1",
+        "mops_6239_ann_20260302_gptc_equipment_s2",
+        "mops_6239_ann_20260302_gptc_equipment_s3",
+        "mops_6239_ann_20260302_gptc_equipment_s4",
+        "mops_6239_ann_20260302_gptc_equipment_s5",
+        "mops_6239_ann_20260302_gptc_equipment_s6"
+      ],
+      "statement": "Customer-side capital commitment (Powertech Technology material announcement, 2026-03-02): Powertech ordered one batch of packaging equipment and spare parts (封裝設備及其零配件) from Grand Process Technology (弘塑科技) for a total of NT$861,076,172, with a stated fact date range of 2025-04-11 to 2026-03-02; the counterparty is not a related party. The filing does not say which packaging process step the equipment serves.",
+      "subject_id": "e1"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.85,
+      "dst_id": "co:powertech_technology",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "mops_6239_ann_20260302_gptc_equipment_s1",
+        "mops_6239_ann_20260302_gptc_equipment_s2",
+        "mops_6239_ann_20260302_gptc_equipment_s3",
+        "mops_6239_ann_20260302_gptc_equipment_s4",
+        "mops_6239_ann_20260302_gptc_equipment_s5",
+        "mops_6239_ann_20260302_gptc_equipment_s6"
+      ],
+      "src_id": "co:grand_process"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "equipment_epitaxy",
+      "aliases": [
+        "弘塑",
+        "弘塑科技",
+        "弘塑科技股份有限公司",
+        "Grand Process Technology",
+        "GPTC"
+      ],
+      "attributes": {
+        "ticker": "3131.TWO"
+      },
+      "confidence": 0.9,
+      "id": "co:grand_process",
+      "name": "Grand Process Technology Corporation",
+      "role": null,
+      "source_ids": [
+        "mops_6239_ann_20260302_gptc_equipment_s6"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "foundry_packaging",
+      "aliases": [
+        "力成",
+        "力成科技"
+      ],
+      "attributes": {
+        "ticker": "6239.TW"
+      },
+      "confidence": 0.9,
+      "id": "co:powertech_technology",
+      "name": "力成科技股份有限公司",
+      "role": null,
+      "source_ids": [
+        "mops_6239_ann_20260302_gptc_equipment_s1"
+      ],
+      "type": "Company"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "mops_6239_ann_20260302_gptc_equipment",
+    "evidence_tier": 1,
+    "origin_entity": "Powertech Technology Inc.",
+    "permission_basis": "台灣上市公司重大訊息（MOPS 歷史重大訊息查詢）；全文短、只保留研究必要的逐字。published_at 取發言日期；網址只當識別（歷史重訊是表單頁）。",
+    "published_at": "2026-03-02",
+    "publisher": "公開資訊觀測站（MOPS 重大訊息）",
+    "retrieved_at": "2026-12-15",
+    "source_type": "filing",
+    "storage_permission": "repo_excerpt",
+    "title": "力成（6239）重大訊息 2026-03-02：本公司訂購機器設備公告——向弘塑科技訂購封裝設備及其零配件一批、新台幣 8.61 億元",
+    "url": "https://mopsov.twse.com.tw/mops/web/t05st01?co_id=6239&spoke_date=20260302&seq_no=1"
+  },
+  "sources": [
+    {
+      "id": "mops_6239_ann_20260302_gptc_equipment_s1",
+      "locator": "頁首（發文公司）",
+      "quote": "本資料由 (上市公司) 6239 力成 公司提供"
+    },
+    {
+      "id": "mops_6239_ann_20260302_gptc_equipment_s2",
+      "locator": "主旨",
+      "quote": "主旨 本公司訂購機器設備公告"
+    },
+    {
+      "id": "mops_6239_ann_20260302_gptc_equipment_s3",
+      "locator": "說明 1. 標的物",
+      "quote": "1.標的物之名稱及性質（如坐落台中市北區ＸＸ段ＸＸ小段土地）: 封裝設備及其零配件。"
+    },
+    {
+      "id": "mops_6239_ann_20260302_gptc_equipment_s4",
+      "locator": "說明 2. 事實發生日",
+      "quote": "2.事實發生日:114/4/11~115/3/2"
+    },
+    {
+      "id": "mops_6239_ann_20260302_gptc_equipment_s5",
+      "locator": "說明 5. 交易數量與金額",
+      "quote": "一批；交易總金額：新台幣861,076,172元。"
+    },
+    {
+      "id": "mops_6239_ann_20260302_gptc_equipment_s6",
+      "locator": "說明 6. 交易相對人與關係",
+      "quote": "弘塑科技股份有限公司；與公司關係：無。"
+    }
+  ]
+}
