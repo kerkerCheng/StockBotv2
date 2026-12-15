@@ -1,0 +1,16 @@
+Source URL: https://mopsov.twse.com.tw/nas/STR/614720261208M001.pdf
+
+Excerpt:
+SOURCE: 頎邦（6147.TWO）2026-12-09 法人說明會簡報（中文檔 614720261208M001.pdf，公開資訊觀測站 t100sb02_1；「說明本公司營運概況及產業發展」；影音 http://irconference.twse.com.tw/6147_70_20261209_ch.mp4）
+URL: https://mopsov.twse.com.tw/nas/STR/614720261208M001.pdf
+PUBLISHED: 2026-12-09
+RETRIEVED: 2026-12-16（Python urllib＋通用 UA；pypdf 抽字）
+STORAGE: repo_excerpt（法定公開資料之有限逐字引文）
+NOTE: 11 頁，數字多在圖裡，pypdf 只抽得到類別字。找帳號貼文（@qq_timmy，2026-12-10）說法說講「2026 年第四季起矽光測試與切割量產、矽光 2026 年占營收近 6%、2027 年可望倍數成長」——文字層證到的只有：矽光子是它的產品線、製程矩陣有 SiPho 一欄、營收組成圖 2025 年沒有 SiPho、2026F 多出 SiPho 一類；占比數字與 2027 年成長、量產時點在文字層讀不到（可能在圖或口頭，影音沒聽）。p.7 的勾選欄位對應哪一道製程，抽字後對不準，不引。供應商自述。
+
+[EXCERPT]
+
+p.2 產品線："驅動 IC" "射頻前端" "射頻識別" "矽光子" "指紋辨識" "金凸塊"
+p.7 欄名："TV Phone NB/PC RF SiPho"；列名："Bumping" "Testing" "Chip on Film" "Wafer Cut" "Film"
+p.8 營收組成（2025）："DDI" "RFFE" "RFID" "Others" "2025"
+p.9 營收組成（2026F）："DDI" "RFFE" "RFID" "Others" "SiPho" "2026F"

@@ -1,0 +1,31 @@
+Source URL: https://www.se.com/ww/en/assets/pdf/release-Q3-revenues-2026
+
+Excerpt:
+SOURCE: Schneider Electric（SU.PA）Q3 2026 Revenues 新聞稿（Financial Information，Rueil-Malmaison，14 頁）
+URL: https://www.se.com/ww/en/assets/pdf/release-Q3-revenues-2026
+PUBLISHED: 2026-10-16
+RETRIEVED: 2026-12-16（Python urllib＋通用 UA；pypdf 抽字）
+STORAGE: repo_excerpt（上市公司公開財務資訊之有限逐字引文）
+NOTE: 找帳號貼文（@bottleneckdaily，2026-11-23）說「Schneider 資料中心需求再三位數成長、訂單能見度到 2027–2028」——一手證實：Q3 資料中心需求三位數成長、「increasing visibility into 2027 and 2028」是 CEO 原話。和缺層「預製電力機房（PCR／E-house）」相關的一句：純資料中心的營收成長由 prefabricated solutions、配電與保護、冷卻帶動——是供應商自述，沒拆預製方案的營收或占比、沒點名客戶。三位數是「需求」（訂單），營收只寫強勁兩位數。
+
+[EXCERPT]
+p.1:
+Rueil-Malmaison (France), October 16th, 2026
+• Revenues up +17% organic to €11.5 billion, a record high for any quarter
+o Broad-based demand across end-markets, led by Data Center up triple-digit
+
+Olivier Blum, Chief Executive Officer, commented:
+"... As expected, Data Centers remained a key growth driver as we continue to execute on our backlog while
+seeing triple-digit demand growth in the quarter, providing increasing visibility into 2027 and 2028.
+More broadly, demand remained healthy across all four end-markets, supporting another record
+backlog at quarter-end."
+
+p.3:
+• Data Center & Networks – The Data Center & Networks end-market delivered another quarter of
+exceptionally strong demand, with Q3 demand up triple-digit. Demand within the pure Data Center
+segment remained very strong, up triple-digit globally, with strong demand across all four regions,
+led by North America, while demand in China & East Asia accelerated to a similar rate. Demand
+remained broad-based across hyperscale, colocation, neo-cloud and edge customers, reflecting the
+strength of the Group's comprehensive portfolio and global footprint. Sales growth in the pure Data
+Center segment was again up strong double-digit, driven by the Group's offer in prefabricated
+solutions, electrical distribution & protection, and cooling.
