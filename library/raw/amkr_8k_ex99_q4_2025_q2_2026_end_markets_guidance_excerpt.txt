@@ -1,0 +1,44 @@
+SOURCE: Amkor Technology, Inc.（AMKR）Form 8-K Exhibit 99.1 財報新聞稿兩份
+URL: https://www.sec.gov/Archives/edgar/data/1047127/000104712726000007/amkr123125erex-991.htm （第四季與 2025 全年，8-K 受理 2026-02-09 21:08:46 UTC＝美東收盤後）
+URL: https://www.sec.gov/Archives/edgar/data/1047127/000104712726000043/amkr6302026erex-991.htm （2026 第二季，8-K 受理 2026-07-27 20:08:09 UTC＝美東收盤後）
+PUBLISHED: 2026-02-09；2026-07-27
+RETRIEVED: 2026-12-15（EDGAR 原檔，本機 HTML 抽字、空白正規化，逐字；通用 UA research-reader/1.0）
+STORAGE: repo_excerpt（只節錄重點、展望、Selected Operating Data 的營收與終端市場兩段）
+NOTE: 發行人自述（L8）。為什麼存：AMKR 故事頁（2026-12-15）要每季運算（Computing）營收＝占比×營收的時間圖，庫裡只有 2026 第三季的 10-Q 節錄（amkr_10q_2026q3_end_markets_advances_capex_excerpt.txt）；
+  另外 2026-07-28 股價單日 −24.7%（申報索引：8-K 在 07-27 收盤後受理），原因要對到這份的第三季展望。
+  終端市場占比是整數百分比，乘回金額是我們算的（推一步，誤差約 ±1% 營收）。
+
+【第四季與 2025 全年（2026-02-09）——重點】
+"Fourth quarter net sales $1.89 billion, up 16% year-on-year"
+"Net sales $6.71 billion, up 6% year-on-year"
+
+【同一份——第一季 2026 展望】
+"Net sales of $1.60 billion to $1.70 billion"
+"Gross margin of 12.5% to 13.5%"
+"Full year 2026 capital expenditures of approximately $2.5 billion to $3.0 billion"
+
+【同一份——Selected Operating Data（欄位依序 Q4 2025、Q3 2025、Q4 2024、2025、2024）】
+"Q4 2025 Q3 2025 Q4 2024 2025 2024"
+"Total net sales $1,888 $1,987 $1,629 $6,708 $6,318"
+"Net sales from top ten customers 72 % 73 % 73 % 72 % 72 %"
+"Communications (smartphones, tablets) 49 % 51 % 44 % 46 % 48 %"
+"Computing (data center, infrastructure, PC/laptop, storage) 19 % 19 % 21 % 20 % 19 %"
+
+【2026 第二季（2026-07-27）——重點】
+"Net sales $1.90 billion, up 26% year-on-year"
+"Net in come $174 million, earnings per diluted share $0.70"
+NOTE: 原檔「Net in come」中間就有空白（抽字照原樣）。
+
+【同一份——第三季 2026 展望】
+"Net sales of $1.95 billion to $2.05 billion"
+"Gross margin of 18.5% to 19.5%"
+"Net income of $180 million to $205 million, or $0.72 to $0.82 per diluted share"
+NOTE: 推一步：展望中點 20 億美元，和 2025 第三季的 19.87 億（上一份表的 Q3 2025 欄）差不多——第二季年增 26% 之後，第三季指引的是年增約零。
+  媒體（Motley Fool〈Why Amkor Plunged Today〉2026-07-28、Stocktwits、IBTimes；只看到搜尋摘要、沒讀原文）把 07-28 的下跌歸因於第三季展望偏弱。
+
+【同一份——Selected Operating Data（欄位依序 Q2 2026、Q1 2026、Q2 2025）】
+"Q2 2026 Q1 2026 Q2 2025"
+"Total net sales $ 1,898 $ 1,685 $ 1,511"
+"Net sales from top ten customers 66 % 68 % 72 %"
+"Communications (smartphones, tablets) 42 % 44 % 40 %"
+"Computing (data center, infrastructure, PC/laptop, storage) 22 % 21 % 22 %"
