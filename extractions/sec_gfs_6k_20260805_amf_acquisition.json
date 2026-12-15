@@ -1,0 +1,99 @@
+{
+  "claims": [
+    {
+      "confidence": 0.9,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "條件：GF 的定期報告（6-K 期中財報、20-F）把 AMF 列為已處分、分拆或停止營運，或 AMF 不再出現在子公司表。核查頻率：每季（GF 6-K）＋每年（20-F 子公司表）。觸發後 48 小時：把這條 acquired 邊標 review，重讀 Tower 敘事的矽光代工對手那一格。",
+      "id": "sec_gfs_6k_20260805_amf_acquisition_cl1",
+      "source_ids": [
+        "sec_gfs_6k_20260805_amf_acquisition_s1",
+        "sec_gfs_6k_20260805_amf_acquisition_s2",
+        "sec_gfs_6k_20260805_amf_acquisition_s3"
+      ],
+      "statement": "GLOBALFOUNDRIES Inc. states in its interim condensed consolidated financial statements (6-K filed 2026-08-05) that on November 18, 2025 it completed its acquisition of Advanced Micro Foundry Pte. Ltd. (AMF), a silicon photonics foundry based in Singapore, for total consideration of $453 million in cash paid at closing, to enhance its scale, differentiation and customer base in silicon photonics and optical networking. The FY2025 20-F internal-control section gives the completion date as November 14, 2025; the notes give November 18 — both are the issuer's own wording.",
+      "subject_id": "e1"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.95,
+      "dst_id": "co:advanced_micro_foundry",
+      "id": "e1",
+      "relation": "acquired",
+      "source_ids": [
+        "sec_gfs_6k_20260805_amf_acquisition_s1",
+        "sec_gfs_6k_20260805_amf_acquisition_s2",
+        "sec_gfs_6k_20260805_amf_acquisition_s3"
+      ],
+      "src_id": "co:globalfoundries"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "foundry_packaging",
+      "aliases": [
+        "GFS",
+        "GF",
+        "GLOBALFOUNDRIES Inc."
+      ],
+      "attributes": {
+        "ticker": "GFS"
+      },
+      "confidence": 0.9,
+      "id": "co:globalfoundries",
+      "name": "GlobalFoundries",
+      "role": "foundry",
+      "source_ids": [
+        "sec_gfs_6k_20260805_amf_acquisition_s1"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "foundry_packaging",
+      "aliases": [
+        "Advanced Micro Foundry"
+      ],
+      "attributes": {},
+      "confidence": 0.9,
+      "id": "co:advanced_micro_foundry",
+      "name": "Advanced Micro Foundry Pte. Ltd.",
+      "role": "foundry",
+      "source_ids": [
+        "sec_gfs_6k_20260805_amf_acquisition_s2"
+      ],
+      "type": "Company"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "sec_gfs_6k_20260805_amf_acquisition",
+    "evidence_tier": 1,
+    "origin_entity": "GLOBALFOUNDRIES Inc.",
+    "permission_basis": "美國 SEC 法定申報（6-K EX-99.1，accession 0001709048-26-000219，EDGAR 全文搜尋 file_date 2026-08-05）；只保留研究必要的逐字。",
+    "published_at": "2026-08-05",
+    "publisher": "SEC EDGAR",
+    "retrieved_at": "2026-12-15",
+    "source_type": "filing",
+    "storage_permission": "repo_excerpt",
+    "title": "GLOBALFOUNDRIES Inc. 6-K（2026-08-05）EX-99.1 期中財報附註：2025-11-18 完成收購新加坡矽光代工廠 Advanced Micro Foundry（AMF）",
+    "url": "https://www.sec.gov/Archives/edgar/data/1709048/000170904826000219/gfs-20260630_d2.htm"
+  },
+  "sources": [
+    {
+      "id": "sec_gfs_6k_20260805_amf_acquisition_s1",
+      "locator": "Note 1. Corporate Information",
+      "quote": "GLOBALFOUNDRIES Inc. (“we,” “GF,” or the “Company”) is one of the world’s leading manufacturers of semiconductors"
+    },
+    {
+      "id": "sec_gfs_6k_20260805_amf_acquisition_s2",
+      "locator": "Notes — Business Combinations（Acquisition of Advanced Micro Foundry）",
+      "quote": "Acquisition of Advanced Micro Foundry Pte. Ltd. – On November 18, 2025, the Company completed its acquisition of Advanced Micro Foundry Pte. Ltd. (“AMF”). AMF is a pioneering silicon photonics foundry based in Singapore."
+    },
+    {
+      "id": "sec_gfs_6k_20260805_amf_acquisition_s3",
+      "locator": "Notes — Business Combinations（同段）",
+      "quote": "The acquisition is expected to enhance the Company’s scale, differentiation and customer base in silicon photonics and optical networking."
+    }
+  ]
+}

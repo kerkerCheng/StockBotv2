@@ -1,0 +1,16 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/1709048/000170904826000219/gfs-20260630_d2.htm
+
+Excerpt:
+SOURCE: GLOBALFOUNDRIES Inc. Form 6-K（accession 0001709048-26-000219）EX-99.1 期中簡明合併財報（2026-06-30）附註——收購 Advanced Micro Foundry Pte. Ltd.
+URL: https://www.sec.gov/Archives/edgar/data/1709048/000170904826000219/gfs-20260630_d2.htm（Python urllib＋通用 UA，HTTP 200）
+PUBLISHED: 2026-08-05（EDGAR 全文搜尋 file_date）
+RETRIEVED: 2026-12-15
+STORAGE: repo_excerpt（法定公開申報之有限逐字引文）
+NOTE: 同一段也在 20-F FY2025 附註 5（2026-02-27 申報，自家庫 library/raw/gfs_20f_fy2025_amf_silicon_photonics_acquisition_excerpt.txt；那份 20-F 已以 doc gfs_20_f_20260227 入過圖、當時沒抽 AMF——同網址不拆兩包，所以這包用 6-K）。20-F 的內控段寫 AMF 收購完成日 2025-11-14、附註寫 11-18，照抄不調和。收購對價是時變數字以外的一次性事實，照 L4 只留在 claim 文字、不放邊屬性。
+
+[EXCERPT — 法定申報之有限逐字引文]
+
+"GLOBALFOUNDRIES Inc. (“we,” “GF,” or the “Company”) is one of the world’s leading manufacturers of semiconductors"
+"Acquisition of Advanced Micro Foundry Pte. Ltd. – On November 18, 2025, the Company completed its acquisition of Advanced Micro Foundry Pte. Ltd. (“AMF”). AMF is a pioneering silicon photonics foundry based in Singapore."
+"The acquisition is expected to enhance the Company’s scale, differentiation and customer base in silicon photonics and optical networking."
+"The total purchase consideration was $ 453 million in cash paid on the closing date."
