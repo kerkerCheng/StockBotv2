@@ -292,7 +292,8 @@ def test_the_round_reports_why_it_stopped_on_its_own_line(line, parsed) -> None:
 
 
 @pytest.mark.parametrize("reported,hour,why", [
-    ("time", 6, "time"),          # 自報優先：06:57 收尾、自報收工時刻到
+    ("time", 6, "early"),         # 06:57 收尾卻自報收工時刻到＝自己預測做不完而停（12-15 改；不再印成收工時刻到）
+    ("time", 7, "time"),          # 07:57 過了收工時刻：自報照收
     ("quota", 6, "quota"),
     ("clear", 7, None),           # 自報清完：結帳不空時照樣「原因沒記到」，不推成收工時刻
     ("timeout", 7, "time"),       # 認不得的自報不採用，照舊推
@@ -668,7 +669,16 @@ def test_wrap_up_time_is_told_to_the_drain_and_only_when_configured() -> None:
     """收工時刻只是告知（不殺行程）；config 沒有那兩格就不加這一段。"""
     note = sd.wrap_up_note(_cfg(wrap_up=(7, 20), brief_deadline=(7, 30)))
     assert "收工時刻 07:20" in note and "最晚 07:30 照寄" in note and "now_local" in note
+    assert "收工時刻之前不以「剩的時間做不完下一項」停" in note        # 12-15：skill 有這句、prompt 沒帶，第二次提早停
     assert sd.wrap_up_note(_cfg()) == ""
+
+
+def test_a_self_reported_time_before_wrap_up_is_recorded_as_early() -> None:
+    """2026-12-15 實例：06:44 自判「佳宸、辛耘做不完」停開新項、06:53 收尾，自報 time；收工時刻 07:20。"""
+    moment = datetime(2026, 12, 15, 6, 53, tzinfo=TPE)
+    assert sd.stop_reason("ok", None, finished=moment, cfg=_cfg(wrap_up=(7, 20)), reported="time") == "early"
+    assert sd.stop_reason("ok", None, finished=moment, cfg=_cfg(), reported="time") == "time"   # 沒設收工時刻：照收
+    assert sd.reported_stop("停下原因：early\ndrain 完成：待你決定 0（本輪新 0）｜沒有要你批的") == "early"
 
 
 def test_run_hands_every_outcome_to_the_brief_sender(tmp_path: Path) -> None:

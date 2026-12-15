@@ -127,7 +127,10 @@ OWNERS: Mapping[str, str] = {
 }
 #: 一輪沒清完的原因（封閉字彙）。**沒有「這一輪的身分不能做」**：歸 round 的格兩種輪都做得了——
 #: 真的做不了的是分類分錯（該歸 deep）或權限缺口，停下回報，不加第四個值。
-STOP_REASONS: Mapping[str, str] = {"time": "收工時刻到", "quota": "額度用完", "error": "出錯或整輪沒跑"}
+#: early（2026-12-15）：自報 time 卻早於收工時刻——自己預測「下一項做不完」就停（skill 不准；H13 12-11、12-15 各一次）。
+#: 照實印，不再和「收工時刻到」同形（L13）。
+STOP_REASONS: Mapping[str, str] = {"time": "收工時刻到", "early": "收工時刻前就自己停了", "quota": "額度用完",
+                                   "error": "出錯或整輪沒跑"}
 ROUND_KEYS: tuple[str, ...] = tuple(r.key for r in LEDGER if r.owner == "round")
 DEEP_KEYS: tuple[str, ...] = tuple(r.key for r in LEDGER if r.owner == "deep")
 
@@ -1230,7 +1233,7 @@ def close_round_main(argv: Sequence[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     close = sub.add_parser("close-round", help="互動輪收尾：記下沒清完的格與原因")
     close.add_argument("--why", choices=sorted(STOP_REASONS), default=None,
-                       help="沒清完的原因（time 收工時刻到／quota 額度用完／error 出錯）；全清完不用給")
+                       help="沒清完的原因（time 收工時刻到／early 收工時刻前就自己停了／quota 額度用完／error 出錯）；全清完不用給")
     args = parser.parse_args(list(argv) if argv is not None else None)
     root = Path(__file__).resolve().parents[1]
     if str(root) not in sys.path:

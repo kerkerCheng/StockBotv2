@@ -485,7 +485,7 @@ def test_every_cell_has_an_owner_from_the_closed_vocabulary() -> None:
     assert set(tl.DEEP_KEYS) == {"todo.deep_dive", "todo.three_lines_card"}
     assert tl.PASSIVE_KEYS == {"todo.retired_ruler"}
     assert set(tl.ROUND_KEYS) == set(tl.LEDGER_KEYS) - set(tl.DEEP_KEYS) - tl.PASSIVE_KEYS
-    assert set(tl.STOP_REASONS) == {"time", "quota", "error"}             # 沒有「這一輪的身分不能做」
+    assert set(tl.STOP_REASONS) == {"time", "early", "quota", "error"}    # 沒有「這一輪的身分不能做」
     assert not hasattr(tl, "PROGRESS_LABELS") and not hasattr(tl, "next_prompt_legacy")
 
 

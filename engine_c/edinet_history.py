@@ -778,9 +778,13 @@ def last_run_summary(cache_dir: Path = CACHE_DIR) -> dict[str, Any] | None:
         report = json.loads((cache_dir / "last_write_report.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
+    tickers = report.get("tickers") or {}
     return {"generated_at": report.get("generated_at"), "aborted": report.get("aborted"),
-            "rejected": sum(len(t.get("rejected") or ()) for t in (report.get("tickers") or {}).values()),
-            "failures": run_failures(report)}
+            "rejected": sum(len(t.get("rejected") or ()) for t in tickers.values()),
+            "failures": run_failures(report),
+            # 一份都沒用上、而且有單體財報被跳過＝這家只出單體（例：6656.T 11 份）——`--backfill` 也補不出來（2026-12-15）
+            "non_consolidated_only": sorted(tk for tk, t in tickers.items()
+                                            if not t.get("docs_used") and (t.get("skipped") or {}).get("non_consolidated"))}
 
 
 def run_failures(report: Mapping[str, Any]) -> int:

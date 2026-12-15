@@ -92,7 +92,9 @@ def wrap_up_note(cfg: Mapping[str, Any]) -> str:
     if not wrap or not deadline:
         return ""
     return (f"\n\n收工時刻 {wrap[0]:02d}:{wrap[1]:02d}（台北）：到了就不再開新的一項——手上這一項做到終局（packet／誠實 park／"
-            "排入 pq1），照常收尾（commit、push、重算、放鎖）。使用者的 Discord 短版等你收尾才寄，最晚 "
+            "排入 pq1），照常收尾（commit、push、重算、放鎖）。**收工時刻之前不以「剩的時間做不完下一項」停**："
+            "那是預測（skill「排程喚醒」段；H13）——照順序開下一項，到了收工時刻還沒做完就把它帶到上面三種終局之一；"
+            "提早停的入口會記成「收工時刻前就自己停了」。使用者的 Discord 短版等你收尾才寄，最晚 "
             f"{deadline[0]:02d}:{deadline[1]:02d} 照寄（寫明還在跑）。看時間用 writer_guard check 輸出的 now_local"
             "（Git Bash 的 date 印 UTC）。")
 
@@ -405,7 +407,8 @@ def stop_reason(status: str, reason: str | None, *, finished: datetime, cfg: Map
                 reported: str | None = None) -> str | None:
     """執行狀態 → 沒清完的原因（`engine_b.todo_ledger.STOP_REASONS`）。逾時與失敗照執行狀態；跑完（ok）的先採
     這一輪自報的「停下原因」（`reported_stop`；9E.3 起），沒報或認不得才推：過了收工時刻＝收工時刻到、
-    沒到收工時刻＝None（沒清完時印「原因沒記到」，不猜）。自報「清完」而結帳不空，照樣是 None——結帳說了算。"""
+    沒到收工時刻＝None（沒清完時印「原因沒記到」，不猜）。自報「清完」而結帳不空，照樣是 None——結帳說了算。
+    自報 time 卻早於收工時刻＝`early`（2026-12-15：06:44 自判「下一項做不完」就停，心跳照印「收工時刻到」）。"""
     from engine_b.todo_ledger import STOP_REASONS
 
     if status == "timeout":
@@ -413,14 +416,15 @@ def stop_reason(status: str, reason: str | None, *, finished: datetime, cfg: Map
     if status in ("failed", "capability_violation"):
         text = str(reason or "").lower()
         return "quota" if status == "failed" and any(word in text for word in _QUOTA_WORDS) else "error"
+    wrap = (cfg or {}).get("wrap_up")
+    local = finished.astimezone(_tz())
+    reached = None if not wrap else (local.hour, local.minute) >= (int(wrap[0]), int(wrap[1]))
     if status == "ok" and reported in STOP_REASONS:
-        return reported
+        return "early" if reported == "time" and reached is False else reported
     if status == "ok" and reported == "clear":
         return None
-    wrap = (cfg or {}).get("wrap_up")
     if status == "ok" and wrap:
-        local = finished.astimezone(_tz())
-        return "time" if (local.hour, local.minute) >= (int(wrap[0]), int(wrap[1])) else None
+        return "time" if reached else None
     return None
 
 

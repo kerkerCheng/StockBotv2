@@ -992,16 +992,21 @@ def _jp_kr_filings_line(*, now: datetime, conn: Any = None) -> str:
             part = f"{label} {len(fresh['have'])}/{len(tickers)} 檔有值"
             if fresh["latest"]:
                 part += f"、最新期末 {fresh['latest']}"
-            if fresh["empty"]:
-                part += (f"、**{len(fresh['empty'])} 檔一筆都沒有**：" + "、".join(fresh["empty"])
+            last = module.last_run_summary()
+            # 只出單體財報的那幾檔：補跑也不會有，不印「跑 --backfill」（2026-12-15：6656.T 天天被叫去 backfill）
+            single = set((last or {}).get("non_consolidated_only") or ()) & set(fresh["empty"])
+            empty = [t for t in fresh["empty"] if t not in single]
+            if empty:
+                part += (f"、**{len(empty)} 檔一筆都沒有**：" + "、".join(empty)
                          + f"（跑 `{command.replace('--sync', '--backfill')}`）")
+            if single:
+                part += "、只出單體財報（不收、補跑也不會有）：" + "、".join(sorted(single))
             if fresh["unusable"]:
                 part += "、營收不能用（`--sync` 修不了，看回填報告）：" + "、".join(fresh["unusable"])
             if fresh["lagging"]:
                 part += f"、⚠ 落後法定期限 {len(fresh['lagging'])} 檔：" + "、".join(fresh["lagging"]) + f"（跑 `{command}`）"
             elif fresh["have"]:      # 一檔都沒有值時不說「跟上了」（成功與失敗不得同形，L13-2）
                 part += "、已跟上法定期限"
-            last = module.last_run_summary()
             if last is None:
                 part += "、還沒有正式回填過"
             else:

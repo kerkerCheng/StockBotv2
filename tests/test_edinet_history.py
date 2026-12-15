@@ -536,6 +536,28 @@ def test_the_heartbeat_line_never_says_caught_up_when_nothing_is_there(monkeypat
     assert "韓國" not in line
 
 
+def test_a_filer_with_only_non_consolidated_reports_is_not_sent_to_backfill(monkeypatch, tmp_path) -> None:
+    """2026-12-15：6656.T 11 份全是單體財報、用上 0 份；心跳天天叫人跑 --backfill，補跑也不會有。"""
+    from datetime import datetime, timezone
+
+    import crons.heartbeat as heartbeat
+    from engine_c import dart_history as dh
+
+    (tmp_path / "last_write_report.json").write_text(json.dumps({"generated_at": "2026-12-15T02:00:00+00:00", "tickers": {
+        "6656.T": {"docs_used": 0, "skipped": {"quarter_not_used": 6, "non_consolidated": 11}, "rejected": []},
+        "3110.T": {"docs_used": 0, "skipped": {}, "rejected": []}}}), encoding="utf-8")
+    assert eh.last_run_summary(tmp_path)["non_consolidated_only"] == ["6656.T"]
+    conn = _conn()
+    monkeypatch.setattr("engine_c.db.get_conn", lambda: conn)
+    monkeypatch.setattr(eh, "jp_universe", lambda: ["3110.T", "6656.T"])
+    monkeypatch.setattr(dh, "kr_universe", lambda: [])
+    real = eh.last_run_summary
+    monkeypatch.setattr(eh, "last_run_summary", lambda: real(tmp_path))
+    line = heartbeat._jp_kr_filings_line(now=datetime(2026, 12, 15, tzinfo=timezone.utc))
+    assert "**1 檔一筆都沒有**：3110.T（跑 `python -m engine_c.edinet_history --backfill`）" in line, line
+    assert "只出單體財報（不收、補跑也不會有）：6656.T" in line, line
+
+
 # ---------------------------------------------------------------------------
 # R2-S2（2026-10-21）：F1 推算列在輸入不完整的一輪不寫、同主鍵不同值點名；F2 失敗看得見；F3 年報判定；F5–F8
 # ---------------------------------------------------------------------------
