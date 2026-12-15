@@ -3931,6 +3931,31 @@
         "鼎泰芯源",
         "珠海鼎泰芯源"
       ]
+    },
+    {
+      "company_id": "co:advanced_micro_foundry",
+      "research_ticker": null,
+      "display_name": "Advanced Micro Foundry Pte. Ltd.",
+      "_display_name_source": "GLOBALFOUNDRIES Inc. 6-K（2026-08-05，accession 0001709048-26-000219，EX-99.1 期中財報附註）逐字「Advanced Micro Foundry Pte. Ltd. (“AMF”)」；20-F FY2025 子公司表同名",
+      "_note": "隨 GF 收購 AMF 入圖包 staged（2026-12-15，互動 drain；入圖包見 gf_acquired_amf_2026_12_15_action.json，drop 即回退）：新加坡矽光代工廠，2025-11 起是 GF 子公司、未上市，research_ticker 明確 null（INV-1／L9）。20-F 內控段寫完成日 2025-11-14、附註 5 寫 11-18，照抄不調和",
+      "name_aliases": [
+        "Advanced Micro Foundry",
+        "Advanced Micro Foundry Pte. Ltd."
+      ]
+    },
+    {
+      "company_id": "co:powertech_technology",
+      "research_ticker": "6239.TW",
+      "market_currency": "TWD",
+      "execution_currency": "TWD",
+      "execution_venue": "TWSE",
+      "display_name": "力成科技股份有限公司",
+      "_display_name_source": "MOPS 重大訊息頁首逐字「本資料由 (上市公司) 6239 力成 公司提供」（2026-03-02 序號 1）；全名「力成科技股份有限公司」沒從一手核對",
+      "_note": "隨弘塑具名買方入圖包 staged（2026-12-15，互動 drain；入圖包見 gptc_named_buyer_powertech_2026_12_15_action.json，drop 即回退）：封測廠，2026-03-02 向弘塑訂購封裝設備及其零配件 8.61 億元",
+      "name_aliases": [
+        "力成",
+        "力成科技"
+      ]
     }
   ]
 }
