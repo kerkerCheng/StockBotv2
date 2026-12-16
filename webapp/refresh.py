@@ -267,7 +267,10 @@ def run_worker(base: Path | None = None, *, runner: Any = None) -> int:
 def spawn_worker() -> None:
     """起背景行程，不等它。Windows：不開視窗、自成一組、能脫離就脫離工作物件（排程收工時不被一起收掉）。"""
     cmd = [sys.executable, "-X", "utf8", "-m", "webapp.refresh"]
-    kwargs: dict[str, Any] = {"cwd": str(_ROOT), "stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL,
+    # 背景刷新只需讀取來源，不能繼承互動對話或排程的正式寫入憑據。
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("STOCKBOT_WRITER_")
+           and k.upper() not in ("CODEX_THREAD_ID", "CODEX_SESSION_ID")}
+    kwargs: dict[str, Any] = {"env": env, "cwd": str(_ROOT), "stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL,
                               "stderr": subprocess.DEVNULL, "close_fds": True}
     if os.name == "nt":
         flags = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW

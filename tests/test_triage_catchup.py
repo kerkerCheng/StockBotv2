@@ -29,6 +29,8 @@ def test_refuses_to_run_without_the_interactive_writer_lock(tmp_path, monkeypatc
     assert "writer lock" in capsys.readouterr().err
     monkeypatch.setattr(writer_lock, "holder", lambda *a, **k: {"owner": "scheduled", "expires_at": "2999-01-01T00:00:00+00:00"})
     assert catchup.main(["--out", str(tmp_path)]) == 2
+    monkeypatch.setattr(writer_lock, "holder", lambda: {"owner": "interactive", "expires_at": "2999-01-01T00:00:00Z"})
+    assert catchup.main(["--out", str(tmp_path)]) == 2  # 只有角色的舊鎖不代表持有權。
 
 
 @pytest.mark.parametrize("executor,prefix", [("codex", "codex-exec"), ("claude", "claude-p")])
@@ -38,7 +40,8 @@ def test_it_uses_the_same_llm_path_as_the_daily(tmp_path, monkeypatch, executor,
     from engine_b import routine_config, writer_lock
 
     monkeypatch.delenv("STOCKBOT_WRITER_OWNER", raising=False)
-    monkeypatch.setattr(writer_lock, "holder", lambda: {"owner": "interactive", "expires_at": "2999-01-01T00:00:00Z"})
+    monkeypatch.delenv(writer_lock.BORROW_ENV, raising=False)
+    monkeypatch.setattr(writer_lock, "LOCK_PATH", tmp_path / "lock.json")
     cfg = routine_config.load_llm()
     cfg.update(executor=executor, cwd_path=tmp_path / "empty")
     monkeypatch.setattr(routine_config, "load_llm", lambda: cfg)
@@ -66,6 +69,7 @@ def test_it_uses_the_same_llm_path_as_the_daily(tmp_path, monkeypatch, executor,
     monkeypatch.setattr(catchup.subprocess, "run", run)
     monkeypatch.setattr(codex_step, "run_codex", fake)
     monkeypatch.setattr(llm_step, "run_claude", fake)
-    assert catchup.main(["--out", str(tmp_path)]) == int(failed)
+    with writer_lock.hold(writer_lock.INTERACTIVE_OWNER):
+        assert catchup.main(["--out", str(tmp_path)]) == int(failed)
     assert applied == ([] if failed else [{"lead_id": "L", "decided_by": prefix + ":S"}])
     assert (tmp_path / "triage_result.json").exists() != failed

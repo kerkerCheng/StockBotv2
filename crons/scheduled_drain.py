@@ -22,7 +22,7 @@ push，塞進 daily 等於把 daily 的無人值守權限一次加寬到研究�
   ② 以 `scheduled_drain` 身分取寫入鎖（TTL＝時限＋15 分）——你在別的視窗跑 check／acquire 會被它擋，不再是兩個 interactive；
   ③ 跑 `claude -p`，權限模式 `auto`：和你自己開的視窗同一個分類器，**不加 allowedTools、不跳過權限**；init 事件的
      permissionMode 不是 auto 就殺整個行程樹（同 daily 的能力檢查：旗標被 CLI 改寫或忽略時，紀錄說了算）；
-  ④ 收尾放鎖，寫 `drain_run_<日期>.json`（狀態、commit 數、工作目錄乾不乾淨、session_id——完整對話在 `~/.claude/projects/`）。
+  ④ 鎖內核帳，寫 `drain_run_<日期>.json` 並記錄放鎖結果。無法確認行程樹退出時隔離，留待查核。
 - `status_line()`：短版頂端一行「今天 drain：跑完幾點到幾點／還在跑／跳過／失敗／沒觸發」——斷了當天自己出現，不用你問
   （L13：成功與失敗不得同形；A 試跑時「跳過」和「沒觸發」都不推，兩者長得一樣）。2026-12-10 起短版跟著 drain 走
   （`crons/brief_send.py`）：`run` 收尾後不論結果都交給它寄，所以那一行講的是今天這一輪，不再是昨天。
@@ -229,6 +229,9 @@ def child_env(parent: Mapping[str, str] | None = None) -> dict[str, str]:
     source = os.environ if parent is None else parent
     env = {k: v for k, v in source.items()
            if k.upper() not in ("CLAUDECODE", "CLAUDE_PID") and not k.upper().startswith("CLAUDE_CODE_")}
+    for name in ("STOCKBOT_WRITER_BORROW", "STOCKBOT_WRITER_FINALIZE", "STOCKBOT_WRITER_SESSION",
+                 "CODEX_THREAD_ID", "CODEX_SESSION_ID"):
+        env.pop(name, None)
     env[OWNER_ENV] = DRAIN_OWNER
     return env
 
@@ -237,6 +240,10 @@ def _kill_tree(pid: int) -> bool:
     result = subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True,
                             creationflags=NO_WINDOW, timeout=15)
     return result.returncode == 0
+
+
+class RunnerNotStarted(RuntimeError):
+    """僅由建立程序失敗的分支回報，確認尚無子程序。"""
 
 
 def stream_claude(argv: list[str], *, prompt: str, env: Mapping[str, str], stderr_path: Path,
@@ -251,13 +258,17 @@ def stream_claude(argv: list[str], *, prompt: str, env: Mapping[str, str], stder
     turns: set[str] = set()
     tools: set[str] = set()
     with stderr_path.open("wb") as err:
-        proc = subprocess.Popen(argv, cwd=str(cwd), env=dict(env), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                stderr=err, creationflags=NO_WINDOW)
+        try:
+            proc = subprocess.Popen(argv, cwd=str(cwd), env=dict(env), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                    stderr=err, creationflags=NO_WINDOW)
+        except OSError as exc:
+            raise RunnerNotStarted(str(exc)) from exc
 
         def stop() -> None:
             try:
                 stopped = kill(proc.pid)
-            except (OSError, subprocess.SubprocessError):
+            except (OSError, subprocess.SubprocessError) as exc:
+                seen["tree_kill_error"] = str(exc)
                 stopped = False
             if not stopped:
                 # Windows 沙盒可能拒絕 taskkill。至少終止自己的 CLI，不能宣稱已清掉子行程。
@@ -308,7 +319,8 @@ def stream_claude(argv: list[str], *, prompt: str, env: Mapping[str, str], stder
             except subprocess.TimeoutExpired:
                 code = None
         reader.join(timeout=60)
-    return {"exit": code, "timed_out": timed_out, **seen, "stream_turns": len(turns), "tool_calls": len(tools)}
+    return {"exit": code, "timed_out": timed_out, "stream_open": reader.is_alive(),
+            **seen, "stream_turns": len(turns), "tool_calls": len(tools)}
 
 
 def _marked_line(text: str, prefix: str) -> str | None:
@@ -486,9 +498,10 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
                guard: Callable[[float, Mapping[str, str]], Mapping[str, Any]] = _guard,
                runner: Callable[..., Mapping[str, Any]] = stream_claude,
                git: Callable[..., str] = _git, lock_path: Path | None = None, root: Path = ROOT) -> dict[str, Any]:
-    """一輪：guard → 取鎖 → claude -p（auto）→ 放鎖、寫紀錄。任何例外都寫進紀錄（pythonw 沒有主控台）。"""
+    """一輪：guard → 取鎖並重驗 → claude -p（auto）→ 核帳 → 放鎖或隔離。例外寫進紀錄（pythonw 沒有主控台）。"""
     from engine_b.routine_config import load_drain
-    from engine_b.writer_lock import WriterLockHeld, acquire, release
+    import secrets
+    from engine_b.writer_lock import BORROW_ENV, WriterLockHeld, acquire, borrow_key, quarantine, release
 
     clock = now or (lambda: datetime.now(_tz()))
     started = clock()
@@ -530,6 +543,8 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
             return finish("skipped", "排程 drain 關閉（config 沒有 drain 區塊或 enabled=false）")
         record.update(executor="claude", configured_model=cfg["claude_model"], configured_effort=cfg["claude_effort"])
         env = child_env()
+        writer_key = secrets.token_hex(32)
+        env[BORROW_ENV] = borrow_key(writer_key)
         lock_minutes = float(cfg["timeout_minutes"]) + LOCK_SLACK_MINUTES
         verdict = dict(guard(lock_minutes, env))
         record["guard"] = {key: verdict.get(key) for key in GUARD_KEEP}
@@ -542,29 +557,47 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
             record["parked"] = {"paths": parked, "changed": None, "tracked": None}
         prompt = PROMPT + wrap_up_note(cfg) + (park_note(parked) if parked else "")
         try:
-            acquire(DRAIN_OWNER, ttl_minutes=lock_minutes, purpose="排程 drain（crons/scheduled_drain.py run）",
-                    path=lock_path)
+            lease = acquire(DRAIN_OWNER, ttl_minutes=lock_minutes, purpose="排程 drain（crons/scheduled_drain.py run）",
+                            path=lock_path, key=writer_key)
         except WriterLockHeld as exc:
             return finish("skipped", f"writer lock 被 {exc.holder.get('owner')!r} 拿走")
         locked = True
+        record["writer_lock"] = {"lease_id": lease["lease_id"], "acquired_at": lease["acquired_at"]}
+        # 先取鎖再確認停放範圍，避免初檢到取得間工作樹被改。
+        checked = dict(guard(lock_minutes, env))
+        if not checked.get("safe") or set(checked.get("parked") or []) != set(parked):
+            return finish("skipped", "取得鎖後工作樹或避讓條件已變")
         record["head_before"] = git("rev-parse", "HEAD") or None
         _save(path, record)
-        outcome = runner(claude_argv(cfg), prompt=prompt, env=env, stderr_path=Path(record["stderr_log"]),
-                         timeout_minutes=float(cfg["timeout_minutes"]))
-        # 先保留回合收據，避免後續清點 Git 或研究帳失敗時連模型紀錄一起消失。
-        from crons.llm_step import USAGE_KEYS
-        init = outcome.get("init") if isinstance(outcome.get("init"), Mapping) else {}
-        result = outcome.get("result") if isinstance(outcome.get("result"), Mapping) else {}
-        usage = result.get("usage")
-        counts = {k: usage[k] for k in USAGE_KEYS
-                  if isinstance(usage, Mapping) and type(usage.get(k)) is int and usage[k] >= 0}
-        record.update(exit=outcome.get("exit"), init=outcome.get("init"), events=outcome.get("events"),
-                      session_id=init.get("session_id") or result.get("session_id"),
-                      model=init.get("model"), usage=counts or None,
-                      num_turns=result.get("num_turns"), cost_usd=result.get("total_cost_usd"),
-                      stream_turns=outcome.get("stream_turns"), tool_calls=outcome.get("tool_calls"))
-        release(DRAIN_OWNER, path=lock_path)
-        locked = False
+        try:
+            outcome = runner(claude_argv(cfg), prompt=prompt, env=env, stderr_path=Path(record["stderr_log"]),
+                             timeout_minutes=float(cfg["timeout_minutes"]))
+            # 即使需要隔離或後續核帳失敗，仍保留已收到的回合紀錄。
+            from crons.llm_step import USAGE_KEYS
+            init = outcome.get("init") if isinstance(outcome.get("init"), Mapping) else {}
+            result = outcome.get("result") if isinstance(outcome.get("result"), Mapping) else {}
+            usage = result.get("usage")
+            counts = {k: usage[k] for k in USAGE_KEYS
+                      if isinstance(usage, Mapping) and type(usage.get(k)) is int and usage[k] >= 0}
+            record.update(exit=outcome.get("exit"), init=outcome.get("init"), events=outcome.get("events"),
+                          session_id=init.get("session_id") or result.get("session_id"),
+                          model=init.get("model"), usage=counts or None,
+                          num_turns=result.get("num_turns"), cost_usd=result.get("total_cost_usd"),
+                          stream_turns=outcome.get("stream_turns"), tool_calls=outcome.get("tool_calls"))
+            # taskkill 失敗時即使 CLI 已有 exit code，也不能證明整棵行程樹已停止。
+            if outcome.get("tree_kill_failed"):
+                detail = outcome.get("tree_kill_error") or "taskkill 未成功"
+                raise RuntimeError(f"無法確認子行程已終止（{detail}）")
+            if type(outcome.get("exit")) is not int or outcome.get("stream_open"):
+                raise RuntimeError("無法確定子程序已結束")
+        except RunnerNotStarted:  # 僅限建立程序失敗，不能把終止工具找不到當作沒啟動
+            raise
+        except BaseException:
+            locked = False
+            quarantine(DRAIN_OWNER, key=writer_key, path=lock_path)
+            record["writer_lock"].update(released=False, recovery_required=True)
+            raise
+        # 保留外層鎖直到盤點工作樹及本輪結帳後。
         verdict = classify(outcome, timeout_minutes=float(cfg["timeout_minutes"]))
         head_after = git("rev-parse", "HEAD") or None
         commits = None
@@ -596,7 +629,14 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
         return finish("failed", f"{type(exc).__name__}: {exc}")
     finally:
         if locked:
-            release(DRAIN_OWNER, path=lock_path)
+            released = release(DRAIN_OWNER, path=lock_path, key=writer_key)
+            record["writer_lock"]["released"] = released
+            if not released:
+                reason = "排程 drain 未能驗明並釋放自己的鎖"
+                record.update(status="failed", reason=reason, error=record.get("error") or reason)
+            else:
+                record["writer_lock"]["released_at"] = datetime.now(_tz()).isoformat()
+            _save(path, record)
 
 
 # ---------------------------------------------------------------------------
@@ -815,6 +855,9 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("run", help="Windows 工作的入口：guard → 取鎖 → claude -p（auto）→ 放鎖、寫紀錄")
     sub.add_parser("status", help="印心跳短版那一行（唯讀）")
     args = parser.parse_args(argv)
+    if args.command in ("trigger", "run"):
+        from engine_b.writer_lock import require_primary
+        require_primary()
     if args.command == "trigger":
         record = trigger()
         print(json.dumps(record, ensure_ascii=False))

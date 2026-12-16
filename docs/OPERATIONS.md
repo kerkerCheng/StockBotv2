@@ -206,11 +206,12 @@ StockBotv2-Drain  pythonw crons\scheduled_drain.py run
                     working tree 不乾淨時連「幾個檔、哪些、最後什麼時候改」一起記（check 輸出的 dirty 欄）
                     例外（停放）：沒 commit 的東西全部是 drain.park_untracked 範圍內、閒置夠久的新檔 → check 照過、
                     列在 parked 欄；這一輪 prompt 寫明不碰它們，跑完入口核對內容沒變、也沒被 git add
-                 ② 取寫入鎖（身分 scheduled_drain，TTL＝timeout＋15 分；同身分續期不縮短）
+                 ② 父程序取寫入鎖（身分 scheduled_drain，TTL＝timeout＋15 分，子程序只借用）
                  ③ claude -p --permission-mode auto --model … --effort … --output-format stream-json（prompt 走 stdin）
                     prompt 尾巴多一句收工時刻（12-10 起：drain.wrap_up_local 前收尾，短版最晚 brief_deadline_local 照寄）
                     init 的 permissionMode 不是 auto → 殺整個行程樹；逾時 → 殺整個行程樹
-                 ④ 放鎖，寫 drain_run_<日期>.json（狀態、commit 數、工作目錄乾不乾淨、session_id、收尾那一行）
+                 ④ 父程序在鎖內核帳，寫 drain_run_<日期>.json（回合、用量、工作樹及收尾），再記錄放鎖結果
+                    taskkill 失敗、程序退出不明或串流未關閉 → 保留已收到的回合資料，隔離鎖，依下方 Writer lock 段核查
                  ⑤ 寄短版（12-10 起；crons.brief_send.after_drain）：daily 還沒收工就等（最多 15 分）→ 還沒寄：重組心跳＋
                     重物化每日頁＋寄；照寄先寄了：只重組＋重物化每日頁（不寄第二則）。結果記進 drain_run 的 brief 欄
 短版頂端        「排程 drain｜今天 跑完 HH:MM–HH:MM／還在跑／跳過／失敗／沒觸發」（12-10 起在頂端、講今天；原本 ④、講昨天）；
@@ -1760,33 +1761,27 @@ python scripts/backfill_source_dating.py --doc-id <id> --value 2026-02-03 `
 報酬回測不重建，理由見 ROADMAP Phase 5（2026-10-02 amendment）。
 問得太早時 as-of 保險絲會拒絕該期，那是正確行為，輸出會列出被拒的期數。
 
-### Writer lock（雙向互斥，2026-09-02）
+### Writer lock（同機單一正式寫入者，2026-12-16 修訂）
 
-同一 working tree 的排程與互動 session 靠 `library/leads/.writer_lock.json`
-（gitignored，`engine_b/writer_lock.py`）互斥，取代原本只有互動側的時間窗單向避讓：
+正式寫入只在 `~/code/StockBotv2` 的主 checkout，且該處必須有實體 `.git` 目錄。其他 worktree 只改程式、跑明確指定暫存目錄的測試。不要複製私有資料、連線設定或對正式目錄做 junction。搬家必須核准新實體路徑並重驗拒絕案例。
 
-- **排程側**：`crons/harvest_leads.py` 一般 harvest 開跑 acquire `scheduled`（TTL 90 分，
-  依 2026-09-02 量測 daily 中位 19 分／p90 30 分／最長 43 分取兩倍餘裕）；
-  `scripts/finalize_daily_state.py` 收尾 release（結果附 `writer_lock_released`）；state 驗證失敗
-  仍釋放自己的鎖並留下 `state_invalid` 收工標記，避免錯誤路徑把鎖留到 TTL。
-  互動 session 持鎖時 `crons/daily_task.py` 開頭就拿不到鎖 → **跳過所有寫入步驟**、心跳照發並在段 1 印出原因
-  （2026-09-24 Phase 1 Step 1.2a；每個寫入步驟前以同一 owner 續期，續期失敗其後的寫入步驟也跳過）。
-- **互動側**：長時間寫入前 `python scripts/writer_guard.py acquire --minutes N --purpose "…"`，
-  收尾 `release`；`check` 同時看排程時間窗與鎖（鎖補上時間窗防不了的延遲開跑——
-  2026-08-29 排程 08:21 才收尾的那種）。互動手跑 harvest 時用
-  `STOCKBOT_WRITER_OWNER=interactive` 表明身分，避免與自己持有的鎖互撞。
-  **工具內部要持鎖一律用 `with writer_lock.hold(...)`**，不要自己 acquire／release：同 owner 的外層 session 鎖已在時
-  它不續期、不拆（2026-10-03 [671] 的遷移工具自己 release，把使用者的 session 鎖一起拆了——Phase 6 #17，2026-10-04 修）。
-- **stale-tolerant**：鎖過期或損毀即可被接手（新鎖記 `superseded` 供稽核）；
-  崩潰的 session 最多卡別人一個 TTL。不得手動拆別人的**未過期**鎖。
-- **Sandbox impact review 結論（2026-09-19）：** 鎖檔是 repo 內一般檔案（workspace-write
-  已涵蓋），無 identity／ACL／網路／credential 副作用；allowlist 15 → 14，刪掉的是會
-  push public Git 的 state publisher。acquire 嵌在 harvest fixed entry，release 由
-  workspace-write 的本機 finalizer 執行。契約斷言見 `tests/test_writer_lock.py` 與
-  `tests/test_daily_state_finalizer.py`。
+- 同一個 Codex 對話執行 `python scripts/writer_guard.py check --minutes 30`，確認後以 `python scripts/writer_guard.py acquire --minutes 30 --purpose "本輪用途"` 重新檢查並取鎖，再讀最新資料。預檢不保留名額。續期沿用相同對話與命令，收工 `python scripts/writer_guard.py release`。跨 CLI 優先用 CODEX_THREAD_ID、CODEX_SESSION_ID，其他終端需有本輪獨有的 STOCKBOT_WRITER_SESSION。缺身分或傳遞不穩定就停止，禁止共用固定值。
+- 工具內部使用 `writer_lock.hold`。已持有同輪憑據時只借用，不延長、不放鎖。正式 harvest 包括補抓要先持有外鎖。Daily 取 scheduled 鎖，在步驟間續期。只有 17_finalize 獲得本輪收尾憑據，驗證失敗仍標記 state_invalid、放自己的鎖，失去持有權不得打標或觸發 Drain。Drain 父程序另取 scheduled_drain 鎖，鎖內再核工作樹與避讓窗，子命令只借用，到收尾核帳後才放。
+- 已過期、損毀、舊格式鎖皆阻擋新工作。僅在查明舊程序樹已停、核對未完成的帳與 Git 差異後，互動者再跑 check 讀取 recovery_digest。使用 `python scripts/writer_guard.py recover --expected <摘要> --confirmed-stopped --reason "核對依據"`。只允許到期或損毀且摘要未變的鎖，復原收據在鎖旁的 .recovery 目錄，接著重新取鎖、讀版、對帳。無法確認舊程序已停就不復原。不要刪鎖、憑據、互斥檔或回寫舊帳。
+- 四份 registry 讀版不符要重讀並重算，不能把舊物件套上新版本。檔案與 DB 之間沒有跨庫交易。中途失敗先對照來源、重複鍵和已落地的收據，禁止盲重跑。
+
+#### 無人值守權限檢查（本次變更）
+
+| 項目 | 核對結果與上線條件 |
+|---|---|
+| 1 入口與副作用 | daily_task → harvest_leads 等子命令 → finalize_daily_state，另一路 scheduled_drain → writer_guard。增加本機互斥檔、每輪憑據、異常復原紀錄、收據中的代次與時間。報表只讀。 |
+| 2 權限差異 | 不增加連網、排程、模型工具、遠端寫入或 OS 帳號。工作樹內被忽略的 .writer_lock.json.sessions 含敏感值，禁止貼出、提交或送進模型。角色和隨機憑據用於同一 Windows 使用者下防誤操作，無法防惡意本機程式。 |
+| 3 最窄規則 | 既有命令白名單不擴大。只有父程序持完整憑據，Daily 收尾單獨傳遞，研究工具只收派生借用值。工作樹禁止正式寫入。手動復原不在排程路徑。 |
+| 4 契約測試 | `python -B -m pytest -q tests/test_writer_sessions.py tests/test_writer_lock.py tests/test_writer_guard.py tests/test_daily_task.py tests/test_daily_state_finalizer.py tests/test_scheduled_drain.py tests/test_codex_daily_permissions.py tests/test_intake.py tests/test_research_actions.py tests/test_edge_conflicts.py`。含真程序競爭、錯持有人、舊代次、跨樹、缺欄位、拒絕續期與錯誤收尾。入圖與重建邊即使替換資料目錄也驗互動持有權。僅建立程序時可回 RunnerNotStarted，執行中無法確認退出就隔離，含逾時後找不到終止工具。 |
+| 5 代表路徑驗證 | 2026-12-16 整合時，隔離目錄驗證父子交接、四份檔、子程序失聯、僅 CLI 退出與放鎖失敗。當前 Codex 對話的終端可跨 Python 行程續期，另兩個對話識別以隔離重播確認拒絕。首輪實際 Daily 與 Drain 仍須對照執行收據、鎖釋放及短版投遞。混版期間不得啟用。若環境變數被移除就停止該步，不能放寬權限解決。 |
 
 **Routine 分工：**
-- daily（Windows `StockBotv2-Daily` → `crons/daily_task.py`，2026-09-24 起）＝harvest ＋ 外部雷達（2026-10-05 起；`claude -p` 只開 WebSearch 提議、程式驗證後寫 secondary lead）＋ ETL ＋ beta monitor ＋ triage（`claude -p` 零工具提議、程式寫入）＋ 機械段 ＋ materialize ＋ 健康審查 ＋ invariants ＋ 備份 ＋ 心跳；互動 session 說「daily brief」才組含 pq2 建議的長版。~~`crons/daily_brief_prompt.md`~~ 已封存
+- daily（Windows `StockBotv2-Daily` → `crons/daily_task.py`）＝harvest ＋ 外部雷達（只開搜尋提議、程式驗證後寫 secondary lead）＋ ETL ＋ beta monitor ＋ triage（零工具提議、程式寫入）＋ 機械段 ＋ materialize ＋ 健康審查 ＋ invariants ＋ 備份 ＋ 心跳。Daily 的模型步驟依 `config/daily_routine.json` 的 `llm.executor`，排程 Drain 另行設定。互動 session 說「daily brief」才組含 pq2 建議的長版。~~`crons/daily_brief_prompt.md`~~ 已封存
 - ~~weekly~~（2026-09-24 Phase 1 Step 1.9 退役）：題材掃描改互動 skill `skills/theme-scan`（說「掃題材」），報告 `docs/reports/theme_scan_<日期>.md`；健康審查、thesis 唯讀提醒、投組風險快照由 Windows daily 接手；舊 prompt 封存於 `docs/archive/2026-09-24-weekly-scan-prompt-v1.2.md`
 
 兩者刻意錯開，且都不替使用者寫 thesis 結論、入圖或建立 live facts。

@@ -257,7 +257,15 @@ def test_drain_lock_blocks_your_interactive_check(capsys, monkeypatch) -> None:
 
 
 def test_drain_is_not_blocked_by_its_own_lock_but_is_by_yours(capsys, monkeypatch) -> None:
+    from engine_b import writer_lock as wl
     _owner_at(monkeypatch, env_owner="scheduled_drain", lock_owner="scheduled_drain")
+    assert writer_guard.main(["check", "--minutes", "10"]) == 2  # 同名不足以借用
+    capsys.readouterr()
+    monkeypatch.setenv(wl.BORROW_ENV, "child")
+    monkeypatch.setattr(writer_guard, "_lock_holder", lambda: {
+        "owner": wl.DRAIN_OWNER, "version": 2, "lease_id": "a"*32,
+        "proof": "b"*64, "acquired_at": "2026-01-01T00:00:00+00:00", "renewed_at": "2026-01-01T00:00:00+00:00",
+        "expires_at": "2999-01-01T00:00:00+00:00", "delegate": wl._digest("child")})
     assert writer_guard.main(["check", "--minutes", "10"]) == 0
     capsys.readouterr()
 
@@ -466,5 +474,7 @@ def test_release_with_work_in_progress_warns_and_still_releases(capsys, monkeypa
 def test_drain_releasing_its_own_lock_gets_no_overnight_warning(capsys, monkeypatch, tmp_path) -> None:
     """排程 drain 的樹由入口事後核對（`dirty_after`）；提醒是給收工的人看的。"""
     _tree(tmp_path, monkeypatch, owner="scheduled_drain", status=_status(" M webapp/app.js"))
+    monkeypatch.setattr(writer_guard, "owns", lambda *_: True)
     code, payload, err = _release(capsys, monkeypatch)
+    assert not payload["released"] and payload["borrowed"]
     assert code == 0 and payload["overnight_blockers"] is None and err == ""

@@ -114,6 +114,16 @@ def test_a_failed_round_is_said_on_the_next_write_and_in_status(live) -> None:
     assert lines[0].startswith("  ⚠ 上一輪背景重算失敗") and "KeyError" in lines[0]
 
 
+def test_background_worker_never_inherits_writer_handle(monkeypatch):
+    captured = {}
+    for name in ("STOCKBOT_WRITER_FINALIZE", "STOCKBOT_WRITER_BORROW", "STOCKBOT_WRITER_SESSION",
+                 "CODEX_THREAD_ID", "CODEX_SESSION_ID"):
+        monkeypatch.setenv(name, "fixture-secret")
+    monkeypatch.setattr(refresh.subprocess, "Popen", lambda *a, **kw: captured.update(kw))
+    refresh.spawn_worker()
+    assert "fixture-secret" not in captured["env"].values()
+
+
 def test_materialize_command_always_carries_the_board_and_readings_when_asked() -> None:
     cmd = refresh.materialize_command({"tickers": {"COHR": {}, "AXTI": {}}, "readings": False})
     assert cmd[-4:] == ["materialize", "AXTI", "COHR", "--candidates"]

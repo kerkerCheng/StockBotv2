@@ -169,6 +169,8 @@ def main(argv: list[str] | None = None) -> int:
 
     root = Path(args.root) if args.root else ROOT
     pool_path = Path(args.pool) if args.pool else DEFAULT_POOL_PATH
+    from engine_b.writer_lock import require_writer
+    require_writer(interactive=True)
     try:
         stamped = check_and_stamp(args.pq2, args.digest, pool_path=pool_path, root=root,
                                   preflight=lambda: check_property_tokens())

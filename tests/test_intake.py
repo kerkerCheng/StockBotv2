@@ -635,6 +635,7 @@ def _install_graph_success(monkeypatch, *, conflicts: list[str] | None = None) -
     )
 
 
+@pytest.mark.usefixtures("isolated_graph_writer")
 def test_load_extraction_publishes_before_graph_and_supports_extraction_only(
     tmp_path: Path, monkeypatch
 ) -> None:
@@ -653,6 +654,7 @@ def test_load_extraction_publishes_before_graph_and_supports_extraction_only(
     assert not (tmp_path / "library" / "raw" / "remote_doc.txt").exists()
 
 
+@pytest.mark.usefixtures("isolated_graph_writer")
 def test_load_extraction_receipt_hashes_the_stored_file_even_when_loader_rewrites_ids(
     tmp_path: Path, monkeypatch
 ) -> None:
@@ -688,6 +690,7 @@ def test_load_extraction_receipt_hashes_the_stored_file_even_when_loader_rewrite
 
 
 @pytest.mark.parametrize("payload", ["null", "[]", '"text"', "42", "true"])
+@pytest.mark.usefixtures("isolated_graph_writer")
 def test_load_extraction_rejects_non_object_json_before_driver(
     payload: str, tmp_path: Path, monkeypatch
 ) -> None:
@@ -706,6 +709,7 @@ def test_load_extraction_rejects_non_object_json_before_driver(
     assert "object" in result["error"]
 
 
+@pytest.mark.usefixtures("isolated_graph_writer")
 def test_load_extraction_uses_one_graph_write_transaction(
     tmp_path: Path, monkeypatch
 ) -> None:
@@ -741,6 +745,7 @@ def test_load_extraction_uses_one_graph_write_transaction(
     assert calls == ["execute_write", "load"]
 
 
+@pytest.mark.usefixtures("isolated_graph_writer")
 def test_load_extraction_rejects_changed_same_doc_before_driver(
     tmp_path: Path, monkeypatch
 ) -> None:
@@ -772,6 +777,7 @@ def test_load_extraction_rejects_changed_same_doc_before_driver(
     assert "conflict" in rejected["error"]
 
 
+@pytest.mark.usefixtures("isolated_graph_writer")
 def test_load_extraction_graph_failure_is_recoverable_with_identical_payload(
     tmp_path: Path, monkeypatch
 ) -> None:
@@ -806,6 +812,7 @@ def test_load_extraction_graph_failure_is_recoverable_with_identical_payload(
     assert retried["status"] == "loaded_or_already_complete"
 
 
+@pytest.mark.usefixtures("isolated_graph_writer")
 def test_graph_failure_leaves_the_document_pending_graph(tmp_path: Path, monkeypatch) -> None:
     """圖寫入失敗 → 文件停在 `pending_graph`，不算完成。
 
@@ -834,6 +841,7 @@ def test_graph_failure_leaves_the_document_pending_graph(tmp_path: Path, monkeyp
     assert not hasattr(application, "_finalize_research_action_impl")
 
 
+@pytest.mark.usefixtures("isolated_graph_writer")
 def test_load_extraction_returns_conflicts_without_treating_document_as_failed(
     tmp_path: Path, monkeypatch
 ) -> None:
@@ -856,6 +864,7 @@ def test_load_extraction_returns_conflicts_without_treating_document_as_failed(
     assert stored["source_doc"]["url"] == "https://example.com/report"
 
 
+@pytest.mark.usefixtures("isolated_graph_writer")
 def test_load_extraction_local_only_loads_graph_but_cannot_finalize(
     tmp_path: Path, monkeypatch
 ) -> None:
@@ -874,6 +883,7 @@ def test_load_extraction_local_only_loads_graph_but_cannot_finalize(
     assert (tmp_path / "library" / "private" / "raw" / "private_remote.txt").exists()
 
 
+@pytest.mark.usefixtures("isolated_graph_writer")
 def test_load_extraction_invalid_doc_id_and_permission_fail_before_graph(
     tmp_path: Path, monkeypatch
 ) -> None:

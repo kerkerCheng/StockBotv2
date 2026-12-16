@@ -227,7 +227,8 @@ def append_reading_record(record: Mapping[str, Any], *, directory: Path | None =
             raise ContractViolation("讀圖紀錄拒收：\n  - " + "\n  - ".join(problems))
     path = ledger_path(parsed.node, directory=directory)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as handle:
+    from engine_b.writer_lock import append_ledger
+    with append_ledger(path) as handle:
         handle.write(json.dumps(dict(record), ensure_ascii=False, sort_keys=True) + "\n")
     return path
 

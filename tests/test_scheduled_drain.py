@@ -255,12 +255,20 @@ def test_drain_receipt_survives_failure_without_inventing_usage(tmp_path, failur
     assert saved["status"] == {"none": "ok", "git": "failed", "timeout": "timeout"}[failure]
 
 
-def test_run_ok_records_the_closing_line_and_releases_the_lock(tmp_path: Path) -> None:
+def test_run_ok_records_the_closing_line_and_releases_the_lock(tmp_path: Path, monkeypatch) -> None:
     lock = tmp_path / "lock.json"
     seen = {}
+    collect = sd.collect_round_ledger
+
+    def checked_collect(moment):
+        seen["closing_lease"] = holder(lock)["lease_id"]
+        return collect(moment)
+
+    monkeypatch.setattr(sd, "collect_round_ledger", checked_collect)
 
     def runner(argv, *, prompt, env, stderr_path, timeout_minutes):
         seen["lock_owner"] = holder(lock)["owner"]
+        seen["running_lease"] = holder(lock)["lease_id"]
         seen["env_owner"] = env[sd.OWNER_ENV]
         seen["argv"] = argv
         return _outcome(stream_turns=80, tool_calls=211)
@@ -277,6 +285,8 @@ def test_run_ok_records_the_closing_line_and_releases_the_lock(tmp_path: Path) -
     assert not lock.exists(), "跑完放鎖"
     saved = json.loads(sd.record_path("run", date(2026, 12, 8), tmp_path).read_text(encoding="utf-8"))
     assert saved["status"] == "ok"
+    assert seen["running_lease"] == seen["closing_lease"] == saved["writer_lock"]["lease_id"]
+    assert saved["writer_lock"]["released"] is True and saved["error"] is None
     assert (saved["stream_turns"], saved["tool_calls"]) == (80, 211)        # 9E.2 第 5 點：只記
     # 一輪的結帳（Phase 9E Step 9E.1）：收尾那一刻還沒到終局的格；沒有收工時刻設定、沒逾時＝原因沒記到（不猜）
     assert saved["by"] == "scheduled" and saved["stopped_why"] is None
@@ -403,13 +413,71 @@ def test_run_records_an_exception_and_still_releases_the_lock(tmp_path: Path) ->
     lock = tmp_path / "lock.json"
 
     def boom(*a, **k):
-        raise RuntimeError("claude.exe 不見了")
+        raise sd.RunnerNotStarted("claude.exe 不見了")
 
     record = sd.run(out_dir=tmp_path, now=_clock(datetime(2026, 12, 8, 6, 52, tzinfo=TPE)), load=_cfg,
                     guard=lambda minutes, env: {"safe": True, "reasons": []}, runner=boom,
                     git=_fake_git(["a"]), lock_path=lock)
     assert record["status"] == "failed" and "claude.exe 不見了" in record["reason"]
     assert not lock.exists()
+
+
+def test_release_failure_preserves_the_model_receipt_and_records_an_error(tmp_path, monkeypatch):
+    from engine_b import writer_lock as wl
+    monkeypatch.setattr(wl, "release", lambda *a, **kw: False)
+    sd.run(out_dir=tmp_path, now=_clock(datetime(2026, 12, 8, 6, 52, tzinfo=TPE)), load=_cfg,
+           guard=lambda *a: {"safe": True}, runner=lambda *a, **kw: _outcome(),
+           git=_fake_git(["a", "b"]), lock_path=tmp_path / "lock.json")
+    saved = json.loads(sd.record_path("run", date(2026, 12, 8), tmp_path).read_text(encoding="utf-8"))
+    assert saved["status"] == "failed" and saved["writer_lock"]["released"] is False
+    assert saved["session_id"] == "s1" and saved["error"] == saved["reason"] and saved["error"]
+
+
+def test_missing_termination_tool_after_launch_does_not_unlock(tmp_path, monkeypatch):
+    import io
+    import subprocess
+    lock = tmp_path / "lock.json"
+
+    class Alive:
+        pid = 123
+        stdout = io.BytesIO()
+        stdin = io.BytesIO()
+        killed = False
+
+        def kill(self):
+            self.killed = True  # 只能終止 CLI，子程序狀態未知。
+
+        def wait(self, timeout):
+            if self.killed:
+                return 1
+            raise subprocess.TimeoutExpired("fixture", timeout)
+
+    def missing(pid):
+        assert pid == Alive.pid
+        raise FileNotFoundError("taskkill.exe")
+    monkeypatch.setattr(sd.subprocess, "Popen", lambda *a, **kw: Alive())
+    record = sd.run(out_dir=tmp_path, now=_clock(datetime(2026, 12, 8, 6, 52, tzinfo=TPE)), load=_cfg,
+                    guard=lambda minutes, env: {"safe": True},
+                    runner=lambda *a, **kw: sd.stream_claude(*a, kill=missing, **kw),
+                    git=_fake_git(["a", "b"]), lock_path=lock)
+    assert "taskkill.exe" in record["reason"]
+    assert record["writer_lock"]["released"] is False and holder(lock)["quarantined"]
+
+
+@pytest.mark.parametrize("extra", [{"exit": None}, {"stream_open": True}, {"tree_kill_failed": True, "timed_out": True}])
+def test_uncertain_child_exit_quarantines_until_recovery(tmp_path, extra):
+    from engine_b import writer_lock as wl
+    lock = tmp_path / "lock.json"
+    record = sd.run(out_dir=tmp_path, now=_clock(datetime(2026, 12, 8, 6, 52, tzinfo=TPE)), load=_cfg,
+                    guard=lambda minutes, env: {"safe": True, "reasons": []},
+                    runner=lambda *a, **k: _outcome(**extra), git=_fake_git(["a"]), lock_path=lock)
+    assert record["status"] == "failed" and record["writer_lock"]["recovery_required"]
+    saved = json.loads(sd.record_path("run", date(2026, 12, 8), tmp_path).read_text(encoding="utf-8"))
+    assert saved["session_id"] == "s1" and saved["error"] == record["reason"]
+    assert saved["writer_lock"]["released"] is False
+    assert wl.holder(lock)["quarantined"] == "child_exit_unknown"
+    with pytest.raises(wl.WriterLockHeld):
+        wl.acquire("interactive", path=lock)
 
 
 # --- 停放的新檔（2026-12-09）：guard 放行的是「不碰它們照跑」，入口負責說清楚與事後核對 ---

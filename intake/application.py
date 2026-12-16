@@ -67,6 +67,8 @@ PASSWORD = os.environ.get("NEO4J_ROUTINE_PASSWORD")
 GRAPH_SCHEMA_VERSION = "2026-07-16-u3b"
 
 def _driver() -> neo4j.Driver:
+    from engine_b.writer_lock import require_primary
+    require_primary()
     return neo4j.GraphDatabase.driver(URI, auth=(USER, PASSWORD))
 
 def _check_graph_write_readiness(driver) -> None:
@@ -301,6 +303,9 @@ def _load_extraction_impl(
     raw_excerpt: str | None = None,
     root: Path = INTAKE_ROOT,
 ) -> dict:
+    from engine_b.writer_lock import require_writer
+    # root 只選 provenance 落點，不能改變 Neo4j 的寫入權限。
+    require_writer(interactive=True)
     prepared = _prepare_extraction_impl(
         extraction_json,
         storage_permission,
@@ -337,6 +342,7 @@ def _load_extraction_impl(
     try:
         _check_graph_write_readiness(driver)
         with driver.session() as session:
+            require_writer(interactive=True)
             session.execute_write(lambda tx: load_to_graph(doc, tx))
         # ⚠ 圖從這一行之後就已經變了。後面三步任何一步失敗，**檔案都不能復原**。
         graph_stage = "merged"
@@ -746,6 +752,8 @@ def _apply_research_action_impl(
         research_actions.validate_action_digest(action_digest)
     except ValueError as exc:
         return {"status": "rejected", "error": _safe_error_message(exc)}
+    from engine_b.writer_lock import require_writer
+    require_writer(interactive=True)
     loader = load_document or _load_extraction_impl
 
     try:

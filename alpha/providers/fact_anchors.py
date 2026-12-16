@@ -221,7 +221,8 @@ def append_records(records: Sequence[Mapping[str, Any]], *, path: Path | None = 
             raise ContractViolation("內容像密鑰，拒收")
     target = path or FACT_ANCHORS_PATH
     target.parent.mkdir(parents=True, exist_ok=True)
-    with target.open("a", encoding="utf-8") as handle:
+    from engine_b.writer_lock import append_ledger
+    with append_ledger(target) as handle:
         for record in records:
             handle.write(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n")
 

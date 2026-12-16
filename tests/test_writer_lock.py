@@ -1,7 +1,6 @@
 """Writer lock（ROADMAP #2，2026-09-02）：兩個 writer 併發時第二個被擋。
 
-驗收條件（ROADMAP）：模擬兩個 writer 併發時會被擋下；lock stale-tolerant
-（崩潰的 session 不得永久卡住）。
+過期或損毀只可人工核對後復原。子命令借用時不續期、不拆外層鎖。
 """
 from __future__ import annotations
 
@@ -50,22 +49,21 @@ def test_same_owner_renews_instead_of_blocking(lock_path) -> None:
     assert second["expires_at"] >= first["expires_at"]
 
 
-def test_stale_lock_is_taken_over_with_audit(lock_path) -> None:
+def test_stale_and_damaged_need_audited_recovery(lock_path) -> None:
+    from engine_b.writer_lock import recover, fingerprint, WriterOwnerRefused
     past = datetime.now(timezone.utc) - timedelta(hours=3)
     acquire("scheduled", ttl_minutes=1, path=lock_path, now=past)
-    assert is_stale(holder(lock_path))
-    taken = acquire("interactive", path=lock_path)
-    assert taken["owner"] == "interactive"
-    assert taken["superseded"]["owner"] == "scheduled"
-
-
-def test_corrupt_lock_file_is_stale_not_permanent(lock_path) -> None:
+    old = fingerprint(lock_path)
+    with pytest.raises(WriterLockHeld):
+        acquire("interactive", path=lock_path)
     lock_path.write_text("{not json", encoding="utf-8")
-    current = holder(lock_path)
-    assert current == {"invalid": True}
-    assert is_stale(current)
-    taken = acquire("scheduled", path=lock_path)
-    assert taken["superseded"]["invalid"] is True
+    assert holder(lock_path) == {"invalid": True}
+    with pytest.raises(WriterLockHeld):
+        acquire("scheduled", path=lock_path)
+    with pytest.raises(WriterOwnerRefused):
+        recover(old, "已查明舊程序停止", path=lock_path)
+    receipt = recover(fingerprint(lock_path), "已核對登記帳、舊程序已停止", path=lock_path)
+    assert receipt.is_file() and not lock_path.exists()
 
 
 def test_release_only_own_lock(lock_path) -> None:
@@ -78,11 +76,12 @@ def test_release_only_own_lock(lock_path) -> None:
     assert release("scheduled", path=lock_path) is False
 
 
-def test_anyone_can_clear_stale_lock(lock_path) -> None:
+def test_no_one_can_release_stale_lock(lock_path) -> None:
     past = datetime.now(timezone.utc) - timedelta(hours=3)
     acquire("scheduled", ttl_minutes=1, path=lock_path, now=past)
-    assert release("interactive", path=lock_path) is True
-    assert holder(lock_path) is None
+    assert not release("interactive", path=lock_path)
+    assert not release("scheduled", path=lock_path)
+    assert holder(lock_path)
 
 
 def test_nested_hold_leaves_the_outer_session_lock_untouched(lock_path) -> None:
@@ -118,14 +117,12 @@ def test_hold_still_blocks_another_owner(lock_path) -> None:
     assert holder(lock_path) == daily
 
 
-def test_hold_takes_over_a_stale_lock_of_the_same_owner(lock_path) -> None:
-    """過期的同 owner 鎖不算「外層還在」——照常接手、結束釋放（否則一把崩潰留下的鎖會讓工具永遠不持鎖）。"""
+def test_hold_cannot_borrow_stale_lock(lock_path) -> None:
     past = datetime.now(timezone.utc) - timedelta(hours=3)
     acquire("interactive", ttl_minutes=1, path=lock_path, now=past)
-    with hold("interactive", path=lock_path) as acquired:
-        assert acquired is True
-        assert not is_stale(holder(lock_path))
-    assert holder(lock_path) is None
+    with pytest.raises(WriterLockHeld), hold("interactive", path=lock_path):
+        pytest.fail("不得借用過期鎖")
+    assert is_stale(holder(lock_path))
 
 
 def test_lock_path_is_inside_repo_and_gitignored() -> None:

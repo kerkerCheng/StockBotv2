@@ -629,6 +629,7 @@ def test_prepare_rejects_whole_action_when_later_document_is_invalid(
     assert list(research_actions.iter_actions(root=tmp_path)) == []
 
 
+@pytest.mark.usefixtures("isolated_graph_writer")
 def test_apply_partial_retry_skips_completed_document_and_compacts_payload(
     tmp_path: Path,
 ) -> None:
@@ -668,6 +669,7 @@ def test_apply_partial_retry_skips_completed_document_and_compacts_payload(
     )
 
 
+@pytest.mark.usefixtures("isolated_graph_writer")
 def test_apply_digest_mismatch_and_replay_do_not_reload(
     tmp_path: Path,
 ) -> None:
@@ -702,6 +704,7 @@ def test_apply_digest_mismatch_and_replay_do_not_reload(
     assert replay["replayed"] is True
 
 
+@pytest.mark.usefixtures("isolated_graph_writer")
 def test_report_failure_retry_only_publishes_missing_report(
     tmp_path: Path, monkeypatch
 ) -> None:
@@ -741,6 +744,7 @@ def test_report_failure_retry_only_publishes_missing_report(
     assert attempts == 2
 
 
+@pytest.mark.usefixtures("isolated_graph_writer")
 def test_unexpected_apply_exception_returns_redacted_recovery_envelope(
     tmp_path: Path, monkeypatch
 ) -> None:
@@ -768,6 +772,7 @@ def test_unexpected_apply_exception_returns_redacted_recovery_envelope(
     assert "SENSITIVE_CLIENT_PROSE" not in json.dumps(result)
 
 
+@pytest.mark.usefixtures("isolated_graph_writer")
 def test_tampered_prepared_payload_fails_before_loader(tmp_path: Path) -> None:
     prepared = application._prepare_research_action_impl(
         _request_for_docs("tamper_doc"), root=tmp_path

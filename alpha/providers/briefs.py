@@ -92,7 +92,8 @@ def append_brief_record(record: Mapping[str, Any], *, directory: Path | None = N
             raise ContractViolation(f"supersedes_id {parsed.supersedes_id} 不是 {parsed.ticker} 最新的一筆"
                                     f"（最新是 {head.brief_id}）——換版只取代現行那一份，否則取代鏈會分岔")
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as handle:
+    from engine_b.writer_lock import append_ledger
+    with append_ledger(path) as handle:
         handle.write(json.dumps(dict(record), ensure_ascii=False, sort_keys=True) + "\n")
     return path
 

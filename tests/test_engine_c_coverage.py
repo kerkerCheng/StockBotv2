@@ -159,6 +159,7 @@ def test_postgres_connection_uses_bounded_timeout(monkeypatch) -> None:
         connect=lambda *args, **kwargs: calls.append((args, kwargs)) or object()
     )
     monkeypatch.setitem(sys.modules, "psycopg2", fake)
+    monkeypatch.setattr("engine_b.writer_lock.require_primary", lambda: None)  # 僅模擬 driver
     monkeypatch.setenv("POSTGRES_DSN", "postgresql://example/stockbot")
     monkeypatch.setenv("POSTGRES_CONNECT_TIMEOUT", "7")
 
