@@ -105,6 +105,7 @@
     ],
     "enabled": true,
     "task_name": "StockBotv2-Drain",
+    "executor": "codex",
     "trigger_cutoff_local": "09:00",
     "wrap_up_local": "07:20",
     "brief_deadline_local": "07:30",

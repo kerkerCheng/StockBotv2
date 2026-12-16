@@ -541,7 +541,17 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
             return finish("failed", f"config drain 讀不到或不合法：{exc}")
         if not cfg.get("configured") or not cfg.get("enabled"):
             return finish("skipped", "排程 drain 關閉（config 沒有 drain 區塊或 enabled=false）")
-        record.update(executor="claude", configured_model=cfg["claude_model"], configured_effort=cfg["claude_effort"])
+        executor = cfg.get("executor", "claude")
+        if executor == "codex":
+            from crons import codex_drain_executor as codex
+            record.update(executor=executor, configured_model=codex.cli.MODEL, configured_effort=codex.cli.EFFORT)
+            refused = not_triggered_reason(cfg, started)
+            if refused:
+                return finish("skipped", refused)
+        elif executor == "claude":
+            record.update(executor=executor, configured_model=cfg["claude_model"], configured_effort=cfg["claude_effort"])
+        else:
+            return finish("failed", "不支援的 Drain 執行器")
         env = child_env()
         writer_key = secrets.token_hex(32)
         env[BORROW_ENV] = borrow_key(writer_key)
@@ -570,8 +580,18 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
         record["head_before"] = git("rev-parse", "HEAD") or None
         _save(path, record)
         try:
-            outcome = runner(claude_argv(cfg), prompt=prompt, env=env, stderr_path=Path(record["stderr_log"]),
-                             timeout_minutes=float(cfg["timeout_minutes"]))
+            if executor == "codex":
+                instruction = prompt.replace("claude -p", "Codex").replace("用 Skill 工具執行", "執行已載入的")
+                try:
+                    outcome = codex.run(prompt=instruction, env=env, timeout_minutes=float(cfg["timeout_minutes"]))
+                except codex.NotStarted as exc:
+                    # pythonw 以腳本啟動，__main__ 與 crons.scheduled_drain 的例外型別不同。
+                    raise RunnerNotStarted(str(exc)) from exc
+                record.update(skill_sha256=outcome.get("skill_sha256"), commands=outcome.get("commands"),
+                              searches=outcome.get("searches"))
+            else:
+                outcome = runner(claude_argv(cfg), prompt=prompt, env=env, stderr_path=Path(record["stderr_log"]),
+                                 timeout_minutes=float(cfg["timeout_minutes"]))
             # 即使需要隔離或後續核帳失敗，仍保留已收到的回合紀錄。
             from crons.llm_step import USAGE_KEYS
             init = outcome.get("init") if isinstance(outcome.get("init"), Mapping) else {}
@@ -581,7 +601,7 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
                       if isinstance(usage, Mapping) and type(usage.get(k)) is int and usage[k] >= 0}
             record.update(exit=outcome.get("exit"), init=outcome.get("init"), events=outcome.get("events"),
                           session_id=init.get("session_id") or result.get("session_id"),
-                          model=init.get("model"), usage=counts or None,
+                          model=init.get("model"), usage=outcome.get("usage") if executor == "codex" else counts or None,
                           num_turns=result.get("num_turns"), cost_usd=result.get("total_cost_usd"),
                           stream_turns=outcome.get("stream_turns"), tool_calls=outcome.get("tool_calls"))
             # taskkill 失敗時即使 CLI 已有 exit code，也不能證明整棵行程樹已停止。
@@ -599,6 +619,9 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
             raise
         # 保留外層鎖直到盤點工作樹及本輪結帳後。
         verdict = classify(outcome, timeout_minutes=float(cfg["timeout_minutes"]))
+        if executor == "codex" and verdict["status"] == "ok" and (
+                not verdict.get("done_line") or verdict.get("stop_reported") not in ("clear", "time", "quota", "error")):
+            verdict.update(status="failed", reason="Codex 未交完整收尾紀錄")
         head_after = git("rev-parse", "HEAD") or None
         commits = None
         if record["head_before"] and head_after:
@@ -852,7 +875,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("trigger", help="daily ⑰b：符合條件就 schtasks /Run（不符合也寫理由）")
-    sub.add_parser("run", help="Windows 工作的入口：guard → 取鎖 → claude -p（auto）→ 放鎖、寫紀錄")
+    sub.add_parser("run", help="Windows 工作的入口：guard → 取鎖 → 選定執行器 → 放鎖、寫紀錄")
     sub.add_parser("status", help="印心跳短版那一行（唯讀）")
     args = parser.parse_args(argv)
     if args.command in ("trigger", "run"):

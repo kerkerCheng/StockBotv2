@@ -192,6 +192,16 @@ Get-Content library\private\heartbeat\daily_task.log -Tail 30
 
 ### 排程 drain（`crons/scheduled_drain.py`）——第二個 Windows 工作，B 試跑（2026-12-06 使用者同意）
 
+**2026-12-16 切換執行器**　以 `config/daily_routine.json` 的 `drain.executor` 為準。下文涉及 Claude、auto、Git 推送的部分只適用手動回復。Codex 用同一份 `skills/research-drain/SKILL.md`，由同一個 Windows 工作啟動，不需重登。Daily 的開關獨立。無自動回退。
+
+**Sandbox impact review 五步**
+
+1. 原外層負責觸發、二次檢查、取放鎖、核帳及一次寄送。只把原技能與 AGENTS.md 交給一個短期 Codex App Server 對話。原定試跑期限和收工時間不變。
+2. 空目錄唯讀，關閉本機網路和 shell、外掛、hooks、MCP 及額外代理。可用內建網頁搜尋。只有 Python 父程序的 `stockbot` 工具可用本輪借用憑據執行既有研究 CLI，身分仍為 scheduled_drain。登錄的命令及參數見 `crons/drain_permissions.py`。不開放 Git、任意檔案、付費找帳號或人工核准。被擋的記錄在 commands，留給互動研究。
+3. 不新增 prefix rule。需要回復時先確認沒有存活的行程或鎖，再把 `drain.executor` 改回 `claude` 或關閉 `drain.enabled`。只改設定，不回滾研究帳。
+4. 反測用 `python -m pytest -q tests/test_codex_drain_executor.py tests/test_scheduled_drain.py tests/test_codex_daily_permissions.py`。程式未啟動正常放鎖，已啟動且無法證實退出才隔離，依本手冊復原。
+5. 互動驗證 `python -c "from crons.codex_drain_executor import smoke; print(smoke())"` 使用訂閱，只讀技能和測試查核碼。正式驗收用 `python -m scripts.codex_daily_acceptance --date 2026-12-17`，另核當日 drain_run 的 executor、init、session_id、skill_sha256、commands、exit、放鎖及寄送。留在 round_left 的研究另計。
+
 daily 的 ⑰b（12-10 前是 ⑳）只做一件事：`schtasks /Run /TN StockBotv2-Drain`。研究在那個工作自己的行程裡跑；daily 本身仍不做研究。
 設定只住 `config/daily_routine.json` 的 `drain`（開關、工作名、截止時刻、試跑期、模型與 effort、時限）；工作由
 `scripts/register_drain_task.py` 導出（**沒有時間觸發**、入口 pythonw、`IgnoreNew`、`InteractiveToken`）。取代 12-04 的 A 試跑：

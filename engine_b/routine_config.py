@@ -326,6 +326,8 @@ def load_drain(path: Path = DEFAULT_CONFIG) -> dict[str, Any]:
         raise ValueError("drain 區塊必須是 object")
     if not isinstance(block.get("enabled"), bool):
         raise ValueError("drain.enabled 必須是 true 或 false")
+    if block.get("executor", "claude") not in ("codex", "claude"):
+        raise ValueError("drain.executor 只接受 codex 或 claude")
     if not str(block.get("task_name") or "").strip():
         raise ValueError("drain.task_name 不可為空")
     cutoff = _hhmm(block.get("trigger_cutoff_local"), "drain.trigger_cutoff_local")
