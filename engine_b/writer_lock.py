@@ -85,9 +85,13 @@ def is_stale(lock: dict[str, Any] | None, *, now: datetime | None = None) -> boo
         return True
     if lock.get("invalid") or lock.get("quarantined"):
         return True
+    # 舊格式原本不帶代次與憑據，等到期才能復原。新版缺版本欄位仍要能識別損毀。
+    if lock.get("version") is None and any(k in lock for k in ("proof", "delegate", "lease_id", "renewed_at")):
+        return True
+    # pid、hostname 與 purpose 只供診斷，不能證明持有權，缺少時也不擋正常收尾。
     if lock.get("version") == _VERSION:
         if (lock.get("owner") not in (INTERACTIVE_OWNER, SCHEDULED_OWNER, DRAIN_OWNER)
-                or not re.fullmatch("[0-9a-f]{32}", str(lock.get("lease_id") or ""))
+                or not isinstance(lock.get("lease_id"), str) or not re.fullmatch("[0-9a-f]{32}", lock["lease_id"])
                 or any(not isinstance(lock.get(k), str) or not re.fullmatch("[0-9a-f]{64}", lock[k])
                        for k in ("proof", "delegate"))):
             return True
@@ -157,6 +161,16 @@ def require_writer(*, interactive: bool = False) -> dict[str, Any]:
     if not current or not owns(current, owner):
         raise WriterOwnerRefused("本輪沒有持有有效 writer lock，拒絕寫入")
     return current
+
+
+@contextmanager
+def interactive_commit(lease_id: str) -> Iterator[None]:
+    """檔案提交前驗明互動身分與開始操作時的代次，直到 replace 完成才允許釋放。"""
+    require_primary()
+    with _exclusive(LOCK_PATH):
+        if require_writer(interactive=True)["lease_id"] != lease_id:
+            raise WriterOwnerRefused("持有代次已變，請重新查核再提交")
+        yield
 
 
 def official_path(path: Path) -> bool:

@@ -165,8 +165,14 @@ def approve_resolution(
     approved_by: str | None,
     approved_at: str | None,
     replace_stale: bool = False,
+    expected_lease: str | None = None,
 ) -> dict:
     """Persist one explicitly approved proposal after strict evidence validation."""
+    from engine_b.writer_lock import WriterOwnerRefused, interactive_commit, require_writer
+
+    lease_id = require_writer(interactive=True)["lease_id"]
+    if expected_lease is not None and expected_lease != lease_id:
+        raise WriterOwnerRefused("查核衝突期間持有代次已變，拒絕寫入裁決")
 
     if not approved_by or not approved_at:
         raise ResolutionValidationError(
@@ -213,7 +219,10 @@ def approve_resolution(
             temporary_path = Path(handle.name)
             json.dump(resolution, handle, ensure_ascii=False, indent=2)
             handle.write("\n")
-        os.replace(temporary_path, target)
+        with interactive_commit(lease_id):
+            if target.exists() and not replace_stale:
+                raise ResolutionValidationError(f"resolution already exists: {target}")
+            os.replace(temporary_path, target)
     finally:
         if temporary_path is not None and temporary_path.exists():
             temporary_path.unlink()
@@ -592,7 +601,7 @@ def main() -> int:
     if args.command == "project" and args.dry_run:
         require_primary()
     else:
-        require_writer(interactive=True)
+        lease_id = require_writer(interactive=True)["lease_id"]
     driver = _driver()
     try:
         if args.command == "project":
@@ -618,6 +627,7 @@ def main() -> int:
                 approved_by=args.approved_by,
                 approved_at=args.approved_at,
                 replace_stale=args.replace_stale,
+                expected_lease=lease_id,
             )
             result = {
                 "approval": approval,

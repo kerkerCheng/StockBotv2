@@ -217,7 +217,8 @@ def test_harvest_cannot_open_its_own_scheduled_lock(primary, monkeypatch):
     assert not wl.holder()
 
 
-@pytest.mark.parametrize("missing", ["proof", "delegate", "lease_id", "renewed_at"])
+@pytest.mark.parametrize("missing", ["proof", "delegate", "lease_id", "renewed_at", "version",
+                                     "owner", "acquired_at", "expires_at"])
 def test_incomplete_v2_lock_cannot_be_borrowed_and_can_be_recovered(primary, missing):
     lease = wl.acquire(wl.INTERACTIVE_OWNER)
     del lease[missing]
@@ -227,6 +228,14 @@ def test_incomplete_v2_lock_cannot_be_borrowed_and_can_be_recovered(primary, mis
     with pytest.raises(wl.WriterLockHeld):
         wl.acquire(wl.INTERACTIVE_OWNER)
     assert wl.recover(wl.fingerprint(), "確認測試程序停止").exists()
+
+
+def test_old_format_does_not_look_like_a_damaged_v2_lock(primary):
+    old = {"owner": "scheduled", "expires_at": (wl._now() + timedelta(hours=1)).isoformat()}
+    wl._write_lock(old, wl.LOCK_PATH)
+    assert not wl.is_stale(old)
+    with pytest.raises(wl.WriterOwnerRefused):
+        wl.recover(wl.fingerprint(), "不應接手未到期的舊格式鎖")
 
 
 @pytest.mark.parametrize("scheduled", [False, True])

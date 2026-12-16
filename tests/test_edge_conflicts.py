@@ -121,6 +121,41 @@ def test_detector_never_uses_confidence_as_a_tie_breaker() -> None:
     assert {candidate["value"] for candidate in state["candidates"]} == {True, False}
 
 
+def test_approval_needs_writer_at_commit_even_after_the_conflict_query(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from engine_b import writer_lock as wl
+    from loader import edge_resolution as edges
+
+    (tmp_path / ".git").mkdir()
+    monkeypatch.setattr(wl, "_ROOT", tmp_path)
+    monkeypatch.setattr(wl, "_PRIMARY", tmp_path)
+    monkeypatch.setattr(wl, "LOCK_PATH", tmp_path / "library/leads/.writer_lock.json")
+    monkeypatch.delenv(wl.OWNER_ENV, raising=False)
+    monkeypatch.delenv(wl.BORROW_ENV, raising=False)
+    states = build_edge_states([_assertion("doc_a_e1", True), _assertion("doc_b_e1", False)])
+    conflict = detect_conflicts(states)[0]
+    proposal, dest = _proposal(conflict), tmp_path / "resolutions"
+    stamp = "2026-07-16T00:00:00Z"
+    with pytest.raises(wl.WriterOwnerRefused):
+        approve_resolution(proposal, conflict, dest, approved_by="test", approved_at=stamp)
+    assert not dest.exists()
+
+    def read_and_lose_lock(driver):
+        assert wl.release(wl.INTERACTIVE_OWNER)
+        return {conflict["conflict_id"]: conflict}
+
+    monkeypatch.setattr(edges, "_driver", lambda: SimpleNamespace(close=lambda: None))
+    monkeypatch.setattr(edges, "_load_json", lambda p: proposal)
+    monkeypatch.setattr(edges, "_current_conflicts", read_and_lose_lock)
+    monkeypatch.setattr("sys.argv", ["edge_resolution", "approve", "test", "--approved-by", "test",
+                                    "--approved-at", stamp, "--resolution-dir", str(dest)])
+    wl.acquire(wl.INTERACTIVE_OWNER)
+    with pytest.raises(wl.WriterOwnerRefused):
+        edges.main()
+    assert not dest.exists()
+
+
+@pytest.mark.usefixtures("isolated_graph_writer")
 def test_approved_resolution_projects_value_and_new_evidence_makes_it_stale(
     tmp_path: Path,
 ) -> None:
@@ -157,6 +192,7 @@ def test_approved_resolution_projects_value_and_new_evidence_makes_it_stale(
     assert stale_projection["attribute_resolution_meta"]["sole_source"]["status"] == "stale"
 
 
+@pytest.mark.usefixtures("isolated_graph_writer")
 def test_unknown_resolution_records_decision_without_inventing_value(tmp_path: Path) -> None:
     states = build_edge_states(
         [_assertion("doc_a_e1", True), _assertion("doc_b_e1", False)]
@@ -179,6 +215,7 @@ def test_unknown_resolution_records_decision_without_inventing_value(tmp_path: P
     assert "Customer-side evidence" in projection["attribute_resolution_meta"]["sole_source"]["rationale"]
 
 
+@pytest.mark.usefixtures("isolated_graph_writer")
 def test_invalid_proposals_never_write_resolution_file(tmp_path: Path) -> None:
     states = build_edge_states(
         [_assertion("doc_a_e1", True), _assertion("doc_b_e1", False)]
@@ -230,6 +267,7 @@ def test_invalid_proposals_never_write_resolution_file(tmp_path: Path) -> None:
     assert list(tmp_path.glob("*.json")) == []
 
 
+@pytest.mark.usefixtures("isolated_graph_writer")
 def test_split_scope_is_persisted_but_requires_manual_refactor(tmp_path: Path) -> None:
     states = build_edge_states(
         [_assertion("doc_a_e1", True), _assertion("doc_b_e1", False)]
