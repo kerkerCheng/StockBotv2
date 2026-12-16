@@ -201,7 +201,7 @@ def test_cli_reads_todays_record_and_the_probe_reads_the_live_number_with_the_da
     import engine_b.routine_config as routine_config
 
     monkeypatch.setattr(routine_config, "load_llm", lambda: {
-        "cwd_path": tmp_path / "cwd", "claude_path_resolved": "C:/x/claude.exe", "claude_model": "opus",
+        "executor": "claude", "cwd_path": tmp_path / "cwd", "claude_path_resolved": "C:/x/claude.exe", "claude_model": "opus",
         "claude_effort": "xhigh"})
     seen: dict = {}
 
@@ -231,7 +231,7 @@ def test_cli_probe_that_gets_rejected_still_reports_the_windows_it_saw(tmp_path:
     import engine_b.routine_config as routine_config
 
     monkeypatch.setattr(routine_config, "load_llm", lambda: {
-        "cwd_path": tmp_path / "cwd", "claude_path_resolved": "C:/x/claude.exe", "claude_model": "opus",
+        "executor": "claude", "cwd_path": tmp_path / "cwd", "claude_path_resolved": "C:/x/claude.exe", "claude_model": "opus",
         "claude_effort": "xhigh"})
 
     def rejected(prompt, *, argv, cwd, env, timeout_minutes, **_kw):

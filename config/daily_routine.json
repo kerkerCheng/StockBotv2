@@ -30,7 +30,7 @@
     "_doc": [
       "daily 裡的 LLM 步驟（C6／C7）：triage（⑦a）與語意預篩（⑩b），一律 `claude -p` 零工具、只回 JSON，",
       "由程式驗證後寫入；每次執行檢查 init 事件的能力欄位，不符就殺行程、丟棄輸出。",
-      "executor：none＝兩個 LLM 步驟都記 skipped（也是 R2-a 的回滾開關）；claude＝啟用。",
+      "executor：none＝停用提議與套用；claude＝正式執行；codex＝僅合成驗證，正式提議會被能力檢查擋下，不會自動改用 Claude。",
       "claude_path：null＝~/.local/bin/claude.exe。claude_model：模型只住這裡。",
       "cwd：null＝%LOCALAPPDATA%\\StockBotv2\\llm_cwd；**必須在 repo 之外**（工作樹內 CLI 會跑 git、載入自動記憶），",
       "載入時驗證，違反即 fail closed。triage_chunk_size：批次超過就分多次呼叫，每次各自驗。",

@@ -94,7 +94,7 @@
 
 > 日期＝交付日。這裡只留落點，讓程式註解裡的 `ROADMAP「標題」` 找得到；要看做了什麼、數字怎麼變，讀封存列。
 
-- 2026-12-16 **Codex CLI 合成驗證**（使用者指定，Claude 訂閱到 12-28）——僅互動驗證登入與預篩 JSON，能力未證實維持阻擋。查證與前置見 [OPERATIONS「Codex CLI 合成驗證」](OPERATIONS.md#codex-cli-合成驗證2026-12-16互動限定)。未切換 Daily 或 Drain。
+- 2026-12-16 **Codex CLI 合成驗證與 Daily 執行器選擇**（使用者指定，Claude 訂閱到 12-28）——共用六種任務格式。合成題及暫存設定回復已驗，正式 Codex 仍缺啟動能力與逐次搜尋來源證據。查證與前置見 [OPERATIONS「Codex CLI 合成驗證」](OPERATIONS.md#codex-cli-合成驗證2026-12-16互動限定)。未切換 Daily 或 Drain。
 
 - 2026-12-15 **財報過了法定期限還沒拿到就自動補**（使用者 12-15「Ok go」，沒有 ROADMAP 列、這一行就是紀錄）——三個入口只准互動跑、靠心跳一行計數器叫人補，11-15～12-15 那一行一個月沒人讀（日本 12 檔、韓國 7 檔、台股 1 季落後）；daily ②c `engine_c.filing_autosync`：零網路判台股季報股數、日本 EDINET、韓國 OpenDART 有沒有過期限還缺的那一期，有才跑該來源既有的 `--sync`／`sync_latest`、對方遲交 7 天重查；排程 drain 身分 fail closed（`engine_b.writer_lock.env_owner`）；sandbox impact review 見 OPERATIONS「daily ②c 財報落後自動補」；驗收：12-16 daily 有 `02c_filing_autosync` 一列；`tests/test_filing_autosync.py`、`tests/test_codex_daily_permissions.py`
 - 2026-12-07 **停放未處置對照的計算量**（failure log #155；於 Phase 9A Step 9A.3 交付）——`engine_b/impact.py` 依公司快取 `company_matchers`、`node_patterns`、`slot_mentions` 與 `watch_by_entity`（保留原序）；1,841 則真資料停放 lead 由 92.5s 降至 1.49–1.56s（~60x），0 誤差、0 順序漂移；`tests/test_impact.py`

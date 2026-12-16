@@ -158,7 +158,7 @@ DAILY_STEPS: tuple[DailyStep, ...] = (
     DailyStep("01b_radar_prepare", "外部雷達：組主題與在盯的條件（不讀持股）",
               ("-m", "engine_b.radar", "prepare", "--run-id", "{run_id}", "--out", "{radar_batch}"),
               2, False, False, switch="radar"),
-    DailyStep("01c_radar_propose", "外部雷達提議（claude -p 只開 WebSearch、只回 JSON）",
+    DailyStep("01c_radar_propose", "外部雷達提議（只開 WebSearch、只回 JSON）",
               (), 10, False, True, kind="llm", requires="01b_radar_prepare", llm_task="radar", switch="radar"),
     DailyStep("01d_integrity_after_radar", "保險檢查（LLM 步驟前後指紋）",
               (), 1, False, False, kind="integrity", essential=True),
@@ -191,7 +191,7 @@ DAILY_STEPS: tuple[DailyStep, ...] = (
               ("-m", "engine_b.cli", "list", "--status", "pending", "--by-priority",
                "--triage-batch", "--json"),
               6, False, True, kind="capture", capture="triage_batch_{date}.json"),
-    DailyStep("07a_triage_propose", "triage 提議（claude -p 零工具、只回 JSON）",
+    DailyStep("07a_triage_propose", "triage 提議（零工具、只回 JSON）",
               (), 15, False, True, kind="llm", requires="06_triage_batch", llm_task="triage"),
     DailyStep("08_integrity_after_triage", "保險檢查（LLM 步驟前後指紋）",
               (), 1, False, False, kind="integrity", essential=True),
@@ -210,7 +210,7 @@ DAILY_STEPS: tuple[DailyStep, ...] = (
     DailyStep("10a_prescreen_prepare", "語意預篩：選醒來的語意 watch、以程式抓全文",
               ("-m", "engine_b.event_watch", "prescreen-prepare", "--run-id", "{run_id}",
                "--out", "{prescreen_batch}"), 10, False, True),
-    DailyStep("10b_prescreen_propose", "語意預篩提議（claude -p 零工具、只回標旗 JSON）",
+    DailyStep("10b_prescreen_propose", "語意預篩提議（零工具、只回標旗 JSON）",
               (), 15, False, True, kind="llm", requires="10a_prescreen_prepare", llm_task="prescreen"),
     DailyStep("10b_integrity_after_prescreen", "保險檢查（LLM 步驟前後指紋）",
               (), 1, False, False, kind="integrity", essential=True),
@@ -223,7 +223,7 @@ DAILY_STEPS: tuple[DailyStep, ...] = (
     DailyStep("10d_poll_prepare", "T2 輪詢：挑到期該查的等待（每日上限見 config/event_watch.json；不讀持股）",
               ("-m", "engine_b.watch_poll", "prepare", "--run-id", "{run_id}", "--out", "{poll_batch}"),
               2, False, False),
-    DailyStep("10e_poll_propose", "T2 輪詢提議（claude -p 只開 WebSearch、只回 JSON；每條一次呼叫）",
+    DailyStep("10e_poll_propose", "T2 輪詢提議（只開 WebSearch、只回 JSON；每條一次呼叫）",
               (), 3, False, True, kind="llm", requires="10d_poll_prepare", llm_task="poll"),
     DailyStep("10f_integrity_after_poll", "保險檢查（LLM 步驟前後指紋）",
               (), 1, False, False, kind="integrity", essential=True),
@@ -237,7 +237,7 @@ DAILY_STEPS: tuple[DailyStep, ...] = (
     # 待你決定、健康度、todo 不經 LLM，⑱ 心跳用程式組。LLM 失敗時沒有摘要檔，心跳照發並說「今天沒產生」。
     DailyStep("11b_digest_prepare", "每日摘要：組今天的 lead 與雷達收下的新聞（不讀持股）",
               ("-m", "engine_b.digest", "prepare", "--run-id", "{run_id}", "--out", "{digest_batch}"), 2, False, False),
-    DailyStep("11c_digest_propose", "每日摘要提議（claude -p 零工具、只回 JSON）",
+    DailyStep("11c_digest_propose", "每日摘要提議（零工具、只回 JSON）",
               (), 5, False, True, kind="llm", requires="11b_digest_prepare", llm_task="digest"),
     DailyStep("11d_integrity_after_digest", "保險檢查（LLM 步驟前後指紋）",
               (), 1, False, False, kind="integrity", essential=True),
@@ -250,7 +250,7 @@ DAILY_STEPS: tuple[DailyStep, ...] = (
     DailyStep("11f_split_prepare", "線索分流：組待查線索的批次（照抄影響對照、附名冊與圖、同網址已停放的）",
               ("-m", "engine_b.lead_split", "prepare", "--run-id", "{run_id}", "--out", "{split_batch}"),
               3, False, False, requires="11b_digest_prepare"),
-    DailyStep("11g_split_propose", "線索分流提議（claude -p 零工具、只回 JSON）",
+    DailyStep("11g_split_propose", "線索分流提議（零工具、只回 JSON）",
               (), 10, False, True, kind="llm", requires="11f_split_prepare", llm_task="lead_split"),
     DailyStep("11h_integrity_after_split", "保險檢查（LLM 步驟前後指紋）",
               (), 1, False, False, kind="integrity", essential=True),
@@ -601,8 +601,9 @@ class DailyRun:
             self.llm = routine_config.load_llm(self.config_path, repo_root=self.root)
             self.record["llm_executor"] = self.llm["executor"]
             # 設定的 model 別名與 effort（實際跑到的 model 在每次呼叫的 `calls[].model`；心跳拿它跟上一輪比）
-            self.record["llm_model"] = self.llm["claude_model"]
-            self.record["llm_effort"] = self.llm["claude_effort"]
+            from crons.daily_executor import settings
+
+            self.record["llm_model"], self.record["llm_effort"] = settings(self.llm)
         except ValueError as exc:
             # LLM 設定壞掉只停 LLM 步驟（R2-a NB-12）：harvest、ETL、備份跟它無關，不陪葬。
             self.llm = None
@@ -825,29 +826,29 @@ class DailyRun:
         assert self.llm is not None
         if task == "radar":
             return {"batch": Path(paths["radar_batch"]), "result": Path(paths["radar_result"]),
-                    "batch_key": "requests", "out_key": "items", "schema": llm_step.RADAR_SCHEMA,
+                    "batch_key": "requests", "out_key": "items",
                     "compose": llm_step.compose_radar_prompt, "chunk": 1,
-                    "argv": llm_step.radar_argv, "tools": llm_step.RADAR_TOOLS,
+                    "tools": llm_step.RADAR_TOOLS,
                     "collector": llm_step.SearchCollector,
                     "stamp": lambda item, session: {**item, "session_id": session}}
         if task == "poll":
             # T2 輪詢（2026-10-06）：與雷達同一組 argv／能力期望／收集器（只開 WebSearch），只差 prompt、schema、分批
             # `item_key`：逐次搜尋紀錄記下這次呼叫負責哪幾條（⑩g 只認它自己那次搜過的；R2 條件 1）
             return {"batch": Path(paths["poll_batch"]), "result": Path(paths["poll_result"]),
-                    "batch_key": "items", "out_key": "results", "schema": llm_step.POLL_SCHEMA,
+                    "batch_key": "items", "out_key": "results",
                     "compose": llm_step.compose_poll_prompt, "chunk": int(self.llm["poll_chunk_size"]),
-                    "argv": llm_step.radar_argv, "tools": llm_step.RADAR_TOOLS,
+                    "tools": llm_step.RADAR_TOOLS,
                     "collector": llm_step.SearchCollector, "item_key": "watch_id",
                     "stamp": lambda item, session: {**item, "session_id": session}}
         if task == "triage":
             return {"batch": Path(paths["triage_batch"]), "result": Path(paths["triage_result"]),
-                    "batch_key": "payload", "out_key": "items", "schema": llm_step.TRIAGE_SCHEMA,
+                    "batch_key": "payload", "out_key": "items",
                     "compose": llm_step.compose_triage_prompt,
                     "chunk": int(self.llm["triage_chunk_size"]),
-                    "stamp": lambda item, session: {**item, "decided_by": f"claude-p:{session}"}}
+                    "stamp": lambda item, session: {**item, "decided_by": session}}
         if task == "prescreen":
             return {"batch": Path(paths["prescreen_batch"]), "result": Path(paths["prescreen_result"]),
-                    "batch_key": "items", "out_key": "flags", "schema": llm_step.PRESCREEN_SCHEMA,
+                    "batch_key": "items", "out_key": "flags",
                     "compose": llm_step.compose_prescreen_prompt,
                     # 9E.4：照文件分批（一段全文一個 doc_key；同一份文件的每一對同一批、全文只放一次）、
                     # 最多 prescreen_parallel 個同時跑、整步總時限、單批逾時或壞 JSON 只丟那一批
@@ -858,14 +859,14 @@ class DailyRun:
         if task == "digest":
             # 每日摘要（2026-10-07 使用者指示）：零工具、一輪一次——與 triage／預篩同一組 argv 與能力檢查
             return {"batch": Path(paths["digest_batch"]), "result": Path(paths["digest_result"]),
-                    "batch_key": "requests", "out_key": "bullets", "schema": llm_step.DIGEST_SCHEMA,
+                    "batch_key": "requests", "out_key": "bullets",
                     "compose": llm_step.compose_digest_prompt, "chunk": 1, "side_lists": ("impacts",),
                     "stamp": lambda item, session: {**item, "session_id": session}}
         if task == "lead_split":
             # 線索分流（Phase 9E Step 9E.6）：零工具；沿用 9E.4 的平行與總時限（數字住 config `lead_split` 段，load_llm 投影）；
             # 單批逾時或壞 JSON 只丟那一批、沒送出的線索寫進 `unsent`（明天重排）；結果檔記每個 session 實際的模型 id
             return {"batch": Path(paths["split_batch"]), "result": Path(paths["split_result"]),
-                    "batch_key": "items", "out_key": "proposals", "schema": llm_step.LEAD_SPLIT_SCHEMA,
+                    "batch_key": "items", "out_key": "proposals",
                     "compose": llm_step.compose_lead_split_prompt,
                     "chunk": int(self.llm["lead_split_chunk_size"]),
                     "parallel": int(self.llm["lead_split_parallel"]), "partial_ok": True,
@@ -877,7 +878,7 @@ class DailyRun:
         """LLM 提議（⑦a triage、⑩b 預篩；C6）。任何一批能力不符或失敗 → **整步丟棄、不寫結果檔**（N4-7）。
         例外只有 `partial_ok` 的步驟（預篩，9E.4）：單批逾時、額度擋下或壞 JSON **只丟那一批**——丟掉與沒跑到的每一筆
         寫進結果檔的 `unsent`、步驟列記批數與筆數（放寬與補償同一個 change，L15）；能力不符照舊整步丟棄。"""
-        from crons import llm_step
+        from crons import daily_executor, llm_step
 
         spec = self._llm_task(str(step.llm_task))
         result_path: Path = spec["result"]
@@ -890,6 +891,18 @@ class DailyRun:
             row["error"] = error
             self.log(f"{step.key} {status}：{error}")
 
+        assert self.llm is not None
+        row["executor"] = self.llm["executor"]
+        try:
+            invocation = daily_executor.prepare(self.llm, str(step.llm_task))
+        except (OSError, ValueError, KeyError) as exc:
+            return fail("failed", f"CLI 設定或 schema 讀取失敗：{exc}")
+        if isinstance(invocation, daily_executor.CodexInvocation):
+            reason = invocation.blocked_reason
+            row.update(calls=[], blocked_before_input=True)
+            self.record.setdefault("capability_violation", {
+                "step": step.key, "violations": [reason], "init_capabilities": {}})
+            return fail("capability_violation", reason)
         try:
             envelope = json.loads(spec["batch"].read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
@@ -897,7 +910,6 @@ class DailyRun:
         if not isinstance(envelope, dict) or envelope.get("run_id") != self.run_id:
             return fail("failed", "批次的 run_id 不是這一輪的——不拿舊批次去跑")
         batch = [item for item in envelope.get(spec["batch_key"]) or [] if isinstance(item, dict)]
-        assert self.llm is not None
         if not batch:
             # 有收集器的任務（雷達、T2）空批次也寫空的逐次紀錄（2026-10-06 R2 條件 A）：缺 `search_calls` 時 ⑩g 照規定拒收，
             # 「今天沒有到期的等待」會被記成套用失敗——沒事與壞了同形（L13）。
@@ -926,14 +938,11 @@ class DailyRun:
                                  if (p / name).is_file()]
             if instruction_files:
                 return fail("failed", f"{label} 或上層目錄有指令檔 {instruction_files[:3]}——`agents-md@builtin` 會載入它們（R2-a NB-11）")
-        model, effort = llm_step.resolve_step_model(self.llm, str(step.llm_task))
-        row["configured_model"] = model
-        row["configured_effort"] = effort
-        argv = spec.get("argv", llm_step.llm_argv)(self.llm["claude_path_resolved"], model,
-                                                    llm_step.schema_text(spec["schema"]),
-                                                    effort=effort)
+        row["configured_model"] = invocation.model
+        row["configured_effort"] = invocation.effort
+        argv = list(invocation.argv)
         env = llm_step.llm_env(self.parent_env)
-        runner = self.llm_runner or llm_step.run_claude
+        runner = self.llm_runner or invocation.run
         per_call = call_timeout_minutes(step, self.llm, self.radar)
         partial_ok = bool(spec.get("partial_ok"))
         time_limit = step_time_limit_minutes(step, self.llm)
@@ -1044,7 +1053,9 @@ class DailyRun:
             structured = outcome.structured
             for item in structured[spec["out_key"]]:
                 if isinstance(item, dict):
-                    proposals.append(spec["stamp"](item, outcome.session_id))
+                    session = (f"{invocation.decision_source}:{outcome.session_id}"
+                               if step.llm_task == "triage" else outcome.session_id)
+                    proposals.append(spec["stamp"](item, session))
             # 主清單以外、schema 允許的第二張清單（每日摘要的 `impacts`，雷達精進 C2）：照收，套用步驟再驗
             for key in spec.get("side_lists", ()):
                 extra.setdefault(key, []).extend(i for i in structured.get(key) or () if isinstance(i, dict))
@@ -1211,8 +1222,15 @@ def dry_run_text(config_path: Path = CONFIG_PATH) -> str:
         lines.append(f"排程：每日 {schedule['daily_local_time']}（{schedule['timezone']}）"
                      f"｜工作 {schedule['task_name']}｜時限 {schedule['execution_time_limit_minutes']} 分鐘"
                      f"｜預估 {schedule['expected_duration_minutes']} 分鐘")
-        lines.append(f"LLM：executor={llm['executor']}｜model={llm['claude_model']}｜effort={llm['claude_effort']}"
+        from crons.daily_executor import settings
+
+        model, effort = settings(llm)
+        lines.append(f"LLM：executor={llm['executor']}｜model={model}｜effort={effort}"
                      f"｜cwd={llm['cwd_path']}")
+        if llm["executor"] == "codex":
+            from crons.codex_step import block_reason
+
+            lines.append(f"⚠ 正式批次將被擋下：{block_reason(search=True)}")
         radar = routine_config.load_radar(config_path)
         lines.append(f"外部雷達：{'開' if radar['enabled'] else '關'}"
                      f"{'' if radar['configured'] else '（config 沒有 radar 區塊）'}｜每日上限 {radar['max_items']} 則"

@@ -798,7 +798,7 @@ def test_real_config_has_a_single_time_source() -> None:
     data = json.loads((ROOT / "config" / "daily_routine.json").read_text(encoding="utf-8"))
     for retired in ("heartbeat_local_time", "heartbeat_task_name", "weekly_local_time", "weekly_weekday"):
         assert retired not in data["schedule"], retired
-    assert data["llm"]["executor"] in ("none", "claude")
+    assert data["llm"]["executor"] == "claude", "Codex 尚未證明隔離，正式排程留在 Claude"
 
 
 # ---------------------------------------------------------------------------
@@ -1166,6 +1166,63 @@ def _llm_run(tmp_path: Path, leads, llm: FakeLlm, *, chunk: int = 30, parent_env
                    schtasks_query=lambda _n: SCHEDULE_XML, llm_runner=llm, parent_env=parent_env)
     run.run()
     return run
+
+
+def test_codex_blocks_all_real_inputs_before_read_and_claude_can_resume(tmp_path: Path, monkeypatch) -> None:
+    from crons import codex_step, llm_quota, llm_step
+    from engine_b.routine_config import load_llm
+
+    config = _config(tmp_path, executor="codex")
+    cfg = json.loads(config.read_text(encoding="utf-8"))
+    cfg["radar"] = {"enabled": True, "timeout_minutes": 10, "max_items": 1}
+    config.write_text(json.dumps(cfg), encoding="utf-8")
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("不得啟動 CLI、探針、改用 Claude 或讀取真實批次")
+
+    monkeypatch.setattr(llm_step, "run_claude", forbidden)
+    monkeypatch.setattr(codex_step, "probe", forbidden)
+    assert llm_quota.probe(load_llm(config), runner=forbidden)["status"] == "failed"
+    out = tmp_path / "out"
+    out.mkdir()
+    before = DailyRun(out_dir=out)
+    before.llm = load_llm(config)
+    specs = {s.key: before._llm_task(s.llm_task) for s in DAILY_STEPS if s.kind == "llm"}
+    for spec in specs.values():
+        spec["result"].write_text("stale", encoding="utf-8")
+    batches = {spec["batch"] for spec in specs.values()}
+    read = Path.read_text
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "read_text", lambda path, *a, **kw:
+                      forbidden() if path in batches else read(path, *a, **kw))
+        run, _ = _run(tmp_path, config=config)
+    rows = {row["key"]: row for row in run.record["steps"]}
+    assert run.record["llm_executor"] == "codex" and run.record["llm_model"] == codex_step.MODEL
+    assert run.record["capability_violation"]["step"] in specs
+    for key, spec in specs.items():
+        row = rows[key]
+        assert row["status"] == "capability_violation" and row["blocked_before_input"]
+        assert row["calls"] == [] and not spec["result"].exists()
+        assert ("搜尋網址" in row["error"]) == bool(spec.get("collector"))
+    for step in DAILY_STEPS:
+        if step.kind == "apply":
+            assert rows[step.key]["status"] == "skipped"
+        if step.kind in ("heartbeat", "publish"):
+            assert rows[step.key]["status"] == "ok"
+
+    # 只切回設定，沿用同一個輸出目錄。不用自動重跑或重新註冊任務。
+    cfg["llm"]["executor"] = "claude"
+    config.write_text(json.dumps(cfg), encoding="utf-8")
+    fake = FakeLlm([_ok([{"lead_id": "L1"}], session="restored")])
+    resumed = DailyRun(out_dir=out, llm_runner=fake)
+    resumed.llm = load_llm(config)
+    triage = next(s for s in DAILY_STEPS if s.llm_task == "triage")
+    spec = resumed._llm_task("triage")
+    spec["batch"].write_text(json.dumps({"run_id": resumed.run_id, "payload": [{"lead_id": "L1"}]}),
+                             encoding="utf-8")
+    resumed._llm_propose(triage, resumed.clock())
+    assert len(fake.calls) == 1
+    assert json.loads(spec["result"].read_text(encoding="utf-8"))["items"][0]["decided_by"] == "claude-p:restored"
 
 
 def test_llm_step_writes_a_result_with_run_id_and_decided_by(tmp_path: Path) -> None:

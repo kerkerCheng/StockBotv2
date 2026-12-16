@@ -229,6 +229,11 @@ fetchers/{edgar,mops,mfn,rns}.py ↑      engine_c/etl_yfinance.py → SQLite
 > `scripts/publish_daily_brief.py`。短版頂端那一行改講**今天**這一輪 drain（原本 ④、講昨天）。照寄工作錯過不補
 > （`StartWhenAvailable=false`：補跑會搶到一天一次、寄出半份）；沒寄出去由開 session 的 `crons/routine_hint.py` 說。
 
+Daily 的模型呼叫由 `crons/daily_executor.py` 依 `llm.executor` 選擇。任務格式共用 `crons/llm_step.py` 的
+`TASK_SCHEMAS`。Claude 在每次啟動檢查能力，Codex 只提供互動式固定合成題，沒有接收正式 prompt 的方法。
+選到 Codex 時，正式提議先刪除同日舊輸出，在讀批次前記 `capability_violation`，套用不執行。
+無自動切換，無跨供應商額度換算。正式執行者與合成驗證的差異見 OPERATIONS「Codex CLI 合成驗證」。
+
 | 層 | 誰跑 | LLM | 做什麼 |
 |---|---|---|---|
 | **心跳** | Windows daily 的 ⑱（純 Python，從 state 檔與 daily 執行紀錄組出），⑲ 推到既有 Discord publisher；2026-12-10 起排程 drain 觸發的日子 ⑲ 不寄、由 drain 收尾重組再寄，最晚照寄時刻（`StockBotv2-BriefDeadline`）照寄——`crons/brief_send.py`，一天一則 | 零 | 固定五段，每段可以只有一行 |

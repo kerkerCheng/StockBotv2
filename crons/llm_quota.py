@@ -57,6 +57,8 @@ def probe(llm: Mapping[str, Any], *, model: str = PROBE_MODEL, effort: str = PRO
           runner: Callable[..., llm_step.LlmOutcome] | None = None) -> dict[str, Any]:
     """跑一次最小的 `claude -p` 讀當下的額度。cwd 的檢查與 daily 同（repo 外的空目錄）；失敗回 status 與理由，不 raise。
     `rate_limit_event` 在 result 之前就到——額度被擋（rejected）時一樣讀得到兩個窗。"""
+    if llm.get("executor") != "claude":
+        return {"status": "failed", "rate_limit": None, "error": "目前未選用 Claude，不能用 Claude 探針推估額度"}
     cwd = Path(llm["cwd_path"])
     try:
         cwd.mkdir(parents=True, exist_ok=True)

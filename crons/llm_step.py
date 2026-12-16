@@ -601,6 +601,11 @@ def compose_digest_prompt(requests: Sequence[Mapping[str, Any]]) -> str:
 
 LEAD_SPLIT_PROMPT = ROOT / "crons" / "lead_split_prompt.md"
 LEAD_SPLIT_SCHEMA = ROOT / "crons" / "lead_split_schema.json"
+TASK_SCHEMAS = {
+    "triage": TRIAGE_SCHEMA, "prescreen": PRESCREEN_SCHEMA,
+    "digest": DIGEST_SCHEMA, "lead_split": LEAD_SPLIT_SCHEMA,
+    "radar": RADAR_SCHEMA, "poll": POLL_SCHEMA,
+}
 #: 交給模型的欄位（白名單）：`key`／`entered_pq1_at`／`user_named` 是程式記帳用的，不給——尤其「使用者點名」：
 #: 影子期量的就是程式會不會停放它們，模型知道了就量不到（L12）。
 LEAD_SPLIT_FIELDS: tuple[str, ...] = ("lead_id", "source", "source_class", "published_at", "url", "title", "body",

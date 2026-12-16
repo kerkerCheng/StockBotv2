@@ -47,31 +47,40 @@ Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json    # 每步 st
 
 ### Codex CLI 合成驗證（2026-12-16，互動限定）
 
-在專案根目錄用已登入 ChatGPT 的 Windows 帳號執行。第一行只查登入，第二行消耗一次訂閱用量。
+在專案根目錄用已登入 ChatGPT 的 Windows 帳號執行。第一行只查登入。第二行只驗預篩。
+第三行逐一驗證六種格式，首個失敗即停。後兩行擇一，每題各消耗一次訂閱用量。
 
 ```powershell
 & '.venv\Scripts\python.exe' -X utf8 -m scripts.codex_daily_probe
 & '.venv\Scripts\python.exe' -X utf8 -m scripts.codex_daily_probe --live
+& '.venv\Scripts\python.exe' -X utf8 -m scripts.codex_daily_probe --live --task all
 ```
 
 上列命令須同時核對 JSON 與 `$LASTEXITCODE`。參數錯誤也可能退出 2，未印出報告一律視為未驗證。
 0 搭配 `login="ChatGPT"` 只代表登入通過。1 表示無法完成驗證（包括回覆不符、CLI 非零退出、逾時）。
-2 搭配 `json_match=true` 及 `exit=0` 才表示固定合成題符合現行預篩 JSON，但仍缺工具隔離證據。報告一律印 `daily_allowed=false`。
+2 搭配每個指定任務均印出 `json_match=true` 及 `exit=0` 才表示合成題符合 JSON 格式，但仍缺工具隔離證據。報告一律印 `daily_allowed=false`。
 不可拿探針退出碼當成切換開關。沒有輸入檔、任意 prompt 或搜尋模式。
 
 2026-12-16 在這台 Windows 的 `codex-cli 0.178.0-alpha.5` 試跑，外層受限沙盒內 CLI 在第一個事件前退出，
 一般使用者環境收到 `thread.started → turn.started → item.completed → turn.completed`，答案符合，探針退出 2。
 事件沒有列出開跑時的完整工具、MCP 與 hook 能力。只有「未觀察到使用工具」這一項證據。
-正式 Daily 仍用原有的能力檢查，Drain 仍獨立運作。不得拿真實資料重跑探針。
+同日指定 `gpt-6.2-sol`、`low`，六種格式的合成題皆符合，未做真實分類、搜尋或用量推估。
+另以空白 CODEX_HOME 和本機假模型比對工具宣告，停用 shell、外掛和多代理後，
+請求的 `input` 中類型為 `additional_tools` 的項目仍列出 `collaboration.spawn_agent`。
+假模型沒有執行工具，也無法證明訂閱模式的有效權限。不能用頂層缺少 `tools` 或結果沒有工具事件判定隔離。
+
+**回復與查證**　正式設定維持 `llm.executor=claude`。若誤設為 `codex`，將同一欄改回 `claude`，
+執行 `python -m crons.daily_task --dry-run` 檢查執行者與模型，下一輪讀入，不需重註冊。
+`none` 會跳過提議與套用。這個開關不控制 Drain。Claude 額度探針與短版試跑在未選 Claude 時拒絕執行。
 
 #### Sandbox impact review 五步
 
 1. 本機互動身分限定。子行程只取既有環境白名單，先查登入，執行時限定 ChatGPT、唯讀、禁搜尋並停用 shell、外掛等功能。
    空白工作目錄在專案外，暫存一份預篩 schema。CLI 仍會存取本機登入狀態，`--ephemeral` 只控制 session 保存。
-2. 不改 skills、排程 prompt 或正式預篩格式。只向模型送固定合成題與 schema，不回印答案或原始 stderr。
-3. 無排程入口、無新增 allowlist 或固定 prefix，不改 Daily、Drain、Windows 工作或研究帳。
-4. 離線驗證 `python -m pytest -q tests/test_codex_daily_probe.py tests/test_codex_daily_permissions.py`。
-5. 互動實測用上列兩行。若改版後事件不同，保留阻擋，先重新查證。回復只需停止使用探針。
+2. 不改 skills、排程 prompt 或正式格式。Codex 只收固定合成題與 schema，摘要與分流的選填欄位在傳輸副本補 nullable，還原後再驗原格式。
+3. Daily 經 `daily_executor.prepare` 選擇。Claude 沿用既有 argv 與啟動檢查。Codex 在讀批次前即擋，無人工解鎖旗標、無自動備援。固定 prefix 仍為零，Windows 工作與 Drain 不變。
+4. 離線驗證 `python -m pytest -q tests/test_codex_daily_probe.py tests/test_codex_daily_permissions.py tests/test_daily_task.py tests/test_llm_quota.py tests/test_watch_poll.py`。
+5. 合成實測用上列命令。切換與回復用 `tests/test_daily_task.py::test_codex_blocks_all_real_inputs_before_read_and_claude_can_resume` 的暫存設定驗證，檢查同日舊檔清除、停止套用、心跳繼續與 Claude 來源標記。未在正式排程切換。
 
 ### Daily（`crons/daily_task.py`）——唯一有時間觸發的無人值守排程
 

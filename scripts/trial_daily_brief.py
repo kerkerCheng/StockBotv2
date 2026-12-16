@@ -53,6 +53,8 @@ def main(argv=None) -> int:
     out: Path = args.out
     out.mkdir(parents=True, exist_ok=True)
     llm = load_llm()
+    if llm["executor"] != "claude":
+        raise SystemExit("短版試跑只支援 Claude，未啟動任何模型")
     run_id = "trial-" + uuid.uuid4().hex[:12]
     leads_copy = out / "pending_leads.json"
     if not args.skip_radar or not leads_copy.is_file():

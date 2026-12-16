@@ -148,7 +148,7 @@ def load_schedule(path: Path = DEFAULT_CONFIG) -> dict[str, Any]:
 
 
 #: `llm.executor` 的封閉字彙。一個開關同時管 triage 與語意預篩，也是 R2-a 的回滾開關。
-LLM_EXECUTORS = ("none", "claude")
+LLM_EXECUTORS = ("none", "claude", "codex")
 #: `llm.claude_effort` 的封閉字彙（`claude --effort` 收的值）。**必填、沒有預設**：不帶 `--effort` 就是 CLI 的預設，
 #: 而 CLI 升版會悄悄改掉它——2026-10-28 實測 2.1.281→2.1.311 由 high 變 medium，雷達一輪由 4–9 則掉到 1 則。
 CLAUDE_EFFORTS = ("low", "medium", "high", "xhigh", "max")

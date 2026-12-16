@@ -131,7 +131,13 @@ def test_daily_runs_the_poll_with_the_radar_argv_tools_and_collector(tmp_path: P
     run = dt.DailyRun(out_dir=tmp_path)
     run.llm = routine_config.load_llm()
     spec = run._llm_task("poll")
-    assert spec["argv"] is llm_step.radar_argv and spec["tools"] == llm_step.RADAR_TOOLS
+    from crons.daily_executor import prepare
+
+    invocation = prepare(run.llm, "poll")
+    assert list(invocation.argv) == llm_step.radar_argv(
+        run.llm["claude_path_resolved"], invocation.model,
+        llm_step.schema_text(llm_step.POLL_SCHEMA), effort=invocation.effort)
+    assert spec["tools"] == llm_step.RADAR_TOOLS
     assert spec["collector"] is llm_step.SearchCollector and spec["out_key"] == "results"
     assert spec["chunk"] == run.llm["poll_chunk_size"] == 1          # 每條一次呼叫（R2 條件 1）
     assert spec["item_key"] == "watch_id"
