@@ -174,9 +174,14 @@ def _select(docs: Sequence[DocInfo], target_id: str, as_of: date | None,
     return keep[:MAX_DOCS], counts
 
 
-def render_search(files: Sequence[tuple[Path, str]]) -> str:
+_QUOTE_FILE = re.compile(r"(?:^|[_-])(?:daily_close|stock_price|share_price|daily_quote|"
+                         r"historical_price|stock_quote|price_history)(?:[_.-]|$)|股價|收盤", re.I)
+
+
+def render_search(files: Sequence[tuple[Path, str]], *, skip_quotes: frozenset[str] = frozenset()) -> str:
     """只讀組包已選定版本。回溯必須傳入包內清理後的路徑，沒有回退至現行庫的路。"""
-    rows = search_rows((path.name, day, path.read_text(encoding="utf-8-sig", errors="replace"))
+    rows = search_rows((path.name, day, None if path.name in skip_quotes or _QUOTE_FILE.search(path.name)
+                        else path.read_text(encoding="utf-8-sig", errors="replace"))
                        for path, day in files)
     return "".join(row + "\n" for row in rows)
 
@@ -318,8 +323,10 @@ def build_pack(ticker: str, out_dir: Path, *, as_of: date | None = None,
          "不要猜真名；猜到了也不要用你對它的記憶。") if mask else "",
     ]))
     source_dir = docs_dir if as_of is not None else RAW_DIR
+    # 回溯若已遮名，仍由原檔名識別獨立行情檔，不讓跨檔搜尋意外帶出股價。
+    skip_quotes = frozenset(shown[d.name] for d in docs if _QUOTE_FILE.search(d.name))
     search = render_search([(source_dir / shown[d.name], d.published.isoformat() if d.published else "日期不明")
-                            for d in docs])
+                            for d in docs], skip_quotes=skip_quotes)
     prompt = render_prompt(company=name, ticker=ticker, read_scope=read_scope, materials=materials,
                            questions=questions, as_of=as_of, search_path=search_path.as_posix())
     leaks: dict[str, dict[str, int]] = {}

@@ -68,12 +68,14 @@ def _passages(raw: str) -> Iterator[tuple[int, int, str]]:
             break
 
 
-def search_rows(sources: Iterable[tuple[str, str, str]]) -> Iterator[str]:
-    """輸入為清單順序的（顯示檔名、發布日、本文）。檔號只在這包有效，不解析公司。"""
+def search_rows(sources: Iterable[tuple[str, str, str | None]]) -> Iterator[str]:
+    """輸入為清單順序的（顯示檔名、發布日、本文）。None 代表禁讀的行情。"""
     passages: list[tuple[int, int, int, str]] = []
     docs: dict[str, set[int]] = {}
     for num, (name, published, raw) in enumerate(sources, 1):
-        yield f"檔 D{num:03} {published} {name}"
+        yield f"檔 D{num:03} {published} {name}" + (" [行情禁讀]" if raw is None else "")
+        if raw is None:
+            continue
         for first, last, text in _passages(raw):
             passages.append((num, first, last, text))
             for key in _terms(text):

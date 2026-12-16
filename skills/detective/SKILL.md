@@ -117,6 +117,7 @@ description: >
 0. **Writer lock**：`python scripts/writer_guard.py acquire --minutes 120 --purpose "偵探 <代號>"`（主 session 之後要寫敘事）。
 1. **組包**：`python -m alpha detective pack <代號>`（預設寫到 `library/private/research_notes/detective/<代號>_<日期>/`）。
    包內的 `SEARCH.tsv` 只整理本次清單的段落、原始行號及跨檔詞組，回溯用包內清理後的版本。只拿來找原文，不作引文或額外來源。舊包重測也只從凍結清單重建。
+   能從檔名辨識的獨立股價檔只列「行情禁讀」，不開原檔。這不保證其他文件不會夾帶行情，若意外見到照實記錄，不採用。
    讀首行計數：鄰居幾家、名冊比不到名字幾家、掃了幾份、點名幾份、對手的客戶超過上限幾份、截斷幾份。
    **鄰居 0 家或文件不到 10 份就停**——圖或庫不夠，偵探沒有材料可拼；先做研究（走圖的洞、讀一手），不要叫模型「想深一點」（L18）。
 2. **派工**：由互動 session 派一位乾淨上下文、唯讀的強模型，使用 high effort。Codex 使用可用的原生子代理，不繼承主對話，Claude Code 可用 general-purpose 的 fable。查不到實際模型就註明，不以設定代填。提示＝`PROMPT.md` 全文，

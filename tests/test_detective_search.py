@@ -109,3 +109,16 @@ def test_index_is_not_an_evidence_source(tmp_path, capsys):
     assert main(["detective", "verify", str(report)]) == 1
     assert "搜尋索引不能作為引文" in capsys.readouterr().out
     assert not index_citations("library/raw/D003.txt:21、report_D003:12")
+
+
+def test_no_quote_content_or_links_even_after_masking(tmp_path):
+    price = tmp_path / "exchange_1234_daily_close_2026_01.txt"
+    hidden = tmp_path / "doc-001.txt"
+    good = tmp_path / "component_price_list.txt"
+    good.write_text("new orders and unit prices", encoding="utf-8")
+    # 禁讀檔刻意不建立，證明完全不去讀，連找同詞都不例外。
+    index = detective.render_search([(p, "日期不明") for p in [price, hidden, good]],
+                                    skip_quotes=frozenset({hidden.name}))
+    assert index.count("[行情禁讀]") == 2
+    assert "D001:" not in index and "D002:" not in index
+    assert "D003:1-1" in index and "unit prices" in index
