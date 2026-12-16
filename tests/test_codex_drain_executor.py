@@ -28,6 +28,13 @@ def test_no_ambient_commands(tmp_path, argv):
         dp.command(argv, None, tmp_path)
 
 
+def test_requeue_is_distinct_from_preview(tmp_path):
+    args = ["engine_b.cli", "consume-fired"]
+    assert dp.command(args, None, tmp_path)[1][-2:] == args
+    assert dp.command(args + ["--dry-run"], None, tmp_path)[1][-3:] == args + ["--dry-run"]
+    assert '["engine_b.cli","consume-fired"]' in dp.HELP and "--dry-run 只預覽" in dp.HELP
+
+
 def test_argv_and_spec(tmp_path):
     args = ["engine_b.event_watch", "judge", "ew_1", "--note", "話中有 & | $()"]
     assert dp.command(args, None, tmp_path)[1][-len(args):] == args

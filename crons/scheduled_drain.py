@@ -736,7 +736,8 @@ def describe_day(day: date, *, out_dir: Path = OUT_DIR, now: datetime | None = N
         status = run_rec.get("status")
         start = _hm(run_rec.get("started_at"))
         if status == "ok":
-            text = f"跑完 {start}–{_hm(run_rec.get('finished_at'))}"
+            label = "**研究出錯，未完成**" if run_rec.get("stopped_why") == "error" else "跑完"
+            text = f"{label} {start}–{_hm(run_rec.get('finished_at'))}"
             if run_rec.get("commits"):
                 text += f"（{run_rec['commits']} 個 commit）"
             done = run_rec.get("done_line")

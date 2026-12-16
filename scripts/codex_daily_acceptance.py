@@ -64,7 +64,12 @@ def _task(folder, day, run, rows, index):
             errors.append(f"第 {n+1} 次呼叫失敗或紀錄不完整")
     base, result, source_key, out_key = ARTIFACTS[task]
     batch = _read(folder, base + "_batch", day)
-    proposals = _read(folder, result, day)
+    try:
+        proposals = _read(folder, result, day)
+    except FileNotFoundError:
+        # 失敗的回合通常不會產出提議。保留已取得的呼叫與套用狀態，以免只看到檔案不存在。
+        errors.append("缺本輪提議檔")
+        return data
     if any(x.get("run_id") != run["run_id"] or x.get("run_date") != day for x in (batch, proposals)):
         errors.append("批次或提議不屬於本輪")
     items, answers = batch[source_key], proposals[out_key]
@@ -117,10 +122,12 @@ def inspect_day(day: date, folder: Path = OUT_DIR) -> dict:
     if run.get("status") == "running" and not run.get("finished_at"):
         return {**report, "reason": "Daily 尚未收尾"}
     if (run.get("status") != "completed" or not run.get("finished_at") or run.get("pre_loop_error")
-            or run.get("capability_violation") or run.get("integrity_violation")
+            or run.get("integrity_violation")
             or (run.get("schedule_check") or {}).get("status") != "match"
             or (run.get("writer_lock") or {}).get("acquired") is not True):
         errors.append("排程、鎖、完整性或收尾異常")
+    if run.get("capability_violation"):
+        errors.append("模型回合或工具事件未通過檢查")
     if run.get("llm_executor") != "codex":
         errors.append("非 Codex 正式輪")
     steps = run.get("steps") or []
@@ -145,6 +152,8 @@ def inspect_day(day: date, folder: Path = OUT_DIR) -> dict:
         try:
             rec = _read(folder, name, stamp)
             report[name] = rec.get("status") if rec.get("date") == stamp else "wrong_date"
+            if name == "drain_run" and report[name] == "ok":
+                report["drain_stopped_why"] = rec.get("stopped_why")
             time_key = {"brief_send": "claimed_at", "drain_trigger": "at", "drain_run": "started_at"}[name]
             if datetime.fromisoformat(rec[time_key]) < datetime.fromisoformat(run["started_at"]):
                 errors.append(name + " 收據早於本輪")
@@ -161,7 +170,8 @@ def inspect_day(day: date, folder: Path = OUT_DIR) -> dict:
     elif report["brief_send"] in ("pending", "sending"):
         report["status"] = "pending"
     elif (report["other_steps"] or report["brief_send"] != "sent" or report["drain_trigger"] != "triggered"
-          or report["drain_run"] not in ("ok", "running") or any(t.get("empty") for t in report["tasks"].values())):
+          or report["drain_run"] not in ("ok", "running") or report.get("drain_stopped_why") == "error"
+          or any(t.get("empty") for t in report["tasks"].values())):
         report["status"] = "review"
     else:
         report["status"] = "ok"

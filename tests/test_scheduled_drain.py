@@ -692,6 +692,9 @@ NOW = datetime(2026, 12, 9, 7, 31, tzinfo=TPE)
 
 
 @pytest.mark.parametrize("kind, payload, now, words", [
+    ("run", {"status": "ok", "started_at": "2026-12-09T05:56:00+08:00", "finished_at": "2026-12-09T07:12:00+08:00",
+             "stopped_why": "error", "done_line": "drain 完成：待你決定 1（本輪新 0）"},
+     NOW, "今天 **研究出錯，未完成** 05:56–07:12"),
     # 收尾那一行只取「待你決定」那一截（批次行就是短版最後一行，同一件事只印一次），後面接花費
     ("run", {"status": "ok", "started_at": "2026-12-09T05:56:00+08:00", "finished_at": "2026-12-09T07:12:00+08:00",
              "commits": 3, "done_line": "drain 完成：待你決定 2（本輪新 1）｜`1030 go`", "cost_usd": 22.7},

@@ -540,6 +540,23 @@ def test_lock_is_renewed_so_a_run_longer_than_the_ttl_keeps_it(tmp_path: Path, m
     assert held_at_finalize == [True]
 
 
+@pytest.mark.parametrize("backup_exit, verify", [(0, True), (1, False), (3, True)])
+def test_restore_only_checks_a_snapshot_from_this_run(tmp_path: Path, backup_exit, verify) -> None:
+    fake = FakeRunner(tmp_path / "repo")
+
+    def runner(argv, **kwargs):
+        completed = fake(argv, **kwargs)
+        if list(argv)[-2:] == ["scripts/backup_private.py", "run"]:
+            return Completed(backup_exit, "", "")
+        return completed
+
+    run, _ = _run(tmp_path, runner=runner)
+    rows = {r["key"]: r for r in run.record["steps"]}
+    assert rows["16_backup"]["exit"] == backup_exit
+    assert rows["16b_backup_verify"]["status"] == ("ok" if verify else "skipped")
+    assert any(c[-1] == "verify-restore" for c in fake.calls) is verify
+
+
 def test_failed_renewal_skips_the_remaining_write_steps(tmp_path: Path, monkeypatch) -> None:
     from engine_b import writer_lock
 

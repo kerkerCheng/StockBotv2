@@ -163,7 +163,8 @@ class SearchCollector(llm_step.SearchCollector):
 
     def observe(self, item: dict) -> None:
         action = item["action"]
-        _require(action["type"] == "search")
+        if action["type"] != "search":
+            raise CapabilityViolation("搜尋回合出現非關鍵字搜尋動作")
         queries = action.get("queries") or [action.get("query") or item.get("query")]
         hits = item["results"]
         _require(isinstance(queries, list) and all(isinstance(q, str) and q.strip() for q in queries))
@@ -228,7 +229,9 @@ def _read_turn(lines, outcome: llm_step.LlmOutcome, observe) -> str:
                 _require(wrapper is None)
                 wrapper, count = key, 0
             else:
-                _require(wrapper == key and not active and count)
+                _require(wrapper == key and not active)
+                if not count:
+                    raise CapabilityViolation("工具呼叫結束前沒有已配對的搜尋事件")
                 wrapper = None
             continue
         _require(name == "web_search" and wrapper is not None)
@@ -261,6 +264,8 @@ def _execute(args, prompt, cwd, env, seconds, outcome, observe):
             proc.stdin.close()
             try:
                 answer = _read_turn(proc.stdout, outcome, observe)
+            except CapabilityViolation:
+                raise
             except (ValueError, TypeError, AttributeError, KeyError, RecursionError) as exc:
                 raise CapabilityViolation("Codex 回合或工具事件不符") from exc
             outcome.exit = proc.wait()
@@ -287,6 +292,10 @@ def run_codex(prompt: str, *, task: str, argv, cwd: Path, env, timeout_minutes: 
         binary = _preflight(cwd, env)
         schema = transport_schema(task)
         if search:
+            if task == "radar":
+                prompt += ("\n每次工具呼叫都必須實際執行一個關鍵字搜尋並等待結果，第一個呼叫直接搜尋。"
+                           "禁止單獨列工具、測試程式、列印、處理結果、呼叫計時器或發出沒有搜尋的空呼叫。"
+                           "多個題目照順序一個一個搜尋，分析與整理在回答中完成。")
             prompt += ("\nWebSearch 只用關鍵字搜尋 search，逐次執行，禁止開頁、find 或其他工具。"
                        "逐字保留實際查詢詞和結果網址。至少搜尋一次。\n")
         with tempfile.TemporaryDirectory(prefix="daily-schema-") as tmp:

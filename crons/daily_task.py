@@ -757,6 +757,11 @@ class DailyRun:
                 self.record["writer_lock"].update(renewal_failed_at=step.key, reason=self.lock_reason)
         if step.writes and not self.lock_ok:
             return f"writer_lock：{self.lock_reason or '沒拿到鎖'}"
+        if step.key == "16b_backup_verify":
+            # verify-restore 讀最新備份。只有成功或僅 Drive 上傳失敗（exit 3）才有本輪快照。
+            backup = next((r for r in self.record["steps"] if r["key"] == "16_backup"), {})
+            if backup.get("status") != "ok" and backup.get("exit") != 3:
+                return "本輪本機備份未完成，不拿舊備份當本輪還原驗證"
         return None
 
     def _status_of(self, key: str) -> str | None:

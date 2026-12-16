@@ -145,6 +145,18 @@ def test_a_lead_parked_since_c4_without_disposing_its_watches_is_counted_until_t
     assert {(r["lead_id"], r["watch_id"]) for r in rows} == {("L_new", "ew_1"), ("L_near", "ew_1")}
 
 
+@pytest.mark.parametrize("reason, missing", [
+    ("對照 ew_0694/0695/1286 未觸及", False), ("ew_0694/0695、無關", False),
+    ("0694/0695", True), ("ew_0694/06950", True), ("ew_0694 另見 0695", True),
+    ("ew_0694/0695/12", True), ("ew_0694/0695_2026-10-21", True),
+])
+def test_watch_shorthand_needs_a_prefixed_list_of_complete_numbers(monkeypatch, reason, missing):
+    monkeypatch.setattr(im, "HUB_SHARE", 1.1)
+    ctx = _ctx(BRIEFS, watches=[{**WATCHES[0], "watch_id": "ew_0695_2026-10-21"}])
+    row = _parked("L", "2026-10-22T03:00:00+00:00", reason)
+    assert bool(im.undisposed({"L": row}, ctx)) is missing
+
+
 def test_a_watch_registered_after_the_park_is_not_demanded_of_that_park_reason(monkeypatch) -> None:
     """2026-10-23 L17：停放之後才登記的條件不算未處置（否則每多寫一份讀圖，舊停放就多幾筆＝量到研究量）；
     缺時戳的照算；再次停放以最後一次為準，那時已存在就要處置。"""

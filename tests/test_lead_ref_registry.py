@@ -95,6 +95,9 @@ def test_a_raw_evidence_ref_must_be_a_single_path_at_write_time() -> None:
         validate_ref_updates({"trace_attempts_ref": "library/raw/aaoi_8_k_20260821.txt（ATM 6 億美元）、aaoi_8_k_20260910.txt"})
     with pytest.raises(LeadRefError, match="單一路徑"):
         validate_ref_updates({"trace_trigger_entities": ["AAOI", "library/raw/../secrets.txt"]})
+    for suffix in ("；https://example.org/news", ";library/raw/b.txt", ":stream"):
+        with pytest.raises(LeadRefError, match="單一路徑"):
+            validate_ref_updates({"trace_attempts_ref": "library/raw/a.txt" + suffix})
     assert validate_ref_updates({"trace_attempts_ref": "library/raw/aaoi_8_k_20260821.txt"}) == {
         "trace_attempts_ref": "library/raw/aaoi_8_k_20260821.txt"}
     prose = "已查：library/raw/aaoi_8_k_20260821.txt（ATM 6 億美元）、aaoi_8_k_20260910.txt（購地）"

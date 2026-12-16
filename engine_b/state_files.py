@@ -81,7 +81,9 @@ def raw_evidence_ref(value: str) -> str | None:
     ref = value.strip().replace("\\", "/")
     if not ref.startswith(EVIDENCE_PREFIX):
         return None
-    if len(ref.split()) != 1 or ".." in ref or ref.endswith("/"):
+    # Windows 路徑不含冒號。檔名和網址即使以全形分號相連、沒有空白，仍是兩個欄位。
+    if (len(ref.split()) != 1 or ".." in ref or ref.endswith("/")
+            or any(c in ref for c in ':*?"<>|') or ref.count(EVIDENCE_PREFIX) > 1):
         raise StateFileError(f"不安全的 raw evidence 引用：{ref}")
     return ref
 

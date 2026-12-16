@@ -47,7 +47,8 @@ LEAD = re.compile(r"lead_[0-9a-f]{32}")
 HELP = ("呼叫既有 python -m 模組，只傳 -m 後參數。例如 [\"engine_b.cli\",\"drain\",\"--limit\",\"20\"]。"
         "另有 [\"check\"] 查時間與持鎖、[\"skill\",名稱]、[\"lead\",lead_id] 讀原文。"
         "長輸出用 offset。alpha --add/--check 的 spec.json 以 @spec 取代，spec 傳 JSON 字串。"
-        "沒權限的請回報，不得改用別的入口。允許清單如下。\n" +
+        "沒權限的請回報，不得改用別的入口。下表列出可用旗標，不代表必須帶上。"
+        "排回線索請用 [\"engine_b.cli\",\"consume-fired\"]，加 --dry-run 只預覽，不會排回。\n" +
         "\n".join(f"{k} {v}" for k, v in COMMANDS.items()))
 
 

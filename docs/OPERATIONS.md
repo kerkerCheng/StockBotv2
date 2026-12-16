@@ -192,6 +192,14 @@ Get-Content library\private\heartbeat\daily_task.log -Tail 30
 
 ### 排程 drain（`crons/scheduled_drain.py`）——第二個 Windows 工作，B 試跑（2026-12-06 使用者同意）
 
+**2026-12-17 首輪修復與 sandbox impact review 五步**（[當日驗收與計數口徑](plans/2026-12-16-codex-migration.md#12-17-首輪驗收結果)）
+
+1. Daily 保留雷達搜尋的逐次配對與拒收，錯誤只留固定原因。單一 raw 檔名拒收混合網址。16 未產出本輪快照時跳過 16b，只有本機成功或僅上傳失敗（exit 3）才驗還原。
+2. 排程原有 `engine_b.cli consume-fired` 可正式排回，`--dry-run` 只預覽。工具說明已區分兩者。停放對照接受 `ew_0694/0695`，單純數字不算。收據 `status=ok` 仍須看 `stopped_why`，值為 `error` 時短版明示未完成。
+3. 命令、旗標、身分、網路、憑據及權限不變。未開放備包、入圖或假設寫入，沒有新增 prefix rule。
+4. 反測 `python -m pytest -q tests/test_daily_task.py tests/test_codex_daily_probe.py tests/test_codex_daily_acceptance.py tests/test_codex_drain_executor.py tests/test_scheduled_drain.py tests/test_impact.py tests/test_lead_ref_registry.py`。
+5. 檢查 `python -m engine_b.cli classification-health`、`python -m audit invariants` 與 `python scripts/backup_private.py status`，對照當次和還原的 backup_id。以 `python -m scripts.codex_daily_acceptance --date 2026-12-17` 確認原收據仍報錯。下一輪核對實際雷達、備份、研究收尾，禁止把合成測試當作正式成功。
+
 **2026-12-16 切換執行器**　以 `config/daily_routine.json` 的 `drain.executor` 為準。下文涉及 Claude、auto、Git 推送的部分只適用手動回復。Codex 用同一份 `skills/research-drain/SKILL.md`，由同一個 Windows 工作啟動，不需重登。Daily 的開關獨立。無自動回退。
 
 **Sandbox impact review 五步**

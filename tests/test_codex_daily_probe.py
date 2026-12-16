@@ -267,6 +267,10 @@ def test_search_refuses_unverifiable_turn(monkeypatch, tmp_path, bad):
         events[-1]["status"] = "failed"
     result, _ = _invoke_daily(monkeypatch, tmp_path, events, exit_code=int(bad == "nonzero"))
     assert result.status != "ok" and result.structured is None
+    if bad == "bare_exec":
+        assert result.error == "工具呼叫結束前沒有已配對的搜尋事件"
+    if bad == "not_search":
+        assert result.error == "搜尋回合出現非關鍵字搜尋動作"
 
 
 @pytest.mark.parametrize("forbidden", [".git", ".codex", ".agents", "AGENTS.md", "AGENTS.override.md"])

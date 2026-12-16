@@ -64,6 +64,28 @@ def test_accepts_six_real_proposal_records_with_no_assumed_model(run):
     assert inspect_day(date(2026, 12, 18), run.out_dir)["status"] == "pending"
 
 
+def test_radar_refusal_keeps_step_evidence_even_without_a_proposal(run):
+    rows = {s["key"]: s for s in run.record["steps"]}
+    rows["01c_radar_propose"]["status"] = "capability_violation"
+    rows["01e_radar_apply"]["status"] = "skipped"
+    run.record["capability_violation"] = True
+    run._llm_task("radar")["result"].unlink()
+    run.save_record()
+    result = check(run)
+    radar = result["tasks"]["radar"]
+    assert result["status"] == "failed" and result["errors"] == ["模型回合或工具事件未通過檢查"]
+    assert radar["steps"] == ["capability_violation", "ok", "skipped"]
+    assert radar["calls"] == 1 and "缺本輪提議檔" in radar["errors"]
+
+
+def test_clean_process_exit_does_not_hide_a_research_error(run):
+    path = run.out_dir / f"drain_run_{run.date}.json"
+    record = json.loads(path.read_text(encoding="utf8"))
+    _save(path, dict(record, status="ok", stopped_why="error"))
+    result = check(run)
+    assert result["status"] == "review" and result["drain_stopped_why"] == "error"
+
+
 @pytest.mark.parametrize("damage", ["integrity", "usage", "executor", "duplicate", "dropped", "stale",
                                      "session", "query", "apply", "health", "brief", "missing"])
 def test_completed_does_not_certify_mismatched_records(run, damage):

@@ -301,6 +301,7 @@ def impact(lead: Mapping[str, Any], ctx: Context) -> dict[str, Any]:
 #: 之前停放的不回溯（那時沒有對照可讀，回溯只會一次湧出幾百筆、恆亮）。
 DISPOSITION_SINCE = "2026-10-21"
 _WATCH_SHORT = re.compile(r"^(ew_\d+)")
+_WATCH_GROUP = re.compile(r"(?<![A-Za-z0-9_])ew_(\d{4}(?:/\d{4})+)(?![\d/_])")
 
 
 def _parked_at(lead: Mapping[str, Any]) -> str | None:
@@ -365,6 +366,8 @@ def _undisposed(store: Mapping[str, Mapping[str, Any]], ctx: Context | None = No
         # lead 的內容沒變、watch 的條件也沒變；只讀現行理由會讓每次誤醒重停都把處置過的對照重算成未處置。
         reason = " ".join([str((lead.get("refs") or {}).get("parked_reason") or "")]
                           + [str(h.get("parked_reason") or "") for h in lead.get("trace_history") or ()])
+        # 僅展開帶 ew_ 前綴的連寫編號，如 ew_0694/0695。單獨數字和日期不算提及等待。
+        reason = _WATCH_GROUP.sub(lambda m: m[0].replace("/", "/ew_"), reason)
         parked = _instant(_parked_at(lead))
         # Phase 9A Step 9A.3：_undisposed 只需 specific 實體命中的在盯 watch（依原 watches 序保持確定性順序）
         given, scanned = lead_entities({**lead, "lead_id": lead_id}, ctx)
