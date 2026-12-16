@@ -182,10 +182,12 @@ def load_llm(path: Path = DEFAULT_CONFIG, *, repo_root: Path = ROOT) -> dict[str
     executor = llm.get("executor")
     if executor not in LLM_EXECUTORS:
         raise ValueError(f"llm.executor 必須是 {LLM_EXECUTORS} 之一：{executor!r}")
+    # Codex 沒有 Claude 相依。保留手動切回的設定時仍驗證完整性，切到 Claude 必填。
     model = llm.get("claude_model")
-    if not isinstance(model, str) or not model.strip():
+    require_claude = executor != "codex" or "claude_model" in llm or "claude_effort" in llm
+    if require_claude and (not isinstance(model, str) or not model.strip()):
         raise ValueError("llm.claude_model 不可為空（模型只住這裡）")
-    if llm.get("claude_effort") not in CLAUDE_EFFORTS:
+    if require_claude and llm.get("claude_effort") not in CLAUDE_EFFORTS:
         raise ValueError(f"llm.claude_effort 必須是 {CLAUDE_EFFORTS} 之一（不寫＝CLI 預設，升版會悄悄改）："
                          f"{llm.get('claude_effort')!r}")
     llm = dict(llm)

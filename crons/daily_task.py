@@ -897,6 +897,7 @@ class DailyRun:
             invocation = daily_executor.prepare(self.llm, str(step.llm_task))
         except (OSError, ValueError, KeyError) as exc:
             return fail("failed", f"CLI 設定或 schema 讀取失敗：{exc}")
+        row.update(configured_model=invocation.model, configured_effort=invocation.effort, calls=[])
         try:
             envelope = json.loads(spec["batch"].read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
@@ -932,8 +933,6 @@ class DailyRun:
                                  if (p / name).is_file()]
             if instruction_files:
                 return fail("failed", f"{label} 或上層目錄有指令檔 {instruction_files[:3]}——`agents-md@builtin` 會載入它們（R2-a NB-11）")
-        row["configured_model"] = invocation.model
-        row["configured_effort"] = invocation.effort
         argv = list(invocation.argv)
         env = llm_step.llm_env(self.parent_env)
         runner = self.llm_runner or invocation.run
@@ -995,7 +994,10 @@ class DailyRun:
                         future = pool.submit(call)
                     else:
                         future = Future()
-                        future.set_result(call())
+                        try:
+                            future.set_result(call())
+                        except Exception as exc:
+                            future.set_exception(exc)
                     in_flight[future] = (index, slot, collector)
                     max_in_flight = max(max_in_flight, len(in_flight))
                 if not in_flight:
@@ -1004,7 +1006,14 @@ class DailyRun:
                 for future in sorted(done, key=lambda f: in_flight[f][0]):
                     index, slot, collector = in_flight.pop(future)
                     free.append(slot)
-                    outcome = future.result()
+                    try:
+                        outcome = future.result()
+                    except Exception as exc:
+                        # 未知執行器錯誤仍然整步拒收，保留已完成的批次收據，不記可能帶原文的例外內容。
+                        outcome = llm_step.LlmOutcome(error=f"執行器例外 {type(exc).__name__}")
+                        fatal = fatal or ("failed", outcome.error)
+                        outcomes[index] = (outcome, collector)
+                        continue
                     outcomes[index] = (outcome, collector)
                     status, error = outcome.status, outcome.error or outcome.status
                     if status == "capability_violation":
@@ -1017,6 +1026,7 @@ class DailyRun:
                     if status == "ok" and not (isinstance(structured, dict)
                                                and isinstance(structured.get(spec["out_key"]), list)):
                         status, error = "failed", f"structured_output 不是 {{{spec['out_key']}: [...]}}"
+                        outcome.status, outcome.error = status, error
                     if status == "ok":
                         continue
                     if not partial_ok:
@@ -1032,6 +1042,8 @@ class DailyRun:
         calls: list[dict[str, Any]] = []
         for index in sorted(outcomes):
             record = outcomes[index][0].as_record()
+            record.update(executor=row["executor"], configured_model=invocation.model,
+                          configured_effort=invocation.effort)
             calls.append({**record, "batch": index} if partial_ok else record)
         row["calls"] = calls
         if fatal is not None:
@@ -1086,7 +1098,7 @@ class DailyRun:
                                sessions=[c["session_id"] for c in calls if c.get("batch") not in dropped_batches],
                                extra=extra)
         row.update(status="ok", proposed=len(proposals), batch=len(batch),
-                   session_id=",".join(str(c["session_id"]) for c in calls))
+                   session_id=",".join(str(c["session_id"]) for c in calls if c.get("session_id")) or None)
         tail = ""
         if partial_ok and (dropped or not_run):
             tail = (f"；丟掉 {len(dropped)} 批（{row['dropped_items']} 則）、沒跑 {len(not_run)} 批"

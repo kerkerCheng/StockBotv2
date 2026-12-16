@@ -41,10 +41,10 @@ admission 必經核准 exact 對象、深挖由 priority 排序但入圖仍核�
 
 >
 > **無人值守的每日訊息是 Windows daily**（`StockBotv2-Daily` → `crons/daily_task.py`）：它每天抓資料、跑機械段、
-> 外部雷達（2026-10-05 起：`claude -p` 只開 WebSearch 提議、程式驗證後寫 secondary lead）、
-> triage（`claude -p` 零工具提議、程式驗證後寫入）、materialize、組零 LLM 的心跳並發 Discord——**每天一則**。
+> 外部雷達（依 `llm.executor` 只開網頁搜尋提議、程式驗證後寫 secondary lead）、
+> triage（零工具提議、程式驗證後寫入）、materialize、組零 LLM 的心跳並發 Discord——**每天一則**。
 > 2026-10-07 起 Discord 那一則是**短版** `brief_<日期>.md`（lead 抓了什麼、市場大事、待你決定、狀態與健康度、下一次研究；
-> 前兩塊是 ⑪c `claude -p` 零工具寫的 TL;DR，每句指得回當天的 lead）；完整五段照樣在 `heartbeat_<日期>.md`。
+> 前兩塊是 ⑪c 零工具寫的 TL;DR，每句指得回當天的 lead）；完整五段照樣在 `heartbeat_<日期>.md`。
 > 2026-10-28 起短版的 Discord 排版：開頭 `## 10-28 Daily｜球在你 N｜⚠ k`（＝討論串標題）、每段 `### ` 一則、說明用 `-# ` 小字、
 > 批次指令單獨最後一則（版面規則住 `crons/daily_brief.py` 模組說明，分則規則住 `notifications/publisher.py`）。
 > **2026-12-10 起短版等排程 drain 收尾才寄、最晚 07:30 照寄**（`crons/brief_send.py`；daily 05:10 開跑）：開頭那一行之下是

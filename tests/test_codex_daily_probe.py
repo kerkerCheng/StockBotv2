@@ -279,6 +279,18 @@ def test_no_inherited_workspace_files(monkeypatch, tmp_path, forbidden):
         probe._preflight(work, {})
 
 
+@pytest.mark.parametrize("failed", [True, False])
+def test_failed_turn_or_missing_search_retains_reported_usage(monkeypatch, tmp_path, failed):
+    events = _events("poll", search=False)
+    if failed:
+        events[-1]["type"] = "turn.failed"
+    events[-1]["usage"].update(output_tokens=-1, reasoning_output_tokens=True)
+    result, _ = _invoke_daily(monkeypatch, tmp_path, events)
+    assert result.status == "failed" and result.error and result.structured is None
+    assert result.session_id == "test-session" and result.model is None
+    assert result.usage == {"input_tokens": 83, "cached_input_tokens": 11}
+
+
 def test_drain_cannot_start_codex(monkeypatch, tmp_path):
     monkeypatch.setenv("STOCKBOT_WRITER_OWNER", "scheduled_drain")
     result = probe.run_codex("test", task="triage", argv=[], cwd=tmp_path, env={}, timeout_minutes=1)

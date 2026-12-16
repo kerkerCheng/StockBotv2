@@ -1168,6 +1168,21 @@ def _llm_run(tmp_path: Path, leads, llm: FakeLlm, *, chunk: int = 30, parent_env
     return run
 
 
+def test_unexpected_runner_error_keeps_earlier_receipts_but_no_result(tmp_path):
+    def runner(prompt, **kwargs):
+        if '"L2"' in prompt:
+            raise RuntimeError("PRIVATE")
+        return LlmOutcome(status="ok", session_id="first", usage={"input_tokens": 13},
+                          structured={"items": [{"lead_id": "L1"}]})
+
+    run = _llm_run(tmp_path, [{"lead_id": "L1"}, {"lead_id": "L2"}], runner, chunk=1)
+    row = next(s for s in run.record["steps"] if s["key"] == "07a_triage_propose")
+    assert row["status"] == "failed" and "PRIVATE" not in str(row)
+    assert row["calls"][0]["usage"] == {"input_tokens": 13}
+    assert row["calls"][1]["error"] == "執行器例外 RuntimeError"
+    assert not run._llm_task("triage")["result"].exists()
+
+
 def test_codex_violation_discards_results_and_claude_can_resume(tmp_path: Path, monkeypatch) -> None:
     from crons import codex_step, llm_quota, llm_step
     from engine_b.routine_config import load_llm
@@ -1212,7 +1227,11 @@ def test_codex_violation_discards_results_and_claude_can_resume(tmp_path: Path, 
     for key, spec in specs.items():
         row = rows[key]
         assert row["status"] == "capability_violation" and "chatgpt_login_unverified" in row["error"]
-        assert row["calls"][0]["session_id"] is None and not spec["result"].exists()
+        call = row["calls"][0]
+        assert call["session_id"] is None and not spec["result"].exists()
+        assert call["executor"] == "codex" and call["configured_effort"] == codex_step.EFFORT
+        assert call["configured_model"] == codex_step.MODEL and call["model"] is None
+        assert call["usage"] is None and call["error"] == "chatgpt_login_unverified"
     for step in DAILY_STEPS:
         if step.kind == "apply":
             assert rows[step.key]["status"] == "skipped"

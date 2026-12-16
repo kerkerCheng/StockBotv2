@@ -1,0 +1,47 @@
+# Codex 遷移與正式驗收
+
+2026-12-16，目標在 12-28 Claude 到期前完成。這輪只接收據、互動補跑與隔離驗證。正式 Drain 仍由既有 Windows 工作啟動 Claude。下列核對只讀當日檔，未接到正式機器前不得把測試結果記為排程觀測。
+
+## 偵探盲測
+
+| 固定舊包 | 核對結果 | 使用限制 |
+|---|---|---|
+| AXT | 人讀 7 條，30 處引文相符。初版計數錯讀為零，另有混級 | 留存原始失敗與重跑差異 |
+| Amkor | 6 條、52 處引文相符。上行與反證的查證深度不一 | 不以方向比例評好壞 |
+| Tower | 4 條、30 處引文相符。拆開達標所需與額外增量，仍缺個別份額 | 250 份原料中有 3 份只能核檔案時間 |
+
+對照見 [案例庫](../../skills/detective/cases.md)。沿用先查上行且要能推翻的提示，不設最低條數，允許明示零條。三次提示不同，沒有測出預測命中率或模型優劣。比較不寫入敘事、圖、候選與等待。
+
+## 12-17 正式 Daily
+
+在專案根目錄執行 `python -m scripts.codex_daily_acceptance --date 2026-12-17`。只讀當日 `library/private/heartbeat`。先確認原訂的 Windows 工作執行歷程，排程設定吻合本身不能排除有人手動啟動。
+
+- 逐項核對雷達、分類、預篩、輪詢、摘要、分流的批次、提議與同輪套用，核對搜尋事件歸屬、窗口完整性、丟批和未送出。零筆批次不能證實模型實際跑過。來源遭拒時回看該次收據，先判斷是資料品質還是執行器缺陷。
+- 對照完整心跳、短版、寄送收據、Drain 觸發和啟動。照寄時 Drain 可能仍在跑，不能拿 Daily 成功代表 Drain 完成。其他機械步驟另列，逐一判讀。
+- 退出碼 0 為當日檔案核對通過，1 為錯誤或證據缺漏，2 為未取得當日執行或寄送結果，3 為空批次、未觸發或其他步驟需覆核。缺檔不回退昨天。超過照寄時刻仍未寄，檢查寄送工作與收據，不自行重送。
+- 反測用 `python -m scripts.codex_daily_acceptance --date 2026-12-16`。應辨識為舊執行器，另列當天分類健康檢查的失敗。
+
+## 供分段量測的既有紀錄
+
+| 來源 | 設定 | 每次呼叫與失敗 |
+|---|---|---|
+| daily_run | 輪次的 `llm_executor`、`llm_model`、`llm_effort`。步驟的 `executor`、`configured_model`、`configured_effort` | `steps[].calls[]` 同列設定，另有 `model`、`session_id`、`usage`、`error`、`status`、`violations`。保留舊步驟欄位和丟批原因 |
+| drain_run | `executor`、`configured_model`、`configured_effort` | 同層 `model`、`session_id`、`usage`、`error`。原有 `init`、`reason`、`cost_usd`、工具數、輪數、結帳及寄送狀態不變 |
+
+設定不代填實際模型。Codex CLI 沒回報的實際模型、用量或費用保留缺值，跳過不視為呼叫。保留各執行器原有 token 欄名，快取與推理 token 不自行加總。不回填歷史收據，不改 9E 樣本、比較方式或門檻。
+
+## Scheduled Drain 設計與鎖介面需求
+
+1. 外層 Python 排程仍擁有觸發時間、試跑期限、guard、鎖、時限、結帳與寄送。Codex 只在空目錄收一份已選定、限定欄位的資料。第一項僅回來源、線索與引用原句。回覆不能指定指令、檔名、URL、寫入身分或處置。
+2. `python -m scripts.codex_drain_probe` 只離線回放合成事件。`--live` 僅限互動，送固定合成題，使用官方套件、ChatGPT 登入、既有唯讀 profile、零搜尋與零本機工具。驗同一題的兩個識別碼與逐字原句。任何額外欄位、工具、身份錯誤都拒收。沒有正式資料入口或寫入端，不啟動 Windows 工作。
+3. **提供給鎖維護者的需求**。需要由外層持有且限本輪的 `scheduled_drain` 憑證。正式寫入前可查驗身分、輪次及未過期，續期／放鎖限同一持有者。不同輪即使同名也不能續期或釋放。失效時拒寫、留下原因。模型與模型工具不繼承憑證。由共用鎖實作決定函式與傳遞方式，本分支不新增鎖或寫入授權。
+4. 正式接線前逐項以 [研究輪規則](../../skills/research-drain/SKILL.md) 核對待做清單的每一格，確認既有讀取、驗證、寫入者及收據。先在拋棄式副本測越權、過期、重播、超時、半途失敗和復原。沒有對應處理器就明列缺口，不送 shell 給模型補做，不把未處理項目算成完成。不可改用影子分流充當完整研究輪。
+5. 必須經正式切換前的獨立安全覆核。既有四個人工 gate 維持不變。首次正式驗收依序對照當日 Daily 觸發、實際 Drain 呼叫、研究帳變更或未完成原因、鎖釋放、一次寄送。若到期前仍未通過，停用排程 Drain，保留 Daily 與人工研究，依既有短版流程驗證寄送。停用是待決備案，本分支未停用。
+
+## Sandbox impact review 五步
+
+1. 無人值守路徑只補兩份原有 JSON 的欄位、失敗收尾與 CLI 中止核對。模型沒有新增命令、目錄、寫入或外部連線。若 Windows 拒絕終止行程樹，另外終止自己的 CLI，明記子行程未確認，該次不得視為成功。
+2. 互動分類與短版改用 Daily 選擇器。原有持鎖與逐筆驗證仍適用。額度查詢依執行器區分，Codex 只走 App Server 的帳號與額度查詢。新探針和驗收工具均未接排程。
+3. 沒有新增放行、修改規則檔、開啟新權限、重註冊工作或更換正式 Drain。沒有自動回退。舊設定可供到期前手動回復。
+4. 離線驗證見 `python -m pytest -q tests/test_codex_daily_acceptance.py tests/test_codex_drain_probe.py tests/test_codex_interactive.py tests/test_codex_daily_probe.py tests/test_codex_app_probe.py tests/test_codex_daily_permissions.py tests/test_scheduled_drain.py tests/test_daily_task.py tests/test_triage_catchup.py tests/test_llm_quota.py`。
+5. 12-16 合成回放與隔離副本驗證完成。本次外層沙盒無法查詢官方 Windows 套件，Drain 合成題尚未經真實 CLI，未觸發正式排程。需在原 Windows 使用者環境重驗。12-17 的核對按上節執行。

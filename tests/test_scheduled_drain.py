@@ -234,6 +234,25 @@ def test_run_skips_without_calling_the_model_when_the_guard_says_no(tmp_path: Pa
     assert called == []
     assert record["status"] == "skipped" and "interactive" in record["reason"]
     assert not lock.exists()
+    assert record["executor"] == "claude" and record["usage"] is None
+    assert record["model"] is record["session_id"] is record["error"] is None
+
+
+@pytest.mark.parametrize("failure", ["none", "timeout", "git"])
+def test_drain_receipt_survives_failure_without_inventing_usage(tmp_path, failure):
+    outcome = _outcome(timed_out=failure == "timeout")
+    outcome["result"]["usage"] = {"input_tokens": 0, "output_tokens": 7, "cache_read_input_tokens": 12,
+                                  "cache_creation_input_tokens": False, "extra": "private"}
+    sd.run(out_dir=tmp_path, now=_clock(datetime(2026, 12, 8, 6, 52, tzinfo=TPE)), load=_cfg,
+           guard=lambda *a: {"safe": True}, runner=lambda *a, **k: outcome,
+           git=_fake_git(["a"] if failure == "git" else ["a", "b"]), lock_path=tmp_path / "lock")
+    saved = json.loads(sd.record_path("run", date(2026, 12, 8), tmp_path).read_text(encoding="utf8"))
+    assert saved["executor"] == "claude" and saved["configured_effort"] == "xhigh"
+    assert saved["configured_model"] == "opus" and saved["model"] == saved["init"]["model"]
+    assert saved["session_id"] == "s1" and saved["cost_usd"] == 12.3
+    assert saved["usage"] == {"input_tokens": 0, "output_tokens": 7, "cache_read_input_tokens": 12}
+    assert bool(saved["error"]) == (failure != "none")
+    assert saved["status"] == {"none": "ok", "git": "failed", "timeout": "timeout"}[failure]
 
 
 def test_run_ok_records_the_closing_line_and_releases_the_lock(tmp_path: Path) -> None:
@@ -566,6 +585,16 @@ def test_stream_delivers_the_prompt_and_reads_the_result(tmp_path: Path) -> None
     assert sd.classify(out, timeout_minutes=1)["status"] == "ok"
     # 9E.2 第 5 點：回合數與工具呼叫次數照 id 去重（同一則訊息分兩個事件送不重算）
     assert (out["stream_turns"], out["tool_calls"]) == (2, 3)
+
+
+def test_denied_taskkill_still_stops_own_cli_and_reports_unconfirmed_children(tmp_path):
+    started = time.monotonic()
+    out = sd.stream_claude([sys.executable, str(_fake(tmp_path)), "wrong"], prompt="x",
+                           env=sd.child_env(), stderr_path=tmp_path / "err.txt", timeout_minutes=1,
+                           cwd=tmp_path, kill=lambda pid: False)
+    assert time.monotonic() - started < 30 and out["exit"] != 0 and not out["result"]
+    verdict = sd.classify(out, timeout_minutes=1)
+    assert verdict["status"] == "capability_violation" and "無法確認" in verdict["reason"]
 
 
 def test_stream_kills_a_run_whose_permission_mode_is_not_auto(tmp_path: Path) -> None:

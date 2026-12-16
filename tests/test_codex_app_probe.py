@@ -31,7 +31,7 @@ class Process:
 def setup(monkeypatch, tmp_path):
     monkeypatch.setattr(sys, "argv", ["codex_app_probe"])
     monkeypatch.setattr(app.tempfile, "tempdir", str(tmp_path))
-    monkeypatch.setattr(app.shutil, "which", lambda _: str(Path.home() / "codex.exe"))
+    monkeypatch.setattr(app, "app_binary", lambda: str(Path.home() / "codex.exe"))
     monkeypatch.delenv("STOCKBOT_WRITER_OWNER", raising=False)
     for key in ("OPENAI_API_KEY", "CODEX_API_KEY", "ANTHROPIC_API_KEY", "CODEX_HOME", "NOTIFY_TOKEN"):
         monkeypatch.setenv(key, "PRIVATE")

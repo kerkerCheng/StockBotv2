@@ -233,13 +233,15 @@ def child_env(parent: Mapping[str, str] | None = None) -> dict[str, str]:
     return env
 
 
-def _kill_tree(pid: int) -> None:
-    subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, creationflags=NO_WINDOW)
+def _kill_tree(pid: int) -> bool:
+    result = subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True,
+                            creationflags=NO_WINDOW, timeout=15)
+    return result.returncode == 0
 
 
 def stream_claude(argv: list[str], *, prompt: str, env: Mapping[str, str], stderr_path: Path,
                   timeout_minutes: float, cwd: Path = ROOT,
-                  kill: Callable[[int], None] = _kill_tree) -> dict[str, Any]:
+                  kill: Callable[[int], bool] = _kill_tree) -> dict[str, Any]:
     """跑一次 `claude -p`：stdout 逐行讀（只留 init 與 result 兩個事件，完整對話 CLI 自己存在 ~/.claude/projects/）；
     init 的 permissionMode 不是 auto 就殺整個行程樹；逾時也殺整個行程樹（Windows 殺父行程不會連帶殺子行程）。"""
     stderr_path.parent.mkdir(parents=True, exist_ok=True)
@@ -251,6 +253,16 @@ def stream_claude(argv: list[str], *, prompt: str, env: Mapping[str, str], stder
     with stderr_path.open("wb") as err:
         proc = subprocess.Popen(argv, cwd=str(cwd), env=dict(env), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 stderr=err, creationflags=NO_WINDOW)
+
+        def stop() -> None:
+            try:
+                stopped = kill(proc.pid)
+            except (OSError, subprocess.SubprocessError):
+                stopped = False
+            if not stopped:
+                # Windows 沙盒可能拒絕 taskkill。至少終止自己的 CLI，不能宣稱已清掉子行程。
+                seen["tree_kill_failed"] = True
+                proc.kill()
 
         def pump() -> None:
             assert proc.stdout is not None
@@ -266,8 +278,8 @@ def stream_claude(argv: list[str], *, prompt: str, env: Mapping[str, str], stder
                     seen["init"] = {k: event.get(k) for k in ("session_id", "model", "permissionMode", "cwd")}
                     if event.get("permissionMode") != EXPECTED_PERMISSION_MODE:
                         seen["violation"] = (f"init 的 permissionMode 是 {event.get('permissionMode')!r}、"
-                                             f"不是 {EXPECTED_PERMISSION_MODE!r}——已終止整個行程樹")
-                        kill(proc.pid)
+                                             f"不是 {EXPECTED_PERMISSION_MODE!r}")
+                        stop()
                 elif event.get("type") == "result":
                     seen["result"] = event
                 elif event.get("type") == "assistant":
@@ -290,7 +302,7 @@ def stream_claude(argv: list[str], *, prompt: str, env: Mapping[str, str], stder
             code: int | None = proc.wait(timeout=timeout_minutes * 60)
         except subprocess.TimeoutExpired:
             timed_out = True
-            kill(proc.pid)
+            stop()
             try:
                 code = proc.wait(timeout=60)
             except subprocess.TimeoutExpired:
@@ -316,10 +328,11 @@ def _marked_line(text: str, prefix: str) -> str | None:
 
 def classify(outcome: Mapping[str, Any], *, timeout_minutes: float) -> dict[str, Any]:
     """一次執行的結果 → status（ok／skipped／failed／timeout／capability_violation）＋理由＋收尾那一行。"""
+    stopped = "無法確認子行程已終止" if outcome.get("tree_kill_failed") else "已終止整個行程樹"
     if outcome.get("violation"):
-        return {"status": "capability_violation", "reason": outcome["violation"]}
+        return {"status": "capability_violation", "reason": f"{outcome['violation']}——{stopped}"}
     if outcome.get("timed_out"):
-        return {"status": "timeout", "reason": f"超過 {timeout_minutes:g} 分鐘，已終止整個行程樹"}
+        return {"status": "timeout", "reason": f"超過 {timeout_minutes:g} 分鐘，{stopped}"}
     result = outcome.get("result")
     if not isinstance(result, Mapping):
         return {"status": "failed", "reason": f"沒有 result 事件（exit {outcome.get('exit')}）——看 stderr 檔"}
@@ -486,6 +499,9 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
         "status": "running", "reason": None, "guard": None, "head_before": None, "head_after": None,
         "commits": None, "dirty_after": None, "parked": None, "exit": None, "init": None, "events": None,
         "done_line": None,
+        # 此入口仍只會啟動 Claude。設定、實際回報與執行錯誤分開，跳過不冒充已呼叫。
+        "executor": None, "configured_model": None, "configured_effort": None,
+        "model": None, "session_id": None, "usage": None, "error": None,
         # 一輪的結帳（Phase 9E Step 9E.1；`round_fields`）：跑過的那一輪才有；跳過、設定讀不到、例外中止的照舊沒有
         "by": "scheduled", "stopped_why": None, "round_left": None,
         # Phase 9E Step 9E.3：這一輪自報的「停下原因」原值（`reported_stop`；沒寫是 None）——`stopped_why` 採不採用它見 `stop_reason`
@@ -498,6 +514,8 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
 
     def finish(status: str, reason: str | None = None, **fields: Any) -> dict[str, Any]:
         record.update(status=status, reason=reason, finished_at=clock().isoformat(), **fields)
+        if status not in ("ok", "skipped"):
+            record["error"] = reason or status
         _save(path, record)
         return record
 
@@ -510,6 +528,7 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
             return finish("failed", f"config drain 讀不到或不合法：{exc}")
         if not cfg.get("configured") or not cfg.get("enabled"):
             return finish("skipped", "排程 drain 關閉（config 沒有 drain 區塊或 enabled=false）")
+        record.update(executor="claude", configured_model=cfg["claude_model"], configured_effort=cfg["claude_effort"])
         env = child_env()
         lock_minutes = float(cfg["timeout_minutes"]) + LOCK_SLACK_MINUTES
         verdict = dict(guard(lock_minutes, env))
@@ -532,10 +551,21 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
         _save(path, record)
         outcome = runner(claude_argv(cfg), prompt=prompt, env=env, stderr_path=Path(record["stderr_log"]),
                          timeout_minutes=float(cfg["timeout_minutes"]))
+        # 先保留回合收據，避免後續清點 Git 或研究帳失敗時連模型紀錄一起消失。
+        from crons.llm_step import USAGE_KEYS
+        init = outcome.get("init") if isinstance(outcome.get("init"), Mapping) else {}
+        result = outcome.get("result") if isinstance(outcome.get("result"), Mapping) else {}
+        usage = result.get("usage")
+        counts = {k: usage[k] for k in USAGE_KEYS
+                  if isinstance(usage, Mapping) and type(usage.get(k)) is int and usage[k] >= 0}
+        record.update(exit=outcome.get("exit"), init=outcome.get("init"), events=outcome.get("events"),
+                      session_id=init.get("session_id") or result.get("session_id"),
+                      model=init.get("model"), usage=counts or None,
+                      num_turns=result.get("num_turns"), cost_usd=result.get("total_cost_usd"),
+                      stream_turns=outcome.get("stream_turns"), tool_calls=outcome.get("tool_calls"))
         release(DRAIN_OWNER, path=lock_path)
         locked = False
         verdict = classify(outcome, timeout_minutes=float(cfg["timeout_minutes"]))
-        result = outcome.get("result") if isinstance(outcome.get("result"), Mapping) else {}
         head_after = git("rev-parse", "HEAD") or None
         commits = None
         if record["head_before"] and head_after:
@@ -559,11 +589,8 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
         closing = round_fields(verdict["status"], verdict.get("reason"), finished=clock(), cfg=cfg,
                                reported=verdict.get("stop_reported"))
         return finish(verdict["status"], verdict.get("reason"), **closing, stop_reported=verdict.get("stop_reported"),
-                      exit=outcome.get("exit"), init=outcome.get("init"),
-                      events=outcome.get("events"), done_line=verdict.get("done_line"),
+                      done_line=verdict.get("done_line"),
                       result_tail=str(result.get("result") or "")[-1500:] or None,
-                      num_turns=result.get("num_turns"), cost_usd=result.get("total_cost_usd"),
-                      stream_turns=outcome.get("stream_turns"), tool_calls=outcome.get("tool_calls"),
                       head_after=head_after, commits=commits, dirty_after=dirty[:10] or None, parked=park_report)
     except Exception as exc:  # noqa: BLE001 — pythonw 沒有主控台，例外不寫進紀錄就等於沒發生
         return finish("failed", f"{type(exc).__name__}: {exc}")

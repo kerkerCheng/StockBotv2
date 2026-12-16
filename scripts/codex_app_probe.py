@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import json
 import queue
-import shutil
 import subprocess
 import tempfile
 import threading
@@ -13,7 +12,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from crons.codex_step import DISABLE
+from crons.codex_step import DISABLE, app_binary
 from crons.llm_step import llm_env
 from engine_b.writer_lock import INTERACTIVE_OWNER, WriterOwnerRefused, env_owner
 
@@ -130,10 +129,7 @@ def _quota(request):
 
 def probe():
     env_owner((INTERACTIVE_OWNER,))
-    binary = shutil.which("codex.exe")
-    if not binary or not Path(binary).is_absolute() or Path(binary).resolve().is_relative_to(
-            Path(__file__).resolve().parents[1]):
-        raise ProbeError("codex_exe_missing")
+    binary = app_binary()
     with tempfile.TemporaryDirectory(prefix="stockbot-app-") as tmp:
         cwd = Path(tmp).resolve()
         if any((p / name).exists() for p in (cwd, *cwd.parents)
@@ -152,7 +148,7 @@ def main():
     except ProbeError as exc:
         result = {"error": str(exc)}
     except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError, queue.Empty,
-            subprocess.TimeoutExpired, WriterOwnerRefused) as exc:
+            subprocess.SubprocessError, WriterOwnerRefused) as exc:
         result = {"error": type(exc).__name__}
     print(json.dumps({**result, "daily_allowed": False}))
     return 1 if "error" in result else 0

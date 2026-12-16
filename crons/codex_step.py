@@ -191,6 +191,12 @@ def _read_turn(lines, outcome: llm_step.LlmOutcome, observe) -> str:
     count = 0
     for event in events:
         kind = event["type"]
+        # 即使搜尋缺席、格式失敗或回合失敗，CLI 已回報的帳仍要留下。空白不推算為零。
+        if kind in ("turn.completed", "turn.failed") and isinstance(event.get("usage"), dict):
+            usage = event["usage"]
+            outcome.usage = {k: usage[k] for k in ("input_tokens", "cached_input_tokens", "output_tokens",
+                                                   "reasoning_output_tokens")
+                             if type(usage.get(k)) is int and usage[k] >= 0} or None
         if kind in ("turn.failed", "error") or event.get("error"):
             raise RuntimeError("codex_turn_failed")
         if kind == "turn.completed":
@@ -199,9 +205,6 @@ def _read_turn(lines, outcome: llm_step.LlmOutcome, observe) -> str:
             if observe is not None and not count:
                 raise RuntimeError("no_search")
             outcome.num_turns = 1
-            usage = event.get("usage") or {}
-            outcome.usage = {k: usage[k] for k in ("input_tokens", "cached_input_tokens", "output_tokens",
-                                                   "reasoning_output_tokens") if type(usage.get(k)) is int}
             return answer
         _require(answer is None and kind in ("item.started", "item.completed"))
         item = event["item"]
@@ -306,7 +309,7 @@ def run_codex(prompt: str, *, task: str, argv, cwd: Path, env, timeout_minutes: 
         outcome.structured, outcome.status = restored, "ok"
     except (CapabilityViolation, WriterOwnerRefused) as exc:
         reason = "writer_owner_refused" if isinstance(exc, WriterOwnerRefused) else str(exc)
-        outcome.status, outcome.violations = "capability_violation", [reason]
+        outcome.status, outcome.violations, outcome.error = "capability_violation", [reason], reason
     except (TimeoutError, subprocess.TimeoutExpired):
         outcome.status, outcome.error = "timeout", "Codex 逾時"
     except (OSError, ValueError, RuntimeError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as exc:

@@ -1,4 +1,4 @@
-"""crons/llm_quota.py — 讀 Claude 訂閱額度的**同一個數**（ROADMAP「週額度常駐計數器」③，2026-11-01 批次三 B）。
+"""crons/llm_quota.py — 查訂閱額度。Codex 用互動 App Server，Claude 讀既有紀錄或探針（ROADMAP「週額度常駐計數器」③，2026-11-01 批次三 B）。
 
 daily 的每次 `claude -p` 都把 `rate_limit_event` 的每個窗（`five_hour`／`seven_day`）記進執行紀錄
 （`crons/llm_step.py::_rate_limit` 的 `windows`）。短版 ④ 每天那一行、心跳摘要行的旗、以及這個命令，讀的都是
@@ -6,11 +6,11 @@ daily 的每次 `claude -p` 都把 `rate_limit_event` 的每個窗（`five_hour`
 整批 agent 撞額度，之前沒有任何地方看得到「快用完了」）。
 
     python -m crons.llm_quota            # 今天（沒有就最近一份）daily 執行紀錄裡最後一次呼叫回報的用量
-    python -m crons.llm_quota --probe    # 另跑一次最小的 `claude -p`（預設 haiku、effort low、零工具）讀**當下**的數；它自己也吃一點額度
+    python -m crons.llm_quota --probe    # Codex 只查訂閱，Claude 跑一次最小的零工具探針（使用額度）
     python -m crons.llm_quota --json
 
 **只印不擋**：exit 永遠 0（讀不到也是 0，印出為什麼）；研究不因它停，daily 也不因它換模型。門檻
-（`crons.heartbeat.QUOTA_FLAG_THRESHOLD`）只決定粗體與旗，量一個月再定。探針與 daily 同一組 argv、環境白名單、
+（`crons.heartbeat.QUOTA_FLAG_THRESHOLD`）只決定粗體與旗，量一個月再定。Claude 探針與 daily 同一組 argv、環境白名單、
 能力檢查（`llm_argv`／`run_claude`），cwd 一樣要是 repo 外的空目錄；不寫任何 authority、不寫 daily 的執行紀錄。
 """
 from __future__ import annotations
@@ -75,6 +75,30 @@ def probe(llm: Mapping[str, Any], *, model: str = PROBE_MODEL, effort: str = PRO
             "model": outcome.model, "seconds": round(outcome.seconds, 1), "cost_usd": outcome.cost_usd}
 
 
+def _codex_quota() -> dict[str, Any]:
+    """只轉換 App Server 明示的時間窗。保留原始分鐘數，不從 token 反推。"""
+    from scripts import codex_app_probe
+
+    try:
+        snapshot = codex_app_probe.probe()
+        windows = {}
+        for row in snapshot["windows"]:
+            minutes = row["minutes"]
+            if minutes is None:
+                continue
+            key = {300: "five_hour", 10080: "seven_day"}.get(minutes, f"{minutes} 分鐘")
+            if key in windows:
+                raise ValueError("duplicate window")
+            reset = row["resets_at"]
+            windows[key] = {"utilization": row["used_pct"] / 100,
+                            "resetsAt": int(datetime.fromisoformat(reset).timestamp()) if reset else None}
+        return {"executor": "codex", "status": "ok", "snapshot": snapshot,
+                "rate_limit": {"windows": windows}, "error": None if windows else "未提供時間窗長度"}
+    except Exception as exc:  # 只輸出固定錯誤碼，避免夾帶 RPC 內容或帳號。
+        code = str(exc) if isinstance(exc, codex_app_probe.ProbeError) else type(exc).__name__
+        return {"executor": "codex", "status": "failed", "error": code, "rate_limit": None}
+
+
 def _local_text(stamp: Any) -> str:
     try:
         return datetime.fromisoformat(str(stamp)).astimezone().strftime("%m-%d %H:%M")
@@ -85,8 +109,8 @@ def _local_text(stamp: Any) -> str:
 def main(argv: Any = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--probe", action="store_true",
-                        help="另跑一次最小的 claude -p 讀當下的數（吃一點額度；與 daily 同一組 argv 與白名單）")
-    parser.add_argument("--model", default=PROBE_MODEL, help=f"探針用的模型（預設 {PROBE_MODEL}；daily 的模型不受影響）")
+                        help="依目前執行器查詢，Codex 不開模型回合，Claude 使用最小零工具探針")
+    parser.add_argument("--model", default=PROBE_MODEL, help=f"Claude 探針用的模型（預設 {PROBE_MODEL}；daily 的模型不受影響）")
     parser.add_argument("--json", action="store_true", help="機器可讀")
     parser.add_argument("--record-dir", type=Path, default=None,
                         help="daily 執行紀錄目錄（預設 library/private/heartbeat；測試用）")
@@ -106,7 +130,8 @@ def main(argv: Any = None) -> int:
         try:
             from engine_b.routine_config import load_llm
 
-            result = probe(load_llm(), model=args.model)
+            llm = load_llm()
+            result = _codex_quota() if llm["executor"] == "codex" else probe(llm, model=args.model)
         except Exception as exc:  # noqa: BLE001 — 設定讀不到、路徑不對都只是「探針沒跑成」，照印理由
             result = {"status": "failed", "error": f"{type(exc).__name__}: {exc}", "rate_limit": None}
         fresh = hb.quota_usage({"probe": {"calls": [{"rate_limit": result.get("rate_limit")}]}}, keys=("probe",))
@@ -123,7 +148,8 @@ def main(argv: Any = None) -> int:
     else:
         print(f"來源：{problem}")
     if args.probe:
-        print(f"探針（當下）：{out['probe']['line']}")
+        prefix = "Codex " if out["probe"].get("executor") == "codex" else ""
+        print(f"{prefix}探針（當下）：{out['probe']['line']}")
     print(f"門檻 {hb.QUOTA_FLAG_THRESHOLD:.0%}：只印不擋——≥ 門檻時心跳摘要行加旗、短版 ④ 粗體；"
           "開 workflow／大量 fan-out 前先看這個數")
     return 0

@@ -51,7 +51,10 @@ Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json    # 每步 st
 `config/daily_routine.json` 的 `llm.executor` 一次選擇六個提議步驟。選 `codex` 用 ChatGPT 登入的
 `codex exec`，選 `claude` 回復原有 Claude 設定，選 `none` 跳過提議與套用。下次 Daily 讀入，無須重新註冊。
 不跨供應商重試。Drain 保留自己的 Claude 設定。互動工具 `triage_catchup.py`、`trial_daily_brief.py`
-及 `crons.llm_quota --probe` 目前只支援選用 Claude 時執行。
+使用 Daily 的 executor 與同一組提議檢查。分類補跑仍須持互動鎖，短版試跑只寫指定的副本。
+`python -m crons.llm_quota --probe` 依目前設定查額度。Codex 只查 App Server，Claude 才跑零工具回合。
+正式收據核對用 `python -m scripts.codex_daily_acceptance --date 2026-12-17`。
+[遷移、執行紀錄與 sandbox impact review 五步](plans/2026-12-16-codex-migration.md)。
 
 每次先檢查官方 Windows 套件、ChatGPT 登入及工作目錄。登入失敗時用同一個 Windows 使用者在 Codex 重新登入，
 再跑下方合成探針。沒有查到官方套件時不改用 PATH 上其他版本。若 CLI 升級後回合格式改變，查當日
@@ -84,7 +87,7 @@ Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json    # 每步 st
 - 退出 0 時，`observed_at` 為觀測時間，`windows[].minutes` 是視窗長度，`used_pct` 為已用百分比，
   `resets_at` 是帶時區的重置時間。只顯示預設額度，沒有個別模型或這個專案的用量拆分。
 - `ordinary_usage_allowed` 缺值印 null，不用餘額猜。退出 1 或沒有 JSON 時不可推論額度。
-  `daily_allowed=false` 指探針本身沒有處理正式批次的權限。Claude 的 `python -m crons.llm_quota` 仍讀 Daily 既有紀錄。
+  `daily_allowed=false` 指探針本身沒有處理正式批次的權限。不帶 `--probe` 的 `python -m crons.llm_quota` 仍只讀 Daily 既有紀錄。
 - 離線驗證用 `python -m pytest -q tests/test_codex_app_probe.py tests/test_codex_daily_permissions.py`。
   無新的排程、規則或權限。帳號查詢不執行下列一次性實驗。
 
@@ -1274,7 +1277,7 @@ summary 多 `prices_quote_check`）——同一條命令、同一個請求、同
 | **3 最窄 rule** | `.codex/rules` 仍是 0 條；沒有新增任何放行。回滾：config 改回（`authorized` 放回 `source_trace_review`、`daily_limit` 30、`triage_timeout_minutes` 15、總時限 360）並重跑 `register_daily_task.py --apply`；備份重試設 `DRIVE_RETRY_DELAYS_SECONDS = ()` 就是不重試。 |
 | **4 contract test** | `tests/test_standing_authorization.py`（shipped 的斷言翻面：向你要文件在 never、authorized 為空；跳過規則改用測試自己的 legacy config 驗——用 shipped 的會恆綠；10-07 事發形狀：shipped config 下 standing-go 不碰文件要求）；`tests/test_engine_b_todo.py`（沒附文件拒收且 lead 不動、附網址排回並記在 lead 上、追蹤區的檔拒收、不存在的檔拒收、go 邊界字）；`tests/test_heartbeat.py`（待你決定與等你提供的文件各自等於 SSOT、文件要求不進 go 行）；`tests/test_daily_digest.py`（處理數字：窗內的分類與研究終局、窗外不算；③b 隔區）；`tests/test_engine_b_leads.py`（轉移紀錄、非法轉移不留）；`tests/test_backup_entrypoint.py`（500 兩次後成功、403 不重試、重試用完照報、輪替失敗不算上傳失敗、連線錯誤算暫時性）；`tests/test_daily_task.py`（加總 363 < 400）。另：`scripts/verify_test_nonvacuity.py` 9 個對不上的突變點修好（7 個改對到現行程式、逐一驗過會紅；2 個隨 Phase 0 退役移除）。 |
 | **5 端到端 smoke** | `register_daily_task.py` dry-run 差異只有 `execution_time_limit_minutes: 360 → 400`，`--apply` 後再 dry-run 無差異；以真資料產短版：③ 待你決定 [712][715][719][721]、③b 等你提供的文件 [716][720][722][724][725]（說明都改成「提供文件才算 go」）、① 第二行印處理數字（分類分 LLM／互動／機械三格，照 `decided_by`）。Drive 暫時性失敗無法在本機重現，以假 service 驗；⚠ 端到端驗收是 10-08 05:30 真正的排程觸發。 |
-| **互動工具** | `scripts/triage_catchup.py`（**互動用，不進 daily 清單**）：積壓時在互動 session 補跑分類，走 daily ⑥⑦a⑦b 同一條路（同一組零工具 argv、prompt、schema；`triage-apply` 逐則驗證後才寫；分類記成 `claude-p:<session>`，所以①的「LLM／互動」照實）；沒持互動 writer lock 拒跑；批次與結果只寫 `--out`。測試 `tests/test_triage_catchup.py`。 |
+| **互動工具** | `scripts/triage_catchup.py`（**互動用，不進 daily 清單**）：積壓時在互動 session 補跑分類，走 daily ⑥⑦a⑦b 同一條路（同一組零工具 argv、prompt、schema；`triage-apply` 逐則驗證後才寫；分類依執行器記成 `claude-p:<session>` 或 `codex-exec:<session>`，所以①的「LLM／互動」照實）；沒持互動 writer lock 拒跑；批次與結果只寫 `--out`。測試 `tests/test_triage_catchup.py`。 |
 
 ### Sandbox impact review 結論（2026-10-07：Discord 改送短版；daily ⑪b–⑪e 每日摘要；①c 雷達加市場層；⑱b APP「每日」頁；lead ref 寫入端擋 raw 引用）
 

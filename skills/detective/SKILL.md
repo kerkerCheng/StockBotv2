@@ -118,7 +118,7 @@ description: >
 1. **組包**：`python -m alpha detective pack <代號>`（預設寫到 `library/private/research_notes/detective/<代號>_<日期>/`）。
    讀首行計數：鄰居幾家、名冊比不到名字幾家、掃了幾份、點名幾份、對手的客戶超過上限幾份、截斷幾份。
    **鄰居 0 家或文件不到 10 份就停**——圖或庫不夠，偵探沒有材料可拼；先做研究（走圖的洞、讀一手），不要叫模型「想深一點」（L18）。
-2. **派工**：Agent 工具，`subagent_type: general-purpose`、`model: fable`、`effort: high`、背景跑。提示＝`PROMPT.md` 全文，
+2. **派工**：由互動 session 派一位乾淨上下文、唯讀的強模型，使用 high effort。Codex 使用可用的原生子代理，不繼承主對話，Claude Code 可用 general-purpose 的 fable。查不到實際模型就註明，不以設定代填。提示＝`PROMPT.md` 全文，
    前面加一行「對外請求不帶 email、不帶個人資訊；本任務不需要對外」（記憶：派工提示必寫不帶 email）。
    PROMPT.md 已寫死鐵則：只讀清單、唯讀、不對外、不看價格、逐字引文附「檔名:行號」、推一步要標、四個方向都查且不設條數下限、
    不給目標價與排序。**不要在 skill 或對話裡另抄一份提示**——唯一一份在 `alpha/detective.py` 的 `PROMPT_TEMPLATE`（L16）。
