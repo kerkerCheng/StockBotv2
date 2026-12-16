@@ -45,6 +45,28 @@ Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json    # 每步 st
 & '.venv\Scripts\python.exe' -c "import json;print(json.load(open('config/daily_routine.json'))['pq1']['drain_limit_per_run'])"   # 0
 ```
 
+### Codex 訂閱額度與 App Server 驗證（互動限定）
+
+以本機 ChatGPT 登入查詢當下帳號額度，執行 `python -m scripts.codex_app_probe`。
+只透過 Codex App Server 的 stdio 管線初始化、讀帳號類型與 `account/rateLimits/read`。
+不開模型回合、不存帳號資訊、不要求重置額度。請在一般 Windows 使用者環境執行，外層受限沙盒可能讓 CLI 提早結束。
+
+- 退出 0 時，`observed_at` 為觀測時間，`windows[].minutes` 是視窗長度，`used_pct` 為已用百分比，
+  `resets_at` 是帶時區的重置時間。只顯示預設額度，沒有個別模型或這個專案的用量拆分。
+- `ordinary_usage_allowed` 缺值印 null，不用餘額猜。退出 1 或沒有 JSON 時不可推論額度。
+  `daily_allowed=false` 指正式研究資料仍禁用 Codex。Claude 的 `python -m crons.llm_quota` 仍讀 Daily 既有紀錄。
+- 離線驗證用 `python -m pytest -q tests/test_codex_app_probe.py tests/test_codex_daily_permissions.py`。
+  無新的排程、規則或權限。帳號查詢不執行下列一次性實驗。
+
+2026-12-16 使用 `codex-cli 0.178.0-alpha.5` 做了兩個分開的實驗。
+
+1. 空白 CODEX_HOME、本機假模型、`thread/start` 與 `turn/start` 均指定 `environments=[]`。
+   回報唯讀、網路關閉、無 MCP 或指令檔，模型請求仍宣告協作工具。此為工具宣告，未測試執行權限。
+2. ChatGPT 登入的暫時工作階段會繼承 MCP 設定。空表無法清除，逐項停用後，狀態仍列出登記，
+   但未列出工具或資源，hook 與指令檔皆空。暫時工作階段的 `thread/read` 回讀失敗，
+   改在另一回合即時觀察 `item/completed`。公開 Python 官網查詢的 `webSearch` 項目含 18 筆 results，
+   其中有 python.org。未驗證逐筆網址、標題及查詢對應，不可直接當成正式雷達或輪詢的搜尋證據。
+
 ### Codex CLI 合成驗證（2026-12-16，互動限定）
 
 在專案根目錄用已登入 ChatGPT 的 Windows 帳號執行。第一行只查登入。第二行只驗預篩。

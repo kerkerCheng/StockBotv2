@@ -94,6 +94,8 @@
 
 > 日期＝交付日。這裡只留落點，讓程式註解裡的 `ROADMAP「標題」` 找得到；要看做了什麼、數字怎麼變，讀封存列。
 
+- 2026-12-16 **Codex 訂閱額度與 App Server 驗證**（使用者指定，確認遷移條件）——互動查詢 `python -m scripts.codex_app_probe`。搜尋結果可由即時事件取得，完整隔離尚未證實。驗收與前置見 OPERATIONS「Codex 訂閱額度與 App Server 驗證」。
+
 - 2026-12-16 **Codex CLI 合成驗證與 Daily 執行器選擇**（使用者指定，Claude 訂閱到 12-28）——共用六種任務格式。合成題及暫存設定回復已驗，正式 Codex 仍缺啟動能力與逐次搜尋來源證據。查證與前置見 [OPERATIONS「Codex CLI 合成驗證」](OPERATIONS.md#codex-cli-合成驗證2026-12-16互動限定)。未切換 Daily 或 Drain。
 
 - 2026-12-15 **財報過了法定期限還沒拿到就自動補**（使用者 12-15「Ok go」，沒有 ROADMAP 列、這一行就是紀錄）——三個入口只准互動跑、靠心跳一行計數器叫人補，11-15～12-15 那一行一個月沒人讀（日本 12 檔、韓國 7 檔、台股 1 季落後）；daily ②c `engine_c.filing_autosync`：零網路判台股季報股數、日本 EDINET、韓國 OpenDART 有沒有過期限還缺的那一期，有才跑該來源既有的 `--sync`／`sync_latest`、對方遲交 7 天重查；排程 drain 身分 fail closed（`engine_b.writer_lock.env_owner`）；sandbox impact review 見 OPERATIONS「daily ②c 財報落後自動補」；驗收：12-16 daily 有 `02c_filing_autosync` 一列；`tests/test_filing_autosync.py`、`tests/test_codex_daily_permissions.py`
