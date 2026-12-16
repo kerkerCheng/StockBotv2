@@ -28,14 +28,14 @@
   },
   "llm": {
     "_doc": [
-      "daily 裡的 LLM 步驟（C6／C7）：triage（⑦a）與語意預篩（⑩b），一律 `claude -p` 零工具、只回 JSON，",
-      "由程式驗證後寫入；每次執行檢查 init 事件的能力欄位，不符就殺行程、丟棄輸出。",
-      "executor：none＝停用提議與套用；claude＝正式執行；codex＝僅合成驗證，正式提議會被能力檢查擋下，不會自動改用 Claude。",
+      "Daily 六個提議步驟只回 JSON，由程式驗證後寫入。只有 radar 與 poll 可搜尋，沒有本機工具權限。",
+      "executor：codex 使用原生唯讀與 ChatGPT 登入，claude 使用 init 能力檢查，none 停用提議與套用。無自動備援，Drain 獨立。",
+      "Codex 模型與 effort 固定在 crons/codex_step.py。以下 claude_* 與 step_models 只適用 Claude。",
       "claude_path：null＝~/.local/bin/claude.exe。claude_model：模型只住這裡。",
       "cwd：null＝%LOCALAPPDATA%\\StockBotv2\\llm_cwd；**必須在 repo 之外**（工作樹內 CLI 會跑 git、載入自動記憶），",
       "載入時驗證，違反即 fail closed。triage_chunk_size：批次超過就分多次呼叫，每次各自驗。",
       "prescreen_chunk_size：預篩每次呼叫最多幾段全文（一份文件一段；長文件分段的字數見 config/event_watch.json 的 prescreen_segment_chars）。",
-      "prescreen_parallel／prescreen_total_minutes（Phase 9E Step 9E.4）：預篩最多幾個 claude -p 同時跑、整步總時限幾分鐘。",
+      "prescreen_parallel／prescreen_total_minutes（Phase 9E Step 9E.4）：預篩最多幾個 CLI 同時跑、整步總時限幾分鐘。",
       "**每日硬上限的單位改成分鐘**：之前是每天 10 份文件（config/event_watch.json 舊鍵 semantic_screen_daily_limit，已退役），",
       "（10 份是 09-24 定的保險絲、沒量過；12-09 擠掉 22 筆）——使用者 12-10：「保險絲不用吧 我是訂閱制 其他都可以」。",
       "到時限不再開新的一批，沒跑到的配對計數、下一輪重排；每個行程各自一個空的工作目錄（cwd、cwd-1、cwd-2…，各自驗空、上層無指令檔）。",
@@ -60,7 +60,7 @@
       "（多放行就加重研究佇列）：基準 10-28 分類 253 則 go 125（49%），一週後明顯升高就只把分類改回 sonnet（要先讓各步可分開設模型）。",
       "每次呼叫的 token 與費用 10-28 起寫進執行紀錄（calls[].usage／cost_usd），額度不再用猜的。"
     ],
-    "executor": "claude",
+    "executor": "codex",
     "claude_path": null,
     "claude_model": "opus",
     "claude_effort": "xhigh",
@@ -160,7 +160,7 @@
   "radar": {
     "_doc": [
       "外部雷達（Phase 7 Step 7.0f；使用者 2026-10-04 Q5）：daily ①b–①e，在 harvest 之後、triage 批次之前。",
-      "①c 跑一次只開 WebSearch 的 `claude -p`（其餘與 triage／預篩同一套白名單與能力檢查），只產出提議；",
+      "①c 跑一次只開網頁搜尋的 CLI（其餘與 triage／預篩同一套白名單與能力檢查），只產出提議；",
       "①e 由程式驗證後寫成 secondary lead（`source=web_radar:<主題>`）：網址必須出自同一次執行的搜尋結果、",
       "正規化後與 lead registry 去重、每日最多 max_items 則（超過的計數不寫）、published_at 讀不懂就 null。",
       "不喚醒語意 watch、不另發通知；triage 批次裡排在所有非雷達 lead 之前（2026-12-10 Phase 9C Step 9C.5 改；原排最後，",

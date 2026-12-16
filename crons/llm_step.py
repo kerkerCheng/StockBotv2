@@ -1,6 +1,6 @@
-"""crons/llm_step.py — daily 裡的 LLM 步驟：`claude -p` **零工具**、只回 JSON（Phase 1 Step 1.3；C6）。
+"""crons/llm_step.py — Daily 共用 prompt、結果與 Claude 執行器。Codex 權限及事件檢查見 codex_step.py。
 
-⑦a（triage 提議）與 Step 1.4 的 ⑩b（語意預篩）**共用這一組**：同一組 argv、同一份環境變數白名單、
+Claude 的 ⑦a（triage 提議）與 Step 1.4 的 ⑩b（語意預篩）**共用這一組**：同一組 argv、同一份環境變數白名單、
 同一個能力檢查。LLM 只產出提議，寫入由程式驗證後做（L15）；所以 LLM 手上不該有任何東西可越界——
 這件事**每次執行都機械驗證**，不是一次性實測。
 **例外是 Phase 7 Step 7.0f 的外部雷達（①c）與 2026-10-06 的 T2 輪詢（⑩e，同一組 argv）**：它們多開**一個**工具
@@ -174,7 +174,7 @@ USAGE_KEYS: tuple[str, ...] = ("input_tokens", "output_tokens", "cache_read_inpu
 
 @dataclass
 class LlmOutcome:
-    """一次 `claude -p` 的結果。`status` ∈ ok／capability_violation／failed／timeout／rate_limited。"""
+    """一次 Daily CLI 的結果。`status` ∈ ok／capability_violation／failed／timeout／rate_limited。"""
 
     status: str = "failed"
     structured: Any = None
@@ -198,6 +198,7 @@ class LlmOutcome:
     #: 額度只能從 rate_limit 的百分比（精度 1%）猜。缺就是 None，不補 0（INV-3）。
     usage: dict[str, Any] | None = None
     cost_usd: float | None = None
+    codex_policy: dict[str, Any] | None = None
 
     def as_record(self) -> dict[str, Any]:
         init = self.init or {}
@@ -212,7 +213,8 @@ class LlmOutcome:
             "killed_before_result": self.killed_before_result, "permission_denials": self.permission_denials,
             "usage": self.usage, "cost_usd": self.cost_usd,
             # init 能力欄位的原值逐字記下（R2-a 與結案 gate 8 要看）
-            "init_capabilities": capabilities,
+            "init_capabilities": capabilities if self.codex_policy is None else {},
+            **({"codex_policy": self.codex_policy} if self.codex_policy is not None else {}),
         }
 
 

@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def _write_llm_cfg(tmp_path: Path, llm_patch: dict) -> Path:
     cfg = json.loads((ROOT / "config" / "daily_routine.json").read_text(encoding="utf-8"))
-    cfg["llm"] = {**cfg["llm"], "cwd": str(tmp_path / "llm_cwd"), **llm_patch}
+    cfg["llm"] = {**cfg["llm"], "executor": "claude", "cwd": str(tmp_path / "llm_cwd"), **llm_patch}
     path = tmp_path / "daily_routine.json"
     path.write_text(json.dumps(cfg, ensure_ascii=False), encoding="utf-8")
     return path

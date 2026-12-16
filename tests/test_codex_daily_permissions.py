@@ -1,7 +1,7 @@
 """Codex 無人值守 allowlist 已清為 0 條（Phase 1 Step 1.3；C1／C4／C6）。
 
-守的機制：**Codex 不在任何無人值守步驟裡**。無人值守只剩 Windows daily（`crons/daily_task.py` 的封閉清單，
-由 `tests/test_daily_task.py` 守）；這份 rules 檔留著只為了寫明歷史，**一條 allow 都不得有**。
+守的機制：Daily 可交 Codex 提議 JSON，不授予命令前綴。Windows daily（`crons/daily_task.py` 的封閉清單，
+由 `tests/test_daily_task.py` 守）。這份 rules 檔留著只為了寫明歷史，**一條 allow 都不得有**。
 
 ⚠ 驗的是「Codex 自己的 parser 認不認」，不是「rules 檔裡有沒有那串字」——2026-09-10 事故：文字檢查全綠，
 整份 allowlist 卻因語法錯誤根本沒載入（OPERATIONS「文字存在不等於 rule 生效」）。所以舊 12 條逐條丟給
@@ -75,7 +75,7 @@ def test_rules_file_has_zero_prefix_rules() -> None:
     rules = RULES.read_text(encoding="utf-8")
     # 只數真的 rule（行首的 `prefix_rule(`），不數檔頭散文——散文刻意寫出歷史
     assert len(re.findall(r"(?m)^\s*prefix_rule\(", rules)) == 0
-    assert "0 條" in rules and "Codex 不在任何無人值守步驟裡" in rules
+    assert "0 條" in rules and "不授予命令前綴" in rules
 
 
 @pytest.mark.skipif(CODEX is None, reason="Codex CLI 未安裝（本機應找得到 app bundle；CI 才會 skip）")

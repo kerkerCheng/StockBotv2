@@ -11,8 +11,8 @@ B 試跑；它沒有自己的時間觸發）——研究在那個工作自己的
 
 - **步驟清單是程式寫死的封閉清單 `DAILY_STEPS`**——LLM 不決定跑什麼。清單相等由
   `tests/test_daily_task.py` 逐項斷言（守門：不得出現 `webapp serve`、任意欄位寫入者、git 寫入、LLM CLI）。
-- LLM 步驟只有四個提議：triage（⑦a）、語意預篩（⑩b）、外部雷達（①c，Phase 7 Step 7.0f）、T2 輪詢（⑩e，2026-10-06）
-  ——後兩個多開一個工具 `WebSearch`（同一組 argv，見 `crons/llm_step.py`）；各自與寫入（程式驗證後寫）分開。
+- 六個 LLM 步驟只提議 JSON。分類、語意預篩、摘要、線索分流不用工具，外部雷達和 T2 輪詢可搜尋。
+  `crons/daily_executor.py` 依設定選 CLI，提議與程式驗證寫入分開。
   `llm.executor=none` 時提議與套用都記 `skipped`，這也是 R2-a 的回滾開關；雷達另有 `radar.enabled`（沒有那一段＝關閉）。
 - 每步獨立 subprocess（`shell=False`、venv python、cwd＝repo root）＋timeout，**失敗記錄後繼續**（fail-soft）。
 
@@ -48,7 +48,7 @@ Windows PowerShell 5.1 的管線會把中文換掉。
    到了就跳過剩下的非必要步驟，直接收尾組心跳。
 3. **`crons/routine_hint.py`**：過了時間今天仍沒有紀錄 → 開 session 時第一句就說。
 
-## 保險檢查（N4；主控制是 LLM 零工具＋每次 init 能力檢查，這一道是保險）
+## 保險檢查（N4；主控制是各 CLI 的權限設定與逐次事件檢查，這一道是保險）
 
 開頭記 `git rev-parse HEAD`＋`git status --porcelain`（不乾淨→照跑，段 1 亮 ⚠）。每個 LLM 步驟的前後
 各記一份指紋（先 `.env`、`.git/config`、`.claude/settings.local.json` 的 sha256；`.git/config` 變了就**不再跑
@@ -446,7 +446,7 @@ class DailyRun:
     lock_path: Path | None = None
     marker_path: Path | None = None
     schtasks_query: Callable[[str], str | None] | None = None
-    #: LLM 呼叫（預設 `crons.llm_step.run_claude`）；測試注入假的，不真的叫模型。
+    #: LLM 呼叫（預設由 `daily_executor.prepare` 選擇）；測試注入假的，不真的叫模型。
     llm_runner: Callable[..., Any] | None = None
     #: 子行程環境的來源（預設 os.environ）；測試用它證明白名單擋得住憑證。
     parent_env: Mapping[str, str] | None = None
@@ -897,12 +897,6 @@ class DailyRun:
             invocation = daily_executor.prepare(self.llm, str(step.llm_task))
         except (OSError, ValueError, KeyError) as exc:
             return fail("failed", f"CLI 設定或 schema 讀取失敗：{exc}")
-        if isinstance(invocation, daily_executor.CodexInvocation):
-            reason = invocation.blocked_reason
-            row.update(calls=[], blocked_before_input=True)
-            self.record.setdefault("capability_violation", {
-                "step": step.key, "violations": [reason], "init_capabilities": {}})
-            return fail("capability_violation", reason)
         try:
             envelope = json.loads(spec["batch"].read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
@@ -950,7 +944,7 @@ class DailyRun:
         # 雷達／T2：期望工具＋搜尋結果收集器（網址由程式從 stream 收，套用時拿它驗）；triage／預篩不帶，呼叫與以前逐字相同。
         # ⚠ 收集器**每次呼叫一個**（2026-10-06 R2 條件 1）：整輪共用一個時，套用端只驗得出「今天這一輪有沒有人搜過這個字串」，
         # 驗不出「是不是為了這一筆搜的」——B 照抄 A 的查詢詞與網址也會被記成查過。逐次紀錄寫進 `search_calls`。
-        make_collector = spec.get("collector")
+        make_collector = invocation.search_collector if spec.get("collector") else None
         base_kwargs: dict[str, Any] = {}
         if spec.get("tools"):
             base_kwargs["tools"] = spec["tools"]
@@ -1228,9 +1222,7 @@ def dry_run_text(config_path: Path = CONFIG_PATH) -> str:
         lines.append(f"LLM：executor={llm['executor']}｜model={model}｜effort={effort}"
                      f"｜cwd={llm['cwd_path']}")
         if llm["executor"] == "codex":
-            from crons.codex_step import block_reason
-
-            lines.append(f"⚠ 正式批次將被擋下：{block_reason(search=True)}")
+            lines.append("Codex 唯讀，只有 radar、poll 可搜尋，不自動切換供應商")
         radar = routine_config.load_radar(config_path)
         lines.append(f"外部雷達：{'開' if radar['enabled'] else '關'}"
                      f"{'' if radar['configured'] else '（config 沒有 radar 區塊）'}｜每日上限 {radar['max_items']} 則"

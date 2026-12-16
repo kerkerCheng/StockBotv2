@@ -765,6 +765,19 @@ def _run_with_models(path: Path, models: list[str], **extra) -> Path:
     return path
 
 
+def test_codex_missing_model_id_is_distinct_from_no_call(tmp_path: Path) -> None:
+    path = tmp_path / "run.json"
+    record = {"llm_executor": "codex", "llm_model": "configured", "llm_effort": "high",
+              "steps": [{"kind": "llm", "status": "ok", "calls": [{"session_id": "x", "model": None}]}]}
+    now = datetime.now(timezone.utc)
+    path.write_text(json.dumps(record), encoding="utf-8")
+    text = "\n".join(hb._daily_run_lines(now=now, record_path=path))
+    assert "未回報模型 ID" in text and "這輪沒有呼叫" not in text
+    record["steps"][0]["calls"] = []
+    path.write_text(json.dumps(record), encoding="utf-8")
+    assert "這輪沒有呼叫" in "\n".join(hb._daily_run_lines(now=now, record_path=path))
+
+
 def test_llm_model_drift_compares_with_the_last_run_that_called_the_llm(tmp_path: Path) -> None:
     """2026-10-28：CLI 升版把 sonnet 別名從 5 換成 5.5，心跳沒有任何一行說話。上一輪沒呼叫 LLM（額度、登入過期）就往前找。"""
     now = datetime(2026, 10, 28, 6, 0, tzinfo=timezone.utc)

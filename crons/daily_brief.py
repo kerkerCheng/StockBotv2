@@ -222,11 +222,11 @@ def processing_lines(store: Mapping[str, Any], *, now: datetime, hours: int | No
         if decided is not None and decided >= cutoff:
             go += triage.get("decision") == "go"
             no_go += triage.get("decision") == "no_go"
-            # 誰判的：`decided_by` 是唯一記錄（claude-p:<session>＝分類層 LLM；harvest:…＝機械篩選）；
+            # 誰判的：`decided_by` 是唯一記錄（claude-p／codex-exec＝分類層 LLM；harvest:…＝機械篩選）；
             # 互動判的看 `classified_by`（interactive:…）。三格分開——機械篩選不算進 LLM（L12）。
             decided_by = str(triage.get("decided_by") or "")
             classified_by = str((triage.get("classification") or {}).get("classified_by") or "")
-            if decided_by.startswith("claude-p"):
+            if decided_by.startswith(("claude-p", "codex-exec:")):
                 by_llm += 1
             elif classified_by.startswith("interactive"):
                 by_hand += 1

@@ -676,8 +676,9 @@ def _daily_run_lines(*, now: datetime, record_path: Path | None) -> list[str]:
     lines = [head, headroom_line(timeout_headroom(record, record_dir=record_path.parent if record_path else None))]
     served = _served_models(record)
     if served or record.get("llm_effort"):
+        actual = "、".join(served) or ("未回報模型 ID" if any(r.get("calls") for r in steps) else "這輪沒有呼叫")
         lines.append(f"LLM：設定 {record.get('llm_model') or '沒記'}｜effort {record.get('llm_effort') or '沒記'}"
-                     f"｜實際 {'、'.join(served) or '這輪沒有呼叫'}")
+                     f"｜實際 {actual}")
     drift = llm_model_drift(record, now=now, record_dir=record_path.parent if record_path else None)
     if drift:
         lines.append(f"⚠ **LLM 實際 model 變了**：{drift}——雷達與分類的產量可能跟著變，先對照兩邊的數字")
@@ -2355,6 +2356,8 @@ def quota_usage_line(usage: Mapping[str, Any] | None, *, now: datetime, record: 
     if usage is None:
         if record is None:
             return f"LLM 額度：{record_problem or '今天沒有 daily 執行紀錄'}——沒有可讀的用量"
+        if record.get("llm_executor") == "codex":
+            return "LLM 額度：Codex CLI 未回報訂閱百分比，可用 python -m scripts.codex_app_probe 查詢"
         steps = [r for r in record.get("steps") or [] if isinstance(r, Mapping) and r.get("kind") == "llm"]
         if not steps:
             return "LLM 額度：這一輪的 LLM 步驟沒有呼叫回報用量（沒有 LLM 步驟）"

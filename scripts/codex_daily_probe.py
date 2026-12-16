@@ -19,7 +19,7 @@ def check(task: str, live: bool) -> dict:
         if not isinstance(invocation, daily_executor.CodexInvocation):
             raise ValueError("只允許 Codex 合成題")
         result = invocation.sample(live=live)
-    except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError) as exc:
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError) as exc:
         result = {"task": task, "error": type(exc).__name__}
     result.update(task=task, daily_allowed=False, capabilities="unverified")
     return result

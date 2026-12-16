@@ -729,6 +729,7 @@ def test_processing_line_counts_what_we_did_in_the_window() -> None:
 
     store = {"leads": {
         "a": {"status": "triaged_go", "triage": tri("go", recent, "triage_semantic_v1", by="claude-p:s1")},
+        "codex": {"status": "triaged_no_go", "triage": tri("no_go", recent, "triage_semantic_v1", by="codex-exec:s2")},
         "b": {"status": "triaged_no_go", "triage": tri("no_go", recent, "interactive:directed")},
         "c": {"status": "triaged_no_go", "triage": tri("no_go", old, "triage_semantic_v1", by="claude-p:s0")},
         "i": {"status": "triaged_no_go", "triage": tri("no_go", recent, "triage_semantic_v1", by="harvest:auto_no_go_forms")},
@@ -742,7 +743,7 @@ def test_processing_line_counts_what_we_did_in_the_window() -> None:
         "h": {"status": "pending", "source_class": "social", "raw_text": "原文在這裡"},
     }}
     lines = processing_lines(store, now=NOW, held=1)
-    assert lines == ["- 分類 3：go 1｜no-go 2（LLM 1／互動 1／機械或舊資料 1）",
+    assert lines == ["- 分類 4：go 1｜no-go 3（LLM 2／互動 1／機械或舊資料 1）",
                      "- 還沒分類 2（其中**無內文 1**：daily 不送分類，互動 session 讀全文後分類）",
                      "- 研究到終局 2：入圖包 1｜已入圖 0｜停放 1",
                      "- 待查 1"]

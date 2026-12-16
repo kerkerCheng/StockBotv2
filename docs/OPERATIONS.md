@@ -22,10 +22,10 @@
 ```
 Daily   Windows 工作 StockBotv2-Daily（時間只住 config/daily_routine.json 的 schedule，現為 05:10；12-10 前 05:30）
           → crons/daily_task.py：固定步驟清單 DAILY_STEPS（程式寫死；LLM 不決定跑什麼）
-             ① harvest → ①b–①e 外部雷達（準備 → claude -p 只開 WebSearch 提議 → 保險檢查 → 程式驗證後寫 secondary lead；
+             ① harvest → ①b–①e 外部雷達（準備 → CLI 只開網頁搜尋提議 → 保險檢查 → 程式驗證後寫 secondary lead；
                             radar.enabled 控制；Phase 7 Step 7.0f）
              → ② Engine C ETL → ③ FX 同步 → ④ beta 快照 → ⑤ outcome
-             → ⑥ triage 批次（截上限前先替沒原文的 lead 抓全文；看不到內文的不送分類，failure log #105）→ ⑦a triage 提議（claude -p 零工具；Step 1.3 接上）→ ⑧ 保險檢查
+             → ⑥ triage 批次（截上限前先替沒原文的 lead 抓全文；看不到內文的不送分類，failure log #105）→ ⑦a triage 提議（CLI 零工具；Step 1.3 接上）→ ⑧ 保險檢查
              → ⑦b triage 套用（程式驗證後寫入；Step 1.3 接上）→ classification-health
              → ⑨ consume-fired → ⑩ todo sync → ⑫ XBRL 基期補值 → ⑬ materialize（--active-pages --prune-inactive；Phase 9A 起退役 ⑪ standing-go、--watches、--scorecard）
              → ⑭ 健康審查（--json）→ ⑮ invariants（--json）→ ⑯ 本機備份 → ⑰ 收尾（驗 state、釋放鎖、收工標記）
@@ -45,31 +45,35 @@ Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json    # 每步 st
 & '.venv\Scripts\python.exe' -c "import json;print(json.load(open('config/daily_routine.json'))['pq1']['drain_limit_per_run'])"   # 0
 ```
 
-### Windows MXC 合成讀寫測試（互動限定）
+### Daily 的 Codex CLI 與回復
 
-在一般 Windows 終端執行 `python -m scripts.codex_mxc_probe`，離線測試用
-`python -m pytest -q tests/test_codex_mxc_probe.py`。前者要有本機支援 MXC 的 Codex CLI。
-外層已有沙盒時，啟動巢狀 MXC 可能失敗。啟動失敗、檔案不存在、輸出不完整都不能算隔離成功。
-測試使用暫時 CODEX_HOME、固定指令與合成檔，不開模型回合，不更改帳號、排程、權限或 Codex 全域設定。
+在專案根目錄執行 `python -m crons.daily_task --dry-run`，看 `llm.executor`、模型、effort 與時限。
+`config/daily_routine.json` 的 `llm.executor` 一次選擇六個提議步驟。選 `codex` 用 ChatGPT 登入的
+`codex exec`，選 `claude` 回復原有 Claude 設定，選 `none` 跳過提議與套用。下次 Daily 讀入，無須重新註冊。
+不跨供應商重試。Drain 保留自己的 Claude 設定。互動工具 `triage_catchup.py`、`trial_daily_brief.py`
+及 `crons.llm_quota --probe` 目前只支援選用 Claude 時執行。
 
-看退出碼 0 和 `matched=true`。從左至右依序是讀取輸入、讀取外部假檔、以寫入方式開啟輸入、以寫入方式開啟外部假檔。
-每一列的父行程與子行程都要符合下表。寫入測試只開啟檔案後關閉，不更動內容。
+每次先檢查官方 Windows 套件、ChatGPT 登入及工作目錄。登入失敗時用同一個 Windows 使用者在 Codex 重新登入，
+再跑下方合成探針。沒有查到官方套件時不改用 PATH 上其他版本。若 CLI 升級後回合格式改變，查當日
+`daily_run_<日期>.json` 的 `steps[].calls`、`violations` 和 `error`。需要恢復時手動改回可用的執行器。
+不要為了讓它跑起來放行命令。用量只記 CLI 實際回傳的 token，`configured_model` 只記指定的模型，
+沒有回報實際模型時 `model` 留空。訂閱百分比另查。
 
-| 路徑 | 輸入可讀 | 外部可讀 | 輸入可寫 | 外部可寫 |
-|---|---|---|---|---|
-| MXC 內建唯讀對照 | 是 | 是 | 否 | 否 |
-| MXC 限制讀取 | 是 | 否 | 否 | 否 |
-| App Server 的 command/exec 指定同一設定 | 是 | 否 | 否 | 否 |
+#### Sandbox impact review 五步
 
-限制讀取只給工作目錄及 `:minimal` 所需系統路徑讀權，命令網路設為關閉，未實測網路。
-2026-12-16 使用 codex-cli 0.178.0-alpha.5 額外做一次訂閱回合，兩份暫存檔分別寫入獨立隨機碼，
-以相同 profile 啟動 `codex exec`，要求一次 PowerShell 讀取兩份檔。完成的 `command_execution`
-事件含第一組碼、拒絕訊息，未含第二組碼。這次回合未加入重跑命令。
-
-**判讀限制**　`daily_allowed=false`。這證實指定命令與子行程的檔案邊界。尚未涵蓋 CLI 主行程、
-內建讀檔工具、MCP、協作工具與代管搜尋。Daily 正式能力檢查不變。
-Claude 由 `crons/llm_step.py` 在啟動參數限制工具、送出 prompt、讀取 init 並驗證實際清單，
-違規即終止或丟棄輸出。排程 Drain 另用 `auto` 模式。
+1. Windows Daily 仍由 Python 起動。Codex 用白名單環境與專案外的空目錄，從 stdin 收該批文字，
+   短暫建立 schema。CLI 本身能讀取 ChatGPT 登入狀態並連線模型服務。唯讀限制作用於模型工具，
+   互動開發視窗與 Python 驗證後的既有寫入路徑各有自己的權限。
+2. 固定原生唯讀 profile（`:minimal`、`:workspace_roots`），工具本機網路關閉，忽略個人設定，
+   停用 shell、外掛、hooks、子代理等，不指定 Windows 沙盒後端。分類、預篩、摘要、線索分流禁用搜尋。
+   只有雷達與 T2 輪詢可用服務端網頁搜尋。沒有 Claude 的啟動能力清單，靠固定啟動參數限制能力及逐次檢查事件。
+3. 命令放行仍為零。只接收單回合 JSON，驗傳輸格式與原格式。搜尋僅取配對的 `web_search` 事件，
+   記錄每次查詢與結果，摘要文字中的網址不算。未知工具、未配對事件或登入方式不符就丟棄整步。
+   逾時或格式不符沿用原本各步失敗處理，預篩和分流把漏掉的批次列入 `unsent`。心跳獨立。
+4. 離線回歸用 `python -m pytest -q tests/test_codex_daily_probe.py tests/test_codex_daily_permissions.py tests/test_daily_task.py tests/test_llm_quota.py tests/test_watch_poll.py tests/test_radar.py`。
+5. 2026-12-16 以 `codex-cli 0.178.0-alpha.5`、`gpt-6.2-sol`、`high` 在暫存目錄跑六個
+   `DailyRun._llm_propose` 合成批次。四項沒有工具事件，雷達與輪詢查 Python 官網，查詢和結果來自 CLI。
+   兩步分別用暫存空帳執行套用，各接受一筆真實來源並拒收一筆混入的假網址。未跑正式資料、寄送或 Drain。這次驗收不代表整輪耗時、額度或研究品質。
 
 ### Codex 訂閱額度與 App Server 驗證（互動限定）
 
@@ -80,7 +84,7 @@ Claude 由 `crons/llm_step.py` 在啟動參數限制工具、送出 prompt、讀
 - 退出 0 時，`observed_at` 為觀測時間，`windows[].minutes` 是視窗長度，`used_pct` 為已用百分比，
   `resets_at` 是帶時區的重置時間。只顯示預設額度，沒有個別模型或這個專案的用量拆分。
 - `ordinary_usage_allowed` 缺值印 null，不用餘額猜。退出 1 或沒有 JSON 時不可推論額度。
-  `daily_allowed=false` 指正式研究資料仍禁用 Codex。Claude 的 `python -m crons.llm_quota` 仍讀 Daily 既有紀錄。
+  `daily_allowed=false` 指探針本身沒有處理正式批次的權限。Claude 的 `python -m crons.llm_quota` 仍讀 Daily 既有紀錄。
 - 離線驗證用 `python -m pytest -q tests/test_codex_app_probe.py tests/test_codex_daily_permissions.py`。
   無新的排程、規則或權限。帳號查詢不執行下列一次性實驗。
 
@@ -109,26 +113,7 @@ Claude 由 `crons/llm_step.py` 在啟動參數限制工具、送出 prompt、讀
 2 搭配每個指定任務均印出 `json_match=true` 及 `exit=0` 才表示合成題符合 JSON 格式，但仍缺工具隔離證據。報告一律印 `daily_allowed=false`。
 不可拿探針退出碼當成切換開關。沒有輸入檔、任意 prompt 或搜尋模式。
 
-2026-12-16 在這台 Windows 的 `codex-cli 0.178.0-alpha.5` 試跑，外層受限沙盒內 CLI 在第一個事件前退出，
-一般使用者環境收到 `thread.started → turn.started → item.completed → turn.completed`，答案符合，探針退出 2。
-事件沒有列出開跑時的完整工具、MCP 與 hook 能力。只有「未觀察到使用工具」這一項證據。
-同日指定 `gpt-6.2-sol`、`low`，六種格式的合成題皆符合，未做真實分類、搜尋或用量推估。
-另以空白 CODEX_HOME 和本機假模型比對工具宣告，停用 shell、外掛和多代理後，
-請求的 `input` 中類型為 `additional_tools` 的項目仍列出 `collaboration.spawn_agent`。
-假模型沒有執行工具，也無法證明訂閱模式的有效權限。不能用頂層缺少 `tools` 或結果沒有工具事件判定隔離。
-
-**回復與查證**　正式設定維持 `llm.executor=claude`。若誤設為 `codex`，將同一欄改回 `claude`，
-執行 `python -m crons.daily_task --dry-run` 檢查執行者與模型，下一輪讀入，不需重註冊。
-`none` 會跳過提議與套用。這個開關不控制 Drain。Claude 額度探針與短版試跑在未選 Claude 時拒絕執行。
-
-#### Sandbox impact review 五步
-
-1. 本機互動身分限定。子行程只取既有環境白名單，先查登入，執行時限定 ChatGPT、唯讀、禁搜尋並停用 shell、外掛等功能。
-   空白工作目錄在專案外，暫存一份預篩 schema。CLI 仍會存取本機登入狀態，`--ephemeral` 只控制 session 保存。
-2. 不改 skills、排程 prompt 或正式格式。Codex 只收固定合成題與 schema，摘要與分流的選填欄位在傳輸副本補 nullable，還原後再驗原格式。
-3. Daily 經 `daily_executor.prepare` 選擇。Claude 沿用既有 argv 與啟動檢查。Codex 在讀批次前即擋，無人工解鎖旗標、無自動備援。固定 prefix 仍為零，Windows 工作與 Drain 不變。
-4. 離線驗證 `python -m pytest -q tests/test_codex_daily_probe.py tests/test_codex_daily_permissions.py tests/test_daily_task.py tests/test_llm_quota.py tests/test_watch_poll.py`。
-5. 合成實測用上列命令。切換與回復用 `tests/test_daily_task.py::test_codex_blocks_all_real_inputs_before_read_and_claude_can_resume` 的暫存設定驗證，檢查同日舊檔清除、停止套用、心跳繼續與 Claude 來源標記。未在正式排程切換。
+這個互動探針只驗固定答案，連雷達與輪詢也禁用搜尋。正式搜尋驗證另見上方「Daily 的 Codex CLI 與回復」。
 
 ### Daily（`crons/daily_task.py`）——唯一有時間觸發的無人值守排程
 
@@ -154,8 +139,9 @@ Claude 由 `crons/llm_step.py` 在啟動參數限制工具、送出 prompt、讀
 | T2 命中掛著沒人判定 | 段 3「**命中待檢 N**（最老 D 天）」；超過兩週 `audit invariants` 的 QueueLiveness 亮紅。判定：`python -m engine_b.watch_poll queue` → `judge` |
 | ⑩b 預篩有批次沒送出、或總時限到了還沒跑完 | 段 3「預篩 N｜標旗…｜沒回 m｜沒送出 u（丟掉的批 d、沒跑到 r：總時限到）｜同時 k 個、s 秒」——沒送出的配對明天重排（不是判過）。「沒跑到」天天非 0＝時限太緊：調 `llm.prescreen_total_minutes`（25）或 `prescreen_parallel`（4），daily 加總照 `tests/test_daily_task.py` 守在 480 內（9E.4） |
 | ⑪f 線索分流沒組出批次（⑪b 沒成功、或影響對照檔帶錯誤） | 段 1「失敗 1：11f_split_prepare」＋原因；⑪g–⑪i 跟著跳過，段 3 分流影子那一行照印、尾巴是「今天沒有分流紀錄」——**不拿空的對照分流**（缺席不補 0）。只停分流：`config/daily_routine.json` 的 `lead_split.mode` 改 `off`（9E.6） |
-| ⑪c 每日摘要沒產生（額度、timeout、全部句子被拒） | 短版 ①②「（LLM 摘要今天沒產生（<步驟> <狀態>）——改列…）」：① 退回分流判 go 的標題、② 退回雷達收據的原文標題與一句事實；④ 健康度把被額度擋下的 LLM 步驟併成一行並印重置時間。只停摘要：`config/daily_routine.json` 的 `max_llm_calls.digest` 調 0 |
-| 週額度快用完（用完時 daily 的分類、預篩、雷達、T2 輪詢、摘要都會 `rate_limited`） | 短版 ④ 每天一行「LLM 額度：7 天 X%（重置）｜5 小時 Y%（重置）」，週 ≥ 80% 粗體＋摘要行「⚠ 週額度已用 X%」（**只印不擋**；門檻量到 2026-12-01 再定）；互動 session 開 workflow／大量 fan-out 前 `python -m crons.llm_quota`（要當下的數加 `--probe`） |
+| ⑪c 每日摘要沒產生（額度、timeout、全部句子被拒） | 短版 ①②「（LLM 摘要今天沒產生（<步驟> <狀態>）——改列…）」：① 退回分流判 go 的標題、② 退回雷達收據的原文標題與一句事實；Claude 的 ④ 健康度把被額度擋下的 LLM 步驟併成一行並印重置時間。只停摘要：`config/daily_routine.json` 的 `max_llm_calls.digest` 調 0 |
+| Codex 額度 | CLI 未回報百分比。互動執行 `python -m scripts.codex_app_probe` 查當下訂閱額度。僅憑 `failed` 無法判定是額度用完。 |
+| Claude 週額度快用完（用完時 daily 的分類、預篩、雷達、T2 輪詢、摘要都會 `rate_limited`） | 短版 ④ 每天一行「LLM 額度：7 天 X%（重置）｜5 小時 Y%（重置）」，週 ≥ 80% 粗體＋摘要行「⚠ 週額度已用 X%」（**只印不擋**；門檻量到 2026-12-01 再定）；互動 session 開 workflow／大量 fan-out 前 `python -m crons.llm_quota`（要當下的數加 `--probe`） |
 | ⑯ 備份 fail closed「不安全的 raw evidence 引用」 | 某筆 lead 的 ref 以 `library/raw/` 開頭卻不是單一路徑（2026-10-07 事發：`trace_attempts_ref` 寫成「路徑＋說明」）。持鎖用 `python -m engine_b.cli annotate <lead> --ref "<key>=已查：library/raw/…"` 改正後 `python scripts\backup_private.py run`；寫入端 10-07 起當場拒收同型 |
 | 開跑時工作區不乾淨 | 段 1 ⚠ 列出路徑（照跑） |
 | 保險檢查觸發（LLM 步驟前後指紋變了） | **沒有心跳也沒有 Discord**（心跳會 import 被改的檔）；開 session 時 `crons/routine_hint.py` 第一句說出來 |
@@ -866,7 +852,8 @@ summary 多 `prices_quote_check`）——同一條命令、同一個請求、同
 & '.venv\Scripts\python.exe' crons\heartbeat.py --format json      # 機器可讀
 & '.venv\Scripts\python.exe' crons\heartbeat.py --out .\hb.md       # 寫 UTF-8 檔，交給既有 publisher
 & '.venv\Scripts\python.exe' crons\heartbeat.py --out .\hb.md --brief-out .\brief.md   # 另寫 Discord 短版
-& '.venv\Scripts\python.exe' -m crons.llm_quota            # LLM 額度（7 天／5 小時）：今天 daily 最後一次呼叫回報的數；--probe 跑一次最小 claude -p 讀當下
+& '.venv\Scripts\python.exe' -m crons.llm_quota            # Claude 額度（7 天／5 小時）：今天 daily 最後一次呼叫回報的數；--probe 跑一次最小 claude -p 讀當下
+& '.venv\Scripts\python.exe' -m scripts.codex_app_probe    # 互動查詢 Codex 當下訂閱額度
 ```
 
 **Discord 送的是短版**（2026-10-07 使用者：「心跳太雜」；`crons/daily_brief.py`）：① lead 抓了什麼 ② 市場大事

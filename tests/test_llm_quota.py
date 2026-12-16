@@ -263,3 +263,12 @@ def test_cli_falls_back_to_the_most_recent_record_and_says_which_day(tmp_path: P
     assert llm_quota.main(["--record-dir", str(record_dir), "--json"]) == 0
     out = json.loads(capsys.readouterr().out)
     assert out["record_date"] == two_days_ago and out["usage"]["legacy"] is True and out["flag"] == "週額度已用 86%"
+
+
+def test_codex_does_not_infer_a_subscription_percentage_from_tokens():
+    from datetime import datetime, timezone
+    from crons import heartbeat
+
+    line = heartbeat.quota_usage_line(None, now=datetime.now(timezone.utc),
+                                     record={"llm_executor": "codex", "steps": []})
+    assert "codex_app_probe" in line and "%" not in line and "Claude" not in line

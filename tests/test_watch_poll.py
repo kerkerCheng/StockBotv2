@@ -122,21 +122,28 @@ def test_poll_prompt_wraps_the_batch_as_data_not_instructions(tmp_path: Path) ->
     assert schema["properties"]["results"]["items"]["required"] == ["watch_id", "queries", "found", "items"]
 
 
-def test_daily_runs_the_poll_with_the_radar_argv_tools_and_collector(tmp_path: Path) -> None:
-    """與雷達同一組 argv／能力期望／搜尋結果收集器——只開 WebSearch，不另開一份（L16）。"""
+@pytest.mark.parametrize("executor", ["claude", "codex"])
+def test_daily_runs_the_poll_with_the_radar_argv_tools_and_collector(tmp_path: Path, executor: str) -> None:
+    """每個執行器的輪詢與雷達共用搜尋限制及收集器，切換設定時兩邊都驗。"""
     from crons import daily_task as dt
-    from crons import llm_step
+    from crons import codex_step, llm_step
     from engine_b import routine_config
 
     run = dt.DailyRun(out_dir=tmp_path)
-    run.llm = routine_config.load_llm()
+    run.llm = dict(routine_config.load_llm(), executor=executor)
     spec = run._llm_task("poll")
     from crons.daily_executor import prepare
 
     invocation = prepare(run.llm, "poll")
-    assert list(invocation.argv) == llm_step.radar_argv(
-        run.llm["claude_path_resolved"], invocation.model,
-        llm_step.schema_text(llm_step.POLL_SCHEMA), effort=invocation.effort)
+    assert invocation.search_collector is prepare(run.llm, "radar").search_collector
+    if executor == "claude":
+        assert invocation.search_collector is llm_step.SearchCollector
+        assert list(invocation.argv) == llm_step.radar_argv(
+            run.llm["claude_path_resolved"], invocation.model,
+            llm_step.schema_text(llm_step.POLL_SCHEMA), effort=invocation.effort)
+    else:
+        assert invocation.search_collector is codex_step.SearchCollector
+        assert invocation.run.func is codex_step.run_codex and invocation.run.keywords == {"task": "poll"}
     assert spec["tools"] == llm_step.RADAR_TOOLS
     assert spec["collector"] is llm_step.SearchCollector and spec["out_key"] == "results"
     assert spec["chunk"] == run.llm["poll_chunk_size"] == 1          # 每條一次呼叫（R2 條件 1）
@@ -171,7 +178,7 @@ def test_daily_keeps_one_search_record_per_call_and_rechecks_the_deadline_per_ca
             {"watch_id": f"ew_{n}", "queries": [f"q{n}"], "found": False, "items": []}]})
 
     run = dt.DailyRun(out_dir=tmp_path / "out", clock=lambda: clock["now"], llm_runner=fake_llm)
-    run.llm = dict(routine_config.load_llm(), cwd_path=tmp_path / "llm_cwd")
+    run.llm = dict(routine_config.load_llm(), executor="claude", cwd_path=tmp_path / "llm_cwd")
     run.deadline = clock["now"] + timedelta(minutes=30)
     paths = run._templates()
     Path(paths["poll_batch"]).parent.mkdir(parents=True, exist_ok=True)
@@ -236,6 +243,22 @@ def test_dry_run_survives_an_unreadable_cap(monkeypatch) -> None:
 # ---------------------------------------------------------------------------
 # apply
 # ---------------------------------------------------------------------------
+
+def test_codex_search_evidence_reaches_apply_and_rejects_invented_urls(tmp_path):
+    from crons.codex_step import SearchCollector
+
+    _write_registry([_watch("ew_a")])
+    collector = SearchCollector()
+    collector.observe({"action": {"type": "search", "queries": ["one", "two"]},
+                       "results": [{"url": SEC_URL, "title": "來源標題", "snippet": "https://made.up/x"}]})
+    call = {**collector.as_record(), "items": ["ew_a"], "session_id": "s-ew_a"}
+    result = _result(tmp_path, [_answer("ew_a", queries=["two"],
+                                      items=[_item(SEC_URL), _item("https://made.up/x")])], calls=[call])
+    summary = wp.apply(result, _batch(tmp_path, ["ew_a"]), RUN, receipt_dir=tmp_path, today=TODAY,
+                       leads_store={})["summary"]
+    assert summary["hits_new"] == 1 and summary["url_not_in_search"] == 1
+    assert _get("ew_a")["poll"]["hits"][0]["title"] == "來源標題"
+
 
 def test_apply_records_checked_and_hangs_hits_without_changing_status(tmp_path: Path) -> None:
     _write_registry([_watch("ew_a", checked="2026-10-01"), _watch("ew_b", checked="2026-10-01"),

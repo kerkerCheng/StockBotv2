@@ -798,7 +798,7 @@ def test_real_config_has_a_single_time_source() -> None:
     data = json.loads((ROOT / "config" / "daily_routine.json").read_text(encoding="utf-8"))
     for retired in ("heartbeat_local_time", "heartbeat_task_name", "weekly_local_time", "weekly_weekday"):
         assert retired not in data["schedule"], retired
-    assert data["llm"]["executor"] == "claude", "Codex 尚未證明隔離，正式排程留在 Claude"
+    assert data["llm"]["executor"] in ("claude", "codex")
 
 
 # ---------------------------------------------------------------------------
@@ -1168,7 +1168,7 @@ def _llm_run(tmp_path: Path, leads, llm: FakeLlm, *, chunk: int = 30, parent_env
     return run
 
 
-def test_codex_blocks_all_real_inputs_before_read_and_claude_can_resume(tmp_path: Path, monkeypatch) -> None:
+def test_codex_violation_discards_results_and_claude_can_resume(tmp_path: Path, monkeypatch) -> None:
     from crons import codex_step, llm_quota, llm_step
     from engine_b.routine_config import load_llm
 
@@ -1178,7 +1178,7 @@ def test_codex_blocks_all_real_inputs_before_read_and_claude_can_resume(tmp_path
     config.write_text(json.dumps(cfg), encoding="utf-8")
 
     def forbidden(*args, **kwargs):
-        pytest.fail("不得啟動 CLI、探針、改用 Claude 或讀取真實批次")
+        pytest.fail("不得啟動探針或自動改用 Claude")
 
     monkeypatch.setattr(llm_step, "run_claude", forbidden)
     monkeypatch.setattr(codex_step, "probe", forbidden)
@@ -1190,20 +1190,29 @@ def test_codex_blocks_all_real_inputs_before_read_and_claude_can_resume(tmp_path
     specs = {s.key: before._llm_task(s.llm_task) for s in DAILY_STEPS if s.kind == "llm"}
     for spec in specs.values():
         spec["result"].write_text("stale", encoding="utf-8")
-    batches = {spec["batch"] for spec in specs.values()}
-    read = Path.read_text
-    with monkeypatch.context() as patch:
-        patch.setattr(Path, "read_text", lambda path, *a, **kw:
-                      forbidden() if path in batches else read(path, *a, **kw))
-        run, _ = _run(tmp_path, config=config)
+    def reject(*args, **kwargs):
+        raise codex_step.CapabilityViolation("chatgpt_login_unverified")
+
+    monkeypatch.setattr(codex_step, "_preflight", reject)
+    monkeypatch.setattr(codex_step, "_execute", forbidden)
+    real_propose = DailyRun._llm_propose
+
+    def propose(self, step, now):
+        spec = self._llm_task(step.llm_task)
+        payload = {spec["batch_key"]: [{"lead_id": "L1", "watch_id": "W1", "text_path": str(config)}]}
+        spec["batch"].write_text(json.dumps({"run_id": self.run_id, **payload}), encoding="utf-8")
+        real_propose(self, step, now)
+
+    monkeypatch.setattr(DailyRun, "_llm_propose", propose)
+    run, _ = _run(tmp_path, config=config)
+    monkeypatch.setattr(DailyRun, "_llm_propose", real_propose)
     rows = {row["key"]: row for row in run.record["steps"]}
     assert run.record["llm_executor"] == "codex" and run.record["llm_model"] == codex_step.MODEL
     assert run.record["capability_violation"]["step"] in specs
     for key, spec in specs.items():
         row = rows[key]
-        assert row["status"] == "capability_violation" and row["blocked_before_input"]
-        assert row["calls"] == [] and not spec["result"].exists()
-        assert ("搜尋網址" in row["error"]) == bool(spec.get("collector"))
+        assert row["status"] == "capability_violation" and "chatgpt_login_unverified" in row["error"]
+        assert row["calls"][0]["session_id"] is None and not spec["result"].exists()
     for step in DAILY_STEPS:
         if step.kind == "apply":
             assert rows[step.key]["status"] == "skipped"
