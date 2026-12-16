@@ -45,6 +45,34 @@ Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json    # 每步 st
 & '.venv\Scripts\python.exe' -c "import json;print(json.load(open('config/daily_routine.json'))['pq1']['drain_limit_per_run'])"   # 0
 ```
 
+### Codex CLI 合成驗證（2026-12-16，互動限定）
+
+在專案根目錄用已登入 ChatGPT 的 Windows 帳號執行。第一行只查登入，第二行消耗一次訂閱用量。
+
+```powershell
+& '.venv\Scripts\python.exe' -X utf8 -m scripts.codex_daily_probe
+& '.venv\Scripts\python.exe' -X utf8 -m scripts.codex_daily_probe --live
+```
+
+上列命令須同時核對 JSON 與 `$LASTEXITCODE`。參數錯誤也可能退出 2，未印出報告一律視為未驗證。
+0 搭配 `login="ChatGPT"` 只代表登入通過。1 表示無法完成驗證（包括回覆不符、CLI 非零退出、逾時）。
+2 搭配 `json_match=true` 及 `exit=0` 才表示固定合成題符合現行預篩 JSON，但仍缺工具隔離證據。報告一律印 `daily_allowed=false`。
+不可拿探針退出碼當成切換開關。沒有輸入檔、任意 prompt 或搜尋模式。
+
+2026-12-16 在這台 Windows 的 `codex-cli 0.178.0-alpha.5` 試跑，外層受限沙盒內 CLI 在第一個事件前退出，
+一般使用者環境收到 `thread.started → turn.started → item.completed → turn.completed`，答案符合，探針退出 2。
+事件沒有列出開跑時的完整工具、MCP 與 hook 能力。只有「未觀察到使用工具」這一項證據。
+正式 Daily 仍用原有的能力檢查，Drain 仍獨立運作。不得拿真實資料重跑探針。
+
+#### Sandbox impact review 五步
+
+1. 本機互動身分限定。子行程只取既有環境白名單，先查登入，執行時限定 ChatGPT、唯讀、禁搜尋並停用 shell、外掛等功能。
+   空白工作目錄在專案外，暫存一份預篩 schema。CLI 仍會存取本機登入狀態，`--ephemeral` 只控制 session 保存。
+2. 不改 skills、排程 prompt 或正式預篩格式。只向模型送固定合成題與 schema，不回印答案或原始 stderr。
+3. 無排程入口、無新增 allowlist 或固定 prefix，不改 Daily、Drain、Windows 工作或研究帳。
+4. 離線驗證 `python -m pytest -q tests/test_codex_daily_probe.py tests/test_codex_daily_permissions.py`。
+5. 互動實測用上列兩行。若改版後事件不同，保留阻擋，先重新查證。回復只需停止使用探針。
+
 ### Daily（`crons/daily_task.py`）——唯一有時間觸發的無人值守排程
 
 **改時間的唯一做法：** 改 `config/daily_routine.json` 的 `schedule`（`daily_local_time`／`execution_time_limit_minutes`）

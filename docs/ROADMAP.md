@@ -94,6 +94,8 @@
 
 > 日期＝交付日。這裡只留落點，讓程式註解裡的 `ROADMAP「標題」` 找得到；要看做了什麼、數字怎麼變，讀封存列。
 
+- 2026-12-16 **Codex CLI 合成驗證**（使用者指定，Claude 訂閱到 12-28）——僅互動驗證登入與預篩 JSON，能力未證實維持阻擋。查證與前置見 [OPERATIONS「Codex CLI 合成驗證」](OPERATIONS.md#codex-cli-合成驗證2026-12-16互動限定)。未切換 Daily 或 Drain。
+
 - 2026-12-15 **財報過了法定期限還沒拿到就自動補**（使用者 12-15「Ok go」，沒有 ROADMAP 列、這一行就是紀錄）——三個入口只准互動跑、靠心跳一行計數器叫人補，11-15～12-15 那一行一個月沒人讀（日本 12 檔、韓國 7 檔、台股 1 季落後）；daily ②c `engine_c.filing_autosync`：零網路判台股季報股數、日本 EDINET、韓國 OpenDART 有沒有過期限還缺的那一期，有才跑該來源既有的 `--sync`／`sync_latest`、對方遲交 7 天重查；排程 drain 身分 fail closed（`engine_b.writer_lock.env_owner`）；sandbox impact review 見 OPERATIONS「daily ②c 財報落後自動補」；驗收：12-16 daily 有 `02c_filing_autosync` 一列；`tests/test_filing_autosync.py`、`tests/test_codex_daily_permissions.py`
 - 2026-12-07 **停放未處置對照的計算量**（failure log #155；於 Phase 9A Step 9A.3 交付）——`engine_b/impact.py` 依公司快取 `company_matchers`、`node_patterns`、`slot_mentions` 與 `watch_by_entity`（保留原序）；1,841 則真資料停放 lead 由 92.5s 降至 1.49–1.56s（~60x），0 誤差、0 順序漂移；`tests/test_impact.py`
 - 2026-12-04 **APP：故事頁書架＋寫之後發生了什麼**（使用者 12-04「APP 照做」；原列逐字封存於 backlog-log 2026-12-04 節）——首頁大盤那一行下面一格「故事頁」：只列有故事頁的檔、照寫於與現行版新到舊（閱讀順序不是推薦，候選清單照字母、組序不動）、每檔帶候選狀態；「寫之後」只列指得回編號的事（敘事換版、新一手入庫、等待判碰到或醒來還沒判、對帳日過了），另印兩個現在的狀態（押的那一層讀圖要重讀、敘事該重寫）；原列寫的「候選狀態變了」印不出來——故事頁的帳沒記寫的時候是哪個狀態，改印現在的狀態、不冒充變化。物化端 `webapp/story_shelf.py`、API `webapp.api._story_shelf`、候選列 `check_past`；機制見 ARCHITECTURE §6.12「故事頁書架」，sandbox impact review 見 OPERATIONS 同日一節。驗收：物化後首頁印出現行故事頁 6 檔各自的「寫之後」（headless Edge）；COHR 以 11-27 第一版當基準重放印出敘事換版 `ib_1b0021da729e2bb9` 與新一手 2 份；原列的「`python -m webapp status` 列得出那個 kind」不適用——書架不是從 Daily 搬來的段落、也不是新 kind，住在每檔判讀的 overview（status 照列 230 份）；`tests/test_webapp_story_shelf.py`
