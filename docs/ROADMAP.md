@@ -94,6 +94,8 @@
 
 > 日期＝交付日。這裡只留落點，讓程式註解裡的 `ROADMAP「標題」` 找得到；要看做了什麼、數字怎麼變，讀封存列。
 
+- 2026-12-16 **Windows MXC 合成讀寫測試**（使用者指定，釐清 Daily 遷移的檔案隔離條件）——在支援 MXC 的 Windows 跑 `python -m scripts.codex_mxc_probe`，核對父子行程和 App Server 命令的檔案讀寫。驗收與未涵蓋範圍見 OPERATIONS 同名節。
+
 - 2026-12-16 **Codex 訂閱額度與 App Server 驗證**（使用者指定，確認遷移條件）——互動查詢 `python -m scripts.codex_app_probe`。搜尋結果可由即時事件取得，完整隔離尚未證實。驗收與前置見 OPERATIONS「Codex 訂閱額度與 App Server 驗證」。
 
 - 2026-12-16 **Codex CLI 合成驗證與 Daily 執行器選擇**（使用者指定，Claude 訂閱到 12-28）——共用六種任務格式。合成題及暫存設定回復已驗，正式 Codex 仍缺啟動能力與逐次搜尋來源證據。查證與前置見 [OPERATIONS「Codex CLI 合成驗證」](OPERATIONS.md#codex-cli-合成驗證2026-12-16互動限定)。未切換 Daily 或 Drain。

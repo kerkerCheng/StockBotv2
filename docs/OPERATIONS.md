@@ -45,6 +45,32 @@ Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json    # 每步 st
 & '.venv\Scripts\python.exe' -c "import json;print(json.load(open('config/daily_routine.json'))['pq1']['drain_limit_per_run'])"   # 0
 ```
 
+### Windows MXC 合成讀寫測試（互動限定）
+
+在一般 Windows 終端執行 `python -m scripts.codex_mxc_probe`，離線測試用
+`python -m pytest -q tests/test_codex_mxc_probe.py`。前者要有本機支援 MXC 的 Codex CLI。
+外層已有沙盒時，啟動巢狀 MXC 可能失敗。啟動失敗、檔案不存在、輸出不完整都不能算隔離成功。
+測試使用暫時 CODEX_HOME、固定指令與合成檔，不開模型回合，不更改帳號、排程、權限或 Codex 全域設定。
+
+看退出碼 0 和 `matched=true`。從左至右依序是讀取輸入、讀取外部假檔、以寫入方式開啟輸入、以寫入方式開啟外部假檔。
+每一列的父行程與子行程都要符合下表。寫入測試只開啟檔案後關閉，不更動內容。
+
+| 路徑 | 輸入可讀 | 外部可讀 | 輸入可寫 | 外部可寫 |
+|---|---|---|---|---|
+| MXC 內建唯讀對照 | 是 | 是 | 否 | 否 |
+| MXC 限制讀取 | 是 | 否 | 否 | 否 |
+| App Server 的 command/exec 指定同一設定 | 是 | 否 | 否 | 否 |
+
+限制讀取只給工作目錄及 `:minimal` 所需系統路徑讀權，命令網路設為關閉，未實測網路。
+2026-12-16 使用 codex-cli 0.178.0-alpha.5 額外做一次訂閱回合，兩份暫存檔分別寫入獨立隨機碼，
+以相同 profile 啟動 `codex exec`，要求一次 PowerShell 讀取兩份檔。完成的 `command_execution`
+事件含第一組碼、拒絕訊息，未含第二組碼。這次回合未加入重跑命令。
+
+**判讀限制**　`daily_allowed=false`。這證實指定命令與子行程的檔案邊界。尚未涵蓋 CLI 主行程、
+內建讀檔工具、MCP、協作工具與代管搜尋。Daily 正式能力檢查不變。
+Claude 由 `crons/llm_step.py` 在啟動參數限制工具、送出 prompt、讀取 init 並驗證實際清單，
+違規即終止或丟棄輸出。排程 Drain 另用 `auto` 模式。
+
 ### Codex 訂閱額度與 App Server 驗證（互動限定）
 
 以本機 ChatGPT 登入查詢當下帳號額度，執行 `python -m scripts.codex_app_probe`。
