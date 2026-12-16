@@ -268,15 +268,87 @@ def _resolve(raw: str, registry: Any) -> tuple[str, str] | None:
     return (cid, f"{raw.strip().upper()}（{cid}）") if cid else None
 
 
+def request_plan(pool: Mapping[str, Any], registry: Any, numbers: Sequence[int]) -> list[dict[str, Any]]:
+    """互動續查。只投影待補文件，搜尋主詞可以跟研究主體不同（例如研究 AXT、要聯亞的報告）。"""
+    from engine_b import todo
+
+    pending = todo.document_requests(pool)
+    wanted = set(numbers)
+    missing = wanted.difference(item["n"] for item in pending)
+    if missing:
+        raise ValueError(f"下列編號不在目前待補文件中：{sorted(missing)}")
+    rows = []
+    for item in todo.document_request_order(pending):
+        if wanted and item["n"] not in wanted:
+            continue
+        subject = todo.document_request_subject(item)
+        search = str(item.get("search") or "")
+        # 僅用主詞和搜尋詞找候選頁碼。研究主體或說明裡順帶提到的公司不代表文件主題。
+        candidates = set(mentions([(1, f"{subject} {search}")], registry))
+        # 英文代號可能只在標題括號內。保留交易所後綴，別把整句裡的普通英文單字拿去猜代號。
+        symbols = re.findall(r"[（(]([A-Za-z0-9.-]+)[）)]", subject)
+        for token in [*symbols, *search.split()]:
+            cid = registry.company_id_for_ticker(token.upper())
+            if cid:
+                candidates.add(cid)
+        row = {k: item.get(k) for k in ("n", "channel", "title", "search", "window", "hint", "company_id")}
+        rows.append({**row, "subject": subject, "lookup_ids": sorted(candidates)})
+    return rows
+
+
+def _requests(numbers: Sequence[int], registry: Any, *, as_json: bool) -> int:
+    from engine_b import todo
+
+    if not todo.DEFAULT_POOL_PATH.is_file():
+        print("✗ 找不到待辦池，無法確認是否有待補文件", file=sys.stderr)
+        return 2
+    try:
+        pool = todo.load(todo.DEFAULT_POOL_PATH)
+        if not isinstance(pool.get("items"), list):
+            raise ValueError("待辦池的 items 不是清單，無法確認是否有待補文件")
+        rows = request_plan(pool, registry, numbers)
+    except (ValueError, OSError) as exc:
+        print(f"✗ {exc}", file=sys.stderr)
+        return 2
+    # 沒有待補件就不掃私人資料夾。庫中命中只供比對，絕不代為 dispatch。
+    lookup_ids = sorted({cid for row in rows for cid in row["lookup_ids"]})
+    index = refresh(registry=registry) if lookup_ids else {}
+    docs = {cid: docs_for(index, cid) for cid in lookup_ids}
+    if as_json:
+        print(json.dumps({"requests": rows, "candidates": docs,
+                          "unreadable": [d["path"] for d in unreadable(index)]}, ensure_ascii=False, indent=2))
+        return 0
+    labels = {c.company_id: c.display_name for c in registry.companies}
+    print(f"待補文件 {len(rows)} 項。僅列候選，請核原件、日期、問題與頁碼。")
+    for row in rows:
+        print(f"\n[{row['n']}] {row['title']}｜{row['channel'] or '未標管道'}")
+        print(f"搜尋 {row['search'] or row['subject']}｜{row['window'] or '未標期間'}")
+        owner = labels.get(row["company_id"], row["company_id"] or "未標")
+        names = "、".join(labels[cid] for cid in row["lookup_ids"])
+        print(f"研究主體 {owner}｜查庫 {names or '未辨識，請核主詞'}")
+        if row["hint"]:
+            print(row["hint"])
+    for cid, found in docs.items():
+        print("\n".join(render(cid, labels[cid], found, index)))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m sourcing.private_docs",
                                      description="私有文件裡點名某家公司的報告與頁碼（先增量重建索引；唯讀於報告本身）")
-    parser.add_argument("targets", nargs="+", help="研究代號或 co:*")
+    parser.add_argument("targets", nargs="*", help="研究代號或 co:*；搭配 --requests 時只收待補文件編號")
+    parser.add_argument("--requests", action="store_true", help="互動續查待補文件與私有候選頁，不指定編號則列全部")
     parser.add_argument("--format", choices=("markdown", "json"), default="markdown")
     args = parser.parse_args(argv)
     from identity.registry import get_registry
 
+    if not args.requests and not args.targets:
+        parser.error("請給研究代號、co:* 或 --requests")
     registry = get_registry()
+    if args.requests:
+        if any(not re.fullmatch(r"[1-9][0-9]*", s) for s in args.targets):
+            parser.error("--requests 只收待補文件編號")
+        return _requests([int(s) for s in args.targets], registry, as_json=args.format == "json")
     index = refresh(registry=registry)
     failed = 0
     payload: dict[str, Any] = {}

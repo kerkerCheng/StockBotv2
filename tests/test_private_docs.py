@@ -210,3 +210,72 @@ def test_cli_resolves_through_the_registry_and_refuses_unknown(tmp_path, no_pdf,
     assert pd.main(["NOPE.TW", "--format", "json"]) == 2
     captured = capsys.readouterr()
     assert "名冊沒有" in captured.err and json.loads(captured.out)["_index"]["docs"] == 1
+
+
+@pytest.fixture
+def requests_pool(tmp_path, monkeypatch):
+    from engine_b import todo
+
+    pool = tmp_path / "todo.json"
+    entry = {"type": "source_trace_review", "company_id": "co:axt", "channel": "凱基",
+             "title": "向你要文件：華城（1519）個股報告", "search": "1519 華城",
+             "window": "2026 年", "hint": "核對 AXT 缺口"}
+    items = [dict(entry, n=1), dict(entry, n=2, resolved_at="2026-12-01"), dict(entry, n=3, waiting_on="event"),
+             dict(entry, n=4, type="manual"), dict(entry, n=5, dispatch_status="queued"),
+             dict(entry, n=6, dispatch_status="researching"), dict(entry, n=7, dispatch_status="awaiting_approval"),
+             dict(entry, n=8, title="向你要文件：未具名報告", search="", flips_state="yes"),
+             dict(entry, n=9, title="向你要文件：產業報告", search="COHR")]
+    pool.write_text(json.dumps({"items": items}), encoding="utf-8")
+    monkeypatch.setattr(todo, "DEFAULT_POOL_PATH", pool)
+    monkeypatch.setattr("identity.registry.get_registry", lambda: REGISTRY)
+    return pool
+
+
+def test_requests_separate_subject_from_owner_and_leave_pool_alone(requests_pool, tmp_path, monkeypatch, no_pdf, capsys):
+    original = requests_pool.read_bytes()
+    root = _root(tmp_path, {"owner.txt": _pages("AXT"), "other.txt": _pages("x", "華城 原文細節"),
+                            "copy.txt": _pages("x", "華城 原文細節"), "scan.pdf": b"%PDF"})
+    real_refresh = pd.refresh
+    monkeypatch.setattr(pd, "refresh", lambda **kw: real_refresh(roots=(root,), index_path=tmp_path / "i.json", **kw))
+    assert pd.main(["--requests", "--format", "json"]) == 0
+    out = capsys.readouterr().out
+    payload = json.loads(out)
+    rows = payload["requests"]
+    assert [r["n"] for r in rows] == [8, 1, 9]
+    assert rows[0]["lookup_ids"] == [] and rows[2]["lookup_ids"] == ["co:coherent"]
+    assert rows[1]["subject"] == "華城（1519）" and rows[1]["company_id"] == "co:axt"
+    assert rows[1]["lookup_ids"] == ["co:fortune_electric"] and rows[1]["window"] == "2026 年"
+    doc, = payload["candidates"]["co:fortune_electric"]
+    assert doc["hit_pages"] == [2] and len(doc["also"]) == 1 and len(doc["sha256"]) == 64
+    assert "co:axt" not in payload["candidates"] and "原文細節" not in out
+    assert len(payload["unreadable"]) == 1 and payload["unreadable"][0].endswith("scan.pdf")
+    assert pd.main(["--requests", "1"]) == 0
+    out = capsys.readouterr().out
+    assert "研究主體 AXT, Inc.｜查庫 Fortune Electric" in out and "第 2 頁" in out and "[9]" not in out
+    assert requests_pool.read_bytes() == original
+
+
+def test_requests_refuse_stale_mixed_and_invalid_inputs_before_scan(requests_pool, monkeypatch, capsys):
+    monkeypatch.setattr(pd, "refresh", lambda **kw: pytest.fail("不應掃私有區"))
+    assert pd.main(["--requests", "1", "2", "3", "4", "5", "6", "7", "99"]) == 2
+    assert "[2, 3, 4, 5, 6, 7, 99]" in capsys.readouterr().err
+    for args in ([], ["--requests", "AXTI"], ["--requests", "0"]):
+        with pytest.raises(SystemExit, match="2"):
+            pd.main(args)
+    assert pd.main(["--requests", "8"]) == 0
+    assert "未辨識" in capsys.readouterr().out
+    requests_pool.write_text('{"items":[]}', encoding="utf-8")
+    assert pd.main(["--requests", "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out) == {"requests": [], "candidates": {}, "unreadable": []}
+    requests_pool.write_text('{"items":{}}', encoding="utf-8")
+    assert pd.main(["--requests"]) == 2
+    assert "無法確認" in capsys.readouterr().err
+    requests_pool.unlink()
+    assert pd.main(["--requests"]) == 2
+    assert "找不到待辦池" in capsys.readouterr().err
+
+
+def test_requests_accept_title_ticker_without_search_terms():
+    entry = {"n": 1, "type": "source_trace_review", "company_id": "co:axt", "title": "向你要文件：客戶（COHR）"}
+    row, = pd.request_plan({"items": [entry]}, REGISTRY, [])
+    assert row["lookup_ids"] == ["co:coherent"]

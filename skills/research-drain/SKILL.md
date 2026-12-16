@@ -979,6 +979,7 @@ Samsung／SKH 側」）。這種問題 park 成 pq2 並繼續下一條，收尾�
 | **一次把能做的做到底，無 cap、中途不報告** | **本 skill** |
 | 單條線索從進場到入庫 | `lead-intake` |
 | 追一手 | `source-trace` |
+| 使用者在互動輪指定「順便抓待補券商文件」 | [追源手冊的券商續查](../source-trace/SKILL.md#抓待補券商文件限使用者發起的互動續查)，排程不執行 |
 | 產生圖裡沒有的新層（選題由使用者） | `system-decompose` |
 | 現在該投哪一檔 | `alpha-status` |
 
