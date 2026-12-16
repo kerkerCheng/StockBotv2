@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Iterable, Mapping, Sequence
 
-from .detective import DRAWERS
+from .detective import DRAWERS, NO_CLUES
 
 RALLY_WINDOW_DAYS = 182
 RALLY_MULTIPLE = 2.0
@@ -414,7 +414,7 @@ def lean_tally(report: str) -> dict[str, object]:
     m = _SECTION.search(report)
     if not m:
         return {"clues": 0, "unparsed": 0, "by": {}, "lean_high": None, "lean_mid": None,
-                "section_found": False, "warnings": ["找不到線索段"]}
+                "section_found": False, "explicit_empty": False, "warnings": ["找不到線索段"]}
     rest = report[m.end():]
     nxt = re.compile(rf"^#{{1,{len(m.group(1))}}}(?!#)", re.M).search(rest)
     section = rest[:nxt.start()] if nxt else rest
@@ -425,7 +425,12 @@ def lean_tally(report: str) -> dict[str, object]:
     claimed = re.match(r"[ \t（(]*(\d+)\s*條", section)
     if claimed and int(claimed[1]) != clues:
         warnings.append(f"標題宣告 {claimed[1]} 條，辨識到 {clues} 條")
-    if not clues or clues > 8:
+    # 明確查過但無所得，和程式看不懂回報分開。兩者都不參與回溯配對。
+    label = section.strip().removesuffix("。")
+    if label.startswith("**") and label.endswith("**"):
+        label = label[2:-2].removesuffix("。")
+    explicit_empty = label == NO_CLUES
+    if (not clues and not explicit_empty) or clues > 8:
         warnings.append(f"請核對線索段格式與條數（{clues} 條）")
     for i, (chunk, confidence) in enumerate(parts, 1):
         fields = _DRAWER_FIELD.findall(chunk)
@@ -453,7 +458,8 @@ def lean_tally(report: str) -> dict[str, object]:
         return sum(by[d][level] for d in BULL_DRAWERS) - sum(by[d][level] for d in BEAR_DRAWERS)
 
     return {"clues": clues, "unparsed": unparsed, "by": {d: dict(v) for d, v in by.items()},
-            "lean_high": lean("高"), "lean_mid": lean("中"), "section_found": True, "warnings": warnings}
+            "lean_high": lean("高"), "lean_mid": lean("中"), "section_found": True, "warnings": warnings,
+            "explicit_empty": explicit_empty}
 
 
 def pair_wins(winner_scores: Sequence[float], control_scores: Sequence[float]) -> tuple[float, int]:

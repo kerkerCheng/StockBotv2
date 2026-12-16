@@ -1897,6 +1897,9 @@ def _cmd_detective_backtest(args: argparse.Namespace) -> int:
             return 1
         for warning in t["warnings"]:
             print(f"⚠ {warning}", file=sys.stderr)
+        if t["explicit_empty"]:
+            print("線索 0 條，回報明示沒有成立的線索，不計偏多強度")
+            return 0
         if t["lean_high"] is None:
             print(f"線索 {t['clues']} 條，無可分類的線索，不計偏多強度", file=sys.stderr)
             return 1
@@ -1913,6 +1916,8 @@ def _cmd_detective_backtest(args: argparse.Namespace) -> int:
         lean = row["lean"]
         lean_s = (f"高 {lean['lean_high']:+d}／中 {lean['lean_mid']:+d}（{lean['clues']} 條）"
                   if lean and lean["lean_high"] is not None else "沒有可辨識的線索")
+        if lean and lean.get("explicit_empty"):
+            lean_s = "回報明示沒有成立的線索，不計"
         for warning in (lean or {}).get("warnings", []):
             print(f"⚠ {row['case_id']} {warning}", file=sys.stderr)
         print(f"- {row['case_id']}｜{row['ticker']}｜{row['as_of']}｜{'贏家' if row['label'] == 'winner' else '對照'}｜偏多強度 {lean_s}")

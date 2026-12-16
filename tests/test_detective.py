@@ -157,7 +157,7 @@ def test_prompt_carries_the_iron_rules() -> None:
                            questions=["q1", "q2"], as_of=date(2026, 9, 7))
     for must in ("只能讀這個線索包列出的檔案", "不得帶 email", "不看價格與市場資料", "library/private/engine_c",
                  "檔名:行號", "推一步", "不給目標價", "2026-09-07", "不要用你自己對 2026-09-07 之後的任何記憶",
-                 "Q1 q1", "Q2 q2", "窗口提早關至少 1 條",
+                 "Q1 q1", "Q2 q2", "窗口提早關必查",
                  # 出處格式（使用者 2026-11-19 關遮名組後改；回溯 B2 核引文三種工具面誤報的源頭）
                  "出處緊接在引文後面", "不自創縮寫", "出處不要寫在引文前面", "各附行號"):
         assert must in prompt, must
@@ -169,6 +169,16 @@ def test_prompt_carries_the_iron_rules() -> None:
                        "預付與實收", "期間、單位及假設", "競爭解釋", "可觀察結果", "排除理由",
                        "#### 線索 1", "- 抽屜：", "- 信心：", "不混級", "不為湊數"):
             assert marker in version
+
+
+def test_detective_explores_upside_without_mandating_a_finding() -> None:
+    prompt = render_prompt(company="Example", ticker="EX", read_scope="x", materials="", questions=["先前的問題"], as_of=None)
+    assert prompt.index("先查上行") < prompt.index("## 回報格式")
+    for term in ("第二個客戶", "既有廠房", "單位成本", "固定成本攤薄", "對手驗證延誤",
+                 "不猜份額", "不可重複加總", "不設最低條數", "本次沒有成立的線索", "不宣稱市場漏算"):
+        assert term in prompt
+    assert "至少 1 條" not in prompt
+    assert prompt.index("### 上行查證") < prompt.index("### 交叉檢查") < prompt.index("### 逐題回答")
 
 
 # ---- 核引文 -------------------------------------------------------------------------------------

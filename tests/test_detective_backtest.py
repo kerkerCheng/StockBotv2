@@ -360,6 +360,25 @@ def test_tally_cli_reports_an_unreadable_section_and_prints_warnings(tmp_path, c
     assert "線索 1 條" in out.out and "非單一等級" in out.err
 
 
+def test_upside_checks_are_not_clues_and_zero_is_not_a_parse_failure(tmp_path, capsys):
+    report = ("### 線索\n本次沒有成立的線索。\n### 上行查證\n**① 量超前**。信心中，缺買方。\n"
+              "### 交叉檢查\n#### 線索 1｜窗口提早關\n- 信心：低。\n")
+    t = bt.lean_tally(report)
+    assert t["explicit_empty"] and t["clues"] == 0 and not t["warnings"]
+    assert t["lean_high"] is None and t["lean_mid"] is None
+    path = tmp_path / "REPORT.md"
+    path.write_text(report, encoding="utf-8")
+    assert main(["detective", "tally", str(path)]) == 0
+    assert "線索 0 條" in capsys.readouterr().out
+    malformed = bt.lean_tally(report.replace("本次沒有成立的線索。", "內容缺損"))
+    assert malformed["warnings"] and not malformed["explicit_empty"]
+    assert not bt.lean_tally("缺線索段")["explicit_empty"]
+    assert bt.lean_tally("### 線索\n**本次沒有成立的線索。**")["explicit_empty"]
+    assert not bt.lean_tally("### 線索\n本次沒有成立的線索。\n還有未識別的內容")["explicit_empty"]
+    single = bt.lean_tally(report.replace("本次沒有成立的線索。", "#### 線索 1｜漲價\n- 信心：中。"))
+    assert single["clues"] == 1 and not single["warnings"] and single["lean_mid"] == 1
+
+
 def test_lean_tally_confidence_with_prefix_is_not_merged_into_next_clue() -> None:
     """3653.TW 回報（2026-11-18）：「信心：需求年限中；傳到 X 低」以前對不上，整條被默默併進下一條。"""
     report = ("## 線索\n### 線索 1｜撐更久：買方拉長\n- 信心：需求年限中；傳到 X 低。\n"
