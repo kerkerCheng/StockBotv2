@@ -1704,7 +1704,7 @@ def build_parser() -> argparse.ArgumentParser:
     detective = sub.add_parser(
         "detective", help="偵探（計畫外線索組裝；唯讀）：pack 照圖上鄰居組線索包與派工提示、verify 核回報的引文")
     det_sub = detective.add_subparsers(dest="action", required=True)
-    det_pack = det_sub.add_parser("pack", help="組線索包：MANIFEST.md、PROMPT.md（現況另有 narrative.json；回溯另有 docs/）")
+    det_pack = det_sub.add_parser("pack", help="組線索包：MANIFEST.md、PROMPT.md、SEARCH.tsv（現況另有 narrative.json；回溯另有 docs/）")
     det_pack.add_argument("ticker")
     det_pack.add_argument("--out", help="輸出資料夾（預設 library/private/research_notes/detective/<代號>_<日期>[_asof_<日>]）")
     det_pack.add_argument("--as-of", help="回溯日（YYYY-MM-DD）：只收那天以前發布的文件、清掉我們後來寫的字、不給敘事")
@@ -1817,11 +1817,15 @@ def cmd_detective(args: argparse.Namespace) -> int:
                   f"`python -m alpha detective mark {args.case} {'--pass' if ok else '--fail'} --reason \"…\"`")
         print("  下一步：派一位強模型唯讀子代理，提示＝PROMPT.md 全文；回報存成同資料夾的 REPORT.md 再跑 verify")
         return 0
+    from .detective_search import index_citations
     from .providers.detective import listed_files, make_reader
 
     report = Path(args.report).read_text(encoding="utf-8")
     pack = Path(args.pack) if args.pack else None
     checks = verify_report(report, make_reader(pack), listed_files(pack) if pack else None)
+    locators = index_citations(report)
+    if locators:
+        print(f"✗ 搜尋索引不能作為引文，請回清單原檔核對：{'、'.join(locators)}")
     label = {"line_off": "～行號偏", "missing": "✗原文沒有", "no_file": "✗檔不存在"}
     for c in checks:
         if c.status != "ok":
@@ -1832,7 +1836,7 @@ def cmd_detective(args: argparse.Namespace) -> int:
     off = sum(1 for c in checks if c.in_manifest is False)
     print(f"引文 {len(checks)}：逐字且行號對 {n['ok']}｜逐字但行號偏 {n['line_off']}｜原文沒有 {n['missing']}｜檔不存在 {n['no_file']}"
           f"｜清單外 {off if pack else '沒給 --pack、不判'}（沒有引號包著的引文不核，只能人讀）")
-    return 1 if n["missing"] or n["no_file"] else 0
+    return 1 if locators or n["missing"] or n["no_file"] else 0
 
 
 def _fmt_pct(value: float | None) -> str:

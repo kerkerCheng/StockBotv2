@@ -19,6 +19,7 @@ from ..detective import (
     DocInfo, Neighbor, build_questions, doc_date, has_our_header, neighbors_from_rows, render_prompt,
     sanitize_excerpt,
 )
+from ..detective_search import search_rows
 
 ROOT = Path(__file__).resolve().parents[2]
 RAW_DIR = ROOT / "library" / "raw"
@@ -173,6 +174,13 @@ def _select(docs: Sequence[DocInfo], target_id: str, as_of: date | None,
     return keep[:MAX_DOCS], counts
 
 
+def render_search(files: Sequence[tuple[Path, str]]) -> str:
+    """只讀組包已選定版本。回溯必須傳入包內清理後的路徑，沒有回退至現行庫的路。"""
+    rows = search_rows((path.name, day, path.read_text(encoding="utf-8-sig", errors="replace"))
+                       for path, day in files)
+    return "".join(row + "\n" for row in rows)
+
+
 def build_pack(ticker: str, out_dir: Path, *, as_of: date | None = None,
                rows: list[dict[str, Any]] | None = None, mask: bool = False, extra_roots: Sequence[Path] = (),
                doc_dates: Mapping[str, date | None] | None = None) -> dict[str, Any]:
@@ -228,6 +236,11 @@ def build_pack(ticker: str, out_dir: Path, *, as_of: date | None = None,
             by_company.setdefault(cid, []).append(d)
 
     out_dir.mkdir(parents=True, exist_ok=True)
+    prompt_path = out_dir / "PROMPT.md"
+    search_path = out_dir / "SEARCH.tsv"
+    # 在覆寫敘事或回溯文件前撤下舊提示，避免組包中斷仍派出新舊混用的材料。
+    prompt_path.unlink(missing_ok=True)
+    search_path.unlink(missing_ok=True)
     narrative_note = ""
     has_magnitude = False
     reading_lines: list[str] = []
@@ -304,16 +317,18 @@ def build_pack(ticker: str, out_dir: Path, *, as_of: date | None = None,
         ("- 遮名：公司A 是這家公司、公司B 以後是鄰居，代號A 是它的交易代號；〔A〕是名字的一部分被遮掉（也可能誤遮到同字的普通詞）。"
          "不要猜真名；猜到了也不要用你對它的記憶。") if mask else "",
     ]))
+    source_dir = docs_dir if as_of is not None else RAW_DIR
+    search = render_search([(source_dir / shown[d.name], d.published.isoformat() if d.published else "日期不明")
+                            for d in docs])
     prompt = render_prompt(company=name, ticker=ticker, read_scope=read_scope, materials=materials,
-                           questions=questions, as_of=as_of)
+                           questions=questions, as_of=as_of, search_path=search_path.as_posix())
     leaks: dict[str, dict[str, int]] = {}
-    prompt_path = out_dir / "PROMPT.md"
     if mask:
         from .detective_backtest import leak_check
 
         manifest_text = mask_text(manifest_text, entries, normalize=False)
         prompt = mask_text(prompt, entries, normalize=False)
-        texts = {"MANIFEST.md": manifest_text, "PROMPT.md": prompt}
+        texts = {"MANIFEST.md": manifest_text, "PROMPT.md": prompt, search_path.name: search}
         texts.update({p.name: p.read_text(encoding="utf-8") for p in sorted(docs_dir.iterdir()) if p.is_file()})
         leaks = leak_check(texts, entries)
         (out_dir.parent / f"{out_dir.name}.mask_map.json").write_text(json.dumps({
@@ -322,9 +337,8 @@ def build_pack(ticker: str, out_dir: Path, *, as_of: date | None = None,
                         for e in entries],
             "files": shown}, ensure_ascii=False, indent=1), encoding="utf-8")     # 包外：子代理讀不到
     (out_dir / "MANIFEST.md").write_text(manifest_text, encoding="utf-8")
-    if leaks:
-        prompt_path.unlink(missing_ok=True)       # 殘留不是 0：不給派工提示（§3.5）
-    else:
+    if not leaks:
+        search_path.write_text(search, encoding="utf-8")
         prompt_path.write_text(prompt, encoding="utf-8")
     return {"company_id": company_id, "neighbors": len(neighbors), "docs": len(docs), "counts": counts,
             "missing_registry": missing_registry, "scanned": scan.scanned, "unchecked": scan.unchecked,
