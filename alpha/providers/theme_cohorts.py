@@ -217,7 +217,8 @@ def append_cohort_record(record: Mapping[str, Any], *, directory: Path | None = 
     if parsed.supersedes_id and not any(r.cohort_id == parsed.supersedes_id for r in existing):
         raise ContractViolation(f"supersedes_id {parsed.supersedes_id} 不在「{parsed.theme}」這個題材的紀錄裡")
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as handle:
+    from engine_b.writer_lock import append_ledger
+    with append_ledger(path) as handle:
         handle.write(json.dumps(dict(record), ensure_ascii=False, sort_keys=True) + "\n")
     return path
 

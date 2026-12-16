@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT))
 
 from engine_b.state_files import StateFileError, validate_state_files  # noqa: E402
 from engine_b.writer_lock import (  # noqa: E402
-    LOCK_PATH,
+    LOCK_PATH, FINALIZE_ENV,
     RUN_MARKER_PATH,
     SCHEDULED_OWNER,
     mark_run_finished,
@@ -35,6 +35,9 @@ def finalize_daily_state(
     marker_path: Path | None = None,
 ) -> dict[str, Any]:
     """完成本機 state lifecycle；驗證失敗也必須釋放自己的鎖。"""
+    if owner != SCHEDULED_OWNER:
+        return {"status": "writer_refused", "writer_lock_released": False,
+                "error": "只接受 Daily 本輪的收尾"}
     result: dict[str, Any]
     try:
         snapshots = validate_state_files(root)
@@ -42,12 +45,16 @@ def finalize_daily_state(
     except (StateFileError, OSError) as exc:
         result = {"status": "state_invalid", "error": str(exc), "state_files": []}
     finally:
-        released = release(owner, path=lock_path or LOCK_PATH)
-        marker = mark_run_finished(
-            status=result["status"], owner=owner, path=marker_path or RUN_MARKER_PATH
-        )
+        def finish() -> None:
+            result["run_marker"] = mark_run_finished(
+                status=result["status"], owner=owner, path=marker_path or RUN_MARKER_PATH
+            )
+
+        released = release(owner, path=lock_path or LOCK_PATH, key=os.environ.get(FINALIZE_ENV),
+                           before_release=finish)
         result["writer_lock_released"] = released
-        result["run_marker"] = marker
+        if not released:
+            result.update(status="writer_refused", error="持有憑據不符或已過期，沒有寫收工標記")
     return result
 
 

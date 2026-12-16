@@ -56,7 +56,8 @@ def append_abstention_record(record: Mapping[str, Any], *, directory: Path | Non
     if parsed.supersedes_id and not any(r.abstention_id == parsed.supersedes_id for r in existing):
         raise ContractViolation(f"supersedes_id {parsed.supersedes_id} 不在 ledger 中")
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as handle:
+    from engine_b.writer_lock import append_ledger
+    with append_ledger(path) as handle:
         handle.write(json.dumps(dict(record), ensure_ascii=False, sort_keys=True) + "\n")
     return path
 

@@ -55,6 +55,7 @@ def env(tmp_path: Path, monkeypatch):
     # token 檢查（Phase 5 Step 5.1）預設換成只記次數的假檢查——測試不連圖；要測檢查本身的測試自己換回真的。
     token_checks: list[str] = []
     real_check = module.check_property_tokens
+    monkeypatch.setattr("engine_b.writer_lock.require_writer", lambda **_: None)  # fixture＋替身 driver
     monkeypatch.setattr(module, "check_property_tokens", lambda **_k: token_checks.append("checked"))
     return {"root": tmp_path, "record": record, "n": item["n"], "manual_n": other["n"], "pool": pool_path,
             "digest": record["action_digest"], "module": module, "token_checks": token_checks,

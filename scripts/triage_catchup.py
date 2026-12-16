@@ -39,7 +39,7 @@ def main(argv=None) -> int:
     from engine_b.routine_config import load_llm
 
     holder = writer_lock.holder() or {}
-    if holder.get("owner") != writer_lock.INTERACTIVE_OWNER or writer_lock.is_stale(holder):
+    if not writer_lock.owns(holder, writer_lock.INTERACTIVE_OWNER):
         print("✗ 沒有持互動 writer lock——先 `python scripts/writer_guard.py acquire`（⑦b 會寫 lead registry）", file=sys.stderr)
         return 2
     llm = load_llm()

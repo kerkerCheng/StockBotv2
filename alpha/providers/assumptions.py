@@ -102,7 +102,8 @@ def append_assumption_record(
                 f"（數值相加）。{hint}。"
                 f"確實要引入 base 沒有的新切分才傳 allow_new_scope=True（CLI：--allow-new-scope）")
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as handle:
+    from engine_b.writer_lock import append_ledger
+    with append_ledger(path) as handle:
         handle.write(json.dumps(dict(record), ensure_ascii=False, sort_keys=True) + "\n")
     return path
 

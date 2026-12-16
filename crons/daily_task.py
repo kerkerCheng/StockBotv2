@@ -469,6 +469,7 @@ class DailyRun:
         local = started.astimezone()
         self.date = local.strftime("%Y-%m-%d")
         self.run_id = uuid.uuid4().hex
+        self._writer_key = uuid.uuid4().hex
         self.record = {
             "schema": RUN_RECORD_SCHEMA,
             "run_id": self.run_id,
@@ -563,8 +564,17 @@ class DailyRun:
         return row
 
     # ---- 子行程 ---------------------------------------------------------
-    def _child_env(self) -> dict[str, str]:
+    def _child_env(self, *, finalizer: bool = False) -> dict[str, str]:
+        from engine_b.writer_lock import BORROW_ENV, FINALIZE_ENV, borrow_key
+
         env = dict(os.environ)
+        env.pop(FINALIZE_ENV, None)
+        env.pop(BORROW_ENV, None)
+        if self.lock_ok:
+            if finalizer:
+                env[FINALIZE_ENV] = self._writer_key
+            else:
+                env[BORROW_ENV] = borrow_key(self._writer_key)
         env["STOCKBOT_WRITER_OWNER"] = "scheduled"
         env["PYTHONIOENCODING"] = "utf-8"
         return env
@@ -633,15 +643,19 @@ class DailyRun:
 
         self.record["schedule_check"] = self.compare_schedule()
 
-        from engine_b.writer_lock import SCHEDULED_OWNER, WriterLockHeld, acquire
+        from engine_b.writer_lock import SCHEDULED_OWNER, WriterLockHeld, acquire, is_stale
 
         try:
-            acquire(SCHEDULED_OWNER, purpose="crons/daily_task.py", path=self.lock_path)
+            lease = acquire(SCHEDULED_OWNER, purpose="crons/daily_task.py", path=self.lock_path,
+                            key=self._writer_key)
             self.lock_ok = True
-            self.record["writer_lock"] = {"acquired": True}
+            self.record["writer_lock"] = {"acquired": True, "lease_id": lease["lease_id"],
+                                          "acquired_at": lease["acquired_at"]}
         except WriterLockHeld as exc:
             self.lock_ok = False
             self.lock_reason = f"writer lock 由 {exc.holder.get('owner')!r} 持有中（expires_at={exc.holder.get('expires_at')}）"
+            if is_stale(exc.holder) and exc.holder.get("owner") != "mutex":
+                self.lock_reason += "，須核對舊程序與帳後由互動者復原，見 writer_guard check"
             self.record["writer_lock"] = {"acquired": False, "reason": self.lock_reason,
                                           "holder": exc.holder}
 
@@ -728,19 +742,21 @@ class DailyRun:
             if step.kind == "llm":
                 return f"batch_failed：{step.requires} 沒有產出（不拿舊批次去跑）"
             return f"llm_not_ok：{step.requires} 沒有成功"
-        if step.writes:
-            if not self.lock_ok:
-                return f"writer_lock：{self.lock_reason or '沒拿到鎖'}"
+        if step.key == "17b_drain_trigger" and self._status_of("17_finalize") != "ok":
+            return "未完成本輪正式收尾，不能觸發 drain"
+        # 長段讀取、llm 或試算中間也續租，避免再次進入寫入步驟時已逾期。
+        if self.lock_ok:
             from engine_b.writer_lock import SCHEDULED_OWNER, WriterLockHeld, acquire
 
-            try:  # 同 owner＝續期（TTL 90 分鐘 < daily 估 60–90 分鐘；第 2 輪 N-g）
-                acquire(SCHEDULED_OWNER, purpose="crons/daily_task.py", path=self.lock_path)
-            except WriterLockHeld as exc:
+            try:
+                acquire(SCHEDULED_OWNER, purpose=step.key, path=self.lock_path,
+                        key=self._writer_key, renew_only=True)
+            except (WriterLockHeld, OSError) as exc:
                 self.lock_ok = False
-                self.lock_reason = f"續期失敗：鎖被 {exc.holder.get('owner')!r} 接手"
-                self.record["writer_lock"] = {"acquired": True, "renewal_failed_at": step.key,
-                                              "reason": self.lock_reason, "holder": exc.holder}
-                return f"writer_lock：{self.lock_reason}"
+                self.lock_reason = f"續期失敗：{exc}"
+                self.record["writer_lock"].update(renewal_failed_at=step.key, reason=self.lock_reason)
+        if step.writes and not self.lock_ok:
+            return f"writer_lock：{self.lock_reason or '沒拿到鎖'}"
         return None
 
     def _status_of(self, key: str) -> str | None:
@@ -776,7 +792,12 @@ class DailyRun:
             target.unlink(missing_ok=True)  # 失敗就沒有檔——下游不得拿舊檔去跑
         argv = [self.python, *self._expand(step.argv)]
         self.log(f"{step.key} 開始")
-        status, completed, seconds, error = self._run(argv, timeout_minutes=timeout)
+        status, completed, seconds, error = self._run(
+            argv, timeout_minutes=timeout, env=self._child_env(finalizer=step.key == "17_finalize"))
+        if step.key == "17_finalize":
+            self.lock_ok = False
+            if status == "ok":
+                self.record["writer_lock"]["released_at"] = self.clock().isoformat()
         # timeout_seconds＝這一步**實際用的**時限（接近 deadline 時被夾短過的那個值，不是清單上的）——心跳的
         # 「離時限多遠」拿它當分母（failure log #108 第 2 次：10-31～11-11 ⑬ 每天用掉 77–80%，沒有一行印出來）
         row = self._step_row(step, status=status, seconds=round(seconds, 1), timeout_seconds=round(timeout * 60, 1),
@@ -1262,6 +1283,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         sys.stdout.write(dry_run_text())
         return 0
     try:
+        from engine_b.writer_lock import require_primary
+        require_primary()
         DailyRun().run()
     except Exception as exc:  # noqa: BLE001 — 永遠 exit 0：下游是人眼
         try:

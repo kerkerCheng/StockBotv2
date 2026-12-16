@@ -668,6 +668,9 @@ def main() -> int:
         print("請設 NEO4J_PASSWORD", file=sys.stderr)
         return 1
 
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from engine_b.writer_lock import require_writer
+    require_writer(interactive=True)
     driver = GraphDatabase.driver(uri, auth=(user, pw))
     try:
         with driver.session() as session:

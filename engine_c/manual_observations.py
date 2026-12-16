@@ -550,6 +550,16 @@ def _existing_relation_ids(conn: Any, *, observation_id: str, target_ids: Any, r
     return [rid for rid, _d, _p in wanted] if all(digest in found for _rid, digest, _p in wanted) else None
 
 
+def _require_writer_for_live_db(conn: Any) -> None:
+    from engine_b.writer_lock import official_path, require_writer
+    if _is_sqlite(conn):
+        from pathlib import Path
+        filename = next(row[2] for row in conn.execute("PRAGMA database_list") if row[1] == "main")
+        if not filename or not official_path(Path(filename)):
+            return
+    require_writer()
+
+
 def append_relation(
     conn: Any,
     *,
@@ -563,6 +573,7 @@ def append_relation(
 ) -> list[str]:
     """寫入取代／並存關係（append-only、冪等：同內容重寫不長第二列）。回傳 relation_id（每個目標一列）。
     檢查全在 `check_relation`（一筆都不合法就一筆都不寫）；寫完重建那個 (ticker, 欄位) 的投影。"""
+    _require_writer_for_live_db(conn)
     ensure_manual_observation_schema(conn)
     # 冪等：完全相同的關係已經寫過就照回原本的 id——不能讓「目標已經不生效」把重跑擋下來（第一次寫完它本來就失效了）
     previous = _existing_relation_ids(conn, observation_id=observation_id, target_ids=target_ids, relation=relation,
@@ -642,6 +653,7 @@ def append_manual_observation(
     allow_parallel: bool = False,
     commit: bool = True,
 ) -> str:
+    _require_writer_for_live_db(conn)
     fields = {
         "ticker": ticker.upper().strip(),
         "field_name": field_name.strip(),

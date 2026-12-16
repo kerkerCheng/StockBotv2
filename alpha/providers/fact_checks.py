@@ -353,7 +353,8 @@ def append_record(record: Mapping[str, Any], *, path: Path | None = None) -> Non
         raise ContractViolation("內容像密鑰，拒收")
     target = path or FACT_CHECKS_PATH
     target.parent.mkdir(parents=True, exist_ok=True)
-    with target.open("a", encoding="utf-8") as handle:
+    from engine_b.writer_lock import append_ledger
+    with append_ledger(target) as handle:
         handle.write(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n")
 
 

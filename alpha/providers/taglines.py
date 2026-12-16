@@ -142,7 +142,8 @@ def write_taglines(specs: Iterable[Mapping[str, Any]], *, path: Path | None = No
         raise ContractViolation("介紹拒收（整批都沒寫）：\n  - " + "\n  - ".join(problems))
     target = path or TAGLINES_PATH
     target.parent.mkdir(parents=True, exist_ok=True)
-    with target.open("a", encoding="utf-8") as handle:
+    from engine_b.writer_lock import append_ledger
+    with append_ledger(target) as handle:
         for record in out:
             handle.write(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n")
     return out

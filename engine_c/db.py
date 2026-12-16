@@ -261,6 +261,8 @@ def get_conn():
     - Postgres: psycopg2.connection
     """
     if _use_postgres():
+        from engine_b.writer_lock import require_primary
+        require_primary()
         try:
             import psycopg2
         except ImportError:

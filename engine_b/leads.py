@@ -199,9 +199,8 @@ def empty_store() -> dict[str, Any]:
 def load(path: Path | str = DEFAULT_LEADS_PATH) -> dict[str, Any]:
     """讀 leads store；不存在回空骨架。"""
     p = Path(path)
-    if not p.exists():
-        return empty_store()
-    data = json.loads(p.read_text(encoding="utf-8"))
+    from engine_b.registry_io import load as load_snapshot
+    data = load_snapshot(p, empty_store())
     if not isinstance(data, dict) or "leads" not in data:
         raise ValueError(f"leads store 格式非法：{p}")
     version = str(data.get("schema_version") or "1")
@@ -247,7 +246,8 @@ def save(store: dict[str, Any], path: Path | str = DEFAULT_LEADS_PATH) -> None:
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(temp_path, p)
+        from engine_b.registry_io import replace
+        replace(temp_path, p, store)
     finally:
         temp_path.unlink(missing_ok=True)
 

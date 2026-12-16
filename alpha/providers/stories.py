@@ -163,7 +163,8 @@ def write_story(ticker: str, spec: Mapping[str, Any], *, path: Path | None = Non
         raise ContractViolation(f"{ticker} 的故事拒收（沒寫）：\n  - " + "\n  - ".join(problems))
     target = path or STORIES_PATH
     target.parent.mkdir(parents=True, exist_ok=True)
-    with target.open("a", encoding="utf-8") as handle:
+    from engine_b.writer_lock import append_ledger
+    with append_ledger(target) as handle:
         handle.write(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\n")
     return record
 

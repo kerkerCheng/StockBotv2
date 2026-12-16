@@ -328,6 +328,12 @@ change 對齊（sandbox impact review 五步，見 OPERATIONS）。
 
 ---
 
+### 單一正式寫入者與工作樹隔離（2026-12-16）
+
+`engine_b.writer_lock` 在固定 sidecar 上以 OS 互斥包住讀取、核對、替換與釋放。長工用獨立代次、到期時間及隨機持有憑據，鎖內只存摘要。角色只決定工具範圍。同一對話的多次 CLI 可用本機 handle 接續，Daily 與 Drain 各自傳遞一次性的子程序借用憑據。到期或損毀須人工核實後復原，詳見 [操作手冊](OPERATIONS.md#writer-lock同機單一正式寫入者2026-12-16-修訂)。
+
+`engine_b.registry_io` 給四份 registry 的原始載入物件附上代次、實體路徑與內容摘要。提交時在同一互斥區重驗後 replace，不在 JSON 建第二套版本帳。研究帳經 `append_ledger` 逐次驗持有權。入圖與財務入口另有工具層檢查，並未提供跨 DB 交易或 Git 的互斥。所有人工 gate 與 append-only 約束不變。背景 APP 刷新仍只處理派生物。
+
 ## 5. Skill 層（Claude Code / Codex 共用操作介面）
 
 權威內容在 `skills/<name>/SKILL.md`；`.agents/skills/`（Codex）與 `.claude/skills/`

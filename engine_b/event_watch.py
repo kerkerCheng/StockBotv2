@@ -440,9 +440,8 @@ def load_watches(path: Path | None = None) -> dict[str, Any]:
     # 路徑在呼叫時解析而非用預設參數綁定——預設參數在 import 時就固定了，
     # 測試無法用 monkeypatch 導向暫存檔（見 tests/conftest.py 的自動隔離）。
     path = Path(path) if path else WATCHES_PATH
-    if not path.exists():
-        return {"schema_version": 1, "watches": []}
-    data = json.loads(path.read_text(encoding="utf-8"))
+    from engine_b.registry_io import load as load_snapshot
+    data = load_snapshot(path, {"schema_version": 1, "watches": []})
     data.setdefault("watches", [])
     return data
 
@@ -455,7 +454,8 @@ def save_watches(data: Mapping[str, Any], path: Path | None = None) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(payload + "\n")
-        os.replace(tmp, path)
+        from engine_b.registry_io import replace
+        replace(tmp, path, data)
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)

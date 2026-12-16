@@ -37,7 +37,7 @@ sys.path.insert(0, str(ROOT))
 from engine_b.writer_lock import (  # noqa: E402
     DRAIN_OWNER,
     INTERACTIVE_OWNER,
-    WriterLockHeld,
+    WriterLockHeld, WriterOwnerRefused, BORROW_ENV, fingerprint, recover, owns, _session,
     acquire as _lock_acquire,
     holder as _lock_holder,
     is_stale as _lock_is_stale,
@@ -75,9 +75,14 @@ def _load_schedule() -> dict:
 
 
 def _git(*args: str) -> str:
+    from engine_b.writer_lock import require_primary
+    if ROOT == Path(__file__).resolve().parents[1]:
+        require_primary()
     result = subprocess.run(
         ["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8"
     )
+    if result.returncode:
+        raise WriterOwnerRefused("git 狀態讀取失敗，無法確認可寫入")
     # 只去尾端換行：`status` 第一筆的狀態碼可能以空白開頭（` M path`），整段 strip 會把它吃掉。
     return (result.stdout or "").rstrip("\r\n")
 
@@ -205,7 +210,7 @@ def _window(schedule: dict, now: datetime) -> tuple[datetime, datetime]:
     return fire - margin, fire + duration + margin
 
 
-def cmd_check(args: argparse.Namespace) -> int:
+def _check(args: argparse.Namespace) -> dict:
     owner = _owner()
     schedule = _load_schedule()
     tz = ZoneInfo(str(schedule["timezone"]))
@@ -276,14 +281,10 @@ def cmd_check(args: argparse.Namespace) -> int:
     # 才收尾），鎖補上這一塊——排程 harvest 一開跑就 acquire(scheduled)，
     # 不管幾點開的跑，check 都看得到。
     lock = _lock_holder()
-    if lock is not None and not _lock_is_stale(lock):
-        # 只有「自己這個身分」的鎖不擋（同 owner＝續期）；排程 drain 拿著鎖時互動 session 會被擋，反之亦然。
-        if lock.get("owner") != owner:
-            refuse(
-                "lock_held",
-                f"writer lock 由 {lock.get('owner')!r} 持有中"
-                f"（purpose={lock.get('purpose')!r}，expires_at={lock.get('expires_at')}）",
-            )
+    if lock is not None and not owns(lock, owner):
+        refuse("lock_held", f"writer lock 由 {lock.get('owner')!r} 持有中"
+               f"（purpose={lock.get('purpose')!r}，expires_at={lock.get('expires_at')}）"
+               + ("，已過期或損毀，須查明舊程序已停止並復原" if _lock_is_stale(lock) else ""))
 
     payload = {
         "safe": not reasons,
@@ -304,16 +305,32 @@ def cmd_check(args: argparse.Namespace) -> int:
         "parked": parked,
         "park_refused": park_refused,
     }
+    if lock is not None and _lock_is_stale(lock):
+        payload["recovery_digest"] = fingerprint()
+    return payload
+
+
+def cmd_check(args: argparse.Namespace) -> int:
+    payload = _check(args)
     print(json.dumps(payload, ensure_ascii=False, indent=2))
     return 0 if payload["safe"] else 2
 
 
 def cmd_acquire(args: argparse.Namespace) -> int:
     """互動 session（或排程 drain，見 `OWNER_ENV`）取得 writer lock（排程 harvest 撞到會 fail closed 讓開）。"""
+    def preflight() -> None:
+        result = _check(args)
+        if not result["safe"]:
+            raise WriterOwnerRefused("、".join(result["reasons"]))
+
+    if _owner() == INTERACTIVE_OWNER and not _session():
+        raise WriterOwnerRefused("缺少穩定的 session 身分，請使用同一個 Codex 對話或獨立 STOCKBOT_WRITER_SESSION")
+    if _owner() == DRAIN_OWNER and not os.environ.get(BORROW_ENV):
+        raise WriterOwnerRefused("排程工具缺少父程序借用憑據")
     try:
         lock = _lock_acquire(
             _owner(),
-            ttl_minutes=args.minutes,
+            ttl_minutes=args.minutes, preflight=preflight,
             purpose=args.purpose or "interactive write phase",
         )
     except WriterLockHeld as exc:
@@ -350,6 +367,10 @@ def _overnight_blockers() -> dict | None:
 
 def cmd_release(args: argparse.Namespace) -> int:
     owner = _owner()
+    if owner == DRAIN_OWNER:
+        borrowed = owns(_lock_holder(), owner)
+        print(json.dumps({"released": False, "borrowed": borrowed, "overnight_blockers": None}))
+        return 0 if borrowed else 2
     released = _lock_release(owner)
     # 只提醒、不擋（exit code 照舊）：煞車要住在真的有人走的路上——收工一定會跑 release。排程 drain 自己放鎖時不提醒
     # （它的樹由入口事後核對，見 `crons/scheduled_drain.py`）。
@@ -389,8 +410,21 @@ def main(argv: list[str] | None = None) -> int:
     rel = sub.add_parser("release", help="釋放互動 session 的 writer lock")
     rel.set_defaults(func=cmd_release)
 
+    recovery = sub.add_parser("recover", help="已查證舊行程樹停止、核對寫入後，復原到期或損毀鎖")
+    recovery.add_argument("--expected", required=True)
+    recovery.add_argument("--reason", required=True)
+    recovery.add_argument("--confirmed-stopped", required=True, action="store_true")
     args = parser.parse_args(argv)
-    return int(args.func(args))
+    try:
+        if args.command == "recover":
+            receipt = recover(args.expected, args.reason)
+            print(json.dumps({"recovered": True, "receipt": str(receipt)}))
+            return 0
+        return int(args.func(args))
+    except (WriterOwnerRefused, WriterLockHeld, OSError, ValueError) as exc:
+        print(json.dumps({"safe": False, "acquired": False, "reasons": [str(exc)],
+                          "reason_codes": ["writer_refused"]}, ensure_ascii=False))
+        return 2
 
 
 if __name__ == "__main__":

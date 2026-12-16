@@ -229,6 +229,9 @@ def child_env(parent: Mapping[str, str] | None = None) -> dict[str, str]:
     source = os.environ if parent is None else parent
     env = {k: v for k, v in source.items()
            if k.upper() not in ("CLAUDECODE", "CLAUDE_PID") and not k.upper().startswith("CLAUDE_CODE_")}
+    for name in ("STOCKBOT_WRITER_BORROW", "STOCKBOT_WRITER_FINALIZE", "STOCKBOT_WRITER_SESSION",
+                 "CODEX_THREAD_ID", "CODEX_SESSION_ID"):
+        env.pop(name, None)
     env[OWNER_ENV] = DRAIN_OWNER
     return env
 
@@ -296,7 +299,8 @@ def stream_claude(argv: list[str], *, prompt: str, env: Mapping[str, str], stder
             except subprocess.TimeoutExpired:
                 code = None
         reader.join(timeout=60)
-    return {"exit": code, "timed_out": timed_out, **seen, "stream_turns": len(turns), "tool_calls": len(tools)}
+    return {"exit": code, "timed_out": timed_out, "stream_open": reader.is_alive(),
+            **seen, "stream_turns": len(turns), "tool_calls": len(tools)}
 
 
 def _marked_line(text: str, prefix: str) -> str | None:
@@ -475,7 +479,8 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
                git: Callable[..., str] = _git, lock_path: Path | None = None, root: Path = ROOT) -> dict[str, Any]:
     """一輪：guard → 取鎖 → claude -p（auto）→ 放鎖、寫紀錄。任何例外都寫進紀錄（pythonw 沒有主控台）。"""
     from engine_b.routine_config import load_drain
-    from engine_b.writer_lock import WriterLockHeld, acquire, release
+    import secrets
+    from engine_b.writer_lock import BORROW_ENV, WriterLockHeld, acquire, borrow_key, quarantine, release
 
     clock = now or (lambda: datetime.now(_tz()))
     started = clock()
@@ -511,6 +516,8 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
         if not cfg.get("configured") or not cfg.get("enabled"):
             return finish("skipped", "排程 drain 關閉（config 沒有 drain 區塊或 enabled=false）")
         env = child_env()
+        writer_key = secrets.token_hex(32)
+        env[BORROW_ENV] = borrow_key(writer_key)
         lock_minutes = float(cfg["timeout_minutes"]) + LOCK_SLACK_MINUTES
         verdict = dict(guard(lock_minutes, env))
         record["guard"] = {key: verdict.get(key) for key in GUARD_KEEP}
@@ -523,17 +530,31 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
             record["parked"] = {"paths": parked, "changed": None, "tracked": None}
         prompt = PROMPT + wrap_up_note(cfg) + (park_note(parked) if parked else "")
         try:
-            acquire(DRAIN_OWNER, ttl_minutes=lock_minutes, purpose="排程 drain（crons/scheduled_drain.py run）",
-                    path=lock_path)
+            lease = acquire(DRAIN_OWNER, ttl_minutes=lock_minutes, purpose="排程 drain（crons/scheduled_drain.py run）",
+                            path=lock_path, key=writer_key)
         except WriterLockHeld as exc:
             return finish("skipped", f"writer lock 被 {exc.holder.get('owner')!r} 拿走")
         locked = True
+        record["writer_lock"] = {"lease_id": lease["lease_id"], "acquired_at": lease["acquired_at"]}
+        # 先取鎖再確認停放範圍，避免初檢到取得間工作樹被改。
+        checked = dict(guard(lock_minutes, env))
+        if not checked.get("safe") or set(checked.get("parked") or []) != set(parked):
+            return finish("skipped", "取得鎖後工作樹或避讓條件已變")
         record["head_before"] = git("rev-parse", "HEAD") or None
         _save(path, record)
-        outcome = runner(claude_argv(cfg), prompt=prompt, env=env, stderr_path=Path(record["stderr_log"]),
-                         timeout_minutes=float(cfg["timeout_minutes"]))
-        release(DRAIN_OWNER, path=lock_path)
-        locked = False
+        try:
+            outcome = runner(claude_argv(cfg), prompt=prompt, env=env, stderr_path=Path(record["stderr_log"]),
+                             timeout_minutes=float(cfg["timeout_minutes"]))
+            if not isinstance(outcome.get("exit"), int) or outcome.get("stream_open"):
+                raise RuntimeError("無法確定子程序已結束")
+        except FileNotFoundError:  # 啟動不到執行檔，沒有子程序
+            raise
+        except BaseException:
+            locked = False
+            quarantine(DRAIN_OWNER, key=writer_key, path=lock_path)
+            record["writer_lock"].update(released=False, recovery_required=True)
+            raise
+        # 保留外層鎖直到盤點工作樹及本輪結帳後。
         verdict = classify(outcome, timeout_minutes=float(cfg["timeout_minutes"]))
         result = outcome.get("result") if isinstance(outcome.get("result"), Mapping) else {}
         head_after = git("rev-parse", "HEAD") or None
@@ -569,7 +590,13 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
         return finish("failed", f"{type(exc).__name__}: {exc}")
     finally:
         if locked:
-            release(DRAIN_OWNER, path=lock_path)
+            released = release(DRAIN_OWNER, path=lock_path, key=writer_key)
+            record["writer_lock"]["released"] = released
+            if not released:
+                record.update(status="failed", reason="排程 drain 未能驗明並釋放自己的鎖")
+            else:
+                record["writer_lock"]["released_at"] = datetime.now(_tz()).isoformat()
+            _save(path, record)
 
 
 # ---------------------------------------------------------------------------
@@ -788,6 +815,9 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("run", help="Windows 工作的入口：guard → 取鎖 → claude -p（auto）→ 放鎖、寫紀錄")
     sub.add_parser("status", help="印心跳短版那一行（唯讀）")
     args = parser.parse_args(argv)
+    if args.command in ("trigger", "run"):
+        from engine_b.writer_lock import require_primary
+        require_primary()
     if args.command == "trigger":
         record = trigger()
         print(json.dumps(record, ensure_ascii=False))

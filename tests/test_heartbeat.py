@@ -577,7 +577,20 @@ def test_fx_staleness_is_a_standing_counter_and_reuses_the_single_tolerance() ->
 
     from alpha.fx import FX_AS_OF_TOLERANCE_DAYS
 
-    line = hb._fx_freshness_line(now=datetime.now(timezone.utc))
+    import sqlite3
+
+    # 不開正式財務庫，不依賴機器剛好有 FX 帳。空白工作樹同樣要能驗兩種結果。
+    conn = sqlite3.connect(":memory:")
+    try:
+        conn.execute("CREATE TABLE manual_observations (ticker TEXT, as_of TEXT, field_name TEXT)")
+        conn.execute("INSERT INTO manual_observations VALUES ('test', '2020-01-01', 'fx_rate')")
+        line = hb._fx_freshness_line(now=datetime(2026, 1, 1, tzinfo=timezone.utc), conn=conn)
+        assert "已過窗" in line
+        conn.execute("UPDATE manual_observations SET as_of = '2026-01-01'")
+        line = hb._fx_freshness_line(now=datetime(2026, 1, 1, tzinfo=timezone.utc), conn=conn)
+        assert "全部在窗內" in line
+    finally:
+        conn.close()
     assert line.startswith("FX 觀測")
     # 容忍窗只有一份 SSOT——這行必須印出 alpha/fx.py 的那個值，不得自己寫一個
     assert f"±{FX_AS_OF_TOLERANCE_DAYS} 天" in line

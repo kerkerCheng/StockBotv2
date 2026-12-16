@@ -38,9 +38,8 @@ def _now() -> str:
 
 
 def load_store(path: Path = HYPOTHESES_PATH) -> dict[str, Any]:
-    if not path.exists():
-        return {"schema_version": 1, "hypotheses": [], "source_credibility": {}}
-    data = json.loads(path.read_text(encoding="utf-8"))
+    from engine_b.registry_io import load as load_snapshot
+    data = load_snapshot(path, {"schema_version": 1, "hypotheses": [], "source_credibility": {}})
     data.setdefault("hypotheses", [])
     data.setdefault("source_credibility", {})
     return data
@@ -52,7 +51,8 @@ def save_store(data: Mapping[str, Any], path: Path = HYPOTHESES_PATH) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(payload + "\n")
-        os.replace(tmp, path)
+        from engine_b.registry_io import replace
+        replace(tmp, path, data)
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)

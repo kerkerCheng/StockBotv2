@@ -133,9 +133,8 @@ def empty_pool() -> dict[str, Any]:
 
 def load(path: Path | str = DEFAULT_POOL_PATH) -> dict[str, Any]:
     p = Path(path)
-    if not p.exists():
-        return empty_pool()
-    data = json.loads(p.read_text(encoding="utf-8"))
+    from engine_b.registry_io import load as load_snapshot
+    data = load_snapshot(p, empty_pool())
     if not isinstance(data, dict) or "items" not in data:
         raise ValueError(f"todo pool 格式非法：{p}")
     data.setdefault("schema_version", SCHEMA_VERSION)
@@ -160,7 +159,8 @@ def save(pool: Mapping[str, Any], path: Path | str = DEFAULT_POOL_PATH) -> None:
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(temp_path, p)
+        from engine_b.registry_io import replace
+        replace(temp_path, p, pool)
     finally:
         temp_path.unlink(missing_ok=True)
 

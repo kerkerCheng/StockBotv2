@@ -544,13 +544,10 @@ def test_failed_renewal_skips_the_remaining_write_steps(tmp_path: Path, monkeypa
     from engine_b import writer_lock
 
     real = writer_lock.acquire
-    calls = {"n": 0}
 
     def flaky(owner, **kw):
-        calls["n"] += 1
-        # 開頭一次＋前六個寫入步驟（①①a②②b②c③；②b 是 Phase 3 Step 3.2、①a 是 Phase 9D Step 9D.4、②c 是 2026-12-15
-        # 財報落後自動補新增的）續期成功，之後被外人接手
-        if calls["n"] > 7:
+        # 鎖在 ④ 之前失效；不用續租次數間接推斷是哪一步。
+        if kw.get("purpose") == "04_beta_snapshot":
             raise writer_lock.WriterLockHeld({"owner": "interactive", "expires_at": "2999-01-01"})
         return real(owner, **kw)
 
@@ -561,6 +558,7 @@ def test_failed_renewal_skips_the_remaining_write_steps(tmp_path: Path, monkeypa
     assert rows["04_beta_snapshot"]["status"] == "skipped"
     assert "續期失敗" in rows["04_beta_snapshot"]["reason"]
     assert rows["16_backup"]["status"] == "skipped"
+    assert rows["17b_drain_trigger"]["status"] == "skipped"
     assert rows["18_heartbeat"]["status"] == "ok"
 
 
@@ -631,6 +629,7 @@ def test_main_always_exits_zero(monkeypatch) -> None:
     def boom(*_a, **_k):
         raise RuntimeError("x")
 
+    monkeypatch.setattr("engine_b.writer_lock.require_primary", lambda: None)
     monkeypatch.setattr(dt, "DailyRun", boom)
     assert dt.main([]) == 0
 

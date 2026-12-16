@@ -384,13 +384,26 @@ def test_run_records_an_exception_and_still_releases_the_lock(tmp_path: Path) ->
     lock = tmp_path / "lock.json"
 
     def boom(*a, **k):
-        raise RuntimeError("claude.exe 不見了")
+        raise FileNotFoundError("claude.exe 不見了")
 
     record = sd.run(out_dir=tmp_path, now=_clock(datetime(2026, 12, 8, 6, 52, tzinfo=TPE)), load=_cfg,
                     guard=lambda minutes, env: {"safe": True, "reasons": []}, runner=boom,
                     git=_fake_git(["a"]), lock_path=lock)
     assert record["status"] == "failed" and "claude.exe 不見了" in record["reason"]
     assert not lock.exists()
+
+
+@pytest.mark.parametrize("extra", [{"exit": None}, {"stream_open": True}])
+def test_uncertain_child_exit_quarantines_until_recovery(tmp_path, extra):
+    from engine_b import writer_lock as wl
+    lock = tmp_path / "lock.json"
+    record = sd.run(out_dir=tmp_path, now=_clock(datetime(2026, 12, 8, 6, 52, tzinfo=TPE)), load=_cfg,
+                    guard=lambda minutes, env: {"safe": True, "reasons": []},
+                    runner=lambda *a, **k: _outcome(**extra), git=_fake_git(["a"]), lock_path=lock)
+    assert record["status"] == "failed" and record["writer_lock"]["recovery_required"]
+    assert wl.holder(lock)["quarantined"] == "child_exit_unknown"
+    with pytest.raises(wl.WriterLockHeld):
+        wl.acquire("interactive", path=lock)
 
 
 # --- 停放的新檔（2026-12-09）：guard 放行的是「不碰它們照跑」，入口負責說清楚與事後核對 ---

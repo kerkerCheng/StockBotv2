@@ -121,6 +121,9 @@ library/leads/event_watches.json
 library/leads/hypotheses.json
 # Session-local advisory writer lock（engine_b/writer_lock.py）——機器狀態不是資料。
 library/leads/.writer_lock.json
+library/leads/.writer_lock.json.mutex
+library/leads/.writer_lock.json.sessions/
+library/leads/.writer_lock.json.recovery/
 .pytest_tmp/
 !config/source_routes.json
 !config/execution_access.json
