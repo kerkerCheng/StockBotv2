@@ -91,6 +91,7 @@ def test_supersede_marks_only_untouched_ready_records(tmp_path: Path) -> None:
         research_actions.mark_superseded(fourth["action_id"], by=old["action_id"], root=tmp_path)
 
 
+@pytest.mark.usefixtures("isolated_graph_writer")
 def test_apply_refuses_a_superseded_record_even_when_its_number_gets_go(tmp_path: Path, monkeypatch) -> None:
     old = research_actions.create_action(_payload(), root=tmp_path)
     newer = research_actions.create_action(_payload(marker="v2"), root=tmp_path)

@@ -240,6 +240,10 @@ def _kill_tree(pid: int) -> None:
     subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, creationflags=NO_WINDOW)
 
 
+class RunnerNotStarted(RuntimeError):
+    """僅由建立程序失敗的分支回報，確認尚無子程序。"""
+
+
 def stream_claude(argv: list[str], *, prompt: str, env: Mapping[str, str], stderr_path: Path,
                   timeout_minutes: float, cwd: Path = ROOT,
                   kill: Callable[[int], None] = _kill_tree) -> dict[str, Any]:
@@ -252,8 +256,11 @@ def stream_claude(argv: list[str], *, prompt: str, env: Mapping[str, str], stder
     turns: set[str] = set()
     tools: set[str] = set()
     with stderr_path.open("wb") as err:
-        proc = subprocess.Popen(argv, cwd=str(cwd), env=dict(env), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                stderr=err, creationflags=NO_WINDOW)
+        try:
+            proc = subprocess.Popen(argv, cwd=str(cwd), env=dict(env), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                    stderr=err, creationflags=NO_WINDOW)
+        except OSError as exc:
+            raise RunnerNotStarted(str(exc)) from exc
 
         def pump() -> None:
             assert proc.stdout is not None
@@ -547,7 +554,7 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
                              timeout_minutes=float(cfg["timeout_minutes"]))
             if not isinstance(outcome.get("exit"), int) or outcome.get("stream_open"):
                 raise RuntimeError("無法確定子程序已結束")
-        except FileNotFoundError:  # 啟動不到執行檔，沒有子程序
+        except RunnerNotStarted:  # 僅限建立程序失敗，不能把終止工具找不到當作沒啟動
             raise
         except BaseException:
             locked = False

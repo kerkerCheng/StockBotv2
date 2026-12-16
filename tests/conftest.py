@@ -14,6 +14,29 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 _FALLBACK_TEMPROOT = _REPO_ROOT / ".pytest_tmp" / "temproot"
 
 
+@pytest.fixture
+def isolated_graph_writer(tmp_path_factory, monkeypatch):
+    """在獨立主樹持有真正的測試鎖。只容許測試自行提供的圖替身。"""
+    from engine_b import writer_lock as wl
+    from intake import application
+    import neo4j
+
+    def offline():
+        raise ConnectionError("隔離測試使用離線 prepare")
+
+    monkeypatch.setattr(application, "_driver", offline)
+    root = tmp_path_factory.mktemp("writer")
+    (root / ".git").mkdir()
+    for name in ("_PRIMARY", "_ROOT"):
+        monkeypatch.setattr(wl, name, root)
+    monkeypatch.setattr(wl, "LOCK_PATH", root / "library/leads/.writer_lock.json")
+    monkeypatch.setattr(neo4j.GraphDatabase, "driver", lambda *a, **kw: pytest.fail("禁止連接正式 Neo4j"))
+    for name in (wl.OWNER_ENV, wl.BORROW_ENV, wl.FINALIZE_ENV):
+        monkeypatch.delenv(name, raising=False)
+    with wl.hold(wl.INTERACTIVE_OWNER):
+        yield
+
+
 def _default_temproot_is_usable() -> bool:
     """預設的 pytest temp root 能不能真的列出內容。
 

@@ -384,13 +384,38 @@ def test_run_records_an_exception_and_still_releases_the_lock(tmp_path: Path) ->
     lock = tmp_path / "lock.json"
 
     def boom(*a, **k):
-        raise FileNotFoundError("claude.exe 不見了")
+        raise sd.RunnerNotStarted("claude.exe 不見了")
 
     record = sd.run(out_dir=tmp_path, now=_clock(datetime(2026, 12, 8, 6, 52, tzinfo=TPE)), load=_cfg,
                     guard=lambda minutes, env: {"safe": True, "reasons": []}, runner=boom,
                     git=_fake_git(["a"]), lock_path=lock)
     assert record["status"] == "failed" and "claude.exe 不見了" in record["reason"]
     assert not lock.exists()
+
+
+def test_missing_termination_tool_after_launch_does_not_unlock(tmp_path, monkeypatch):
+    import io
+    import subprocess
+    lock = tmp_path / "lock.json"
+
+    class Alive:
+        pid = 123
+        stdout = io.BytesIO()
+        stdin = io.BytesIO()
+
+        def wait(self, timeout):
+            raise subprocess.TimeoutExpired("fixture", timeout)
+
+    def missing(pid):
+        assert pid == Alive.pid
+        raise FileNotFoundError("taskkill.exe")
+    monkeypatch.setattr(sd.subprocess, "Popen", lambda *a, **kw: Alive())
+    record = sd.run(out_dir=tmp_path, now=_clock(datetime(2026, 12, 8, 6, 52, tzinfo=TPE)), load=_cfg,
+                    guard=lambda minutes, env: {"safe": True},
+                    runner=lambda *a, **kw: sd.stream_claude(*a, kill=missing, **kw),
+                    git=_fake_git(["a"]), lock_path=lock)
+    assert "taskkill.exe" in record["reason"]
+    assert record["writer_lock"]["released"] is False and holder(lock)["quarantined"]
 
 
 @pytest.mark.parametrize("extra", [{"exit": None}, {"stream_open": True}])

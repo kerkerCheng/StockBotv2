@@ -6,6 +6,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import secrets
 import time
 from collections.abc import Callable
@@ -84,6 +85,18 @@ def is_stale(lock: dict[str, Any] | None, *, now: datetime | None = None) -> boo
         return True
     if lock.get("invalid") or lock.get("quarantined"):
         return True
+    if lock.get("version") == _VERSION:
+        if (lock.get("owner") not in (INTERACTIVE_OWNER, SCHEDULED_OWNER, DRAIN_OWNER)
+                or not re.fullmatch("[0-9a-f]{32}", str(lock.get("lease_id") or ""))
+                or any(not isinstance(lock.get(k), str) or not re.fullmatch("[0-9a-f]{64}", lock[k])
+                       for k in ("proof", "delegate"))):
+            return True
+        try:
+            if any(datetime.fromisoformat(lock[k]).tzinfo is None
+                   for k in ("acquired_at", "renewed_at", "expires_at")):
+                return True
+        except (KeyError, TypeError, ValueError):
+            return True
     try:
         expires = datetime.fromisoformat(str(lock["expires_at"]))
     except (KeyError, ValueError, TypeError):

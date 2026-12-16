@@ -385,6 +385,9 @@ def project_graph(
 ) -> dict:
     """Recompute every canonical edge attribute from assertions and decisions."""
 
+    from engine_b.writer_lock import require_writer
+    if not dry_run:
+        require_writer(interactive=True)
     resolutions = load_resolutions(resolution_dir)
     with driver.session() as session:
         edge_states = build_edge_states(fetch_assertions(session))
@@ -454,6 +457,7 @@ def project_graph(
                     projected_at=projected_at,
                 )
 
+        require_writer(interactive=True)
         session.execute_write(apply_projection)
     result["dry_run"] = False
     result["status"] = "projected"
@@ -472,6 +476,7 @@ def project_edge_keys(
     graph assertions.
     """
 
+    from engine_b.writer_lock import require_writer
     requested = set(edge_keys)
     if not requested:
         return {
@@ -480,6 +485,7 @@ def project_edge_keys(
             "open_conflict_ids": [],
             "stale_resolution_ids": [],
         }
+    require_writer(interactive=True)
     resolutions = load_resolutions(resolution_dir)
     with driver.session() as session:
         all_states = build_edge_states(fetch_assertions(session, requested))
@@ -550,6 +556,7 @@ def project_edge_keys(
                     projected_at=projected_at,
                 )
 
+        require_writer(interactive=True)
         session.execute_write(apply_projection)
     return {
         "status": "projected",
@@ -581,6 +588,11 @@ def main() -> int:
     approve_parser.add_argument("--replace-stale", action="store_true")
 
     args = parser.parse_args()
+    from engine_b.writer_lock import require_primary, require_writer
+    if args.command == "project" and args.dry_run:
+        require_primary()
+    else:
+        require_writer(interactive=True)
     driver = _driver()
     try:
         if args.command == "project":

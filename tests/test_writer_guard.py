@@ -263,7 +263,8 @@ def test_drain_is_not_blocked_by_its_own_lock_but_is_by_yours(capsys, monkeypatc
     capsys.readouterr()
     monkeypatch.setenv(wl.BORROW_ENV, "child")
     monkeypatch.setattr(writer_guard, "_lock_holder", lambda: {
-        "owner": wl.DRAIN_OWNER, "version": 2, "lease_id": "same",
+        "owner": wl.DRAIN_OWNER, "version": 2, "lease_id": "a"*32,
+        "proof": "b"*64, "acquired_at": "2026-01-01T00:00:00+00:00", "renewed_at": "2026-01-01T00:00:00+00:00",
         "expires_at": "2999-01-01T00:00:00+00:00", "delegate": wl._digest("child")})
     assert writer_guard.main(["check", "--minutes", "10"]) == 0
     capsys.readouterr()

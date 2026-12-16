@@ -215,3 +215,45 @@ def test_harvest_cannot_open_its_own_scheduled_lock(primary, monkeypatch):
                                     str(primary / "library/leads/pending_leads.json")])
     assert harvest_leads.main() == 3
     assert not wl.holder()
+
+
+@pytest.mark.parametrize("missing", ["proof", "delegate", "lease_id", "renewed_at"])
+def test_incomplete_v2_lock_cannot_be_borrowed_and_can_be_recovered(primary, missing):
+    lease = wl.acquire(wl.INTERACTIVE_OWNER)
+    del lease[missing]
+    wl._write_lock(lease, wl.LOCK_PATH)
+    assert wl.is_stale(wl.holder())
+    assert not wl.release(wl.INTERACTIVE_OWNER)
+    with pytest.raises(wl.WriterLockHeld):
+        wl.acquire(wl.INTERACTIVE_OWNER)
+    assert wl.recover(wl.fingerprint(), "確認測試程序停止").exists()
+
+
+@pytest.mark.parametrize("scheduled", [False, True])
+def test_alternate_document_root_cannot_authorize_neo4j(primary, monkeypatch, scheduled):
+    from intake import application
+    from loader import edge_resolution as edges
+    alt = primary.parent / "other"
+    if scheduled:
+        monkeypatch.setenv(wl.OWNER_ENV, wl.DRAIN_OWNER)
+        monkeypatch.setenv(wl.BORROW_ENV, wl.borrow_key("parent"))
+        wl.acquire(wl.DRAIN_OWNER, key="parent")
+        assert wl.require_writer()["owner"] == wl.DRAIN_OWNER
+    def forbidden(*args, **kwargs):
+        pytest.fail("未經授權不可開始操作")
+    monkeypatch.setattr(application, "_prepare_extraction_impl", forbidden)
+    monkeypatch.setattr(application, "_driver", forbidden)
+    monkeypatch.setattr(edges, "_driver", forbidden)
+    with pytest.raises(wl.WriterOwnerRefused):
+        application._load_extraction_impl("{}", "repo_full", "test", root=alt)
+    with pytest.raises(wl.WriterOwnerRefused):
+        application._apply_research_action_impl("ra_"+"a"*32, "b"*64, root=alt, load_document=forbidden)
+    with pytest.raises(wl.WriterOwnerRefused):
+        edges.project_graph(None, alt)
+    with pytest.raises(wl.WriterOwnerRefused):
+        edges.project_edge_keys(None, ["a"], alt)
+    for args in (["project"], ["approve", "test", "--approved-by", "test", "--approved-at", "today"]):
+        monkeypatch.setattr("sys.argv", ["edge_resolution", *args])
+        with pytest.raises(wl.WriterOwnerRefused):
+            edges.main()
+    assert not alt.exists()

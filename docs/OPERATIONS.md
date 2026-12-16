@@ -1773,7 +1773,7 @@ python scripts/backfill_source_dating.py --doc-id <id> --value 2026-02-03 `
 | 1 入口與副作用 | daily_task → harvest_leads 等子命令 → finalize_daily_state，另一路 scheduled_drain → writer_guard。增加本機互斥檔、每輪憑據、異常復原紀錄、收據中的代次與時間。報表只讀。 |
 | 2 權限差異 | 不增加連網、排程、模型工具、遠端寫入或 OS 帳號。工作樹內被忽略的 .writer_lock.json.sessions 含敏感值，禁止貼出、提交或送進模型。角色和隨機憑據用於同一 Windows 使用者下防誤操作，無法防惡意本機程式。 |
 | 3 最窄規則 | 既有命令白名單不擴大。只有父程序持完整憑據，Daily 收尾單獨傳遞，研究工具只收派生借用值。工作樹禁止正式寫入。手動復原不在排程路徑。 |
-| 4 契約測試 | `python -B -m pytest -q tests/test_writer_sessions.py tests/test_writer_lock.py tests/test_writer_guard.py tests/test_daily_task.py tests/test_daily_state_finalizer.py tests/test_scheduled_drain.py tests/test_codex_daily_permissions.py`。含真程序競爭、錯持有人、舊代次、跨樹、拒絕續期及錯誤收尾。 |
+| 4 契約測試 | `python -B -m pytest -q tests/test_writer_sessions.py tests/test_writer_lock.py tests/test_writer_guard.py tests/test_daily_task.py tests/test_daily_state_finalizer.py tests/test_scheduled_drain.py tests/test_codex_daily_permissions.py tests/test_intake.py tests/test_research_actions.py tests/test_edge_conflicts.py`。含真程序競爭、錯持有人、舊代次、跨樹、缺欄位、拒絕續期與錯誤收尾。入圖與重建邊即使替換資料目錄也驗互動持有權。僅建立程序時可回 RunnerNotStarted，執行中無法確認退出就隔離，含逾時後找不到終止工具。 |
 | 5 代表路徑驗證 | 已在隔離目錄測試父子交接、四份檔及終止路徑。尚待整合者核對真實 Codex 子程序的環境傳遞、程序樹停止、舊鎖清空及下一輪排程。混版期間不得啟用。若環境變數被移除就停止該步，不能放寬權限解決。 |
 
 **Routine 分工：**
