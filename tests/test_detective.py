@@ -164,6 +164,11 @@ def test_prompt_carries_the_iron_rules() -> None:
     assert all(d in prompt for d in DRAWERS)
     now = render_prompt(company="AXT", ticker="AXTI", read_scope="x", materials="", questions=[], as_of=None)
     assert "之後的任何記憶" not in now
+    for version in (now, prompt):
+        for marker in ("交叉檢查", "分產品、分區出貨", "庫存與產品組合", "認證、量產和外售",
+                       "預付與實收", "期間、單位及假設", "競爭解釋", "可觀察結果", "排除理由",
+                       "#### 線索 1", "- 抽屜：", "- 信心：", "不混級", "不為湊數"):
+            assert marker in version
 
 
 # ---- 核引文 -------------------------------------------------------------------------------------

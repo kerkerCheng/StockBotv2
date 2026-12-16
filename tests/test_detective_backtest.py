@@ -299,6 +299,67 @@ def test_lean_tally_reports_unparsed_and_missing_section() -> None:
     assert t["clues"] == 1 and t["unparsed"] == 1
 
 
+def test_tally_reads_vertical_bar_fields_before_other_drawers_in_title():
+    report = ("## 線索\n### 1．漲價可能不普遍\n**抽屜｜窗口提早關**\n**信心｜中高**　只見部分市場。\n"
+              "### 2．其他假設\n**抽屜|撐更久**\n**信心|低**　待核。\n## 逐題回答\n信心：高")
+    t = bt.lean_tally(report)
+    assert t["clues"] == 2 and t["unparsed"] == 0
+    assert t["by"]["窗口提早關"] == {"中": 1} and t["by"]["漲價"] == {}
+    assert t["by"]["撐更久"] == {"低": 1}
+    assert len(t["warnings"]) == 1 and "中高" in t["warnings"][0]
+
+
+def test_tally_inline_circled_titles_and_mixed_confidence():
+    report = ("### 線索\n**① 量超前｜提早交貨**「原文」。推一步，可能提早。信心中，未驗收。\n"
+              "**② 漲價｜組合變動**\n①先算單價。②再拆尺寸，信心中低。\n"
+              "**③ 窗口提早關｜備料**\n信心低，尚待核對。\n### 逐題回答\n**④ 漲價**。信心高。")
+    t = bt.lean_tally(report)
+    assert t["clues"] == 3 and t["unparsed"] == 0
+    assert t["lean_mid"] == 2 and t["lean_high"] == 0
+    assert t["by"]["窗口提早關"] == {"低": 1}
+    assert len(t["warnings"]) == 1 and "中低" in t["warnings"][0]
+
+
+def test_tally_keeps_bad_entries_separate_and_reports_mismatch():
+    report = ("### 線索（4 條）\n#### 線索 1｜未分級\n- 抽屜：漲價\n"
+              "#### 線索 2｜分流\n- 抽屜：窗口提早關\n- 信心：高。交貨已證實。\n"
+              "#### 線索 2｜無分類\n- 反證：漲價或量超前。\n- 信心：中。\n"
+              "### 交叉檢查\n#### 線索 4｜撐更久\n- 信心：高\n")
+    t = bt.lean_tally(report)
+    assert t["clues"] == 3 and t["unparsed"] == 2 and t["lean_high"] == -1
+    assert t["by"]["漲價"] == {} and t["by"]["量超前"] == {}
+    assert any("宣告 4" in w for w in t["warnings"])
+    assert any("編號" in w for w in t["warnings"])
+
+
+def test_tally_does_not_count_two_confidences_in_one_clue_twice():
+    t = bt.lean_tally("### 線索\n#### 線索 1｜量超前\n- 信心：中\n- 信心：高\n")
+    assert t["clues"] == t["unparsed"] == 1
+    assert any("多個信心" in w for w in t["warnings"])
+
+
+def test_tally_does_not_invent_grades_from_quote_title_or_reason():
+    report = ("### 線索\n#### 線索 1｜漲價未定\n- 抽屜：未知\n- 信心：高。\n"
+              "#### 線索 2｜量超前\n- 信心：不明（文件中未提及）\n"
+              "#### 線索 3｜撐更久\n- 觀察：「市場信心：高」（x.txt:1）\n- 信心：低。\n")
+    t = bt.lean_tally(report)
+    assert t["clues"] == 3 and t["unparsed"] == 2
+    assert t["by"]["撐更久"] == {"低": 1} and t["lean_high"] == t["lean_mid"] == 0
+    unreadable = bt.lean_tally("### 線索\n#### 線索 1｜量超前\n- 信心：未知\n")
+    assert unreadable["lean_high"] is None and unreadable["lean_mid"] is None
+
+
+def test_tally_cli_reports_an_unreadable_section_and_prints_warnings(tmp_path, capsys):
+    path = tmp_path / "REPORT.md"
+    path.write_text("### 線索\n無法驗證\n### 逐題回答\n信心：高", encoding="utf-8")
+    assert main(["detective", "tally", str(path)]) == 1
+    assert "線索段" in capsys.readouterr().err
+    path.write_text("### 線索\n#### 線索 1｜早到\n- 抽屜：量超前\n- 信心：中高。", encoding="utf-8")
+    assert main(["detective", "tally", str(path)]) == 0
+    out = capsys.readouterr()
+    assert "線索 1 條" in out.out and "非單一等級" in out.err
+
+
 def test_lean_tally_confidence_with_prefix_is_not_merged_into_next_clue() -> None:
     """3653.TW 回報（2026-11-18）：「信心：需求年限中；傳到 X 低」以前對不上，整條被默默併進下一條。"""
     report = ("## 線索\n### 線索 1｜撐更久：買方拉長\n- 信心：需求年限中；傳到 X 低。\n"

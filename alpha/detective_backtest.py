@@ -372,49 +372,88 @@ def residual_forms(text: str, entries: Sequence[MaskEntry]) -> dict[str, int]:
 
 
 # ---- 偏多強度（§3.8，機械；開封之前就能算，但只在評分時印）-------------------------------------------
-# 信心欄到第一個句號／破折號／逗號為止；取欄內第一個「高中低」（「需求年限中；傳到 X 低」→ 中）。
-# 欄內一個都沒有也算一條、記 unparsed——以前要求冒號後緊接高中低，對不上的整條被默默併進下一條（INV-3）。
-_CONF = re.compile(r"信心\**\s*[:：]\s*\**([^\n。—，,]*)")
+# 先用編號切條。舊報告無編號時才靠信心欄切，避免缺一欄時兩條合成一條。
+_CONF = re.compile(r"(?<!\w)信心\**[ \t]*[：:｜|][ \t]*\**([^\r\n。—，,]*)")
+_INLINE_CONF = re.compile(r"(?:^|[。；，,、\s])信心([高中低]+)(?=[。；，,、\s（(]|$)")
 _LEVEL = re.compile(r"高|中|低")
-_DRAWER_FIELD = re.compile(r"抽屜\**\s*[:：]\s*\**\s*(" + "|".join(DRAWERS) + ")")
-_DRAWER_ANY = re.compile("(" + "|".join(DRAWERS) + ")")
-# 標題行（「### 線索 6｜窗口提早關：…」或「**1. 撐更久——…**」）：內文提到別的抽屜（「會翻成線索 2 的量超前」）不算
-_TITLE = re.compile(r"^\s*(?:#+|\*\*)[^\n]*?(" + "|".join(DRAWERS) + ")", re.M)
-_SECTION = re.compile(r"^(#{2,4})\s*線索", re.M)
+_DRAWER_FIELD = re.compile(r"抽屜\**[ \t]*[：:｜|][ \t]*\**[ \t]*(" + "|".join(DRAWERS) + ")?")
+_DRAWER_ANY = re.compile("|".join(DRAWERS))
+_SECTION = re.compile(r"^(#{2,4})[ \t]*線索", re.M)
+_CLUE = re.compile(r"^[ \t]*(?:#{1,6}[ \t]+(?:\*\*)?|\*\*)[ \t]*(?:線索[ \t]*)?"
+                   r"(?:([0-9]{1,2})(?=[ \t.．、:：｜|】）)—*]|$)|([①-⑳]))", re.M)
+
+
+def _clue_parts(section: str, warnings: list[str]) -> list[tuple[str, str]]:
+    titles = list(_CLUE.finditer(section))
+    parts: list[tuple[str, str]] = []
+    if not titles:
+        start = 0
+        for field in _CONF.finditer(section):
+            parts.append((section[start:field.start()], field[1]))
+            start = field.end()
+        if _DRAWER_FIELD.search(section[start:]):
+            parts.append((section[start:], ""))
+        return parts
+
+    for i, title in enumerate(titles):
+        number = int(title[1] or unicodedata.normalize("NFKC", title[2]))
+        if number != i + 1:
+            warnings.append(f"第 {i + 1} 條標為 {number}，請核對編號")
+        end = titles[i + 1].start() if i + 1 < len(titles) else len(section)
+        block = section[title.start():end]
+        fields = _CONF.findall(block) or _INLINE_CONF.findall(block)
+        if len(fields) > 1:
+            warnings.append(f"第 {i + 1} 條有多個信心欄")
+        parts.append((block, fields[0] if len(fields) == 1 else ""))
+    return parts
 
 
 def lean_tally(report: str) -> dict[str, object]:
-    """回報的「線索」段 → 每條的抽屜與信心。一條線索以它的「信心：」欄結束；抽屜取這一條裡的「抽屜：」欄，
-    沒有欄位取這一條的標題行（「### 線索 1｜漲價」「**1. 漲價——**」），都沒有才退回最後一個抽屜字樣。抽不到抽屜或信心的數成 unparsed（INV-3）。
-    偏多強度＝信心「高」的線索中，量超前／漲價／撐更久的條數 − 窗口提早關的條數；「中」另算、不併。"""
+    """無法分類也計入線索。混級明報，既有回溯仍取欄內首個高中低（§3.8）。
+    偏多強度＝高信心的量超前／漲價／撐更久條數減窗口提早關條數，中信心另算。"""
     m = _SECTION.search(report)
     if not m:
-        return {"clues": 0, "unparsed": 0, "by": {}, "lean_high": None, "lean_mid": None, "section_found": False}
+        return {"clues": 0, "unparsed": 0, "by": {}, "lean_high": None, "lean_mid": None,
+                "section_found": False, "warnings": ["找不到線索段"]}
     rest = report[m.end():]
-    # 段落到下一個同級或更高級的標題為止（線索底下的「#### 1」小標題不算）
     nxt = re.compile(rf"^#{{1,{len(m.group(1))}}}(?!#)", re.M).search(rest)
     section = rest[:nxt.start()] if nxt else rest
     by: dict[str, Counter] = {d: Counter() for d in DRAWERS}
-    clues = unparsed = 0
-    chunk_start = 0
-    for c in _CONF.finditer(section):
-        chunk = section[chunk_start:c.start()]
-        chunk_start = c.end()
-        clues += 1
+    warnings: list[str] = []
+    parts = _clue_parts(section, warnings)
+    clues, unparsed = len(parts), 0
+    claimed = re.match(r"[ \t（(]*(\d+)\s*條", section)
+    if claimed and int(claimed[1]) != clues:
+        warnings.append(f"標題宣告 {claimed[1]} 條，辨識到 {clues} 條")
+    if not clues or clues > 8:
+        warnings.append(f"請核對線索段格式與條數（{clues} 條）")
+    for i, (chunk, confidence) in enumerate(parts, 1):
         fields = _DRAWER_FIELD.findall(chunk)
-        title = _TITLE.search(chunk)
-        drawer = fields[-1] if fields else title.group(1) if title else (_DRAWER_ANY.findall(chunk) or [None])[-1]
-        level = _LEVEL.search(c.group(1))
-        if drawer is None or level is None:
+        # 只接受標題或欄位。內文提到另一條的分類，不應改變這條的歸屬。
+        heading = chunk.lstrip().partition("\n")[0].removeprefix("**").partition("**")[0]
+        title = _DRAWER_ANY.search(heading)
+        drawer = fields[0] if len(fields) == 1 else None
+        if not fields and title:
+            drawer = title[0]
+        # 「不明（文件中未提及）」內的「中」並非信心。只從等級描述找，不進括號裡的理由。
+        grade = re.split(r"[（(*]", confidence, maxsplit=1)[0].strip()
+        level = _LEVEL.search(grade)
+        if not drawer or level is None:
             unparsed += 1
+            missing = "、".join(name for name, value in (("抽屜", drawer), ("信心", level)) if not value)
+            warnings.append(f"第 {i} 條無法辨識{missing}")
             continue
-        by[drawer][level.group(0)] += 1
+        if grade != level[0]:
+            warnings.append(f"第 {i} 條信心「{grade[:16]}」非單一等級，舊規則取首個等級「{level[0]}」")
+        by[drawer][level[0]] += 1
 
-    def lean(level: str) -> int:
-        return (sum(by[d][level] for d in BULL_DRAWERS) - sum(by[d][level] for d in BEAR_DRAWERS))
+    def lean(level: str) -> int | None:
+        if clues == unparsed:
+            return None  # 讀不到任何一條，不能當成正反相抵，亦不參與回溯配對。
+        return sum(by[d][level] for d in BULL_DRAWERS) - sum(by[d][level] for d in BEAR_DRAWERS)
 
     return {"clues": clues, "unparsed": unparsed, "by": {d: dict(v) for d, v in by.items()},
-            "lean_high": lean("高"), "lean_mid": lean("中"), "section_found": True}
+            "lean_high": lean("高"), "lean_mid": lean("中"), "section_found": True, "warnings": warnings}
 
 
 def pair_wins(winner_scores: Sequence[float], control_scores: Sequence[float]) -> tuple[float, int]:
