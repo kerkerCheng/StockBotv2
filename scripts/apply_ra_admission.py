@@ -90,6 +90,9 @@ def check_and_stamp(n: int, digest: str, *, pool_path: Path, root: Path, now: da
     from engine_b import todo
     from intake import actions as research_actions
 
+    from engine_b.writer_lock import require_interactive_owner
+
+    require_interactive_owner()
     current = now or datetime.now(timezone.utc)
     digest = str(digest or "").strip().lower()
     try:

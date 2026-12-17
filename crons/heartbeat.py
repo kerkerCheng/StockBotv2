@@ -2127,7 +2127,6 @@ def _pq2_item_lines(actionable: Sequence[Mapping[str, Any]], *, todo_mod: Any) -
     if len(items) > PQ2_LIST_LIMIT:
         lines.append(f"  其餘 {len(items) - PQ2_LIST_LIMIT} 筆（`python -m engine_b.todo list`）")
     decisions = [int(i["n"]) for i in items if i.get("type") == "watch_decision"]
-    others = [int(i["n"]) for i in items if i.get("type") != "watch_decision"]
     decision_note = ""
     if decisions:
         # 批次語法帶不了日期，watch_decision 的 bare go／bare pending 一定被拒（Step 1.7，第 2 輪 N-h）
@@ -2137,8 +2136,6 @@ def _pq2_item_lines(actionable: Sequence[Mapping[str, Any]], *, todo_mod: Any) -
     if suggested is None:
         # 一條建議都沒寫：照舊給範本（使用者自己填）
         batch = "批次回覆：`<編號…> go <編號…> drop <編號…> pending`"
-        if others:
-            batch += f"（例：`{others[0]} go`）"
         lines.append("  " + batch + (f"｜{decision_note}" if decision_note else ""))
         return lines
     # 2026-10-08 使用者：「待我決定的批次回覆 一樣就要給我單行可複製建議的操作」——最後一行只放那一行指令（AGENTS 收尾摘要）

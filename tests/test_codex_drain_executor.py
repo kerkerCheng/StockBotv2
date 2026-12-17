@@ -1,143 +1,263 @@
-"""正式排程切換驗收。只用假行程、暫存鎖與假輸出。"""
+"""原生 CLI 與排程整合驗收。假行程、獨立帳本，不啟動模型或實際寄送。"""
 import hashlib
+import io
+import json
+import runpy
+import subprocess
 from datetime import datetime
 from pathlib import Path
 
 import pytest
 
-from crons import codex_drain_executor as ce, drain_permissions as dp, scheduled_drain as sd
+from crons import codex_drain_executor as ce, scheduled_drain as sd
 from engine_b import routine_config, writer_lock as wl
 
-
-@pytest.mark.parametrize("argv", [
-    ["python", "-c", "pass"], ["engine_b.cli", "triage", "fake", "--go"],
-    ["engine_b.cli", "advance", "lead_"+"a"*32, "applied"],
-    ["engine_b.cli", "drain", "--routine-config", ".env"],
-    ["engine_b.cli", "triage", "lead_"+"a"*32, "--classified-by", "interactive:directed"],
-    ["engine_b.todo", "resolve", "5", "--verb", "go"],
-    ["engine_b.todo", "complete-observation", "2"], ["engine_b.cli", "registry-rescan", "--leads", "foo"],
-    ["alpha", "three-lines", "add", "foo"], ["alpha", "brief", "AAA", "--add", "x.json"],
-    ["engine_b.source_scout", "nominate", "--mark"], ["engine_b.source_scout", "trail"],
-    ["engine_b.event_watch", "semantic-queue", "--show-prescreen"],
-    ["engine_b.event_watch", "wake-queue", "--show-p"], ["engine_b.cli", "list", "--leads=foo"],
-    ["engine_b.cli", "advance", "lead_"+"b"*32, "parked", "--ref", "pq2_ref=1"],
-    ["git", "push"], ["engine_c.manual_observations", "add"], ["alpha", "live"],
-])
-def test_no_ambient_commands(tmp_path, argv):
-    with pytest.raises(ValueError):
-        dp.command(argv, None, tmp_path)
+DONE = "停下原因：清完\ndrain 完成：待你決定 0（本輪新 0）｜沒有要你批的"
 
 
-def test_requeue_is_distinct_from_preview(tmp_path):
-    args = ["engine_b.cli", "consume-fired"]
-    assert dp.command(args, None, tmp_path)[1][-2:] == args
-    assert dp.command(args + ["--dry-run"], None, tmp_path)[1][-3:] == args + ["--dry-run"]
-    assert '["engine_b.cli","consume-fired"]' in dp.HELP and "--dry-run 只預覽" in dp.HELP
+def test_command_receipt_excludes_git_message():
+    assert ce._label("git commit -m confidential") == "shell"
+    assert ce._label(r"& '.venv\Scripts\python.exe' -X utf8 -m engine_b.cli counts") == "engine_b.cli counts"
 
 
-def test_argv_and_spec(tmp_path):
-    args = ["engine_b.event_watch", "judge", "ew_1", "--note", "話中有 & | $()"]
-    assert dp.command(args, None, tmp_path)[1][-len(args):] == args
-    key, cmd = dp.command(["alpha", "brief", "XYZ", "--add", "@spec"], "{}", tmp_path)
-    assert key == "alpha brief" and Path(cmd[-1]).parent == tmp_path
-    assert Path(cmd[-1]).read_text() == "{}"
-
-
-def test_config_and_native_permissions():
-    assert routine_config.load_drain()["executor"] == "codex"
-    args = ce._args("codex")
-    assert "shell_tool" in args and "plugins" in args and "hooks" in args
-    assert "permissions.drain.network.enabled=false" in args
-    assert not any("workspace-write" in x or "bypass" in x for x in args)
-
-
-@pytest.mark.parametrize("change", ["profile", "mcp", "network", "model", "config", "roots"])
-def test_reject_policy_drift(tmp_path, change):
-    server = object.__new__(ce.Server)
-    info = {"thread": {"id": "session"}, "model": ce.cli.MODEL, "modelProvider": "openai",
-            "reasoningEffort": ce.cli.EFFORT, "approvalPolicy": "never", "cwd": str(tmp_path),
-            "activePermissionProfile": {"id": "drain"}, "runtimeWorkspaceRoots": [str(tmp_path)],
-            "sandbox": {"type": "readOnly", "networkAccess": False}}
-    if change == "profile":
-        info["activePermissionProfile"]["id"] = "other"
-    if change == "network":
-        info["sandbox"]["networkAccess"] = True
-    if change == "model":
-        info["model"] = "other"
-    if change == "roots":
-        info["runtimeWorkspaceRoots"].append("other")
-    responses = iter([{}, info, {"data": [{"tools": {"cmd": True}}] if change == "mcp" else []},
-                      {"config": {"mcp_servers": {"other": {}} if change == "config" else {}}}])
-    server.request = lambda *a: next(responses)
-    server.send = lambda *a: None
-    with pytest.raises(ce.cli.CapabilityViolation):
-        server.start(tmp_path, "test")
-
-
-def test_borrowed_lock_rechecked_each_time(tmp_path, monkeypatch):
-    path = tmp_path / "lock"
-    wl.acquire(wl.DRAIN_OWNER, path=path, key="one")
-    prior = wl.holder
-    monkeypatch.setattr(wl, "holder", lambda patharg=None: prior(path))
-    monkeypatch.setattr(wl, "require_primary", lambda: None)
-    env = {wl.OWNER_ENV: wl.DRAIN_OWNER, wl.BORROW_ENV: wl.borrow_key("one")}
-    b = dp.Bridge(env, 0, tmp_path, [])
-    assert b({"argv": ["check"]})[0]
-    assert not b({"argv": ["engine_b.todo", "resolve", "2"]})[0]
-    assert wl.release(wl.DRAIN_OWNER, path=path, key="one")
-    wl.acquire(wl.DRAIN_OWNER, path=path, key="two")
+def test_executor_uses_native_approval_and_no_tool_proxy(monkeypatch, tmp_path):
+    monkeypatch.setattr(ce.cli, "app_binary", lambda: "fixture")
+    env = sd.child_env({"USERPROFILE": "C:/test", "SECRET": "private", wl.FINALIZE_ENV: "final"})
     with pytest.raises(wl.WriterOwnerRefused):
-        b({"argv": ["check"]})
+        ce.invocation(tmp_path, env)
+    env[wl.BORROW_ENV] = "borrow"
+    argv, child = ce.invocation(tmp_path, env)
+    assert argv[:5] == ["fixture", "exec", "--cd", str(tmp_path), "--approve-for-me"]
+    assert {"--ignore-user-config", "--strict-config", "--ephemeral", "--json", 'windows.sandbox="unelevated"'} <= set(argv)
+    assert argv[-1] == "-" and not any("danger" in a or a == "--trust" or "borrow" in a for a in argv)
+    assert not {"shell_tool", "unified_exec", "multi_agent", "app-server", "--add-dir"} & set(argv)
+    assert child[wl.OWNER_ENV] == wl.DRAIN_OWNER and child[wl.BORROW_ENV] == "borrow"
+    assert "private" not in child.values() and wl.FINALIZE_ENV not in child
+    assert not (sd.ROOT / "crons/drain_permissions.py").exists()
 
 
-@pytest.mark.parametrize("case", ["ok", "unexpected", "unknown", "not_started", "malformed", "timeout"])
-def test_windows_entry_uses_original_skill_and_no_claude(tmp_path, monkeypatch, case):
+def test_codex_config_needs_no_claude(tmp_path):
+    data = json.loads(routine_config.DEFAULT_CONFIG.read_text(encoding="utf8"))
+    data["drain"] = {k: v for k, v in data["drain"].items() if not k.startswith("claude_")}
+    data["drain"]["executor"] = "codex"
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps(data), encoding="utf8")
+    assert routine_config.load_drain(path)["claude_path_resolved"] is None
+
+
+def stream(case):
+    yield {"type": "thread.started", "thread_id": "trial"}
+    yield {"type": "turn.started"}
+    yield {"type": "item.completed", "item": {"type": "agent_message", "phase": "commentary", "text": "尚未完成"}}
+    yield {"type": "item.started", "item": {"type": "tool_call", "tool": "exec"}}
+    if case in ("sandbox_retry", "refused_retry", "open_failed"):
+        yield {"type": "item.completed", "item": {"type": "command_execution", "status": "failed",
+               "aggregated_output": "python: can't open file 'writer_guard.py'" if case == "open_failed" else "",
+               "command": "python scripts/writer_guard.py check", "exit_code": 1 if case == "sandbox_retry" else 2}}
+    if case not in ("empty", "missing_guard"):
+        yield {"type": "item.completed", "item": {"type": "command_execution",
+               "status": "failed" if case.startswith("skip") else "completed",
+               "command": r"& '.venv\Scripts\python.exe' scripts\writer_guard.py check --minutes 80",
+               "aggregated_output": json.dumps({"safe": not case.startswith("skip"),
+                                                "owner": "interactive" if case == "wrong_owner" else wl.DRAIN_OWNER}),
+               "exit_code": 2 if case.startswith("skip") else 0}}
+    if case in ("skip", "skip_uncertain"):
+        return  # 父程序現在就終止 CLI，沒有正常收尾事件
+    if case != "empty":
+        yield {"type": "item.completed", "item": {"type": "command_execution", "status": "completed",
+               "command": "Get-Content skills/research-drain/SKILL.md", "exit_code": 0}}
+        if case in ("help", "stdlib"):
+            yield {"type": "item.completed", "item": {"type": "command_execution", "status": "completed",
+                   "command": "python -m engine_b.cli --help" if case == "help" else "python -m json.tool",
+                   "exit_code": 0}}
+        elif case != "preview":
+            yield {"type": "item.completed", "item": {"type": "command_execution",
+                   "status": "failed" if case == "failed_work" else "completed",
+                   "command": "python -m engine_b.cli counts", "exit_code": 1 if case == "failed_work" else 0}}
+        yield {"type": "item.completed", "item": {"type": "command_execution", "status": "completed",
+               "command": "python scripts/prepare_research_action.py --dry-run --action-file private-data",
+               "aggregated_output": "private-data", "exit_code": 0}}
+    if case == "midrun":
+        yield {"type": "item.completed", "item": {"type": "command_execution", "status": "failed",
+               "command": "python scripts/writer_guard.py check", "exit_code": 2,
+               "aggregated_output": json.dumps({"safe": False, "owner": wl.DRAIN_OWNER})}}
+        return
+    yield {"type": "item.completed", "item": {"type": "tool_call", "tool": "exec"}}
+    yield {"type": "item.completed", "item": {"type": "web_search", "query": "private-data"}}
+    yield {"type": "item.completed", "item": {"type": "agent_message", "phase": "final_answer",
+                                            "text": "做完了" if case == "bad_summary" else DONE}}
+    if case == "interrupted":
+        return
+    if case == "error":
+        yield {"type": "turn.failed", "error": {"message": "private-data"}}
+    yield {"type": "turn.completed", "usage": {"input_tokens": 91}}
+
+
+@pytest.mark.parametrize("case", ["ok", "preview", "skip", "missing_guard", "failed_work", "sandbox_retry",
+                                  "help", "stdlib", "skip_uncertain", "refused_retry", "not_started",
+                                  "wrong_owner", "open_failed", "midrun",
+                                  "timeout", "missing_kill", "kill_timeout",
+                                  "unknown", "noexit", "nonzero", "bad_summary", "interrupted", "error", "empty"])
+def test_scheduled_native_cli(tmp_path, monkeypatch, case):
     from engine_b import todo_ledger as tl
-    at = datetime(2026, 12, 17, 6, 2, tzinfo=sd._tz())
-    cfg = routine_config.load_drain()
-    path = tmp_path / "lock"
-    prior = wl.holder
-    monkeypatch.setattr(wl, "holder", lambda arg=None: prior(path))
-    monkeypatch.setattr(wl, "require_primary", lambda: None)
+
+    at = datetime(2026, 12, 18, 6, 2, tzinfo=sd._tz())
+    lock = tmp_path / "lease"
+    skill = tmp_path / "skills/research-drain/SKILL.md"
+    skill.parent.mkdir(parents=True)
+    skill.write_text("original skill", encoding="utf8")
     monkeypatch.setattr(sd, "collect_round_ledger", lambda *a: [tl.LedgerCount(k, k, 0) for k in tl.ROUND_KEYS])
     monkeypatch.setattr(sd, "claude_argv", lambda *a: pytest.fail("禁止回退"))
-    monkeypatch.setattr(ce.cli, "_preflight", lambda *a: pytest.fail("禁止真實模型"))
+    monkeypatch.setattr(ce.cli, "app_binary", lambda: "fixture")
     sent = []
+    uncertain = {"missing_kill", "kill_timeout", "unknown", "noexit", "skip_uncertain"}
+    killed = []
 
-    def fake(prompt, dispatch, *, deadline, receipt, instructions):
-        assert ce.SKILL.read_bytes().decode("utf8") in instructions and "Codex" in prompt
-        assert "claude -p" not in prompt and dispatch.env[wl.BORROW_ENV] not in instructions
-        assert dispatch({"argv": ["check"]})[0]
-        if case == "not_started":
-            raise ce.NotStarted("測試")
-        receipt.update(init={"model": ce.cli.MODEL, "session_id": "trial"}, exit=0,
-                       usage={"inputTokens": 91}, searches=0)
-        if case == "unexpected":
-            raise ce.cli.CapabilityViolation("test")
-        if case == "timeout":
-            raise TimeoutError
-        if case == "unknown":
-            receipt["tree_kill_failed"] = True
-        receipt["commands"].append({"command": "engine_b.cli counts", "exit": 0})
-        if case == "malformed":
-            return "做完了"
-        return "停下原因：清完\ndrain 完成：待你決定 0（本輪新 0）｜沒有要你批的"
+    def kill(pid):
+        assert pid == 123
+        killed.append(pid)
+        if case == "missing_kill":
+            raise FileNotFoundError("taskkill.exe")
+        if case == "kill_timeout":
+            raise subprocess.TimeoutExpired("taskkill", 1)
+        return case not in ("unknown", "skip_uncertain")
 
-    monkeypatch.setattr(ce, "_session", fake)
-    run = sd.run
-    if case == "not_started":
-        import runpy
-        run = runpy.run_path(sd.__file__)["run"]
-    result = run(now=lambda: at, load=lambda: cfg, out_dir=tmp_path, lock_path=path, root=tmp_path,
-                    guard=lambda *a: {"safe": True}, git=lambda *a: "",
-                    send_brief=lambda d: sent.append(d) or {"status": "sent"})
+    class Fake:
+        pid = 123
+        waits = 0
+
+        def __init__(self, argv, **kwargs):
+            assert kwargs["cwd"] == str(tmp_path) and argv[1] == "exec"
+            assert "--approve-for-me" in argv and not kwargs.get("shell")
+            if case == "not_started":
+                raise FileNotFoundError("codex")
+            env = kwargs["env"]
+            assert wl.holder(lock)["delegate"] == hashlib.sha256(env[wl.BORROW_ENV].encode()).hexdigest()
+            assert env[wl.OWNER_ENV] == wl.DRAIN_OWNER
+            self.stdin = io.BytesIO()
+            self.stdout = io.BytesIO(b"".join((json.dumps(event) + "\n").encode() for event in stream(case)))
+
+        def wait(self, timeout):
+            self.waits += 1
+            if case == "noexit" or self.waits == 1 and case in (uncertain - {"skip_uncertain"}) | {"timeout"}:
+                raise subprocess.TimeoutExpired("fixture", timeout)
+            return 1 if case == "nonzero" else 0
+
+        def kill(self):
+            pass
+
+    monkeypatch.setattr(sd, "_kill_tree", kill)
+    monkeypatch.setattr(sd.subprocess, "Popen", Fake)
+    run = runpy.run_path(sd.__file__)["run"] if case == "not_started" else sd.run
+    result = run(now=lambda: at, load=routine_config.load_drain, out_dir=tmp_path, lock_path=lock,
+                 root=tmp_path, guard=lambda *a: {"safe": True}, git=lambda *a: "",
+                 send_brief=lambda day: sent.append(day) or {"status": "sent"})
     assert result["executor"] == "codex" and sent == [at.date()]
-    assert result["status"] == {"ok": "ok", "timeout": "timeout", "unexpected": "capability_violation"}.get(case, "failed")
+    expected = {"ok": "ok", "sandbox_retry": "ok", "open_failed": "ok", "skip": "skipped", "timeout": "timeout"}
+    assert result["status"] == expected.get(case, "failed"), result.get("reason")
+    if case in ("skip", "skip_uncertain", "refused_retry", "midrun", "wrong_owner"):
+        assert killed == [123]
+    if case == "midrun":
+        assert "writer_check_interrupted" in result["reason"]
+    assert "private-data" not in json.dumps(result)
     if case == "ok":
-        assert result["skill_sha256"] == hashlib.sha256(ce.SKILL.read_bytes()).hexdigest()
-        assert result["model"] == ce.cli.MODEL and result["session_id"] == "trial"
-        assert result["usage"]["inputTokens"] == 91
-    if case == "unknown":
-        assert wl.holder(path)["quarantined"] and result["writer_lock"]["recovery_required"]
+        assert result["skill_sha256"] == hashlib.sha256(skill.read_bytes()).hexdigest()
+        assert result["configured_model"] == ce.cli.MODEL and result["session_id"] == "trial"
+        assert result["usage"]["input_tokens"] == 91 and result["searches"] == 1
+        assert result["commands"][0]["command"] == "scripts.writer_guard check"
+        assert result["commands"][-1]["command"] == "scripts/prepare_research_action.py"
+        assert result["commands"][-1]["preview"]
+    if case in uncertain:
+        assert wl.holder(lock)["quarantined"] and result["writer_lock"]["recovery_required"]
+        assert result["writer_lock"]["released"] is False
     else:
-        assert result["writer_lock"]["released"] and not path.exists()
+        assert result["writer_lock"]["released"] and not lock.exists()
+
+
+def test_scheduled_can_propose_but_not_decide(monkeypatch):
+    from engine_b import todo
+    from scripts import record_trade
+    from thesis import pending_lifecycle
+
+    monkeypatch.setenv(wl.OWNER_ENV, wl.DRAIN_OWNER)
+    pool = todo.empty_pool()
+    item = todo.upsert(pool, item_type="ra_admission", ref_id="test", title="test", hint="test", source="test")
+    todo.recommend(pool, item["n"], "go", reason="test", judgment="test")
+    with pytest.raises(wl.WriterOwnerRefused):
+        todo.resolve(pool, item["n"], "drop", reason="未授權")
+    for call in [todo.complete_engine_c_observation, todo.complete_theme_cohort,
+                 todo.complete_registry_batch, todo.complete_thesis_mutation]:
+        with pytest.raises(wl.WriterOwnerRefused):
+            call(pool, item["n"])
+    with pytest.raises(wl.WriterOwnerRefused):
+        todo.complete_ra_admission(pool, item["n"], action_digest="fixture")
+    with pytest.raises(wl.WriterOwnerRefused):
+        pending_lifecycle.apply_proposal("fixture")
+    with pytest.raises(wl.WriterOwnerRefused):
+        record_trade.main([])
+    with pytest.raises(wl.WriterOwnerRefused):
+        todo.main(["resolve", "1", "--verb", "go"])
+    assert not item.get("resolved_at")
+
+
+def test_admission_review_controls_display_only(tmp_path, monkeypatch):
+    from engine_b import admission_audit as audit, todo
+    from crons import daily_brief, heartbeat
+
+    path = tmp_path / "audit.jsonl"
+    path.touch()
+    monkeypatch.setattr(audit, "LEDGER_PATH", path)
+    monkeypatch.setattr(audit, "sampled", lambda n, every: True)
+    pool = todo.empty_pool()
+    item = todo.upsert(pool, item_type="ra_admission", ref_id="test", title="test", hint="test", source="test")
+    item["added_at"] = "2026-12-17T02:00:00Z"
+    todo.recommend(pool, item["n"], "go", reason="test", judgment="test")
+    for state in ("待核", "有缺陷", "乾淨"):
+        if state != "待核":
+            row = dict(n=item["n"], found_by="抽查", date="2026-12-17", verdict=state,
+                       defects=[] if state == "乾淨" else ["未核實"], note="fixture")
+            path.write_text(json.dumps(row), encoding="utf8")
+        view = todo.actionable_items(pool)
+        lines, batch = daily_brief.decisions_block(actionable=view, problem=None, todo_mod=todo)
+        assert heartbeat.recommended_batch(view)[0] == batch
+        assert batch == ("1 go" if state == "乾淨" else None)
+        if not batch:
+            assert state in "".join(lines)
+            assert "1 go" not in "".join(heartbeat._pq2_item_lines(view, todo_mod=todo))
+        assert item["recommendation"]["verb"] == "go" and not item["resolved_at"]
+
+
+@pytest.mark.parametrize("target", [dict(wake_brief="co:axt"), dict(wake_pq2=1), dict(hypothesis_ref="h1"),
+                                    dict(wake_lead="lead1")])
+@pytest.mark.parametrize("due,expires", [("TBD", "2026-12-20"), ("2026-12-20", "TBD"),
+                                          ("2026-12-21", "2026-12-20")])
+def test_invalid_date_cannot_create_never_expiring_wait(target, due, expires):
+    from engine_b import event_watch as ew
+
+    data = {"watches": []}
+    with pytest.raises(ew.EventWatchError):
+        ew.add_watch(data, kind="date", until=due, expires=expires, **target)
+    assert not data["watches"]
+
+
+def test_direct_human_writes_refuse_borrower(monkeypatch, tmp_path):
+    from fetchers import gsheets
+    from loader import load_to_neo4j as loader
+    from portfolio import looked_log
+    from scripts import apply_ra_admission, backfill_source_quotes, record_trade
+    import sys
+
+    monkeypatch.setenv(wl.OWNER_ENV, wl.DRAIN_OWNER)
+    monkeypatch.setattr(record_trade, "TRADE_LOG", tmp_path / "trade")
+    monkeypatch.setattr(sys, "argv", ["backfill_source_quotes", "--extractions", str(tmp_path)])
+    for write in (lambda: apply_ra_admission.check_and_stamp(1, "a" * 64, root=tmp_path, pool_path=tmp_path / "pool"),
+                  lambda: loader.load({}, None), lambda: loader._execute(None, "test"), backfill_source_quotes.main,
+                  lambda: record_trade.looked_main([]), lambda: record_trade._append_trade({}),
+                  lambda: looked_log.append({}, path=tmp_path / "looked"), lambda: gsheets._get_service(writable=True)):
+        with pytest.raises(wl.WriterOwnerRefused):
+            write()
+    assert not list(tmp_path.iterdir())
+    monkeypatch.delenv(wl.OWNER_ENV)
+    monkeypatch.setenv(wl.BORROW_ENV, "test")
+    with pytest.raises(wl.WriterOwnerRefused):
+        wl.require_interactive_owner()

@@ -255,6 +255,9 @@ def repeat_of(entry: Mapping[str, Any], entries: Iterable[LookedEntry], *, today
 def append(entry: Mapping[str, Any], path: Path | None = None) -> Path:
     """append 一列（已由 `build_entry` 驗過）；只 append，永不改寫既有行。檔尾若是上次寫到一半留下的半行（沒有換行），
     先補一個換行再寫——半行照樣是壞行（`load` 報出來），新的一列不會黏上去一起壞掉（11-04 R2）。"""
+    from engine_b.writer_lock import require_interactive_owner
+
+    require_interactive_owner()
     parse_entry(entry)
     target = path or LOOKED_LOG
     target.parent.mkdir(parents=True, exist_ok=True)

@@ -4,7 +4,7 @@
 範本照 daily（`scripts/register_daily_task.py`）：`InteractiveToken`（只在使用者已登入時執行）、`IgnoreNew`（同時只跑一份）、
 入口是 Python；差在三處——①沒有 Triggers；②`StartWhenAvailable=false`（沒有時間觸發，寫明以免誤會成「錯過就補跑」）；
 ③入口用 **pythonw.exe**：一輪要跑好幾個小時，主控台視窗被誤關＝整輪被殺（子行程一律 CREATE_NO_WINDOW）。
-時限來自 config `drain.execution_time_limit_minutes`（claude 行程自己的時限是 `timeout_minutes`，這一層是保險）。
+時限來自 config `drain.execution_time_limit_minutes`（CLI 行程自己的時限是 `timeout_minutes`，這一層是保險）。
 2026-12-10 起同一支也註冊**照寄**的工作 `drain.brief_deadline_task_name`（每天 `drain.brief_deadline_local` 一次，
 `crons/brief_send.py deadline`：短版跟著 drain 走，drain 沒在那之前收尾就照寄）；`--apply`／`--disable` 兩個一起。
 
@@ -36,7 +36,7 @@ _NS = {"t": "http://schemas.microsoft.com/windows/2004/02/mit/task"}
 _TEMPLATE = """<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.3" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Description>StockBotv2 scheduled drain (trial): no trigger of its own; started only by StockBotv2-Daily's last step. Runs crons\\scheduled_drain.py run (writer_guard, own lock identity, claude -p in auto permission mode). Settings come from config/daily_routine.json "drain"; change them there and re-run scripts/register_drain_task.py --apply.</Description>
+    <Description>StockBotv2 排程研究試跑由 Daily 觸發，執行 crons\\scheduled_drain.py run。獨立持鎖，執行器依 config/daily_routine.json 的 drain 設定。</Description>
     <URI>\\{task_name}</URI>
   </RegistrationInfo>
   <Principals>

@@ -20,8 +20,8 @@ push，塞進 daily 等於把 daily 的無人值守權限一次加寬到研究�
      session 留下、還沒 commit 的新研究檔（規則住 `scripts/writer_guard.py`）：這一輪照跑、prompt 寫明不碰它們，
      跑完由程式核對它們的內容沒變、也沒被 `git add`；
   ② 以 `scheduled_drain` 身分取寫入鎖（TTL＝時限＋15 分）——你在別的視窗跑 check／acquire 會被它擋，不再是兩個 interactive；
-  ③ 跑 `claude -p`，權限模式 `auto`：和你自己開的視窗同一個分類器，**不加 allowedTools、不跳過權限**；init 事件的
-     permissionMode 不是 auto 就殺整個行程樹（同 daily 的能力檢查：旗標被 CLI 改寫或忽略時，紀錄說了算）；
+  ③ 用本機 CLI 原生執行同一份 research-drain。Codex 用 --approve-for-me，Claude 用 auto。
+     共用專案目錄、寫入身分、時限與收尾，不接管研究工具，不自動回退。
   ④ 鎖內核帳，寫 `drain_run_<日期>.json` 並記錄放鎖結果。無法確認行程樹退出時隔離，留待查核。
 - `status_line()`：短版頂端一行「今天 drain：跑完幾點到幾點／還在跑／跳過／失敗／沒觸發」——斷了當天自己出現，不用你問
   （L13：成功與失敗不得同形；A 試跑時「跳過」和「沒觸發」都不推，兩者長得一樣）。2026-12-10 起短版跟著 drain 走
@@ -60,7 +60,7 @@ RUN_SCHEMA = "drain-run-v1"
 OWNER_ENV = "STOCKBOT_WRITER_OWNER"
 #: Windows：子行程不開主控台視窗（工作用 pythonw 跑，自己沒有主控台；不加這個旗標，每個子行程都會閃一個視窗）。
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-#: 鎖比時限多留的分鐘數：行程被殺之後最多再擋別人這麼久（之後鎖變 stale，任何人可接手）。
+#: 鎖比時限多留的分鐘數：行程被殺之後最多再擋別人這麼久（之後鎖變 stale，須人工核對）。
 LOCK_SLACK_MINUTES = 15
 DONE_PREFIX = "drain 完成"
 SKIP_PREFIX = "排程喚醒跳過"
@@ -72,10 +72,13 @@ CLEARED_WORDS = ("清完", "做完")
 EXPECTED_PERMISSION_MODE = "auto"
 
 PROMPT = (
-    "排程喚醒（B 試跑：daily 收工後由 Windows 工作 StockBotv2-Drain 觸發，claude -p 無人值守；使用者 2026-12-06 同意）。"
-    "用 Skill 工具執行 research-drain（canonical：skills/research-drain/SKILL.md），照它的「排程喚醒」段跑一輪："
-    "Step 0 的 writer_guard check 不過就只印一行「排程喚醒跳過：<原因>」後結束、不重試；不做深；gate 一個都不鬆，"
-    "撞到 gate 照常掛號後接著做下一件；跑完照常收尾（commit、push、重算、放鎖）；研究日誌那一節標題寫「（排程喚醒）」。"
+    "排程喚醒（B 試跑：daily 收工後由 Windows 工作 StockBotv2-Drain 無人值守觸發）。"
+    "請使用本專案的 research-drain skill，完整讀取 skills/research-drain/SKILL.md，照「排程喚醒」段跑一輪。"
+    "以原生 shell 直接執行既有命令，使用 .venv 的 Python。維持 scheduled_drain 身分，不顯示憑據。"
+    "父程序已持鎖並負責放鎖、結帳和寄送，不自行操作排程或釋放鎖。需要連線或提交時，只可對該次必要命令走原生自動審核，不新增永久規則，拒絕就記下未完成原因。"
+    "Step 0 單獨執行 scripts/writer_guard.py check，保留完整 JSON，不接管線。guard 回 safe=false 即停止、不重試。"
+    "檢查成功才繼續。依 skill 跑既有研究或盤點命令。不做深，不過人工 gate。"
+    "撞到 gate 照常掛號後接著做下一件。研究日誌那一節標題寫「（排程喚醒）」。"
     "最後一行之前單獨一行寫：停下原因：清完｜time｜quota｜error（照 skill「排程喚醒」段；不跑 close-round）。"
     "回覆的最後一行單獨寫：drain 完成：待你決定 N（本輪新 K）｜<批次行，或「沒有要你批的」>"
 )
@@ -92,11 +95,11 @@ def wrap_up_note(cfg: Mapping[str, Any]) -> str:
     if not wrap or not deadline:
         return ""
     return (f"\n\n收工時刻 {wrap[0]:02d}:{wrap[1]:02d}（台北）：到了就不再開新的一項——手上這一項做到終局（packet／誠實 park／"
-            "排入 pq1），照常收尾（commit、push、重算、放鎖）。**收工時刻之前不以「剩的時間做不完下一項」停**："
+            "排入 pq1），照排程規則收尾。**收工時刻之前不以「剩的時間做不完下一項」停**："
             "那是預測（skill「排程喚醒」段；H13）——照順序開下一項，到了收工時刻還沒做完就把它帶到上面三種終局之一；"
             "提早停的入口會記成「收工時刻前就自己停了」。使用者的 Discord 短版等你收尾才寄，最晚 "
-            f"{deadline[0]:02d}:{deadline[1]:02d} 照寄（寫明還在跑）。看時間用 writer_guard check 輸出的 now_local"
-            "（Git Bash 的 date 印 UTC）。")
+            f"{deadline[0]:02d}:{deadline[1]:02d} 照寄（寫明還在跑）。開工時間取 Step 0 的 now_local。"
+            "之後看台北時間用 PowerShell [DateTimeOffset]::UtcNow.ToOffset([TimeSpan]::FromHours(8))，不要重跑開工檢查。")
 
 
 def park_note(paths: list[str]) -> str:
@@ -249,8 +252,12 @@ class RunnerNotStarted(RuntimeError):
 def stream_claude(argv: list[str], *, prompt: str, env: Mapping[str, str], stderr_path: Path,
                   timeout_minutes: float, cwd: Path = ROOT,
                   kill: Callable[[int], bool] = _kill_tree) -> dict[str, Any]:
-    """跑一次 `claude -p`：stdout 逐行讀（只留 init 與 result 兩個事件，完整對話 CLI 自己存在 ~/.claude/projects/）；
-    init 的 permissionMode 不是 auto 就殺整個行程樹；逾時也殺整個行程樹（Windows 殺父行程不會連帶殺子行程）。"""
+    return _stream_cli(argv, prompt=prompt, env=env, stderr_path=stderr_path, timeout_minutes=timeout_minutes,
+                       cwd=cwd, kill=kill)
+
+
+def _stream_cli(argv, *, prompt, env, stderr_path, timeout_minutes, cwd, kill, codex=None):
+    """兩種原生 CLI 共用同一個程序生命週期。逾時終止整棵行程樹。"""
     stderr_path.parent.mkdir(parents=True, exist_ok=True)
     seen: dict[str, Any] = {"init": None, "result": None, "violation": None, "events": 0}
     # Phase 9E Step 9E.2 第 5 點：模型回合數與工具呼叫次數從 stream 數（只記、不印給人、不擋）。同一則訊息可能分多個事件送，
@@ -275,16 +282,29 @@ def stream_claude(argv: list[str], *, prompt: str, env: Mapping[str, str], stder
                 seen["tree_kill_failed"] = True
                 proc.kill()
 
-        def pump() -> None:
+        def read_events() -> None:
             assert proc.stdout is not None
             for raw in proc.stdout:
                 try:
                     event = json.loads(raw.decode("utf-8", errors="replace"))
                 except ValueError:
+                    if codex is not None:
+                        codex.error = "invalid_json"
                     continue
                 if not isinstance(event, dict):
+                    if codex is not None:
+                        codex.error = "invalid_event"
                     continue
                 seen["events"] += 1
+                if codex is not None:
+                    try:
+                        codex.observe(event)
+                        if codex.refused and not seen.get("guard_abort"):
+                            seen["guard_abort"] = True
+                            stop()
+                    except (TypeError, ValueError, KeyError, AttributeError):
+                        codex.error = "invalid_event"
+                    continue
                 if event.get("type") == "system" and event.get("subtype") == "init" and seen["init"] is None:
                     seen["init"] = {k: event.get(k) for k in ("session_id", "model", "permissionMode", "cwd")}
                     if event.get("permissionMode") != EXPECTED_PERMISSION_MODE:
@@ -299,6 +319,13 @@ def stream_claude(argv: list[str], *, prompt: str, env: Mapping[str, str], stder
                     for n, block in enumerate(message.get("content") or ()):
                         if isinstance(block, Mapping) and block.get("type") == "tool_use":
                             tools.add(str(block.get("id") or f"event-{seen['events']}-{n}"))
+
+        def pump() -> None:
+            try:
+                read_events()
+            except Exception as exc:
+                seen["violation"] = "讀取 CLI 收據失敗 " + type(exc).__name__
+                stop()
 
         reader = threading.Thread(target=pump, daemon=True)
         reader.start()
@@ -319,8 +346,11 @@ def stream_claude(argv: list[str], *, prompt: str, env: Mapping[str, str], stder
             except subprocess.TimeoutExpired:
                 code = None
         reader.join(timeout=60)
-    return {"exit": code, "timed_out": timed_out, "stream_open": reader.is_alive(),
-            **seen, "stream_turns": len(turns), "tool_calls": len(tools)}
+    seen.update(stream_turns=len(turns), tool_calls=len(tools))
+    if codex is not None and not reader.is_alive():
+        from engine_b.writer_lock import BORROW_ENV
+        seen.update(codex.finish(code, token=env[BORROW_ENV]))
+    return {"exit": code, "timed_out": timed_out, "stream_open": reader.is_alive(), **seen}
 
 
 def _marked_line(text: str, prefix: str) -> str | None:
@@ -349,6 +379,8 @@ def classify(outcome: Mapping[str, Any], *, timeout_minutes: float) -> dict[str,
     if not isinstance(result, Mapping):
         return {"status": "failed", "reason": f"沒有 result 事件（exit {outcome.get('exit')}）——看 stderr 檔"}
     text = str(result.get("result") or "")
+    if outcome.get("guard_abort") and text == "writer_check_refused":
+        return {"status": "skipped", "reason": "Step 0 writer_guard check 拒絕，已停止本輪"}
     if result.get("is_error") or result.get("subtype") != "success":
         last = next((line.strip() for line in reversed(text.splitlines()) if line.strip()), "")
         return {"status": "failed", "reason": f"{result.get('subtype')}：{last[:200]}"}
@@ -498,7 +530,7 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
                guard: Callable[[float, Mapping[str, str]], Mapping[str, Any]] = _guard,
                runner: Callable[..., Mapping[str, Any]] = stream_claude,
                git: Callable[..., str] = _git, lock_path: Path | None = None, root: Path = ROOT) -> dict[str, Any]:
-    """一輪：guard → 取鎖並重驗 → claude -p（auto）→ 核帳 → 放鎖或隔離。例外寫進紀錄（pythonw 沒有主控台）。"""
+    """一輪：guard → 取鎖並重驗 → 原生 CLI → 核帳 → 放鎖或隔離。例外寫進紀錄（pythonw 沒有主控台）。"""
     from engine_b.routine_config import load_drain
     import secrets
     from engine_b.writer_lock import BORROW_ENV, WriterLockHeld, acquire, borrow_key, quarantine, release
@@ -512,7 +544,7 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
         "status": "running", "reason": None, "guard": None, "head_before": None, "head_after": None,
         "commits": None, "dirty_after": None, "parked": None, "exit": None, "init": None, "events": None,
         "done_line": None,
-        # 此入口仍只會啟動 Claude。設定、實際回報與執行錯誤分開，跳過不冒充已呼叫。
+        # 依設定啟動一個執行器。設定、實際回報與執行錯誤分開，跳過不冒充已呼叫。
         "executor": None, "configured_model": None, "configured_effort": None,
         "model": None, "session_id": None, "usage": None, "error": None,
         # 一輪的結帳（Phase 9E Step 9E.1；`round_fields`）：跑過的那一輪才有；跳過、設定讀不到、例外中止的照舊沒有
@@ -578,17 +610,19 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
         if not checked.get("safe") or set(checked.get("parked") or []) != set(parked):
             return finish("skipped", "取得鎖後工作樹或避讓條件已變")
         record["head_before"] = git("rev-parse", "HEAD") or None
+        record["skill_sha256"] = _sha256(root / "skills/research-drain/SKILL.md")
+        if executor == "codex":
+            if not record["skill_sha256"]:
+                raise RunnerNotStarted("缺少 research-drain skill")
+            argv, native_env = codex.invocation(root, env)
         _save(path, record)
         try:
             if executor == "codex":
-                instruction = prompt.replace("claude -p", "Codex").replace("用 Skill 工具執行", "執行已載入的")
-                try:
-                    outcome = codex.run(prompt=instruction, env=env, timeout_minutes=float(cfg["timeout_minutes"]))
-                except codex.NotStarted as exc:
-                    # pythonw 以腳本啟動，__main__ 與 crons.scheduled_drain 的例外型別不同。
-                    raise RunnerNotStarted(str(exc)) from exc
-                record.update(skill_sha256=outcome.get("skill_sha256"), commands=outcome.get("commands"),
-                              searches=outcome.get("searches"))
+                outcome = _stream_cli(argv, prompt=prompt, env=native_env, cwd=root, codex=codex.Receipt(),
+                                      stderr_path=Path(record["stderr_log"]), kill=_kill_tree,
+                                      timeout_minutes=float(cfg["timeout_minutes"]))
+                record.update(commands=outcome.get("commands"), searches=outcome.get("searches"),
+                              agent_messages=outcome.get("agent_messages"))
             else:
                 outcome = runner(claude_argv(cfg), prompt=prompt, env=env, stderr_path=Path(record["stderr_log"]),
                                  timeout_minutes=float(cfg["timeout_minutes"]))

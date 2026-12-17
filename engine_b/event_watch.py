@@ -500,6 +500,13 @@ def add_watch(
         raise EventWatchError("kind=fact_verification 必須帶 fact")
     if not expires:
         raise EventWatchError("expires 必填——無限期等待會腐爛成事實（brainstorm 硬邊界）")
+    try:
+        expiry = date.fromisoformat(expires)
+        due = date.fromisoformat(until) if kind == "date" else None
+    except (TypeError, ValueError) as exc:
+        raise EventWatchError("等待的到期日與喚醒日必須是有效日期") from exc
+    if expiry.isoformat() != expires or (due and (due.isoformat() != until or due > expiry)):
+        raise EventWatchError("日期請寫 YYYY-MM-DD，喚醒日不可晚於到期日")
     # 喚醒目標恰好擇一（[321] 由二選一擴充；Phase 1 Step 1.4 加 disproof_ref）：pq2 編號（翻醒 waiting 項）、
     # 假設 id（fact-check 到點）、lead id（追源線索排回 pq1）、或反證來源（語意條件，指回 memo／讀圖）。
     # Phase 1 Step 1.5 再加 wake_reading（讀圖節點：需求側客戶出了新一手文件 → 該節點列進 needs_reread）。

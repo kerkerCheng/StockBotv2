@@ -799,3 +799,29 @@ def test_tampered_prepared_payload_fails_before_loader(tmp_path: Path) -> None:
 
     assert result["status"] == "rejected"
     assert "integrity" in result["error"]
+
+def test_drain_prepares_but_cannot_stamp_or_apply(tmp_path, monkeypatch):
+    from engine_b import writer_lock as wl
+
+    monkeypatch.setenv(wl.OWNER_ENV, wl.DRAIN_OWNER)
+    packet = research_actions.create_action(_payload(), root=tmp_path)
+    packet["execution"]["approval"] = {"pq2_n": 1, "digest": packet["action_digest"]}
+    with pytest.raises(wl.WriterOwnerRefused):
+        research_actions.save_action(packet, root=tmp_path)
+    stored = research_actions.read_action(packet["action_id"], root=tmp_path)
+    assert not stored["execution"].get("approval") and stored["state"] == "ready"
+
+
+def test_drain_compacts_expired_approved_packet_without_changing_stamp(tmp_path, monkeypatch):
+    from engine_b import writer_lock as wl
+
+    started = datetime(2026, 7, 1, tzinfo=timezone.utc)
+    packet = research_actions.create_action(_payload(), root=tmp_path, now=started)
+    stamp = {"pq2_n": 1, "digest": packet["action_digest"]}
+    packet["execution"]["approval"] = stamp
+    research_actions.save_action(packet, root=tmp_path, now=started)
+    monkeypatch.setenv(wl.OWNER_ENV, wl.DRAIN_OWNER)
+    research_actions.create_action(_payload(_normalized_document("second_doc")), root=tmp_path,
+                                   now=started + research_actions.READY_TTL + timedelta(seconds=1))
+    stored = research_actions.read_action(packet["action_id"], root=tmp_path)
+    assert stored["state"] == "expired" and stored["execution"]["approval"] == stamp

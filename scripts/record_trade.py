@@ -112,6 +112,9 @@ def _already_recorded(trade_id: str, payload: dict | None = None) -> bool:
 
 
 def _append_trade(entry: dict) -> None:
+    from engine_b.writer_lock import require_interactive_owner
+
+    require_interactive_owner()
     TRADE_LOG.parent.mkdir(parents=True, exist_ok=True)
     with TRADE_LOG.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(entry, ensure_ascii=False, sort_keys=True) + "\n")
@@ -446,6 +449,9 @@ def looked_main(argv: list[str]) -> int:
     from portfolio import looked_log, research_receipt
     from risk.hard_caps import is_beta_symbol
 
+    from engine_b.writer_lock import require_interactive_owner
+
+    require_interactive_owner()
     ap = argparse.ArgumentParser(prog="record_trade.py looked",
                                  description="看了沒買：決策時段看過、選了不要或等到條件——記進 looked_log（A5）")
     ap.add_argument("--symbol", required=True, help="代號（研究 ticker 或 Sheet symbol）")
@@ -518,6 +524,9 @@ def looked_main(argv: list[str]) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from engine_b.writer_lock import require_interactive_owner
+
+    require_interactive_owner()
     raw = list(sys.argv[1:] if argv is None else argv)
     if raw[:1] == ["looked"]:                      # 看了沒買（盲點修法第 17 條）：同一支、同一種收據、不碰成交路徑
         return looked_main(raw[1:])

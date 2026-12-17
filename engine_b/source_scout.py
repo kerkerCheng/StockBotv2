@@ -414,11 +414,12 @@ class Session:
            否則先記一列 `reserved`（最壞花費）。
         3. 送。結果（成功的實際花費／出錯照最壞）記一列，同一個 `call_id`；任何例外（含 Ctrl-C）都照最壞記了再丟出去；
            行程在送出後被砍就只剩預扣那一列——照最壞算（R2 F1）。"""
-        if route not in UNATTENDED_ROUTES:
-            owner = unattended_owner()
-            if owner:
-                raise UnattendedRefused(f"寫入身分是 {owner!r}：無人值守的排程不得送 {route} 這條付費的路——"
-                                        "倒著找、從缺口找、順藤摸瓜只在互動 session（沒有送、沒有記帳）")
+        from engine_b.writer_lock import SCHEDULED_OWNER
+
+        owner = unattended_owner()
+        if owner and (owner != SCHEDULED_OWNER or route not in UNATTENDED_ROUTES):
+            raise UnattendedRefused(f"寫入身分是 {owner!r}：無人值守的排程不得送 {route} 這條付費的路——"
+                                    "只有 Daily 可跑每週那一步（沒有送、沒有記帳）")
         if not self.cfg["unit_prices_verified"] and not self.confirm_unverified:
             raise PricesUnverified("單價還沒用電表核過（x_scout.unit_prices_verified=false）——要送請帶 --confirm-unverified-prices")
         bucket = ROUTE_BUCKET[route]

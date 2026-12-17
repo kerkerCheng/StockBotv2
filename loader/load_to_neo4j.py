@@ -75,6 +75,9 @@ def evidence_id(doc_id: str, local_id: str) -> str:
 def _execute(session, query: str, **params):
     """Execute a write eagerly so commit/permission failures surface in-call."""
 
+    from engine_b.writer_lock import require_interactive_owner
+
+    require_interactive_owner()
     result = session.run(query, **params)
     consume = getattr(result, "consume", None)
     if callable(consume):
@@ -454,6 +457,9 @@ def preserve_existing_node_fields(
 
 
 def load(doc: dict, session, use_apoc: bool = False, allow_dup_url: bool = False) -> None:
+    from engine_b.writer_lock import require_interactive_owner
+
+    require_interactive_owner()
     ts = _now()
     doc_id = doc["source_doc"]["doc_id"]
 

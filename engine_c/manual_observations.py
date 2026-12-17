@@ -550,14 +550,14 @@ def _existing_relation_ids(conn: Any, *, observation_id: str, target_ids: Any, r
     return [rid for rid, _d, _p in wanted] if all(digest in found for _rid, digest, _p in wanted) else None
 
 
-def _require_writer_for_live_db(conn: Any) -> None:
+def _require_writer_for_live_db(conn: Any, *, judgment: bool = False) -> None:
     from engine_b.writer_lock import official_path, require_writer
     if _is_sqlite(conn):
         from pathlib import Path
         filename = next(row[2] for row in conn.execute("PRAGMA database_list") if row[1] == "main")
         if not filename or not official_path(Path(filename)):
             return
-    require_writer()
+    require_writer(interactive=judgment)
 
 
 def append_relation(
@@ -584,6 +584,8 @@ def append_relation(
         conn, observation_id=observation_id, target_ids=target_ids, relation=relation, reason=reason, author=author,
         approval_ref=approval_ref, require_approval=True)
     reason, author = str(reason).strip(), str(author).strip()
+    if is_judgment_field(field_name):
+        _require_writer_for_live_db(conn, judgment=True)
     out: list[str] = []
     try:
         for target in targets:
@@ -653,7 +655,7 @@ def append_manual_observation(
     allow_parallel: bool = False,
     commit: bool = True,
 ) -> str:
-    _require_writer_for_live_db(conn)
+    _require_writer_for_live_db(conn, judgment=is_judgment_field(field_name.strip()))
     fields = {
         "ticker": ticker.upper().strip(),
         "field_name": field_name.strip(),

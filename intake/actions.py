@@ -973,6 +973,19 @@ def read_action(action_id: str, *, root: Path = ROOT) -> dict:
 
 def save_action(record: dict, *, root: Path = ROOT, now: datetime | None = None) -> dict:
     record = copy.deepcopy(_validate_record(record))
+    from engine_b.writer_lock import require_interactive_owner
+
+    # 同一份執行紀錄可機械到期，包含曾經核准、尚未套用的過期包。改變核准或執行狀態仍限互動。
+    if record["state"] in {"ready", "expired"}:
+        previous = read_action(record["action_id"], root=root)
+        compacting = (record["state"] == "expired" and record.get("payload") is None
+                      and (now or _now()) >= _parse_time(previous["expires_at"]))
+        if (previous["state"] != "ready" or previous["execution"] != record["execution"]
+                or previous["action_digest"] != record["action_digest"]
+                or (not compacting and (record["state"] != "ready" or record["execution"].get("approval")))):
+            require_interactive_owner()
+    else:
+        require_interactive_owner()
     record["revision"] += 1
     record["updated_at"] = _iso(now or _now())
     _validate_record(record)

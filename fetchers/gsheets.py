@@ -133,6 +133,10 @@ def _get_service(*, writable: bool = False):
     `writable=True` 才要求 read/write scope。預設唯讀，確保任何忘記標註的
     呼叫端拿到的都是不能寫的 token。
     """
+    if writable:
+        from engine_b.writer_lock import require_interactive_owner
+
+        require_interactive_owner()
     try:
         from google.oauth2 import service_account
         from googleapiclient.discovery import build

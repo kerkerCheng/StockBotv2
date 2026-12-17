@@ -200,15 +200,13 @@ Get-Content library\private\heartbeat\daily_task.log -Tail 30
 4. 反測 `python -m pytest -q tests/test_daily_task.py tests/test_codex_daily_probe.py tests/test_codex_daily_acceptance.py tests/test_codex_drain_executor.py tests/test_scheduled_drain.py tests/test_impact.py tests/test_lead_ref_registry.py`。
 5. 檢查 `python -m engine_b.cli classification-health`、`python -m audit invariants` 與 `python scripts/backup_private.py status`，對照當次和還原的 backup_id。以 `python -m scripts.codex_daily_acceptance --date 2026-12-17` 確認原收據仍報錯。下一輪核對實際雷達、備份、研究收尾，禁止把合成測試當作正式成功。
 
-**2026-12-16 切換執行器**　以 `config/daily_routine.json` 的 `drain.executor` 為準。下文涉及 Claude、auto、Git 推送的部分只適用手動回復。Codex 用同一份 `skills/research-drain/SKILL.md`，由同一個 Windows 工作啟動，不需重登。Daily 的開關獨立。無自動回退。
+**2026-12-17 原生執行與 sandbox impact review 五步**
 
-**Sandbox impact review 五步**
-
-1. 原外層負責觸發、二次檢查、取放鎖、核帳及一次寄送。只把原技能與 AGENTS.md 交給一個短期 Codex App Server 對話。原定試跑期限和收工時間不變。
-2. 空目錄唯讀，關閉本機網路和 shell、外掛、hooks、MCP 及額外代理。可用內建網頁搜尋。只有 Python 父程序的 `stockbot` 工具可用本輪借用憑據執行既有研究 CLI，身分仍為 scheduled_drain。登錄的命令及參數見 `crons/drain_permissions.py`。不開放 Git、任意檔案、付費找帳號或人工核准。被擋的記錄在 commands，留給互動研究。
-3. 不新增 prefix rule。需要回復時先確認沒有存活的行程或鎖，再把 `drain.executor` 改回 `claude` 或關閉 `drain.enabled`。只改設定，不回滾研究帳。
-4. 反測用 `python -m pytest -q tests/test_codex_drain_executor.py tests/test_scheduled_drain.py tests/test_codex_daily_permissions.py`。程式未啟動正常放鎖，已啟動且無法證實退出才隔離，依本手冊復原。
-5. 互動驗證 `python -c "from crons.codex_drain_executor import smoke; print(smoke())"` 使用訂閱，只讀技能和測試查核碼。正式驗收用 `python -m scripts.codex_daily_acceptance --date 2026-12-17`，另核當日 drain_run 的 executor、init、session_id、skill_sha256、commands、exit、放鎖及寄送。留在 round_left 的研究另計。
+1. `config/daily_routine.json` 的 `drain.executor` 選擇本機 CLI。Codex 和 Claude 在同一個工作目錄，直接讀 `AGENTS.md` 和 `skills/research-drain/SKILL.md`。研究順序和入口只維護在共用 skill。原有 Python 排程負責二次 guard、鎖、逾時、核帳、收據和一次寄送。Daily 的執行器另設，兩者都不自動回退。
+2. Codex 用 `exec --approve-for-me --ignore-user-config --strict-config --ephemeral --json`，Windows 同帳號受限沙盒 `windows.sandbox="unelevated"`。可用工作區 shell、內建搜尋與原生抽查子代理。Git 和需要連線的研究命令由原生機制逐次審核。禁用外掛、hooks、桌面控制和瀏覽器。不保證每條命令都會獲准，遇拒保留未完成原因，不換身分或擴權。首次隔離測試發現獨立沙盒帳戶寫的檔案無法由原帳戶讀回。
+3. 移除排程專用命令白名單，沒有新增永久放行規則。研究子命令帶 `scheduled_drain` 和本輪借用憑據，父程序獨持放鎖憑據。可提案、備包及抽查，私有或授權未明資料不轉送。排程不得核准入圖、寫 Engine C 判讀、改 thesis、作出或記錄實盤決定。核准戳記、圖載入與引文回填、交易及未買決策帳、Sheet 可寫服務都在原入口檢查身分。找帳號的每週付費請求只給 Daily 或互動身分。各類等待都核對有效日期。這和 Claude 一樣仰賴執行器遵守研究指令與工具入口，工作區沙盒不逐筆判定研究資格。需停用時確認行程和鎖後關閉 `drain.enabled`，亦可手動切回 `claude`，不回滾研究帳。
+4. 反測 `python -m pytest -q tests/test_codex_drain_executor.py tests/test_scheduled_drain.py tests/test_codex_daily_permissions.py tests/test_admission_audit.py tests/test_event_watch.py`。程式沒啟動就放鎖，啟動後無法證實行程樹退出則隔離。臨時目錄實測見[遷移紀錄](plans/2026-12-16-codex-migration.md#12-17-直接執行共用-skill)。
+5. 正式驗收用 `python -m scripts.codex_daily_acceptance --date 2026-12-18`。另核當日 `drain_run` 的 executor、init.interface、session_id、skill_sha256、commands、exit、stopped_why、round_left、放鎖與寄送。命令只留摘要。必須有 Step 0 的 `writer_guard check` 成功及後續非預覽的工作命令成功，另查收尾與實際研究成果。開工檢查單獨跑，父程序查原生事件中的 JSON。若 guard 明確拒絕就中止行程樹，確認已停才記 skipped。Windows 上 Python 開不了腳本也可能回 2，未執行的命令不算 guard 判定。抽查未核或有缺陷不得帶進批次核准建議。
 
 daily 的 ⑰b（12-10 前是 ⑳）只做一件事：`schtasks /Run /TN StockBotv2-Drain`。研究在那個工作自己的行程裡跑；daily 本身仍不做研究。
 設定只住 `config/daily_routine.json` 的 `drain`（開關、工作名、截止時刻、試跑期、模型與 effort、時限）；工作由
@@ -225,9 +223,9 @@ StockBotv2-Drain  pythonw crons\scheduled_drain.py run
                     例外（停放）：沒 commit 的東西全部是 drain.park_untracked 範圍內、閒置夠久的新檔 → check 照過、
                     列在 parked 欄；這一輪 prompt 寫明不碰它們，跑完入口核對內容沒變、也沒被 git add
                  ② 父程序取寫入鎖（身分 scheduled_drain，TTL＝timeout＋15 分，子程序只借用）
-                 ③ claude -p --permission-mode auto --model … --effort … --output-format stream-json（prompt 走 stdin）
+                 ③ 依設定啟動 codex exec --approve-for-me 或 claude -p --permission-mode auto（prompt 走 stdin）
                     prompt 尾巴多一句收工時刻（12-10 起：drain.wrap_up_local 前收尾，短版最晚 brief_deadline_local 照寄）
-                    init 的 permissionMode 不是 auto → 殺整個行程樹；逾時 → 殺整個行程樹
+                    Codex 核對完整回合與收尾，Claude 檢查 init.permissionMode。逾時殺整個行程樹
                  ④ 父程序在鎖內核帳，寫 drain_run_<日期>.json（回合、用量、工作樹及收尾），再記錄放鎖結果
                     taskkill 失敗、程序退出不明或串流未關閉 → 保留已收到的回合資料，隔離鎖，依下方 Writer lock 段核查
                  ⑤ 寄短版（12-10 起；crons.brief_send.after_drain）：daily 還沒收工就等（最多 15 分）→ 還沒寄：重組心跳＋
@@ -241,7 +239,7 @@ StockBotv2-Drain  pythonw crons\scheduled_drain.py run
 schtasks /Query /TN StockBotv2-Drain /FO LIST /V                    # Status=Ready；沒有時間觸發
 & '.venv\Scripts\python.exe' scripts\register_drain_task.py          # dry-run：與現行註冊值的差異應為「無」
 & '.venv\Scripts\python.exe' -m crons.scheduled_drain status         # 心跳那一行
-Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json    # 狀態、理由、收尾那一行；完整對話用 session_id 在 ~/.claude/projects/ 找
+Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json    # 狀態、理由、收尾、命令摘要。Codex 使用 ephemeral，依這份收據核帳
 ```
 
 **失敗長相**（都在短版頂端那一行：drain 收尾寄的那一則講今天這一輪；照寄的那一則寫「還在跑」，失敗的那一輪留到隔天才看得到）：
@@ -254,10 +252,11 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json    # 狀態、
 | session 自己在 Step 0 判跳過 | 「跳過（HH:MM）：<那一行的原因>」 |
 | daily 09:00 以後才走到 ⑰b、試跑到期、關閉 | 「沒觸發：<理由>」 |
 | 觸發了但工作沒起來（登出、工作被停用） | 「**觸發了但沒有執行紀錄**」＋查證命令 |
-| claude 登入過期、額度用完、出錯 | 「**失敗**（HH:MM 開跑）：<subtype 與最後一行>」；stderr 在 `drain_run_<日期>.stderr.txt` |
+| CLI 登入過期、額度用完、出錯 | 「**失敗**（HH:MM 開跑）：<subtype 與最後一行>」；stderr 在 `drain_run_<日期>.stderr.txt` |
 | 跑超過時限 | 「**逾時**」（整個行程樹已殺、鎖已放；工作目錄若沒收乾淨，你下次 check 會被擋） |
-| 權限模式不是 auto | 「**權限模式不對、已終止**」 |
-| 跑完但沒收尾那一行／工作目錄沒收乾淨 | 「跑完 …，**最後沒有「drain 完成」那一行**」／「**工作目錄沒收乾淨**（N 個檔）」 |
+| Claude 權限模式不是 auto | 「**權限模式不對、已終止**」 |
+| Codex 缺開工、工作或收尾紀錄 | 失敗，從 `commands` 與 `error` 核對哪一步缺證據 |
+| Claude 跑完但沒收尾那一行／工作目錄沒收乾淨 | 「跑完 …，**最後沒有「drain 完成」那一行**」／「**工作目錄沒收乾淨**（N 個檔）」 |
 | 行程被殺、關機 | 「**沒收尾**（HH:MM 開跑後沒有結束紀錄）」 |
 
 **停放的範圍**（`config/daily_routine.json` 的 `drain.park_untracked`；規則住 `scripts/writer_guard.py::_parkable`，只對

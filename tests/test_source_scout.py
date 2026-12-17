@@ -626,8 +626,9 @@ def test_source_scout_imports_no_registry_writer() -> None:
                        "fetchers.x_api.COUNTS_DAYS_PER_PAGE", "engine_b", "engine_b.discovery_map",
                        "identity.registry", "identity.registry.get_registry", "query.bottleneck",
                        "query.bottleneck.company_name_forms",
-                       # 2026-12-14：只拿互動身分那個字（判斷寫入身分是不是無人值守）——鎖的模組，不碰線索帳
-                       "engine_b.writer_lock", "engine_b.writer_lock.INTERACTIVE_OWNER"}
+                       # 只拿互動與 Daily 身分常數，辨識每週付費路徑，不碰線索帳
+                       "engine_b.writer_lock", "engine_b.writer_lock.INTERACTIVE_OWNER",
+                       "engine_b.writer_lock.SCHEDULED_OWNER"}
 
 
 def test_weekly_only_pulls_shadow_accounts_and_never_searches(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1094,3 +1095,12 @@ def test_discovery_map_shadow_area_is_separate_from_official_accounts() -> None:
     assert [r["layer"] for r in shadow["rows"]] == ["n:oe"]
     assert build(Inputs(leads={}, watches=[], layers_of=lambda _l: LayerHits()))["shadow"] == {
         "people": [], "rows": [], "posts": 0, "posts_unreadable": 0}
+
+@pytest.mark.parametrize("owner", ["scheduled_drain", "unknown"])
+def test_only_daily_can_run_weekly_unattended(tmp_path, monkeypatch, owner):
+    monkeypatch.setenv(ss.OWNER_ENV, owner)
+    client = FakeClient(timeline=[])
+    s = make_session(tmp_path, client, shadow_accounts=["shadowguy"])
+    _, lines = ss.weekly(s, today=TODAY)
+    assert owner in "".join(lines)
+    assert not client.calls and not s.runs_path.exists()

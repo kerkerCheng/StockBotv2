@@ -25,6 +25,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
+from engine_b.writer_lock import require_interactive_owner
+
 SCHEMA_VERSION = "1"
 
 _ROOT = Path(__file__).resolve().parent.parent
@@ -200,7 +202,32 @@ def actionable_items(pool: Mapping[str, Any]) -> list[dict[str, Any]]:
     2026-10-07 起不含「向你要文件」：那一區另列（`document_requests`），因為它要的是你手上的文件，
     不是一個 go／drop 的決定——使用者原話「隔離一區讓我知道 也不要讓我直接 go 提供文件才算 go」。"""
 
-    return [item for item in _awaiting_user(pool) if not is_document_request(item)]
+    items = [item for item in _awaiting_user(pool) if not is_document_request(item)]
+    if not any(i["type"] == "ra_admission" and (i.get("recommendation") or {}).get("verb") == "go"
+               for i in items):
+        return items
+    # 心跳和短版都從這裡取建議。抽查中斷或發現缺陷時，不把舊的 go 複製給使用者。
+    # 不改原建議、人工決定權或結案紀錄。覆核結果只讀既有抽查帳。
+    from engine_b import admission_audit
+
+    try:
+        rows, problems = admission_audit.load_ledger()
+    except (OSError, ValueError):
+        rows, problems = [], ["讀取失敗"]
+    pending = {s["n"] for s in admission_audit.audit_states(pool["items"], rows)
+               if s["state"] == "sampled_unreviewed"}
+    defects = {r.n: r.defects[0] for r in rows if r.verdict == "有缺陷"}
+    for idx, item in enumerate(items):
+        rec = item.get("recommendation") or {}
+        if item["type"] != "ra_admission" or rec.get("verb") != "go":
+            continue
+        n = item["n"]
+        if n in defects or n in pending or problems:
+            why = "抽查帳無法核對" if problems else "抽查待核"
+            if n in defects:
+                why = "抽查有缺陷，待更正：" + defects[n][:120]
+            items[idx] = {**item, "recommendation": {"judgment": why + "。暫不建議核准"}}
+    return items
 
 
 def document_requests(pool: Mapping[str, Any]) -> list[dict[str, Any]]:
@@ -512,6 +539,9 @@ def resolve(
     if verb not in VERBS:
         raise TodoError(f"未知動詞：{verb}（可用：{', '.join(VERBS)}）")
     item = get(pool, n)
+    # 已由人提供文件的追源案可在原 checkpoint 交收據結案。排程不能代行其餘 pq2 決定。
+    if not (item["type"] == "source_trace_review" and verb == "go" and not _skip_receipt_validation):
+        require_interactive_owner()
     if (until or trigger or event_type) and verb != "pending":
         raise TodoError("until／trigger／event-type 只適用於 pending")
     if item["type"] == "watch_decision":
@@ -959,6 +989,7 @@ def dispatch_source_trace_review(
 
     from engine_b import leads
 
+    require_interactive_owner()
     item = get(pool, n)
     if item["type"] != "source_trace_review":
         raise TodoError(f"[{n}] 不是 source_trace_review")
@@ -1290,6 +1321,7 @@ def complete_engine_c_observation(
     from engine_c.db import get_conn
     from engine_c.manual_observations import append_manual_observation, append_relation
 
+    require_interactive_owner()
     item = get(pool, n)
     if item["type"] != "engine_c_observation":
         raise TodoError(f"[{n}] 不是 engine_c_observation")
@@ -1397,6 +1429,7 @@ def complete_theme_cohort(pool: dict[str, Any], n: int, *, at: str | None = None
     from alpha.providers.theme_cohorts import append_cohort_record
     from alpha.theme_cohort import cohort_record, spec_digest
 
+    require_interactive_owner()
     item = get(pool, n)
     if item["type"] != "manual":
         raise TodoError(f"[{n}] 不是 manual 型（主題等權組成分是帶凍結 spec 的 manual 項）")
@@ -1464,6 +1497,7 @@ def complete_registry_batch(pool: dict[str, Any], n: int, *, at: str | None = No
     from engine_b import registry_batch as rb
     from identity.registry import get_registry
 
+    require_interactive_owner()
     item = get(pool, n)
     if item["type"] != "manual":
         raise TodoError(f"[{n}] 不是 manual 型（名冊批次是帶凍結 spec 的 manual 項）")
@@ -1524,6 +1558,7 @@ def complete_thesis_mutation(
 
     from thesis.pending_lifecycle import apply_proposal
 
+    require_interactive_owner()
     item = get(pool, n)
     if item["type"] != "thesis_mutation":
         raise TodoError(f"[{n}] 不是 thesis_mutation")
@@ -1559,6 +1594,7 @@ def complete_ra_admission(
     對 exact item 的明確核准後，都走同一組 authority 與 receipt 檢查。
     """
 
+    require_interactive_owner()
     item = get(pool, n)
     if item["type"] != "ra_admission":
         raise TodoError(f"[{n}] 不是 ra_admission")
@@ -2800,6 +2836,8 @@ def main(argv: list[str] | None = None) -> int:
                        help="co:*（名冊）；帶了之後 pending 會被每檔閉環認成使用者 defer（alpha.closure.deferred_tickers）")
 
     args = ap.parse_args(argv)
+    if args.command in {"resolve", "batch", "dispatch"} or args.command.startswith("complete-"):
+        require_interactive_owner()
     pool = load(args.pool)
 
     if args.command == "list":

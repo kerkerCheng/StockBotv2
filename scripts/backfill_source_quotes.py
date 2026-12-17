@@ -94,6 +94,9 @@ def main() -> int:
         print("[dry-run] 不連 DB。")
         return 0
 
+    from engine_b.writer_lock import require_interactive_owner
+
+    require_interactive_owner()
     from dotenv import load_dotenv
     from neo4j import GraphDatabase
 

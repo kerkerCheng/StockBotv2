@@ -175,6 +175,9 @@ def apply_proposal(
 ) -> dict[str, Any]:
     """核准後寫入 lifecycle.json；from_status 不符即拒絕，不做盲目覆寫。"""
 
+    from engine_b.writer_lock import require_interactive_owner
+
+    require_interactive_owner()
     record = read(proposal_id)
     if record is None:
         raise ThesisMutationError(f"找不到提案 {proposal_id}")

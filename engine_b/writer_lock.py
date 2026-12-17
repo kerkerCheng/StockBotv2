@@ -49,6 +49,13 @@ def env_owner(allowed: tuple[str, ...]) -> str:
     return owner
 
 
+def require_interactive_owner() -> None:
+    """人工決定只接受互動身分。借鎖者即使遺失身分變數也不能代行。"""
+    env_owner((INTERACTIVE_OWNER,))
+    if os.environ.get(BORROW_ENV) or (holder() or {}).get("owner") == DRAIN_OWNER:
+        raise WriterOwnerRefused("排程研究期間不得代行人工決定")
+
+
 class WriterLockHeld(RuntimeError):
     """本輪無法取得或借用。holder 記錄占用者或無法取得的原因。"""
 
