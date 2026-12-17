@@ -1,0 +1,6 @@
+SOURCE: 仕佳光子｜募資問詢回覆｜CW 晶片與帶載台雷射生產規劃
+URL: https://static.sse.com.cn/stock/disclosure/announcement/c/202611/688313_20261120_84F0.pdf
+PUBLISHED: 2026-11-20
+RETRIEVED: 2026-12-17
+STORAGE: repo_note（公開發行文件數表摘記，非逐字，單位照原表）
+NOTE: 7-1-87 至 7-1-88。T+1 至 T+5 新增年產量（萬只）100mW CW DFB 為 720、2160、3600、5760、7200。400mW CW DFB COC 為 5、180、480、840、1200。單價假設前者頭兩年平，後者第一年平，之後逐步下修，後者降幅較小。T 為專案起點，並未換算日曆年。
