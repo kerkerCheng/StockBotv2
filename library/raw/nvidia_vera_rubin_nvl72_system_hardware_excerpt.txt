@@ -1,0 +1,8 @@
+Source URL: https://docs.nvidia.com/reference-architectures/vera-rubin-nvl72-ai-factory/system-hardware
+NVIDIA Reference Architectures / System Hardware / NVIDIA Vera Rubin NVL72 System
+Retrieved: 2026-12-17 (Asia/Taipei)
+Published: unknown
+Excerpt:
+"pairs 72 NVIDIA Rubin GPUs with 36 NVIDIA Vera CPUs"
+"9 NVLink switch trays, each with 4 NVLink switch ASICs"
+NOTE: 以單一機型示範分母。交換晶片為 9 × 4。不含網卡等其他元件，不代表晶粒顆數、封裝產值、封裝路線或供應商分配。未取用這份文件主張特定供貨關係。

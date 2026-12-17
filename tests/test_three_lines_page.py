@@ -189,7 +189,9 @@ def test_visible_endpoints_pair_the_right_inputs_and_reverse_only_for_required_r
     view = card("CASE.A")
     original = copy.deepcopy(view)
     q6 = page.card_blocks(view)["q6"]
-    direct, reverse = (s.split("<details>", 1)[0] for s in q6.split("<h3>①")[1].split("<h3>②"))
+    # 情境間可以有各自的摺疊，所有乘式仍須不展開就讀得到。
+    visible = re.sub(r"<details>.*?</details>", "", q6, flags=re.S)
+    direct, reverse = visible.split("<h3>①")[1].split("<h3>②")
     assert '200億 × 22% × 15 倍</td><td class="r"><b>1.37 倍' in direct
     assert '220億 × 25% × 18 倍</td><td class="r"><b>2.06 倍' in direct
     assert '本益比</th><td class="r">18 倍</td><td class="r">15 倍' in reverse
@@ -199,6 +201,37 @@ def test_visible_endpoints_pair_the_right_inputs_and_reverse_only_for_required_r
     summary = page.card_summary(view)["paid"]
     assert "常態淨利率 20–22%" in summary and "共識淨利率 20%" in summary and "0.86–1.03 倍" in summary
     assert view == original
+
+
+def test_each_scenario_carries_its_own_reasons_and_only_inherits_the_actual_multiple_used() -> None:
+    spec = fx.case_spec("CASE.C")
+    first, second = spec["ceiling"]
+    first["revenue"]["reason"] = "第一條 <不可當標籤>"
+    second["revenue"]["reason"] = "第二條廠房面積"
+    second["multiple"] = {**spec["normal"]["multiple"], "reason": "另取同樣的倍數"}
+    spec["floor"].pop("multiple", None)
+    spec["normal"]["multiple"]["reason"] = "共用理由"
+    view = card("CASE.C", spec=spec)
+    original = copy.deepcopy(view)
+    html = "".join(page._how_table(view))
+    floor, a, b = html.split("③ ")
+    assert "沿用常態區間下緣。共用理由" in floor
+    assert a.index("20億 ×") < a.index("只變本益比") < a.index("第一條 &lt;不可當標籤&gt;")
+    assert "沿用常態區間。共用理由" in a and "另取同樣的倍數" not in a
+    assert "第二條廠房面積" in b and "第一條" not in b and "共用理由" not in b
+    assert "另取同樣的倍數" in b and "第二條廠房面積" not in a
+    assert view == original
+
+
+def test_multiple_factors_change_together_and_missing_price_keeps_the_reasons() -> None:
+    view = card("CASE.A")
+    assert "同時改變營收、淨利率、本益比" in "".join(page._how_table(view))
+    market = fx.case_market("CASE.A")
+    market["price"] = {"absence_kind": "upstream_unavailable", "reason": "沒有收盤價"}
+    missing = card("CASE.A", market=market)
+    last = "".join(page._how_table(missing)).split("③ ")[-1]
+    assert "廠房做滿" in last and "新產能如期開出" in last
+    assert "× 22% ×" not in last and "同時改變" not in last
 
 
 def test_endpoints_use_stored_outputs_collapse_single_values_and_keep_missing_data_visible() -> None:

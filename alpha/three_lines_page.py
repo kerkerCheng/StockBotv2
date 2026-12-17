@@ -523,8 +523,43 @@ def _gaps(view: Mapping[str, Any], notes: Sequence[str]) -> list[str]:
     return out
 
 
+_FACTORS = (("revenue", "營收"), ("net_margin", "淨利率"), ("multiple", "本益比"))
+
+
+def _case_notes(path: str, detail: Mapping[str, Any], reasons: Mapping[str, str],
+                conditions: Sequence[str], scale: tuple[float, str]) -> str:
+    """數字和理由都取自同一情境。沿用常態倍數的判斷依據由卡提供，不能靠數值相同推斷。"""
+    changed = [word for key, word in _FACTORS if detail.get(key) and detail[key]["low"] != detail[key]["high"]]
+    title = "看數字依據與條件"
+    if len(changed) == 1:
+        title = f"只變{changed[0]}，看依據與條件"
+    elif changed:
+        title = f"同時改變{'、'.join(changed)}，看依據"
+    items = []
+    for key, word in _FACTORS:
+        span = detail.get(key)
+        reason = reasons.get(f"{path}.{key}")
+        if key == "multiple" and detail.get("multiple_basis") in ("常態區間", "常態區間下緣"):
+            normal = reasons.get("normal.multiple")
+            reason = f"沿用{detail['multiple_basis']}。{normal or '未附常態倍數理由。'}"
+        if not span and not reason:
+            continue
+        if span:
+            if key == "revenue":
+                value = _money_span(span["low"], span["high"], scale)
+            else:
+                value = _pct_span(span) if key == "net_margin" else _times_span(span)
+            word += " " + value
+        items.append(f"<li><b>{_esc(word)}</b><span>{_esc(reason or '未附理由。')}</span></li>")
+    items.extend(f"<li>{_esc(line)}</li>" for line in conditions)
+    if not items:
+        return ""
+    return (f'<tr><td colspan="2"><details><summary>{_esc(title)}</summary>'
+            f'<ul class="tl-why">{"".join(items)}</ul></details></td></tr>')
+
+
 def _how_table(view: Mapping[str, Any]) -> list[str]:
-    """把同一端的營收、利潤率、本益比與算好的結果放在同一行。條件與理由才摺疊。"""
+    """每組乘式下方就地展開數字依據，不必去另一份清單找同名情境。"""
     lines = view["lines"]
     reasons = {str(entry.get("path")): entry.get("reason") for entry in view.get("inputs") or ()
                if entry.get("form") == "assumption" and entry.get("reason")}
@@ -541,33 +576,25 @@ def _how_table(view: Mapping[str, Any]) -> list[str]:
                if (cell.get("detail") or {}).get("revenue")]
     scale = _scale(amounts)
     out = ['<div class="tw"><table>', '<thead><tr><th>營收 × 淨利率 × 本益比</th><th class="r">相對現價</th></tr></thead>', '<tbody>']
-    for name, cell, _, _ in scenarios:
+    for name, cell, conditions, path in scenarios:
         detail = cell.get("detail") or {}
-        if not detail.get("revenue"):
-            continue
         out.append(f'<tr><td colspan="2"><b>{_esc(name)}</b></td></tr>')
-        for end in ("low", "high"):
-            if end == "high" and all(detail[k]["low"] == detail[k]["high"] for k in ("revenue", "net_margin", "multiple")):
-                continue
+        ends = ("low", "high") if detail.get("revenue") else ()
+        if ends and all(detail[k]["low"] == detail[k]["high"] for k, _ in _FACTORS):
+            ends = ("low",)
+        for end in ends:
             factors = (f"{_money(detail['revenue'][end], scale)} × {_pct(detail['net_margin'][end])} "
                        f"× {detail['multiple'][end]:g} 倍")
             result = "算不出來" if _gone(cell) else f"{cell['value'][end]:.2f} 倍"
             out.append(f'<tr><td>{_esc(factors)}</td><td class="r"><b>{_esc(result)}</b></td></tr>')
+        out.append(_case_notes(path, detail, reasons, conditions, scale))
     out += ["</tbody>", "</table></div>"]
     credit = view["basis"]["cash_credit"]
     cap = view["basis"]["diluted_market_cap"]
     if not _gone(cap) and not _gone(credit):
         cash = f"加回 {_money(credit['value'], _cash_scale(view))} 現金，再" if credit["value"] else "不計現金，"
         out.append(f'<p class="tl-sub">左欄相乘後{_esc(cash)}除以稀釋後市值 {_esc(_money(cap["value"], scale))}。'
-                   '區間兩端把各項假設一起換到低值或高值，沒有指定哪個結果最可能。</p>')
-    out += ["<details>", "<summary>怎麼算的、每個情境要什麼條件</summary>"]
-    out.append('<ul class="tl-why">')
-    for name, _cell, conditions, path in scenarios:
-        why = [f"{word}的理由：{reasons[f'{path}.{key}']}" for key, word in (("revenue", "營收"), ("net_margin", "淨利率"),
-                                                                             ("multiple", "倍數")) if reasons.get(f"{path}.{key}")]
-        if conditions or why:
-            out.append(f"<li><b>{_esc(name)}</b>" + "".join(f"<span>{_esc(line)}</span>" for line in (*conditions, *why)) + "</li>")
-    out += ["</ul>", "</details>"]
+                   '每列是一組試算，沒有指定哪組最可能。</p>')
     return out
 
 
