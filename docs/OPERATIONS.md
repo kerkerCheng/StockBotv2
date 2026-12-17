@@ -3216,6 +3216,7 @@ Research Action 的本機協定見 `prompts/intake_protocol.md`；舊的遠端�
 說「幫我抓待補券商文件」，或指定待補編號及可用的研究頁。實際操作見 [追源手冊](../skills/source-trace/SKILL.md#抓待補券商文件限使用者發起的互動續查)。
 
 - `python -m sourcing.private_docs --requests` 依待辦池列待補文件，附公司、管道、期間、搜尋詞及私有候選頁。可接一或多個編號及 `--format json`。原本的代號查詢不變。
+- 由使用者發起的互動續查依 [source-trace](../skills/source-trace/SKILL.md#抓待補券商文件限使用者發起的互動續查) 操作瀏覽器。下載到私有 inbox 後用 `python -m sourcing.private_docs --check-pdf <檔案> --format json` 核對 PDF、頁數與跨資料夾重複檔。失敗回 2，成功仍須對封面、出刊日、範圍與頁碼。此命令不寫索引、不結案，不開券商網站。
 - 命令只讀本機待辦與文件，有辨識出查詢公司才更新可重建的私有索引。不登入、不下載、不寫研究帳或待辦。缺待辦池或任一指定編號非待補時退出碼 2。待補為空正常退出。
 - 網站操作只在使用者發起的互動中進行。未增排程、無人值守命令或權限，不需新增放行規則。已登入頁不可用就列出尚缺的原件。
 - 重驗用 `python -m pytest tests/test_private_docs.py tests/test_source_trace_skill.py`。涵蓋研究主體與文件公司不同、已結案及混入非文件編號、未辨識公司、檔案重複、掃描檔與空池。

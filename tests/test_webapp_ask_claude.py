@@ -13,6 +13,12 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "webapp" / "static" / "app.js").read_text(encoding="utf-8")
 
 
+def test_prompt_is_available_to_both_interactive_clients():
+    assert "提問（複製提示）" in SOURCE
+    assert "Codex 或 Claude Code" in SOURCE
+    assert "問 Claude（複製提示）" not in SOURCE
+
+
 def _function(name: str) -> str:
     block = SOURCE.split(f"function {name}(", 1)[1]
     return block.split("\nfunction ", 1)[0].split("\r\nfunction ", 1)[0]

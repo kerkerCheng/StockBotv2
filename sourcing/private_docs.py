@@ -333,13 +333,68 @@ def _requests(numbers: Sequence[int], registry: Any, *, as_json: bool) -> int:
     return 0
 
 
+def check_pdf(path: Path) -> dict[str, Any]:
+    """只核私有區原件的檔案、頁數及位元組重複。內容與出版日仍由互動研究者核對。"""
+    from pypdf import PdfReader
+
+    roots = [root.resolve() for root in ROOTS]
+    path = path.resolve(strict=True)
+    if not any(path.is_relative_to(root) for root in roots):
+        raise ValueError("只檢查私有 inbox 或 broker_reports 內的檔案")
+    if path.suffix.lower() != ".pdf" or not path.is_file():
+        raise ValueError("請指定 PDF 原件")
+    with path.open("rb") as stream:
+        if stream.read(5) != b"%PDF-":
+            raise ValueError("缺 PDF 檔頭，可能下載到登入頁或預覽頁")
+        stream.seek(0)
+        try:
+            reader = PdfReader(stream)
+            # 有些券商 PDF 可直接閱讀但限制編輯。只試原樣讀頁，不嘗試密碼或解除限制。
+            count = len(reader.pages)
+        except Exception as exc:
+            raise ValueError("PDF 無法讀取，請確認檔案完整且可開啟") from exc
+    if not count:
+        raise ValueError("PDF 沒有頁面")
+    sha = _sha256(path)
+    size = path.stat().st_size
+    duplicates = []
+    for doc, _, root in discover(ROOTS):
+        if doc.suffix.lower() != ".pdf":
+            continue
+        other = doc.resolve(strict=True)
+        if not other.is_relative_to(root.resolve()):
+            raise ValueError("私有文件目錄含外部連結，無法核實重複檔")
+        if other != path and other.stat().st_size == size and _sha256(other) == sha:
+            duplicates.append(_rel(other))
+    return {"status": "duplicate" if duplicates else "needs_review", "path": _rel(path),
+            "pages": count, "sha256": sha, "duplicates": sorted(duplicates)}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m sourcing.private_docs",
                                      description="私有文件裡點名某家公司的報告與頁碼（先增量重建索引；唯讀於報告本身）")
     parser.add_argument("targets", nargs="*", help="研究代號或 co:*；搭配 --requests 時只收待補文件編號")
     parser.add_argument("--requests", action="store_true", help="互動續查待補文件與私有候選頁，不指定編號則列全部")
+    parser.add_argument("--check-pdf", type=Path, help="唯讀檢查下載原件、頁數及重複檔，不更新索引或待辦")
     parser.add_argument("--format", choices=("markdown", "json"), default="markdown")
     args = parser.parse_args(argv)
+    if args.check_pdf is not None:
+        if args.requests or args.targets:
+            parser.error("--check-pdf 請單獨使用")
+        try:
+            result = check_pdf(args.check_pdf)
+        except (ValueError, OSError) as exc:
+            reason = str(exc) if isinstance(exc, ValueError) else "私有檔案讀取失敗，請確認路徑和權限"
+            result = {"status": "invalid", "reason": reason}
+        if args.format == "json":
+            print(json.dumps(result, ensure_ascii=False))
+        elif result["status"] == "invalid":
+            print(result["reason"], file=sys.stderr)
+        else:
+            print(f"{result['pages']} 頁，SHA-256 {result['sha256']}")
+            print("相同原件 " + "、".join(result["duplicates"]) if result["duplicates"]
+                  else "未發現相同檔案，仍需核對封面、日期、版本及問題")
+        return 2 if result["status"] == "invalid" else 0
     from identity.registry import get_registry
 
     if not args.requests and not args.targets:

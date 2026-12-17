@@ -57,7 +57,7 @@ class Segment:
 SEGMENTS: tuple[Segment, ...] = (
     Segment(
         "pending_triage", 0, "新 harvest 的 pending lead 分流（signal-triage）",
-        "research", "daily ⑦（claude -p 零工具提議＋engine_b.cli triage-apply 程式寫入）；"
+        "research", "daily ⑦（設定的執行器零工具提議＋engine_b.cli triage-apply 程式寫入）；"
                     "超過每日上限或 LLM 失敗的由互動 session 以 python -m engine_b.cli triage 處理",
         "使用者定案（2026-09-09 B 項）：每日進來的新東西先處理，避免全部被卡住。",
     ),

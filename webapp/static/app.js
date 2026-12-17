@@ -1659,7 +1659,7 @@ function copyPromptButton(label, makeText, previewId) {
     const text = makeText();
     try {
       await navigator.clipboard.writeText(text);
-      status.textContent = '　已複製——貼到 Claude Code（這個 repo）的對話裡。';
+      status.textContent = '　已複製，請貼到本專案的 Codex 或 Claude Code 對話裡。';
     } catch (err) {
       status.textContent = '　剪貼簿不給用，請自己複製下面這段：';
       if (!box.querySelector('textarea')) {
@@ -1682,7 +1682,7 @@ function copyPromptButton(label, makeText, previewId) {
 }
 
 function askClaudeButton(payload, view) {
-  return copyPromptButton('問 Claude（複製提示）', () => askClaudePrompt(payload, view), 'ask-preview');
+  return copyPromptButton('提問（複製提示）', () => askClaudePrompt(payload, view), 'ask-preview');
 }
 
 function deepDiveButton(payload, view) {

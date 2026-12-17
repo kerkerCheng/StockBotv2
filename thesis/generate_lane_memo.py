@@ -421,7 +421,7 @@ def generate(
     print(f"[generate_lane_memo] ticker={resolved_ticker}, checklist_pass={gate_pass}, "
           f"l9_pass={l9_pass}, company_l8_pass={source_diversity_pass}", file=sys.stderr)
 
-    # ── 4. Claude API call ────────────────────────────────────────────────────
+    # ── 4. 準備互動撰稿資料 ──────────────────────────────────────────────────
     user_message = f"""\
 以下是供應鏈知識圖譜的結構化上下文與財務/市場數據，請依照 system prompt 的格式撰寫 Directional Lane Memo。
 
@@ -572,7 +572,7 @@ evidence_items；所有 ID 必須逐字取自 Evidence Inventory。"""
 
 def main() -> int:
     ap = argparse.ArgumentParser(
-        description="Generate Directional Lane Memo using Claude API."
+        description="由互動草稿渲染 Directional Lane Memo，不呼叫模型 API。"
     )
     ap.add_argument("--out", default=str(DEFAULT_OUT),
                     help="Output path for the Lane Memo markdown file.")

@@ -275,6 +275,73 @@ def test_requests_refuse_stale_mixed_and_invalid_inputs_before_scan(requests_poo
     assert "找不到待辦池" in capsys.readouterr().err
 
 
+def test_check_pdf_counts_pages_and_detects_copies_without_refreshing_index(tmp_path, monkeypatch, capsys):
+    from pypdf import PdfWriter
+    from sourcing import private_docs as pd
+
+    inbox = tmp_path / "inbox"
+    broker = tmp_path / "broker_reports"
+    inbox.mkdir()
+    broker.mkdir()
+    monkeypatch.setattr(pd, "ROOTS", (broker, inbox))
+    monkeypatch.setattr(pd, "ROOT", tmp_path)
+    monkeypatch.setattr(pd, "refresh", lambda **_: pytest.fail("檢查檔案不重建索引"))
+    new = inbox / "2026-12-17_券商_公司-1234_報告.pdf"
+    writer = PdfWriter()
+    writer.add_blank_page(width=10, height=10)
+    writer.add_blank_page(width=10, height=10)
+    with new.open("wb") as f:
+        writer.write(f)
+    original = new.read_bytes()
+    assert pd.main(["--check-pdf", str(new), "--format", "json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["pages"] == 2 and result["duplicates"] == []
+    assert result["status"] == "needs_review" and len(result["sha256"]) == 64
+    old = broker / "older.PDF"
+    old.write_bytes(original)
+    assert pd.main(["--check-pdf", str(new), "--format", "json"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["duplicates"] == ["broker_reports/older.PDF"]
+    assert result["status"] == "duplicate"
+    assert old.read_bytes() == new.read_bytes() == original
+
+
+def test_check_pdf_uses_readable_pages_not_encryption_flag(tmp_path, monkeypatch):
+    from pypdf import PdfWriter
+    from sourcing import private_docs as pd
+
+    monkeypatch.setattr(pd, "ROOTS", (tmp_path,))
+    for password in ("", "test-only"):
+        path = tmp_path / "report.pdf"
+        writer = PdfWriter()
+        writer.add_blank_page(width=10, height=10)
+        writer.encrypt(password, owner_password="owner-test")
+        with path.open("wb") as f:
+            writer.write(f)
+        if password:
+            with pytest.raises(ValueError):
+                pd.check_pdf(path)
+        else:
+            assert pd.check_pdf(path)["pages"] == 1
+
+
+def test_check_pdf_refuses_wrong_file_bad_download_and_mixed_requests(tmp_path, monkeypatch, capsys):
+    from sourcing import private_docs as pd
+
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    monkeypatch.setattr(pd, "ROOTS", (inbox,))
+    for path, content in ((tmp_path / "outside.pdf", b"%PDF-1.4"),
+                          (inbox / "sign-in.pdf", b"<html>private text</html>"),
+                          (inbox / "broken.pdf", b"%PDF-1.7\ntruncated")):
+        path.write_bytes(content)
+        assert pd.main(["--check-pdf", str(path), "--format", "json"]) == 2
+        output = capsys.readouterr().out
+        assert json.loads(output)["status"] == "invalid" and "private text" not in output
+    with pytest.raises(SystemExit):
+        pd.main(["--check-pdf", str(path), "--requests"])
+
+
 def test_requests_accept_title_ticker_without_search_terms():
     entry = {"n": 1, "type": "source_trace_review", "company_id": "co:axt", "title": "向你要文件：客戶（COHR）"}
     row, = pd.request_plan({"items": [entry]}, REGISTRY, [])
