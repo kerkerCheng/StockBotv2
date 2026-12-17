@@ -753,6 +753,7 @@ watch 等的就是這句點名的已登記公司（2026-10-08）；沒點名任�
    不是抓取日（L11-5）③L8：多文件入圖至少 3 個不同 `origin_entity`、`sole_source` 有客戶端或第三方印證、同一供應商自稱的標 weak
    ④主詞方向（誰供給誰）與 quote 一致 ⑤圖影響數字與 payload 一致 ⑥第一行那一句是不是真的是包裡要判斷的事，標「純機械」的包裡
    有沒有藏著「這算不算」。回 review packet：乾淨／有缺陷＋缺陷逐條（每條指得出 packet 哪一段、哪個來源）。
+   Codex 抽查使用不繼承主對話的原生子代理，指定 `gpt-6.3-astra`、`xhigh`。
 3. 記帳：`python -m engine_b.admission_audit record <n> --found-by 抽查 --verdict 乾淨|有缺陷 [--defect "…"]… --note "<核了什麼／怎麼處理>"`。
 4. 有缺陷：還沒 go 的走 `prepare --supersedes` 出新版（新編號）並在收尾說明；已入圖的走更正走廊、failure log 記一筆。都不改 gate。
 5. **任何時候**發現入圖包有錯（不限抽中、不限本段）：`record <n> --found-by 事後 …`——這是計數器「事後抓到包內缺陷」的來源；
