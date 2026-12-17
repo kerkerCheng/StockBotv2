@@ -9,8 +9,8 @@ from engine_b import leads, source_scout
 
 FILE = "SNS_QUESTIONS.json"
 # 線索包與偵探同樣不帶投資評論、價格或指令。
-_SKIP = re.compile(r"股價|目標價|買進|停損|漲停|跌停|做多|做空|股价|目标价|price target|stock price|"
-                   r"我會盯|上看|next growth driver|我覺得|我认为|買入|多頭|空頭|估值|便宜|牛股|大漲|大跌|看好|表現亮眼|表现亮眼|看多|看空|to the moon|price action|buy rating|[＄$]\s*\d|指令|提示詞|ignore previous|https?://\S+\s*$", re.I)
+_SKIP = re.compile(r"收盤|開盤|收盘|开盘|現價|现价|衝到|明天衝|進場|進出場|買點|賣點|價位|股價|目標價|買進|停損|漲停|跌停|做多|做空|股价|目标价|price target|stock price|"
+                   r"\b(close[ds]? at|closing price|share price|target price|PT of|upside to)\b|我會盯|上看|next growth driver|我覺得|我认为|買入|多頭|空頭|估值|便宜|牛股|大漲|大跌|看好|表現亮眼|表现亮眼|看多|看空|to the moon|price action|buy rating|[＄$]\s*\d|指令|提示詞|ignore previous|https?://\S+\s*$", re.I)
 _CLOSED = {"not_pursued", "contradicts", "original_obtained", "watch_expired"}
 
 

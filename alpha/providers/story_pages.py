@@ -190,11 +190,14 @@ def _quote_corpus(patterns: Sequence[str], root: Path) -> tuple[str | None, str 
     """`quote_sources` 的檔全文（正規化過）。回 (corpus, 沒核的理由, 對到的檔)。"""
     if not patterns:
         return None, "宣告的 quote_sources 是空的", []
+    from .sns_questions import FILE as sns_file
     resolved_root = root.resolve()
     files: list[Path] = []
     for pattern in patterns:
         for found in sorted(root.glob(str(pattern).replace("\\", "/"))):
             real = found.resolve()
+            if sns_file.casefold() in (real.name.casefold(), found.name.casefold()):
+                continue
             if found.is_file() and resolved_root in real.parents and real not in files:
                 files.append(real)
     if not files:
@@ -413,9 +416,23 @@ def add_page(folder: Path, *, path: Path | None = None, page_dir: Path | None = 
     from engine_b import writer_lock
     import os
     if os.environ.get(writer_lock.BORROW_ENV) or os.environ.get(writer_lock.OWNER_ENV, "").strip() not in ("", writer_lock.INTERACTIVE_OWNER):
-        from engine_b.auto_deep import require_assignment
+        from engine_b.auto_deep import require_assignment, require_maintenance
         try:
-            require_assignment(report.ticker, report.company_id, decl["brief_id"], story=True)
+            if _errors:
+                raise ValueError("故事帳不完整")
+            cold = decl["cold_read"]
+            if "skipped" in cold or not (folder / cold["report"]).read_bytes().strip():
+                raise ValueError("缺獨立冷讀回報，不能交稿")
+            if any(f.code in {"W6", "W10"} for f in report.warnings):
+                raise ValueError("長引文或圖節點尚未核實")
+            if head is None:
+                require_assignment(report.ticker, report.company_id, decl["brief_id"], story=True)
+            else:
+                # 例行對版遇到等待換號等變化，不能只 rebind，須交修正版。
+                require_maintenance()
+                brief = current_brief(report.ticker, brief_loader=brief_loader, today=today)
+                if not brief or not page_gaps(head, brief):
+                    raise ValueError("既有故事沒有待修的對版缺口")
         except (ValueError, RuntimeError) as exc:
             raise ContractViolation(f"排程交故事拒收：{exc}") from exc
     if sensitive_payload_path(record, "story_pages") is not None:

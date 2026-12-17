@@ -24,6 +24,11 @@ def _session():
     return now, cfg, held["lease_id"]
 
 
+def require_maintenance():
+    """對版小修只需有效本輪，不能用來發第一篇。"""
+    _session()
+
+
 def eligible(board, pages, excluded):
     """與早報共用範圍。只列可以追問的公司，不計分。"""
     from alpha.candidates import page_done

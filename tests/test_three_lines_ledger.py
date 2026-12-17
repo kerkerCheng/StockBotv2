@@ -1173,8 +1173,32 @@ def test_same_spec_is_refused_and_a_revision_needs_a_reason(tmp_path, conn) -> N
     assert back["revision"] == 3 and back["spec"] == first["spec"] and back["card_id"] != first["card_id"]
 
 
+def test_scheduled_card_requires_the_assigned_ticker(tmp_path, conn, monkeypatch):
+    from types import SimpleNamespace
+    from identity import registry as identity
+    from alpha.providers import story_pages
+    from engine_b import auto_deep as auto, leads, writer_lock as lock
+
+    spec = ready(tmp_path, conn)
+    store = leads.empty_store()
+    when = NOW.astimezone(auto.TPE)
+    monkeypatch.setenv(lock.OWNER_ENV, lock.DRAIN_OWNER)
+    monkeypatch.setattr(identity, "get_registry", registry)
+    monkeypatch.setattr(lock, "require_writer", lambda: {"lease_id": "lease"})
+    monkeypatch.setattr(auto, "_session", lambda: (when, {}, "lease"))
+    monkeypatch.setattr(story_pages, "current_brief", lambda t: SimpleNamespace(brief_id="ib_fixture"))
+    monkeypatch.setattr(story_pages, "current_pages", lambda: ({}, []))
+    monkeypatch.setattr(leads, "load", lambda: store)
+    with pytest.raises(ContractViolation, match="排程寫卡拒收"):
+        add(spec, tmp_path, conn)
+    assert not (tmp_path / "cards.jsonl").exists()
+    auto._register(store, "CASE.A", "查買方季報是否揭露供應合約", when, "lease")
+    record, _ = add(spec, tmp_path, conn)
+    assert record["writer_owner"] == lock.DRAIN_OWNER
+
+
 def test_unattended_identities_cannot_write_cards(tmp_path, conn, monkeypatch) -> None:
-    """做深只在互動 session：帶著排程身分的行程（daily、排程研究，與它們的子行程）寫卡一律拒收——在檢查之前就擋。
+    """沒有合法持鎖及本輪登記的排程不得寫卡。
 
     白名單、不是黑名單：認不得的身分也不收。排程研究以 auto 權限跑、拿得到 shell，所以這道擋在寫入路徑上，不靠權限清單。"""
     from engine_b.writer_lock import DRAIN_OWNER, INTERACTIVE_OWNER, SCHEDULED_OWNER

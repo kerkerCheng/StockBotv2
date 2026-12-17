@@ -12,6 +12,10 @@ from engine_b import auto_deep, leads, todo_ledger as tl
 def _short(text, limit):
     # 不把外部文字變成通知標記或自動預覽。
     value = re.sub(r"https?://\S+", "〔連結見原帳〕", str(text)).replace("@", "＠")
+    value = re.sub(r"\bew_\d+(?:_\d{4}-\d\d-\d\d)?(?:[、,，/\s]+(?:ew_)?\d+(?:_\d{4}-\d\d-\d\d)?)*[：:]*", "", value)
+    value = " ".join(value.split())
+    if len(value) > limit and value.rfind("。", 0, limit) >= 36:
+        value = value[:value.rfind("。", 0, limit) + 1]
     return additions._short(value.replace("`", "ʼ"), limit)
 
 
@@ -66,6 +70,21 @@ def _question(row):
     return None
 
 
+def _on_page(ticker, page, card):
+    """實際 APP 尚在等物化時不宣稱已可讀。"""
+    from webapp.store import ArtifactStore, ArtifactUnavailable
+
+    try:
+        payload, freshness = ArtifactStore().read(ticker)
+    except ArtifactUnavailable:
+        return False
+    story = payload.get("story_page") or {}
+    shown = (payload.get("three_lines") or {}).get("card") or {}
+    return (freshness.state == "fresh" and story.get("page_id") == page.get("page_id")
+            and story.get("brief_id") == page["brief_id"] and story.get("stale") is False
+            and bool(story.get("html")) and shown.get("card_id") == card["card_id"])
+
+
 def render(add, *, board, store, pages, cards, excluded, conn=None, full=False):
     from alpha.candidates import page_done
 
@@ -87,7 +106,7 @@ def render(add, *, board, store, pages, cards, excluded, conn=None, full=False):
     moved = {t: f"{additions._state_word(a)} → {additions._state_word(b)}" for t, a, b in add.moves}
     events = set()
     for wid, note in add.touched[:None if full else 2]:
-        lines.append(f"**反證觸及，待判讀** {_short(note, 95)}（{wid}）")
+        lines.append(f"**追蹤條件觸及** {_short(note, 95)}（{wid}）")
     for ticker, delta in moved.items():
         lines.append(f"**狀態變更** {names.get(ticker, '')} {ticker}｜{delta}")
         if not full and len(lines) >= 3:
@@ -126,6 +145,10 @@ def render(add, *, board, store, pages, cards, excluded, conn=None, full=False):
         ready = (page_done(r) and r.get("story_id") and r.get("brief_id") and page.get("brief_id") == r["brief_id"]
                  and card.get("card_id") and card["card_id"] == (r.get("priced_in_card") or {}).get("card_id"))
         new = any(additions._inside(x.get("created_at"), add.since, add.until) for x in (page, card))
+        if ready and not _on_page(t, page, card):
+            if new or t in changed or t in moved:
+                lines.append(f"**頁面待更新** {names.get(t, '')} {t}｜最新研究尚未確認可讀")
+            continue
         if ready:
             why = r.get("reason_story") or r.get("reason") or _question(r)
             label = "更新可讀" if t in changed or t in moved or new else "既有故事"

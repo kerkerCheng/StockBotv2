@@ -518,6 +518,8 @@ def round_fields(status: str, reason: str | None, *, finished: datetime,
     if ledger is None:
         return {"by": "scheduled", "stopped_why": why, "round_left": None, "round_problem": problem}
     rec = tl.round_record(ledger, finished_at=finished, by="scheduled", stopped_why=why)
+    if status != "ok" or reported in tl.STOP_REASONS:
+        rec["stopped_why"] = why  # 無剩件也不抹掉本輪自報或執行異常
     return {key: rec[key] for key in ("by", "stopped_why", "round_left", "deep", "passive")}
 
 
@@ -794,9 +796,10 @@ def describe_day(day: date, *, out_dir: Path = OUT_DIR, now: datetime | None = N
         start = _hm(run_rec.get("started_at"))
         if status == "ok":
             label = "跑完"
-            if run_rec.get("stopped_why") == "error":
+            stop = run_rec.get("stopped_why") or run_rec.get("stop_reported")
+            if stop == "error":
                 label = "**研究出錯，未完成**"
-            elif run_rec.get("round_left") or run_rec.get("stopped_why"):
+            elif run_rec.get("round_left") or stop not in (None, "clear"):
                 label = "已收尾，尚有未完"
             elif "round_left" in run_rec and run_rec["round_left"] is None:
                 label = "已退出，結帳未確認"
@@ -900,7 +903,9 @@ def _round_done(day: date, out_dir: Path) -> bool:
     if not rec or rec.get("status") != "ok":
         return False
     left = rec.get("round_left")
-    return not left if isinstance(left, list) else True
+    if rec.get("stopped_why") or rec.get("stop_reported") not in (None, "clear"):
+        return False
+    return not left if isinstance(left, list) else "round_left" not in rec
 
 
 def round_inputs(*, today: date, now: datetime | None = None, out_dir: Path = OUT_DIR,

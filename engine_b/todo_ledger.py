@@ -916,7 +916,7 @@ def round_record(counts: Sequence[LedgerCount], *, finished_at: datetime, by: st
                      if r.key in LEDGER_BY_KEY and LEDGER_BY_KEY[r.key].owner == owner and r.count]
              for owner in ("deep", "passive")}
     return {"schema": ROUND_RECORD_SCHEMA, "finished_at": finished_at.isoformat(), "by": by,
-            "stopped_why": stopped_why if left else None, "round_left": left, **other}
+            "stopped_why": stopped_why if left or stopped_why in {"error", "quota", "early"} else None, "round_left": left, **other}
 
 
 def round_record_path(day: date, out_dir: Path = ROUND_DIR) -> Path:
@@ -973,6 +973,9 @@ def recent_rounds(*, today: date, out_dir: Path = ROUND_DIR, lookback: int = 7) 
             # 有結帳的照抄；沒有結帳的（舊格式、例外中止、清單組不出來）由執行狀態推
             why = rec.get("stopped_why") if left is not None else (
                 rec.get("stopped_why") or _STATUS_STOP.get(str(rec.get("status"))))
+            if not why and by == "scheduled":
+                why = _STATUS_STOP.get(str(rec.get("status"))) or (
+                    rec.get("stop_reported") if rec.get("stop_reported") in STOP_REASONS else None)
             found.append({"finished_at": str(rec["finished_at"]), "by": rec.get("by") or by,
                           "stopped_why": why, "round_left": left, "source": path.name})
     if not found:
@@ -1172,7 +1175,12 @@ def next_prompt(counts: Sequence[LedgerCount] | Mapping[str, int | None] | None,
         if left is not None and rows is not None:
             now_sum = sum(int(r.count) for r in rows if r.key in ROUND_KEYS and isinstance(r.count, int))
             left_sum = sum(int(c["count"]) for c in left if isinstance(c.get("count"), int))
-            if now_sum > left_sum:
+            if left and not unread and all(isinstance(c.get("count"), int) for c in left):
+                here = {r.key: r.count for r in rows if r.key in ROUND_KEYS and r.count}
+                if here != {c.get("key"): c["count"] for c in left} and all(c.get("key") in by_key for c in left):
+                    latest = "、".join(f"{by_key[k].label} {v}" for k, v in here.items()) or "已無例行剩件"
+                    parts.append(f"重讀現況｜{latest}（上面是收尾當時）")
+            if now_sum > left_sum and not unread and all(isinstance(c.get("count"), int) for c in left):
                 parts.append(f"收尾後淨增 {now_sum - left_sum} 件" + (f"，{follow}" if not left else ""))
     mine: list[str] = []
     if yours is None:

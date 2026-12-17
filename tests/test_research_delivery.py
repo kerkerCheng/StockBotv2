@@ -51,9 +51,20 @@ def test_delivery_requires_current_page_card_and_changes(monkeypatch):
     cards[CID] = {"card_id": "tl"}
     assert "更新可讀" not in text()
     pages[CID]["brief_id"] = "ib"
+    monkeypatch.setattr(delivery, "_on_page", lambda *a: False)
+    assert "頁面待更新" in text() and "更新可讀" not in text()
+    monkeypatch.setattr(delivery, "_on_page", lambda *a: True)
     assert "更新可讀" in text() and "等新單" in text()
     cards.clear()
     assert "更新可讀" not in text()
+
+
+def test_historical_backlog_does_not_mask_the_current_balance():
+    old = dict(finished_at=NOW.isoformat(), by="scheduled", stopped_why="time",
+               round_left=[dict(key="todo.leads", count=207)])
+    text = tl.next_prompt({"todo.leads": 15}, record=old)
+    assert "重讀現況｜待查線索 15" in text
+    assert "淨增" not in tl.next_prompt({"todo.leads": None}, record=old)
 
 
 def test_quote_dates_and_units(monkeypatch):
@@ -179,9 +190,52 @@ def test_story_write_requires_assignment(tmp_path, monkeypatch, scheduled):
     assert stories._add(tmp_path, folder)[0]["brief_id"] == stories.BRIEF.brief_id
 
 
+def test_zero_left_does_not_cancel_an_error(tmp_path, monkeypatch):
+    monkeypatch.setattr(sd, "collect_round_ledger", lambda now: [tl.LedgerCount(k, k, 0) for k in tl.ROUND_KEYS])
+    for status, stop in (("ok", "error"), ("timeout", None), ("ok", "quota")):
+        rec = sd.round_fields(status, None, finished=NOW, cfg={}, reported=stop)
+        assert rec["round_left"] == [] and rec["stopped_why"]
+        rec.update(status=status, finished_at=NOW.isoformat(), started_at=NOW.isoformat(), stop_reported=stop)
+        sd.record_path("run", NOW.date(), tmp_path).write_text(json.dumps(rec))
+        assert "跑完" not in sd.describe_day(NOW.date(), out_dir=tmp_path)
+        assert not sd._round_done(NOW.date(), tmp_path)
+        current, _ = tl.latest_round(today=NOW.date(), out_dir=tmp_path)
+        assert "無法確認研究完成" in tl.next_prompt({}, record=current)
+
+
+def test_story_quote_glob_and_skipped_cold_read_rejected(tmp_path, scheduled):
+    folder = stories._layout(tmp_path)
+    (folder / sns.FILE).write_bytes((folder / "source_excerpt.txt").read_bytes())
+    stories._edit_decl(folder, quote_sources=[f"{stories.RELATIVE.as_posix()}/*.json"])
+    report = story_pages.check_folder(folder, **stories._kw(tmp_path))
+    assert "W6" in stories._codes(report.warnings)
+    assert not any(p.endswith(sns.FILE) for p in report.quote_files)
+    with pytest.raises(story_pages.ContractViolation, match="長引文"):
+        stories._add(tmp_path, folder)
+    stories._edit_decl(folder, cold_read={"skipped": "未執行"})
+    with pytest.raises(story_pages.ContractViolation, match="冷讀"):
+        stories._add(tmp_path, folder)
+    assert not stories._ledger(tmp_path).exists()
+
+
+def test_story_maintenance_only_when_needed(tmp_path, monkeypatch, scheduled):
+    folder = stories._layout(tmp_path)
+    with monkeypatch.context() as m:
+        m.delenv(lock.OWNER_ENV)
+        old, _ = stories._add(tmp_path, folder)
+    monkeypatch.setattr(story_pages, "current_pages", lambda **kw: ({CID: old}, []))
+    with pytest.raises(story_pages.ContractViolation, match="舊版敘事自己登記"):
+        stories._rebind(tmp_path, briefs=(stories.BRIEF, stories.NEWER),
+                        watch_loader=stories._sourced(f"brief:{stories.BRIEF.brief_id}#1"))
+    stories._edit_decl(folder, brief_id=stories.NEWER.brief_id)
+    monkeypatch.setattr(story_pages, "current_brief", lambda *a, **kw: stories.NEWER)
+    record, _ = stories._add(tmp_path, folder, briefs=(stories.BRIEF, stories.NEWER))
+    assert record["supersedes_id"] == old["page_id"]
+
+
 def test_sns_question_only_no_duplicate_or_quote(tmp_path):
     s = leads.empty_store()
-    text = "範例精密已開始送樣測試。範例精密第二季量產出貨。範例精密目標價提高兩成。"
+    text = "範例精密已開始送樣測試。範例精密第二季量產出貨。範例精密目標價提高兩成。範例精密收盤價 100 元，明天衝 120 元。"
     lid, _ = leads.register(s, source="x:source", url="https://x.com/source/status/330", raw_text=text)
     s["leads"][lid]["status"] = "triaged_go"
     rows = [dict(post_id=pid, text=text, handle="h") for pid in ("330", "331")]

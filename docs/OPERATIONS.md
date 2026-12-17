@@ -829,7 +829,7 @@ summary 多 `prices_quote_check`）——同一條命令、同一個請求、同
 #### 2026-12-17 晨間交付與有限做深的 sandbox impact review
 
 1. 用 `python -m crons.research_delivery` 讀完整異動，短版只節錄。候選板、卡與故事、上次寄送時間、待查事件、leads、唯讀收盤庫和本日 Daily 步驟都由現有帳讀。不觸發網路或重算。收盤標交易日，漲跌用相鄰還原價。
-2. 排程提示與 `skills/research-drain` 先完成舊欠件、反證、新聞、持股與事件查核，終局補 research_change。只對可核的問題，由排程執行 `python -m engine_b.auto_deep TICKER --question "文件能回答的問題"`，沿用 pq1、私有偵探包、三條線、短故事、冷讀、長故事。開工後有欠件仍記在原 lead。缺原文有具體觸發與到期。
+2. 排程提示與 `skills/research-drain` 先完成舊欠件、反證、新聞、持股與事件查核，終局補 research_change。只對可核的問題，由排程執行 `python -m engine_b.auto_deep TICKER --question "文件能回答的問題"`，沿用 pq1、私有偵探包、三條線、短故事、冷讀、長故事。開工後有欠件仍記在原 lead。若只剩這件，隔天同指令接續，照計當日名額。既有頁對版有缺口才可走小修，不另開檔。排程發布必有非空冷讀回報，引用缺核或圖節點未核都不交稿。缺原文有具體觸發與到期。
 3. 不加排程、放行規則、外部寫入或自動核准。每日 harvest 只有另行配置專用環境變數 `STOCKBOT_KLU_THREADS_TOKEN` 才試讀 Threads 單一公開帳號 klu_jfk，使用既有 Meta 合法權限。每七天最多一次、近七天一頁最多 25 則，固定 graph.threads.com HTTPS、不轉址、不補頁，列為 secondary。只在取得合法權限並確認成本後配置，勿把憑證放命令列或 git。未設即關閉。失敗、截斷與略過見 harvest_log 及短版，不推論沒有新文。此為未實連的試讀介面。
 4. 驗證 `python -m pytest tests/test_research_delivery.py tests/test_scheduled_drain.py tests/test_three_lines_ledger.py tests/test_additions.py`。拒絕冒名、越權、重複、逾期、普通格未清及缺帳，驗同版故事、來源分離和離線 API 回應。
 5. 下一次自然排程查 daily_run、drain_run 的 handoff／round_left 和實寄短版，抽核一則從來源到異動或等待的路徑。未觀察真實收據前不宣告正式驗收。回退可撤專用 token 關試讀，或回退本批提交並同步技能，保留所有已追加資料。試跑期限及人工 gate 不變。
