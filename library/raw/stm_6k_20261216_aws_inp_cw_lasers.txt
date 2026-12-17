@@ -1,0 +1,14 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/932787/000094787126001106/ss7174419_6k-2.htm
+
+Excerpt:
+SOURCE: SEC EDGAR Form 6-K, STMicroelectronics N.V., 0000947871-26-001106
+URL: https://www.sec.gov/Archives/edgar/data/932787/000094787126001106/ss7174419_6k-2.htm
+PUBLISHED: 2026-12-16
+RETRIEVED: 2026-12-17
+STORAGE: repo_excerpt
+
+[6-K, enclosure dated December 16, 2026, headline lines 1–2]
+STMicroelectronics further expands strategic engagement with Amazon Web Services to supply lasers at scale
+
+[6-K, enclosure, Commercial Agreement, paragraph 1, sentence 2]
+develop and supply at scale InP CW laser products

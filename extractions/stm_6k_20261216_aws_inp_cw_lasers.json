@@ -1,0 +1,97 @@
+{
+  "claims": [
+    {
+      "confidence": 0.5,
+      "demand_proof_level": "guided",
+      "disproof_condition": "條件為任一方公告撤銷、終止或更正此雷射供貨安排，或揭露意法只授權技術而不供貨。每季核對 ST 的 6-K、20-F 與 Amazon 的 10-Q、10-K 及雙方公告。觸發後 48 小時內重核原約、提出供貨邊更正並重讀 InP 需求依據。",
+      "id": "stm_6k_20261216_aws_inp_cw_lasers_cl1",
+      "source_ids": [
+        "stm_6k_20261216_aws_inp_cw_lasers_s1",
+        "stm_6k_20261216_aws_inp_cw_lasers_s2"
+      ],
+      "statement": "意法半導體在 2026-12-16 公布與 Amazon Web Services 的供貨協議，將開發並供應磷化銦連續波雷射。只主張供貨安排，尚未據此確認量產出貨。",
+      "subject_id": "e1"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.5,
+      "dst_id": "co:amazon",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "stm_6k_20261216_aws_inp_cw_lasers_s1",
+        "stm_6k_20261216_aws_inp_cw_lasers_s2"
+      ],
+      "src_id": "co:stmicroelectronics"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "device_chip",
+      "aliases": [
+        "ST Microelectronics",
+        "意法半导体",
+        "意法半導體"
+      ],
+      "attributes": {
+        "ticker": "STM"
+      },
+      "confidence": 0.85,
+      "id": "co:stmicroelectronics",
+      "name": "STMicroelectronics N.V.",
+      "role": null,
+      "source_ids": [
+        "stm_6k_20261216_aws_inp_cw_lasers_s1"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "end_demand",
+      "aliases": [
+        "AMZN",
+        "Amazon.com",
+        "Amazon Web Services",
+        "AWS"
+      ],
+      "attributes": {
+        "ticker": "AMZN"
+      },
+      "confidence": 0.85,
+      "id": "co:amazon",
+      "name": "Amazon",
+      "role": "adjacent_silicon",
+      "source_ids": [
+        "stm_6k_20261216_aws_inp_cw_lasers_s1"
+      ],
+      "type": "Company"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "stm_6k_20261216_aws_inp_cw_lasers",
+    "evidence_tier": 1,
+    "origin_entity": "STMicroelectronics N.V.",
+    "permission_basis": "美國 SEC 公開 Form 6-K 附載 2026-12-16 發行人公告，僅保留核對雙方、產品與協議方向所需的有限逐字節錄，標題跨行空白正規化。",
+    "published_at": "2026-12-16",
+    "publisher": "SEC EDGAR",
+    "retrieved_at": "2026-12-17",
+    "source_type": "filing",
+    "storage_permission": "repo_excerpt",
+    "title": "STMicroelectronics further expands strategic engagement with Amazon Web Services to supply lasers at scale for cloud optical interconnect deployment in AI data centers",
+    "url": "https://www.sec.gov/Archives/edgar/data/932787/000094787126001106/ss7174419_6k-2.htm"
+  },
+  "sources": [
+    {
+      "id": "stm_6k_20261216_aws_inp_cw_lasers_s1",
+      "locator": "6-K, enclosure dated December 16, 2026, headline lines 1–2",
+      "quote": "STMicroelectronics further expands strategic engagement with Amazon Web Services to supply lasers at scale"
+    },
+    {
+      "id": "stm_6k_20261216_aws_inp_cw_lasers_s2",
+      "locator": "6-K, enclosure, Commercial Agreement, paragraph 1, sentence 2",
+      "quote": "develop and supply at scale InP CW laser products"
+    }
+  ]
+}
