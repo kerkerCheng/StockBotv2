@@ -77,6 +77,7 @@ PROMPT = (
     "Step 0 的 writer_guard check 不過就只印一行「排程喚醒跳過：<原因>」後結束、不重試；不做深；gate 一個都不鬆，"
     "撞到 gate 照常掛號後接著做下一件；跑完照常收尾（commit、push、重算、放鎖）；研究日誌那一節標題寫「（排程喚醒）」。"
     "最後一行之前單獨一行寫：停下原因：清完｜time｜quota｜error（照 skill「排程喚醒」段；不跑 close-round）。"
+    "研究回看另記研究日誌，不佔收尾兩行。開工檢查通過後，讀 engine_b.cli drain 的待核項，依 skills/research-eval/routine.md 做完或留明確原因。沒有線索也要回看，不自行開盲測。"
     "回覆的最後一行單獨寫：drain 完成：待你決定 N（本輪新 K）｜<批次行，或「沒有要你批的」>"
 )
 

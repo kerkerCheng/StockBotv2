@@ -238,6 +238,9 @@ def build_freshness(*, now: datetime, state_dir: Path | None, leads_path: Path,
                     run_record_path: Path | None = None, capture_dir: Path | None = None) -> Section:
     """daily 執行紀錄、harvest 來源 ok／fail、行情最新交易日、APP 今天有沒有 materialize。"""
     section = Section(1, SECTION_TITLES[0])
+    from engine_b import research_review
+
+    section.lines.append(research_review.status(now.astimezone().date()).summary())
 
     # (0) daily 執行紀錄（Phase 1 Step 1.2a）：失敗步驟逐條、排程比對、鎖、工作區。
     # ⚠ 心跳**只讀**這份紀錄——排程比對由 `crons/daily_task.py` 開 subprocess 查，心跳不得自己查。

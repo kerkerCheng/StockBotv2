@@ -172,6 +172,8 @@ PASS classification 的封閉字彙與判準只認 `skills/signal-triage/SKILL.m
 
 ### Step 3 — 先清機械段，再 pq1 drain（priority，可續跑）
 
+每日短版 ④ 和完整心跳列「研究回看」。Daily 只讀狀態，不開評測。兼跑研究時，依 [Drain](../research-drain/SKILL.md) 接手[例行回看](../research-eval/routine.md)，即使沒有線索也要看。欠件留給下一輪，獨立盲測由互動輪主動提出，不要求使用者另叫 skill。
+
 **機械段（2026-09-09 研究閉環 P5 起由 Daily 每天跑；零 token、不吃 drain_limit_per_run）：**
 
 ```powershell

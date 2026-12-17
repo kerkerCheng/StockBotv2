@@ -1220,6 +1220,7 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
         from crons.q3w_verdicts import status_lines as q3w_lines
         # 入圖包把關的計數器（盲點修法第 20 條④，2026-11-03）：本月照建議／偏離／沒寫建議／事後抓到缺陷＋抽中待核——0 也印
         from engine_b.admission_audit import short_line as admission_line
+        from engine_b import research_review
         # 你的決定（盲點修法第 17 條，2026-11-03）：本月進／不要／等到條件——決定紀錄 §10.1 停止條件第一子句量的就是它；0 也印
         from portfolio.looked_log import short_line as decision_line
         # 排程 drain 那一行 2026-12-10 搬到短版頂端（`drain_head_line`；同一件事全頁只印一次）
@@ -1232,6 +1233,7 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
                 *line(lambda: "- " + disproof_line(snapshot), "反證"),
                 *line(waits_line, "無到期的等待"),
                 *line(lambda: "- " + admission_line(today=today), "入圖包抽查"),
+                *line(lambda: "- " + research_review.status(today).summary(), "研究回看"),
                 *line(lambda: [f"- {text}" for text in q3w_lines(today)], "Q3W 裁決"),
                 # 紙上籃子（使用者 2026-11-19「a OK」）：每週一一行，寫下時說可開那組的等權報酬——只印不判
                 *(line(lambda: "- " + hb.paper_basket_line(state_dir), "紙上籃子")
