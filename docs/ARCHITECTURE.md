@@ -339,6 +339,11 @@ change 對齊（sandbox impact review 五步，見 OPERATIONS）。
 權威內容在 `skills/<name>/SKILL.md`；`.agents/skills/`（Codex）與 `.claude/skills/`
 （Claude Code）是**生成的薄轉接層**，不直接手改。
 
+研究品質由兩端的 [Drain](../skills/research-drain/SKILL.md) 每輪依[例行回看](../skills/research-eval/routine.md)接手。
+`engine_b.research_review` 從研究日誌、原缺陷表、排程收據與研究設定重建待核項，完整心跳和短版只報狀態。
+日誌記曾核實的經驗和查核結果，缺陷表維持同一問題的案例次數與開發門檻，獨立盲測由互動輪承接。
+這些紀錄不參與研究排序、候選判斷、正式研究結帳或任何授權。查證見 [OPERATIONS](OPERATIONS.md#研究回看)。
+
 **這裡不重抄 skill 清單**——每個 `SKILL.md` 的 `description` frontmatter 就是權威，
 兩端 harness 自動載入。曾經在此維護一張表，新增 `luna-reviewer` 後沒同步，表上長期
 少一個（2026-08-19 發現）。**清單會腐壞，判準不會**。

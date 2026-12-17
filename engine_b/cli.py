@@ -399,6 +399,14 @@ def _cmd_drain(args: argparse.Namespace) -> int:
         lead for lead in all_candidates
         if lead["lead_id"] not in gap_by_id
     ]
+    # 回看只讀本機。持股 context 失敗時仍能接手，但後面的線索排名依舊拒絕。
+    if not args.json:
+        _print_segment_counters(pending_count, fired)
+        if is_default_store:
+            from datetime import date
+            from engine_b import research_review
+
+            print(research_review.status(date.today()).detail())
     try:
         held_tickers, held_company_ids = _held(strict=is_default_store)
     except PriorityContextError as exc:
@@ -427,7 +435,6 @@ def _cmd_drain(args: argparse.Namespace) -> int:
         ]
         print(json.dumps(rows, ensure_ascii=False, indent=2))
         return 0
-    _print_segment_counters(pending_count, fired)
     _print_held_pending(store["leads"])
     if not lead_batch and not classification_gaps:
         # ⚠⚠ **「上限為 0」與「真的沒有」不得同形**（L12／L13-2，2026-09-20 實測）。

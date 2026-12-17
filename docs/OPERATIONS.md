@@ -91,6 +91,22 @@ Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json    # 每步 st
    未跑正式整輪。下次應核對執行收據的指定模型、失敗與耗時，另查訂閱用量。若需回復先前的 Codex 設定，
    一起還原上述兩個常數為 `gpt-6.2-sol`、`high` 及相應測試。
 
+### 研究回看
+
+互動與排程共用[例行回看](../skills/research-eval/routine.md)。查 `python -m engine_b.cli drain --limit 0` 的「研究回看」及短版 ④。只檢查回看、無需讀持股時用 `python -c "from datetime import date; from engine_b.research_review import status; print(status(date.today()).detail())"`。
+
+- 2026-12-17 啟用。版本初次出現由首個 Drain 核對。內容變更會再核，視窗自行換模型需當輪標記。指紋不證明模型實際執行過。
+- 跨月後逐月抽上月有「發現」的節，首次 2027-01-01 起。首月也納入啟用前的案例。排程成功卻漏整節從啟用次日才查。無收據的互動輪只能靠實際落下的日誌比對。
+- 超過 `config/daily_routine.json` 的試跑期或停用時，由下一個互動 Drain 接手。Daily 會繼續提醒。獨立盲測永遠由互動輪處理。
+
+#### 2026-12-17 研究回看的 sandbox impact review
+
+1. Daily 和 Drain 由既有 Python 入口讀本機紀錄與指引，沒有新排程或獨立模型費用。研究輪依原權限記日誌和缺陷表。提醒只帶識別碼與狀態，不轉送文件內容。
+2. `scheduled_drain.PROMPT`、`research-drain`、`daily-brief` 和 `research-eval` 共用原開工檢查。沿用時限、停下原因、最後兩行與所有人工核准。
+3. 不增加命令放行、網路、寫入路徑或委派。兩端規則和 fixed entry 不變。
+4. `python -m pytest -q tests/test_research_review.py tests/test_scheduled_drain.py` 驗證交接、漏件、跨月、壞收據與盲測邊界。另跑 `python scripts/sync_agent_skills.py --check`。
+5. 以正式指令預覽零件，核對初始版本，再以真日誌模擬月初和試跑後接手。未啟動實際研究輪。下一輪核對新增日誌、`drain_run_<日期>.json` 和短版 ④，未交卷應保留待核或顯示漏記。
+
 ### Codex 訂閱額度與 App Server 驗證（互動限定）
 
 以本機 ChatGPT 登入查詢當下帳號額度，執行 `python -m scripts.codex_app_probe`。
