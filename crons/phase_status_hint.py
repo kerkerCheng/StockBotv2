@@ -195,7 +195,8 @@ def _paste_text(step_text: str | None = None) -> str:
     inputs = sd.round_inputs(today=moment.date(), now=moment)
     return next_prompt(
         counts, record=inputs["record"], record_problem=inputs["record_problem"], yours=yours,
-        missed_today=inputs["missed_today"], missed_two_days=inputs["missed_two_days"]) + source
+        missed_today=inputs["missed_today"], missed_two_days=inputs["missed_two_days"],
+        next_run=inputs.get("next_run")) + source
 
 
 def main() -> int:

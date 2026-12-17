@@ -178,8 +178,14 @@ def drain_head_line(*, today: date, now: datetime, send_dir: Path | None = None)
     try:
         from crons import additions
 
-        head += additions.lines(additions.collect(today=today, now=now,
-                                                  **({"send_dir": send_dir} if send_dir is not None else {})))
+        delta = additions.collect(today=today, now=now,
+                                  **({"send_dir": send_dir} if send_dir is not None else {}))
+        try:
+            from crons import research_delivery
+            head += research_delivery.collect(delta)
+        except Exception as exc:
+            head.append(f"⚠ 研究摘要未讀到（{type(exc).__name__}）")
+        head += additions.lines(delta)
     except Exception as exc:  # noqa: BLE001 — 組不出來照實說，不讓整則消失
         head.append(f"今天多了什麼：這一行組不出來（{type(exc).__name__}）")
     return head
@@ -1026,7 +1032,8 @@ def next_step_line(*, snapshot: Mapping[str, Any], ledger: Sequence[Any] | None,
     yours = {"decide": snapshot.get("pq2.actionable"), "choose": snapshot.get("candidate.open_undecided"),
              "docs": snapshot.get("pq2.source_trace_review")}
     line = next_prompt(counts, record=inputs["record"], record_problem=inputs["record_problem"], yours=yours,
-                       missed_today=inputs["missed_today"], missed_two_days=inputs["missed_two_days"])
+                       missed_today=inputs["missed_today"], missed_two_days=inputs["missed_two_days"],
+                       next_run=inputs.get("next_run"))
     focus = (prompt_focus(ledger, record=inputs["record"], missed_today=inputs["missed_today"])
              if ledger is not None else None)
     return line, focus

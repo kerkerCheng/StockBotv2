@@ -1198,6 +1198,11 @@ def main() -> int:
 
     before = len(store["leads"])
     run(config, store)
+    if not args.dry_run and Path(args.leads).resolve() == leads.DEFAULT_LEADS_PATH.resolve():
+        from crons import threads_pilot
+        require_writer()
+        threads_pilot.harvest(store)
+        require_writer()
     added = len(store["leads"]) - before
 
     if args.dry_run:

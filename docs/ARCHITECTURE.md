@@ -243,7 +243,7 @@ Daily 的模型呼叫由 `crons/daily_executor.py` 依 `llm.executor` 選擇。�
 | **找帳號**（2026-12-12 Phase 9D Step 9D.4） | 互動 session 的 `python -m engine_b.source_scout backfill｜gap｜trail｜nominate`；Windows daily ①a `weekly`（harvest 之後、雷達之前；`writes=True`——別的 writer 持鎖整步跳過，花費帳只在單一 writer 下上限才成立） | **零 LLM**；付費 X API，上限住 `crons/harvest_config.json` 的 `x_scout`（一次性 10、每月 15 美元，稽核編號 [1045]） | 送前算最壞花費、該桶已花＋最壞超過上限就不送、記 `budget_exhausted`；出錯照最壞記帳；`enabled=false` 或單價沒用電表核過時每週那一步只印原因。只寫 `library/private/source_scout/`（derived，不是 authority）。**哪條路記哪一桶（2026-12-13 使用者改）**：一次性＝倒著找回推、順藤摸瓜；每月＝每週影子試用、從缺口找（每一列寫入時記下自己的桶，不回頭搬舊帳）。**每週那一步只抓影子帳號**——原本順便用機械搜尋字倒著找新證實的事件，第一輪已知那種字搜不到東西，拿掉了；倒著找只留手動的 `--plan`。**影子試用帳號的貼文不進 lead registry、不叫醒等待、不進 triage**——只給發現地圖的 `shadow` 區讀。查詢字機械產生（層名去括號＋括號裡的短寫法、中文標籤、名冊公司寫法最多 3 個），互動 session 可以給一份清單換成讀過那件事才寫得出的字（`--plan`；機械的那一串照記在帳上），兩種都在送前擋信箱樣式與設定的禁字。X API 是預付餘額、和每日抓取扣同一筆：兩桶上限只管找帳號花了多少，帳戶還剩多少看 `meter`（唯讀、不記帳）；憑證讀不到就不佔位、不送。一手發布日與發現地圖同一支（含入圖包文件清單同一天才用）。提名單沒有分數、照帳號字母序，沒判讀的不計數 |
 | **T2 輪詢**（2026-10-06 使用者指示） | Windows daily 的 ⑩d–⑩g（⑩ sync 與預篩之後）：⑩d `engine_b/watch_poll.py` 挑到期該查的等待（與互動 `event_watch sweep` 同一份挑法），⑩e CLI 與雷達共用搜尋限制，**每條等待一次呼叫**、每次一個收集器（逐次紀錄 `search_calls`），⑩g 驗證後寫 | 每日上限 `config/event_watch.json` 的 `sweep_budget_per_run`（20）；`poll_hits_per_watch`（每條每輪 3 則）；調 0 或 `llm.executor=none` 都能關 | 歸屬只認負責那條的那一次呼叫：回答出自那次 session、回報的查詢詞至少一個是那次真的送出的（否則那條不算查過）、網址是那次拿到的；**只記 `poll.last_checked`、只把命中掛在 `poll.hits`——不改 watch 狀態、不叫醒、不寫 lead**；判定只在互動（`watch_poll queue` → `judge`；觸及＝叫醒那條等待，之後照喚醒目標走既有的路）。心跳段 3 每天一行（本輪做了什麼＋命中待檢）、收據 `watch_poll_<日期>.json`；命中兩週沒判，QueueLiveness 亮紅 |
 | **每日摘要**（2026-10-07 使用者指示：「心跳太雜」「心跳沒有不能跑 LLM，必要就跑」） | Windows daily 的 ⑪b–⑪e：⑪b `engine_b/digest.py prepare` 只送近 26 小時**外部來源**的 lead（我們自己登記的研究題只計數）與雷達收據，⑪c CLI **零工具**（與分類同一組 argv）寫兩段 TL;DR，⑪e 驗證後只寫 `library/private/heartbeat/digest_<日期>.json` | `max_llm_calls.digest` 1；調 0 或 `llm.executor=none` 都能關 | 每一句的 `lead_ids` 只能是這一批裡的 id（指不回去整句丟、照數，L18）；每句 ≤160 字、每段上限 leads 4／events 3；**只摘要不判定、不寫任何 authority**。外部雷達同日多一個**市場層**（`radar.market_topics` 四題、各一次搜尋；收據每列 `scope`＝market／theme／watch）回答「AI capex 整個市場這週發生什麼」（使用者：「不能見樹不見林」）。⑱ 心跳以同一份快照組 **Discord 短版**（`crons/daily_brief.py`：lead 抓了什麼／市場大事／待你決定／狀態與健康度——每天印候選各格、watch 今日、反證、無到期的等待、新點名／下一次研究），⑱b 照抄進 APP「每日」頁（kind `daily`），⑲ 只送短版；完整五段照樣落檔給互動 session。2026-12-11 Phase 9E Step 9E.6 起 ⑪f–⑪i 接在後面：**線索分流的影子**——每則待查線索提議一次停放／值得追（`engine_b/lead_split.py`；零工具；影響對照照抄 ⑪b 的 `impact_<日期>.json`），程式驗證後**只追加** `library/private/lead_split/` 的影子帳、不寫任何線索；研究那一輪不讀它（終局要獨立），放不放手在 9E.9 看並排報表（OPERATIONS 9E.6 那一節、CONCEPTS「線索分流的影子」；整理進本節是 9E.11 的事） |
-| **研究** | 互動 session 手動 research-drain；2026-12-06 起另有**排程 drain**（B 試跑，使用者同意）：daily ⑰b 只做 `schtasks /Run` 叫醒第二個 Windows 工作 `StockBotv2-Drain`（`crons/scheduled_drain.py`，沒有時間觸發），研究在那個工作自己的行程裡跑 | 有（`drain.executor` 選原生 CLI，兩者直接跑 `skills/research-drain/SKILL.md`。Codex 模型與 effort 沿用 `crons/codex_step.py`，時限、試跑期住 `config/daily_routine.json`） | daily 的 `drain_limit_per_run` 照舊是 0——**daily 本身不做研究**。拆成第二個工作是為了讓研究的失敗與逾時碰不到心跳；寫入身分 `scheduled_drain` 和互動視窗分開、權限不寬於互動視窗、先過 writer_guard 才叫模型；它不做深、不過任何 gate。取代 12-04 的 A 試跑（互動 session 裡的排程，行程一結束就無聲消失）。流程住 OPERATIONS「排程 drain」 |
+| **研究** | 互動 session 手動 research-drain；2026-12-06 起另有**排程 drain**（B 試跑，使用者同意）：daily ⑰b 只做 `schtasks /Run` 叫醒第二個 Windows 工作 `StockBotv2-Drain`（`crons/scheduled_drain.py`，沒有時間觸發），研究在那個工作自己的行程裡跑 | 有（`drain.executor` 選原生 CLI，兩者直接跑 `skills/research-drain/SKILL.md`。Codex 模型與 effort 沿用 `crons/codex_step.py`，時限、試跑期住 `config/daily_routine.json`） | daily 的 `drain_limit_per_run` 照舊是 0——**daily 本身不做研究**。拆成第二個工作是為了讓研究的失敗與逾時碰不到心跳；寫入身分 `scheduled_drain` 和互動視窗分開、權限不寬於互動視窗、先過 writer_guard 才叫模型；守門做完才可有限度做深，不過任何 gate。取代 12-04 的 A 試跑（互動 session 裡的排程，行程一結束就無聲消失）。流程住 OPERATIONS「排程 drain」 |
 
 > **2026-10-22（使用者「要確保以後的東西都不會被計數漏掉」）待做清單**：短版 ⑤ 與段 3 開頭共用 `engine_b/todo_ledger.py`
 > 的待做格（心跳算一次、計數進快照 `todo.*`；格數查證 `python -c "from engine_b.todo_ledger import LEDGER; print(len(LEDGER))"`）。計數一律呼叫既有的唯一判定（佇列段、分類缺口、影響對照、到期計數…），新增的
@@ -266,7 +266,7 @@ Daily 的模型呼叫由 `crons/daily_executor.py` 依 `llm.executor` 選擇。�
 > 候選組、讀圖狀態的每一個值都登記去處（⑤ 的格，或 ③／等事件／機械段／終局／研究題庫／Phase plan），測試從各字彙 SSOT 列舉
 > 比對——新狀態沒登記就紅。SessionStart 提示的「研究面」那一句與 ⑤ 第一行「下一步貼」是同一個函式（`next_prompt`）。
 > **2026-12-10 晚（Phase 9E Step 9E.1；修訂 A14／A15「研究的一輪有終點」）** 每一格多標 `owner`（round 一輪必須做到終局／deep 做深那一邊、
-> 使用者開口才做／passive 舊尺、換版時跟著降），「進展格」退役；「下一步貼」改由**一輪的收尾紀錄**（排程寫在 `drain_run_<日期>.json`、
+> 使用者點名或守門後有限度啟動／passive 舊尺、換版時跟著降），「進展格」退役；「下一步貼」改由**一輪的收尾紀錄**（排程寫在 `drain_run_<日期>.json`、
 > 互動輪由 `python -m engine_b.todo_ledger close-round` 寫 `round_close_<日期>.json`）＋當場的現值導出，流進新東西不再叫人，
 > 只有三種警報叫人；⑤ 逐格只列這一輪剩下的與警報那一格（`prompt_focus`）。怎麼讀住 OPERATIONS「一輪的收尾紀錄與『下一步貼』那一句」。
 > **2026-11-30（使用者看亞泰個股頁：「going concern 這一格為什麼還沒做」→「好 這邊補掉吧」）** 涵蓋表多兩個字彙：會死嗎第四盞的
@@ -1397,7 +1397,11 @@ API 照抄與排序 `webapp.api._story_shelf`、前端 `renderStoryShelf`）：�
 否則這一格會恆亮（L14④，未量測的機制不得享有默認信任——恆亮的計數器沒有鑑別力）。帳讀不到＝「未讀到」，不是 0。
 
 **它不是 authority**：故事頁的帳不決定候選狀態、不擋任何別的寫入、不入圖、不鑄 pq2、不寫 watch、不動 thesis；四個人工 gate 不動。
-寫故事頁由使用者點名（「做深」），不進 research-drain、不進無人值守；drain 只做對版。
+寫故事頁可由使用者點名，也可由排程研究在守門完成後有限啟動（2026-12-17）。原有故事仍可照舊對版。
+`engine_b.auto_deep` 用既有 directed:deep_dive 登記，週一到週日最多兩次排程新開，每日最多一次，和原含手動的提醒分開。
+卡須對著當時的敘事，卡寫完後更新已定價、寫短故事，長故事對最終敘事。寫卡與交頁各驗排程身分、當輪持鎖、試跑與本輪同檔登記。
+`crons.research_delivery` 在短版頂端投影上次寄送後的狀態、追查、可讀故事與待核問題。改寫摘要不推導狀態，不動人工 gate。
+偵探現況包的 SNS 問題獨立存檔，`listed_files` 和核引 reader 均排除它。回溯與遮名包不讀現況 SNS。
 
 #### 舊版的三層與論證段（2026-09-15；畫面已兩度被取代）
 

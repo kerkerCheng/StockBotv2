@@ -963,12 +963,18 @@ def add_card(spec: Any, *, reason: str | None = None, path: Path | None = None, 
 
     帳上存的是假設檔本身＋當時的核對摘要——**沒有價格、沒有算好的三條線**。改版＝新的一列，必附一句理由。
     """
-    from engine_b.writer_lock import INTERACTIVE_OWNER
+    from engine_b.writer_lock import BORROW_ENV, INTERACTIVE_OWNER
     from shared.redaction import sensitive_payload_path
 
     owner = os.environ.get(OWNER_ENV, "").strip()
-    if owner and owner != INTERACTIVE_OWNER:  # 白名單：daily、排程研究、任何認不得的身分都不收
-        raise ContractViolation(f"寫入身分是 {owner!r}：無人值守的排程（daily、排程研究）不得寫三條線卡——做深只在互動 session")
+    scheduled = bool(os.environ.get(BORROW_ENV) or (owner and owner != INTERACTIVE_OWNER))
+    if scheduled:
+        from engine_b import writer_lock
+        try:
+            writer_lock.env_owner((writer_lock.DRAIN_OWNER,))
+            writer_lock.require_writer()
+        except RuntimeError as exc:
+            raise ContractViolation(f"寫入身分是 {owner!r}：無人值守的排程（daily、排程研究）不得寫三條線卡，除非本輪已登記做深") from exc
     report = check_spec(spec, root=root, conn=conn, registry=registry, watch_loader=watch_loader, config=config,
                         today=(now or datetime.now(timezone.utc)).date())
     if report.errors:
@@ -997,6 +1003,12 @@ def add_card(spec: Any, *, reason: str | None = None, path: Path | None = None, 
     }
     if sensitive_payload_path(record, "three_line_cards") is not None:
         raise ContractViolation("內容像密鑰，拒收")
+    if scheduled:
+        from engine_b.auto_deep import require_assignment
+        try:
+            require_assignment(report.ticker, report.company_id, body.get("brief_id"))
+        except (RuntimeError, ValueError) as exc:
+            raise ContractViolation(f"排程寫卡拒收：{exc}") from exc
     _append(record, ledger)
     return record, report
 

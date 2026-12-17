@@ -319,11 +319,11 @@ schtasks /Query /TN StockBotv2-BriefDeadline /FO LIST /V            # Status=Rea
              「今天排程沒跑」「排程那一輪連兩天沒跑完」
 ```
 
-它只會拼出這幾種句子（`round_left` 空＝「流進來的都到終局」；不空＝「這一輪沒清完：…（原因）——明早排程自己接」；
-今天沒跑＝「貼 `/research-drain` 補」；之後新進＝「之後新進 N 件，明早那一輪清」——**這一句不叫人**；
-9E.1 之前的舊紀錄沒有 `round_left`＝「這份紀錄沒記沒清完的」＋現值、寫明分不出是收尾前就在還是之後新進）。
+看收尾紀錄與現在的差別。沒收尾、異常、剩件或收尾後淨增都要明說。只有排程已啟用且明天仍在試跑期才預告續查。
+開工從前輪收據只帶待辦種類，按當前帳逐一核實。未讀不能當完成，下一輪不重做已結案的項目。
+
 **只有三種警報叫人**：反證觸及超過 48 小時沒處置、任一歸一輪的格最老 ≥ 7 天、排程那一輪連兩天沒跑完。
-每一格歸誰（`owner`：round／deep／passive）住 `engine_b/todo_ledger.py` 的 `LEDGER`；做深那一邊（做深、三條線卡該改版）你開口才做，
+每一格歸誰（`owner`：round／deep／passive）住 `engine_b/todo_ledger.py` 的 `LEDGER`；做深由你點名或守門後有限啟動，舊卡例行改版仍只限互動，
 舊尺那一格是被動格（換版時跟著降），兩者都不算進一輪的終點。
 
 查證：
@@ -825,6 +825,14 @@ summary 多 `prices_quote_check`）——同一條命令、同一個請求、同
 | **3 最窄 rule** | 不新增 `.codex/rules`（仍 0 條）、不改 `.claude/settings*.json`、不加任何放行；收縮的是網路面（每日約 140 次逐檔 yfinance 改成本機讀取）。四個人工 gate 不變。 |
 | **4 permission contract test** | `tests/test_webapp_materialize.py`（本機優先且有列就不連外、本機沒有才連外、都沒有具名缺席、回看視角不連外、三個區間與資料不足的區間缺席、現價是原始收盤而線是還原收盤、報價單位照存、價格不進新鮮度身分、`no_page` 沿用上一份）；`tests/test_webapp_universe.py`（大買家不產頁、有敘事／持有／故事頁照產、命令列點名照產、來源讀不到整輪不套用）；`tests/test_webapp_api.py`（`no_page` 與讀不到不同形）；`tests/test_daily_task.py`（步驟清單精確相等，命令字串未變）；`tests/test_webapp_request_path.py` 四種證明照綠。 |
 | **5 端到端 smoke** | 2026-12-09 12:19 在真實工作樹用**每日那條命令原字串**跑一次（連真 Neo4j 與 Engine C）：exit 0、完成 143/143、**381 秒**（同日 05:5x 真排程 395.5 秒、12-08 389.9 秒——逐檔連外抓價不是大頭，180 秒目標沒到，剩下花在哪由 9C.6 逐段量）；「價格來源：本機 136 檔／連外 0 檔／都沒有 0 檔」；「大買家沒有敘事、不產頁 2 檔：AVGO、TSM」並由 `--prune-inactive` 清掉兩檔舊快取（NVDA、GOOGL 在活躍頁裡照產）；重啟 8790 後 `code.stale=false`，`/api/v1/stocks/AVGO` 回 404＋`no_page`、名單外的缺頁照舊 503。真資料核對四種形狀（COHR、AXTI、3167.TW、IQE.L）：現價＝本機最後一根原始收盤、IQE.L 單位 `GBp`、當日漲跌＝最後兩根還原收盤的比，三個區間都有值；3167.TW 最後一根 12-07（亞股落後一天，failure log #206）。⚠ 真的端到端要等**隔天 05:30 的真排程**：`daily_run_<日期>.json` 的 `13_materialize` stdout 出現「價格來源」那一行（L13）。 |
+
+#### 2026-12-17 晨間交付與有限做深的 sandbox impact review
+
+1. 用 `python -m crons.research_delivery` 讀完整異動，短版只節錄。候選板、卡與故事、上次寄送時間、待查事件、leads、唯讀收盤庫和本日 Daily 步驟都由現有帳讀。不觸發網路或重算。收盤標交易日，漲跌用相鄰還原價。
+2. 排程提示與 `skills/research-drain` 先完成舊欠件、反證、新聞、持股與事件查核，終局補 research_change。只對可核的問題，由排程執行 `python -m engine_b.auto_deep TICKER --question "文件能回答的問題"`，沿用 pq1、私有偵探包、三條線、短故事、冷讀、長故事。開工後有欠件仍記在原 lead。缺原文有具體觸發與到期。
+3. 不加排程、放行規則、外部寫入或自動核准。每日 harvest 只有另行配置專用環境變數 `STOCKBOT_KLU_THREADS_TOKEN` 才試讀 Threads 單一公開帳號 klu_jfk，使用既有 Meta 合法權限。每七天最多一次、近七天一頁最多 25 則，固定 graph.threads.com HTTPS、不轉址、不補頁，列為 secondary。只在取得合法權限並確認成本後配置，勿把憑證放命令列或 git。未設即關閉。失敗、截斷與略過見 harvest_log 及短版，不推論沒有新文。此為未實連的試讀介面。
+4. 驗證 `python -m pytest tests/test_research_delivery.py tests/test_scheduled_drain.py tests/test_three_lines_ledger.py tests/test_additions.py`。拒絕冒名、越權、重複、逾期、普通格未清及缺帳，驗同版故事、來源分離和離線 API 回應。
+5. 下一次自然排程查 daily_run、drain_run 的 handoff／round_left 和實寄短版，抽核一則從來源到異動或等待的路徑。未觀察真實收據前不宣告正式驗收。回退可撤專用 token 關試讀，或回退本批提交並同步技能，保留所有已追加資料。試跑期限及人工 gate 不變。
 
 #### Sandbox impact review 五步（2026-12-09：排程 drain 跳過帶證據＋停放的新節錄不擋；failure log #205）
 
@@ -2215,7 +2223,7 @@ materialize 用**，不動 `discover_tracked_tickers`——那會連帶擴大 ED
 兩層：**快篩**（候選板每檔的機械換算，沒有人填的假設）與**做深卡**（研究 session 填假設檔 → 兩道機械核對 → 帳 → 每次看的時候用當天現價現算）。
 都是研究判斷（A3）：只印、不判、不排名、不給尺寸；**不是可開的前提、不進候選狀態**、不入圖。詞彙見 `CONCEPTS.md`；契約與算式住
 `alpha/three_lines.py`（純函式、零 I/O）與 `alpha/providers/three_lines.py`（取數、核對、帳）的檔頭；設定檔 `config/three_lines.json`。
-**做深卡只在互動 session 寫**：不進 daily、不進 research-drain——寫入端認寫入身分，排程的行程寫不進去。
+日常改版仍限互動。排程研究只可為本輪正式登記做深的檔交卡，見「晨間交付與有限做深」。
 
 ```powershell
 # ── 蒐證中可以跑：不讀、不印任何價格 ──

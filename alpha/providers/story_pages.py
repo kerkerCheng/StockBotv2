@@ -410,6 +410,14 @@ def add_page(folder: Path, *, path: Path | None = None, page_dir: Path | None = 
         "warnings": [f.line() for f in report.warnings], "declaration": decl, "rebind_note": None,
         "supersedes_id": head["page_id"] if head else None,
     }
+    from engine_b import writer_lock
+    import os
+    if os.environ.get(writer_lock.BORROW_ENV) or os.environ.get(writer_lock.OWNER_ENV, "").strip() not in ("", writer_lock.INTERACTIVE_OWNER):
+        from engine_b.auto_deep import require_assignment
+        try:
+            require_assignment(report.ticker, report.company_id, decl["brief_id"], story=True)
+        except (ValueError, RuntimeError) as exc:
+            raise ContractViolation(f"排程交故事拒收：{exc}") from exc
     if sensitive_payload_path(record, "story_pages") is not None:
         raise ContractViolation("內容像密鑰，拒收")
     target.parent.mkdir(parents=True, exist_ok=True)

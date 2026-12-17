@@ -498,15 +498,16 @@ def test_a_finished_round_with_nothing_left_says_so_and_asks_nothing() -> None:
 def test_new_inflow_after_a_clean_round_never_asks_you_to_drain() -> None:
     """系統不得因為「又流進新東西」叫你再清一次（修訂 A14）。變異：把這一句改成推 /research-drain → 本條紅。"""
     text = tl.next_prompt(_ledger(semantic=(3, 0), leads=(2, 1)), record=CLEAN, yours=NO_ONE)
-    assert "研究面最新到 12-10 07:26" in text and "之後新進 5 件，明早那一輪清" in text
+    assert "研究面最新到 12-10 07:26" in text and "收尾後淨增 5 件，下次自動續查未確認" in text
     assert "/research-drain" not in text and "要清的" not in text
 
 
 def test_a_round_that_stopped_early_names_the_cells_and_the_reason() -> None:
     left = [{"key": "todo.semantic", "label": "未檢", "count": 3, "oldest_days": 1}]
     rec = {**CLEAN, "stopped_why": "time", "round_left": left}
-    text = tl.next_prompt(_ledger(semantic=(3, 1)), record=rec, yours=NO_ONE)
-    assert "這一輪沒清完：未檢 3（收工時刻到）——明早排程自己接；要現在補才貼 `/research-drain`" in text
+    text = tl.next_prompt(_ledger(semantic=(3, 1)), record=rec, yours=NO_ONE, next_run="12/11 Daily 後")
+    assert "這一輪沒清完：未檢 3（收工時刻到）。系統預計 12/11 Daily 後續查" in text
+    assert "/research-drain" not in text
     assert "之後新進" not in text                                          # 現值沒比收尾那一刻多
     assert "原因沒記到" in tl.next_prompt(_ledger(semantic=(3, 1)), record={**rec, "stopped_why": None}, yours=NO_ONE)
     # 格名照 key 取現行的：改名前寫下的紀錄（12-11 那一筆存「待深挖 lead」）不得把舊名印回來（9E.1 第 5 點）
@@ -518,14 +519,14 @@ def test_a_round_that_stopped_early_names_the_cells_and_the_reason() -> None:
 def test_a_skipped_scheduled_round_says_it_did_not_run_and_where_research_stands() -> None:
     text = tl.next_prompt(_ledger(), record=CLEAN, yours=NO_ONE, missed_today="跳過（05:52）：工作目錄不乾淨")
     assert text.startswith("排程 drain 今天沒跑（跳過（05:52）：工作目錄不乾淨）——最新只到 12-10 07:26（排程那一輪）")
-    assert text.endswith("貼 `/research-drain` 補")
+    assert "下次自動續查未確認" in text and "/research-drain" not in text
 
 
 def test_yours_and_the_deep_side_are_listed_but_never_counted_as_the_round() -> None:
     text = tl.next_prompt(_ledger(deep_dive=(1, None), three_lines_card=(2, None)), record=CLEAN,
                           yours={"decide": 2, "choose": 1, "docs": 0}, decision_batch="837 go")
     assert "剩你的：待你決定 2（先貼 `837 go`）｜可開待你選 1" in text and "等你給文件" not in text
-    assert "做深（你開口才做）：本週已開 1／2、卡該改版 2" in text
+    assert "研究進度（含點名）：本週已開 1／2、卡該改版 2" in text
     assert "之後新進" not in text and not text.startswith("今天沒有要貼的")
     assert "待你決定 未讀到" in tl.next_prompt(_ledger(), record=CLEAN, yours={"decide": None, "choose": 0, "docs": 0})
     assert "剩你的：讀不到" in tl.next_prompt(_ledger(), record=CLEAN, yours=None)
@@ -555,7 +556,7 @@ def test_unread_is_not_zero_and_a_missing_record_is_said_not_guessed() -> None:
     counts["todo.semantic"] = None
     assert "⚠ 未讀到（不是 0）：未檢" in tl.next_prompt(counts, record=CLEAN, yours=NO_ONE)
     text = tl.next_prompt(_ledger(), record=None, record_problem="近 7 天沒有任何一輪的收尾紀錄", yours=NO_ONE)
-    assert text.startswith("上一輪的收尾紀錄讀不到（近 7 天沒有任何一輪的收尾紀錄）") and "/research-drain" in text
+    assert text.startswith("上一輪的收尾紀錄讀不到（近 7 天沒有任何一輪的收尾紀錄）") and "/research-drain" not in text
     # 舊格式（9E.1 之前）沒記沒清完的：照實說、列現值，分不出是不是之後新進
     old = tl.next_prompt(_ledger(pending_triage=(27, 0)), record={**CLEAN, "round_left": None}, yours=NO_ONE)
     assert "這份紀錄沒記沒清完的）——現在還沒到終局：未 triage 27（分不出是收尾前就在、還是之後新進）" in old
@@ -563,7 +564,7 @@ def test_unread_is_not_zero_and_a_missing_record_is_said_not_guessed() -> None:
 
 def test_the_snapshot_path_has_no_ages_so_it_raises_no_age_alerts() -> None:
     text = tl.next_prompt(_counts(semantic=3), record=CLEAN, yours=NO_ONE)
-    assert "之後新進 3 件" in text and "⚠" not in text
+    assert "收尾後淨增 3 件" in text and "⚠" not in text
 
 
 def test_round_record_clears_the_reason_when_nothing_is_left_and_rejects_unknown_words() -> None:

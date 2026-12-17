@@ -77,7 +77,8 @@ PROMPT = (
     "以原生 shell 直接執行既有命令，使用 .venv 的 Python。維持 scheduled_drain 身分，不顯示憑據。"
     "父程序已持鎖並負責放鎖、結帳和寄送，不自行操作排程或釋放鎖。需要連線或提交時，只可對該次必要命令走原生自動審核，不新增永久規則，拒絕就記下未完成原因。"
     "Step 0 單獨執行 scripts/writer_guard.py check，保留完整 JSON，不接管線。guard 回 safe=false 即停止、不重試。"
-    "檢查成功才繼續。依 skill 跑既有研究或盤點命令。不做深，不過人工 gate。"
+    "檢查成功才繼續。先查反證、到期與前輪未完，再完成當日新聞與線索追源。不得通過人工 gate。"
+    "先依技能產出晨間交付，完成守門後才可依自動做深條件開一檔。"
     "撞到 gate 照常掛號後接著做下一件。研究日誌那一節標題寫「（排程喚醒）」。"
     "最後一行之前單獨一行寫：停下原因：清完｜time｜quota｜error（照 skill「排程喚醒」段；不跑 close-round）。"
     "回覆的最後一行單獨寫：drain 完成：待你決定 N（本輪新 K）｜<批次行，或「沒有要你批的」>"
@@ -85,6 +86,23 @@ PROMPT = (
 
 #: prompt 裡最多列幾個停放的檔名（其餘寫「等共 N 個」；完整清單在 session 自己跑的 writer_guard check 輸出裡）。
 PARK_NOTE_MAX = 12
+
+
+def handoff(day: date, out_dir: Path) -> tuple[dict, str]:
+    """只轉交封閉字彙，上一輪的自由文字不送進新 prompt。"""
+    from engine_b import todo_ledger as tl
+
+    previous, _ = tl.latest_round(today=day, out_dir=out_dir)
+    if not previous or previous.get("round_left") is None:
+        return {"known": False}, ""
+    keys = list(dict.fromkeys(r["key"] for r in previous["round_left"]
+                             if isinstance(r, dict) and r.get("key") in tl.ROUND_KEYS))
+    fields = {"known": True, "previous": previous["finished_at"], "keys": keys}
+    if not keys:
+        return fields, ""
+    labels = "、".join(tl.LEDGER_BY_KEY[k].label for k in keys)
+    return fields, (f"\n上輪有未完類別：{labels}。先照當前待做清單核實，已完成的不再做。"
+                    "反證與到期優先，再按最早進入本輪待查的時間接續。逐類回報處理結果或不能完成的原因。")
 
 
 def wrap_up_note(cfg: Mapping[str, Any]) -> str:
@@ -564,6 +582,11 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
         _save(path, record)
         return record
 
+    # 同日重啟會覆寫當日收據，先讀前一輪。異常不影響既有開工檢查。
+    try:
+        record["handoff"], resume_note = handoff(day, out_dir)
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        record["handoff"], resume_note = {"known": False, "error": type(exc).__name__}, ""
     _save(path, record)
     locked = False
     try:
@@ -597,7 +620,7 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
         parked_before = {item: _sha256(root / item) for item in parked}
         if parked:
             record["parked"] = {"paths": parked, "changed": None, "tracked": None}
-        prompt = PROMPT + wrap_up_note(cfg) + (park_note(parked) if parked else "")
+        prompt = PROMPT + resume_note + wrap_up_note(cfg) + (park_note(parked) if parked else "")
         try:
             lease = acquire(DRAIN_OWNER, ttl_minutes=lock_minutes, purpose="排程 drain（crons/scheduled_drain.py run）",
                             path=lock_path, key=writer_key)
@@ -770,7 +793,13 @@ def describe_day(day: date, *, out_dir: Path = OUT_DIR, now: datetime | None = N
         status = run_rec.get("status")
         start = _hm(run_rec.get("started_at"))
         if status == "ok":
-            label = "**研究出錯，未完成**" if run_rec.get("stopped_why") == "error" else "跑完"
+            label = "跑完"
+            if run_rec.get("stopped_why") == "error":
+                label = "**研究出錯，未完成**"
+            elif run_rec.get("round_left") or run_rec.get("stopped_why"):
+                label = "已收尾，尚有未完"
+            elif "round_left" in run_rec and run_rec["round_left"] is None:
+                label = "已退出，結帳未確認"
             text = f"{label} {start}–{_hm(run_rec.get('finished_at'))}"
             if run_rec.get("commits"):
                 text += f"（{run_rec['commits']} 個 commit）"
@@ -889,6 +918,9 @@ def round_inputs(*, today: date, now: datetime | None = None, out_dir: Path = OU
         return out
     if not cfg.get("configured") or not cfg.get("enabled") or today < cfg["trial_from_date"]:
         return out
+    tomorrow = today + timedelta(days=1)
+    if tomorrow <= cfg["trial_until_date"]:
+        out["next_run"] = f"{tomorrow:%m/%d} Daily 後"
     moment = (now or datetime.now(_tz())).astimezone(_tz())
     run_rec, _ = _load(record_path("run", today, out_dir))
     trig, _ = _load(record_path("trigger", today, out_dir))

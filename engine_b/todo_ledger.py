@@ -1118,16 +1118,10 @@ def _cells_text(cells: Sequence[Mapping[str, Any]]) -> str:
 def next_prompt(counts: Sequence[LedgerCount] | Mapping[str, int | None] | None, *,
                 record: Mapping[str, Any] | None, record_problem: str | None = None,
                 yours: Mapping[str, int | None] | None = None, decision_batch: str | None = None,
-                missed_today: str | None = None, missed_two_days: bool = False) -> str:
-    """下一步貼什麼——**由一輪的收尾紀錄與當場的計數機械導出**（Phase 9E Step 9E.1；修訂 A14「研究的一輪有終點」）。
-
-    只會拼出這幾種句子：①警報（只有三種叫人：反證觸及超過 48 小時沒處置、任一 round 格最老 ≥ 7 天、排程那一輪連兩天沒跑完）；
-    ②這一輪：今天排程沒跑（`missed_today`）／最新到哪一刻、流進來的都到終局／沒清完的格與原因／紀錄讀不到；
-    ③「之後新進 N 件，明早那一輪清」（**不叫人**——流量不是存量，N＝現值減收尾那一刻）；④剩你的；⑤做深那一邊；
-    全部沒有就「今天沒有要貼的」（L14：恆亮的燈沒有資訊量）。系統**不得**因為又流進新東西叫你再清一次。
-
-    `counts`：`collect` 的列（有最老天數）或快照的 `todo.*`（沒有最老天數，兩種警報判不了）；None＝現值算不出。
-    `yours`：`decide`／`choose`／`docs`（③ 的待你決定、可開待你選、等你給文件）。"""
+                missed_today: str | None = None, missed_two_days: bool = False,
+                next_run: str | None = None) -> str:
+    """共用的交班提示。只在有排程設定與未到期試跑時說明下次，保留故障與逾期警報。"""
+    follow = f"系統預計 {next_run}續查" if next_run else "下次自動續查未確認，請檢查排程狀態"
     rows: list[LedgerCount] | None
     if counts is None:
         rows = None
@@ -1156,9 +1150,9 @@ def next_prompt(counts: Sequence[LedgerCount] | Mapping[str, int | None] | None,
     if missed_today:
         prev = (f"最新只到 {_mdhm(record['finished_at'])}（{ROUND_BY.get(str(record.get('by')), record.get('by'))}那一輪）"
                 if record else "上一輪的收尾紀錄也讀不到")
-        parts.append(f"排程 drain 今天沒跑（{missed_today}）——{prev}；貼 `/research-drain` 補")
+        parts.append(f"排程 drain 今天沒跑（{missed_today}）——{prev}；{follow}")
     elif record is None:
-        parts.append(f"上一輪的收尾紀錄讀不到（{record_problem or '沒有紀錄'}）——不知道研究面最新到哪；貼 `/research-drain` 跑一輪")
+        parts.append(f"上一輪的收尾紀錄讀不到（{record_problem or '沒有紀錄'}）——不知道研究面最新到哪；{follow}")
     else:
         who = ROUND_BY.get(str(record.get("by")), str(record.get("by")))
         left = record.get("round_left")
@@ -1167,16 +1161,19 @@ def next_prompt(counts: Sequence[LedgerCount] | Mapping[str, int | None] | None,
             parts.append(f"研究面最新到 {_mdhm(record['finished_at'])}（{who}那一輪收尾；這份紀錄沒記沒清完的）"
                          + (f"——現在還沒到終局：{_cells_text(pending)}（分不出是收尾前就在、還是之後新進）" if pending else ""))
         elif not left:
-            clean = True
-            parts.append(f"研究面最新到 {_mdhm(record['finished_at'])}（{who}那一輪跑完，流進來的都到終局）")
+            clean = not unread and not record.get("stopped_why")
+            if not clean:
+                parts.append("收尾有異常或未讀項，無法確認研究完成")
+            else:
+                parts.append(f"研究面最新到 {_mdhm(record['finished_at'])}（{who}那一輪跑完，流進來的都到終局）")
         else:
             why = STOP_REASONS.get(str(record.get("stopped_why")), "原因沒記到")
-            parts.append(f"這一輪沒清完：{_cells_text(left)}（{why}）——明早排程自己接；要現在補才貼 `/research-drain`")
+            parts.append(f"這一輪沒清完：{_cells_text(left)}（{why}）。{follow}")
         if left is not None and rows is not None:
             now_sum = sum(int(r.count) for r in rows if r.key in ROUND_KEYS and isinstance(r.count, int))
             left_sum = sum(int(c["count"]) for c in left if isinstance(c.get("count"), int))
             if now_sum > left_sum:
-                parts.append(f"之後新進 {now_sum - left_sum} 件，明早那一輪清")
+                parts.append(f"收尾後淨增 {now_sum - left_sum} 件" + (f"，{follow}" if not left else ""))
     mine: list[str] = []
     if yours is None:
         mine.append("讀不到（今天的快照不在）")
@@ -1197,7 +1194,7 @@ def next_prompt(counts: Sequence[LedgerCount] | Mapping[str, int | None] | None,
     if card and card.count:
         deep.append(f"卡該改版 {card.count}")
     if deep:
-        parts.append("做深（你開口才做）：" + "、".join(deep))
+        parts.append("研究進度（含點名）：" + "、".join(deep))
     if clean and not alerts and len(parts) == 1:
         return "今天沒有要貼的（" + parts[0] + "）"
     return "；".join(parts)

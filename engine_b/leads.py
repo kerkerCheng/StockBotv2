@@ -478,7 +478,7 @@ _NO_WAIT_TRIGGER_RE = re.compile(
 
 #: 會蓋掉前次結論的 ref：trace_status 換值要明示（`replace_trace_status=True`），三格舊值一律進 `trace_history`
 #: （failure log #2：2026-10-04 drain 三條的前次結論被同名 ref 覆寫，靠備份 zip 復原）。
-_TRACE_CONCLUSION_KEYS = ("trace_status", "parked_reason", "trace_next_trigger")
+_TRACE_CONCLUSION_KEYS = ("trace_status", "parked_reason", "trace_next_trigger", "research_change")
 
 
 def trace_wait_plan(lead: Mapping[str, Any]) -> tuple[str, list[str]] | None:
@@ -855,6 +855,8 @@ def advance(
     # 轉移紀錄（2026-10-07 使用者：「Lead 抓了什麼 我們做了哪些處理的數字也要印」）：每日訊息①數「今天研究到終局幾條」
     # 讀的就是這裡。之前的轉移沒有時間戳，不補（不編時間，INV-6）——這個數從 10-07 起才有。
     lead.setdefault("transitions", []).append({"at": stamp, "from": current, "to": to_status})
+    if (cleaned_ref or {}).get("research_change"):
+        lead["transitions"][-1]["research_change"] = cleaned_ref["research_change"]
     if to_status == "pending":
         # un-park：清掉舊 triage，回到待判斷——舊收據先移進 triage_history（與 `requeue_for_triage` 同一個形狀；
         # 2026-12-04 failure log #192：三則照「改觸發條件走解除停放→重新停放」指路，挑選理由與分類被清成 None）
@@ -1392,7 +1394,7 @@ _PRIORITY_FLAG_KEYS = (
 #: lead」**、也不算分類層跑過；**不得借用 `interactive:directed`**（那會把補分的算成使用者點名的，9E.6「點名的永不由程式停放」跟著錯）。
 SEMANTIC_CLASSIFIER = "triage_semantic_v1"
 BACKFILL_CLASSIFIER = "interactive:backfill"
-CLASSIFIED_BY = frozenset({SEMANTIC_CLASSIFIER, "interactive:graph_walk", "interactive:directed", BACKFILL_CLASSIFIER})
+CLASSIFIED_BY = frozenset({SEMANTIC_CLASSIFIER, "scheduled:deep_dive", "interactive:graph_walk", "interactive:directed", BACKFILL_CLASSIFIER})
 
 
 def correct_classified_by(store: dict[str, Any], lead_id: str, value: str, *, pq2: int, reason: str,

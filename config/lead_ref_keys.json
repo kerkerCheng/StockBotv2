@@ -151,6 +151,10 @@
         "value_type": "string",
         "description": "pq1／trace 最終結果摘要"
       },
+      "research_change": {
+        "value_type": "string",
+        "description": "本輪追查後哪個判斷改變或未改、關鍵缺口。搭配來源與同輪狀態轉移，僅供短報，不能當證據。"
+      },
       "parked_reason": {
         "value_type": "string",
         "description": "park 的完整自然語言理由"
@@ -353,7 +357,7 @@
       },
       "picked_by": {
         "value_type": "string",
-        "description": "誰點的這一檔做深：user（使用者點名）或 session（沒點名的週由研究 session 照「做深能回答什麼」代點）——一季量一次時兩種分開數（INV-5）"
+        "description": "誰點的這一檔做深：scheduled（排程限定）、user（使用者點名）或 session（沒點名的週由研究 session 照「做深能回答什麼」代點）——一季量一次時兩種分開數（INV-5）"
       }
     },
     "missing_layer": {
