@@ -171,6 +171,20 @@ def test_prompt_carries_the_iron_rules() -> None:
             assert marker in version
 
 
+def test_detective_uses_three_questions_for_discovery_only() -> None:
+    for cutoff, index in ((None, "SEARCH.tsv"), (date(2025, 3, 1), None)):
+        prompt = render_prompt(company="Example", ticker="EX", read_scope="x", materials="",
+                               questions=["原題"], as_of=cutoff, search_path=index)
+        prior, rest = prompt.split("## 第一輪", 1)
+        discovery, later = rest.split("## 第二輪", 1)
+        assert "Q1 原題" in prior and "Q2 " not in prompt
+        for term in ("利益傳導", "反向推演", "假設挑戰"):
+            assert term in discovery and term not in later
+        for term in ("沿交易追到 Example", "扣掉新增成本", "不推定淨受惠", "區分兩者的事實", "不必逐項交卷"):
+            assert term in discovery
+        assert "不設最低條數" in later and "本次沒有成立的線索" in later
+
+
 def test_detective_explores_upside_without_mandating_a_finding() -> None:
     prompt = render_prompt(company="Example", ticker="EX", read_scope="x", materials="", questions=["先前的問題"], as_of=None)
     assert prompt.index("先查上行") < prompt.index("## 回報格式")
