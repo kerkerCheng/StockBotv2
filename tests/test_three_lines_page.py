@@ -185,6 +185,41 @@ def test_the_top_row_says_why_when_a_line_cannot_be_computed() -> None:
     assert summary["ceilings"][0]["ratio"] is None and summary["ceilings"][0]["reason"].startswith("缺現價")
 
 
+def test_visible_endpoints_pair_the_right_inputs_and_reverse_only_for_required_revenue() -> None:
+    view = card("CASE.A")
+    original = copy.deepcopy(view)
+    q6 = page.card_blocks(view)["q6"]
+    direct, reverse = (s.split("<details>", 1)[0] for s in q6.split("<h3>①")[1].split("<h3>②"))
+    assert '200億 × 22% × 15 倍</td><td class="r"><b>1.37 倍' in direct
+    assert '220億 × 25% × 18 倍</td><td class="r"><b>2.06 倍' in direct
+    assert '本益比</th><td class="r">18 倍</td><td class="r">15 倍' in reverse
+    assert '常態淨利率</th><td class="r">22%</td><td class="r">20%' in reverse
+    assert '所需營收</th><td class="r">121.5億</td><td class="r">160.4億' in reverse
+    assert '共識淨利率 20%<br>所需營收</th><td class="r">133.7億</td><td class="r">160.4億' in reverse
+    summary = page.card_summary(view)["paid"]
+    assert "常態淨利率 20–22%" in summary and "共識淨利率 20%" in summary and "0.86–1.03 倍" in summary
+    assert view == original
+
+
+def test_endpoints_use_stored_outputs_collapse_single_values_and_keep_missing_data_visible() -> None:
+    view = card("CASE.C")
+    ceiling = view["lines"]["ceiling"][0]["ratio"]
+    ceiling["detail"]["multiple"] = {"low": 14, "high": 14}
+    ceiling["value"] = {"low": 1.17, "high": 1.17}  # 呈現端不重算
+    fragment = page.card_fragment(view)
+    assert fragment.count('20億 × 18% × 14 倍</td><td class="r"><b>1.17 倍') == 1
+    assert '25億 × 19% × 18 倍' in fragment
+    market = fx.case_market("CASE.A")
+    market["eps_next"]["value"] = -1
+    missing = card("CASE.A", market=market)
+    assert "<br>所需營收" not in page.card_fragment(missing)
+    assert "若維持共識淨利率" not in page.card_summary(missing)["paid"]
+    assert "明年共識 EPS ≤ 0" in page.card_fragment(missing)
+    market["price"] = {"absence_kind": "upstream_unavailable", "reason": "快照沒有現價"}
+    no_price = page.card_fragment(card("CASE.A", market=market))
+    assert "支撐現價的條件" not in no_price and "缺現價" in no_price
+
+
 def test_a_wrapped_name_is_not_cut_inside_a_number() -> None:
     """沒有好斷點時不從數字中間切開（2026-12-09 卡進 APP 手機寬自檢，3167.TW：「常態淨利率 9.9–14.」｜「1%」）——退到那串數字的開頭。"""
     from alpha.story_kit import text_width
@@ -268,6 +303,7 @@ def test_unissued_shares_and_concentration_period_say_which_kind() -> None:
     assert view["traps"]["ownership"]["dilutive_shares"]["form"] == "fact"
     plain = page.card_fragment(view)
     assert "還沒發的股數 <b>+" in plain and "還沒發的 " in plain and "稀釋 <b>" not in plain
+    assert "可轉債、權證、選擇權、RSU" not in plain  # 只報實際納入的股數，不能暗示所有工具都已計入
 
 
 def test_net_debt_card_says_cash_is_not_counted() -> None:
@@ -327,7 +363,7 @@ def test_peak_margin_puts_three_numbers_side_by_side_without_a_light() -> None:
     negative["eps_next"]["value"] = -0.4
     gone = page.card_fragment(card("CASE.C", market=negative))
     assert "分析師估明年算不出來：明年共識 EPS ≤ 0" in gone  # 算不出來說為什麼，不補 0
-    assert "分析師估是分析師口徑" in fragment and "分析師估是分析師口徑" not in gone  # 口徑標出來（2026-12-08 照推薦）；算不出來就不標
+    assert "分析師預估的淨利率由共識 EPS" in fragment and "分析師預估的淨利率由共識 EPS" not in gone  # 口徑標出來（2026-12-08 照推薦）；算不出來就不標
     assert fragment.count('class="bar-alt"') == 2 and "最新一年" in fragment  # 圖例一格＋最新那一根
     assert fragment.count('class="bar"') == len(peak["series"]) - 1
 

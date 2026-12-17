@@ -256,7 +256,7 @@ def lines_figure(view: Mapping[str, Any]) -> str:
     credit = view["basis"]["cash_credit"]
     cash = ("沒有計入現金" if _gone(credit) or not credit.get("value")
             else f"都含自有淨現金 {_money(credit['value'], _cash_scale(view))}")
-    caption = f"橫軸是現價的幾倍，色塊是區間。① 低谷情境、③ 做滿情境，{cash}。"
+    caption = f"直線是現價（1 倍）。色塊兩端是不同假設的結果，{cash}。跨過直線表示部分組合才足以支撐現價。"
     return _figure(base + 5, "約現價的幾倍（現價＝1 倍）：" + "；".join(said), body, caption)
 
 
@@ -431,11 +431,17 @@ def card_summary(view: Mapping[str, Any]) -> dict[str, Any]:
         # 照印出來的兩位小數比（印 0.83–1.00 卻說「跨過 1」會對不上）
         if round(ratio["high"], 2) <= 1:
             meaning = "不超過 1：明年共識做到，現價就站得住"
-        elif round(ratio["low"], 2) >= 1:
+        elif round(ratio["low"], 2) > 1:
             meaning = "超過 1：要比明年共識做得多，現價才站得住"
+        elif round(ratio["low"], 2) == 1:
+            meaning = "從 1 倍起，低端約等於明年共識，另一端需要更多營收"
         else:
             meaning = "跨過 1：明年共識做到可能就夠、也可能不夠"
-        paid_text = f"現價要的營收＝{_year_word(consensus)}共識營收的 {_ratio_span(ratio)}——{meaning}"
+        paid_text = (f"現價要的營收＝{_year_word(consensus)}共識營收的 {_ratio_span(ratio)}"
+                     f"（常態淨利率 {_pct_span(view['basis']['normal_net_margin'])}，本益比 {_times_span(view['basis']['normal_multiple'])}）。{meaning}。")
+        rate = (paid["asked_revenue_consensus_margin"].get("detail") or {}).get("consensus_net_margin")
+        if consensus.get("consensus_margin") and rate is not None:
+            paid_text += f"若維持共識淨利率 {_pct(rate)}，則需共識營收的 {_ratio_span(consensus['consensus_margin']['value'])}。"
     elif _gone(paid["asked_revenue_normal_margin"]):
         paid_text = f"現價要的營收算不出來：{paid['asked_revenue_normal_margin'].get('reason')}"
     else:
@@ -518,36 +524,45 @@ def _gaps(view: Mapping[str, Any], notes: Sequence[str]) -> list[str]:
 
 
 def _how_table(view: Mapping[str, Any]) -> list[str]:
-    """摺疊：每個情境的營收 × 淨利率 × 倍數，情境的條件與每個假設的理由。"""
+    """把同一端的營收、利潤率、本益比與算好的結果放在同一行。條件與理由才摺疊。"""
     lines = view["lines"]
     reasons = {str(entry.get("path")): entry.get("reason") for entry in view.get("inputs") or ()
                if entry.get("form") == "assumption" and entry.get("reason")}
     scenarios: list[tuple[str, Mapping[str, Any], list[str], str]] = []
     floor_detail = lines["floor"].get("detail") or {}
-    scenarios.append(("① 安全墊", floor_detail, [f"情境：{floor_detail['scenario']}"] if floor_detail.get("scenario") else [],
+    scenarios.append(("① 安全墊", lines["floor"], [f"情境：{floor_detail['scenario']}"] if floor_detail.get("scenario") else [],
                       "floor"))
     needs = ceiling_needs(view)
     for i, row in enumerate(lines["ceiling"]):
-        scenarios.append((f"③ {row['name']}", row["ratio"].get("detail") or {},
+        scenarios.append((f"③ {row['name']}", row["ratio"],
                           [f"要成立：{row['requires']}", f"什麼時候看得出來：{row['by']}",
                            *(f"和共識比｜{line}" for line in needs[i]["needs"])], f"ceiling[{i}]"))
-    amounts = [float(detail["revenue"]["high"]) for _n, detail, _c, _p in scenarios if detail.get("revenue")]
+    amounts = [float(cell["detail"]["revenue"]["high"]) for _, cell, _, _ in scenarios
+               if (cell.get("detail") or {}).get("revenue")]
     scale = _scale(amounts)
-    out = ["<details>", "<summary>怎麼算的、每個情境要什麼條件</summary>", '<div class="tw">', "<table>",
-           '<thead><tr><th>情境</th><th class="r">營收</th><th class="r">淨利率</th><th class="r">倍數</th></tr></thead>', "<tbody>"]
-    for name, detail, _condition, _path in scenarios:
+    out = ['<div class="tw"><table>', '<thead><tr><th>營收 × 淨利率 × 本益比</th><th class="r">相對現價</th></tr></thead>', '<tbody>']
+    for name, cell, _, _ in scenarios:
+        detail = cell.get("detail") or {}
         if not detail.get("revenue"):
             continue
-        out.append(f"<tr><td>{_esc(name)}</td>"
-                   f'<td class="r">{_esc(_money_span(detail["revenue"]["low"], detail["revenue"]["high"], scale))}</td>'
-                   f'<td class="r">{_esc(_pct_span(detail["net_margin"]))}</td>'
-                   f'<td class="r">{_esc(_times_span(detail["multiple"]))}</td></tr>')
-    out += ["</tbody>", "</table>", "</div>"]
+        out.append(f'<tr><td colspan="2"><b>{_esc(name)}</b></td></tr>')
+        for end in ("low", "high"):
+            if end == "high" and all(detail[k]["low"] == detail[k]["high"] for k in ("revenue", "net_margin", "multiple")):
+                continue
+            factors = (f"{_money(detail['revenue'][end], scale)} × {_pct(detail['net_margin'][end])} "
+                       f"× {detail['multiple'][end]:g} 倍")
+            result = "算不出來" if _gone(cell) else f"{cell['value'][end]:.2f} 倍"
+            out.append(f'<tr><td>{_esc(factors)}</td><td class="r"><b>{_esc(result)}</b></td></tr>')
+    out += ["</tbody>", "</table></div>"]
     credit = view["basis"]["cash_credit"]
-    cash = "不計現金" if _gone(credit) or not credit.get("value") else f"計入的現金 {_money(credit['value'], _cash_scale(view))}"
-    out.append(f"<p>每一列＝（營收 × 淨利率 × 倍數 ＋ {_esc(cash)}）÷ 稀釋後市值。</p>")
+    cap = view["basis"]["diluted_market_cap"]
+    if not _gone(cap) and not _gone(credit):
+        cash = f"加回 {_money(credit['value'], _cash_scale(view))} 現金，再" if credit["value"] else "不計現金，"
+        out.append(f'<p class="tl-sub">左欄相乘後{_esc(cash)}除以稀釋後市值 {_esc(_money(cap["value"], scale))}。'
+                   '區間兩端把各項假設一起換到低值或高值，沒有指定哪個結果最可能。</p>')
+    out += ["<details>", "<summary>怎麼算的、每個情境要什麼條件</summary>"]
     out.append('<ul class="tl-why">')
-    for name, _detail, conditions, path in scenarios:
+    for name, _cell, conditions, path in scenarios:
         why = [f"{word}的理由：{reasons[f'{path}.{key}']}" for key, word in (("revenue", "營收"), ("net_margin", "淨利率"),
                                                                              ("multiple", "倍數")) if reasons.get(f"{path}.{key}")]
         if conditions or why:
@@ -574,7 +589,27 @@ def _paid_section(view: Mapping[str, Any]) -> list[str]:
         out += [f'<p class="tl-sub">算不出來：{_esc(normal.get("reason"))}</p>', "</section>"]
         return out
     versus = {str(item["reference"]): item for item in paid["versus"]}
-    rate = (paid["asked_revenue_consensus_margin"].get("detail") or {}).get("consensus_net_margin")
+    by_consensus = paid["asked_revenue_consensus_margin"]
+    rate = (by_consensus.get("detail") or {}).get("consensus_net_margin")
+    multiple, margin = view["basis"]["normal_multiple"], view["basis"]["normal_net_margin"]
+    income = paid["asked_net_income"]["value"]
+    scale = _scale([normal["value"]["high"]])
+    out.append('<p>把現價固定，倒推一年要賺多少、要賣多少。本益比給得越高，需要的淨利越少。淨利率越高，需要的營收也越少。</p>')
+    out += ['<div class="tw"><table>', '<thead><tr><th>支撐現價的條件</th><th class="r">營收低端</th><th class="r">營收高端</th></tr></thead>', '<tbody>']
+    # 營收低端用高本益比、高淨利率。直接讀卡的兩端，不拿四捨五入過的數字再算。
+    comparisons = [
+        ("本益比", f"{multiple['high']:g} 倍", f"{multiple['low']:g} 倍"),
+        ("所需淨利", _money(income["low"], scale), _money(income["high"], scale)),
+        ("常態淨利率", _pct(margin["high"]), _pct(margin["low"])),
+        ("所需營收", _money(normal["value"]["low"], scale), _money(normal["value"]["high"], scale)),
+    ]
+    if not _gone(by_consensus) and rate is not None:
+        comparisons.append((f"共識淨利率 {_pct(rate)}\n所需營收",
+                            _money(by_consensus["value"]["low"], scale), _money(by_consensus["value"]["high"], scale)))
+    for label, left, right in comparisons:
+        heading = "<br>".join(_esc(line) for line in label.splitlines())
+        out.append(f'<tr><th>{heading}</th><td class="r">{_esc(left)}</td><td class="r">{_esc(right)}</td></tr>')
+    out += ["</tbody>", "</table></div>"]
     lead = []
     for key in ("consensus_revenue", "guidance"):  # 結論只對共識與指引各說一句；對各個做滿情境的在圖上與「看數字」
         item = versus.get(key)
@@ -584,17 +619,16 @@ def _paid_section(view: Mapping[str, Any]) -> list[str]:
         if item.get("consensus_margin"):
             how = f"照共識淨利率 {_pct(rate)} 算" if rate is not None else "照共識淨利率算"
             other = f'<span class="tl-sub">{_esc(how)}：{_esc(_ratio_span(item["consensus_margin"]["value"]))}</span>'
-        lead.append(f'<li><span>現價要求的營收＝{_esc(item["label"])}的 <b>{_esc(_ratio_span(item["normal_margin"]["value"]))}</b>'
+        lead.append(f'<li><span>照常態淨利率，所需營收是{_esc(item["label"])}的 <b>{_esc(_ratio_span(item["normal_margin"]["value"]))}</b>'
                     f"</span>{other}</li>")
     if lead:
         out += ['<ul class="tl-lead">', *lead, "</ul>"]
     out.append(ladder_figure(view))
-    by_consensus = paid["asked_revenue_consensus_margin"]
     if _gone(by_consensus):
         out.append(f'<p class="tl-sub">共識淨利率那一把尺算不出來：{_esc(by_consensus.get("reason"))}</p>')
     if paid["versus"]:
         out += ["<details>", "<summary>看數字</summary>", '<div class="tw">', "<table>",
-                '<thead><tr><th>現價要求的營收，是它的幾倍</th><th class="r">照常態淨利率</th><th class="r">照共識淨利率</th></tr>'
+                '<thead><tr><th>所需營收是幾倍</th><th class="r">常態淨利率</th><th class="r">共識淨利率</th></tr>'
                 "</thead>", "<tbody>"]
         for item in paid["versus"]:
             second = _ratio_span(item["consensus_margin"]["value"]) if item.get("consensus_margin") else "—"
@@ -656,7 +690,7 @@ def _peak_block(view: Mapping[str, Any]) -> list[str]:
     if nxt.get("net_margin") is None:
         out.append(f'<p class="tl-sub">分析師估明年算不出來：{_esc(nxt.get("reason") or "沒有共識")}</p>')
     else:  # 口徑標出來（2026-12-08 使用者照推薦）：美股的分析師數多半不含一次性項目，和財報的淨利率不是同一把尺
-        out.append('<p class="tl-sub">分析師估是分析師口徑（由共識 EPS 推回來）；另兩列是財報口徑。</p>')
+        out.append('<p class="tl-sub">分析師預估的淨利率由共識 EPS 與營收推回。歷年數字取自財報，做滿情境另有各自的淨利率假設。</p>')
     if peak.get("absence_kind"):
         out.append(f'<p class="tl-sub">歷史中位數比不出來：{_esc(peak.get("reason"))}</p>')
     if series:
@@ -734,10 +768,10 @@ def _trap_rows(view: Mapping[str, Any]) -> dict[str, list[str]]:
     basic, extra_shares, redeem = own_cells["basic_shares"], own_cells["dilutive_shares"], own_cells["redemption_terms"]
     main, sub = [], []
     # 「還沒發的」寫在標籤上（2026-12-08 試排 B）：故事講的多半是已經發出去的股數（例如兩年多三成），
-    # 卡上這一格是可轉債、權證、選擇權、RSU 換成股會多出來的——不寫明，兩個數並排會讀成矛盾
+    # 各卡納入的工具不同，不能在股數旁列出所有可能的工具，讓人以為都已算入。
     if _fact(basic) and _fact(extra_shares) and basic["value"]:
         main.append(f"還沒發的股數 <b>+{_esc(_pct(extra_shares['value'] / basic['value']))}</b>")
-        sub.append(f"基本 {_shares(basic['value'])} ＋ 還沒發的 {_shares(extra_shares['value'])}（可轉債、權證、選擇權、RSU）")
+        sub.append(f"基本 {_shares(basic['value'])} ＋ 卡內計入、還沒發的 {_shares(extra_shares['value'])}。實際稀釋視發行或轉換而定。")
     elif _fact(basic):
         main.append(f"還沒發的股數：{_state(extra_shares)}")
         sub.append(f"基本 {_shares(basic['value'])}" + (f"；{extra_shares.get('reason')}" if extra_shares.get("form") == "absent" else ""))
