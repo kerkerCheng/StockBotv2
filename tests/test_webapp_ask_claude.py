@@ -27,11 +27,36 @@ def _function(name: str) -> str:
 def test_the_stock_page_head_carries_the_button() -> None:
     detail = _function("renderDetail")
     assert "askClaudeButton(payload, view)" in detail
-    assert "deepDiveButton(payload, view)" in detail              # 2026-11-26 Phase 8 Step 8.4a：兩顆都在頁首
+    assert "deepDiveButton(payload, view)" in detail
+    assert detail.index("reviewPrompt(payload, view)") < detail.index("reading-more")
+    assert "more.appendChild(askClaudeButton" in detail and "more.appendChild(deepDiveButton" in detail
 
 
 #: 組提示的函式（兩段提示＋共用的現況）——每一個都只能用 payload 組（2026-11-26 起現況住 pageStatusLines，改主詞不刪判準）
-PROMPT_PARTS = ("askClaudePrompt", "deepDivePrompt", "pageStatusLines", "storyPageStatus", "pageName", "storyStaleText")
+PROMPT_PARTS = ("reviewPrompt", "readingDates", "askClaudePrompt", "deepDivePrompt", "pageStatusLines",
+                "storyPageStatus", "pageName", "storyStaleText")
+
+
+def test_review_uses_story_and_close_dates_independently_and_never_authorizes_writes():
+    dates = _function("readingDates")
+    assert "written_on" in dates and "current?.date" in dates and "generated_at" not in dates
+    assert "日期不明" in dates and "sp.stale" in dates and "sp.absence" in dates and "price.absence" in dates
+    prompt = _function("reviewPrompt")
+    for text in ("pageName(payload)", "readingDates(payload)", "pageStatusLines(payload, view)", "只讀",
+                 "不寫任何 authority", "不改候選狀態", "不啟動做深", "不把未查當沒變", "先固定原假設"):
+        assert text in prompt
+
+
+def test_compact_story_preserves_warnings_waits_and_card_jump():
+    page = _function("stockPage")
+    assert page.index("waitBadge(") < page.index("foldChapters(")
+    assert "if (!title) return" in _function("foldChapters")
+    short = _function("shortPage")
+    assert "!lines.card.possibly_stale" in short and "!lines.screen.absence" in short
+    assert "row?.confirm_summary" in short and "item.state === 'active'" in short
+    assert "confirmLines({ confirm: active }" in short and "confirmBrief(row)" in short
+    jump = _function("priceRow")
+    assert jump.index("chapter.open = true") < jump.index("firstCard.scrollIntoView")
 
 
 def test_the_prompt_is_built_from_the_page_and_fetches_nothing() -> None:

@@ -88,12 +88,11 @@
 .story-page .legend .sw-r3 { background: var(--sp-ramp3); }
 
 /* 摺疊（出處、看數字、原話） */
-.story-page details { font-size: 13px; color: var(--sp-ink2); }
+.story-page details:not(.story-chapter) { font-size: 13px; color: var(--sp-ink2); }
 .story-page details > summary { cursor: pointer; width: fit-content; color: var(--sp-ink2); font-size: 13px; }
-.story-page details .read, .story-page details .tw, .story-page details ul.qs, .story-page details h3,
-.story-page details p { margin-top: 10px; }
-.story-page details li { font-size: 13px; }
-.story-page > details { margin-top: -20px; }
+.story-page details:not(.story-chapter) :is(.read, .tw, ul.qs, h3, p) { margin-top: 10px; }
+.story-page details:not(.story-chapter) li { font-size: 13px; }
+.story-page > details:not(.story-chapter) { margin-top: -20px; }
 
 /* 表：外面包一層 .tw 才橫向捲（表本身照表排，欄寬規則才有用）；沒包的表自己捲 */
 .story-page .tw { overflow-x: auto; min-width: 0; }
@@ -315,6 +314,15 @@
   cursor: pointer; border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; text-align: left; white-space: normal; }
 .long-story { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--border); }
 .long-story-title { font-size: 19px; margin: 0 0 6px; }
+.long-story-title .chapter-switch { margin-left: 14px; padding: 7px 12px; }
+.story-page.chapter-list { gap: 0; }
+.story-page.chapter-list > header { margin-bottom: 20px; }
+.story-page.chapter-list > :not(.story-chapter):not(header) { margin-block: 14px; }
+.story-page > .story-chapter { margin: 0; padding: 0; border-top: 1px solid var(--border); min-width: 0; }
+.story-page > .story-chapter > summary { width: 100%; padding: 14px 0; color: var(--accent); font-size: 16px; }
+.story-page > .story-chapter > summary h2 { display: inline; color: var(--sp-ink); font-size: 16px; line-height: 1.55; }
+.story-page > .story-chapter > section { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding-bottom: 20px; }
+.story-page .tl-block { scroll-margin-top: 115px; }
 
 @media (max-width: 480px) {
   .story-page { font-size: 15.5px; gap: 40px; }

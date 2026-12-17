@@ -921,8 +921,15 @@ async function renderDetail(ticker) {
   if (what) head.appendChild(what);
   const sub = headerLine(payload);
   if (sub) head.appendChild(sub);
-  head.appendChild(deepDiveButton(payload, view));    // 2026-11-26 Phase 8 Step 8.4a：蒐證到寫故事頁的整段
-  head.appendChild(askClaudeButton(payload, view));   // 2026-10-28 定案 8：把這一頁帶進對話
+  head.appendChild(el('div', 'detail-sub', readingDates(payload)));
+  const actions = el('div', 'reading-actions');
+  actions.appendChild(copyPromptButton('複製看前簡報指令', () => reviewPrompt(payload, view), 'review-preview'));
+  const more = el('details', 'reading-more');
+  more.appendChild(el('summary', null, '更多'));
+  more.appendChild(askClaudeButton(payload, view));
+  more.appendChild(deepDiveButton(payload, view));
+  actions.appendChild(more);
+  head.appendChild(actions);
   app.appendChild(head);
   // Phase 9C Step 9C.3：頁首之後先是走勢圖與現價（每一檔都有；一頁只有這一個現價），再一行狀態（候選狀態＋會不會死）
   app.appendChild(priceTopBlock(payload));
@@ -1073,6 +1080,7 @@ function stockPage(payload, view) {
       const host = node.localName === 'tr' ? (node.lastElementChild || node) : node;
       host.appendChild(waitBadge(sp, node.getAttribute('data-wait')));
     });
+    foldChapters(article, long);
     long.appendChild(article);
   } else {
     const hero = heroBlock(view);
@@ -1088,6 +1096,35 @@ function stockPage(payload, view) {
   }
   box.appendChild(long);
   return box;
+}
+
+// 沿用原來的標題與節點，保留表格、等待與來源。舊片段若沒有標題就原樣顯示。
+function foldChapters(article, long) {
+  const chapters = [];
+  article.querySelectorAll(':scope > section').forEach((section) => {
+    const title = section.querySelector(':scope > h2');
+    if (!title) return;
+    const chapter = el('details', 'story-chapter');
+    const summary = el('summary');
+    section.before(chapter);
+    summary.appendChild(title);
+    chapter.append(summary, section);
+    chapters.push(chapter);
+  });
+  if (!chapters.length) return;
+  article.classList.add('chapter-list');
+  const button = el('button', 'ask-btn chapter-switch');
+  button.type = 'button';
+  const allOpen = () => chapters.every((item) => item.open);
+  const update = () => { button.textContent = allOpen() ? '收合各章' : '展開各章'; };
+  chapters.forEach((item) => item.addEventListener('toggle', update));
+  button.addEventListener('click', () => {
+    const open = !allOpen();
+    chapters.forEach((item) => { item.open = open; });
+    update();
+  });
+  update();
+  long.querySelector('.long-story-title').appendChild(button);
 }
 
 /* ---------- 短版（2026-12-09 使用者讀① 修訂：每一檔同一個骨架）：短故事三句 → 三條線一列（有卡才有）→ 快篩 → 在等什麼。
@@ -1106,11 +1143,31 @@ function shortPage(payload, view, firstCard) {
     story.appendChild(seatsSentence(payload, view));
   }
   out.push(story);
-  out.push(priceRow(payload, firstCard));
-  out.push(screenBlock(payload));
+  const price = priceRow(payload, firstCard);
+  const screen = screenBlock(payload);
+  const lines = payload.three_lines || {};
+  // 缺席與過期照原樣攤開，避免讀者在摺疊下錯過警語。
+  if (lines.card?.status === 'ok' && lines.card.summary && !lines.card.possibly_stale
+      && lines.screen && !lines.screen.absence && !price.querySelector('.warn')) {
+    const numbers = el('details', 'reading-numbers');
+    numbers.append(el('summary', null, '看估值與試算條件'), price, screen);
+    out.push(numbers);
+  } else {
+    out.push(price, screen);
+  }
   const waits = el('div', 'shallow-block');
   waits.appendChild(el('div', 'group-title', '在等什麼'));
-  [...confirmBrief(row), ...disproofBrief(view), downsideDetail(view)].filter(Boolean).forEach((n) => waits.appendChild(n));
+  confirmBrief(row).forEach((n) => waits.appendChild(n));
+  // 已觸及、到期和未追蹤仍逐條顯示。舊版沒有摘要時，confirmBrief 已列出全部。
+  const active = row?.confirm_summary ? (row.confirm || []).filter((item) => item.state === 'active') : [];
+  if (active.length) {
+    waits.appendChild(drill('哪些好消息值得重看？', () => {
+      const list = el('ul', 'review-waits');
+      confirmLines({ confirm: active }, 'li').forEach((item) => list.appendChild(item));
+      return list;
+    }));
+  }
+  [...disproofBrief(view), downsideDetail(view)].filter(Boolean).forEach((n) => waits.appendChild(n));
   if (waits.children.length === 1) waits.appendChild(el('p', 'note', '名下沒有確認條件與反證'));
   out.push(waits);
   return out;
@@ -1145,7 +1202,11 @@ function priceRow(payload, firstCard) {
   if (firstCard) {
     const link = el('button', 'word word-link card-jump', '怎麼算的、每個情境要什麼條件 ↓');
     link.type = 'button';
-    link.addEventListener('click', () => firstCard.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    link.addEventListener('click', () => {
+      const chapter = firstCard.closest('details.story-chapter');
+      if (chapter) chapter.open = true;
+      firstCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
     const words2 = el('div', 'candidate-words');
     words2.appendChild(link);
     box.appendChild(words2);
@@ -1485,7 +1546,7 @@ function placeOrder(pieces) {
 /** 一節後面的灰框：系統現值（每天物化時更新）；上面那一節的字是研究時寫的。 */
 function liveBox(nodes) {
   const box = el('div', 'sys-live');
-  box.appendChild(el('div', 'sys-live-tag', '系統現值・每天更新'));
+  box.appendChild(el('div', 'sys-live-tag', '系統資料 · 依各欄日期'));
   nodes.forEach((n) => box.appendChild(n));
   return box;
 }
@@ -1563,12 +1624,27 @@ function headerLine(payload) {
   return days > 2 ? el('div', 'detail-sub', `▲ 判讀 ${days} 天沒重算`) : null;
 }
 
-/* ---------- 個股頁「做深這一檔」「問 Claude」（問 Claude：2026-10-28 定案 8；做深：2026-11-26 Phase 8 Step 8.4a） ----------
-   兩顆按鈕各把這一頁的現況組成一段提示、複製到剪貼簿，貼進 Claude Code（這個 repo）的對話裡展開。APP 本身不跑 LLM、不連外
-   （request path 規則不動）；提示裡的每一個字都是這一頁已經印出來的（做什麼、候選狀態、理由、在等什麼、故事頁），不另算、不另抓。
-   剪貼簿不給用時攤開那一段讓你自己複製——不假裝複製成功。`?ask=1` 把兩段提示印進隱藏的 `#deep-preview`、`#ask-preview`
-   （headless 驗證用，同 selfcheck）。「問 Claude」只讀、先理解；「做深」是蒐證到寫故事頁的整段研究（偵探的「做深」→ 故事頁），
-   會寫線索、節錄、敘事換版、等待與故事頁——四個人工 gate 照舊，提示最後一行寫邊界。 */
+/* 個股頁的三種指令只複製，貼進本專案才執行。看前更新與提問只讀，做深包含研究寫入。
+   ?ask=1 把各段提示放進隱藏預覽，供瀏覽器驗收。 */
+
+function readingDates(payload) {
+  const sp = payload.story_page;
+  const price = payload.price_top;
+  const story = !sp ? '尚無長版' : sp.absence ? '長版讀不到'
+    : `長版 ${sp.written_on || '日期不明'}${sp.stale ? '（待核對）' : ''}`;
+  const close = price && !price.absence && price.current?.date;
+  return `${story} · 收盤 ${close || '日期不明'}`;
+}
+
+function reviewPrompt(payload, view) {
+  return [`我要看 ${pageName(payload)}。請在 StockBotv2 做一份看前簡報，只讀，不寫任何 authority，不改候選狀態，不啟動做深。`,
+    `我看到的版本（${readingDates(payload)}）。先核對本機最新敘事、長版、三條線與正反兩面的等待，若已有新版請指出。`,
+    '從上次研究到現在，查公司公告、最新財報或月營收、買方和對手原文，以及已收線索。核對最近收盤與同年度外部預估，分開標日期與來源。',
+    '先用三句告訴我，原本為什麼這樣判、什麼改變、現在值得重看嗎。再列最多三項差異，附原文連結、下一個驗證日和會改判的條件。',
+    '先固定原假設，分開說股價、預估和營運證據各自改變了什麼。算術用專案既有 Python 函式。查不到就列缺口，不把未查當沒變。',
+    '只在新證據可能推翻原判斷時，說明值得再做深的問題。不要下單、給部位或目標價，也不使用付費來源。', '',
+    ...pageStatusLines(payload, view)].join('\n');
+}
 
 /** 這一頁的現況（兩段提示共用同一份字，L16）。 */
 function pageStatusLines(payload, view) {
@@ -1653,6 +1729,7 @@ function copyPromptButton(label, makeText, previewId) {
   const button = el('button', 'ask-btn', label);
   button.type = 'button';
   const status = el('span', 'dim ask-status', '');
+  status.setAttribute('role', 'status');
   box.appendChild(button);
   box.appendChild(status);
   button.addEventListener('click', async () => {

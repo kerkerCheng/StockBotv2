@@ -2214,7 +2214,10 @@ materialize 用**，不動 `discover_tracked_tickers`——那會連帶擴大 ED
 
 ### 做深一檔與故事頁（2026-11-27，Phase 8）
 
-一句「做深 <代號>」（APP 個股頁的「做深這一檔」按鈕複製的就是這一句＋這一頁的現況）在互動 session 跑兩段：
+只想先看有什麼變化，在個股頁按「複製看前簡報指令」，貼到本專案的 Codex 或 Claude Code。簡報只讀，核對價格、預估和營運證據的日期。開啟頁面或複製文字都不會啟動查核。
+「在等什麼」可展開正在追蹤的正面條件。事件觸及後由研究流程重讀，無即時重寫保證。
+
+要重做研究才用「更多」裡的「做深這一檔」。一句「做深 <代號>」加上這一頁的現況，在互動 session 跑兩段。
 偵探（`skills/detective`：蒐證、拼線索、落帳、蒐證包）→ 故事頁（`skills/stock-story`：寫、檢查、冷讀、收進帳）。
 **只由使用者點名**；不進 daily、不進 research-drain（drain 只做對版）。故事頁的帳不是 authority：不決定候選狀態、不擋任何別的寫入、
 不入圖；入圖照舊等人工 `go`。片段格式、帳的欄位、白名單在 `docs/ARCHITECTURE.md` §6.12；範例頁 `tests/fixtures/story_page/ZZZZ/`。

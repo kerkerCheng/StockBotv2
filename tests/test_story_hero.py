@@ -272,7 +272,7 @@ def test_the_system_values_are_spread_into_the_sections_that_talk_about_the_same
     assert "slot.remove()" in place                                       # 合約規定留空的空位用不到就拿掉
     order = body("placeOrder")
     assert "!known.has(key)" in order                                     # 表外的項目接在最後，不丟
-    assert "'系統現值・每天更新'" in body("liveBox")
+    assert "'系統資料 · 依各欄日期'" in body("liveBox")
     page = body("stockPage")
     assert "systemPieces(payload, view)" in page and "placeInStory(article, pieces)" in page
     assert "shortPage(payload, view" in page and "shortStory(" not in page
