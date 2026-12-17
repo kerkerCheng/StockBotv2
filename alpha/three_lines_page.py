@@ -61,11 +61,11 @@ def _join(low: str, high: str, tail: str = "") -> str:
 
 
 def _pct(value: float) -> str:
-    return _trim(f"{value * 100:.1f}") + "%"
+    return _trim(f"{value * 100:.2f}") + "%"
 
 
 def _pct_span(span: Mapping[str, Any]) -> str:
-    return _join(_trim(f"{span['low'] * 100:.1f}"), _trim(f"{span['high'] * 100:.1f}"), "%")
+    return _join(_trim(f"{span['low'] * 100:.2f}"), _trim(f"{span['high'] * 100:.2f}"), "%")
 
 
 def _ratio_span(span: Mapping[str, Any]) -> str:
@@ -182,14 +182,6 @@ def _row_head(name: str, value: str, y: float, *, strong: bool = False, quiet: b
     return out, (len(lines) - 1) * _LINE
 
 
-def _round_right(x: float, y: float, width: float, height: float, cls: str) -> str:
-    """左邊平（貼著基線或上一段）、右邊圓的長條。"""
-    r = min(3.0, width, height / 2)
-    d = (f"M{_f(x)},{_f(y)} h{_f(width - r)} a{_f(r)},{_f(r)} 0 0 1 {_f(r)},{_f(r)} v{_f(height - 2 * r)} "
-         f"a{_f(r)},{_f(r)} 0 0 1 {_f(-r)},{_f(r)} h{_f(-(width - r))} z")
-    return f'<path class="{cls}" d="{d}"></path>'
-
-
 # ---------------------------------------------------------------- ①③ 倍數尺
 
 _ROW = 44
@@ -256,7 +248,7 @@ def lines_figure(view: Mapping[str, Any]) -> str:
     credit = view["basis"]["cash_credit"]
     cash = ("沒有計入現金" if _gone(credit) or not credit.get("value")
             else f"都含自有淨現金 {_money(credit['value'], _cash_scale(view))}")
-    caption = f"直線是現價（1 倍）。色塊兩端是不同假設的結果，{cash}。跨過直線表示部分組合才足以支撐現價。"
+    caption = f"圖上倍數是試算股價除以現價，直線是現價（1 倍）。色塊兩端是不同假設的結果，{cash}。跨過直線表示部分組合才足以支撐現價。"
     return _figure(base + 5, "約現價的幾倍（現價＝1 倍）：" + "；".join(said), body, caption)
 
 
@@ -285,68 +277,112 @@ def _latest_actual(view: Mapping[str, Any]) -> tuple[str, float] | None:
     return str(label), best[1]
 
 
-def _ladder_rows(view: Mapping[str, Any]) -> list[tuple[str, float, float, bool]]:
-    """(名字, 下限, 上限, 是不是「現價要求」)；順序＝已經做到 → 公司說 → 市場猜 → 現價要求 → 做滿。"""
+def _hints(reason: str) -> tuple[str, str]:
+    """可選的人工短註「【共用】」或「【低端／高端】」。不從內文猜來源。"""
+    if not reason.startswith("【") or "】" not in reason:
+        return "", ""
+    tags = reason[1:reason.index("】")].split("／")
+    if len(tags) > 2 or any(not t.strip() or len(t) > 9 for t in tags):
+        return "", ""
+    return tags[0].strip(), tags[-1].strip()
+
+
+def _without_hint(reason: str) -> str:
+    if _hints(reason)[0]:
+        return reason.partition("】")[2].strip() or reason
+    return reason
+
+
+def _reasons(view: Mapping[str, Any]) -> dict[str, str]:
+    return {str(e.get("path")): e["reason"] for e in view.get("inputs") or ()
+            if e.get("form") == "assumption" and e.get("reason")}
+
+
+def _reverse_hint(multiple: Mapping[str, Any], margin: Mapping[str, Any] | None) -> str:
+    """支撐同一股價，較高的本益比與淨利率對應較低的營收需求。"""
+    def parts(end: str) -> str:
+        m = f"{multiple[end]:g} 倍"
+        return m + (f" × {_pct(margin[end])}" if margin else "")
+    left, right = parts("high"), parts("low")
+    if left == right:
+        return f"本益比 {left}"
+    return f"本益比與淨利率　左 {left}　右 {right}" if margin else f"只換本益比　左 {left}　右 {right}"
+
+
+def _ladder_rows(view: Mapping[str, Any]) -> list[tuple[str, float, float, bool, str]]:
+    """(名字, 下限, 上限, 是不是「現價要求」, 兩端條件)；順序＝已經做到 → 公司說 → 市場猜 → 現價要求 → 做滿。"""
     paid = view["lines"]["paid_for"]
     basis = view["basis"]
-    rows: list[tuple[str, float, float, bool]] = []
+    rows: list[tuple[str, float, float, bool, str]] = []
     actual = _latest_actual(view)
     if actual is not None:
-        rows.append((f"{actual[0]} 實績", actual[1], actual[1], False))
+        rows.append((f"{actual[0]} 實績", actual[1], actual[1], False, ""))
     versus = {str(item["reference"]): item for item in paid["versus"]}
     for key in ("guidance", "consensus_revenue"):
         if key in versus:
             ref = versus[key]["reference_value"]
-            rows.append((str(versus[key]["label"]), float(ref["low"]), float(ref["high"]), False))
+            rows.append((str(versus[key]["label"]), float(ref["low"]), float(ref["high"]), False, ""))
     normal = paid["asked_revenue_normal_margin"]
     if not _gone(normal):
         rows.append((f"現價要求｜常態淨利率 {_pct_span(basis['normal_net_margin'])}",
-                     float(normal["value"]["low"]), float(normal["value"]["high"]), True))
+                     float(normal["value"]["low"]), float(normal["value"]["high"]), True,
+                     _reverse_hint(basis["normal_multiple"], basis["normal_net_margin"])))
     by_consensus = paid["asked_revenue_consensus_margin"]
     if not _gone(by_consensus):
         rate = (by_consensus.get("detail") or {}).get("consensus_net_margin")
         tail = f" {_pct(rate)}" if rate is not None else ""
-        rows.append((f"現價要求｜共識淨利率{tail}", float(by_consensus["value"]["low"]), float(by_consensus["value"]["high"]), True))
+        rows.append((f"現價要求｜共識淨利率{tail}", float(by_consensus["value"]["low"]), float(by_consensus["value"]["high"]), True,
+                     _reverse_hint(basis["normal_multiple"], None)))
+    reasons = _reasons(view)
+    hints = {f"ceiling:{entry['name']}": _hints(reasons.get(f"ceiling[{i}].revenue", ""))
+             for i, entry in enumerate(view["lines"]["ceiling"])}
     for item in paid["versus"]:
         if str(item["reference"]).startswith("ceiling:"):
             ref = item["reference_value"]
-            rows.append((str(item["label"]), float(ref["low"]), float(ref["high"]), False))
+            left, right = hints.get(item["reference"], ("", ""))
+            note = left if left == right else f"左 {left}　右 {right}"
+            rows.append((str(item["label"]), float(ref["low"]), float(ref["high"]), False, note))
     return rows
 
 
 def ladder_figure(view: Mapping[str, Any]) -> str:
-    """② 現價要求的營收（標色），和最近一年實績、公司指引、共識、各個做滿情境的營收排在一起比長短。"""
+    """② 現價要求的營收（標色），和最近一年實績、公司指引、共識、各個做滿情境的營收放在同一刻度比較。"""
     rows = _ladder_rows(view)
     basis = view["basis"]
-    scale = _scale([high for _n, _l, high, _s in rows])
-    top = max((high for _n, _l, high, _s in rows), default=0.0) or 1.0
+    scale = _scale([high for _n, _l, high, _s, _note in rows])
+    top = max((high for _n, _l, high, _s, _note in rows), default=0.0) or 1.0
 
     def x_of(value: float) -> float:
-        return _PAD + min(max(value, 0.0), top) / top * _PLOT
+        return _PAD + 2 + min(max(value, 0.0), top) / top * (_PLOT - 4)
 
     body: list[str] = []
     said: list[str] = []
     y0 = 2.0
-    for name, low, high, strong in rows:
+    for name, low, high, strong, note in rows:
         value = _money_span(low, high, scale)
         said.append(f"{name} {value}")
         head, extra = _row_head(name, value, y0 + 14, strong=strong)
         body += head
+        if note:
+            said.append(note)
+            extra += _LINE
+            body.append(f'<text x="{_PAD}" y="{_f(y0+14+extra)}" class="tl-ax tl-q">{_esc(_clip(note, _PLOT, _SMALL))}</text>')
         bar_y = y0 + 21 + extra
         y0 += _STEP_H + extra
-        solid, soft = ("tl-hi", "tl-hi-soft") if strong else ("tl-bar", "tl-bar-soft")
-        x_low, x_high = x_of(low), x_of(high)
-        if x_high - x_low >= 2:  # 區間：到下限是實的、下限到上限是淡的
-            body.append(f'<rect class="{solid}" x="{_PAD}" y="{_f(bar_y)}" width="{_f(max(x_low - _PAD, 1.0))}" '
-                        f'height="{_BAR_H}"></rect>')
-            body.append(_round_right(x_low, bar_y, x_high - x_low, _BAR_H, soft))
-        else:
-            body.append(_round_right(_PAD, bar_y, max(x_high - _PAD, 2.0), _BAR_H, solid))
+        ink = "tl-hi" if strong else "tl-bar"
+        start, stop = x_of(low), x_of(high)
+        mid = bar_y + _BAR_H / 2
+        body.append(f'<rect class="tl-track" x="{_PAD}" y="{_f(mid-1)}" width="{_PLOT}" height="2"></rect>')
+        if stop - start >= 2:
+            body.append(f'<rect class="{ink}" x="{_f(start)}" y="{_f(mid-2)}" width="{_f(stop-start)}" height="4"></rect>')
+        for point in ([start, stop] if stop - start >= 2 else [stop]):
+            # 端點不移位，留在共同刻度上。
+            body.append(f'<circle class="{ink}" cx="{_f(point)}" cy="{_f(mid)}" r="3.5"></circle>')
     bottom = y0 - 6
     paid_base = basis["paid_base"]
-    how = (f"現價要求的營收＝出價 {_money(paid_base['value'], _scale([paid_base['value']]))} ÷ 常態倍數 "
+    how = (f"現價要求的營收＝出價 {_money(paid_base['value'], _scale([paid_base['value']]))} ÷ 本益比 "
            f"{_times_span(basis['normal_multiple'])} ÷ 淨利率" if not _gone(paid_base) else "現價要求的營收由出價反推")
-    caption = f"{how}；淡色那一段是區間。金額單位 {basis['currency']}。"
+    caption = f"{how}。藍色是現價要求。單點標一個金額，兩點連線標範圍。金額單位 {basis['currency']}。"
     return _figure(bottom + 2, f"營收（{basis['currency']}）：" + "；".join(said), body, caption)
 
 
@@ -538,9 +574,9 @@ def _case_notes(path: str, detail: Mapping[str, Any], reasons: Mapping[str, str]
     items = []
     for key, word in _FACTORS:
         span = detail.get(key)
-        reason = reasons.get(f"{path}.{key}")
+        reason = _without_hint(reasons.get(f"{path}.{key}", ""))
         if key == "multiple" and detail.get("multiple_basis") in ("常態區間", "常態區間下緣"):
-            normal = reasons.get("normal.multiple")
+            normal = _without_hint(reasons.get("normal.multiple", ""))
             reason = f"沿用{detail['multiple_basis']}。{normal or '未附常態倍數理由。'}"
         if not span and not reason:
             continue
@@ -554,15 +590,24 @@ def _case_notes(path: str, detail: Mapping[str, Any], reasons: Mapping[str, str]
     items.extend(f"<li>{_esc(line)}</li>" for line in conditions)
     if not items:
         return ""
-    return (f'<tr><td colspan="2"><details><summary>{_esc(title)}</summary>'
+    return (f'<tr><td colspan="4"><details><summary>{_esc(title)}</summary>'
             f'<ul class="tl-why">{"".join(items)}</ul></details></td></tr>')
+
+
+def _change(ratio: float) -> str:
+    """由已算好的相對現價倍數改用漲跌幅表示，避免與本益比混讀。"""
+    if ratio == 1:
+        return "持平"
+    delta = (ratio - 1) * 100
+    if round(abs(delta)) == 0:
+        return "高不到 1%" if delta > 0 else "低不到 1%"
+    return f"{delta:+,.0f}%".replace("-", "−")
 
 
 def _how_table(view: Mapping[str, Any]) -> list[str]:
     """每組乘式下方就地展開數字依據，不必去另一份清單找同名情境。"""
     lines = view["lines"]
-    reasons = {str(entry.get("path")): entry.get("reason") for entry in view.get("inputs") or ()
-               if entry.get("form") == "assumption" and entry.get("reason")}
+    reasons = _reasons(view)
     scenarios: list[tuple[str, Mapping[str, Any], list[str], str]] = []
     floor_detail = lines["floor"].get("detail") or {}
     scenarios.append(("① 安全墊", lines["floor"], [f"情境：{floor_detail['scenario']}"] if floor_detail.get("scenario") else [],
@@ -575,26 +620,36 @@ def _how_table(view: Mapping[str, Any]) -> list[str]:
     amounts = [float(cell["detail"]["revenue"]["high"]) for _, cell, _, _ in scenarios
                if (cell.get("detail") or {}).get("revenue")]
     scale = _scale(amounts)
-    out = ['<div class="tw"><table>', '<thead><tr><th>營收 × 淨利率 × 本益比</th><th class="r">相對現價</th></tr></thead>', '<tbody>']
+    out = ['<div class="tw"><table>', '<thead><tr><th>營收</th><th>淨利率</th><th>本益比</th>'
+           '<th class="r">較現價</th></tr></thead>', '<tbody>']
     for name, cell, conditions, path in scenarios:
         detail = cell.get("detail") or {}
-        out.append(f'<tr><td colspan="2"><b>{_esc(name)}</b></td></tr>')
+        out.append(f'<tr><td colspan="4"><b>{_esc(name)}</b></td></tr>')
         ends = ("low", "high") if detail.get("revenue") else ()
         if ends and all(detail[k]["low"] == detail[k]["high"] for k, _ in _FACTORS):
             ends = ("low",)
         for end in ends:
-            factors = (f"{_money(detail['revenue'][end], scale)} × {_pct(detail['net_margin'][end])} "
-                       f"× {detail['multiple'][end]:g} 倍")
-            result = "算不出來" if _gone(cell) else f"{cell['value'][end]:.2f} 倍"
-            out.append(f'<tr><td>{_esc(factors)}</td><td class="r"><b>{_esc(result)}</b></td></tr>')
+            cells = []
+            for key, value in (("revenue", _money(detail["revenue"][end], scale)),
+                               ("net_margin", _pct(detail["net_margin"][end])),
+                               ("multiple", f"{detail['multiple'][end]:g} 倍")):
+                source = f"{path}.{key}"
+                if key == "multiple" and detail.get("multiple_basis") in ("常態區間", "常態區間下緣"):
+                    source = "normal.multiple"
+                pos = 0 if end == "low" or (key == "multiple" and detail.get("multiple_basis") == "常態區間下緣") else 1
+                hint = _hints(reasons.get(source, ""))[pos]
+                note = f'<br><span class="tl-sub">{_esc(hint)}</span>' if hint else ""
+                cells.append(f"<td>{_esc(value)}{note}</td>")
+            result = "算不出來" if _gone(cell) else _change(cell["value"][end])
+            out.append(f'<tr>{"".join(cells)}<td class="r"><b>{_esc(result)}</b></td></tr>')
         out.append(_case_notes(path, detail, reasons, conditions, scale))
     out += ["</tbody>", "</table></div>"]
     credit = view["basis"]["cash_credit"]
     cap = view["basis"]["diluted_market_cap"]
     if not _gone(cap) and not _gone(credit):
         cash = f"加回 {_money(credit['value'], _cash_scale(view))} 現金，再" if credit["value"] else "不計現金，"
-        out.append(f'<p class="tl-sub">左欄相乘後{_esc(cash)}除以稀釋後市值 {_esc(_money(cap["value"], scale))}。'
-                   '每列是一組試算，沒有指定哪組最可能。</p>')
+        out.append(f'<p class="tl-sub">前三欄相乘後{_esc(cash)}除以稀釋後市值 {_esc(_money(cap["value"], scale))}。'
+                   '末欄是試算股價相對現價的漲跌幅，未折現。</p>')
     return out
 
 
@@ -870,7 +925,7 @@ def _more(view: Mapping[str, Any], notes: Sequence[str]) -> list[str]:
         out.append(f"<li>1 個掛牌單位＝{ratio:g} 股普通股</li>")
     out += ["</ul>", "<h4>假設的理由</h4>", "<ul>",
             f"<li><b>軌別：{_esc(view['track']['label'])}</b>　{_esc(view['track']['reason'])}</li>",
-            f"<li><b>常態倍數 {_esc(_times_span(basis['normal_multiple']))}</b>　{_esc(basis['normal_multiple']['reason'])}</li>",
+            f"<li><b>常態倍數 {_esc(_times_span(basis['normal_multiple']))}</b>　{_esc(_without_hint(basis['normal_multiple']['reason']))}</li>",
             f"<li><b>常態淨利率 {_esc(_pct_span(basis['normal_net_margin']))}</b>　{_esc(basis['normal_net_margin']['reason'])}</li>",
             "</ul>"]
     clock = view["flags"]["supply_clock"]

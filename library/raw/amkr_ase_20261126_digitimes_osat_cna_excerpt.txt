@@ -1,0 +1,5 @@
+Source URL: https://www.cna.com.tw/news/afe/202611260085.aspx
+CNA 中央社引述 DIGITIMES 研究。Published: 2026-11-26. Retrieved: 2026-12-17 Asia/Taipei
+摘要（非逐字）　2027 年全球高階雲端 AI 加速器 2,600 萬顆中，估台積電封裝 85.8%，其中 CoWoS-L 占全球總數 54.6%。不是 CPU、不是封裝產值或單一機櫃。
+另估 AMD Venice 與 NVIDIA Vera 的伺服器 CPU 會分流給日月光（含矽品）、Amkor，兩家合計 2027 年類 CoWoS 需求 46.6 萬片，是 2026 年 5.5 倍。2027 年底月產能分別估 4.5 萬、2 萬片。舉例 S-Connect 指 Venice。沒有給各訂單占比或單價。
+NOTE: 研調轉述和經濟日報同源，非公司訂單。年份、顆/片/月和範圍要分開。

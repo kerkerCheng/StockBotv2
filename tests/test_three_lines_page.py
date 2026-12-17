@@ -136,11 +136,11 @@ def test_only_the_observed_price_is_a_per_share_number() -> None:
 def test_paid_for_ladder_shows_the_asked_revenue_against_the_references() -> None:
     view = card("CASE.B")  # 夾具 B：有指引、有共識、兩把尺都算得出
     figure = page.ladder_figure(view)
-    names = [words for _x, anchor, words, _size in texts(figure) if anchor == "start"]
+    names = [words for _x, anchor, words, _size in texts(figure) if anchor == "start" and _size != FONT_SIZES["tl-ax"]]
     assert names[0] == "FY2026 實績" and names[1].startswith("公司指引") and names[2].startswith("明年共識營收")
     assert names[3].startswith("現價要求｜常態淨利率 20–26%") and names[4].startswith("現價要求｜共識淨利率 24%")
     assert names[5] == "做滿：新機台放量"
-    assert figure.count('class="tl-hi"') == 2  # 只有「現價要求」那兩列標色
+    assert figure.count('<rect class="tl-hi"') == 2  # 只有「現價要求」那兩列標色
     paid = view["lines"]["paid_for"]
     low, high = paid["asked_revenue_normal_margin"]["value"]["low"], paid["asked_revenue_normal_margin"]["value"]["high"]
     assert f"{page._trim(f'{low / 1e8:.2f}')}–{page._trim(f'{high / 1e8:.2f}')}億" in figure
@@ -164,7 +164,7 @@ def test_the_top_row_says_which_year_the_price_pays_for_and_what_the_ceiling_nee
     assert ceiling["name"] == "長約滿載" and ceiling["ratio"] == page._ratio_span(view["lines"]["ceiling"][0]["ratio"]["value"])
     revenue, margin = ceiling["needs"]
     assert revenue == "營收 200–220億，高於明年共識的 155.5億；更遠年度的共識卡上沒有"
-    assert margin.startswith("淨利率 22–25%，高於明年共識的 20%；卡上財報 FY2022–FY2026 最高 7.1%（FY2022）")
+    assert margin.startswith("淨利率 22–25%，高於明年共識的 20%；卡上財報 FY2022–FY2026 最高 7.08%（FY2022）")
     assert margin.endswith("沒有一年到過")
     # 同一句也在卡的「怎麼算的、每個情境要什麼條件」裡（卡單獨看也看得到；頂端與卡同一份字）
     assert f"和共識比｜{revenue}" in page.card_blocks(view)["q6"]
@@ -185,6 +185,55 @@ def test_the_top_row_says_why_when_a_line_cannot_be_computed() -> None:
     assert summary["ceilings"][0]["ratio"] is None and summary["ceilings"][0]["reason"].startswith("缺現價")
 
 
+def test_revenue_ladder_names_both_ends_even_at_a_fixed_margin() -> None:
+    # 截圖的兩列看起來都是 8%，其實一個是取整的假設，一個是未取整的共識。
+    view = card("CASE.B")
+    view["basis"]["normal_multiple"].update(low=12, high=16)
+    view["basis"]["normal_net_margin"].update(low=.055, high=.08)
+    paid = view["lines"]["paid_for"]
+    paid["asked_revenue_normal_margin"]["value"].update(low=60.34e8, high=117e8)
+    consensus = paid["asked_revenue_consensus_margin"]
+    consensus["detail"]["consensus_net_margin"] = .080266432
+    consensus["value"].update(low=60.14e8, high=80.19e8)
+    html = page.ladder_figure(view)
+    visible = " ".join(t for _, _, t, _ in texts(html))
+    assert "常態淨利率 5.5–8%" in visible and "共識淨利率 8.03%" in visible
+    assert "60.34–117億" in visible and "60.14–80.19億" in visible
+    assert "左 16 倍 × 8%　右 12 倍 × 5.5%" in visible
+    assert "只換本益比　左 16 倍　右 12 倍" in visible
+    assert "tl-hi-soft" not in html and "tl-bar-soft" not in html
+    points = [float(n) for n in re.findall(r'<circle class="tl-hi" cx="([\d.]+)"', html)]
+    assert len(points) == 4 and 0 < points[2] <= points[0] < points[3] < points[1] <= page.WIDTH - 3.5
+    consensus["value"]["low"] = 60.34e8
+    aligned = re.findall(r'<circle class="tl-hi" cx="([\d.]+)"', page.ladder_figure(view))
+    assert aligned[0] == aligned[2]
+
+
+def test_source_hints_follow_each_factor_and_do_not_replace_reasons() -> None:
+    spec = fx.case_spec("CASE.A")
+    case = spec["ceiling"][0]
+    case["revenue"]["reason"] = "【運算增三成／運算增四成】兩個部門分別試算"
+    case["net_margin"]["reason"] = "【<實績>】使用已公布數字"
+    spec["normal"]["multiple"]["reason"] = "【高獲利年／五年中位】原始比較"
+    view = card("CASE.A", spec=spec)
+    html = "".join(page._how_table(view)).split("③ ")[-1]
+    rows = html.split("<details>")[0]
+    assert '200億<br><span class="tl-sub">運算增三成</span>' in rows
+    assert '220億<br><span class="tl-sub">運算增四成</span>' in rows
+    assert rows.count("&lt;實績&gt;") == 2 and "<實績>" not in html
+    assert '15 倍<br><span class="tl-sub">高獲利年' in rows
+    assert '18 倍<br><span class="tl-sub">五年中位' in rows
+    assert "原始比較" in html and "兩個部門分別試算" in html and "【" not in html
+    assert "左 運算增三成　右 運算增四成" in page.ladder_figure(view)
+    for reason in ("舊理由", "【三／項／多】", "【／空】", "【不完整"):
+        assert page._hints(reason) == ("", "") and page._without_hint(reason) == reason
+
+
+def test_price_changes_do_not_use_pe_units_or_round_away_small_moves() -> None:
+    assert [page._change(x) for x in (0.61, 0.999, 1, 1.001, 1.83, 2)] == [
+        "−39%", "低不到 1%", "持平", "高不到 1%", "+83%", "+100%"]
+
+
 def test_visible_endpoints_pair_the_right_inputs_and_reverse_only_for_required_revenue() -> None:
     view = card("CASE.A")
     original = copy.deepcopy(view)
@@ -192,8 +241,8 @@ def test_visible_endpoints_pair_the_right_inputs_and_reverse_only_for_required_r
     # 情境間可以有各自的摺疊，所有乘式仍須不展開就讀得到。
     visible = re.sub(r"<details>.*?</details>", "", q6, flags=re.S)
     direct, reverse = visible.split("<h3>①")[1].split("<h3>②")
-    assert '200億 × 22% × 15 倍</td><td class="r"><b>1.37 倍' in direct
-    assert '220億 × 25% × 18 倍</td><td class="r"><b>2.06 倍' in direct
+    assert '200億</td><td>22%</td><td>15 倍</td><td class="r"><b>+37%' in direct
+    assert '220億</td><td>25%</td><td>18 倍</td><td class="r"><b>+106%' in direct
     assert '本益比</th><td class="r">18 倍</td><td class="r">15 倍' in reverse
     assert '常態淨利率</th><td class="r">22%</td><td class="r">20%' in reverse
     assert '所需營收</th><td class="r">121.5億</td><td class="r">160.4億' in reverse
@@ -216,7 +265,7 @@ def test_each_scenario_carries_its_own_reasons_and_only_inherits_the_actual_mult
     html = "".join(page._how_table(view))
     floor, a, b = html.split("③ ")
     assert "沿用常態區間下緣。共用理由" in floor
-    assert a.index("20億 ×") < a.index("只變本益比") < a.index("第一條 &lt;不可當標籤&gt;")
+    assert a.index("20億</td>") < a.index("只變本益比") < a.index("第一條 &lt;不可當標籤&gt;")
     assert "沿用常態區間。共用理由" in a and "另取同樣的倍數" not in a
     assert "第二條廠房面積" in b and "第一條" not in b and "共用理由" not in b
     assert "另取同樣的倍數" in b and "第二條廠房面積" not in a
@@ -231,7 +280,7 @@ def test_multiple_factors_change_together_and_missing_price_keeps_the_reasons() 
     missing = card("CASE.A", market=market)
     last = "".join(page._how_table(missing)).split("③ ")[-1]
     assert "廠房做滿" in last and "新產能如期開出" in last
-    assert "× 22% ×" not in last and "同時改變" not in last
+    assert "<td>22%</td>" not in last and "同時改變" not in last
 
 
 def test_endpoints_use_stored_outputs_collapse_single_values_and_keep_missing_data_visible() -> None:
@@ -240,8 +289,8 @@ def test_endpoints_use_stored_outputs_collapse_single_values_and_keep_missing_da
     ceiling["detail"]["multiple"] = {"low": 14, "high": 14}
     ceiling["value"] = {"low": 1.17, "high": 1.17}  # 呈現端不重算
     fragment = page.card_fragment(view)
-    assert fragment.count('20億 × 18% × 14 倍</td><td class="r"><b>1.17 倍') == 1
-    assert '25億 × 19% × 18 倍' in fragment
+    assert fragment.count('20億</td><td>18%</td><td>14 倍</td><td class="r"><b>+17%') == 1
+    assert '25億</td><td>19%</td><td>18 倍' in fragment
     market = fx.case_market("CASE.A")
     market["eps_next"]["value"] = -1
     missing = card("CASE.A", market=market)

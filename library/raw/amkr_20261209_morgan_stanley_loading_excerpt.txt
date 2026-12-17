@@ -1,0 +1,5 @@
+Source URL: https://equibles.com/stocks/amkr/documents/fc1b63e2-89bc-450f-8c02-16d127161fa1
+Event date: 2026-12-09. Retrieved: 2026-12-17 Asia/Taipei.
+Amkor 執行長 Kevin Engel，Morgan Stanley 會議第三方轉錄。採提問及答覆段落，非自動摘要。轉錄有公司、術語誤字，僅採語意明確的段落。
+問客戶推出時間改變。答覆中提到 "every structure is a little bit different"、"there's typically loading agreements built within that"。沒有針對 NVIDIA 列保證量、後延、沒收與賠償算法。
+運算業務答問　公司把矽中介層方案連到 GPU 與交換晶片，另提有機重布線用於 CPU。未列 Vera 的合約金額。

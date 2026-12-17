@@ -1,0 +1,13 @@
+公開技術文件的段落摘要，非逐字。Retrieved: 2026-12-17 Asia/Taipei. 未確認日期者不作有日期的觀測。
+NVIDIA, Inside the NVIDIA Vera Rubin Platform, Six New Chips
+https://developer.nvidia.com/blog/inside-the-nvidia-rubin-platform-six-new-chips-one-ai-supercomputer/
+Rubin GPU 配合 HBM4，BlueField-4 是含 Grace 與 ConnectX-9 的雙晶粒封裝，獨立網路介面與封裝內的網通晶粒不要重複計費。
+NVIDIA, Vera CPU Rack
+https://developer.nvidia.com/blog/nvidia-vera-rubin-pod-seven-chips-five-rack-scale-systems-one-ai-supercomputer
+另有 Vera CPU 機櫃。NVIDIA 公告 standalone Vera CPUs 見 edgar_nvda_8k_q3fy27_20261117_excerpt.txt。
+Amkor, S-Connect
+https://amkor.com/technology/s-connect/
+矽橋負責局部高密度連接。技術頁未指定 Vera 供貨，不據此認定客戶。
+Intel Foundry, EMIB and EMIB-T
+https://www.intel.com/content/www/us/en/newsroom/news/intel-foundry/intels-us-advanced-packaging-enables-next-generation-ai-semiconductors.html
+可用矽橋連接晶粒。未取得產品份額。

@@ -1,0 +1,4 @@
+NVIDIA Vera Rubin NVL72 — System Hardware
+Source URL: https://docs.nvidia.com/reference-architectures/vera-rubin-nvl72-ai-factory/system-hardware
+Retrieved: 2026-12-17 Asia/Taipei. Published: unknown. Same document as nvidia_vera_rubin_nvl72_system_hardware_excerpt.
+摘要（非逐字）　Compute tray 有兩塊主機板，每塊一個 Superchip，一顆 CPU 和兩顆 GPU。每盤四個 ConnectX-9 模組、每模組兩個 SuperNIC，另有一個 BlueField-4 DPU。不能把模組、晶粒、成品和網路埠累加。旁帶管理與記憶體堆疊未單列。此頁未指名 Amkor。

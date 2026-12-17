@@ -1,0 +1,5 @@
+Source URL: https://www.kgi.com.hk/zh-hk/-/media/files/kgishk/research-reports/tw-reports/semiconductor-sector-_20260915_en.pdf
+KGI 凱基 2027 年 AI 晶片展望。Published: 2026-09-15. Retrieved: 2026-12-17 Asia/Taipei.
+摘要（非逐字）　第三方單一機構，非客戶訂單。第 3 頁 Nvidia 段（另以 PDF 本文核對）全球 Vera CPU 出貨估 2026 年 200 萬顆、2027 年 600 萬顆，後者台積電與日月光合計 60%，其餘 Amkor。
+第 1、2 頁　約半數 Nvidia CPU 由日月光投控承接。Amkor 的廣義 2.5D 月產約 1.5 萬片、估 2027 年底 2.5 萬，另含 Broadcom 交換器。未按 SKU 揭露單價、良率。不能當 NVLink Switch 的 Amkor 訂單。
+AMD 段　凱基估 2027 Venice 約 450–500 萬顆，大部分由日月光，量產良率與產能有風險。第 3 頁說 Intel EMIB-T 計量不同，未納入產能。

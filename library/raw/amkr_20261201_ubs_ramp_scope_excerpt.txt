@@ -1,0 +1,13 @@
+Amkor Technology (AMKR) — UBS Global Technology and AI Conference Q&A
+Event date: 2026-12-01
+Retrieved: 2026-12-17 Asia/Taipei
+Source URL: https://stockanalysis.com/stocks/amkr/transcripts/803751-30th-annual-ubs-global-technology-and-ai-conference/
+轉錄為第三方，說話者為公司。以下為分段摘記，僅雙引號為引言。與同日預付摘記同源。
+Megan Faust, CFO. Arizona scale, first phase revenue and profitability.
+"target potential $1 billion for phase one"
+"phase one can achieve 30% gross margin"
+Megan Faust, CFO. Phase 2 timing
+"modest revenue associated with phase two in 2030"
+其餘摘記　第一期預計 2028 少量收入，2029 放大，2030 達規劃規模。第二期約晚兩年，規模可先想成第一期的兩倍，產品還在定義。2027 年公司預期亞利桑那爬坡拖累營業利潤率約 1–2 個百分點。
+管理層談 2030 目標，已考慮部分後來才公開的協議，不包括亞利桑那二期。沒有把二期穩態收入當成 2030 收入。
+管理層談方案　2.5D 曾支援部分 GPU。HDFO 正放量 CPU，包括另一家雲端客戶。分析師問題提到 Vera，回答未逐項確認型號、供貨比例、單價。亞利桑那計畫提供凸塊、晶圓測試、組裝和測試，應用也含通訊。
