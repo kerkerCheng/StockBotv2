@@ -382,6 +382,23 @@ def _wrap12(text: str, width: float, max_lines: int = 2) -> list[str]:
     return out
 
 
+_KEY_HEIGHT = 26
+
+
+def _company_key(name: str, others: str, note: str) -> list[str]:
+    """顏色只區分主角和其他項目。色票用方塊，與產品進度的圓點分開。"""
+    x = _PAD
+    parts: list[str] = []
+    if text_width(name) + text_width(others) + text_width(note) + 64 > WIDTH - 2 * _PAD:
+        name = "本篇公司"
+    for cls, words in (("bar-alt", name), ("bar", others)):
+        parts.append(f'<rect class="{cls}" x="{_f(x)}" y="7" width="11" height="11" rx="2"></rect>')
+        parts.append(_text([words], x=x + 16, y=17, size=_FONT, anchor="start", bold=cls == "bar-alt"))
+        x += text_width(words) + 32
+    parts.append(_text([note], x=WIDTH - _PAD, y=17, size=_FONT, anchor="end", cls="muted"))
+    return parts
+
+
 def _grid_mark(mark: str, cx: float, cy: float, *, focus: bool) -> list[str]:
     """一格的記號：量產＝實心圓、少量＝左半實心、開發中＝虛線圈、沒有＝一槓、不知道＝問號（形狀不同，不只靠顏色）。"""
     fill = "bar-alt" if focus else "bar"
@@ -418,11 +435,12 @@ def maker_grid(products: Sequence[str], makers: Sequence[str], cells: Mapping[tu
     bets = {bet} if isinstance(bet, str) else {str(b) for b in bet}
     label_w = min(128.0, max(84.0, max(text_width(r) for r in rows) + 6))
     col_w = (WIDTH - 2 * _PAD - label_w) / len(cols)
-    head_bottom = _GRID_TOP + _GRID_HEAD
-    body: list[str] = []
+    body = _company_key(focus, "其他廠商", "實心圓都表示量產") if focus in cols and len(cols) > 1 else []
+    top = _GRID_TOP + (_KEY_HEIGHT if body else 0)
+    head_bottom = top + _GRID_HEAD
     if focus in cols:
         left = _PAD + label_w + cols.index(focus) * col_w
-        body.append(f'<rect class="focus" x="{_f(left + 2)}" y="{_GRID_TOP}" width="{_f(col_w - 4)}" '
+        body.append(f'<rect class="focus" x="{_f(left + 2)}" y="{top}" width="{_f(col_w - 4)}" '
                     f'height="{_f(_GRID_HEAD + len(rows) * _GRID_ROW)}" rx="6"></rect>')
     for j, maker in enumerate(cols):
         lines = _wrap12(maker, col_w - 6)
@@ -488,10 +506,12 @@ def _half_ceil(day: date) -> date:
 
 
 def supply_clock(rows: Sequence[tuple[str, str, object, object, str]], as_of: object, *,
-                 focus: str | Iterable[str] = (), label: str = "誰的新量哪天到", caption: str | None = None) -> str:
+                 focus: str | Iterable[str] = (), label: str = "誰的新量哪天到", caption: str | None = None,
+                 focus_label: str = "本篇公司") -> str:
     """供給的時間線，一列一件事：`rows`＝(名字, 時間的寫法, 最早, 最晚, 種類)。日期可寫「YYYY-MM」；最早到最晚之間畫淺色
     （「2027 下半年」＝2027-07 到 2027-12：說了時間、還不確定落在哪一天），確定有的那一段畫深色。種類只收 `CLOCK_KINDS`
-    （拼錯丟 ValueError）。`focus` 的那幾列（照名字）用主角色、名字粗體。`as_of` 在每一列畫一段「今天」的虛線。"""
+    （拼錯丟 ValueError）。`focus` 的那幾列（照名字）用主角色、名字粗體，`focus_label` 是圖例上的公司簡稱。
+    `as_of` 在每一列畫一段「今天」的虛線。"""
     items = []
     for name, when, lo, hi, kind in rows:
         if kind not in CLOCK_KINDS:
@@ -511,14 +531,19 @@ def supply_clock(rows: Sequence[tuple[str, str, object, object, str]], as_of: ob
     def x_of(day: date) -> float:
         return x0 + min(max((day - start).days, 0), (end - start).days) / (end - start).days * (x1 - x0)
 
-    axis_y = _CLOCK_TOP + len(items) * _CLOCK_ROW + 2
     body: list[str] = []
+    names = {item[0] for item in items}
+    if names & marked and names - marked:
+        other = "其他廠商" if all(row[4] == "from" for row in items) else "其他項目"
+        body = _company_key(focus_label.strip() or "本篇公司", other, "長條表示時間")
+    offset = _KEY_HEIGHT if body else 0
+    axis_y = offset + _CLOCK_TOP + len(items) * _CLOCK_ROW + 2
     marks = [date(y, m, 1) for y in range(start.year, end.year + 1) for m in (1, 7) if start <= date(y, m, 1) <= end]
     for mark in marks:
-        body.append(f'<line class="grid" x1="{_f(x_of(mark))}" y1="{_CLOCK_TOP}" x2="{_f(x_of(mark))}" '
+        body.append(f'<line class="grid" x1="{_f(x_of(mark))}" y1="{offset + _CLOCK_TOP}" x2="{_f(x_of(mark))}" '
                     f'y2="{_f(axis_y)}"></line>')
     for i, (name, when, a, b, kind) in enumerate(items):
-        top = _CLOCK_TOP + i * _CLOCK_ROW
+        top = offset + _CLOCK_TOP + i * _CLOCK_ROW
         mine = name in marked
         solid, light = ("bar-alt", "focus") if mine else ("bar", "tier")
         bar_y = top + 20
@@ -541,7 +566,7 @@ def supply_clock(rows: Sequence[tuple[str, str, object, object, str]], as_of: ob
                     f'y2="{_f(bar_y + _CLOCK_BAR + 3)}" stroke-dasharray="2 2"></line>')
     tx = x_of(today)
     note_w = text_width("今天")
-    body.append(_text(["今天"], x=min(max(tx, x0 + note_w / 2), x1 - note_w / 2), y=14, size=_FONT, cls="muted"))
+    body.append(_text(["今天"], x=min(max(tx, x0 + note_w / 2), x1 - note_w / 2), y=offset + 14, size=_FONT, cls="muted"))
     body.append(f'<line class="axis" x1="{_f(x0)}" y1="{_f(axis_y)}" x2="{_f(x1)}" y2="{_f(axis_y)}"></line>')
     for mark in marks:
         if mark.month == 1:

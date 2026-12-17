@@ -318,9 +318,25 @@ def test_grid_names_wrap_instead_of_overflowing() -> None:
     assert _no_text_overlaps(chart) == []
 
 
+def test_colour_key_distinguishes_companies_from_status_and_time() -> None:
+    clock = kit.supply_clock(CLOCK_ROWS[1:], "2026-12-08", focus="範例精密泰國廠", focus_label="範例精密", caption="圖說")
+    for chart, note in [(GRID, "實心圓都表示量產"), (clock, "長條表示時間")]:
+        key = _split_svg(chart)[0].split("</title>")[1].split(note)[0]
+        assert note in chart
+        assert re.search(r'<rect class="bar-alt"[^>]*></rect>\s*<text [^>]*>範例精密</text>', key)
+        assert re.search(r'<rect class="bar"[^>]*></rect>\s*<text [^>]*>其他廠商</text>', key)
+        assert _no_text_overlaps(chart) == []
+    assert "其他項目" in CLOCK and "其他廠商" not in CLOCK  # 還有缺口，不全是廠商
+    assert "其他廠商" not in kit.maker_grid(*GRID_ARGS)
+    assert "長條表示時間" not in kit.supply_clock(CLOCK_ROWS, "2026-12-08", focus="表裡沒有這一列")
+    assert "長條表示時間" not in kit.supply_clock(CLOCK_ROWS[-1:], "2026-12-08", focus="範例精密泰國廠")
+    long_name = kit.maker_grid(["甲"], ["很長的廠商名稱" * 3, "乙"], {}, focus="很長的廠商名稱" * 3)
+    assert "本篇公司" in long_name and _no_text_overlaps(long_name) == []
+
+
 def test_clock_from_runs_to_the_right_edge_and_until_stops_at_its_end() -> None:
     svg = _split_svg(CLOCK)[0]
-    rects = re.findall(r'<rect class="([^"]+)" x="([^"]+)" y="([^"]+)" width="([^"]+)"', svg)
+    rects = re.findall(r'<rect class="([^"]+)" x="([^"]+)" y="([^"]+)" width="([^"]+)"', svg.split(">長條表示時間</text>")[-1])
     rows: dict[float, list[tuple[str, float, float]]] = {}
     for cls, x, y, w in rects:
         rows.setdefault(float(y), []).append((cls, float(x), float(x) + float(w)))
