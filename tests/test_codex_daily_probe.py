@@ -121,6 +121,7 @@ def test_six_tasks_share_schema_and_preserve_required_nulls():
     for task, sample in probe.SAMPLES.items():
         invocation = daily_executor.prepare({"executor": "codex"}, task)
         assert isinstance(invocation, daily_executor.CodexInvocation)
+        assert (invocation.model, invocation.effort) == ("gpt-6.3-astra", "xhigh")
         assert invocation.run.func is probe.run_codex and invocation.run.keywords == {"task": task}
         assert invocation.argv == () and invocation.decision_source == "codex-exec"
         value = deepcopy(sample)
@@ -194,6 +195,10 @@ def _invoke_daily(monkeypatch, tmp_path, events, task="poll", exit_code=0):
 
         assert kw["cwd"] == work and kw["shell"] is False and "SECRET" not in kw["env"].values()
         assert "test-prompt" not in args and args[-1] == "-"
+        assert args[args.index("--model") + 1] == invocation.model
+        assert [arg for arg in args if arg.startswith("model_reasoning_effort=")] == [
+            f'model_reasoning_effort="{invocation.effort}"'
+        ]
         assert ('web_search="live"' in args) == search
         assert ('web_search="disabled"' in args) != search
         assert "unified_exec" in args and "shell_tool" in args and "--ignore-user-config" in args

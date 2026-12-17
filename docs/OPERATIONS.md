@@ -50,7 +50,7 @@ Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json    # 每步 st
 在專案根目錄執行 `python -m crons.daily_task --dry-run`，看 `llm.executor`、模型、effort 與時限。
 `config/daily_routine.json` 的 `llm.executor` 一次選擇六個提議步驟。選 `codex` 用 ChatGPT 登入的
 `codex exec`，選 `claude` 回復原有 Claude 設定，選 `none` 跳過提議與套用。下次 Daily 讀入，無須重新註冊。
-不跨供應商重試。Drain 保留自己的 Claude 設定。互動工具 `triage_catchup.py`、`trial_daily_brief.py`
+不跨供應商重試。Drain 由自己的設定選擇執行器，沒有 `drain.executor` 的版本仍用 Claude。互動工具 `triage_catchup.py`、`trial_daily_brief.py`
 使用 Daily 的 executor 與同一組提議檢查。分類補跑仍須持互動鎖，短版試跑只寫指定的副本。
 `python -m crons.llm_quota --probe` 依目前設定查額度。Codex 只查 App Server，Claude 才跑零工具回合。
 正式收據核對用 `python -m scripts.codex_daily_acceptance --date 2026-12-17`。
@@ -77,6 +77,19 @@ Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json    # 每步 st
 5. 2026-12-16 以 `codex-cli 0.178.0-alpha.5`、`gpt-6.2-sol`、`high` 在暫存目錄跑六個
    `DailyRun._llm_propose` 合成批次。四項沒有工具事件，雷達與輪詢查 Python 官網，查詢和結果來自 CLI。
    兩步分別用暫存空帳執行套用，各接受一筆真實來源並拒收一筆混入的假網址。未跑正式資料、寄送或 Drain。這次驗收不代表整輪耗時、額度或研究品質。
+
+#### 2026-12-17 模型調整的 sandbox impact review
+
+1. 六個 Daily 步驟共用 `crons/codex_step.py` 的 `MODEL`、`EFFORT`。有原生 Codex Drain 的版本也沿用這兩項。
+   這次改為 `gpt-6.3-astra`、`xhigh`，不改 executor 選擇、排程或時限。
+2. 只有 CLI 的 `--model` 和 `model_reasoning_effort` 改值。Daily 仍在空目錄唯讀執行，只有雷達與輪詢可搜尋。
+   Drain 保留自己的工作目錄、身分與核准邊界。未新增命令放行或改動登入、環境白名單及寫入權限。
+3. 工具事件、搜尋出處、格式與逾時照原規則驗收。較高推理強度可能增加耗時與額度，失敗時不自動換模型。
+4. 核對 `python -m crons.daily_task --dry-run` 與 `python -m pytest -q tests/test_codex_daily_probe.py`。
+   固定答案用 `python -m scripts.codex_daily_probe --live --task all`，逐項看 `json_match`，探針本身不做搜尋。
+5. 當天六個合成答案符合格式。另用合成題在空目錄分別跑雷達和輪詢，各收到一個配對搜尋事件及 Python 官網結果。
+   未跑正式整輪。下次應核對執行收據的指定模型、失敗與耗時，另查訂閱用量。若需回復先前的 Codex 設定，
+   一起還原上述兩個常數為 `gpt-6.2-sol`、`high` 及相應測試。
 
 ### Codex 訂閱額度與 App Server 驗證（互動限定）
 

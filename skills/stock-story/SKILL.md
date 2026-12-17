@@ -220,7 +220,7 @@ description: >
 1. **準備**：`python -m alpha story-page cold-pack <資料夾>`——寫出 `coldread/PAGE.txt`（頁面看得到的字，不含摺疊裡的出處與原話；
    和量字數、W 類檢查同一個函式）與 `coldread/PROMPT.md`（派工提示；唯一一份在 `alpha/narrative/story_page.py` 的 `COLD_READ_PROMPT`，
    不在這裡另抄）。
-2. **派工**：互動 session 使用乾淨上下文的唯讀便宜模型，每頁一位。Codex 使用不繼承主對話的原生子代理，Claude Code 可用 general-purpose 的 sonnet。
+2. **派工**：互動 session 使用乾淨上下文的唯讀便宜模型，每頁一位。Codex 用不繼承主對話的原生輕量子代理，指定 `xhigh`。Claude Code 可用 general-purpose 的 sonnet。
    提示＝`PROMPT.md` 全文（第一行已是「對外請求不帶 email、不帶個人資訊；本任務不需要對外」）。只給 `PAGE.txt`——不給問題清單、不給對話、不給蒐證包。
 3. **它回六樣**（提示裡已寫）：五句話重述這家公司在賭什麼／第一次出現時沒解釋的詞／要回頭重讀才懂的句子／讀完還想問的（最多五個）／
    覺得重複的／最容易被讀錯的三處。它不查資料、不對外、不給投資建議、不寫任何檔。

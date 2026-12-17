@@ -22,8 +22,8 @@ PROMPT = ("合成測試。不得用工具。只回一筆預篩旗標。watch_id 
           "quote 填 null，note 填「合成」。")
 EXPECTED = {"flags": [{"watch_id": "W-TEST", "lead_id": "TEST-42", "segment": None,
                        "verdict": "cannot_tell", "quote": None, "note": "合成"}]}
-MODEL = "gpt-6.2-sol"
-EFFORT = "high"
+MODEL = "gpt-6.3-astra"
+EFFORT = "xhigh"
 SEARCH_TASKS = frozenset({"radar", "poll"})
 SAMPLES = {
     "prescreen": EXPECTED,
