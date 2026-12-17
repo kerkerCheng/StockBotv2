@@ -572,19 +572,16 @@ table.rank.mini .dim { font-size: 11px; font-weight: 400; }
 .discovery-more { margin-top: 12px; }
 .discovery-person > summary { cursor: pointer; color: var(--accent); font-size: 13px; padding: 4px 0; }
 
-/* 個股頁的指令全部只複製，剪貼簿不可用時顯示原文。 */
-.reading-actions { display: flex; align-items: baseline; gap: 0 14px; flex-wrap: wrap; }
-.reading-actions .ask-btn { min-height: 38px; }
-.reading-actions .reading-more { margin: 0; border: 0; padding: 0; }
-.reading-actions > .ask-claude > .ask-btn { border-color: var(--accent); font-weight: 600; }
-.reading-more > summary, .reading-numbers > summary { color: var(--accent); padding: 9px 0; font-size: 14px; cursor: pointer; }
-.reading-more[open] { width: 100%; }
+/* 個股頁唯一入口。複製本身不啟動研究。 */
+.reading-actions { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; margin-top: 8px; }
+.reading-actions > .ask-btn { min-height: 40px; border-color: var(--accent); font-weight: 600; }
+.reading-actions .ask-status { flex: 1 1 10em; }
+.margin-guide { border-left: 2px solid var(--accent); padding-left: 10px; }
+.reading-numbers > summary { color: var(--accent); padding: 9px 0; font-size: 14px; cursor: pointer; }
 .reading-numbers { margin: 8px 0 0; padding: 0; border-block: 1px solid var(--border); }
 .review-waits { padding-left: 20px; margin-block: 8px; }
 .review-waits li { margin-bottom: 12px; }
 .reading-numbers[open] { padding-bottom: 14px; }
-.reading-actions .ask-status:not(:empty) { display: block; margin-top: 4px; }
-.ask-claude { margin-top: 8px; }
 .ask-btn { font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 8px; cursor: pointer;
   border: 1px solid var(--border); background: var(--surface); color: var(--accent); }
 .ask-btn:hover, .ask-btn:focus { border-color: var(--accent); }

@@ -922,14 +922,7 @@ async function renderDetail(ticker) {
   const sub = headerLine(payload);
   if (sub) head.appendChild(sub);
   head.appendChild(el('div', 'detail-sub', readingDates(payload)));
-  const actions = el('div', 'reading-actions');
-  actions.appendChild(copyPromptButton('複製看前簡報指令', () => reviewPrompt(payload, view), 'review-preview'));
-  const more = el('details', 'reading-more');
-  more.appendChild(el('summary', null, '更多'));
-  more.appendChild(askClaudeButton(payload, view));
-  more.appendChild(deepDiveButton(payload, view));
-  actions.appendChild(more);
-  head.appendChild(actions);
+  head.appendChild(reviewButton(payload));
   app.appendChild(head);
   // Phase 9C Step 9C.3：頁首之後先是走勢圖與現價（每一檔都有；一頁只有這一個現價），再一行狀態（候選狀態＋會不會死）
   app.appendChild(priceTopBlock(payload));
@@ -1100,6 +1093,9 @@ function stockPage(payload, view) {
 
 // 沿用原來的標題與節點，保留表格、等待與來源。舊片段若沒有標題就原樣顯示。
 function foldChapters(article, long) {
+  // 寫作時標記可獨立閱讀的重點。搬動同一節，保留原來的圖、連結、卡片與等待。
+  const hero = article.querySelector(':scope > header');
+  if (hero) hero.after(...article.querySelectorAll(':scope > section.read-first'));
   const chapters = [];
   article.querySelectorAll(':scope > section').forEach((section) => {
     const title = section.querySelector(':scope > h2');
@@ -1194,6 +1190,10 @@ function priceRow(payload, firstCard) {
   box.appendChild(el('div', 'group-title', '現價買了什麼、還沒買的要什麼（三條線）'));
   box.appendChild(el('div', 'tl-sum-row', `① ${s.floor || '—'}`));
   box.appendChild(el('div', 'tl-sum-row', `② ${s.paid || '—'}`));
+  if (s.paid) {
+    box.appendChild(el('div', 'row-reason margin-guide',
+      '共識淨利率由同年度預估每股盈餘、稀釋股數和營收反推。常態淨利率是研究時設定的測試區間。給同樣的本益比，每百元賺得越少，撐住股價所需的營收就越高。'));
+  }
   (s.ceilings || []).forEach((c) => {
     box.appendChild(el('div', 'tl-sum-row', `③ ${c.name}：${c.ratio ? `約現價的 ${c.ratio}` : `算不出來——${c.reason || '沒說為什麼'}`}`));
     (c.needs || []).forEach((text) => box.appendChild(el('div', 'row-reason tl-sum-need', text)));
@@ -1429,7 +1429,11 @@ function storyLink(a) {
     a.addEventListener('click', (event) => {
       event.preventDefault();
       const target = document.getElementById(href.slice(1));
-      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (target) {
+        const chapter = target.closest('details.story-chapter');
+        if (chapter) chapter.open = true;
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
     });
   } else if (href) {
     a.target = '_blank';
@@ -1439,7 +1443,7 @@ function storyLink(a) {
 
 /** 故事頁頁首：來源圖例；出事才一句（敘事換版了、長版還沒對版）。
  *  ⚠ 2026-12-09（Phase 9C 修訂 A11，使用者「這一堆日期 你覺得可以嗎？ 要不要用燈號」）：「寫於／照問題清單／看過股價、看到哪天」
- *  那一行是記帳用語，不再印給人看（欄位照留在 artifact 與「問 Claude」的提示裡）。 */
+ *  日期已由頁首顯示，版號留在複製的指令裡，給研究時比對。 */
 function storyPageHead(sp) {
   const box = el('div', 'story-head');
   const legend = storyLegend();
@@ -1467,12 +1471,6 @@ function storyLegend() {
     box.appendChild(item);
   });
   return box;
-}
-
-/** 故事頁過期那一句（頁首橫幅與「做深」「問 Claude」兩段提示共用）。 */
-function storyStaleText(sp) {
-  return sp.current_brief_on ? `敘事在 ${sp.current_brief_on} 換版了，這一頁還沒對版`
-    : '現在沒有現行的敘事，這一頁綁的那一版已經不是現行';
 }
 
 /** 頁上一條等待的徽章：等待 registry 的狀態（字取 `.meta.json`，前端不另寫）＋哪天醒來重看；watch id 放 title。 */
@@ -1624,9 +1622,7 @@ function headerLine(payload) {
   return days > 2 ? el('div', 'detail-sub', `▲ 判讀 ${days} 天沒重算`) : null;
 }
 
-/* 個股頁的三種指令只複製，貼進本專案才執行。看前更新與提問只讀，做深包含研究寫入。
-   ?ask=1 把各段提示放進隱藏預覽，供瀏覽器驗收。 */
-
+/* 個股頁只複製指令。以使用者貼回對話為起點，研究深度由 stock-story 判斷。 */
 function readingDates(payload) {
   const sp = payload.story_page;
   const price = payload.price_top;
@@ -1636,109 +1632,31 @@ function readingDates(payload) {
   return `${story} · 收盤 ${close || '日期不明'}`;
 }
 
-function reviewPrompt(payload, view) {
-  return [`我要看 ${pageName(payload)}。請在 StockBotv2 做一份看前簡報，只讀，不寫任何 authority，不改候選狀態，不啟動做深。`,
-    `我看到的版本（${readingDates(payload)}）。先核對本機最新敘事、長版、三條線與正反兩面的等待，若已有新版請指出。`,
-    '從上次研究到現在，查公司公告、最新財報或月營收、買方和對手原文，以及已收線索。核對最近收盤與同年度外部預估，分開標日期與來源。',
-    '先用三句告訴我，原本為什麼這樣判、什麼改變、現在值得重看嗎。再列最多三項差異，附原文連結、下一個驗證日和會改判的條件。',
-    '先固定原假設，分開說股價、預估和營運證據各自改變了什麼。算術用專案既有 Python 函式。查不到就列缺口，不把未查當沒變。',
-    '只在新證據可能推翻原判斷時，說明值得再做深的問題。不要下單、給部位或目標價，也不使用付費來源。', '',
-    ...pageStatusLines(payload, view)].join('\n');
+function reviewPrompt(payload) {
+  const page = payload.story_page;
+  const version = page && !page.absence && page.page_id;
+  return [`我要看這檔 ${payload.ticker}。`,
+    `我看到的頁面為 ${readingDates(payload)}${version ? ' · ' + version : ''}。請先核對本機最新版本。`,
+    '照 skills/stock-story/SKILL.md 的「我要看這檔」查核新資料，自行判斷是否要補查或重新做深。需要就做到更新並驗收頁面，最後給我簡報和連結。',
+    '沿用專案授權邊界。不改候選狀態、不入圖、不改 thesis、不寫資本決定、不下單、不使用付費來源。'].join('\n');
 }
 
-/** 這一頁的現況（兩段提示共用同一份字，L16）。 */
-function pageStatusLines(payload, view) {
-  const lines = view && view.candidate ? lineMap(view.candidate) : {};
-  const state = lines['candidate:state'] && lines['candidate:state'].datum;
-  const row = (state && state.value) || null;
-  const what = payload.what_it_does || {};
-  const out = [];
-  if (what.line) out.push(`- 做什麼：${what.line}`);
-  if (row) {
-    out.push(`- 候選狀態：${row.derived_label || row.derived || '—'}`
-      + (row.declared_retired ? `（敘事宣告：${row.declared_retired_label || row.declared_retired}）`
-        : (row.declared && row.declared !== row.derived ? `（敘事宣告：${row.declared_label || row.declared}）` : ''))
-      + (row.edge_note ? `；${row.edge_note}` : '')
-      + (typeof row.stall_days === 'number' ? `，滯留 ${row.stall_days} 天` : ''));
-    if (row.reason) out.push(`- 理由：${row.reason}`);
-    if (row.watch) {
-      const when = [row.watch.until && `${row.watch.until} 醒來重看`, row.watch.expires && `最晚 ${row.watch.expires} 到期`];
-      out.push(`- 在等：${when.filter(Boolean).join('；') || '沒寫醒來與到期日'}`);
-    }
-    // 起始門四項（修訂 A10）：每一項過不過、沒過的卡在哪；舊 artifact 沒有 start_gate 才照舊印前提失效
-    if (row.start_gate) {
-      out.push(`- 起始門：${(row.start_gate.items || []).map((i) => `${i.label}${i.ok ? '過' : '沒過'}`).join('、')}`);
-      (row.start_gate.items || []).filter((i) => !i.ok)
-        .forEach((i) => (i.failed || []).forEach((text) => out.push(`- 卡在${i.label}：${text}`)));
-    } else {
-      (row.preconditions || []).forEach((text) => out.push(`- 前提失效：${text}`));
-    }
-    (row.rewrite || []).forEach((text) => out.push(`- ${text}`));
-  } else {
-    out.push('- 候選狀態：這一頁沒有候選狀態（還沒寫敘事，或不在候選範圍）');
-  }
-  out.push(`- 故事頁：${storyPageStatus(payload.story_page)}`);
-  return out;
-}
-
-/** 故事頁有沒有、是不是過期（一句；`story_page` 是物化時放進來的那一格）。 */
-function storyPageStatus(sp) {
-  if (!sp) return '還沒有（這一檔還沒做深）';
-  if (sp.absence) return `有，但這一輪讀不到（${sp.absence.reason || absenceLabel(sp.absence.kind) || '沒說為什麼'}）`;
-  const bits = [`有${sp.written_on ? `，寫於 ${sp.written_on}` : ''}`];
-  if (sp.stale) bits.push(storyStaleText(sp));
-  return bits.join('；');
-}
-
-function pageName(payload) {
-  return payload.company_label ? `${payload.company_label}（${payload.ticker}）` : payload.ticker;
-}
-
-function askClaudePrompt(payload, view) {
-  const day = String((payload.freshness || {}).generated_at || '—').slice(0, 10);
-  const out = [`我想在 StockBotv2 這個 repo 裡深入了解 ${pageName(payload)}。APP 個股頁的現況（判讀產生於 ${day}）：`,
-    ...pageStatusLines(payload, view)];
-  out.push('', '請先只讀（不寫任何 authority）它的敘事、它押的那一層的讀圖與層說明，然後告訴我：',
-    '① 這一檔在賭什麼、憑什麼、什麼會推翻它——每一句指得回原文；',
-    '② 讀到邊了嗎：客戶為什麼選這家的變體、什麼會讓它被換掉；答不出就寫「缺 X」；',
-    '③ 現在缺什麼、去哪裡拿——要我提供文件就照 AGENTS「向你要文件」那一區列（文件、為什麼、哪裡拿、替代）。',
-    '回答前照 skills/research-drain/SKILL.md 的「完整重讀」五項回掃（反證對手上文件跑一次、非 EDGAR 一手、錯的訊號對反證、數字重算、私有券商報告）——這一步也只讀。',
-    '',
-    // 2026-11-19 使用者：偵探是「想深挖某一檔」最深的固定入口——這顆按鈕是第一層，偵探是第二層，由使用者自己說出口才叫起
-    `看完要更深（拼已讀文件、找公告計畫與共識以外的線索），我會再說「偵探 ${payload.ticker}」——照 skills/detective/SKILL.md 走，同樣只讀、不改候選狀態。`);
-  return out.join('\n');
-}
-
-/** 「做深這一檔」的提示（plan Step 8.4a）：第一行就是 skill 認得的那一句；蒐證、拼線索、落帳在偵探，寫故事頁在 stock-story。 */
-function deepDivePrompt(payload, view) {
-  const name = payload.company_label ? `（${payload.company_label}）` : '';
-  const day = String((payload.freshness || {}).generated_at || '—').slice(0, 10);
-  return [`做深 ${payload.ticker}${name}`,
-    '照 skills/detective/SKILL.md 的「做深」：對外蒐證、拼線索、落帳（節錄照存、圖的洞登記成線索、敘事換版、等待登記；全程不看股價），出蒐證包；',
-    '再照 skills/stock-story/SKILL.md 寫這一檔的故事頁：照問題清單寫、檢查、冷讀、收進帳，讓 APP 個股頁印出來。',
-    '',
-    `APP 個股頁的現況（判讀產生於 ${day}）：`,
-    ...pageStatusLines(payload, view),
-    '',
-    '邊界：圖的洞登記成線索、入圖等我 go；不改候選狀態；不給目標價與排序；付費來源先問我金額。'].join('\n');
-}
-
-/** 「做深這一檔」「問 Claude」共用的那一段：複製、複製不了就攤開、`?ask=1` 印進隱藏的預覽（不抄兩份）。 */
-function copyPromptButton(label, makeText, previewId) {
-  const box = el('div', 'ask-claude');
-  const button = el('button', 'ask-btn', label);
+function reviewButton(payload) {
+  const box = el('div', 'reading-actions');
+  const button = el('button', 'ask-btn', '我要看這檔');
+  button.title = '複製指令，貼到本專案的對話後開始查核';
   button.type = 'button';
-  const status = el('span', 'dim ask-status', '');
+  const status = el('span', 'dim ask-status', '複製指令，貼到對話後開始');
   status.setAttribute('role', 'status');
   box.appendChild(button);
   box.appendChild(status);
   button.addEventListener('click', async () => {
-    const text = makeText();
+    const text = reviewPrompt(payload);
     try {
       await navigator.clipboard.writeText(text);
-      status.textContent = '　已複製，請貼到本專案的 Codex 或 Claude Code 對話裡。';
+      status.textContent = '已複製，貼到本專案的 Codex 或 Claude Code 對話後開始查核。';
     } catch (err) {
-      status.textContent = '　剪貼簿不給用，請自己複製下面這段：';
+      status.textContent = '剪貼簿不給用，請手動複製後貼到本專案的對話。';
       if (!box.querySelector('textarea')) {
         const area = el('textarea', 'ask-text');
         area.value = text;
@@ -1750,20 +1668,12 @@ function copyPromptButton(label, makeText, previewId) {
     }
   });
   if (/[?&]ask=1\b/.test(window.location.search)) {
-    const preview = el('pre', null, makeText());
-    preview.id = previewId;
+    const preview = el('pre', null, reviewPrompt(payload));
+    preview.id = 'review-preview';
     preview.hidden = true;
     box.appendChild(preview);
   }
   return box;
-}
-
-function askClaudeButton(payload, view) {
-  return copyPromptButton('提問（複製提示）', () => askClaudePrompt(payload, view), 'ask-preview');
-}
-
-function deepDiveButton(payload, view) {
-  return copyPromptButton('做深這一檔（複製提示）', () => deepDivePrompt(payload, view), 'deep-preview');
 }
 
 /* ---------- 共用：導覽、行內強調、表格 ----------
