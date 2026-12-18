@@ -1142,6 +1142,10 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
                 # 只印變動（9C.5）：比上一份快照存的名單；比不到就照舊逐檔列並說為什麼（不靜默少印）
                 previous, since, why = hb.load_previous_open_choice(heartbeat_dir / "snapshots", today=today)
                 if previous is not None:
+                    # 研究範圍分區不等於個人已做決定，也不代表候選狀態改變。
+                    current, _, _ = hb._priced_rows(state_dir)
+                    aside = {r["ticker"] for r in current if (r.get("attention") or {}).get("separate")}
+                    previous = [r for r in previous if r["ticker"] not in aside or r.get("wait_expired")]
                     shown, gone = open_choice_changes(rows, previous)
                     diff.update(open_departed=[name(r) for r in gone], open_total=len(rows),
                                 open_since="昨天" if since == date.fromordinal(today.toordinal() - 1).isoformat()

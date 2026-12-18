@@ -153,6 +153,27 @@ def _board(tmp_path) -> dict:
     return payload
 
 
+def test_attention_group_keeps_all_lights_and_distinguishes_research_pass(tmp_path):
+    from webapp.contracts import canonical_digest
+    payload = _board(tmp_path)
+    payload["groups"]["open"][0]["attention"] = {"label": "背景研究", "separate": True}
+    payload["groups"]["pass"][0]["attention"] = {"label": "核心追蹤"}
+    payload["attention_check"] = {"levels": ["核心追蹤", "持續觀察", "背景研究"]}
+    payload["content_digest"] = canonical_digest(payload)
+    StateArtifactStore(tmp_path / "state").write(payload)
+    write_vocabularies(ArtifactStore(tmp_path))
+    data = TestClient(create_app(tmp_path)).get("/api/v1/stocks").json()["list"]
+    assert data["attention_levels"] == payload["attention_check"]["levels"]
+    groups = {g["key"]: g for g in data["groups"]}
+    assert not groups["mainland"]["expanded"] and groups["mainland"]["count"] == 1
+    assert groups["mainland"]["rows"][0]["light"] == "open"
+    assert groups["open"]["count"] == 0
+    rows = [r for g in groups.values() for r in g["rows"]]
+    assert len({r["ticker"] for r in rows}) == len(rows) == data["count"]
+    entry = next(r for r in rows if r["ticker"] == "PASS1")
+    assert entry["label"] == "研究暫不看好" and entry["attention"] == "核心追蹤"
+
+
 def test_every_board_ticker_is_on_the_list_once_and_only_done_pages_link(tmp_path) -> None:
     payload = _board(tmp_path)
     store = ArtifactStore(tmp_path)

@@ -108,6 +108,8 @@ def render(add, *, board, store, pages, cards, excluded, conn=None, full=False):
     for wid, note in add.touched[:None if full else 2]:
         lines.append(f"**追蹤條件觸及** {_short(note, 95)}（{wid}）")
     for ticker, delta in moved.items():
+        if not full and (rows.get(ticker, {}).get("attention") or {}).get("separate"):
+            continue
         lines.append(f"**狀態變更** {names.get(ticker, '')} {ticker}｜{delta}")
         if not full and len(lines) >= 3:
             break
@@ -140,6 +142,8 @@ def render(add, *, board, store, pages, cards, excluded, conn=None, full=False):
     candidates = auto_deep.eligible(board, pages, excluded)
     readable, questions = [], []
     for t, r in rows.items():
+        if not full and (r.get("attention") or {}).get("separate"):
+            continue
         cid = r["company_id"]
         page, card = pages.get(cid) or {}, cards.get(cid) or {}
         ready = (page_done(r) and r.get("story_id") and r.get("brief_id") and page.get("brief_id") == r["brief_id"]
@@ -192,8 +196,14 @@ def collect(add, *, full=False):
     out = coverage(day)
     board, why = heartbeat._load_state(None, "candidates")
     if why or not board or board.get("today") != day.isoformat():
-        out.append("⚠ 今日候選板未就緒，暫不列個股頁與做深問題")
+        out.append("⚠ 今日候選板未就緒，增量偵探未核對，暫不列個股頁與做深問題")
         board = {"groups": {"open": [], "held": []}}
+    else:
+        try:
+            from crons import focus
+            out.extend(focus.lines(board, day, full=full))
+        except Exception as exc:
+            out.append(f"⚠ 增量偵探未完成（{type(exc).__name__}）")
     pages, ep = story_pages.current_pages()
     cards, ec = three_lines.current_cards()
     if ep or ec:

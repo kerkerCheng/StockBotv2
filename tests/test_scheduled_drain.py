@@ -350,6 +350,17 @@ def test_run_records_the_reported_reason_and_uses_it(tmp_path: Path) -> None:
     assert saved["done_line"].startswith("drain 完成"), "最後一行的格式不變，入口照舊解析它"
 
 
+def test_focus_report_precedes_closing_lines_and_survives_tail_truncation(tmp_path):
+    lines = ["關注批次｜run｜1", "關注｜AXTI｜未完成｜-｜-｜-｜缺原文｜供應未核｜查買方", "觀察已檢｜A"]
+    answer = "\n".join([*lines, "其他工作" * 500, "停下原因：time", DONE_TEXT.splitlines()[-1]])
+    assert "crons.focus packet" in sd.PROMPT and "skills/detective/SKILL.md" in sd.PROMPT
+    record = sd.run(out_dir=tmp_path, now=_clock(datetime(2026, 12, 8, 6, 52, tzinfo=TPE)), load=_cfg,
+                    guard=lambda *a: {"safe": True}, runner=lambda *a, **k: _outcome(answer),
+                    git=_fake_git(["a", "b"]), lock_path=tmp_path / "lock")
+    assert record["status"] == "ok" and record["stop_reported"] == "time"
+    assert record["focus"] == lines and "AXTI" not in record["result_tail"]
+
+
 def test_the_prompt_asks_for_the_stop_line_before_the_last_line() -> None:
     assert sd.STOP_PREFIX in sd.PROMPT and "close-round" in sd.PROMPT
     assert sd.PROMPT.index(sd.STOP_PREFIX) < sd.PROMPT.index("回覆的最後一行單獨寫")

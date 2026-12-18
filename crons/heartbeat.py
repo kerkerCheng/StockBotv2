@@ -1346,7 +1346,8 @@ def open_choice_rows(state_dir: Path | None, *, looked_path: Path | None = None,
         return None, problem
     # 判法只有一份（`portfolio.looked_log.split_open_choice`）：APP 首頁的「這一版還沒選」呼叫同一支（Phase 9C Step 9C.4）
     pending, _waiting = ll.split_open_choice(opened, standing, today=today or ll.today_local())
-    return pending, None
+    from engine_b.attention import visible_choices
+    return visible_choices(pending), None
 
 
 def open_not_done(state_dir: Path | None) -> tuple[list[Mapping[str, Any]] | None, str | None]:
@@ -1356,7 +1357,8 @@ def open_not_done(state_dir: Path | None) -> tuple[list[Mapping[str, Any]] | Non
     opened, _priced, absence = _priced_rows(state_dir)
     if absence is not None:
         return None, absence.reason
-    return [row for row in opened if page_done(row) is False], None
+    from engine_b.attention import visible_choices
+    return visible_choices([row for row in opened if page_done(row) is False]), None
 
 
 def open_choice_waiting(state_dir: Path | None, *, looked_path: Path | None = None, today: date | None = None

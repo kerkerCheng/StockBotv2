@@ -82,7 +82,7 @@ main { padding: 16px; max-width: 940px; margin: 0 auto; }
             padding: 7px 2px; border-top: 1px solid var(--border); color: var(--text); text-decoration: none; }
 a.list-row:hover .list-name { color: var(--accent); }
 .list-row.no-page { color: var(--muted); }
-.list-head { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; }
+.list-head { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; min-width: 0; }
 .list-name { font-size: 15px; font-weight: 650; }
 .list-row.no-page .list-name { font-weight: 500; }
 .list-ticker { color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }

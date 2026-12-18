@@ -68,6 +68,8 @@ admission 必經核准 exact 對象、深挖由 priority 排序但入圖仍核�
 
 ## ② 現在照做的步驟
 
+每日關注用 `python -m crons.focus status` 讀同日排程收據。核心逐檔核，觀察報重要變化，未檢列出。中國 A 股預設另列背景，保留既有等待與供應鏈查核。「不要」是研究判斷，個人選擇只認原本的決策收據。追問用 `我要看這檔 代號`，照 stock-story 續查。
+
 **八步依序：補 daily 沒跑成的 → triage → 機械段與 pq1 → 決策佇列與到期 → 同步待辦池並照呈現契約組 brief → 使用者回批次指令才 dispatch → 收尾物化 → 預設不發通知。** 每一步做完長什麼樣見 ③。
 
 ### Step 1 — 本機資料更新（零 token；Windows daily 每天已做，互動 session 只在它沒跑或失敗時補）

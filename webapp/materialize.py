@@ -2339,6 +2339,7 @@ def build_candidates_artifact(board: Mapping[str, Any], *, generated_at: datetim
         # 「這一版還沒選」（Phase 9C Step 9C.4）：可開列的 `choice` 一併算好的總數與讀不到的理由。板上沒有這一格（舊板）＝None，
         # 讀的一方說「沒算（舊板）」——加法欄、不升版。**不進 freshness_identity**——選擇是使用者的（A5），不是認知變了。
         "choice_check": dict(board["choice_check"]) if board.get("choice_check") is not None else None,
+        "attention_check": board.get("attention_check"),
         # 在門檻上（ROADMAP「邊緣門檻的遲滯與在門檻上計數器」，2026-11-01）：整個宇宙逐檔；板上沒有這一格（舊板）＝None，
         # 不是 []（INV-3）。**不進 freshness_identity**——市值每天在動，落不落在帶內不是認知變了。
         "on_threshold": (list(board["on_threshold"]) if board.get("on_threshold") is not None else None),
@@ -2408,6 +2409,9 @@ def materialize_candidates(*, tickers: Sequence[str] | None = None, store: State
     board = load_board(universe, context=shared, structure=None if shared is not None else bet_structure(store))
     _attach_ride_node_names(board)
     _attach_list_names(board)
+    from engine_b import attention
+    from portfolio.looked_log import today_local
+    attention.attach(board, today=today_local())
     _attach_open_choice(board)
     # Phase 7 Step 7.0g-1：資料檢查（營收量級）——母體＝本輪全部個股頁，不跟閉環母體走；要換匯，所以只在這裡算
     # （closure-gate 每輪都跑，只讀結果）。失敗只記理由、候選板照寫——它不是候選狀態的前提。
@@ -2556,6 +2560,24 @@ def _attach_list_names(board: dict[str, Any]) -> None:
     board["names"] = names
 
 
+def refresh_attention(today: date) -> dict:
+    """在互動 writer 鎖內只更新名單的關注與提醒。保留原始行情、研究時間與完整宇宙。"""
+    from engine_b import attention
+    store = StateArtifactStore()
+    try:
+        board, freshness = store.read("candidates")
+    except ArtifactUnavailable:
+        return {"warning": "候選板讀不到，等下一次完整物化"}
+    if freshness.state != "fresh" or board.get("today") != today.isoformat():
+        return {"warning": "候選板不是今天的，等下一次完整物化"}
+    board = dict(board)
+    attention.attach(board, today=today)
+    _attach_open_choice(board, today=today)
+    board["content_digest"] = canonical_digest(board)
+    store.write(board)
+    return board["attention_check"]
+
+
 def _attach_open_choice(board: dict[str, Any], *, today: date | None = None, looked_path: Path | None = None) -> None:
     """首頁「這一版還沒選」（Phase 9C Step 9C.4 第 4 點；9C.5 拿掉短版 ③ 逐檔列的前置）：可開組每一列多一格 `choice`——
     `{"pending": 這一版敘事還沒選（或等到條件已到期）, "wait_until": 等到條件還沒到期的那天, "wait_expired": 上次等的是什麼}`。
@@ -2567,8 +2589,10 @@ def _attach_open_choice(board: dict[str, Any], *, today: date | None = None, loo
     from portfolio import looked_log as ll
 
     every = [r for r in (board.get("groups") or {}).get("open") or () if isinstance(r, dict)]
-    not_done = [r for r in every if page_done(r) is False]
-    for row in not_done:
+    from engine_b.attention import visible_choices
+    all_not_done = [r for r in every if page_done(r) is False]
+    not_done = visible_choices(all_not_done)
+    for row in all_not_done:
         row["choice"] = {"pending": False, "wait_until": None, "wait_expired": None, "not_done": True}
     opened = [r for r in every if page_done(r) is not False]
     try:
@@ -2580,6 +2604,7 @@ def _attach_open_choice(board: dict[str, Any], *, today: date | None = None, loo
                                  "reason": f"看了沒買的帳讀不到（{type(exc).__name__}）——不知道哪幾檔你已經選過"}
         return
     pending, waiting = ll.split_open_choice(opened, ll.standing(entries), today=today or ll.today_local())
+    pending = visible_choices(pending)
     expired = {str(r.get("ticker")): r.get("wait_expired") for r in pending}
     until = {str(r.get("ticker")): last.until.isoformat() if last.until else None for r, last in waiting}
     for row in opened:

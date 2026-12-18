@@ -302,9 +302,11 @@ function calendarRow(d, stock, item) {
   return row;
 }
 
-function viewToggle(mode) {
+function viewToggle(mode, hasAttention) {
   const bar = el('div', 'view-toggle');
-  [['state', '依狀態', '#/'], ['layer', '依層', '#/by-layer']].forEach((item) => {
+  const modes = [['state', '依狀態', '#/'], ['layer', '依層', '#/by-layer']];
+  if (hasAttention) modes.push(['attention', '依關注', '#/attention']);
+  modes.forEach((item) => {
     const a = el('a', 'toggle-btn' + (item[0] === mode ? ' on' : ''), item[1]);
     a.href = item[2];
     bar.appendChild(a);
@@ -322,6 +324,7 @@ function listRow(r) {
   const head = el('span', 'list-head');
   head.appendChild(el('span', 'list-name', r.name || r.ticker));
   head.appendChild(el('span', 'list-ticker', r.ticker));
+  if (r.attention && r.attention !== '背景研究') head.appendChild(el('span', 'list-ticker', r.attention));
   row.appendChild(head);
   const tail = el('span', 'list-tail');
   // 沒做深的那一組，組名就是燈的字——列上只印差什麼；其餘照印燈的字（可開・軌別、缺什麼、卡在哪、已持有）
@@ -383,9 +386,21 @@ async function renderList(mode) {
     app.appendChild(box);
   }
   const groups = list.groups || [];
+  (list.attention_errors || []).forEach((reason) => app.appendChild(el('p', 'warn', reason)));
   const byLayer = mode === 'layer' && data.by_layer;
-  app.appendChild(viewToggle(byLayer ? 'layer' : 'state'));
-  if (byLayer) {
+  const levels = list.attention_levels || [];
+  const byAttention = mode === 'attention' && levels.length;
+  app.appendChild(viewToggle(byLayer ? 'layer' : (byAttention ? 'attention' : 'state'), levels.length));
+  if (byAttention) {
+    if (list.held_unverified) app.appendChild(el('p', 'warn', list.held_unverified));
+    if ((list.choice || {}).absence) app.appendChild(el('p', 'warn', list.choice.absence));
+    const main = groups.filter((g) => g.key !== 'mainland').flatMap((g) => g.rows || []);
+    levels.forEach((label) => {
+      const rows = main.filter((r) => r.attention === label).map((r) => ({...r, attention: null}));
+      app.appendChild(listGroup({label, rows, count: rows.length, expanded: label !== '背景研究'}));
+    });
+    groups.filter((g) => g.key === 'mainland').forEach((g) => app.appendChild(listGroup(g)));
+  } else if (byLayer) {
     /* 依層：只有做完的那幾頁宣告了押哪一層（後端 by_layer 只讀頁）——每一列照名單同一種；層序由後端給（索引不是名次）。 */
     const rowOf = {};
     groups.forEach((g) => (g.rows || []).forEach((r) => { rowOf[r.ticker] = r; }));
@@ -3642,6 +3657,7 @@ async function route() {
     else if (target.startsWith('layer/')) await renderLayerNote(target.slice('layer/'.length));
     // 2026-10-28：首頁「依層」。小寫帶連字號，不會撞到 ticker（ticker 一律大寫）。
     else if (target === 'by-layer') await renderList('layer');
+    else if (target === 'attention') await renderList('attention');
     // 舊版個股頁 2026-11-28 刪除：存著的舊連結（`old/` 小寫帶斜線，不會撞到 ticker）換成新版個股頁，不印「讀不到」。
     else if (target.startsWith('old/')) window.location.replace('#/' + target.slice('old/'.length));
     else if (target) await renderDetail(target);

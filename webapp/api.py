@@ -235,10 +235,13 @@ def _home_list(request: Request, items: Sequence[Mapping[str, Any]]) -> dict[str
         done = isinstance(row.get("page_gaps"), list) and not gaps
         page = pages.get(ticker.upper()) if done else None
         card = (page or {}).get("card") or {}
-        buckets.setdefault(str(light.get("key")), []).append({
+        attention = row.get("attention") or {}
+        bucket = "mainland" if attention.get("separate") else str(light.get("key"))
+        buckets.setdefault(bucket, []).append({
             "ticker": ticker,
+            "attention": attention.get("label"),
             "name": names.get(ticker) or card.get("short_name") or (page or {}).get("company_label"),
-            "light": light.get("key"), "label": light.get("label"),
+            "light": light.get("key"), "label": "研究暫不看好" if light.get("label") == "不要" else light.get("label"),
             "has_page": page is not None,
             "gaps": [gap_labels.get(g, g) for g in gaps],
             # 「還沒選」（9C.4）：候選板可開那一列的 `choice`（物化時與心跳「可開待你選」同一支判的），名單才與短版 ③
@@ -247,10 +250,16 @@ def _home_list(request: Request, items: Sequence[Mapping[str, Any]]) -> dict[str
             "move": card.get("move") if page is not None else None,
         })
     groups = []
-    for g in payload.get("list_lights") or ():
+    specs = list(payload.get("list_lights") or ())
+    if buckets.get("mainland"):
+        specs.append({"key": "mainland", "label": "中國 A 股・背景研究", "light": ""})
+    for g in specs:
         rows = sorted(buckets.get(str(g.get("key"))) or [], key=lambda e: e["ticker"])
-        groups.append({"key": g.get("key"), "light": g.get("light"), "label": g.get("label"), "count": len(rows),
-                       "expanded": g.get("key") != "not_done", "rows": rows})
+        label = g.get("label")
+        if g.get("key") == "blocked":
+            label = "研究暫不看好" if rows and all(r["label"] == "研究暫不看好" for r in rows) else "不可開／研究暫不看好"
+        groups.append({"key": g.get("key"), "light": g.get("light"), "label": label, "count": len(rows),
+                       "expanded": g.get("key") not in ("not_done", "mainland"), "rows": rows})
     counts = payload.get("counts") or {}
     held_warning = (payload.get("holdings") or {}).get("status") not in (None, "ok")
     # 「還沒選」的總數與讀不到（9C.4）：帳讀不到或舊板沒算時，可開組印一句警告——不是「都選過了」（INV-3）
@@ -261,6 +270,8 @@ def _home_list(request: Request, items: Sequence[Mapping[str, Any]]) -> dict[str
                "absence": (check.get("reason") if isinstance(check, Mapping) else None)
                or "這一版候選板沒算「還沒選」（舊板）——重跑 `python -m webapp materialize --candidates`"})
     return {"groups": groups, "count": len(seen), "done": counts.get("done"), "choice": choice,
+            "attention_errors": (payload.get("attention_check") or {}).get("errors"),
+            "attention_levels": (payload.get("attention_check") or {}).get("levels"),
             "pages": sum(1 for g in groups for r in g["rows"] if r["has_page"]),
             "held_unverified": (f"持股 Sheet 這一輪讀不到（{(payload.get('holdings') or {}).get('reason') or '沒有理由'}）——"
                                 "已持有那一組的檔數不是「沒持有」" if held_warning else None),

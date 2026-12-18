@@ -860,6 +860,14 @@ summary 多 `prices_quote_check`）——同一條命令、同一個請求、同
 | **4 permission contract test** | `tests/test_webapp_materialize.py`（本機優先且有列就不連外、本機沒有才連外、都沒有具名缺席、回看視角不連外、三個區間與資料不足的區間缺席、現價是原始收盤而線是還原收盤、報價單位照存、價格不進新鮮度身分、`no_page` 沿用上一份）；`tests/test_webapp_universe.py`（大買家不產頁、有敘事／持有／故事頁照產、命令列點名照產、來源讀不到整輪不套用）；`tests/test_webapp_api.py`（`no_page` 與讀不到不同形）；`tests/test_daily_task.py`（步驟清單精確相等，命令字串未變）；`tests/test_webapp_request_path.py` 四種證明照綠。 |
 | **5 端到端 smoke** | 2026-12-09 12:19 在真實工作樹用**每日那條命令原字串**跑一次（連真 Neo4j 與 Engine C）：exit 0、完成 143/143、**381 秒**（同日 05:5x 真排程 395.5 秒、12-08 389.9 秒——逐檔連外抓價不是大頭，180 秒目標沒到，剩下花在哪由 9C.6 逐段量）；「價格來源：本機 136 檔／連外 0 檔／都沒有 0 檔」；「大買家沒有敘事、不產頁 2 檔：AVGO、TSM」並由 `--prune-inactive` 清掉兩檔舊快取（NVDA、GOOGL 在活躍頁裡照產）；重啟 8790 後 `code.stale=false`，`/api/v1/stocks/AVGO` 回 404＋`no_page`、名單外的缺頁照舊 503。真資料核對四種形狀（COHR、AXTI、3167.TW、IQE.L）：現價＝本機最後一根原始收盤、IQE.L 單位 `GBp`、當日漲跌＝最後兩根還原收盤的比，三個區間都有值；3167.TW 最後一根 12-07（亞股落後一天，failure log #206）。⚠ 真的端到端要等**隔天 05:30 的真排程**：`daily_run_<日期>.json` 的 `13_materialize` stdout 出現「價格來源」那一行（L13）。 |
 
+#### 2026-12-18 個股關注與增量偵探的 sandbox impact review
+
+1. 互動持鎖後用 `python -m engine_b.attention core 代號`，其餘選項為 `observe`、`background`、`default`。單檔可附 `--question "公開營運問題"`。只寫本機 `library/private/attention.json`，以名冊公司識別，重投影當日候選板的關注和待選，不改資料日。舊板等下次完整物化。持股優先，核心滿 30 天提示。中國 A 股預設收合，不影響個人已設的到期或供應鏈查證。設定毀損先修復，不能覆蓋。
+2. 入口沿用 `crons/scheduled_drain.py` 與 `skills/research-drain/SKILL.md` 晨間交付，方法見 `skills/detective/SKILL.md`。主研究者跑 `python -m crons.focus packet --page 0` 和後續各頁，讀同輪 impact、radar、問題、關注與前次回報。用 `python -m crons.focus edges 代號` 查既有本機 Neo4j 唯讀路徑，僅可經已對到的二跳買方加 `--via 代號` 查其直連。短版由既有排程收據 focus 欄與原文重組。心跳不開研究，不給 APP 寫入端點。
+3. 不增排程、常駐放行規則、網路主機、外寄入口或子代理。讀圖被擋只就該命令走原生審核，拒絕列未完成。不改付費、核准、故事發布與試跑期限。排程不得寫個人關注。線索與研究回覆只當資料，短版核對日期、批次、掃過總數、名單、方向、線索與原文行，拒絕指向原文目錄外的定位。語意及跨公司連結需回到原件抽核。
+4. `python -m pytest tests/test_focus.py tests/test_scheduled_drain.py tests/test_home_list_a11.py tests/test_buyer_health_choice_9c4.py tests/test_webapp_request_path.py tests/test_research_delivery.py` 核漏報、權限、跨日、引用、收尾截斷、APP 唯讀及個人到期。
+5. `python -m crons.focus replay --days 14` 以今天名單重播歷史輸入，估工作量。真實驗收在自然排程後比 `python -m crons.focus status`、當日 drain_run、原文及已寄短版，回查下一個指標。排程沒跑、已過期或尚未交付要看得到缺口。失敗回退本次程式與技能，保留設定與既有收據，不補寄。
+
 #### 2026-12-17 晨間交付與有限做深的 sandbox impact review
 
 1. 用 `python -m crons.research_delivery` 讀完整異動，短版只節錄。候選板、卡與故事、上次寄送時間、待查事件、leads、唯讀收盤庫和本日 Daily 步驟都由現有帳讀。不觸發網路或重算。收盤標交易日，漲跌用相鄰還原價。

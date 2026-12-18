@@ -78,7 +78,8 @@ PROMPT = (
     "父程序已持鎖並負責放鎖、結帳和寄送，不自行操作排程或釋放鎖。需要連線或提交時，只可對該次必要命令走原生自動審核，不新增永久規則，拒絕就記下未完成原因。"
     "Step 0 單獨執行 scripts/writer_guard.py check，保留完整 JSON，不接管線。guard 回 safe=false 即停止、不重試。"
     "檢查成功才繼續。先查反證、到期與前輪未完，再完成當日新聞與線索追源。不得通過人工 gate。"
-    "先依技能產出晨間交付，完成守門後才可依自動做深條件開一檔。"
+    "先依技能產出晨間交付。執行 python -m crons.focus packet --page 0，逐頁讀完線索，依 skills/detective/SKILL.md 的增量偵探段查核心、檢觀察，"
+    "按 research-drain 的晨間交付格式在收尾兩行之前逐行交關注批次、關注和觀察已檢。完成守門後才可依自動做深條件開一檔。"
     "撞到 gate 照常掛號後接著做下一件。研究日誌那一節標題寫「（排程喚醒）」。"
     "最後一行之前單獨一行寫：停下原因：清完｜time｜quota｜error（照 skill「排程喚醒」段；不跑 close-round）。"
     "研究回看另記研究日誌，不佔收尾兩行。開工檢查通過後，讀 engine_b.cli drain 的待核項，依 skills/research-eval/routine.md 做完或留明確原因。沒有線索也要回看，不自行開盲測。"
@@ -704,7 +705,9 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
                 park_report["commits"] = [line.strip() for line in log.splitlines() if line.strip()][:3]
         closing = round_fields(verdict["status"], verdict.get("reason"), finished=clock(), cfg=cfg,
                                reported=verdict.get("stop_reported"))
+        from crons.focus import capture
         return finish(verdict["status"], verdict.get("reason"), **closing, stop_reported=verdict.get("stop_reported"),
+                      focus=capture(result.get("result")),
                       done_line=verdict.get("done_line"),
                       result_tail=str(result.get("result") or "")[-1500:] or None,
                       head_after=head_after, commits=commits, dirty_after=dirty[:10] or None, parked=park_report)
