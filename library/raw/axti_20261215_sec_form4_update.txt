@@ -1,0 +1,13 @@
+SOURCE: SEC EDGAR, AXT Inc., Form 4, XML，非衍生普通股，原欄位摘錄，註腳摘要。
+PUBLISHED: 2026-12-15
+RETRIEVED: 2026-12-18
+STORAGE: repo_excerpt
+URL: https://www.sec.gov/Archives/edgar/data/1051627/000143774926039954/rdgdoc.xml
+CHEN JESSE | aff10b5One 0 | 日期、交易代號、股數、美元、交易後直接持股
+2026-12-11 S 1500 33.80 48775 D
+2026-12-15 S 2000 32.09 46775 D
+URL: https://www.sec.gov/Archives/edgar/data/1051627/000143774926039958/rdgdoc.xml
+YOUNG MORRIS S | aff10b5One 0 | 間接持有，女兒及四名孫輩，S 為 2025-11-10 至 2026-03-10 的交易，另有受贈。註腳說明前次未報及間接持有範圍。
+URL: https://www.sec.gov/Archives/edgar/data/1051627/000143774926039959/rdgdoc.xml
+YOUNG MORRIS S | aff10b5One 0 | 2026-12-11 | G 1046469 D By WEL | G 523234.50 A By Daughter's Trust
+NOTE: 註 2、4、5、7、8，舊表多計 22,104，贈與前更正為 2,160,105。贈與後表列 347135 直接、482634 家族信託、283384 配偶 GRAT、523234.5 女兒信託、241.5 FLP，另加同日另一表 Grandchild B 的 945 股，共 1,637,574 股，不含選擇權。12 月兩份表未列執行長當月 S。G 與 S 分開。

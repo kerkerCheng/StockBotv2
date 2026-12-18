@@ -1,0 +1,15 @@
+SOURCE: AXT IR、SEC、巨潮資訊，公開清單與文件查核，日期分列
+RETRIEVED: 2026-12-18
+STORAGE: repo_note
+URL: https://investors.axt.com/Investors/events-and-presentations/event-details/2026/Northland-Virtual-Growth-Conference-2026/default.aspx
+2026-12-16 Northland Virtual Growth Conference 2026。AXT Event.svc 876 的 Attachments、EventPresentation、EventPressRelease 為空，IsWebcast=false。活動日不代表有新指引。
+URL: https://investors.axt.com/Investors/news/default.aspx
+PressRelease.svc 2026 共 20 筆，最後一筆為 11/30 參會通知。
+URL: https://data.sec.gov/submissions/CIK0001051627.json
+2026-12-14 至 12-18 台北中午，AXT 只有 12/15 三份 Form 4。另核 CIK 0000820318、0001633978、0001158114，同窗下游僅 COHR 兩份 144、兩份 4，AOI 一份 4。未見新供貨或交割申報。
+URL: https://static.cninfo.com.cn/finalpage/2026-12-16/1225727429.PDF
+源杰科技 2026-070，2026-12-16，p.1–2，向匿名 A 客戶銷售大功率雷射晶片，未列基板來源。
+URL: https://static.cninfo.com.cn/finalpage/2026-12-17/1225730364.PDF
+仕佳光子 2026-12-17 募集說明書 p.43 說明上游材料。對照同日落實函回覆 1225730356.PDF，兩份全文檢索 AXT、通美均未命中。
+URL: https://www.cninfo.com.cn/new/hisAnnouncement/query
+603501 豪威集團，12/10–12/18 台北中午的公告為解除質押、可轉債兌付，未見 12/05 問詢函的答覆。同期 002428、300489、002975 公告與調研未見先銳簽約交付或擴產提前。上交所公司只核公告，未涵蓋全部路演。

@@ -1,0 +1,12 @@
+SOURCE: FINRA Consolidated Short Interest, symbolCode=AXTI, settlementDate=2026-11-30
+URL: https://api.finra.org/data/group/otcMarket/name/consolidatedShortInterest
+RETRIEVED: 2026-12-18
+STORAGE: repo_excerpt
+NOTE: 結算日另列。未用讀取日代發表日。交叉核對 https://chartexchange.com/symbol/nasdaq-axti/short-interest/
+
+AXT Inc Common Stock | 2026-11-30
+currentShortPositionQuantity 17925538
+previousShortPositionQuantity 14451719
+changePreviousNumber 3473819
+changePercent 24.04
+daysToCoverQuantity 1.61
