@@ -1,0 +1,8 @@
+SOURCE: Ayar Labs｜TeraPHY 光引擎產品頁
+URL: https://ayarlabs.com/products/
+PUBLISHED:
+RETRIEVED: 2026-12-19
+STORAGE: repo_excerpt
+TeraPHY 光引擎，外部光源相容性說明
+Flexible light source integration with Ayar Labs’ SuperNova™ or other compatible external light sources
+NOTE: 網頁未列發布日。這句只支持可接相容光源，沒有說實際替換 SuperNova 內的雷射陣列供應商，也沒有列出該供應商的付費量產訂單。

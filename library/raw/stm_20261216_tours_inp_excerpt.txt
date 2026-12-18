@@ -1,0 +1,8 @@
+SOURCE: STMicroelectronics｜ST Lumiere、Almae 雷射技術及製造規劃
+URL: https://newsroom.st.com/media-center/press-item.html/stmicroelectronics-acquires-laser-capabilities-from-almae-and-unveils-st-lumiere-2026-c3430.html
+PUBLISHED: 2026-12-16
+RETRIEVED: 2026-12-19
+STORAGE: repo_excerpt
+InP 段，Tours 廠規劃涵蓋的製程
+including epitaxy, front-end, back-end and electro-optical testing
+NOTE: 此段未列磷化銦基板供應商或長晶方式。與同日 AWS 合作公告 c3431 分開核對。
