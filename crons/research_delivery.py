@@ -70,6 +70,181 @@ def _question(row):
     return None
 
 
+def _review_question(row):
+    """沿用候選板現有卡點。撤回的敘事不拿來當現行判斷。"""
+    if not row.get("brief_id"):
+        return "先核對有無現行敘事、客戶採購與替代方案"
+    if row.get("side") == "gate_blocked":
+        return f"起始條件缺「{row.get('gate_blocked_at') or '待核'}」，原件有沒有補上？"
+    if row.get("group") == "missing":
+        return f"待補「{row.get('missing_label') or '原條件'}」，這份資料能補齊嗎？"
+    if row.get("group") in ("held", "open"):
+        return _question(row) or "原假設還成立嗎？"
+    reason = next((b["quote"] for b in row.get("pass_basis") or [] if b.get("quote")), None)
+    reason = reason or row.get("reason_story") or row.get("reason")
+    return f"重核原理由｜{reason}" if reason else "查原先暫不看好的理由是否仍成立"
+
+
+def _watch_checks(add, rows, watches):
+    """只看本期正式判未觸及的初篩疑項。依現行敘事找主人，絕不把同層對手當事主。"""
+    from engine_b.narrative_watches import narrative_watches_of
+
+    flagged = []
+    for w in watches:
+        if w.get("status") != "active":
+            continue
+        for j in (w.get("judgment"), *(w.get("judgments") or []), *(w.get("wake_judgments") or [])):
+            if (j and j.get("prescreen_verdict") == "likely_touches" and j.get("touches") == "no"
+                    and j.get("lead_id") and additions._inside(j.get("at"), add.since, add.until)):
+                flagged.append((w, j))
+    if not flagged:
+        return
+    for t, row in rows.items():
+        if not row.get("brief_id"):
+            continue
+        owned = {w["watch_id"] for w in narrative_watches_of(
+            row["company_id"], watches=[w for w, _ in flagged], brief_ids=[row["brief_id"]])}
+        for w, j in flagged:
+            if w["watch_id"] in owned:
+                yield t, w, j
+
+
+def _weekly_questions(add, rows):
+    """新的一週抽核兩邊的舊敘事，只給研究輪。用實際版本時間，不把滯留天數當資料年齡。"""
+    day = add.until.astimezone(auto_deep.TPE).date()
+    monday = day - timedelta(days=day.weekday())
+    if add.since.astimezone(auto_deep.TPE).date() >= monday:
+        return []
+    briefs = additions._load_briefs()
+    pools = {"可開": [], "重新評估": []}
+    for t, row in rows.items():
+        if not row.get("brief_id") or row["attention"]["separate"] or row["attention"]["level"] == "core":
+            continue
+        current = additions._current(briefs.get(t, []), add.until)
+        if not current or current.brief_id != row["brief_id"] or current.company_id != row["company_id"]:
+            continue
+        key = "可開" if row.get("group") == "open" else "重新評估"
+        pools[key].append((current.created_at, t))
+    result = []
+    for label, items in pools.items():
+        if items:
+            # 依版本由舊到新輪讀，不讓最舊、卻一直無須換版的幾份獨占抽核。
+            week = (monday.toordinal() - 1) // 7
+            stamp, t = sorted(items)[week % len(items)]
+            result.append(f"**每週抽核｜{label}** {t}（敘事 {stamp.astimezone(auto_deep.TPE):%Y-%m-%d}）"
+                          f"｜{_short(_review_question(rows[t]), 115)}")
+    return result
+
+
+def _review_lines(add, board, store, excluded, *, full, watches, registry):
+    """研究回看只提問。短版用有本期收據的資料，完整研究輪另看待核的多公司關聯。"""
+    from alpha.candidates import page_done
+    from webapp.contracts import board_rows
+
+    day = add.until.astimezone(auto_deep.TPE).date()
+    if board.get("today") != str(day) or not board.get("attention_check") or board["attention_check"].get("errors"):
+        return ["⚠ 研究回看未完成｜候選板或關注範圍未核實"]
+    rows = {r["ticker"]: r for r in board_rows(board) if r.get("company_id") not in excluded}
+    if any(not r.get("company_id") or registry.company_id_for_ticker(t) != r["company_id"]
+           or "separate" not in (r.get("attention") or {}) for t, r in rows.items()):
+        return ["⚠ 研究回看未完成｜名冊或市場分區未核實"]
+    names = board.get("names") or {}
+    out, cases, seen = [], [], set()
+
+    def record(t, why, ref, *, detail=False, question=None):
+        row = rows[t]
+        if not full and (detail or row["attention"]["separate"]):
+            return
+        if (t, ref) in seen:
+            return
+        seen.add((t, ref))
+        title = f"{names.get(t, '')} {t}".strip()
+        location = f"（{ref}）" if full else ""
+        prefix = "中國 A 股另列｜" if row["attention"]["separate"] else ""
+        why = _short(why, 190 if full else 82).rstrip("。")
+        question = _short(question or _review_question(row), 118 if full else 62)
+        cases.append((t, f"**研究回看** {prefix}{title}｜{why}。{question}{location}"))
+
+    # 一個條件可能已成立一半。把原判讀交給研究者看，不自動宣布「部分成立」。
+    for t, w, j in _watch_checks(add, rows, watches):
+        if j["lead_id"] not in store["leads"]:
+            out.append(f"⚠ {t} 研究回看缺原線索")
+            continue
+        record(t, f"未觸及，複核有無進展｜{j.get('note') or '需回原件'}",
+               f"{j['lead_id']}／{w['watch_id']}", question=f"對照原條件｜{w.get('condition') or '回等待帳查核'}")
+
+    # 拆層的後續題可能沒有承襲母題層名。以真的已套用轉移與主體回查，不解讀停放文字。
+    off_board = {}
+    for lid, lead in store["leads"].items():
+        if not str(lead.get("source") or "").startswith("decompose:") or lead.get("status") != "applied":
+            continue
+        refs = lead.get("refs") or {}
+        last = (lead.get("transitions") or [{}])[-1]
+        at = additions._stamp(last.get("at"))
+        if not at or at > add.until or last.get("to") != "applied":
+            continue
+        fresh = at > add.since
+        if not fresh and (not full or at <= add.until - timedelta(days=7)):
+            continue
+        cid = refs.get("focus_company_id")
+        if cid in excluded:
+            continue
+        t = registry.research_ticker(cid) if cid else None
+        if not refs.get("research_action_id"):
+            out.append("⚠ 拆層已套用，未讀到入圖收據編號")
+        elif not t or registry.company_id_for_ticker(t) != cid:
+            out.append(f"⚠ 拆層已套用，主體未對到研究代號（{lid}）" if full else "⚠ 拆層已套用，主體待核")
+        elif t not in rows:
+            # 名單外也走現有關注設定，不能猜市場或主掛牌。
+            if t not in off_board or at > off_board[t][1]:
+                off_board[t] = (cid, at, lid)
+        elif rows[t]["company_id"] == cid and not rows[t].get("brief_id"):
+            record(t, f"{at.astimezone(auto_deep.TPE):%m/%d} 拆層研究已套用", lid)
+    if off_board:
+        from engine_b import attention
+        extra = {"no_narrative": [dict(ticker=t, company_id=c) for t, (c, _, _) in off_board.items()]}
+        # 原板已核過所有點名，名單外只需同一套預設分區。
+        attention.attach(extra, today=day, prefs={}, registry=registry)
+        names = dict(names)
+        for row in extra["no_narrative"]:
+            t = row["ticker"]
+            cid, at, lid = off_board[t]
+            rows[t] = row
+            names[t] = registry.company(cid).display_name or ""
+            record(t, f"{at.astimezone(auto_deep.TPE):%m/%d} 拆層已套用，候選板未列", lid)
+
+    for lid, lead, ids, note in sorted(_recent(store, add), key=lambda item: str(item[1].get("first_seen"))):
+        # 只用本輪有明文記錄的研究改變，避免把轉載或舊停放理由當新證據。
+        if not lead["transitions"][-1].get("research_change"):
+            continue
+        for cid in sorted(ids):
+            t = registry.research_ticker(cid)
+            row = rows.get(t)
+            if not row or row["company_id"] != cid or row.get("group") in ("held", "open"):
+                continue
+            if page_done(row) is not False:
+                continue
+            indirect = len(ids) > 1 and lead.get("company_id") != cid
+            record(t, ("同案關聯待辨｜" if indirect else "新查核｜") + str(note), lid,
+                   detail=indirect or not row.get("brief_id"))
+    for t, n in add.rewrites:
+        if (t in rows and rows[t].get("brief_id") and page_done(rows[t]) is False
+                and rows[t].get("group") not in ("open", "held")):
+            record(t, f"敘事新增 {n} 份引用，核對是否足以改判", rows[t]["brief_id"])
+
+    if full:
+        out.extend(text for _, text in cases)
+        out.extend(_weekly_questions(add, rows))
+    else:
+        unique = {}
+        for t, text in cases:
+            unique.setdefault(t, text)
+        out.extend(list(unique.values())[:2])
+        if len(unique) > 2:
+            out.append(f"另 {len(unique) - 2} 檔見晨間研究回看全文")
+    return out
+
+
 def _on_page(ticker, page, card):
     """實際 APP 尚在等物化時不宣稱已可讀。"""
     from webapp.store import ArtifactStore, ArtifactUnavailable
@@ -161,8 +336,15 @@ def render(add, *, board, store, pages, cards, excluded, conn=None, full=False):
             questions.append((t not in changed and t not in moved, cid not in events, t, q))
     for _, _, t, label, why in sorted(readable)[:None if full else 2]:
         lines.append(f"**{label}** {headline(t)}｜{_short(why or '見故事原文', 90)}")
-    for _, _, t, q in sorted(questions)[:None if full else 2]:
-        lines.append(f"**可點名做深** {headline(t)}｜{_short(q, 98)}")
+    fresh = sorted(item for item in questions if not all(item[:2]))
+    others = sorted(item for item in questions if all(item[:2]))
+    # 無異動時也能輪到字母後段，已有新來源或狀態變化的題目照舊先列。
+    if others:
+        offset = today.toordinal() % len(others)
+        others = others[offset:] + others[:offset]
+    for unchanged, _, t, q in (fresh + others)[:None if full else 2]:
+        why = "" if unchanged else "本期狀態或依據有變｜"
+        lines.append(f"**可點名做深** {headline(t)}｜{why}{_short(q, 98)}　`做深 {t}`")
     for item in auto_deep.weekly(store, today):
         t = item["refs"]["deep_dive_ticker"]
         if t not in {s[2] for s in readable}:
@@ -214,8 +396,19 @@ def collect(add, *, full=False):
     except Exception:
         conn = None
     try:
-        out.extend(render(add, board=board, store=leads.load(), pages=pages, cards=cards, conn=conn, full=full,
-                          excluded=edge.load_edge_thresholds()["excluded_mega_anchors"]))
+        store = leads.load()
+        excluded = edge.load_edge_thresholds()["excluded_mega_anchors"]
+        if board.get("today"):
+            try:
+                from engine_b import event_watch
+                from identity.registry import get_registry
+
+                out.extend(_review_lines(add, board, store, excluded, full=full,
+                                         watches=event_watch.load_watches()["watches"], registry=get_registry()))
+            except Exception as exc:
+                out.append(f"⚠ 研究回看未完成（{type(exc).__name__}）")
+        out.extend(render(add, board=board, store=store, pages=pages, cards=cards, conn=conn, full=full,
+                          excluded=excluded))
     finally:
         if conn is not None:
             conn.close()

@@ -860,6 +860,14 @@ summary 多 `prices_quote_check`）——同一條命令、同一個請求、同
 | **4 permission contract test** | `tests/test_webapp_materialize.py`（本機優先且有列就不連外、本機沒有才連外、都沒有具名缺席、回看視角不連外、三個區間與資料不足的區間缺席、現價是原始收盤而線是還原收盤、報價單位照存、價格不進新鮮度身分、`no_page` 沿用上一份）；`tests/test_webapp_universe.py`（大買家不產頁、有敘事／持有／故事頁照產、命令列點名照產、來源讀不到整輪不套用）；`tests/test_webapp_api.py`（`no_page` 與讀不到不同形）；`tests/test_daily_task.py`（步驟清單精確相等，命令字串未變）；`tests/test_webapp_request_path.py` 四種證明照綠。 |
 | **5 端到端 smoke** | 2026-12-09 12:19 在真實工作樹用**每日那條命令原字串**跑一次（連真 Neo4j 與 Engine C）：exit 0、完成 143/143、**381 秒**（同日 05:5x 真排程 395.5 秒、12-08 389.9 秒——逐檔連外抓價不是大頭，180 秒目標沒到，剩下花在哪由 9C.6 逐段量）；「價格來源：本機 136 檔／連外 0 檔／都沒有 0 檔」；「大買家沒有敘事、不產頁 2 檔：AVGO、TSM」並由 `--prune-inactive` 清掉兩檔舊快取（NVDA、GOOGL 在活躍頁裡照產）；重啟 8790 後 `code.stale=false`，`/api/v1/stocks/AVGO` 回 404＋`no_page`、名單外的缺頁照舊 503。真資料核對四種形狀（COHR、AXTI、3167.TW、IQE.L）：現價＝本機最後一根原始收盤、IQE.L 單位 `GBp`、當日漲跌＝最後兩根還原收盤的比，三個區間都有值；3167.TW 最後一根 12-07（亞股落後一天，failure log #206）。⚠ 真的端到端要等**隔天 05:30 的真排程**：`daily_run_<日期>.json` 的 `13_materialize` stdout 出現「價格來源」那一行（L13）。 |
 
+#### 2026-12-18 晨間研究回看與拆層接續的 sandbox impact review
+
+1. `python -m crons.research_delivery` 仍由研究輪讀取。從本機候選板（含附組及無敘事）、名冊、等待判讀、線索最後轉移和敘事帳提問。主程序照原路組短版。無連外、無寫帳、無新排程。
+2. `skills/research-drain` 查新聞時與收尾讀同一命令。短版最多兩檔回看，完整輸出列明線索和判斷依據。多公司同案、撤回後尚無敘事的消息和跨週抽核留在研究輪。拆層後續已套用、主體未列或無現行敘事，短版看本期，研究輪另回看七天。未留當時轉移時間的舊帳不補算。拆層選題、研究寫入與自動做深資格照舊。
+3. 不增加 OS、網路或寫入權限。`.codex/rules` 不增加固定入口。若資料缺失，回看報警，既有核心與其他研究照常各自交付。
+4. `python -m pytest tests/test_research_delivery.py tests/test_additions.py tests/test_focus.py tests/test_scheduled_drain.py tests/test_brief_send.py tests/test_codex_daily_permissions.py`。測試短版入口可讀、不能開做深或改等待與線索，覆蓋舊判讀、多公司、當期轉移、分區及跨週。
+5. 用排程同一條 `python -m crons.research_delivery` 及 `crons.daily_brief.drain_head_line` 離線預演。首次自然交付後，對照完整查核、正式短版與下一筆原帳，辨別問題已檢、證據變更與未完。回退可撤本次呈現與技能，不改歷史判讀、不補寄。
+
 #### 2026-12-18 個股關注與增量偵探的 sandbox impact review
 
 1. 互動持鎖後用 `python -m engine_b.attention core 代號`，其餘選項為 `observe`、`background`、`default`。單檔可附 `--question "公開營運問題"`。只寫本機 `library/private/attention.json`，以名冊公司識別，重投影當日候選板的關注和待選，不改資料日。舊板等下次完整物化。持股優先，核心滿 30 天提示。中國 A 股預設收合，不影響個人已設的到期或供應鏈查證。設定毀損先修復，不能覆蓋。

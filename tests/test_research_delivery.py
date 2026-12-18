@@ -59,6 +59,165 @@ def test_delivery_requires_current_page_card_and_changes(monkeypatch):
     assert "更新可讀" not in text()
 
 
+def review_board():
+    b = board()
+    b["attention_check"] = {"errors": []}
+    b["groups"]["open"][0].update(group="open", attention=dict(level="background", separate=False))
+    b["groups"]["pass"] = [dict(company_id="co:old", ticker="OLD", brief_id="before", group="pass",
+                                page_gaps=["card"], attention=dict(level="background", separate=False),
+                                pass_basis=[dict(quote="原客戶沒有承諾採購")])]
+    return b
+
+
+def review(b, records, *, full=False, watches=(), excluded=(), add=None):
+    codes = {CID: "ZZZZ", "co:old": "OLD", "co:new": "NEW", "co:cn": "300000.SZ"}
+    reg = SimpleNamespace(research_ticker=codes.get, company_id_for_ticker={v: k for k, v in codes.items()}.get,
+                          company=lambda c: SimpleNamespace(display_name="新公司"))
+    delta = add or additions.Additions(NOW - timedelta(days=1), NOW)
+    return "\n".join(delivery._review_lines(delta, b, {"leads": records}, excluded,
+                                           full=full, watches=watches, registry=reg))
+
+
+def test_revisit_uses_new_evidence_without_granting_deep_or_reusing_old_note():
+    b = review_board()
+    record = dict(company_id="co:old", status="parked", refs=dict(research_change="過期摘要"),
+                  transitions=[dict(to="parked", at=NOW.isoformat())])
+    assert review(b, {"l": record}) == ""
+    record["transitions"][0]["research_change"] = "客戶已簽約，查保量。"
+    text = review(b, {"l": record})
+    assert "客戶已簽約" in text and "原客戶沒有承諾" in text and "。。" not in text
+    assert "過期摘要" not in text and "OLD" not in auto.eligible(b, {}, set())
+    assert review(b, {"l": record}, excluded={"co:old"}) == ""
+    record["company_id"] = None
+    record["entities"] = {"company_ids": [CID, "co:old"]}
+    assert review(b, {"l": record}) == ""
+    assert "同案關聯待辨" in review(b, {"l": record}, full=True)
+    record["transitions"][0]["at"] = (NOW - timedelta(days=1)).isoformat()
+    assert review(b, {"l": record}, full=True) == ""
+
+
+def test_revisit_gate_missing_and_no_narrative_are_not_pass():
+    b = review_board()
+    row = b["groups"]["pass"].pop()
+    row.update(group=None, side="gate_blocked", gate_blocked_at="層讀過")
+    b["side_groups"] = {"gate_blocked": [row]}
+    delta = additions.Additions(NOW - timedelta(days=1), NOW, rewrites=[("OLD", 2)])
+    assert "層讀過" in review(b, {}, add=delta)
+    row.update(group="missing", side=None, missing_label="客戶驗收")
+    assert "客戶驗收" in review(b, {}, add=delta)
+    row["attention"]["separate"] = True
+    assert review(b, {}, add=delta) == ""
+    assert "中國 A 股另列" in review(b, {}, add=delta, full=True)
+    row["brief_id"] = None
+    assert review(b, {}, add=delta, full=True) == ""
+    b["today"] = "2026-12-16"
+    assert "未完成" in review(b, {}, add=delta)
+
+
+def test_decompose_checks_receipt_and_identity_and_only_fresh_in_short():
+    b = review_board()
+    applied = dict(source="decompose:system", status="applied",
+                   refs=dict(focus_company_id="co:new", research_action_id="ra_example"),
+                   transitions=[dict(to="applied", at=NOW.isoformat())])
+    assert "候選板未列" in review(b, {"l": applied})
+    assert "NEW" in review(b, {"l": applied})
+    assert review(b, {"l": applied}, excluded={"co:new"}) == ""
+    applied["refs"]["focus_company_id"] = "co:cn"
+    assert review(b, {"l": applied}) == ""
+    assert "中國 A 股另列" in review(b, {"l": applied}, full=True)
+    applied["refs"]["focus_company_id"] = "co:unknown"
+    assert "待核" in review(b, {"l": applied})
+    applied["refs"]["focus_company_id"] = "co:old"
+    assert review(b, {"l": applied}) == ""
+    applied["refs"]["focus_company_id"] = "co:new"
+    applied["transitions"][0]["at"] = (NOW - timedelta(days=4)).isoformat()
+    assert review(b, {"l": applied}) == ""
+    assert "候選板未列" in review(b, {"l": applied}, full=True)
+    applied["transitions"][0]["at"] = (NOW - timedelta(days=7)).isoformat()
+    assert review(b, {"l": applied}, full=True) == ""
+    applied["transitions"][0].update(at=NOW.isoformat(), to="action_prepared")
+    assert review(b, {"l": applied}, full=True) == ""
+
+
+def test_revisit_negative_check_owned_by_current_brief_no_promotion():
+    b = review_board()
+    j = dict(at=NOW.isoformat(), touches="no", lead_id="l", prescreen_verdict="likely_touches",
+             note="對手拿到設備訂單，但還未到期")
+    watch = dict(source_ref="brief:before#c1", status="active", watch_id="ew_case", condition="同一客戶沒再續購",
+                 entities=[CID, "co:old"], judgments=[j], judgment=j)
+    assert "缺原線索" in review(b, {}, watches=[watch])
+    text = review(b, {"l": {}}, watches=[watch], full=True)
+    assert text.count("對手拿到") == 1 and "未觸及" in text and "OLD" in text and "ZZZZ" not in text
+    assert "同一客戶沒再續購" in text and "原客戶沒有承諾" not in text
+    assert watch["status"] == "active" and j["touches"] == "no"
+    for field, value in [("touches", "yes"), ("prescreen_verdict", "likely_unrelated"),
+                         ("at", (NOW + timedelta(seconds=1)).isoformat())]:
+        assert review(b, {"l": {}}, watches=[dict(watch, judgment=None, judgments=[dict(j, **{field: value})])]) == ""
+    watch["source_ref"] = "brief:withdrawn#c1"
+    assert review(b, {"l": {}}, watches=[watch]) == ""
+
+
+def test_weekly_checks_actual_versions_once_per_delivery_window(monkeypatch):
+    b = review_board()
+    records = {r["ticker"]: [SimpleNamespace(brief_id=r["brief_id"], company_id=r["company_id"],
+                                             retracted=False, created_at=NOW - timedelta(days=30))]
+               for group in b["groups"].values() for r in group}
+    monkeypatch.setattr(additions, "_load_briefs", lambda: records)
+    assert not review(b, {}, full=True)
+    delta = additions.Additions(NOW - timedelta(days=4), NOW)
+    assert "每週抽核" not in review(b, {}, add=delta)
+    assert review(b, {}, full=True, add=delta).count("每週抽核") == 2
+    records["OLD"][0].retracted = True
+    assert "OLD" not in review(b, {}, full=True, add=delta)
+
+
+def test_review_reaches_brief_without_writing_or_starting_automatic_research(monkeypatch):
+    from crons import daily_brief, focus
+    from engine_b import event_watch
+    from identity import registry
+
+    b = review_board()
+    s = leads.empty_store()
+    s["leads"]["evidence"] = dict(company_id="co:old", source="mops:OLD", status="parked", refs={},
+                                  transitions=[dict(to="parked", at=NOW.isoformat(), research_change="擴產新證據")])
+    codes = {CID: "ZZZZ", "co:old": "OLD"}
+    reg = SimpleNamespace(research_ticker=codes.get, company_id_for_ticker={t: k for k, t in codes.items()}.get)
+    monkeypatch.setattr(registry, "get_registry", lambda: reg)
+    monkeypatch.setattr(additions, "collect", lambda **kw: additions.Additions(NOW - timedelta(days=1), NOW))
+    monkeypatch.setattr(heartbeat, "_load_state", lambda *a: (b, None))
+    monkeypatch.setattr(sd, "status_line", lambda **kw: "")
+    monkeypatch.setattr(event_watch, "load_watches", lambda: {"watches": []})
+    monkeypatch.setattr(leads, "load", lambda: s)
+    monkeypatch.setattr(delivery, "coverage", lambda day: [])
+    monkeypatch.setattr(focus, "lines", lambda *a, **kw: ["原核心交付"])
+    monkeypatch.setattr(story_pages, "current_pages", lambda: ({}, []))
+    monkeypatch.setattr(three_lines, "current_cards", lambda: ({}, []))
+    monkeypatch.setattr(three_lines, "open_readonly", lambda: None)
+    before = json.dumps([b, s])
+    for module, action in [(auto, "start"), (leads, "save"), (event_watch, "save_watches")]:
+        monkeypatch.setattr(module, action, lambda *a, **kw: pytest.fail("摘要不得開工或寫帳"))
+    lines = daily_brief.drain_head_line(today=NOW.date(), now=NOW)
+    assert any("研究回看" in line and "擴產新證據" in line for line in lines)
+    assert "原核心交付" in lines and before == json.dumps([b, s])
+    monkeypatch.setattr(event_watch, "load_watches", lambda: {})
+    lines = daily_brief.drain_head_line(today=NOW.date(), now=NOW)
+    assert "原核心交付" in lines and any("研究回看未完成" in line for line in lines)
+
+
+def test_quiet_questions_rotate_but_new_evidence_is_first():
+    b = board()
+    sample = b["groups"]["open"][0]
+    b["groups"]["open"].extend(dict(sample, ticker=t, company_id="co:" + t) for t in ["AA", "BB", "CC"])
+
+    def questions(day, rewrites):
+        a = additions.Additions(day - timedelta(days=1), day, rewrites=rewrites)
+        return [s for s in delivery.render(a, board=b, store=leads.empty_store(), pages={}, cards={}, excluded=[])
+                if "可點名做深" in s]
+
+    assert questions(NOW, []) != questions(NOW + timedelta(days=1), [])
+    assert "做深 CC" in questions(NOW, [("CC", 1)])[0]
+
+
 def test_historical_backlog_does_not_mask_the_current_balance():
     old = dict(finished_at=NOW.isoformat(), by="scheduled", stopped_why="time",
                round_left=[dict(key="todo.leads", count=207)])
