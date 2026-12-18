@@ -300,6 +300,15 @@
 .tl-screen-label { font-size: 13.5px; color: var(--muted); }
 .tl-screen-value { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .tl-screen-row .row-reason { flex-basis: 100%; font-size: 12px; }
+.tl-trend { display: grid; grid-template-columns: repeat(auto-fit,minmax(60px,1fr)); gap: 4px;
+  font-variant-numeric: tabular-nums; text-align: center; margin: 6px 0 10px; }
+.tl-trend > div { padding: 6px 0; border-bottom: 2px solid var(--border); }
+.tl-trend > div:last-child { border-color: var(--accent); background: var(--surface); }
+.tl-trend small { display: block; color: var(--muted); font-size: 12px; }
+.tl-trend strong { font-size: 14px; }
+.tl-trend-line { font-size: 14px; font-weight: 600; line-height: 1.6; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.tl-method > summary, .story-page .tl-clock > summary { cursor: pointer; padding: 9px 0;
+  font-size: 13px; line-height: 1.5; color: var(--accent); }
 .tl-block { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .tl-block .group-title { margin: 6px 0 0; }
 /* 2026-12-09 讀① 修訂：燈只在頂端那一排（lampLine）、短版的三條線一列（priceRow）、短版下面的長版故事 */

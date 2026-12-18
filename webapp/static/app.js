@@ -1161,8 +1161,8 @@ function shortPage(payload, view, firstCard) {
   if (lines.card?.status === 'ok' && lines.card.summary && !lines.card.possibly_stale
       && lines.screen && !lines.screen.absence && !price.querySelector('.warn')) {
     const numbers = el('details', 'reading-numbers');
-    numbers.append(el('summary', null, '看估值與試算條件'), price, screen);
-    out.push(numbers);
+    numbers.append(el('summary', null, '看三條線與試算條件'), price);
+    out.push(screen, numbers);
   } else {
     out.push(price, screen);
   }
@@ -1248,6 +1248,40 @@ function noNarrativeRule(view) {
     || (ctx.buyable === false && listGroupLabel('not_buyable_no_narrative')) || null;
 }
 
+/** 只讀來源已經算好的年增與估值歷史。分部占比、不明頻率、欠缺的樣本都不當成營收。 */
+function screenHistory(view, box) {
+  const rows = view?.three_questions?.lines || [];
+  const get = (key) => rows.find((r) => r.datum?.dependencies?.row_key === key)?.datum;
+  const series = get('in_numbers_series');
+  const basis = series?.dependencies?.basis || '';
+  const period = /月營收/.test(basis) ? '月' : /季營收/.test(basis) ? '季' :
+    /半年營收/.test(basis) ? '半年' : /年度營收/.test(basis) ? '年' : '';
+  if (period && Array.isArray(series.value) && series.status === 'available' && !series.absence_kind) {
+    const points = series.value.slice(-4);
+    const date = (p) => period === '月' ? p.data_month : p.period_end;
+    if (points.length >= 2 && points.every((p) => p && typeof date(p) === 'string') && points.some((p) => Number.isFinite(p.yoy))) {
+      box.appendChild(el('div', 'row-reason', period + '營收年增率 · 與上年同期比'));
+      const strip = el('div', 'tl-trend');
+      for (const p of points) {
+        const cell = el('div');
+        cell.append(el('small', null, date(p).slice(0, 7)), el('strong', null, signedPct(p.yoy)));
+        strip.appendChild(cell);
+      }
+      box.appendChild(strip);
+    }
+  }
+  const hist = get('own_history_pctile');
+  const h = hist?.dependencies?.detail;
+  const kind = hist?.dependencies?.basis;
+  if (hist?.status === 'available' && !hist.absence_kind && ['P/S', 'EV/S'].includes(kind)
+      && Number.isFinite(h?.multiple_today) && Number.isFinite(h.median) && h.window_start && h.window_end) {
+    const name = kind === 'P/S' ? '市值' : '企業價值';
+    box.appendChild(el('div', 'tl-trend-line', name + ' ÷ 過去一年營收　' +
+      fmtNumber(h.multiple_today, 1) + ' 倍　歷史中位數 ' + fmtNumber(h.median, 1) + ' 倍'));
+    box.appendChild(el('div', 'row-reason', h.window_start + ' 至 ' + h.window_end + ' · 各日用當時已公布的營收'));
+  }
+}
+
 /** 快篩（9C.2 物化好的 `three_lines.screen`）：每格一行＝欄名、值、口徑一句；缺席印缺席的中文。欄序照 `.meta.json` 的
  *  `screen_cell_order`（9B 的封閉清單，不排序、不加判定欄）。「現價」那一格不印——頂端那一塊就是這一頁的現價，一頁只有一個現價；
  *  其餘格的價格日期寫在各自的口徑後面。數字只排版（億／倍／％），不換算。 */
@@ -1255,7 +1289,7 @@ function screenBlock(payload) {
   const lines = payload.three_lines;
   const vocab = (VOCAB && VOCAB.three_lines) || {};
   const box = el('div', 'shallow-block tl-screen');
-  box.appendChild(el('div', 'group-title', '快篩（照當天的價格現算）'));
+  box.appendChild(el('div', 'group-title', '快篩'));
   const screen = lines && lines.screen;
   if (!screen) {
     box.appendChild(el('p', 'note', '快篩：這一份判讀還沒有（舊的物化結果——重跑 python -m webapp materialize）'));
@@ -1266,6 +1300,25 @@ function screenBlock(payload) {
     return box;
   }
   const cells = screen.cells || {};
+  screenHistory(payload.view, box);
+  const pe = cells.pe_next;
+  const high = cells.drawdown_52w;
+  const facts = [];
+  if (pe && !pe.absence_kind && pe.detail?.fiscal_label && Number.isFinite(pe.value)) {
+    facts.push(pe.detail.fiscal_label + ' 共識本益比 ' + screenCellText(pe));
+  }
+  if (high && !high.absence_kind && Number.isFinite(high.value)) {
+    facts.push('距 52 週高點 ' + screenCellText(high));
+  }
+  if (facts.length) box.appendChild(el('div', 'tl-trend-line', facts.join('　')));
+  const more = el('details', 'tl-method');
+  const cap = cells.market_cap;
+  const size = cap && !cap.absence_kind ? '市值 ' + screenCellText(cap) + ' · ' : '';
+  more.appendChild(el('summary', null, size + '其他數字與快篩算法'));
+  if (Object.values(cells).some((c) => c?.absence_kind) || !facts.length) more.open = true;
+  const scale = cells.asked_net_income?.basis;
+  if (scale) more.appendChild(el('p', 'row-reason', '快篩統一假設用' + scale + '。三條線另用個股假設，兩者分開看。'));
+  box.appendChild(more);
   const order = (vocab.screen_cell_order || Object.keys(cells)).filter((key) => key !== 'price');
   const labels = vocab.screen_labels || {};
   const plain = vocab.screen_plain || {};
@@ -1283,12 +1336,12 @@ function screenBlock(payload) {
       if (!cell.absence_kind && cell.basis) line.title = `怎麼算：${cell.basis}${cell.as_of ? `（${cell.as_of}）` : ''}`;
       item.appendChild(line);
     }
-    box.appendChild(item);
+    more.appendChild(item);
   });
   const ctx = screen.consensus_context || {};
   const said = [['eps', 'EPS'], ['revenue', '營收']].filter(([k]) => ctx[k])
     .map(([k, label]) => `${label} ${ctx[k].fiscal_label || '年度不明'}・${ctx[k].analyst_count ?? '?'} 家`);
-  if (said.length) box.appendChild(el('div', 'row-reason', '「明年」是共識那一列的會計年度：' + said.join('／')));
+  if (said.length) more.appendChild(el('div', 'row-reason', '「明年」是共識那一列的會計年度：' + said.join('／')));
   return box;
 }
 
@@ -1540,6 +1593,17 @@ function cardPieces(payload) {
   const out = {};
   (card.blocks || []).forEach((block) => {
     const node = fragmentRoot(block.html, 'tl-card');
+    // 留下同一份旗標。對手時程已在故事中，具體比較日期按需展開。
+    const head = block.section === 'q7' && node?.querySelector('.tl-flag-head');
+    if (head && node.querySelector('.tl-kv')) {
+      const dates = el('details', 'tl-clock tl-card');
+      const summary = el('summary');
+      summary.append(...head.childNodes, ' · 比較日期');
+      head.remove();
+      dates.append(summary, node);
+      out['card:' + block.section] = [dates];
+      return;
+    }
     const wrap = el('div', 'tl-block');
     wrap.appendChild(el('div', 'group-title', block.title || '三條線賠率卡'));
     wrap.appendChild(node || el('div', 'warn', '這一塊卡的片段重建不出來（.meta.json 的白名單是舊的？重跑 python -m webapp materialize）'));

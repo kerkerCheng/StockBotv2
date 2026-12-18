@@ -25,6 +25,22 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 APP_JS = ROOT / "webapp" / "static" / "app.js"
 
+
+def test_screen_keeps_the_series_and_clock_without_changing_the_model() -> None:
+    """比較來源已算的同期間數字，不能把單一公司的獲利或日期寫進共用呈現。"""
+    source = APP_JS.read_text(encoding="utf-8")
+    trend = source.split("function screenHistory(", 1)[1].split("\n}\n", 1)[0]
+    for field in ("in_numbers_series", "own_history_pctile", "p.yoy", "window_start",
+                  "window_end", "h.median", "h.multiple_today", "absence_kind"):
+        assert field in trend
+    assert not any(token in trend for token in ("fetch(", "AXTI", "innerHTML"))
+    screen = source.split("function screenBlock(", 1)[1].split("\n}\n", 1)[0]
+    assert "screenHistory(payload.view, box)" in screen
+    assert "vocab.screen_cell_order" in screen and "more.appendChild(item)" in screen
+    assert "more.open = true" in screen and "screen.absence" in screen
+    assert "out.push(screen, numbers)" in source
+    assert "block.section === 'q7'" in source and "dates.append(summary, node)" in source
+
 #: 一個 `/` 若前一個有意義字元是這些，就是正則的開頭而不是除號（標準啟發式）。
 _REGEX_PRECEDERS = set("(,=:[!&|?{};+-*%~^<>")
 
