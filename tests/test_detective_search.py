@@ -73,6 +73,30 @@ def test_current_pack_indexes_only_selected_files_and_keeps_original_questions(p
     assert "SEARCH.tsv" not in detective.listed_files(pack)
 
 
+@pytest.mark.parametrize("as_of", [None, date(2026, 5, 1)])
+def test_pack_holds_out_comparison_until_after_operating_estimate(pack, monkeypatch, as_of):
+    from alpha.providers import sns_questions
+
+    monkeypatch.setattr(sns_questions, "collect", lambda *a: {"questions": []})
+    cutoff = as_of
+    prompts = []
+    for value in ("營收共識 9876.54 億", "營收共識 1234.56 億", ""):
+        def consensus(ticker, *, as_of):
+            assert as_of == cutoff
+            return [value] if value else []
+
+        monkeypatch.setattr(detective, "consensus_lines", consensus)
+        detective.build_pack("AXTI", pack, rows=[], as_of=as_of, doc_dates={})
+        prompts.append((pack / "PROMPT.md").read_text(encoding="utf-8"))
+        comparison = (pack / "COMPARISON.md").read_text(encoding="utf-8")
+        assert (value or "沒有資料") in comparison
+        assert "COMPARISON.md" not in detective.listed_files(pack)
+        assert detective.make_reader(pack)("COMPARISON.md") is None
+        assert "Q1 從單位" in prompts[-1] and "主流程最後核對" in prompts[-1]
+        assert "9876.54" not in prompts[-1] and "1234.56" not in prompts[-1]
+    assert len(set(prompts)) == 1
+
+
 def test_backtest_index_is_built_from_packaged_text_only(pack):
     detective.build_pack("AXTI", pack, rows=[], as_of=date(2026, 5, 1), doc_dates={})
     text = (pack / "SEARCH.tsv").read_text(encoding="utf-8")
@@ -84,11 +108,13 @@ def test_backtest_index_is_built_from_packaged_text_only(pack):
 def test_masked_pack_includes_index_in_residual_check_and_never_reuses_stale_index(pack, monkeypatch):
     detective.build_pack("AXTI", pack, rows=[])
     def reject(texts, entries):
+        assert "COMPARISON.md" in texts
         assert "doc-001.txt" in texts["SEARCH.tsv"] and "a.txt" not in texts["SEARCH.tsv"]
         assert "AXT" not in texts["SEARCH.tsv"]
         return {"SEARCH.tsv": {"residual": 1}}
     monkeypatch.setattr(detective_backtest, "leak_check", reject)
     out = detective.build_pack("AXTI", pack, rows=[], as_of=date(2026, 5, 1), doc_dates={}, mask=True)
+    assert not (pack / "COMPARISON.md").exists()
     assert out["leaks"] and not (pack / "PROMPT.md").exists() and not (pack / "SEARCH.tsv").exists()
 
 
@@ -98,6 +124,7 @@ def test_missing_source_prevents_dispatch_of_old_index(pack, as_of):
     (detective.RAW_DIR / "a.txt").rename(detective.RAW_DIR / "different.txt")
     with pytest.raises(FileNotFoundError):
         detective.build_pack("AXTI", pack, rows=[], as_of=as_of, doc_dates={})
+    assert not (pack / "COMPARISON.md").exists()
     assert not (pack / "PROMPT.md").exists() and not (pack / "SEARCH.tsv").exists()
 
 
