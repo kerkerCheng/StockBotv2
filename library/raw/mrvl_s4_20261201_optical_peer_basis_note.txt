@@ -1,0 +1,6 @@
+SOURCE: Marvell Technology S-4，Qatalyst Partners Selected Companies Analysis，p.121，及 J.P. Morgan Lumentum 比較法
+URL: https://investor.marvell.com/sec-filings/all-sec-filings/content/0001104659-26-133358/tm2630233-1_s4.htm
+PUBLISHED: 2026-12-01
+RETRIEVED: 2026-12-18
+STORAGE: repo_note
+NOTE: Qatalyst 採 2026-10-30 收盤比 2028 曆年第三方估計 non-GAAP EPS。資料中心光學四家公司，Corning 19.0 倍、Ciena 16.8 倍、Coherent 12.7 倍、Applied Optoelectronics 7.8 倍。J.P. Morgan 另為 Lumentum 選取 13 至 22 倍，非 Coherent 交易倍數。合併仍有監管等條件。

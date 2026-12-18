@@ -1,0 +1,6 @@
+SOURCE: TrendForce 公開新聞稿，EML and CW-DFB LD Chips Become Strategic Assets in the AI Era
+URL: https://www.trendforce.com/presscenter/news/20261216-13355.html
+PUBLISHED: 2026-12-16
+RETRIEVED: 2026-12-18
+STORAGE: repo_note
+NOTE: 第三方預測 2031 全球 CW-DFB 需求 40.71 億顆，跨規格。矽光 NPO 中國 100mW、3.2 Tb/s 或在 2027 下半年較普及，北美 400mW、6.4 Tb/s 或在 2029–2030 才進市場；未把某一版本指給 Coherent 的新客戶。另稱 Coherent 已開始量產 320 × 320 光路交換器，未列客戶與金額。

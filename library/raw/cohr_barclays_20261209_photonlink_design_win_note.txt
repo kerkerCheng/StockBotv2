@@ -1,0 +1,17 @@
+SOURCE: Coherent Corp.｜2026 Barclays Global Technology Conference，Jim Anderson 答 Thomas O’Malley（第三方轉錄，發行人自述）
+URL: https://stockanalysis.com/stocks/cohr/transcripts/827871-barclays-24th-annual-global-technology-conference/
+活動原站 https://ir.coherent.com/news-events/events
+PUBLISHED: 2026-12-09（會議日，13:25 PST）
+RETRIEVED: 2026-12-18（以下依逐字稿的發問順序）
+STORAGE: repo_note
+[PhotonLink，分析師問五年案，連續兩答的定位字]
+"Multi-billion-dollar new design win."
+"The one that I just mentioned is in addition to that."
+NOTE: 執行長說另一個大型資料中心 NPO 設計案採用高功率 CW 雷射與更多 PhotonLink 元件，規模數十億美元，另於原約 200 億美元五年案。未具名、未給該案最低量、逐年金額或收款，沒有把新案指為 400mW。再次指明五年案以 400mW 為核心並含其他元件，說的是正在投入生產。
+[Long-term agreements，供應、最低採購與預付]
+"usually there's some sort of minimum take-or-pay commitment"
+NOTE: 泛指長約慣例，供應承諾多為三至五年，通常有某種未足額提貨也須付費的安排及期初付款。不能證明五年案全額不可取消。管理層說近四季從客戶收到的資金高於投入的資本開支，未拆範圍，不能等同合約負債增加額或把投資款當預收。
+[PhotonLink，應用先後與每顆可供內容]
+NOTE: 先 CPO，NPO 可能 2027 年底前後有少量收入，2028 年較多。也可提供連接器整合光源與 VCSEL。100 Tb/s 晶片全部採用 PhotonLink 時估可供約 15,000 美元。2027 年 1–3 月平台營收仍估逾 1 億美元、年底當季年化至少 10 億。均非單顆雷射售價或單案金額。
+[毛利與產能]
+NOTE: 六吋占比和投入效益見 cohr_barclays_conference_2026_12_09_six_inch_mix_excerpt.txt。新產品組合、定價與自製率是毛利來源，未給 NPO 淨利率。OCS 未按產品線單列營收。

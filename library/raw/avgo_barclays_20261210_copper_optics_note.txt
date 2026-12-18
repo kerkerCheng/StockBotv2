@@ -1,0 +1,7 @@
+SOURCE: Broadcom 2026 Barclays Global Technology Conference，銅線距離及 Tomahawk 問答（發行人自述，第三方轉錄）
+URL: https://stockanalysis.com/stocks/avgo/transcripts/830203-barclays-24th-annual-global-technology-conference/
+PUBLISHED: 2026-12-10（會議日）
+RETRIEVED: 2026-12-18
+STORAGE: repo_note
+"you can actually drive copper 3 meters, 4 meters, up to 5 meters"
+NOTE: 機櫃內短距離的成本與功耗理由。400G SerDes 另稱已可跑數米，未給相同量產距離。也提供可插拔、CPO 和 NPO 方案；美國、新加坡自製雷射且擬擴產。未說特定客戶把原定光連線延後一代。

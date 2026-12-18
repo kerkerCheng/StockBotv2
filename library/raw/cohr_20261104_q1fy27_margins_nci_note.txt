@@ -1,0 +1,13 @@
+SOURCE: Coherent FY2027 第一季 10-Q Note 13、流動性、損益表及發布稿 GAAP 至 non-GAAP 調節
+URL: https://www.sec.gov/Archives/edgar/data/820318/000082031826000023/iivi-20260930.htm
+URL: https://ir.coherent.com/news-releases/news-release-details/coherent-corp-reports-first-quarter-fiscal-2027-results
+PUBLISHED: 2026-11-04
+RETRIEVED: 2026-12-18
+STORAGE: repo_note
+[Note 13]
+"the Company’s ownership interest in the Class A Common units of Silicon Carbide LLC was reduced to approximately 75%"
+NOTE: Denso 及 Mitsubishi Electric 各約 12.5%。這是子公司權益，不能套整個集團。10-Q 受限現金說明 5.83 億美元中 5.81 億限該子公司使用；未核到章程的完整贖回權。當季非控制權益分攤虧損。
+[損益與調節，單位美元]
+NOTE: 9 月季 XBRL RevenueFromContractWithCustomerExcludingAssessedTax 2370324000、NetIncomeLoss 384673000，歸母。發布稿調節表 Net earnings attributable to Coherent Corp. on non-GAAP basis 為 422.0 百萬。調節包含股酬、收購無形資產攤銷及稅務差異。實際加權稀釋股數約 202.0 百萬，與卡以封面股數加當季稀釋增量不同。
+[訂單]
+NOTE: 2026-08-14 10-K 與 11-04 10-Q 的 Backlog and Other 在無形資產表，無法據此補在手訂單或剩餘履約義務總額。年報專利與研發風險未給高功率單價。
