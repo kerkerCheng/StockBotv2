@@ -1282,12 +1282,9 @@ function screenHistory(view, box) {
   }
 }
 
-/** 快篩（9C.2 物化好的 `three_lines.screen`）：每格一行＝欄名、值、口徑一句；缺席印缺席的中文。欄序照 `.meta.json` 的
- *  `screen_cell_order`（9B 的封閉清單，不排序、不加判定欄）。「現價」那一格不印——頂端那一塊就是這一頁的現價，一頁只有一個現價；
- *  其餘格的價格日期寫在各自的口徑後面。數字只排版（億／倍／％），不換算。 */
+// 快篩比較營收與自身歷史。估值門檻只在個股三條線呈現，原始格與算法留在物化資料。
 function screenBlock(payload) {
   const lines = payload.three_lines;
-  const vocab = (VOCAB && VOCAB.three_lines) || {};
   const box = el('div', 'shallow-block tl-screen');
   box.appendChild(el('div', 'group-title', '快篩'));
   const screen = lines && lines.screen;
@@ -1311,52 +1308,28 @@ function screenBlock(payload) {
     facts.push('距 52 週高點 ' + screenCellText(high));
   }
   if (facts.length) box.appendChild(el('div', 'tl-trend-line', facts.join('　')));
-  const more = el('details', 'tl-method');
+  const notes = [];
   const cap = cells.market_cap;
-  const size = cap && !cap.absence_kind ? '市值 ' + screenCellText(cap) + ' · ' : '';
-  more.appendChild(el('summary', null, size + '其他數字與快篩算法'));
-  if (Object.values(cells).some((c) => c?.absence_kind) || !facts.length) more.open = true;
-  const scale = cells.asked_net_income?.basis;
-  if (scale) more.appendChild(el('p', 'row-reason', '快篩統一假設用' + scale + '。三條線另用個股假設，兩者分開看。'));
-  box.appendChild(more);
-  const order = (vocab.screen_cell_order || Object.keys(cells)).filter((key) => key !== 'price');
-  const labels = vocab.screen_labels || {};
-  const plain = vocab.screen_plain || {};
-  order.forEach((key) => {
-    const cell = cells[key];
-    if (!cell) return;
-    const item = el('div', 'tl-screen-row');
-    item.appendChild(el('span', 'tl-screen-label', labels[key] || cell.label || key));
-    item.appendChild(el('span', 'tl-screen-value', screenCellText(cell)));
-    // 每格底下一句它是什麼意思（2026-12-09 讀①：「EV/共識營收能代表啥」；字只住 `alpha.three_lines.SCREEN_PLAIN`）；
-    // 缺席印為什麼。算式（`basis`）給查核、不上人讀的那一面——滑鼠停留看得到
-    const said = cell.absence_kind ? (cell.reason || '') : (plain[key] || cell.basis || '');
-    if (said) {
-      const line = el('div', 'row-reason', said);
-      if (!cell.absence_kind && cell.basis) line.title = `怎麼算：${cell.basis}${cell.as_of ? `（${cell.as_of}）` : ''}`;
-      item.appendChild(line);
-    }
-    more.appendChild(item);
-  });
-  const ctx = screen.consensus_context || {};
-  const said = [['eps', 'EPS'], ['revenue', '營收']].filter(([k]) => ctx[k])
-    .map(([k, label]) => `${label} ${ctx[k].fiscal_label || '年度不明'}・${ctx[k].analyst_count ?? '?'} 家`);
-  if (said.length) more.appendChild(el('div', 'row-reason', '「明年」是共識那一列的會計年度：' + said.join('／')));
+  if (cap && !cap.absence_kind && Number.isFinite(cap.value)) notes.push('市值 ' + screenCellText(cap));
+  if (pe && !pe.absence_kind && Number.isFinite(pe.value) && Number.isFinite(pe.detail?.analyst_count)) {
+    notes.push('每股盈餘預估 ' + pe.detail.analyst_count + ' 家');
+  }
+  if (notes.length) box.appendChild(el('div', 'row-reason', notes.join(' · ')));
+  for (const [cell, label] of [[pe, '共識本益比'], [high, '距 52 週高點'], [cap, '市值']]) {
+    if (cell?.absence_kind) box.appendChild(el('div', 'row-reason', label + ' ' +
+      (cell.reason || absenceLabel(cell.absence_kind) || cell.absence_kind)));
+  }
+  if (!facts.length && !notes.length && ![pe, high, cap].some((cell) => cell?.absence_kind)) {
+    box.appendChild(el('div', 'row-reason', '尚無可比較的行情與預估'));
+  }
   return box;
 }
 
-/** 快篩一格的字：缺席印缺席的中文；金額 億／萬＋幣別、倍數「x 倍」、比例「％」；區間印「低–高」。只排版。 */
+// 快篩的三個純量只排版，日期和幣別由物化結果提供。
 function screenCellText(cell) {
-  if (cell.absence_kind) return `—（${absenceLabel(cell.absence_kind) || cell.absence_kind}）`;
-  const one = (v) => {
-    if (typeof v !== 'number' || !isFinite(v)) return '—';
-    if (cell.unit === 'fraction') return fmtRatioPct(v, 1);
-    if (cell.unit === 'ratio') return `${fmtNumber(v, 1)} 倍`;
-    return fmtBig(v);
-  };
-  const value = cell.value;
-  const text = value && typeof value === 'object' ? `${one(value.low)}–${one(value.high)}` : one(value);
-  return cell.unit === 'money' && cell.currency ? `${text} ${cell.currency}` : text;
+  if (cell.unit === 'fraction') return fmtRatioPct(cell.value, 1);
+  if (cell.unit === 'ratio') return fmtNumber(cell.value, 1) + ' 倍';
+  return fmtBig(cell.value) + (cell.currency ? ' ' + cell.currency : '');
 }
 
 /** 淺寫頁首（2026-11-27 使用者「走2」：沒做深的檔「我看不懂」、不知道要不要做深）：標題一句＋三四段，句尾〔來源〕畫成

@@ -36,8 +36,12 @@ def test_screen_keeps_the_series_and_clock_without_changing_the_model() -> None:
     assert not any(token in trend for token in ("fetch(", "AXTI", "innerHTML"))
     screen = source.split("function screenBlock(", 1)[1].split("\n}\n", 1)[0]
     assert "screenHistory(payload.view, box)" in screen
-    assert "vocab.screen_cell_order" in screen and "more.appendChild(item)" in screen
-    assert "more.open = true" in screen and "screen.absence" in screen
+    for field in ("pe_next", "drawdown_52w", "market_cap", "analyst_count",
+                  "cell.reason", "absenceLabel", "screen.absence"):
+        assert field in screen
+    for retired in ("tl-method", "tl-screen-row", "asked_net_income", "asked_net_margin",
+                    "asked_vs_consensus", "其他數字與快篩算法", "快篩統一假設"):
+        assert retired not in screen
     assert "out.push(screen, numbers)" in source
     assert "block.section === 'q7'" in source and "dates.append(summary, node)" in source
 
