@@ -53,7 +53,12 @@ Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json    # 每步 st
 不跨供應商重試。Drain 由自己的設定選擇執行器，沒有 `drain.executor` 的版本仍用 Claude。互動工具 `triage_catchup.py`、`trial_daily_brief.py`
 使用 Daily 的 executor 與同一組提議檢查。分類補跑仍須持互動鎖，短版試跑只寫指定的副本。
 `python -m crons.llm_quota --probe` 依目前設定查額度。Codex 只查 App Server，Claude 才跑零工具回合。
-正式收據核對用 `python -m scripts.codex_daily_acceptance --date 2026-12-17`。
+正式收據核對用 `python -m scripts.codex_daily_acceptance --date YYYY-MM-DD`，日期填排程當天的台北日期。
+雷達的 `apply.rejected` 沿用原始計數（含去重）。驗收只在同輪提議、搜尋、套用與收據的網址、編號和數量一致，
+且所有拒收都因重複時，將這幾筆列為 `deduplicated`。真正拒收、缺件或跨輪仍報錯。其他步驟沒有去重例外。
+若 `07c` 失敗，先跑 `python -m engine_b.cli classification-health` 分辨當前缺口與舊收據。
+做深點名要依 research-drain 登記、分類再停放。歷史停放件由 signal-triage 核對，使用
+`python scripts/backfill_lead_classification.py --from-json <分類檔>` 先預覽範圍，核准範圍內才加 `--apply`。
 [遷移、執行紀錄與 sandbox impact review 五步](plans/2026-12-16-codex-migration.md)。
 
 每次先檢查官方 Windows 套件、ChatGPT 登入及工作目錄。登入失敗時用同一個 Windows 使用者在 Codex 重新登入，

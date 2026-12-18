@@ -70,6 +70,8 @@ MOPS_BATCH_SOURCE_PREFIX = "mops-batch:"
 #: （`filter`）。它算一個來源（抓不到要進段 1 的失敗清單），但回補登記的 lead 照樣是 `mops:<代號>`——同一則重訊不分
 #: 每日抓到還是回補抓到。⚠ 同樣不用 `mops:` 開頭（理由同上）。
 MOPS_HISTORY_SOURCE_PREFIX = "mops-history:"
+#: 做深點名（使用者、互動或排程）共用同一種工單。
+DEEP_DIVE_SOURCE = "directed:deep_dive"
 
 
 class LeadStateError(ValueError):
@@ -795,6 +797,14 @@ def reconcile_action_leads(
     return {"at": stamp, "examined": examined, "moved": moved}
 
 
+def _require_dive_classification(lead_id: str, lead: Mapping[str, Any]) -> None:
+    """做深工單在停放或事後補追源收據時，不得留下隔天才報錯的分類缺口。"""
+    if lead.get("source") == DEEP_DIVE_SOURCE and _missing_trace_classification(lead):
+        raise LeadStateError(
+            f"{lead_id} 做深工單缺分類，請先依 research-drain 做深登記執行 triage 再停放。"
+            "已停放的舊工單用 backfill_lead_classification.py --from-json 補分類。")
+
+
 def advance(
     store: dict[str, Any],
     lead_id: str,
@@ -824,9 +834,16 @@ def advance(
         raise LeadStateError(
             f"{lead_id} 被排回前的結論是 trace_status={previous}（停放理由：{str(refs_before.get('parked_reason') or '')[:80]}）；"
             f"這次要改成 {incoming}——確定前次結論不再成立就加 --replace-trace-status（舊值會留在 trace_history）")
+    restored = None
     if to_status == "parked":
-        _refuse_parking_a_live_action(lead_id, {**refs_before, **cleaned_ref})
         merged = {**refs_before, **cleaned_ref}
+        _refuse_parking_a_live_action(lead_id, merged)
+        # 直接停回去改觸發條件時沿用解除停放前的收據。先驗預計寫入的狀態，再動原件。
+        if lead["status"] == "pending" and not lead.get("triage"):
+            last = (lead.get("triage_history") or [None])[-1]
+            if isinstance(last, dict) and last.get("superseded_reason") == "un-park（advance pending）":
+                restored = dict(last["triage"])
+        _require_dive_classification(lead_id, {**lead, "refs": merged, "triage": restored or lead.get("triage")})
         trigger = str(merged.get("trace_next_trigger") or "").strip()
         explicit = {"trace_trigger_kind", "trace_trigger_entities"} & set(cleaned_ref)
         requires_user = str(merged.get("trace_requires_user") or "").lower() in {"1", "true", "yes"}
@@ -865,11 +882,8 @@ def advance(
                 "status": current, "triage": dict(lead["triage"]), "superseded_at": stamp,
                 "superseded_reason": "un-park（advance pending）"})
         lead["triage"] = None
-    elif current == "pending" and to_status == "parked" and not lead.get("triage"):
-        # 解除停放後沒有重新 triage 就直接停回去（改觸發條件的那條路）：判斷沒變，放回剛移走的那份收據
-        last = (lead.get("triage_history") or [None])[-1]
-        if isinstance(last, dict) and last.get("superseded_reason") == "un-park（advance pending）":
-            lead["triage"] = dict(last["triage"])
+    elif restored is not None:
+        lead["triage"] = restored
     if cleaned_ref:
         _record_trace_history(lead, cleaned_ref, at=stamp)
         lead["refs"].update(cleaned_ref)
@@ -913,6 +927,8 @@ def annotate_refs(
         raise ValueError("refs 不可為空")
     cleaned = validate_ref_updates(refs)
     lead = _require(store, lead_id)
+    if lead["status"] == "parked":
+        _require_dive_classification(lead_id, {**lead, "refs": {**(lead.get("refs") or {}), **cleaned}})
     lead.setdefault("refs", {})
     trigger = str(cleaned.get("trace_next_trigger") or "").strip()
     if (lead.get("status") == "parked" and trigger
@@ -1952,6 +1968,13 @@ def classification_gaps(store: dict[str, Any]) -> list[dict[str, Any]]:
     return sorted(rows, key=lambda row: row["lead_id"])
 
 
+def _missing_trace_classification(lead: Mapping[str, Any]) -> bool:
+    from engine_b import priority
+
+    return (has_trace_receipt(lead) and (lead.get("triage") or {}).get("decision") != "no_go"
+            and not priority.classification(lead))
+
+
 def dormant_classification_gaps(store: dict[str, Any]) -> list[dict[str, Any]]:
     """停放中、叫得回 pq1（`has_trace_receipt`）、卻沒有分類的 lead——排回那一刻就會變成 `classification_gaps`。
 
@@ -1961,13 +1984,9 @@ def dormant_classification_gaps(store: dict[str, Any]) -> list[dict[str, Any]]:
     no_go 不算（FILTER 不寫 classification）；`applied` 是終局，叫不回來，也不算。
     """
 
-    from engine_b import priority
-
     rows: list[dict[str, Any]] = []
     for lead_id, lead in store["leads"].items():
-        if lead.get("status") != "parked" or not has_trace_receipt(lead):
-            continue
-        if (lead.get("triage") or {}).get("decision") == "no_go" or priority.classification(lead):
+        if lead.get("status") != "parked" or not _missing_trace_classification(lead):
             continue
         rows.append({
             "lead_id": lead_id,

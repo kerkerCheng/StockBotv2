@@ -314,7 +314,10 @@ verdict、理由與引文——程式會不會照預篩的「無關」讓等待�
 - ⓑ″ **騎舊讀圖／新邊沒讀**（⑤「敘事該重寫」點名、候選板 `rewrite[]` 寫出哪條邊與哪幾份文件）：騎舊讀圖＝讀新讀圖並換騎；新邊沒讀＝讀列出的文件、照讀到的改寫正文並把文件放進該格 `evidence_refs`（判斷不變也要引）。
 - ⓑ‴ **判讀變了／家數變了**（候選板 `rewrite[]`）：正文最後一次改動時騎的讀圖，與現行讀圖判讀或供給側家數不同——**換騎不夠，正文要改**（寫入端拒收正文一字不改的換騎）。
 - ⓑ⁗ **裁決點過了**（failure log #150）：何時格寫的日子過了、點名的 SEC 定期報告已交、或佔位字指的事件已過——先讀文件或結果、照讀到的改正文，再改成下一個裁決點（佔位字單獨寫，每個月都有的月營收寫「每月 10 日前」）。
-- ⓒ 寫新的一版 `python -m alpha brief <T> --add spec.json`，`acknowledged_touched[]` **逐條處置本公司名下所有**該重寫的 watch（`still_holds`／`thesis_changed`／`retired`／`confirmed`＋一句 note）——**不列就拒收**；寫入收據點名的上一版後新進一手逐則核閱。
+- ⓒ 用 `python -m alpha brief <T> --add spec.json` 追加一版 **A3 研究敘事**。換版前核對 `supersedes_id` 與最新版本，逐則核閱上一版後新進的一手資料。
+  寫入後新舊兩版都留在帳上。說明寫入目的時，列出公司、換版依據、哪些賭注或驗證條件有變、候選狀態及相關等待的變動。
+  `acknowledged_touched[]` 要逐條處置本公司名下該重寫的等待（`still_holds`／`thesis_changed`／`retired`／`confirmed` 加一句理由），漏列就拒收。
+  這裡的 `thesis_changed` 記錄敘事等待的處置。獨立 thesis 與其 lifecycle 仍須人工核准。若命令被拒，保留原因與未完成項，不能換身分或另走寫入路徑。
 - ⓓ **加碼條件**（`confirm[]`、watch 帶 `condition_role=confirm`）：**觸及＝結構確認提醒，不是買進訊號**——新版以 `confirmed` 處置並寫明狀態換不換；到期沒觸及亦照實處置。持有或可開（非「不要」）的敘事必寫；持有但判「不要」的持股其反證與加碼住 thesis，走 thesis mutation（人工 gate）。
 
 > **Phase 9A Step 9A.4 退役清單（不再在 drain 重複維護，2026-12-06）**：

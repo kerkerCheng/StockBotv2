@@ -1632,7 +1632,7 @@ def build_parser() -> argparse.ArgumentParser:
     brief = sub.add_parser("brief", help="投資人短評 ledger（七格前因後果；文字 session 寫、數字 authority 填）")
     brief.add_argument("ticker")
     brief.add_argument("--list", action="store_true", help="（預設）列出 ledger")
-    brief.add_argument("--add", help="append 一筆短評（JSON spec 檔路徑；七格缺一不可）")
+    brief.add_argument("--add", help="用七格 JSON 追加一版 A3 研究敘事，更新候選判斷與相關等待。獨立 thesis 及其生命週期另走人工核准。")
     brief.add_argument("--retract", help="append 一筆撤回紀錄（指定 brief_id）")
     brief.add_argument("--rationale", help="撤回理由")
     brief.add_argument("--show", nargs="?", const="current",

@@ -5,7 +5,7 @@ from datetime import date, datetime, timezone
 import pytest
 
 from crons import codex_step, daily_task, llm_step
-from engine_b import routine_config
+from engine_b import radar, routine_config
 from scripts.codex_daily_acceptance import inspect_day
 
 
@@ -43,7 +43,7 @@ def run(tmp_path):
                                        codex_policy={"profile": "daily", "web_search": bool(observe)})
         daily.llm_runner = fake
         daily._llm_propose(step, now)
-    daily.save_record()
+    _apply_radar(daily)
     for kind in ("heartbeat", "brief"):
         (out / f"{kind}_{daily.date}.md").write_text("ok", encoding="utf8")
     for kind, status in (("brief_send", "sent"), ("drain_trigger", "triggered"), ("drain_run", "running")):
@@ -51,6 +51,28 @@ def run(tmp_path):
                                                     "at": now.isoformat(), "started_at": now.isoformat(),
                                                     "finished_at": now.isoformat()})
     return daily
+
+
+def _apply_radar(daily, *urls):
+    spec = daily._llm_task("radar")
+    proposals = json.loads(spec["result"].read_text(encoding="utf8"))
+    if urls:
+        batch = json.loads(spec["batch"].read_text(encoding="utf8"))
+        batch["requests"][0]["max_items"] = 5
+        _save(spec["batch"], batch)
+        proposals["items"] = [dict(url=url, fact="新產線", scope="theme") for url in urls]
+        proposals["no_material_change"] = False
+        search = proposals["search_calls"][0]
+        search.update(urls=["https://example.com/a"], titles={"https://example.com/a": "測試"})
+        proposals["search"] = llm_step.merge_search_records([search])
+        _save(spec["result"], proposals)
+    rows = {s["key"]: s for s in daily.record["steps"]}
+    rows["01c_radar_propose"]["proposed"] = len(proposals["items"])
+    rows["01e_radar_apply"].update(radar.apply(
+        spec["result"], spec["batch"], daily.run_id, store_path=daily.out_dir / "leads.json",
+        receipt_dir=daily.out_dir, today=date.fromisoformat(daily.date)))
+    daily.save_record()
+    return daily.out_dir / f"radar_{daily.date}.json"
 
 
 def check(run):
@@ -76,6 +98,63 @@ def test_radar_refusal_keeps_step_evidence_even_without_a_proposal(run):
     assert result["status"] == "failed" and result["errors"] == ["模型回合或工具事件未通過檢查"]
     assert radar["steps"] == ["capability_violation", "ok", "skipped"]
     assert radar["calls"] == 1 and "缺本輪提議檔" in radar["errors"]
+
+
+def test_radar_duplicate_is_accounted_for_but_other_rejections_still_fail(run):
+    _apply_radar(run, "https://example.com/a", "https://EXAMPLE.com/a/#fragment")
+    result = check(run)
+    assert result["status"] == "ok", result
+    task = result["tasks"]["radar"]
+    assert task["apply"]["new"] == task["apply"]["rejected"] == task["deduplicated"] == 1
+    _apply_radar(run, "https://example.com/a")  # 已在池內，整輪只有重複
+    assert check(run)["status"] == "ok"
+    _apply_radar(run, "https://example.com/a", "https://example.com/b")
+    assert check(run)["status"] == "failed"
+
+
+@pytest.mark.parametrize("damage", ["missing", "run", "date", "session", "count", "reason", "id",
+                                     "url", "accepted", "daily", "negative", "bool", "other", "fact", "search"])
+def test_duplicate_needs_matching_radar_receipt(run, damage):
+    path = _apply_radar(run, "https://example.com/a", "https://example.com/a")
+    receipt = json.loads(path.read_text(encoding="utf8"))
+    row = next(s for s in run.record["steps"] if s["key"] == "01e_radar_apply")
+    if damage == "missing":
+        path.unlink()
+    elif damage == "run":
+        receipt["run_id"] = "old"
+    elif damage == "date":
+        receipt["date"] = "2026-12-16"
+    elif damage == "session":
+        receipt["sessions"] = []
+    elif damage == "count":
+        receipt["summary"]["duplicate"] = row["summary"]["duplicate"] = 2
+    elif damage == "reason":
+        receipt["rejected"][0]["reason"] = row["rejected"][0]["reason"] = "invalid"
+    elif damage == "id":
+        receipt["rejected"][0]["lead_id"] = row["rejected"][0]["lead_id"] = "unrelated"
+    elif damage == "url":
+        receipt["accepted"][0]["url"] = "https://example.com/b"
+    elif damage == "accepted":
+        receipt["accepted"].clear()
+    elif damage == "daily":
+        row["rejected"] = []
+    elif damage in ("negative", "bool"):
+        receipt["summary"]["new"] = row["summary"]["new"] = True if damage == "bool" else -1
+    elif damage in ("fact", "search"):
+        result = run._llm_task("radar")["result"]
+        proposals = json.loads(result.read_text(encoding="utf8"))
+        if damage == "fact":
+            proposals["items"][1]["fact"] = ""
+        else:
+            proposals["search_calls"][0].update(urls=[], titles={})
+            proposals["search"] = llm_step.merge_search_records(proposals["search_calls"])
+        _save(result, proposals)
+    else:
+        next(s for s in run.record["steps"] if s["key"] == "07b_triage_apply")["summary"]["rejected"] = 1
+    if damage != "missing":
+        _save(path, receipt)
+    run.save_record()
+    assert check(run)["status"] == "failed"
 
 
 def test_clean_process_exit_does_not_hide_a_research_error(run):

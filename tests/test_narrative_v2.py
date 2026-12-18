@@ -430,6 +430,28 @@ def test_supersede_closes_only_active_watches_and_the_next_write_must_acknowledg
     assert second["registered"] and second["relinked"] == []
 
 
+def test_scheduled_rewrite_appends_research_and_updates_only_brief_watches(tmp_path, monkeypatch):
+    from engine_b import writer_lock as lock
+
+    ctx = _ctx(lifecycle={"other": {"status": "active"}})
+    first = _write(tmp_path, _record(), ctx)
+    original = Path(first["path"]).read_bytes()
+    external = _wake_brief(ctx, company=OTHER)
+    untouched = copy.deepcopy(external)
+    monkeypatch.setenv(lock.OWNER_ENV, lock.DRAIN_OWNER)
+    monkeypatch.setenv(lock.BORROW_ENV, "test-borrow")
+    slots = _slots(wmbt="必須為真：客戶採用六吋規格，若客戶改採其他規格就重看。")
+    slots["our_bet"]["text"] = "押六吋基板出貨，供給仍追不上客戶的需求。"
+    second = _write(tmp_path, _record(author=lock.DRAIN_OWNER, supersedes=first["brief_id"],
+                                      slots=slots, disproof=[_disproof(condition=_CHANGED)]), ctx)
+    records, errors = read_brief_records(T, directory=tmp_path / "briefs")
+    assert not errors and [r.brief_id for r in records] == [first["brief_id"], second["brief_id"]]
+    assert Path(second["path"]).read_bytes().startswith(original)
+    assert second["consumed"] == first["registered"] and len(second["registered"]) == 1
+    assert ctx.watches["watches"][-1]["expires"] == FAR
+    assert external == untouched and ctx.lifecycle == {"other": {"status": "active"}}
+
+
 def test_a_rewrite_keeps_the_watch_of_a_condition_that_did_not_change(tmp_path: Path) -> None:
     """2026-11-27 使用者「沿用編號直接做完吧」：條件逐字相同的反證改掛到新版——id 不變、不收舊開新；位置變了照文字對
     （舊第 2 條成了新第 1 條）；條件改了字的照舊收舊開新。"""
@@ -638,6 +660,8 @@ def test_the_narrative_rewrite_segment_has_a_consumer_that_mentions_it() -> None
     assert seg.cost == "research" and "research-drain" in seg.consumer
     skill = (Path(__file__).resolve().parents[1] / "skills" / "research-drain" / "SKILL.md").read_text(encoding="utf-8")
     assert "narrative_rewrite" in skill and "acknowledged_touched" in skill
+    rewrite = skill.split("python -m alpha brief <T> --add spec.json", 1)[1].split("- ⓓ", 1)[0]
+    assert all(term in rewrite for term in ("A3 研究敘事", "supersedes_id", "獨立 thesis", "人工核准"))
 
 
 def test_disproof_counts_counts_new_narrative_conditions_once_and_links_not_at_all() -> None:

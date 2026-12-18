@@ -94,6 +94,7 @@ def scheduled(monkeypatch):
     s = leads.empty_store()
     lease = dict(lease_id="one")
     monkeypatch.setenv(lock.OWNER_ENV, lock.DRAIN_OWNER)
+    monkeypatch.setenv(lock.BORROW_ENV, "test-borrow")
     monkeypatch.setattr(lock, "require_writer", lambda: lease)
     monkeypatch.setattr(auto, "_now", lambda: NOW)
     cfg = dict(configured=True, enabled=True, trial_from_date=NOW.date(), trial_until_date=NOW.date(), wrap_up=(7, 20))
@@ -218,10 +219,20 @@ def test_story_quote_glob_and_skipped_cold_read_rejected(tmp_path, scheduled):
     assert not stories._ledger(tmp_path).exists()
 
 
+def test_story_borrow_without_scheduled_owner_still_refused(tmp_path, monkeypatch, scheduled):
+    folder = stories._layout(tmp_path)
+    monkeypatch.delenv(lock.OWNER_ENV)
+    with pytest.raises(story_pages.ContractViolation, match=lock.OWNER_ENV):
+        stories._add(tmp_path, folder)
+    assert not stories._ledger(tmp_path).exists()
+
+
 def test_story_maintenance_only_when_needed(tmp_path, monkeypatch, scheduled):
     folder = stories._layout(tmp_path)
+    # 只在暫存資料夾建立上一輪的互動舊頁，對版時還原排程身分與借鎖。
     with monkeypatch.context() as m:
         m.delenv(lock.OWNER_ENV)
+        m.delenv(lock.BORROW_ENV)
         old, _ = stories._add(tmp_path, folder)
     monkeypatch.setattr(story_pages, "current_pages", lambda **kw: ({CID: old}, []))
     with pytest.raises(story_pages.ContractViolation, match="舊版敘事自己登記"):

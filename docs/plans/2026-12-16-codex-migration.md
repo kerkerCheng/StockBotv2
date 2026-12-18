@@ -51,6 +51,23 @@ Daily 和 Drain 的執行器均為 Codex，沒有回退。06:44 短版寄出一�
 
 12-18 在原工作跑完後用 `python -m scripts.codex_daily_acceptance --date 2026-12-18`，另查當天 Drain 收據的 `init.interface`、收尾、工具結果、鎖和寄送。核對待做帳、線索、研究包、抽查與待審編號，並追蹤 AWS／意法半導體和那條假設。合成案例無法證明正式來源足以入圖，零包時逐項看原因。
 
+### 12-18 首次原生排程驗收與修法層級
+
+對照台北 06:00:47 至 06:57:04 的正式研究帳，9 筆敘事換版都宣告 `restates`（判斷不變），3 筆故事頁完成 `rebind`。這些紀錄無法證明執行器能改寫判斷或交一份修過正文的舊頁。
+
+- **敘事換版，顯形**。仕佳光子換版在 Python 啟動前被原生自動審核拒絕，審核把賭注與驗證條件連到獨立 thesis 人工核准。唯讀核對時草稿仍對著舊版，通過當下的敘事契約。共用步驟與 CLI 說明補齊 A3 追加、等待變動和獨立 thesis 的界線。審核仍按當次操作判斷，不能用放行規則保證結果。
+- **故事對版，修正測試**。在隔離目錄重現前一版故事的測試準備只移除身分、仍帶借鎖的問題。測試現在同時模擬排程身分與借鎖，只在建立舊頁時一併還原互動環境。缺身分卻帶借鎖仍拒收。正式故事程式不變。
+- **做深分類，擋在停放前**。AMKR 工單跳過 triage 直接帶追源收據停放，次晨分類檢查才發現。舊件只補分類，逐筆比對確認沒改其他內容。新增檢查沿用休眠缺口判準，包含先停放再補收據，保留解除停放再停回的原始分類與 no_go 例外。移除健康檢查會讓未分類的工單在排回時失去處理機會。
+- **雷達，修正驗收判準**。當日 15 則提議新增 12 則、去重 3 則。驗收逐筆對照該輪套用明細，仍列原拒收數。只刪除拒收檢查會漏掉無效資料、超額及未搜尋網址。回讀當日紀錄仍為 review，保留當時的分類失敗和研究錯誤。
+
+**Sandbox impact review 五步**
+
+1. 兩個執行器共用既有 skill 與 CLI。沒有新增命令或轉接層，沒有更動原生審核、權限設定或永久放行規則。
+2. 敘事入口會追加研究版本並登記、沿用或處置相應等待。獨立 thesis 與生命週期、入圖、Engine C 判讀、實盤決定仍需人工核准。
+3. 分類檢查沿用現有寫入者與收據，驗收程式唯讀。測試以暫存資料驗證排程身分，正式身分和鎖檢查照舊。
+4. 反測 `python -m pytest -q tests/test_narrative_v2.py tests/test_research_delivery.py tests/test_codex_drain_executor.py tests/test_engine_b_leads.py tests/test_backfill_lead_classification.py tests/test_codex_daily_acceptance.py`，另跑 `python -m engine_b.cli classification-health` 和 `python -m audit invariants`。
+5. `python -m scripts.codex_daily_acceptance --date 2026-12-19` 核對下一輪，另查敘事版本、等待、故事對版與原生拒絕紀錄。沒遇到適用個案就標未驗到。原始收據保留，不用事後修補取代正式結果。
+
 ## 供分段量測的既有紀錄
 
 | 來源 | 設定 | 每次呼叫與失敗 |

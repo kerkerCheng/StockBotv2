@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 from datetime import date, datetime
 import json
 from pathlib import Path
@@ -9,6 +10,7 @@ from pathlib import Path
 from crons.daily_task import DAILY_STEPS, OUT_DIR
 from crons.codex_step import SEARCH_TASKS
 from crons.llm_step import merge_search_records
+from engine_b import leads, radar
 
 # 正式產物檔名、批次欄位與提議欄位。套用步驟與完整性檢查依 Daily 清單核對。
 ARTIFACTS = {
@@ -28,6 +30,45 @@ def _read(folder: Path, name: str, day: str) -> dict:
     return data
 
 
+def _radar_deduplicated(folder, day, proposals, applied):
+    """用當輪收據核對去重。不能拿日後會變動的 lead 池當作當時的證明。"""
+    receipt = _read(folder, "radar", day)
+    summary = applied["summary"]
+    accepted, rejected = receipt["accepted"], receipt["rejected"]
+    if not isinstance(accepted, list) or not isinstance(rejected, list):
+        raise ValueError("雷達明細格式錯誤")
+    if (receipt["schema"] != radar.RECEIPT_SCHEMA or receipt["date"] != day
+            or receipt["run_id"] != proposals["run_id"] or receipt["sessions"] != proposals["sessions"]
+            or receipt["summary"] != summary or applied["rejected"] != rejected[:30]):
+        raise ValueError("雷達收據與本輪不符")
+    for counts in (summary, receipt["summary"]):
+        if any(type(counts[k]) is not int or counts[k] < 0
+               for k in ("proposed", "new", "rejected", *radar.REJECT_REASONS)):
+            raise ValueError("雷達計數格式錯誤")
+    reasons = Counter(row["reason"] for row in rejected)
+    if (summary["proposed"] != len(proposals["items"]) or summary["new"] != len(accepted)
+            or summary["rejected"] != len(rejected) or summary["proposed"] != len(accepted) + len(rejected)
+            or reasons != Counter({k: summary[k] for k in radar.REJECT_REASONS})):
+        raise ValueError("雷達筆數或拒收理由不符")
+    if len(rejected) != reasons["duplicate"]:
+        raise ValueError("雷達有去重以外的拒收")
+    # 同批可能重複提議。與套用端共用正規化規則，逐筆核對網址、次數和線索編號。
+    if any(not str(row.get("fact") or "").strip() for row in proposals["items"]):
+        raise ValueError("雷達提議缺事實")
+    proposed = Counter(leads.lead_id_for(row["url"]) for row in proposals["items"])
+    searched = set()
+    for url in proposals["search"]["urls"]:
+        try:
+            searched.add(leads.lead_id_for(url))
+        except ValueError:
+            continue  # 與 radar.apply 一致，無法解析的搜尋結果不能支持任何提議。
+    if (not proposed.keys() <= searched or len({r["lead_id"] for r in accepted}) != len(accepted)
+            or any(r["lead_id"] != leads.lead_id_for(r["url"]) for r in accepted + rejected)
+            or Counter(r["lead_id"] for r in accepted + rejected) != proposed):
+        raise ValueError("雷達網址或線索編號不符")
+    return reasons["duplicate"]
+
+
 def _task(folder, day, run, rows, index):
     step, integrity, apply = DAILY_STEPS[index:index + 3]
     task = step.llm_task
@@ -45,8 +86,9 @@ def _task(folder, day, run, rows, index):
         errors.append("提議、完整性或套用未完成")
     if row.get("executor") != "codex":
         errors.append("執行器不符")
-    if any(summary.get(k) for k in ("rejected", "unanswered", "not_answered", "missing", "unsent",
-                                    "quote_rejected", "url_not_in_search", "wrong_call", "not_searched")):
+    if (task != "radar" and summary.get("rejected")) or any(summary.get(k) for k in (
+            "unanswered", "not_answered", "missing", "unsent", "quote_rejected",
+            "url_not_in_search", "wrong_call", "not_searched")):
         errors.append("套用有拒收或缺漏")
     if calls and (not row.get("configured_model") or not row.get("configured_effort")
                   or row["configured_model"] != run.get("llm_model")
@@ -87,6 +129,13 @@ def _task(folder, day, run, rows, index):
     sessions = [c.get("session_id") for c in calls if c.get("status") == "ok"]
     if proposals.get("sessions") != sessions or len(set(sessions)) != len(sessions):
         errors.append("session 對不上")
+    if task == "radar":
+        try:
+            data["deduplicated"] = _radar_deduplicated(folder, day, proposals, applied)
+        except (OSError, KeyError, TypeError, AttributeError, json.JSONDecodeError):
+            errors.append("雷達套用收據缺漏或毀損")
+        except ValueError as exc:
+            errors.append(str(exc))
     if task in SEARCH_TASKS:
         searches = proposals["search_calls"]
         if ([s.get("session_id") for s in searches] != sessions

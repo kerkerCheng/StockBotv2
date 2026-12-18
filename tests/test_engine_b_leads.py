@@ -1111,6 +1111,39 @@ def test_one_broken_parked_lead_does_not_block_the_whole_triage(monkeypatch, tmp
 _PASS = {"content_type": "structural_fact", "decision_impact": "candidate_set", "reason": "走圖問句"}
 
 
+def test_directed_dive_requires_classification_before_trace_park():
+    store = leads.empty_store()
+    lid, _ = leads.register(store, source="directed:deep_dive", url="deep-dive://TEST/2026-12-17")
+    ref = {"trace_status": "original_obtained", "parked_reason": "點名已完成"}
+    before = json.dumps(store)
+    with pytest.raises(leads.LeadStateError, match="做深工單缺分類"):
+        leads.advance(store, lid, "parked", ref=ref)
+    assert json.dumps(store) == before
+    leads.triage(store, lid, go=True, tier=4, reason="查證可承接工序", classification=_PASS,
+                 classified_by="interactive:directed")
+    receipt = store["leads"][lid]["triage"].copy()
+    leads.advance(store, lid, "parked", ref=ref)
+    leads.advance(store, lid, "pending")
+    leads.advance(store, lid, "parked")
+    assert store["leads"][lid]["triage"] == receipt
+    assert not leads.dormant_classification_gaps(store)
+
+
+def test_directed_dive_cannot_add_trace_after_park_but_filter_needs_no_classification():
+    store = leads.empty_store()
+    lid, _ = leads.register(store, source=leads.DEEP_DIVE_SOURCE, url="deep-dive://TEST/2026-12-18")
+    ref = {"trace_status": "not_pursued"}
+    leads.advance(store, lid, "parked")
+    before = json.dumps(store)
+    with pytest.raises(leads.LeadStateError, match="做深工單缺分類"):
+        leads.annotate_refs(store, lid, refs=ref)
+    assert json.dumps(store) == before
+    leads.advance(store, lid, "pending")
+    leads.triage(store, lid, go=False, tier=4, reason="取消")
+    leads.advance(store, lid, "parked", ref=ref)
+    assert not leads.dormant_classification_gaps(store)
+
+
 def test_classified_by_defaults_to_the_semantic_classifier_and_records_an_interactive_source() -> None:
     """Phase 4 Step 4.5b：PASS 分類是誰下的寫進收據；不給＝分類層（與舊行為相同）。"""
     store = leads.empty_store()

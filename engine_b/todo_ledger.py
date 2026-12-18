@@ -23,6 +23,8 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
+from engine_b.leads import DEEP_DIVE_SOURCE
+
 
 @dataclass(frozen=True)
 class LedgerRow:
@@ -113,8 +115,6 @@ LEDGER: tuple[LedgerRow, ...] = (
 )
 #: 每週要開的做深檔數（使用者 2026-12-04）；本週＝排程時區的週一起。使用者點名的也登同一種來源、一起算——額度是 token，不是誰點的
 DEEP_DIVES_PER_WEEK = 2
-#: 開一檔做深＝登記一則這個來源的 lead（refs：`deep_dive_ticker`、`picked_by`＝user／session；triage 理由＝「做深能回答什麼」那一句）
-DEEP_DIVE_SOURCE = "directed:deep_dive"
 LEDGER_KEYS: tuple[str, ...] = tuple(r.key for r in LEDGER)
 LEDGER_BY_KEY: Mapping[str, LedgerRow] = {r.key: r for r in LEDGER}
 
