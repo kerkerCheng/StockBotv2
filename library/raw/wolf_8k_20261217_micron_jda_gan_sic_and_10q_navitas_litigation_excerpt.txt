@@ -1,0 +1,40 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/895419/000119312526500457/d77365d8k.htm（src=1，Form 8-K 2026-12-17）；https://www.sec.gov/Archives/edgar/data/895419/000089541926000081/wolf-20260927.htm（src=2，Form 10-Q 2026-11-05）
+
+Excerpt:
+SOURCE: src=1 Wolfspeed, Inc. Form 8-K（accession 0001193125-26-500457）Items 1.01、3.02、8.01；src=2 Wolfspeed, Inc. Form 10-Q（2026-09-27 止季度，accession 0000895419-26-000081）或有事項附註的訴訟段
+PUBLISHED: src=1 2026-12-17；src=2 2026-11-05
+RETRIEVED: 2026-12-19（HTML 轉文字；逐字摘錄；段名為摘錄者所加）
+STORAGE: repo_excerpt（有限逐字節錄）
+VERIFY: 主 session 2026-12-19 以 verify_quotes.py 對本機原檔逐句核過（引號內逐字命中；空白正規化）
+NOTE: 兩份都是 Wolfspeed 的申報——對 Navitas 來說是對手／原告的一手，不是 Navitas 的自述。8-K 第 1.01 項有每股認購價與「15 日均價加兩成」的算法（價格資訊），每股價格不收。共同開發協議的全文與工作說明書沒有公開；「探索在美國製造 300mm 矽基氮化鎵功率元件」是意向句，沒有時程與金額。
+
+【src=1 美光私募：金額】
+"The aggregate gross proceeds to the Company from the Private Placement are expected to be approximately $200.0 million, excluding any proceeds the Company may receive upon exercise of the Pre-Funded Warrants."
+【src=1 美光私募：股數】
+"(i) 5,721,299 shares (the “Shares”) of the Company’s common stock, par value $0.00125 per share (the “Common Stock”), and (ii) pre-funded warrants (the “Pre-Funded Warrants,” and, together with the Shares, the “Securities”) to purchase up to an aggregate of 2,883,398 shares of Common Stock in a private placement (the “Private Placement”)."
+【src=1 共同開發協議：範圍】
+"On December 16, 2026, the Company entered into a Joint Development Agreement (“JDA”) with Micron pursuant to which the Company shall collaborate with Micron on the development of 300mm silicon carbide (SiC) and gallium nitride (GaN) materials, devices and applications, including data-center power solutions and applications for memory products, through mutually agreed statements of work (“SOWs”), with the first SOW related to developing 300mm silicon carbide solutions to address thermal challenges in advanced packaging, particularly for artificial intelligence (AI) data centers and other energy-intensive applications."
+【src=1 共同開發協議：探索美國製氮化鎵功率元件】
+"Pursuant to the JDA, the Company and Micron intend to explore other opportunities which may be of mutual interest and benefit, including the manufacture of certain products in the United States, such as GaN power semiconductor devices fabricated on 300mm silicon."
+【src=1 共同開發協議：期間與預付】
+"The JDA has an initial term of five years, and provides for Micron to prepay non-recurring engineering fees for agreed SOWs during the initial term in a total amount of $125 million (allocated at $25 million per contract year)."
+【src=1 轉租：預付租金】
+"Pursuant to the Subleases, Micron is expected to make a one-time payment for the real property interests of $275 million in total (the “Basic Rent Prepayment”) on December 18, 2026, subject to the satisfaction of certain payment conditions, to prepay the basic rent under the Subleases"
+【src=1 錢的用途：贖回 2030 年到期的優先擔保債】
+"to voluntarily redeem in full the Company’s outstanding Senior Secured Notes due 2030, with a contemplated redemption date of December 21, 2026, and an aggregate redemption price of approximately $723.7 million."
+【src=1 美國政府有條件貸款承諾】
+"contemplating a senior secured delayed draw term loan facility in an aggregate principal amount up to $1.5 billion (the “Facility”)"
+"Entry into the Facility on the contemplated terms (or any terms) remains subject to substantial conditions, including due diligence and the negotiation of definitive transaction documentation (“Definitive Agreements”)."
+【src=2 告 Navitas：起訴與標的】
+"The Company filed a complaint for patent infringement against Navitas Semiconductor Corp., Navitas Semiconductor Ireland, LLC, GeneSic Semiconductor LLC, and Navitas Semiconductor USA, Inc. (collectively, "Navitas") on July 7, 2026 in the United States District Court for the District of Delaware."
+"The complaint seeks injunctive relief and damages for infringement of five U.S. patents owned by the Company (U.S. Patent No. 8,169,005, U.S. Patent No. 10,998,418, U.S. Patent No. 10,886,396, U.S. Patent No. 10,749,443 and U.S. Patent No. 11,888,392) by Navitas' GaN-based FET products and SiC-based products."
+【src=2 告 Navitas：Navitas 的程序動作】
+"On September 9, 2026, Navitas filed a motion to transfer the case to the United States District Court for the Central District of California."
+"On October 9, 2026, Navitas again filed a motion to dismiss, and Wolfspeed responded in opposition to the motion to dismiss on October 23, 2026"
+"On October 16, 2026, Navitas filed three petitions for reexamination in the United States Patent and Trademark Office (“USPTO”) seeking the USPTO to reexamine the subject ‘005, ‘396 and ‘392 patents. On October 19, 2026, Navitas filed two petitions for reexamination on the remaining ‘443 and ‘418 patents. On October 27, 2026, Navitas filed a motion to stay the litigation pending the outcomes of the reexaminations."
+【src=2 告 Navitas：Wolfspeed 自己怎麼記帳】
+"While management believes the claims have merit, the outcome of these matters is inherently uncertain. Therefore, no amounts related to potential recoveries have been reflected in the consolidated financial statements"
+
+摘錄者的話（不是原文）：
+- 訴訟段沒有提到初步禁制令的聲請，也沒有開庭日期；我只讀了這一段，沒有查法院的案件紀錄。
+- 8-K 寫的資料中心電源與美國製氮化鎵是共同開發的範圍與意向，不是產品、訂單或產能。

@@ -35,6 +35,15 @@ NOTE: 這些是 NVIDIA 的夥伴名單與架構時程，不是採購文件：名
 "Internal to the compute rack is an 800 VDC to 54 VDC power shelf with 6x15 kW PSUs."
 【src=3 Option B 時程｜src=3】
 "The expected Option B deployment will be as soon as Q3 2027."
+【src=3 Option A 是什麼（2026-12-19 補）｜src=3】
+"Option A introduces 800 VDC in the whitespace through localized conversion using dedicated Power Racks positioned adjacent to compute racks."
+【src=3 Option B 是什麼（2026-12-19 補）｜src=3】
+"This approach introduces 800 VDC at cluster-level using centralized (end-of-row) rectification and row-level DC distribution."
+【src=3 Option B 的圖名（2026-12-19 補）｜src=3】
+"Figure 10: Option B - VR NVL72 Compute Scalable Unit Equipment Layout"
+NOTE（2026-12-19 補，重抓 src=3 以 pypdf 抽字、verify_quotes.py 逐句核過上面三句）：Option A／B／C 是機房這一側把 800 VDC 送到機櫃的三種部署方式，和機櫃世代（Gen 2 到 Gen 4）是兩條軸。
+  上面「Internal to the compute rack is an 800 VDC to 54 VDC power shelf」那一句在 Option A（Power Rack）一節裡。「as soon as Q3 2027」是 Option B（整排共用的 Power Center）的部署時點，不是 Gen 4 原生 800 VDC 機櫃的時點；
+  這份白皮書沒有給 Gen 4 日期，全文搜 "Kyber" 零次（src=1、src=2 兩篇 2025 年的部落格才把 Kyber 與 2027 年寫在一起）。
 【src=4 SiC 與 GaN 成熟｜src=4】
 "It benefits from the growing maturity of Silicon Carbide (SiC) and Gallium Nitride (GaN) power conversion devices and the widespread adoption of 800 VDC systems in the electric vehicle (EV) industry."
 【src=5 power rack 2026 下半年、row power center 2027｜src=5】

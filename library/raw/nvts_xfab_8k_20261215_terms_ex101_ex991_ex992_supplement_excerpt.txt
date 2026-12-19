@@ -1,0 +1,84 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/1821769/000110465926137088/tm2631838d1_8k.htm（src=1，Form 8-K 主文）；https://www.sec.gov/Archives/edgar/data/1821769/000110465926137088/tm2631838d1_ex10-1.htm（src=2，Exhibit 10.1 合約全文）；https://www.sec.gov/Archives/edgar/data/1821769/000110465926137088/tm2631838d1_ex99-1.htm（src=3，Exhibit 99.1 新聞稿）；https://ir.navitassemi.com/static-files/2e64a539-70de-45b4-98d0-79dd48e590ef（src=4，同一份 8-K 的 IR 鏡像 PDF，Exhibit 99.2 簡報的文字層）；https://www.finanznachrichten.de/nachrichten-2026-10/69978690-x-fab-third-quarter-2026-results-004.htm（src=5，Business Wire 轉載的 X-FAB 第三季財報稿）
+
+Excerpt:
+SOURCE: src=1 Navitas Semiconductor Corporation Form 8-K（accession 0001104659-26-137088）Item 1.01；src=2 同一份 8-K 的 Exhibit 10.1「Long-Term Wafer Supply, Capacity and Supply Chain Creation Agreement」；src=3 Exhibit 99.1 Navitas 與 X-FAB 聯合新聞稿；src=4 Exhibit 99.2 聯合簡報；src=5 X-FAB Silicon Foundries SE「X-FAB Third Quarter 2026 Results」
+PUBLISHED: src=1–4 2026-12-15（EDGAR 受理 2026-12-14 21:50 美東）；src=3 新聞稿日期 2026-12-14；src=5 2026-10-29
+RETRIEVED: 2026-12-19（HTML／PDF 轉文字；逐字摘錄；段名為摘錄者所加）
+STORAGE: repo_excerpt（有限逐字節錄；補 library/raw/nvts_xfab_8k_20261215.txt 沒收的條款，不重複那兩句）
+VERIFY: 主 session 2026-12-19 以 verify_quotes.py 對本機原檔逐句核過（引號內逐字命中；空白正規化）
+NOTE: src=1–4 是發行人申報與雙方聯合發布（Navitas 與 X-FAB 的自述）；src=5 是對手方 X-FAB 自己的財報稿（轉載頁）。合約附表（Annex I 表 1–5、Annex II–V：承諾產能、里程碑日期、價格、各期金額）沒有公開，所以承諾的片數與每片價格都查不到。12 月 15 日雙方電話會議的逐字稿沒取得。簡報第 4 頁有一個市值數字（價格資訊），不收。src=4 的文字層把連字號前後拆出空白，照原樣抄。
+
+【src=1 預付上限與用途】
+"agreed to provide up to $100 million in funding (the “Supply Chain Creation Prepayment”) to expand silicon carbide (“SiC”)"
+【src=1 三期付款】
+"payment of $25 million paid upon execution of the Agreement (and includes a credit for $5 million that Navitas Semiconductor previously"
+"with $25 million expected to be paid in the second quarter of 2027 and $50 million expected to be paid in the second quarter of 2028."
+【src=1 可抵未來晶圓採購】
+"The Supply Chain Creation Prepayment may be recouped by the Company in the form of credits applied against future wafer purchases from"
+【src=1 最低訂購承諾與優先承購】
+"product order commitments by Navitas Semiconductor and also provides a right of first refusal to Navitas Semiconductor in any"
+【src=1 排產優先】
+"Agreement further provides that X-FAB Texas grants priority to the manufacturing of products ordered by Navitas Semiconductor over"
+【src=1 期間】
+"the Effective Date through December 31, 2035 and can be extended by written agreement of Navitas Semiconductor and X-FAB Texas. Each"
+【src=1 預付款拿不回來的情形】
+"its SiC business, or if the Agreement is terminated as a result of certain force majeure events, Navitas Semiconductor may be unable"
+"to recover all of the Supply Chain Creation Prepayment."
+【src=2 §1.8 固定成本的定義】
+"overhead reflected in X-FAB’s consistently applied cost model, assuming a fully loaded fab operating at 90% of defined production"
+【src=2 §4.2 承諾產能每年最多下修 15%】
+"approval. Navitas may reduce the next calendar year’s Committed Capacity by up to 15% compared to the Baseline POR, on at least"
+"six months’ written notice before the start of the calendar year."
+【src=2 §4.6 沒投滿的產能 X-FAB 可轉賣】
+"the number of wafer starts for Navitas is below Committed Capacity in any given month, X-FAB may buy out, resell or otherwise reallocate"
+【src=2 §5.1 沒投片也要付固定成本】
+"shall pay the Fixed Costs allocated to Committed Capacity irrespective of its actual loading profile. Navitas shall bear the Fixed Costs"
+"not its share of capacity actually loaded. Navitas is released from Fixed Costs only to the extent X-FAB actually recovers the same Fixed"
+【src=2 §5.1 沒投片的固定成本上限】
+"shall not exceed USD 15 million in a calendar year. Navitas shall not bear under-absorption attributable to capacity allocated to or"
+【src=2 §5.3 每季預付固定成本；X-FAB 毛利率全期固定】
+"shall prepay, in a lump sum before the start of each calendar quarter, the Fixed Costs attributable to Committed Capacity for that quarter."
+"for wafer processing are fixed for the duration of this Agreement and shall not be adjusted except by written agreement of the Parties."
+【src=2 §5.4 價格】
+"2027 price is fixed and is not recalculated from underlying cost components. Thereafter, the like-for-like price per mask layer for"
+"standard wafer processing shall not increase by more than 1.5% over the prior year. The cap does not apply to changes in"
+【src=2 §6.1 先前已有一份預付協議】
+"and subcontracting activities. The first tranche comprises new cash and a credit from the Wafer Prepayment Agreement dated 25 November 2026"
+【src=2 §6.5 預付款從 2029 年第一季起才開始抵】
+"Q1 2029, within ten Business Days after the end of each calendar quarter, X-FAB shall set off the Supply Chain Creation Prepayment against"
+"Accounts Receivable in an amount equal to 30% of the wafer-processing revenue for production wafers invoiced to and actually paid by"
+【src=2 §6.5 沒投片而付的固定成本不算抵銷基礎】
+"corresponding to Committed Capacity shall be excluded from the revenue base for calculating set-off under this Section and shall"
+【src=2 §6.6 X-FAB 拿到公共補助的處理】
+"X-FAB receives external public funding specifically supporting this supply-chain setup, 75% of the net funding actually received by X-FAB"
+【src=2 §7.6 里程碑延遲的賠償】
+"or Force Majeure Event, and not compensated by existing capacity: (a) X-FAB shall credit 1% of the Supply Chain Creation Prepayment"
+【src=2 §11 磊晶】
+"intends to utilize X-FAB EPI capacity for 650V and 1200V epitaxial layers. Annex III states the initial prices and committed monthly"
+"delivery is planned to start in March 2027. X-FAB requires up to six months to ramp to full capacity. Capacity and price remain"
+【src=3 產能目標】
+"Once completed, it will increase X-FAB’s total SiC capacity to 14,000 wafer starts per month."
+"and significantly increase manufacturing capacity by 2030, supporting the rapidly growing demand across AI infrastructure and high-power"
+【src=3 擴出來的產能其他客戶也用得到】
+"and competitiveness, as Navitas scales its GeneSiC high-voltage and ultra-high-voltage technologies to meet growing demand in AI infrastructure"
+"base with access to greater U.S.-based manufacturing scale, technology capabilities, and the benefits of continued manufacturing learning."
+【src=4 簡報：市場規模（公司引 McKinsey 與自家模型）】
+"AI infrastructure SiC SAM reaches $ 2.7B by 2030"
+"AI Datacenters GaN / SiC / IVR $5.3 B 2030 AI and Industrial SAM Grid & Energy Infrastructure HV / UHV SiC $1.6 B Industrial Electrification GaN / SiC $0.7 B"
+【src=4 簡報：對 X-FAB 投資人的說法】
+"+40% total SiC capacity"
+"Cashflow neutral SiC expansion"
+【src=4 簡報：X-FAB 規模】
+"$870M FY 2025 revenue 22.6% FY 2025 EBITDA margin"
+【src=5 X-FAB 第三季：寬能隙營收與碳化矽片數】
+"In the third quarter, wide bandgap revenue reached USD 16.2 million*, up 68% year-on-year and 52% sequentially."
+"Silicon carbide (SiC) accounted for most of the wide bandgap revenue with X-FAB recording an all-time high number of SiC wafers sold in the third quarter, up 45% year-on-year, while customer traction continued to grow."
+【src=5 X-FAB 第三季：氮化鎵客戶數】
+"Gallium nitride (GaN) development activities are gaining momentum, with the number of customers doubling from six to twelve over the past year."
+【src=5 X-FAB 第三季：整體營收】
+"Revenue was USD 194.4 million, down 15% year-on-year (YoY) and down 3% quarter-on-quarter (QoQ)"
+
+摘錄者的話（不是原文）：
+- 這份合約寫的是 Navitas 的付款義務，沒有任何一句寫到 Navitas 的下游客戶、訂單或出貨量。
+- 「沒投片也要付固定成本、一年最多 1,500 萬美元」與「預付款 2029 年第一季才開始抵、每季只抵已付加工費的三成」兩條都只在合約全文裡，8-K 主文與新聞稿沒有寫。
+- X-FAB 整個寬能隙（碳化矽加氮化鎵）第三季營收是 1,620 萬美元；Navitas 同一季全公司營收是 1,399.1 萬美元（另見 nvts_10q_2026q3_excerpt.txt）。兩個數字口徑不同，不能相減。
