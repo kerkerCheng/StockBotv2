@@ -1,0 +1,16 @@
+Source URL: https://openapi.twse.com.tw/v1/opendata/t187ap04_L?co_id=6239&spoke=2026-10-06T15%3A37%3A05&ref=cbb85634691c
+
+Excerpt:
+SOURCE: 公開資訊觀測站上市公司重大訊息，6239 力成
+URL: https://openapi.twse.com.tw/v1/opendata/t187ap04_L?co_id=6239&spoke=2026-10-06T15:37:05&ref=cbb85634691c
+原件核對 https://mopsov.twse.com.tw/mops/web/ajax_t05st01（POST step=2, firstin=true, off=1, co_id=6239, TYPEK=sii, spoke_date=20261006, spoke_time=153705, seq_no=1）
+PUBLISHED: 2026-10-06 15:37:05
+RETRIEVED: 2026-12-19
+STORAGE: repo_excerpt（逐字節錄，空白正規化）
+
+[頁首] 本資料由 (上市公司) 6239 力成 公司提供
+[主旨] 代子公司晶兆成科技股份有限公司公告訂購機器設備
+[說明第 1、2 項] 測試設備。 2.事實發生日:115/1/13~115/10/6
+[說明第 5 項] 一批；交易總金額：新台幣665,750,000元。
+[說明第 6 項] 鴻勁精密股份有限公司；與公司關係：無。
+[說明第 10 項] 付款條件依採購合約(採購單)所示支付。

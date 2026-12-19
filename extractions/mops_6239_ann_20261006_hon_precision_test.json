@@ -1,0 +1,126 @@
+{
+  "claims": [
+    {
+      "confidence": 0.8,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "條件：力成更正該重訊的交易對象或公告晶兆成取消、退回這批測試設備。核查頻率：每月核公開資訊觀測站重訊，每季核財報。觸發後 48 小時：重核訂購主體與款項，提請更正或撤回供貨關係，重讀鴻勁終測設備依據。",
+      "id": "mops_6239_ann_20261006_hon_precision_test_cl1",
+      "source_ids": [
+        "mops_6239_ann_20261006_hon_precision_test_s1",
+        "mops_6239_ann_20261006_hon_precision_test_s2",
+        "mops_6239_ann_20261006_hon_precision_test_s3",
+        "mops_6239_ann_20261006_hon_precision_test_s4",
+        "mops_6239_ann_20261006_hon_precision_test_s5",
+        "mops_6239_ann_20261006_hon_precision_test_s6"
+      ],
+      "statement": "力成代子公司晶兆成科技股份有限公司公告，晶兆成向鴻勁精密股份有限公司訂購測試設備一批。力成節點代表申報集團，直接買方是晶兆成。公告未列機型、工站或終端用途。",
+      "subject_id": "e1"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.8,
+      "dst_id": "co:powertech_technology",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "mops_6239_ann_20261006_hon_precision_test_s1",
+        "mops_6239_ann_20261006_hon_precision_test_s2",
+        "mops_6239_ann_20261006_hon_precision_test_s3",
+        "mops_6239_ann_20261006_hon_precision_test_s4",
+        "mops_6239_ann_20261006_hon_precision_test_s5",
+        "mops_6239_ann_20261006_hon_precision_test_s6"
+      ],
+      "src_id": "co:hon_precision"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "test_yield",
+      "aliases": [
+        "鴻勁精密",
+        "鴻勁精密股份有限公司",
+        "鴻勁",
+        "Hon.Precision,Inc.",
+        "Hon. Precision"
+      ],
+      "attributes": {
+        "ticker": "7769.TW"
+      },
+      "confidence": 0.9,
+      "id": "co:hon_precision",
+      "name": "Hon. Precision, Inc.",
+      "role": null,
+      "source_ids": [
+        "mops_6239_ann_20261006_hon_precision_test_s5"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "foundry_packaging",
+      "aliases": [
+        "力成",
+        "力成科技"
+      ],
+      "attributes": {
+        "ticker": "6239.TW"
+      },
+      "confidence": 0.9,
+      "id": "co:powertech_technology",
+      "name": "力成科技股份有限公司",
+      "role": null,
+      "source_ids": [
+        "mops_6239_ann_20261006_hon_precision_test_s1",
+        "mops_6239_ann_20261006_hon_precision_test_s2"
+      ],
+      "type": "Company"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "mops_6239_ann_20261006_hon_precision_test",
+    "evidence_tier": 1,
+    "origin_entity": "Powertech Technology Inc.",
+    "permission_basis": "公開資訊觀測站上市公司重大訊息，保留研究必要逐字節錄。發布日依發言日期。",
+    "published_at": "2026-10-06",
+    "publisher": "公開資訊觀測站（MOPS 重大訊息）",
+    "retrieved_at": "2026-12-19",
+    "source_type": "filing",
+    "storage_permission": "repo_excerpt",
+    "title": "力成（6239）代子公司晶兆成科技股份有限公司公告訂購機器設備",
+    "url": "https://openapi.twse.com.tw/v1/opendata/t187ap04_L?co_id=6239&spoke=2026-10-06T15%3A37%3A05&ref=cbb85634691c"
+  },
+  "sources": [
+    {
+      "id": "mops_6239_ann_20261006_hon_precision_test_s1",
+      "locator": "頁首",
+      "quote": "本資料由 (上市公司) 6239 力成 公司提供"
+    },
+    {
+      "id": "mops_6239_ann_20261006_hon_precision_test_s2",
+      "locator": "主旨",
+      "quote": "代子公司晶兆成科技股份有限公司公告訂購機器設備"
+    },
+    {
+      "id": "mops_6239_ann_20261006_hon_precision_test_s3",
+      "locator": "說明第 1、2 項",
+      "quote": "測試設備。 2.事實發生日:115/1/13~115/10/6"
+    },
+    {
+      "id": "mops_6239_ann_20261006_hon_precision_test_s4",
+      "locator": "說明第 5 項",
+      "quote": "一批；交易總金額：新台幣665,750,000元。"
+    },
+    {
+      "id": "mops_6239_ann_20261006_hon_precision_test_s5",
+      "locator": "說明第 6 項",
+      "quote": "鴻勁精密股份有限公司；與公司關係：無。"
+    },
+    {
+      "id": "mops_6239_ann_20261006_hon_precision_test_s6",
+      "locator": "說明第 10 項",
+      "quote": "付款條件依採購合約(採購單)所示支付。"
+    }
+  ]
+}
