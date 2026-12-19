@@ -234,6 +234,13 @@ def test_price_changes_do_not_use_pe_units_or_round_away_small_moves() -> None:
         "−39%", "低不到 1%", "持平", "高不到 1%", "+83%", "+100%"]
 
 
+def test_ratios_of_a_hundred_or_more_drop_the_decimals() -> None:
+    # 共識淨利率趨近零時倍數上百；兩位小數撐出 320 寬的橫捲（IQE.L 2026-12-19）
+    assert page._ratio_span({"low": 454.5454, "high": 666.666}) == "455–667 倍"
+    assert page._ratio_span({"low": 1.3249, "high": 4.851}) == "1.32–4.85 倍"
+    assert page._ratio_span({"low": 12.3456, "high": 99.994}) == "12.35–99.99 倍"
+
+
 def test_visible_endpoints_pair_the_right_inputs_and_reverse_only_for_required_revenue() -> None:
     view = card("CASE.A")
     original = copy.deepcopy(view)

@@ -69,7 +69,9 @@ def _pct_span(span: Mapping[str, Any]) -> str:
 
 
 def _ratio_span(span: Mapping[str, Any]) -> str:
-    return _join(f"{span['low']:.2f}", f"{span['high']:.2f}", " 倍")
+    # 一百倍以上（共識淨利率趨近零時常見）小數只是雜訊，還會把手機寬的表撐出橫捲（IQE.L 2026-12-19：454.55–666.67 倍）
+    digits = 0 if max(abs(span["low"]), abs(span["high"])) >= 100 else 2
+    return _join(f"{span['low']:.{digits}f}", f"{span['high']:.{digits}f}", " 倍")
 
 
 def _times_span(span: Mapping[str, Any]) -> str:
