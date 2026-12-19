@@ -1,0 +1,10 @@
+SOURCE: Samsung Electro-Mechanics｜世宗廠 Rubin 載板驗證
+URL: https://samsungsem.com/global/newsroom/news/view.do?id=10782
+PUBLISHED: 2026-12-18
+RETRIEVED: 2026-12-20
+STORAGE: repo_excerpt
+首點，曆年口徑
+Mass production of NVIDIA Rubin ABF substrates to begin in H2’2027
+樣品儀式段
+loading and qualification start of ABF substrates designed for the NVIDIA Rubin GPU
+NOTE: 這是十月多年協議的施工及送樣進度。沒有交代單一檢測設備的訂單與供應商。
