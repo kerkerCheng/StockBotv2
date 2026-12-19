@@ -25,6 +25,10 @@ description: >
 
 ## 先分流，不要把所有缺口都叫追源
 
+公開原件先確定取到了什麼。403、登入頁、失效短鏈、錯檔或空殼，先換公司 IR、交易所申報附件、會議議程、官方索引或同文鏡像。取得檔案後才走既有文件解析，核對檔頭、頁碼、表格和單位。PDF 可用 `python -m sourcing.private_docs --check-pdf <本機原件>` 查檔，再逐頁讀文字層，空頁改核頁圖。這一步不更新索引。圖片文字只作查找提示。互動輪可讀公開瀏覽器頁，券商登入文件仍走下方專節。排程不登帳號、不繞限制、不擴權。
+
+停放寫 `--ref trace_gap=...` 分開取不到公開原件 fetch_failed、已取得但解析失敗 parse_failed、原件未揭露 not_disclosed、尚待事件 future_event、受限 restricted、原問題核完 resolved。前兩種用 partial 或 isolated_tier_3，當輪寫取件入口、錯誤、外部觸發和下一個不同入口。次日起既有 consume-fired 只會補排一次。若收到 public_document_retry，務必實查另一入口或讀法，再記結果與剩餘問題。付費、私人、須人補件的絕不標公開失敗。
+
 | 缺口 | 路由 |
 |---|---|
 | 某份文件／報告到底寫了什麼 | source trace |

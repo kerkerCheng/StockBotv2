@@ -144,6 +144,10 @@ def _cmd_list(args: argparse.Namespace) -> int:
         radar_rows = [lead for lead in rows if is_radar_lead(lead)]
         rows = rows[:limit]
         skipped = total - len(rows)
+        from . import event_watch
+        from .intake_review import prepare
+        watch_data = event_watch.load_watches() if is_default_store else {}
+        rows, review = prepare(rows, store, watch_data, images=is_default_store)
         radar_in_batch = sum(1 for lead in rows if is_radar_lead(lead))
         note = (f"（分類層每日上限 {limit}：本批 {len(rows)} 則"
                 + (f"，**還有 {skipped} 則沒進本批**，明天或互動 session 再處理）" if skipped
@@ -152,6 +156,7 @@ def _cmd_list(args: argparse.Namespace) -> int:
         # json 模式印到 stderr，不污染 stdout 的 JSON（呼叫端可能直接 pipe 給 jq）
         print(note, file=sys.stderr if args.json else sys.stdout)
         print(summary_line(text_counts, held), file=sys.stderr if args.json else sys.stdout)
+        print(f"初篩補讀 {review}", file=sys.stderr if args.json else sys.stdout)
     if args.json:
         print(json.dumps(rows, ensure_ascii=False, indent=2))
         return 0
@@ -293,11 +298,13 @@ def _cmd_consume_fired(args: argparse.Namespace) -> int:
     # 追源型到期（Phase 1 Step 1.7，A3）：lead 轉終局 `watch_expired` 並計數，不佔 pq2
     newly_expired = ew.mark_expired(watch_data)
     result["trace_expired_closed"] = leads.close_expired_trace_watches(store, watch_data)
+    from .discovery import retry_public
+    result["public_retry"] = retry_public(store, watch_data, today=ew._today())
     if args.dry_run:
         print(json.dumps({**result, "dry_run": True}, ensure_ascii=False, indent=2))
         return 0
     if (result["requeued"] or result["reactivated"] or result["consumed"] or newly_expired
-            or result["trace_expired_closed"]):
+            or result["trace_expired_closed"] or result["public_retry"]["requeued"]):
         leads.save(store, args.leads)
         ew.save_watches(watch_data)
     print(json.dumps(result, ensure_ascii=False, indent=2))
@@ -456,6 +463,8 @@ def _cmd_drain(args: argparse.Namespace) -> int:
     for rank, l in lead_batch:
         print(f"  [{rank.label}] {l['lead_id']}  {l['status']:12}  {l['source']}")
         print(f"           {l.get('title') or '(無標題)'}  {l.get('url')}")
+        if (l.get("refs") or {}).get("trace_requeue_trigger") == "public_document_retry":
+            print("           公開取件補查：換原站、公告索引或解析方式，記本次入口和未答條件")
         previous = _previous_conclusion(l)
         if previous:
             print(f"           ↩ {previous}")
@@ -560,6 +569,8 @@ def _cmd_triage_apply(args: argparse.Namespace) -> int:
     if not isinstance(batch_rows, list) or not isinstance(items, list):
         return fail("批次的 payload 或結果的 items 不是 list")
     in_batch = {str(row.get("lead_id")) for row in batch_rows if isinstance(row, dict)}
+    sent = {str(row.get("lead_id")): row for row in batch_rows if isinstance(row, dict)}
+    from .intake_review import need_review
     occurrences: dict[str, int] = {}
     for item in items:
         if isinstance(item, dict):
@@ -592,6 +603,12 @@ def _cmd_triage_apply(args: argparse.Namespace) -> int:
             rejected.append({"lead_id": lead_id, "reason": f"decision 不合法：{decision!r}"})
             continue
         go = decision == "go"
+        # 舊批次沒有 filter_kind。新批次不允許 null 迴避重複與未讀附件的檢查。
+        kind = item.get("filter_kind")
+        if ("filter_kind" in item or sent[lead_id].get("review_version")) and (
+                (go and kind is not None) or (not go and kind not in ("irrelevant", "opinion", "duplicate", "unreadable"))):
+            rejected.append({"lead_id": lead_id, "reason": "filter_kind 與初篩結果不符，待補分"})
+            continue
         tier = item.get("tier")
         if isinstance(tier, bool) or not isinstance(tier, int):
             rejected.append({"lead_id": lead_id, "reason": f"tier 必須是整數：{tier!r}"})
@@ -605,12 +622,21 @@ def _cmd_triage_apply(args: argparse.Namespace) -> int:
                 _check_cli_vocabulary(vocab_args)
             # no_go 帶分類同樣拒收——與 CLI `triage --no-go` 同一條規則（「FILTER 不接受 classification」）
             classification = _classification_from_args(vocab_args, required=go)
+            if not go:
+                review = need_review(live, sent[lead_id], item, store)
+                if review:
+                    rejected.append({"lead_id": lead_id, "reason": f"留待同輪研究補分：{review}"})
+                    continue
             leads.triage(
                 store, lead_id, go=go, tier=tier, reason=str(item.get("reason") or ""),
                 priority_flags={key: bool(flags.get(key)) for key in _APPLY_FLAG_KEYS},
                 classification=classification,
                 decided_by=str(item.get("decided_by") or "") or None,
             )
+            if not go and kind:
+                live["triage"]["filter_kind"] = kind
+                if kind == "duplicate":
+                    live["triage"]["covered_by"] = sent[lead_id]["covered_by"]
         except (leads.LeadStateError, ValueError) as exc:
             rejected.append({"lead_id": lead_id, "reason": str(exc)})
             continue

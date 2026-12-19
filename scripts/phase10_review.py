@@ -153,6 +153,42 @@ def summary(counter):
     return "　".join(f"{h(k)} {v}" for k, v in counter.items()) or "沒有記錄"
 
 
+def early_view(rows, watches, *, company_id=None):
+    """依最近一輪追源收據展開，不混用舊 refs 或任何正式候選資格。"""
+    from engine_b.intake_review import given
+
+    direct = defaultdict(list)
+    for w in watches:
+        if w.get("wake_lead") and w.get("status") in ("active", "fired"):
+            direct[w["wake_lead"]].append(w)
+    cards = []
+    for lid, row in rows.items():
+        end = (row.get("transitions") or [{}])[-1]
+        if row.get("status") != "parked" or end.get("to") != "parked" or not end.get("early"):
+            continue
+        if company_id and company_id not in given(row):
+            continue
+        q = end["early"]
+        dates = "、".join(w.get("until") or w.get("expires") or "日期待核" for w in direct[lid])
+        cards.append(f'<details><summary>假設待驗 · {h(q["early_question"])}</summary>'
+                     f'<p>{h(end.get("research_change"))}</p><p>反證 ｜ {h(q["early_disproof"])}</p>'
+                     f'<p>重查 ｜ {h(q["next"])} · {h(dates or "等待需覆核")}</p>'
+                     f'<p>{h(q["early_source"])} · {source_link(row)} · {h(lid)}</p></details>')
+    return "".join(cards)
+
+
+def gate_view(groups, blocked):
+    rows = groups["open"]
+    labels = Counter(r.get("track_label") or r.get("track") or "待核" for r in rows)
+    misses = Counter(r.get("gate_blocked_at") or "待核" for r in groups["missing"])
+    return ('<section><h2>從問題到可開</h2>'
+            '<p>早期問題只看證據、需要驗的事和反證。正式可開再逐檔檢查分軌、讀層、反證與定價脈絡。</p>'
+            f'<p>可開 ｜ {summary(labels)}<br>缺 X 的未過項目 ｜ {summary(misses)}</p>'
+            f'<p>宣告不要且其餘項目過關 {len(groups["pass"])} 份。另有 {len(blocked)} 份起始門未過。'
+            '宣告不要時分軌這一項不適用，不能據此推論已排除 A。卡片與敘事的軌別若衝突，正式可開仍會卡住。</p>'
+            '<p class="note">只有分軌未過也要回查原本缺什麼，不得只補標籤。</p></section>')
+
+
 def report(root, now):
     now = now.astimezone(TPE)
     base = root / "library"
@@ -208,7 +244,10 @@ def report(root, now):
                                 if i.get("status") == "active" and i.get("kind") != "date"
                                 and row["company_id"] in (i.get("entities") or []))
         route = {True: "定期網搜", False: "按日重問，未加網搜"}.get(poll.get("eligible"), "網搜設定待查")
-        cards.append(f'<details><summary>{name(row)} · {h(status)} · {route} · 同公司 {len(linked)} 則</summary>'
+        early = early_view(store["leads"], watches["watches"], company_id=row["company_id"])
+        label = " · 有 A 軌問題待驗" if early else ""
+        cards.append(f'<details><summary>{name(row)}{label} · {h(status)} · {route} · 同公司 {len(linked)} 則</summary>'
+                     + early
                      + alarm + f'<p class="label">現行敘事 · {h(row["brief_id"])} · {h(history(row))}</p>'
                      f'<p>{h(row["reason"])}</p><p>機械門未過 ｜ {h("、".join(failures) or "無")}</p>'
                      f'<p class="label">原問題與重問時間</p><p>{h(w.get("note") or "待查原條件")}</p>'
@@ -218,13 +257,17 @@ def report(root, now):
                      f'<p class="label">近七日同公司線索 · 不代表已回答原問題</p>{trail(linked)}</details>')
 
     body = ('<nav><a href="#funnel">初篩與停放</a><a href="#batches">排程對帳</a>'
-            '<a href="#missing">缺 X</a><a href="#outside">未對到公司</a><a href="#cycle">週期時間差</a>'
+            '<a href="#early">早期問題</a><a href="#missing">缺 X</a><a href="#outside">未對到公司</a><a href="#cycle">週期時間差</a>'
             '<a href="#past">曾評估 A</a><a href="#coverage">查核邊界</a></nav>'
+            + '<section id="early"><h2>A 軌問題待驗</h2><p>包含名冊外、缺 X 及先前未採用的線索。僅供追問，不改正式軌別。</p>'
+            + (early_view(store["leads"], watches["watches"]) or "<p>目前沒有附來源與反證的早期問題。</p>")
+            + "</section>"
+            + gate_view(groups, board["side_groups"]["gate_blocked"])
             + funnel(recent, watches["watches"], root)
             + receipts(base / "private/heartbeat", now.date(), store["leads"])
             + f'<section id="missing"><h2>缺 X · {len(missing)} 份敘事</h2>'
             f'<p>主等待 ｜ {summary(checks)}<br>主等待定期網搜 ｜ {summary(polls)}</p>'
-            '<p class="note">主等待建立時須另選主動網搜，預設關閉。只看設定無法得知當時取捨。'
+            '<p class="note">新缺 X 主等待預設加入定期網搜。網搜與原本到期重問並行。'
             '未啟用定期網搜仍可能有收件、其他反證及到期回查。已啟用也不保證搜到。</p>'
             + "".join(cards) + "</section>")
     body += unassigned_view(unassigned, watches["watches"], now.date())
@@ -251,7 +294,7 @@ def report(root, now):
                      f'<p>{h(row.get("reason") or "回查原判斷")}</p></details>')
     body += (f'</section><section id="coverage"><h2>查核邊界</h2><p>收件帳 {total} 則 ｜ {summary(counts)}</p>'
              '<p>以台北今天及前六日的首次收件為準。同一筆多公司事件只計一次，可在多家展開。'
-             '沒有回推歷史狀態，不涵蓋完全未進系統的事件。候選板與其餘檔案沒有共同交易。</p></section>')
+            '早期問題另看最新停放，含先前收件。沒有回推歷史狀態，不涵蓋完全未進系統的事件。候選板與其餘檔案沒有共同交易。</p></section>')
     if snapshot() != before:
         raise ValueError("讀取中資料變動，請稍後重試")
     return page("原問題有沒有被接住？", f"ALPHA  /  {now:%Y.%m.%d %H:%M} 台北 · 現況查核",

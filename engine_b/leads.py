@@ -480,7 +480,8 @@ _NO_WAIT_TRIGGER_RE = re.compile(
 
 #: 會蓋掉前次結論的 ref：trace_status 換值要明示（`replace_trace_status=True`），三格舊值一律進 `trace_history`
 #: （failure log #2：2026-10-04 drain 三條的前次結論被同名 ref 覆寫，靠備份 zip 復原）。
-_TRACE_CONCLUSION_KEYS = ("trace_status", "parked_reason", "trace_next_trigger", "research_change")
+_TRACE_CONCLUSION_KEYS = ("trace_status", "parked_reason", "trace_next_trigger", "research_change",
+                          "early_question", "early_source", "early_disproof", "trace_gap")
 
 
 def trace_wait_plan(lead: Mapping[str, Any]) -> tuple[str, list[str]] | None:
@@ -495,7 +496,7 @@ def trace_wait_plan(lead: Mapping[str, Any]) -> tuple[str, list[str]] | None:
     """
 
     refs = lead.get("refs") or {}
-    if str(refs.get("trace_requires_user") or "").lower() in {"1", "true", "yes"}:
+    if str(refs.get("trace_requires_user") or "").strip().lower() in {"1", "true", "yes"}:
         return None
     kind = str(refs.get("trace_trigger_kind") or "").strip()
     if kind == TRACE_NO_WAIT or str(refs.get("trace_status") or "").strip() == "watch_expired":
@@ -835,6 +836,7 @@ def advance(
             f"{lead_id} 被排回前的結論是 trace_status={previous}（停放理由：{str(refs_before.get('parked_reason') or '')[:80]}）；"
             f"這次要改成 {incoming}——確定前次結論不再成立就加 --replace-trace-status（舊值會留在 trace_history）")
     restored = None
+    review = {}
     if to_status == "parked":
         merged = {**refs_before, **cleaned_ref}
         _refuse_parking_a_live_action(lead_id, merged)
@@ -846,7 +848,7 @@ def advance(
         _require_dive_classification(lead_id, {**lead, "refs": merged, "triage": restored or lead.get("triage")})
         trigger = str(merged.get("trace_next_trigger") or "").strip()
         explicit = {"trace_trigger_kind", "trace_trigger_entities"} & set(cleaned_ref)
-        requires_user = str(merged.get("trace_requires_user") or "").lower() in {"1", "true", "yes"}
+        requires_user = str(merged.get("trace_requires_user") or "").strip().lower() in {"1", "true", "yes"}
         if trigger and not requires_user and _NO_WAIT_TRIGGER_RE.match(trigger):
             # 寫「無」就是不等，明示傳了空標的也一樣（failure log #130：明示 [] 跳過推斷，落成日期型 watch、到期白叫醒一次）
             if cleaned_ref.get("trace_trigger_entities") or cleaned_ref.get("trace_trigger_kind") not in (None, TRACE_NO_WAIT):
@@ -863,6 +865,11 @@ def advance(
             cleaned_ref.update({"trace_trigger_kind": TRACE_NO_WAIT, "trace_trigger_entities": []})
         elif trigger and not explicit and not requires_user:
             cleaned_ref.update(default_trace_trigger(lead, trigger, trace_status=str(merged.get("trace_status") or "")))
+        from engine_b.discovery import review_transition
+        review = review_transition(cleaned_ref, {**merged, **cleaned_ref}, trigger=trigger, requires_user=requires_user)
+        if (review.get("early") or review.get("trace_gap") in {"parse_failed", "fetch_failed"}) and not trace_wait_plan(
+                {**lead, "refs": {**merged, **cleaned_ref}}):
+            raise LeadStateError("早期問題或公開文件重試須有可登記的等待")
         _stamp_source_routes_receipt(lead, cleaned_ref)
     current = lead["status"]
     if to_status not in ALLOWED_TRANSITIONS[current]:
@@ -872,6 +879,7 @@ def advance(
     # 轉移紀錄（2026-10-07 使用者：「Lead 抓了什麼 我們做了哪些處理的數字也要印」）：每日訊息①數「今天研究到終局幾條」
     # 讀的就是這裡。之前的轉移沒有時間戳，不補（不編時間，INV-6）——這個數從 10-07 起才有。
     lead.setdefault("transitions", []).append({"at": stamp, "from": current, "to": to_status})
+    lead["transitions"][-1].update(review)
     if (cleaned_ref or {}).get("research_change"):
         lead["transitions"][-1]["research_change"] = cleaned_ref["research_change"]
     if to_status == "pending":
@@ -884,8 +892,15 @@ def advance(
         lead["triage"] = None
     elif restored is not None:
         lead["triage"] = restored
-    if cleaned_ref:
+    if to_status == "parked":
+        from engine_b.discovery import EARLY
+        superseded = {k: None for k in (*EARLY, "trace_gap") if k in refs_before and k not in cleaned_ref}
+        _record_trace_history(lead, {**superseded, **cleaned_ref}, at=stamp)
+        for key in superseded:
+            lead["refs"].pop(key)
+    elif cleaned_ref:
         _record_trace_history(lead, cleaned_ref, at=stamp)
+    if cleaned_ref:
         lead["refs"].update(cleaned_ref)
 
     # [321] 入口端：park 成追源等待的當下就建 Event Watch，讓它有到期日。
@@ -900,7 +915,11 @@ def advance(
         if plan is not None:
             from engine_b import event_watch as ew
 
-            ew.ensure_trace_watch(
+            from engine_b.discovery import RETRY, register_wait
+
+            register = (register_wait if review or refs.get("trace_requeue_trigger") == RETRY
+                        else ew.ensure_trace_watch)
+            register(
                 lead_id,
                 kind=plan[0],
                 entities=plan[1],
@@ -928,6 +947,14 @@ def annotate_refs(
     cleaned = validate_ref_updates(refs)
     lead = _require(store, lead_id)
     if lead["status"] == "parked":
+        from engine_b.discovery import ACCESS, EARLY, GAPS
+        end = (lead.get("transitions") or [{}])[-1]
+        if "trace_gap" in cleaned and (cleaned["trace_gap"] not in GAPS or cleaned["trace_gap"] in ACCESS):
+            raise LeadStateError("新增公開補查須重新停放並登記等待")
+        if set(EARLY).intersection(cleaned) or ((end.get("early") or end.get("trace_gap")) and any(
+                k in cleaned and cleaned[k] != lead["refs"].get(k)
+                for k in ("trace_next_trigger", "trace_trigger_kind", "trace_trigger_entities"))):
+            raise LeadStateError("更改早期問題或觸發條件須重新停放並登記等待")
         _require_dive_classification(lead_id, {**lead, "refs": {**(lead.get("refs") or {}), **cleaned}})
     lead.setdefault("refs", {})
     trigger = str(cleaned.get("trace_next_trigger") or "").strip()

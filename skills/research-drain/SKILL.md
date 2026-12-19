@@ -233,7 +233,7 @@ git status --short
 **影子期間不讀影子帳**（2026-12-11 起，Phase 9E Step 9E.6）：daily 每天替待查線索提議一次停放／值得追，記在 `library/private/lead_split/`——
 **這一輪不讀那個資料夾、不跑 `engine_b.lead_split report`**，線索照原文做到終局。你的終局是量它準不準的那把尺，看過提議就不是獨立的（和判等待不看預篩同一個理由）。
 
-**段「補分」（⑤「未 triage」；Phase 9E Step 9E.3）**：daily 沒分完的線索（每日上限截掉、LLM 失敗、無內文）由這一輪補分，
+**段「補分」（⑤「未 triage」；Phase 9E Step 9E.3）**：daily 沒分完的線索（含未讀附件、短鏈、重複缺承接、已連等待）由這一輪補分，
 排程輪與互動輪都做——照 [`skills/signal-triage`](../signal-triage/SKILL.md) 的五要素逐則分掉（無內文的先讀全文；
 `engine_b.cli drain` 段 0 列得出它們）：
 
@@ -731,6 +731,12 @@ daily 寫完收工標記後由 ⑰b（2026-12-10 前是最後一步 ⑳）啟動
 **onboard 包與 park 的分界是四維初判，不是「要不要多問使用者」。** 契約允許發現方直接打包取號——
 使用者的核准介面是編號＋`go`，開放式問題反而是介面失敗（H3）。初判不過（如 ESMT 無客戶端
 資本承諾）就誠實 park 並寫明哪一維不過；初判過就打包，讓使用者對 exact packet 決定。
+
+**停放前另問一次早期機會。** 新增需求可能集中灌進一個薄供應層時，先看什麼可驗，名冊外、缺 X、不要和四項起始門未過都要問。核對收件附的等待和原件，保留 registry 未解析。對具體問題用同一次 advance parked 附下列欄位，公開短句不得帶私人筆記。觸發寫明可查文件或日期。未達證據門檻就寫缺什麼，不強造 A 軌。各欄只供研究回看，禁止代改敘事、軌別或四道門。下一輪被叫醒要重核，延續才重寫。
+
+`--ref early_question="哪一層因何放量、誰可能承接" --ref early_source="原件 URL、日期與頁段" --ref early_disproof="什麼會推翻" --ref research_change="比上次多知道什麼" --ref trace_next_trigger="哪份新文件或哪天重問"`
+
+按 [追源分流](../source-trace/SKILL.md) 同時記 `--ref trace_gap=...`。遇公開取件補查，改入口或解析方式實讀一次，保留原等待。外部尚未發生與取件失敗分開。
 
 **不得為了讓每條都有產出而製造空 Research Action。** park 必須附
 `parked_reason`、`trace_status`（封閉字彙）、`trace_next_trigger`、`trace_requires_user`。

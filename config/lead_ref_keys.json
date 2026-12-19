@@ -187,6 +187,22 @@
         "value_type": "string",
         "description": "是否已有付費 access 授權"
       },
+      "trace_gap": {
+        "value_type": "string",
+        "description": "當輪原件缺口。fetch_failed、parse_failed、not_disclosed、future_event、restricted、resolved"
+      },
+      "early_question": {
+        "value_type": "string",
+        "description": "可公開的早期問題，主詞和可能改變規模的條件。不是分軌或候選狀態"
+      },
+      "early_disproof": {
+        "value_type": "string",
+        "description": "哪個公開訊號可否定早期問題"
+      },
+      "early_source": {
+        "value_type": "string",
+        "description": "公開原文或待核線索定位，禁止私人文件內容"
+      },
       "trace_next_trigger": {
         "value_type": "string",
         "description": "下一次重查的事件條件"

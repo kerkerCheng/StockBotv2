@@ -324,6 +324,10 @@ def register_brief_watches(record: Any, *, data: dict[str, Any], company_brief_i
                 summary["relinked"].append(wid)
         _close_active(data, tuple(f"brief:{b}#" for b in older), f"superseded by {brief_id}", summary["consumed"])
     state = getattr(getattr(record, "candidate_state", None), "state", None)
+    if state == "missing" and getattr(record.candidate_state, "watch_id", None):
+        from engine_b.discovery import enable_missing
+        enable_missing(data["watches"], company_id=record.company_id,
+                       watch_id=record.candidate_state.watch_id, ticker=record.ticker)
     if state not in WAITING_STATES:
         # 2026-10-22（failure log #34 ⑥）：新版不再缺 X／等回落——那家公司還在等的喚醒 watch 一併收掉；
         # 之前只收 `brief:` 來源，喚醒 watch 沒有 source_ref，KLIC／MXL／HPS-A.TO／FORM 改判「不要」後仍在等。

@@ -64,6 +64,13 @@ def _apply(tmp_path: Path, leads_path: Path, batch_ids, items, *, run_id="r1", b
     return code, payload, leads.load(leads_path)
 
 
+def test_missing_cover_and_incomplete_attachment_remain_pending(tmp_path, capsys):
+    path, ids = _store(tmp_path)
+    items = [_no_go(i, filter_kind=k) for i, k in zip(ids, ["duplicate", "unreadable", None])]
+    _, _, store = _apply(tmp_path, path, ids[:len(items)], items, capsys=capsys)
+    assert all(store["leads"][i["lead_id"]]["status"] == "pending" for i in items)
+
+
 def test_valid_items_are_written_through_the_same_path_with_decided_by(tmp_path, capsys) -> None:
     path, ids = _store(tmp_path)
     code, out, store = _apply(tmp_path, path, ids[:2], [_go(ids[0]), _no_go(ids[1])], capsys=capsys)

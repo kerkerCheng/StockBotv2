@@ -55,6 +55,7 @@ def _recent(store, add):
         if not note:
             continue
         ids = set((r.get("entities") or {}).get("company_ids") or [])
+        ids.update(refs.get("radar_company_ids") or [])
         if r.get("company_id"):
             ids.add(r["company_id"])
         yield lid, r, ids, note
@@ -260,6 +261,26 @@ def _on_page(ticker, page, card):
             and bool(story.get("html")) and shown.get("card_id") == card["card_id"])
 
 
+def early_lines(store, add, *, full=False):
+    """人工研究本期提出的待驗問題。不經正式候選板、頁面資格與軌別篩選。"""
+    questions = []
+    for lid, row in store["leads"].items():
+        end = (row.get("transitions") or [{}])[-1]
+        if not end.get("early") or end.get("to") != "parked" or row.get("status") != "parked":
+            continue
+        if not additions._inside(end.get("at"), add.since, add.until):
+            continue
+        q = end["early"]
+        text = f"**A 軌問題待驗** {_short(q['early_question'], 94)}｜下次查 {_short(q['next'], 60)}"
+        if full:
+            text += f"｜反證 {_short(q['early_disproof'], 96)}｜來源 {_short(q['early_source'], 80)} · {lid}"
+        questions.append((end["at"], lid, text))
+    lines = [text for _, _, text in sorted(questions)]
+    if not full and len(lines) > 2:
+        lines = lines[:2] + [f"另有 {len(lines) - 2} 則早期問題，見完整研究回看"]
+    return lines
+
+
 def render(add, *, board, store, pages, cards, excluded, conn=None, full=False):
     from alpha.candidates import page_done
 
@@ -288,6 +309,7 @@ def render(add, *, board, store, pages, cards, excluded, conn=None, full=False):
         lines.append(f"**狀態變更** {names.get(ticker, '')} {ticker}｜{delta}")
         if not full and len(lines) >= 3:
             break
+    lines.extend(early_lines(store, add, full=full))
     recent = list(_recent(store, add))
     for _, _, ids, _ in recent:
         events.update(ids)

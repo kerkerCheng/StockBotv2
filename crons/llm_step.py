@@ -425,6 +425,15 @@ def _prompt_lead(lead: Mapping[str, Any]) -> dict[str, Any]:
     if str(refs.get("radar_fact") or "").strip():
         out["radar_fact"] = refs.get("radar_fact")
         out["radar_publisher"] = refs.get("radar_publisher")
+    for field in ("radar_company_ids", "radar_entities", "radar_layer", "relates_to"):
+        if refs.get(field):
+            out[field] = refs[field]
+    for field in ("review_watches", "covered_by"):
+        if lead.get(field):
+            out[field] = lead[field]
+    if lead.get("image_review"):
+        out["image_review"] = [{k: item[k] for k in ("status", "text", "truncated") if k in item}
+                               for item in lead["image_review"]]
     return out
 
 
