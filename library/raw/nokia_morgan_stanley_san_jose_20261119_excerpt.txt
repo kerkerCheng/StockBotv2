@@ -1,0 +1,8 @@
+SOURCE: Nokia 財務長 Marco Wirén，Morgan Stanley European Technology, Media and Telecom Conference，Investing.com 第三方轉錄
+URL: https://www.investing.com/news/transcripts/nokia-at-morgan-stanley-european-technology-media-and-telecom-conference-ai-push-93CH-5039484
+PUBLISHED: 2026-11-19（轉錄頁標示發表日）
+RETRIEVED: 2026-12-20
+STORAGE: repo_excerpt
+問答定位：主持人問第二座 San Jose 晶圓廠進度，財務長首次回應，下一答確認六吋。
+"We started 24/7 operations end of October, and we plan to start producing wafers end of this year"
+NOTE: 開始全天運作與開始生產晶圓是兩個時點。後續仍須查第一批光元件是否已投產或出貨。

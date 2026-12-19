@@ -1,0 +1,8 @@
+SOURCE: GlobalFoundries Celebrates New Singapore Fab with Arrival of First Tool
+URL: https://investors.gf.com/node/7831/pdf
+PUBLISHED: 2022-06-23
+RETRIEVED: 2026-12-20
+STORAGE: repo_excerpt
+首頁，新加坡廠設備搬入儀式，第一台設備廠商
+"a market-leading etch tool made by Lam Research"
+NOTE: 僅證實該次蝕刻機搬入。不能推為量產驗收、獨家或與另一台同工序設備可直接互換。
