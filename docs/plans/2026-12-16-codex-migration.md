@@ -68,6 +68,18 @@ Daily 和 Drain 的執行器均為 Codex，沒有回退。06:44 短版寄出一�
 4. 反測 `python -m pytest -q tests/test_narrative_v2.py tests/test_research_delivery.py tests/test_codex_drain_executor.py tests/test_engine_b_leads.py tests/test_backfill_lead_classification.py tests/test_codex_daily_acceptance.py`，另跑 `python -m engine_b.cli classification-health` 和 `python -m audit invariants`。
 5. `python -m scripts.codex_daily_acceptance --date 2026-12-19` 核對下一輪，另查敘事版本、等待、故事對版與原生拒絕紀錄。沒遇到適用個案就標未驗到。原始收據保留，不用事後修補取代正式結果。
 
+### 12-19 例行敘事換版與正式驗收
+
+**使用者指示，Z1／R1。** 12-18、12-19 的原生審核都在啟動 `alpha brief` 前拒絕仕佳光子換版。12-19 收據另有 26 次同名命令成功，研究帳在該時段沒有新版本。舊讀圖第 8 條反證的來源已收掉。只修 skill 和 CLI 說明仍會被拒，共用排程任務也要明列既有研究範圍。
+
+**修法層級與 sandbox impact review**
+
+1. 共用啟動指令交代有證據的 A3 敘事實質修訂及其等待。無新命令、寫入位置、對外連線或執行器分支。
+2. 敘事由既有入口核對現行讀圖、前版與反證。四個人工關卡、排程身分與借鎖不變。受拒後保留未完項，不換路執行。
+3. 原生審核仍有權拒絕。未改沙盒、白名單、永久規則或核准介面。驗收只讀現有命令摘要，分列全部拒絕次數及其中的 `alpha brief` 次數。即使回報清完也標為 review。摘要沒有參數，須另核寫入結果。
+4. `python -m pytest -q tests/test_codex_drain_executor.py tests/test_scheduled_drain.py tests/test_narrative_v2.py tests/test_codex_daily_acceptance.py` 驗證送入 CLI 的文字、舊讀圖及失效連結拒寫、有效換版、人工關卡拒寫和混合收據。隔離測試不能保證正式審核結果。
+5. `python -m scripts.codex_daily_acceptance --date 2026-12-20` 回讀正式紀錄。查啟動版本、拒絕紀錄、收尾剩件，再核對執行時段內的敘事作者、前版、現行讀圖及等待有效性。單純重述、互動輪換版、預覽或沒有合適案例均不得算成排程實質換版。
+
 ## 供分段量測的既有紀錄
 
 | 來源 | 設定 | 每次呼叫與失敗 |

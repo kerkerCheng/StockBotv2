@@ -112,6 +112,13 @@ def test_scheduled_native_cli(tmp_path, monkeypatch, case):
     sent = []
     uncertain = {"missing_kill", "kill_timeout", "unknown", "noexit", "skip_uncertain"}
     killed = []
+    prompts = []
+
+    class Input(io.BytesIO):
+        def close(self):
+            if not self.closed:
+                prompts.append(self.getvalue().decode("utf-8"))
+            super().close()
 
     def kill(pid):
         assert pid == 123
@@ -134,7 +141,7 @@ def test_scheduled_native_cli(tmp_path, monkeypatch, case):
             env = kwargs["env"]
             assert wl.holder(lock)["delegate"] == hashlib.sha256(env[wl.BORROW_ENV].encode()).hexdigest()
             assert env[wl.OWNER_ENV] == wl.DRAIN_OWNER
-            self.stdin = io.BytesIO()
+            self.stdin = Input()
             self.stdout = io.BytesIO(b"".join((json.dumps(event) + "\n").encode() for event in stream(case)))
 
         def wait(self, timeout):
@@ -161,6 +168,13 @@ def test_scheduled_native_cli(tmp_path, monkeypatch, case):
         assert "writer_check_interrupted" in result["reason"]
     assert "private-data" not in json.dumps(result)
     if case == "ok":
+        # 驗送到原生 CLI 的任務全文，不能只在 skill 或 --help 說明。
+        prompt, = prompts
+        assert prompt.startswith(sd.PROMPT)
+        assert all(term in prompt for term in (
+            "A3 研究敘事", "alpha brief <T> --add", "author=scheduled_drain", "賭注", "反證", "候選狀態", "有到期日的等待",
+            "入圖", "Engine C 判讀", "獨立 thesis", "實盤", "人工核准", "不得繞過"))
+        assert "688313" not in prompt
         assert result["skill_sha256"] == hashlib.sha256(skill.read_bytes()).hexdigest()
         assert result["configured_model"] == ce.cli.MODEL and result["session_id"] == "trial"
         assert result["usage"]["input_tokens"] == 91 and result["searches"] == 1

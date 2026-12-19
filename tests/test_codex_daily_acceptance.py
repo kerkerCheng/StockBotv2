@@ -157,6 +157,21 @@ def test_duplicate_needs_matching_radar_receipt(run, damage):
     assert check(run)["status"] == "failed"
 
 
+@pytest.mark.parametrize("command", ["alpha brief", "engine_b.impact"])
+def test_declined_command_needs_review_even_after_successful_reads(run, command):
+    path = run.out_dir / f"drain_run_{run.date}.json"
+    record = json.loads(path.read_text(encoding="utf8"))
+    commands = [{"command": command, "status": "declined", "exit": None, "preview": False},
+                {"command": "alpha brief", "status": "completed", "exit": 0, "preview": False}]
+    _save(path, dict(record, status="ok", stopped_why="clear", commands=commands))
+    result = check(run)
+    assert result["status"] == "review"
+    assert result["drain_declined"] == 1
+    assert result["drain_brief_declined"] == int(command == "alpha brief")
+    _save(path, dict(record, status="ok", stopped_why="clear", commands=commands[1:]))
+    assert check(run)["status"] == "ok"
+
+
 def test_clean_process_exit_does_not_hide_a_research_error(run):
     path = run.out_dir / f"drain_run_{run.date}.json"
     record = json.loads(path.read_text(encoding="utf8"))

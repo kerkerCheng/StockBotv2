@@ -432,21 +432,41 @@ def test_supersede_closes_only_active_watches_and_the_next_write_must_acknowledg
 
 def test_scheduled_rewrite_appends_research_and_updates_only_brief_watches(tmp_path, monkeypatch):
     from engine_b import writer_lock as lock
+    from engine_b.narrative_watches import link_breaks
 
     ctx = _ctx(lifecycle={"other": {"status": "active"}})
-    first = _write(tmp_path, _record(), ctx)
+    ref = f"reading:{READ}#1"
+    watched = ew.add_watch(ctx.watches, kind=ew.SEMANTIC_KIND, disproof_ref=ref, source_ref=ref,
+                           expires=FAR, entities=[CO], condition=_SUMITOMO, check_frequency="每季",
+                           action_48h="重讀", node="tech:x")
+    linked = _disproof(condition=_SUMITOMO, source=READ, link_source_ref=ref)
+    first = _write(tmp_path, _record(disproof=[_disproof(), linked]), ctx)
     original = Path(first["path"]).read_bytes()
     external = _wake_brief(ctx, company=OTHER)
     untouched = copy.deepcopy(external)
     monkeypatch.setenv(lock.OWNER_ENV, lock.DRAIN_OWNER)
     monkeypatch.setenv(lock.BORROW_ENV, "test-borrow")
+    # 重讀後舊條件已收掉。先驗照抄會失敗，再依新讀圖換版。
+    current = "sr_" + "b" * 16
+    ctx.reading_rows[0]["reading_id"] = current
+    ctx.readings_by_id[current] = _reading()
+    watched["status"] = "consumed"
+    with pytest.raises(ContractViolation, match="現行讀圖") as exc:
+        _write(tmp_path, _record(supersedes=first["brief_id"], disproof=[linked]), ctx)
+    assert "沒有在盯的 watch" in str(exc.value)
+    assert Path(first["path"]).read_bytes() == original
     slots = _slots(wmbt="必須為真：客戶採用六吋規格，若客戶改採其他規格就重看。")
     slots["our_bet"]["text"] = "押六吋基板出貨，供給仍追不上客戶的需求。"
     second = _write(tmp_path, _record(author=lock.DRAIN_OWNER, supersedes=first["brief_id"],
+                                      rides=[{"node": "tech:x", "unit": "layer", "reading_id": current}],
                                       slots=slots, disproof=[_disproof(condition=_CHANGED)]), ctx)
     records, errors = read_brief_records(T, directory=tmp_path / "briefs")
     assert not errors and [r.brief_id for r in records] == [first["brief_id"], second["brief_id"]]
     assert Path(second["path"]).read_bytes().startswith(original)
+    assert records[-1].author == lock.DRAIN_OWNER and not records[-1].restates
+    assert records[-1].rides[0].reading_id == current
+    assert link_breaks(records[:1], watches=ctx.watches["watches"])[0]["reason"] == "closed"
+    assert not link_breaks(records[-1:], watches=ctx.watches["watches"])
     assert second["consumed"] == first["registered"] and len(second["registered"]) == 1
     assert ctx.watches["watches"][-1]["expires"] == FAR
     assert external == untouched and ctx.lifecycle == {"other": {"status": "active"}}

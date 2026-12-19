@@ -203,6 +203,14 @@ def inspect_day(day: date, folder: Path = OUT_DIR) -> dict:
             report[name] = rec.get("status") if rec.get("date") == stamp else "wrong_date"
             if name == "drain_run" and report[name] == "ok":
                 report["drain_stopped_why"] = rec.get("stopped_why")
+                # 命令摘要沒有參數。讀取成功不能抵銷遭拒的命令，也不能證明敘事已換版。
+                commands = rec.get("commands")
+                if commands is not None:
+                    if not isinstance(commands, list) or any(not isinstance(c, dict) for c in commands):
+                        raise ValueError("Drain 命令收據格式錯誤")
+                    declined = [c for c in commands if c.get("status") == "declined"]
+                    report["drain_declined"] = len(declined)
+                    report["drain_brief_declined"] = sum(c.get("command") == "alpha brief" for c in declined)
             time_key = {"brief_send": "claimed_at", "drain_trigger": "at", "drain_run": "started_at"}[name]
             if datetime.fromisoformat(rec[time_key]) < datetime.fromisoformat(run["started_at"]):
                 errors.append(name + " 收據早於本輪")
@@ -220,6 +228,7 @@ def inspect_day(day: date, folder: Path = OUT_DIR) -> dict:
         report["status"] = "pending"
     elif (report["other_steps"] or report["brief_send"] != "sent" or report["drain_trigger"] != "triggered"
           or report["drain_run"] not in ("ok", "running") or report.get("drain_stopped_why") == "error"
+          or report.get("drain_declined")
           or any(t.get("empty") for t in report["tasks"].values())):
         report["status"] = "review"
     else:
