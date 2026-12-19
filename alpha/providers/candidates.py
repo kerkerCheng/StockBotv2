@@ -1096,6 +1096,11 @@ def page_input(context: Mapping[str, Any], ticker: str, company_id: str | None, 
         # 已定價變動（priced_since）也不上個股頁：首屏不放價格報酬（2026-09-30 使用者定案）——它住候選板與心跳。
         page_row = {k: v for k, v in row.items() if k not in ("held_source", "holdings_verified", "priced_since")}
         page_row["sheet_verified"] = bool(row.get("holdings_verified"))
+        # 只供這一版個股頁閱讀。row.note 是系統狀態說明，研究備註另列，與人的決定無關。
+        if (v2 is not None and not errors and v2.company_id == company_id
+                and v2.brief_id == page_row.get("brief_id")):
+            page_row["research_on"] = v2.created_on.isoformat()
+            page_row["research_note"] = (v2.note or "").strip()
         derived = row.get("derived")
         # v1 敘事只落附組（derived 是 None）：標籤跟候選板同一個（舊版（缺候選狀態）），不印「—」。
         page_row["derived_label"] = (GROUP_LABELS.get(str(derived)) or SIDE_LABELS.get(str(derived))

@@ -192,7 +192,10 @@ def test_page_input_is_the_board_derivation_and_carries_no_position_field_names(
     assert page["row"]["derived"] == board["derived"] == "held" and page["row"]["derived_label"] == "已持有"
     # priced_since（已定價變動，2026-10-21）刻意不上個股頁：首屏不放價格報酬（2026-09-30 使用者定案）——它住候選板與心跳
     assert "priced_since" not in page["row"]
-    assert {k: v for k, v in page["row"].items() if k not in ("sheet_verified", "derived_label")} == \
+    assert page["row"]["research_on"] == brief.created_on.isoformat()
+    assert page["row"]["research_note"] == ""
+    assert {k: v for k, v in page["row"].items()
+            if k not in ("sheet_verified", "derived_label", "research_on", "research_note")} == \
         {k: v for k, v in board.items() if k not in ("held_source", "holdings_verified", "priced_since")}
     assert page["three_words"] == board["three_words"] == {"will_it_die": "黃（灰 1）", "priced_in": "否",
                                                           "in_numbers": "是"}
@@ -208,6 +211,27 @@ def test_page_input_is_the_board_derivation_and_carries_no_position_field_names(
 
     banned = set(FORBIDDEN_POSITION_TOKENS) | {"held", "holdings"}
     assert not [k for k in keys(page) if set(str(k).lower().split("_")) & banned]
+
+
+def test_page_note_is_only_from_the_matching_current_brief(monkeypatch) -> None:
+    from alpha.providers import briefs, candidates
+
+    record = replace(_brief(), note="  有新證據再核對交貨。  ")
+    errors = []
+    monkeypatch.setattr(briefs, "read_brief_records", lambda ticker: ([record], errors))
+
+    def row():
+        return candidates.page_input(_context(), T, CO, three_questions=_tq())["row"]
+
+    current = row()
+    assert current["research_note"] == "有新證據再核對交貨。"
+    assert current["note"] != current["research_note"]
+    errors.append("敘事無法完整讀取")
+    assert "research_note" not in row()
+    errors.clear()
+    derive = candidates.derive_row
+    monkeypatch.setattr(candidates, "derive_row", lambda *a, **kw: dict(derive(*a, **kw), brief_id="ib_other"))
+    assert "research_note" not in row()
 
 
 def test_page_input_prints_three_words_even_when_the_company_is_not_on_the_board(monkeypatch) -> None:

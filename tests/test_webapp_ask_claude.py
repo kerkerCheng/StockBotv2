@@ -27,6 +27,8 @@ def test_single_reading_request_only_uses_existing_payload():
     for text in ("我要看這檔", "自行判斷", "不改候選狀態", "不入圖", "不改 thesis",
                  "不寫資本決定", "不下單", "不使用付費來源"):
         assert text in prompt
+    for term in ("研究備註", "重看條件和期限", "回讀個股頁", "未寫入", "等我確認"):
+        assert term in prompt
     for name in ("reviewButton", "reviewPrompt", "readingDates"):
         for forbidden in ("fetch(", "api(", "XMLHttpRequest", "generated_at"):
             assert forbidden not in _function(name)
@@ -85,6 +87,20 @@ function el(tag, cls, textContent) {
     result = subprocess.run(["node", "-"], input=script, capture_output=True, encoding="utf-8", timeout=10)
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["done"]
+
+
+def test_research_recap_precedes_the_chart_and_only_reads_page_values():
+    detail = _function("renderDetail")
+    assert detail.index("app.appendChild(recap)") < detail.index("priceTopBlock(payload)")
+    recap = _function("researchRecap")
+    assert "candidateHeading(view)" in recap and "row.research_on" in recap
+    assert "row.research_note" in recap and "row.note" not in recap
+    assert "if (!blocked)" in recap and "row.reason_story" in recap
+    assert "row.reason_story" not in _function("candidateLine")
+    assert "innerHTML" not in recap and "fetch(" not in recap
+    short = _function("shortPage")
+    assert "c.watch_id === item.watch_id && c.until === item.date" in short
+    assert "candidateWatchLine(row.watch)" in short
 
 
 def test_compact_story_preserves_warnings_waits_and_card_jump():
