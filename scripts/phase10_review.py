@@ -1,0 +1,198 @@
+"""手動檢查缺 X 的等待、未分軌的假設與供需時點。只讀現況，不支援歷史 as-of。"""
+from __future__ import annotations
+
+import argparse
+from collections import Counter, defaultdict
+from datetime import date, datetime, timedelta, timezone
+import json
+from pathlib import Path
+
+from identity.registry import IdentityRegistry
+from scripts.phase10_daily import h, page
+
+TPE = timezone(timedelta(hours=8))
+
+
+def check_watch(row, index, today):
+    watch = row.get("watch") or {}
+    wid = watch.get("watch_id")
+    matches = index.get(wid, [])
+    if not wid or len(matches) != 1:
+        return "等待缺失或重號", None
+    record = matches[0]
+    if not row.get("company_id") or record.get("wake_brief") != row["company_id"]:
+        return "叫醒對象未核對", None
+    if any(record.get(k) != watch.get(k) for k in ("status", "until", "expires")):
+        return "等待已變，需重讀候選板", None
+    if record.get("status") != "active":
+        return "確認有無接續研究", record
+    try:
+        until = date.fromisoformat(record["until"])
+        expires = date.fromisoformat(record["expires"])
+    except (ValueError, TypeError, KeyError):
+        return "日期待查", record
+    if expires < until or min(expires, until) <= today:
+        return "到期或期限有誤", record
+    return "已登記", record
+
+
+def group_leads(leads, ids, now):
+    # 七個台北日曆日的收件。發布時間另列，不能從收件時間補。
+    counts = Counter()
+    linked = defaultdict(list)
+    start = now.date() - timedelta(days=6)
+    for lid, row in leads.items():
+        try:
+            stamp = datetime.fromisoformat(row["first_seen"])
+            if stamp.tzinfo is None:
+                raise ValueError
+        except (KeyError, TypeError, ValueError):
+            counts["時間未明"] += 1
+            continue
+        if stamp > now or stamp.astimezone(TPE).date() < start:
+            counts["區間外"] += 1
+            continue
+        companies = set((row.get("entities") or {}).get("company_ids") or [])
+        if row.get("company_id"):
+            companies.add(row["company_id"])
+        hits = companies & ids
+        if not hits:
+            counts["未連至缺 X 公司" if companies else "未附公司"] += 1
+            continue
+        counts["同公司，待辨內容"] += 1
+        for cid in hits:
+            linked[cid].append((stamp.astimezone(TPE), lid, row))
+    return counts, linked
+
+
+def previous_a(path, row):
+    """只認對應到這一版敘事之前的明文分軌。舊記錄缺值不猜。"""
+    found = None
+    try:
+        for line in path.read_text(encoding="utf-8-sig").splitlines():
+            record = json.loads(line)
+            if record.get("company_id") != row["company_id"]:
+                return "舊版主體待核"
+            if record["brief_id"] == row["brief_id"]:
+                return found or "未見明文 A 軌"
+            state = record.get("candidate_state") or {}
+            if not record.get("retracted") and state.get("state") == "open" and state.get("track") == "a_track":
+                found = "曾寫可開 A · " + record["brief_id"]
+    except (OSError, AttributeError, KeyError, ValueError):
+        return "歷史無法核對"
+    return "目前版本對不上"
+
+
+def trail(items):
+    out = []
+    for stamp, lid, lead in sorted(items, key=lambda x: (x[0], x[1])):
+        last = (lead.get("transitions") or [{}])[-1]
+        change = last.get("research_change") if last.get("to") == lead.get("status") else None
+        out.append(f'<p><b>{h(lead.get("title") or "未附標題")}</b><br>'
+                   f'目前研究紀錄 ｜ {h(change or "末次轉移未見明文研究變化，仍需看原件")}<br>'
+                   f'<small>發布 {h(lead.get("published_at") or "時間未知")} · 收到 {stamp:%m/%d %H:%M}'
+                   f' · {h(lid)}</small></p>')
+    return "".join(out) or '<p>這段期間未比到同一公司代號的收件。客戶、同業及未辨識的線索仍可能相關。</p>'
+
+
+def report(root, now):
+    now = now.astimezone(TPE)
+    base = root / "library"
+    docs = base / "private/alpha/briefs"
+    paths = [root / "config/company_identity.json", base / "private/app/state/candidates.json",
+             base / "leads/event_watches.json", base / "leads/pending_leads.json"]
+
+    def snapshot():
+        return [(p.stat().st_size, p.stat().st_mtime_ns) for p in paths]
+
+    before = snapshot()
+    registry = IdentityRegistry.from_path(paths[0])
+    board, watches, store = [json.loads(p.read_text(encoding="utf-8-sig")) for p in paths[1:]]
+    groups = board["groups"]
+    missing = groups["missing"]
+    cycle = [r for r in groups["open"] if r.get("track") == "cycle_timing"]
+    others = groups["pass"] + board["side_groups"]["gate_blocked"]
+    subjects = missing + cycle + others
+    ids = [x.get("company_id") for x in subjects]
+    if len(set(ids)) != len(ids) or any(not r.get("company_id") or
+            registry.company_id_for_ticker(r["ticker"]) != r["company_id"] or
+            registry.research_ticker(r["company_id"]) != r["ticker"] for r in subjects):
+        raise ValueError("名冊、實體或候選分組衝突，請先核對")
+    generated = datetime.fromisoformat(board["generated_at"])
+    if generated.tzinfo is None or generated > now or board["today"] != now.date().isoformat():
+        raise ValueError("候選板缺時間或非今日，請先確認既有物化結果")
+    watch_index = defaultdict(list)
+    for w in watches["watches"]:
+        watch_index[w["watch_id"]].append(w)
+    counts, leads = group_leads(store["leads"], {x["company_id"] for x in missing}, now)
+    total = len(store["leads"])
+
+    def name(row):
+        return h(board["names"].get(row["ticker"]) or "名稱待補") + " · " + h(row["ticker"])
+
+    def history(row):
+        return previous_a(docs / (row["ticker"] + ".jsonl"), row)
+
+    checks, polls, cards = Counter(), Counter(), []
+    for row in missing:
+        status, w = check_watch(row, watch_index, now.date())
+        checks[status] += 1
+        w = w or {}
+        poll = w.get("poll") or {}
+        mode = {True: "已啟用", False: "未啟用"}.get(poll.get("eligible"), "未確認")
+        polls[mode] += 1
+        linked = leads[row["company_id"]]
+        failures = [i["label"] for i in row["start_gate"]["items"] if not i["ok"]]
+        alarm = "" if status == "已登記" else f'<p class="warn">{h(status)}</p>'
+        cards.append(f'<details><summary>{name(row)} · {h(status)} · 主等待網搜{mode} · 同公司 {len(linked)} 則</summary>'
+                     + alarm + f'<p class="label">現行敘事 · {h(row["brief_id"])} · {h(history(row))}</p>'
+                     f'<p>{h(row["reason"])}</p><p>機械門未過 ｜ {h("、".join(failures) or "無")}</p>'
+                     f'<p class="label">原問題與重問時間</p><p>{h(w.get("note") or "待查原條件")}</p>'
+                     f'<p>重問 {h(w.get("until") or "未核")} · 到期 {h(w.get("expires") or "未核")}'
+                     f' · 上次網搜 {h(poll.get("last_checked") or "無紀錄")} · {h(w.get("watch_id") or "待核")}</p>'
+                     f'<p class="label">近七日同公司線索 · 不代表已回答原問題</p>{trail(linked)}</details>')
+
+    def summary(counter):
+        return "　".join(f"{h(k)} {v}" for k, v in counter.items()) or "沒有記錄"
+
+    body = ('<nav><a href="#missing">缺 X</a><a href="#cycle">週期時間差</a>'
+            '<a href="#past">曾評估 A</a><a href="#coverage">查核邊界</a></nav>'
+            f'<section id="missing"><h2>缺 X · {len(missing)} 份敘事</h2>'
+            f'<p>主等待 ｜ {summary(checks)}<br>主等待定期網搜 ｜ {summary(polls)}</p>'
+            '<p class="note">先問客戶哪個動作可能改變公司規模，再查轉單、取消或稀釋。'
+            '未啟用定期網搜仍可能有收件、其他反證及到期回查。已啟用也不保證搜到。</p>'
+            + "".join(cards) + "</section>")
+    kinds = Counter()
+    lines = []
+    for row in cycle:
+        kind = "、".join(sorted({i["kind_label"] for i in row["rides"]})) or "讀圖待核"
+        kinds[kind] += 1
+        basis = "、".join(x.get("quote") or x["label"] for x in row["track_basis"])
+        lines.append(f'<details><summary>{name(row)} · {h(kind)}<br><small>{h(basis or "未見分軌依據")}</small></summary>'
+                     f'<p>{h(row["reason"])}</p><small>{h(row["brief_id"])} · '
+                     f'{"頁面有缺項" if row["page_gaps"] else "有完整頁"}</small></details>')
+    body += (f'<section id="cycle"><h2>週期時間差 · {len(cycle)} 份敘事</h2><p>{summary(kinds)}</p>'
+             '<p>對手補貨後還剩什麼？對讀需求到來、自家交貨、同業復產三個時點。以下是原判斷，時點仍須逐份核原文。</p>'
+             + "".join(lines) + '</section>')
+    past = [(row, history(row)) for row in others]
+    body += ('<section id="past"><h2>研究不要與起始門未過 · 回看前版</h2>'
+             f'<p>{summary(Counter(msg.split(" · ")[0] for _, msg in past))}</p>'
+             '<p class="note">只認曾明寫可開 A 的敘事。未分軌、無法核實或當時缺資料都不能反推為非 A。</p>')
+    for row, msg in past:
+        if msg != "未見明文 A 軌":
+            state = "研究不要" if row["group"] == "pass" else "起始門未過"
+            body += (f'<details><summary>{name(row)} · {state} · {h(msg)}</summary>'
+                     f'<p>{h(row.get("reason") or "回查原判斷")}</p></details>')
+    body += (f'</section><section id="coverage"><h2>查核邊界</h2><p>收件帳 {total} 則 ｜ {summary(counts)}</p>'
+             '<p>以台北今天及前六日的首次收件為準。同一筆多公司事件只計一次，可在多家展開。'
+             '沒有回推歷史狀態，不涵蓋完全未進系統的事件。候選板與其餘檔案沒有共同交易。</p></section>')
+    if snapshot() != before:
+        raise ValueError("讀取中資料變動，請稍後重試")
+    return page("原問題有沒有被接住？", f"ALPHA  /  {now:%Y.%m.%d %H:%M} 台北 · 現況查核",
+                f"候選板 {generated.astimezone(TPE):%m/%d %H:%M} · 其餘取查核時現值 · 無自動改判", body)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=Path("."))
+    print(report(parser.parse_args().root, datetime.now(TPE)))
