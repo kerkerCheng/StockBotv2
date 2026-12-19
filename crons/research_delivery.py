@@ -318,8 +318,9 @@ def coverage_lines(store, day):
         entries = hr.manifest()
         if entries:
             n = hr.progress(store, entries)
-            lines.append(f"歷史回閱 {n['reviewed'] + n['follow']}/{len(entries)}｜待對原件 {n['follow']}"
-                         f"｜未讀 {n['pending']}｜限本機 {n['local']}｜異動另核 {n['changed'] + n['missing']}")
+            lines.append(f"歷史回閱 {n['reviewed'] + n['follow']}/{len(entries) - n['deferred']}｜待對原件 {n['follow']}"
+                         f"｜待自動重篩 {n['pending']}｜限本機 {n['local']}｜異動另核 {n['changed'] + n['missing']}"
+                         f"｜另暫緩 {n['deferred']}（舊停放）")
     except (OSError, ValueError, KeyError):
         lines.append("⚠ 歷史回閱名冊未核，舊件進度未知")
     try:

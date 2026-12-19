@@ -2,16 +2,20 @@
 from __future__ import annotations
 
 from collections import Counter
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 import hashlib
 import json
 from pathlib import Path
 
-from .intake_review import need_review
+from .intake_review import given, need_review
 
 ROOT = Path(__file__).resolve().parents[1] / "library/private/research_notes/phase10-recall-20261219"
 CAMPAIGN = "phase10-20261219"
 ROSTER = "recall-v1.jsonl"
+# 這批名冊的固定收件區間。不能隨執行日往前滑動，否則排隊中的案件會消失。
+SNAPSHOT_DAY = date(2026, 12, 19)
+PARKED_START = SNAPSHOT_DAY - timedelta(days=29)
+TPE = timezone(timedelta(hours=8))
 # 只固定有序的範圍與原件指紋，不公布任何私人原件。
 DIGEST = "7cd7cfcc5234b611c2da3ae22aa5ed9b93027a3261de20e8d07cc320a71a5865"
 
@@ -66,11 +70,54 @@ def state(row, entry):
         return "reviewed"
     if row.get("status") != entry["group"] or digest(row) != entry["version"]:
         return "changed"
+    if entry["group"] == "parked":
+        # 只在版本與原名冊相同時取 first_seen。無從辨認的交本機核對。
+        try:
+            stamp = datetime.fromisoformat(row["first_seen"])
+            if not stamp.tzinfo:
+                return "changed"
+            day = stamp.astimezone(TPE).date()
+        except (ValueError, TypeError, KeyError, OverflowError):
+            return "changed"
+        if day > SNAPSHOT_DAY:
+            return "changed"
+        if day < PARKED_START:
+            return "deferred"
     return "local" if local_only(row) else "pending"
 
 
 def progress(store, entries):
     return Counter(state(store["leads"].get(k), e) for k, e in entries.items())
+
+
+def deferred_matches(store, entries, subjects):
+    """研究當前問題時才列出暫緩舊案的索引。相關不代表同一事實，不重排或外送。"""
+    from identity.registry import get_registry
+
+    if not entries or not subjects:
+        return {}
+    registry = get_registry()
+
+    def keys(row):
+        ids = {cid for cid in given(row) if registry.company(cid)}
+        layer = (row.get("refs") or {}).get("radar_layer")
+        if isinstance(layer, str) and layer.strip():
+            ids.add("layer:" + layer)
+        return ids
+
+    targets = {k: keys(store["leads"][k]) for k in subjects}
+    result = {k: [] for k in targets}
+    # 名冊內停放組按首次收件排序。倒序列出，不用內容分數、代號或模糊名稱。
+    for k, entry in reversed(entries.items()):
+        row = store["leads"].get(k)
+        if state(row, entry) != "deferred":
+            continue
+        known = keys(row)
+        for subject, wanted in targets.items():
+            shared = wanted & known
+            if shared and subject != k:
+                result[subject].append(dict(lead_id=k, shared=sorted(shared)))
+    return result
 
 
 def copy_for_review(row, entry):

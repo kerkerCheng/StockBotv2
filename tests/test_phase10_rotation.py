@@ -118,11 +118,87 @@ def test_prepare_apply_receive(tmp_path, monkeypatch):
 def setup_history(n=4):
     store, entries = leads.empty_store(), {}
     for i in range(n):
-        k, _ = leads.register(store, source="x:test", url=f"https://example.com/{i}", raw_text="公開線索")
+        k, _ = leads.register(store, source="x:test", url=f"https://example.com/{i}", raw_text="公開線索",
+                              seen_at="2026-12-18T20:00:00+00:00")
         row = store["leads"][k]
         row.update(status="parked" if i%2 else "triaged_no_go", refs=dict(parked_reason="舊判斷"))
         entries[k] = dict(group=row["status"], images=[], version=hr.digest(row))
     return store, entries
+
+
+def test_fixed_parked_window_preserves_gaps_followups_and_versions(monkeypatch):
+    store, entries = setup_history(10)
+    rows = store["leads"]
+    gap, old, _, first, _, private, _, checked, _, bad = entries
+    for k in (gap, old, private, checked):
+        rows[k]["first_seen"] = "2026-11-19T15:59:59+00:00"
+    rows[first].update(first_seen="2026-11-19T16:00:00+00:00", published_at="2026-07-01")
+    rows[private]["refs"]["trace_gap"] = "restricted"
+    rows[bad]["first_seen"] = "2026-11-19"
+    for k in entries:
+        entries[k]["version"] = hr.digest(rows[k])
+    rows[checked]["recall"] = dict(campaign=hr.CAMPAIGN, follow="待對原件")
+    assert hr.progress(store, entries) == dict(pending=6, deferred=2, follow=1, changed=1)
+    assert {item["lead_id"] for item in hr.outstanding(store, entries)} == {checked, bad}
+    for day in (DAY, date(2027, 2, 1)):
+        batch = hr.extra(store, entries, fresh=0, limit=200, chunk=30, today=day)
+        assert {r["lead_id"] for r in batch} == set(entries) - {old, private, checked, bad}
+    with pytest.raises(ValueError):
+        hr.record(store, entries, hr.copy_for_review(rows[old], entries[old]),
+                  dict(lead_id=old, decision="no_go", reason="過期批次", tier=3), "outdated")
+    monkeypatch.setattr(hr, "manifest", lambda: entries)
+    text = delivery.coverage_lines(store, DAY)[0]
+    assert "1/8" in text and "待對原件 1" in text and "另暫緩 2" in text
+    rows[private]["refs"]["trace_gap"] = "變更"
+    assert hr.state(rows[private], entries[private]) == "changed"
+    leads.annotate_refs(store, checked, refs={"recall_outcome": "原件｜無異動｜續等"})
+    assert hr.state(rows[checked], entries[checked]) == "reviewed"
+
+
+def test_draw_deferred_context_only_for_current_research(tmp_path, monkeypatch, capsys):
+    store, entries = setup_history(6)
+    current, issuer, _, layer, _, unknown = entries
+    rows = store["leads"]
+    for k in (issuer, layer, unknown):
+        rows[k]["first_seen"] = "2026-10-01T01:00:00+00:00"
+    rows[issuer]["company_id"] = "co:widget"
+    rows[layer]["refs"]["radar_layer"] = "tech:part"
+    rows[unknown]["entities"] = dict(tickers=["WID"], company_ids=["co:missing"])
+    rows[current]["entities"] = dict(tickers=["WID"], company_ids=["co:missing"])
+    rows[current]["refs"].update(radar_layer="tech:part", radar_company_ids=["co:widget"])
+    for k in entries:
+        entries[k]["version"] = hr.digest(rows[k])
+    rows[current]["recall"] = dict(campaign=hr.CAMPAIGN, follow="待核真偽", layer_question="是否轉自製？")
+    monkeypatch.setattr("identity.registry.get_registry", Registry)
+    monkeypatch.setattr(hr, "manifest", lambda: entries)
+    monkeypatch.setattr(cli, "_held", lambda **kw: (frozenset(), frozenset()))
+    monkeypatch.setattr(cli, "_fired_watch_summary", lambda: dict(lead=[], pq2=[], hypothesis=[]))
+    path = tmp_path / "store"
+    monkeypatch.setattr(leads, "DEFAULT_LEADS_PATH", path)
+    leads.save(store, path)
+    original = path.read_bytes()
+    cmd = ["--leads", str(path)]
+    assert cli.main(cmd + ["drain", "--limit", "1", "--json"]) == 0
+    [item] = json.loads(capsys.readouterr().out)
+    assert item["lead"]["lead_id"] == current and item["deferred_context"]["count"] == 2
+    assert cli.main(cmd + ["related", current]) == 0
+    matches = json.loads(capsys.readouterr().out)["deferred_parked"]
+    assert {r["lead_id"] for r in matches} == {issuer, layer}
+    assert not any(r["lead_id"] == unknown for r in matches)
+    assert path.read_bytes() == original
+
+    # 新公告有自己的研究名額。相同公司舊案只能作為回查索引，不能擠掉當日新件。
+    fresh, _ = leads.register(store, source="edgar:WID", url="https://example.com/filing")
+    leads.triage(store, fresh, go=True, tier=1, reason="新文件",
+                 classification=dict(content_type="structural_fact", decision_impact="structure_change"))
+    rows[fresh]["company_id"] = "co:widget"
+    leads.save(store, path)
+    assert cli.main(cmd + ["drain", "--limit", "1", "--json"]) == 0
+    [item] = json.loads(capsys.readouterr().out)
+    assert item["lead"]["lead_id"] == fresh
+    assert item["deferred_context"] == dict(count=1, latest=dict(lead_id=issuer, shared=["co:widget"]))
+    assert cli.main(cmd + ["drain", "--limit", "0", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == []
 
 
 def test_batches_retry_and_isolation():

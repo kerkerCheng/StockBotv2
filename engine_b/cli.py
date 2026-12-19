@@ -444,14 +444,25 @@ def _cmd_drain(args: argparse.Namespace) -> int:
     lead_batch = ranked[:max(0, limit)]
     from .history_review import manifest, outstanding
     try:
-        overdue = list(outstanding(store, manifest())) if is_default_store else []
+        entries = manifest() if is_default_store else {}
+        overdue = list(outstanding(store, entries))
     except (OSError, KeyError, ValueError) as exc:
         print(f"歷史回閱名冊未核 {exc}", file=sys.stderr)
-        overdue = []
+        entries, overdue = {}, []
     # 滿批時保留一格讀舊案。小批只有一格時讓新件先走。
     if overdue and limit > 1 and len(lead_batch) == limit:
         lead_batch = lead_batch[:-1]
     review_batch = overdue[:max(0, limit - len(lead_batch))]
+    subjects = [lead["lead_id"] for _, lead in lead_batch]
+    subjects.extend(row["lead_id"] for row in review_batch
+                    if (store["leads"][row["lead_id"]].get("recall") or {}).get("layer_question"))
+    context = _parked_context(store, entries, subjects)
+
+    def show_context(k):
+        if matches := context.get(k):
+            print(f"           暫緩舊案有 {len(matches)} 則同公司或同供應層，僅供比對。"
+                  f"最近 {matches[0]['lead_id']}，全表見 related {k}")
+
     if args.json:
         rows = [
             {"kind": "lead", "priority": rank.label, "lead": lead}
@@ -467,6 +478,10 @@ def _cmd_drain(args: argparse.Namespace) -> int:
             for target in ("lead", "pq2", "hypothesis")
             for watch in fired[target]
         ]
+        for item in rows:
+            k = (item.get("lead") or {}).get("lead_id")
+            if matches := context.get(k):
+                item["deferred_context"] = dict(count=len(matches), latest=matches[0])
         print(json.dumps(rows, ensure_ascii=False, indent=2))
         return 0
     _print_held_pending(store["leads"])
@@ -474,6 +489,7 @@ def _cmd_drain(args: argparse.Namespace) -> int:
         print(f"歷史回閱另有 {len(overdue)} 則待對原件，先處理當日收件")
         for row in review_batch:
             print(f"  {row['lead_id']}  {row['source']}  {row['follow']}")
+            show_context(row["lead_id"])
     if not lead_batch and not classification_gaps and not overdue:
         # ⚠⚠ **「上限為 0」與「真的沒有」不得同形**（L12／L13-2，2026-09-20 實測）。
         # Phase 2（D12）把 `drain_limit_per_run` 歸零讓 daily 不做研究，而本行原本一律印
@@ -498,6 +514,7 @@ def _cmd_drain(args: argparse.Namespace) -> int:
             print("           公開取件補查：換原站、公告索引或解析方式，記本次入口和未答條件")
         if question := (l.get("triage") or {}).get("layer_question"):
             print(f"           供應層待驗 {question}")
+        show_context(l["lead_id"])
         previous = _previous_conclusion(l)
         if previous:
             print(f"           ↩ {previous}")
@@ -1091,6 +1108,15 @@ def _cmd_trace_backlog(args: argparse.Namespace) -> int:
     return 0
 
 
+def _parked_context(store, entries, subjects):
+    from .history_review import deferred_matches
+    try:
+        return deferred_matches(store, entries, subjects)
+    except (OSError, KeyError, ValueError, TypeError) as exc:
+        print(f"暫緩舊案關聯未核 {exc}", file=sys.stderr)
+        return {}
+
+
 def _cmd_related(args: argparse.Namespace) -> int:
     """列出與指定 lead 相關的 lead：第一層具名標的、第二層註冊主題。"""
 
@@ -1107,8 +1133,18 @@ def _cmd_related(args: argparse.Namespace) -> int:
         return 1
     target = store["leads"][args.lead_id]
     entity_ids = {m["lead_id"] for m in by_entity}
+    historical = {}
+    if "parked" in statuses and Path(args.leads).resolve() == leads.DEFAULT_LEADS_PATH.resolve():
+        from .history_review import manifest
+        try:
+            context = _parked_context(store, manifest(), [args.lead_id])
+            if args.lead_id in context:
+                historical["deferred_parked"] = context[args.lead_id]
+        except (OSError, KeyError, ValueError) as exc:
+            print(f"歷史回閱名冊未核 {exc}", file=sys.stderr)
     print(json.dumps(
         {
+            **historical,
             "lead_id": args.lead_id,
             "entities": sorted(lead_entities(target)),
             "themes": sorted(lead_themes(target)),
