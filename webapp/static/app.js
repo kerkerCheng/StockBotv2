@@ -753,15 +753,12 @@ function listGroupLabel(key) {
   return hit ? hit.label : null;
 }
 
-function candidateLine(view) {
+function candidateHeading(view) {
   const panel = view.candidate;
   if (!panel) return null;      // 3.7 之前 materialize 的 artifact 沒有這個面板
-  const lines = lineMap(panel);
-  const node = el('div', 'candidate-line');
   const head = el('div', 'candidate-state');
   head.appendChild(document.createTextNode('候選狀態：'));
-  const state = lines['candidate:state'] && lines['candidate:state'].datum;
-  const row = state && state.value;
+  const row = candidateStateRow(view);
   // 起始門沒過（修訂 A10，2026-12-09 使用者「好 go A」）：敘事說可開或不要、門沒過的，狀態直接寫「不可開：卡在 X」——
   // 不用人寫的理由；缺 X 與已持有照印原狀態，四項照印在下一行。舊 artifact 沒有 start_gate 就照舊印標籤。
   const gateBlocked = row && row.start_gate && row.start_gate.ok === false
@@ -792,25 +789,22 @@ function candidateLine(view) {
     if (badge) head.appendChild(badge);
     if (panel.reason) head.appendChild(el('span', 'dim', '　' + panel.reason));
   }
-  node.appendChild(head);
-  if (row && row.start_gate) gateBlock(row.start_gate).forEach((n) => node.appendChild(n));
-  // 理由先印故事（一兩句，故事層 2026-10-29「理由太冗長看不完」），原理由收進「依據」；沒寫故事照印原理由。
-  // 門沒過的「不要」不印人寫的理由（修訂 A10：「門沒過就直接顯示『不可開：卡在 X』，不用人寫理由」——字留在敘事帳）。
-  if (row && row.derived === 'gate_blocked') {
-    // 不印
-  } else if (row && row.reason_story) {
-    node.appendChild(el('div', 'row-reason', '理由：' + row.reason_story));
-    if (row.reason) node.appendChild(drill('依據', () => el('div', 'row-reason basis-text', row.reason)));
-  } else if (row && row.reason) {
-    node.appendChild(el('div', 'row-reason', '理由：' + row.reason));
-  }
+  return head;
+}
+
+function candidateLine(view) {
+  const row = candidateStateRow(view);
+  if (!row) return candidateHeading(view);
+  const node = el('div', 'candidate-line');
+  if (row.start_gate) gateBlock(row.start_gate).forEach((n) => node.appendChild(n));
+  // 同一版的理由、依據與等待放在頁首研究結論，這裡保留狀態、起始門與系統提示。
   // 「不要」的理由指到哪裡（修訂 A10）：敘事某一格的逐字或三條線卡的某一格；空＝舊紀錄沒指（換版時補）
   if (row && row.derived === 'pass' && Array.isArray(row.pass_basis)) {
     node.appendChild(row.pass_basis.length
       ? el('div', 'row-reason', '理由指到：' + row.pass_basis.map((b) => (b.quote ? `${b.label}「${b.quote}」` : b.label)).join('；'))
       : el('div', 'row-reason dim', '舊紀錄：理由沒指到敘事的某一句或三條線卡的某一格（換版時補）'));
   }
-  if (row && row.watch) node.appendChild(candidateWatchLine(row.watch));
+
   // 這一行只留候選狀態本身：confirm 條件在短版、燈在頂端那一排（三個字可點跳到「數字與出處」那一支 9C.6 拆掉）。
   if (row) {
     // 起始門的失效理由已在四項那一行底下（`gateBlock`）；舊 artifact 沒有 start_gate 才照舊逐條印
@@ -939,12 +933,44 @@ async function renderDetail(ticker) {
   head.appendChild(el('div', 'detail-sub', readingDates(payload)));
   head.appendChild(reviewButton(payload));
   app.appendChild(head);
-  // Phase 9C Step 9C.3：頁首之後先是走勢圖與現價（每一檔都有；一頁只有這一個現價），再一行狀態（候選狀態＋會不會死）
-  app.appendChild(priceTopBlock(payload));
-  app.appendChild(statusLine(view));
-
-  app.appendChild(stockPage(payload, view));
+  const status = statusLine(view);
+  const { body, checks } = stockPage(payload, view);
+  const recap = researchRecap(view, checks);
+  if (recap) app.appendChild(recap);
+  app.append(priceTopBlock(payload), status, body);
   window.scrollTo(0, 0);
+}
+
+/** 研究者的最新結論。只有正式登記的條件才印追蹤狀態，不能把研究建議當成使用者的選擇。 */
+function researchRecap(view, checks) {
+  const row = candidateStateRow(view);
+  if (!row) return null;
+  const panel = el('section', 'research-recap');
+  const title = el('h2', null, '上次研究結論');
+  if (row.research_on) title.appendChild(el('span', null, row.research_on));
+  panel.append(title, candidateHeading(view));
+  const blocked = row.derived === 'gate_blocked' || (row.derived === 'precondition_failed' && row.start_gate?.ok === false);
+  if (!blocked) {
+    const reason = row.reason_story || (row.reason ? '理由：' + row.reason : '');
+    if (reason) panel.appendChild(el('p', 'recap-reason', reason));
+    else panel.appendChild(el('p', 'note', '這版沒有可顯示的研究理由'));
+    if (row.reason_story && row.reason && row.reason !== row.reason_story) {
+      panel.appendChild(drill('依據', () => el('div', 'row-reason basis-text', row.reason)));
+    }
+    if (row.research_note) {
+      const note = el('p', 'recap-note', row.research_note);
+      if (row.research_note.length > 160) panel.appendChild(drill('研究備註', () => note));
+      else {
+        note.prepend(el('b', null, '研究備註　'));
+        panel.appendChild(note);
+      }
+    } else {
+      panel.appendChild(el('p', 'note', row.research_note === '' ? '這一版未另留研究備註' : '本頁尚未載入這一版的研究備註'));
+    }
+  }
+  if (row.rewrite?.length || row.rewrite_words?.length) panel.appendChild(el('p', 'warn', '有變化待重讀，以上為前次判斷。'));
+  panel.appendChild(checks);
+  return panel;
 }
 
 /* ---------- 個股頁頂端：走勢圖＋現價（Phase 9C Step 9C.3；資料是 9C.1 物化好的 `price_top`） ----------
@@ -1074,7 +1100,8 @@ function stockPage(payload, view) {
   // `renderDetail`）→ 短版（`shortPage`）→ 下面才是長版故事（做深的檔）或淺寫（沒做深、有淺寫的檔）。
   const pieces = article ? systemPieces(payload, view) : {};
   const firstCard = Object.keys(pieces).filter((key) => key.indexOf('card:') === 0).map((key) => pieces[key][0]).find(Boolean);
-  shortPage(payload, view, firstCard || null).forEach((node) => box.appendChild(node));
+  const { blocks, checks } = shortPage(payload, view, firstCard || null);
+  blocks.forEach((node) => box.appendChild(node));
   const long = el('section', 'long-story');
   long.appendChild(el('h2', 'long-story-title', article ? '長版故事' : '長版故事：還沒做深'));
   if (article) {
@@ -1103,7 +1130,7 @@ function stockPage(payload, view) {
     if (hero) long.appendChild(hero);
   }
   box.appendChild(long);
-  return box;
+  return { body: box, checks };
 }
 
 // 沿用原來的標題與節點，保留表格、等待與來源。舊片段若沒有標題就原樣顯示。
@@ -1166,22 +1193,38 @@ function shortPage(payload, view, firstCard) {
   } else {
     out.push(price, screen);
   }
-  const waits = el('div', 'shallow-block');
-  waits.appendChild(el('div', 'group-title', '在等什麼'));
-  confirmBrief(row).forEach((n) => waits.appendChild(n));
+  const checks = el('div', 'recap-checks');
+  const calendar = row?.check_calendar || [];
+  const when = calendar.find((item) => item.kind === 'when_slot' && !item.yearless);
+  const heading = el('h3', null, '重看條件');
+  if (when) heading.appendChild(el('span', null, '核對日 ' + when.date));
+  checks.appendChild(heading);
+  if (row?.watch) checks.appendChild(candidateWatchLine(row.watch));
+  confirmBrief(row).forEach((n) => checks.appendChild(n));
   // 已觸及、到期和未追蹤仍逐條顯示。舊版沒有摘要時，confirmBrief 已列出全部。
   const active = row?.confirm_summary ? (row.confirm || []).filter((item) => item.state === 'active') : [];
+  // 沿用同一個對帳日曆的順序。期限是到期重問日，不能當作消息必然公布的日期。
+  const nearest = calendar.find((item) => item.kind === 'confirm_expiry' && item.watch_id
+    && active.some((c) => c.watch_id === item.watch_id && c.until === item.date));
+  const index = nearest ? active.findIndex((c) => c.watch_id === nearest.watch_id) : -1;
+  if (index >= 0) {
+    const [first] = active.splice(index, 1);
+    checks.appendChild(el('p', 'recap-next', first.line || first.condition));
+  }
   if (active.length) {
-    waits.appendChild(drill('哪些好消息值得重看？', () => {
+    checks.appendChild(drill((nearest ? '其餘重看條件' : '查看重看條件') + ' · ' + active.length, () => {
       const list = el('ul', 'review-waits');
       confirmLines({ confirm: active }, 'li').forEach((item) => list.appendChild(item));
       return list;
     }));
   }
-  [...disproofBrief(view), downsideDetail(view)].filter(Boolean).forEach((n) => waits.appendChild(n));
-  if (waits.children.length === 1) waits.appendChild(el('p', 'note', '名下沒有確認條件與反證'));
-  out.push(waits);
-  return out;
+  if (checks.children.length === 1) checks.appendChild(el('div', 'note', '本頁未列出確認條件'));
+  const risks = el('div', 'shallow-block');
+  risks.appendChild(el('div', 'group-title', '什麼會推翻判斷'));
+  [...disproofBrief(view), downsideDetail(view)].filter(Boolean).forEach((n) => risks.appendChild(n));
+  if (risks.children.length === 1) risks.appendChild(el('p', 'note', '本頁未列出反證'));
+  out.push(risks);
+  return { blocks: out, checks };
 }
 
 /** 三條線一列（2026-12-09 使用者讀①：「已定價跟三條線需不需要合成一張…都是在論目前價格跟未來價格？」——合成這一列）：
@@ -1690,6 +1733,7 @@ function reviewPrompt(payload) {
   return [`我要看這檔 ${payload.ticker}。`,
     `我看到的頁面為 ${readingDates(payload)}${version ? ' · ' + version : ''}。請先核對本機最新版本。`,
     '照 skills/stock-story/SKILL.md 的「我要看這檔」查核新資料，自行判斷是否要補查或重新做深。需要就做到更新並驗收頁面，最後給我簡報和連結。',
+    '討論收尾時，按現有授權把有變化的研究結論與理由記到正式研究備註與短故事，逐條確認重看條件和期限已登記。回讀個股頁，列出已記的結論與條件、未寫入的項目和原因。沒有變化就沿用原紀錄。若須改候選狀態，先列出來等我確認。',
     '沿用專案授權邊界。不改候選狀態、不入圖、不改 thesis、不寫資本決定、不下單、不使用付費來源。'].join('\n');
 }
 
