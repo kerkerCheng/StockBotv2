@@ -340,7 +340,7 @@ def test_thin_return_and_replacement():
     period = SimpleNamespace(since=now-timedelta(days=1), until=now)
     q = dict(early_question="會外包？", early_disproof="自製", early_source="原件", next="1/10")
     trail = [dict(at="2026-12-01", early=q, to="parked")]
-    row = dict(status="parked", transitions=trail)
+    row = dict(status="parked", transitions=trail, refs={"trace_requires_user": "false"})
     store = {"leads": {"id": row}}
     assert "自製" in delivery.early_cycle(store, period)[0]
     row.update(status="triaged_go", requeued=[dict(at=now.isoformat())])

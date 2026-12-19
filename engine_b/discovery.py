@@ -85,12 +85,14 @@ def review_transition(updates, merged, *, trigger, requires_user):
                               or merged.get("trace_status") not in {"isolated_tier_3", "partial"}):
             raise ValueError("公開原件重試須留未結追源和有效外部觸發，登入／付費不得自動重試")
         out["trace_gap"] = gap
-    if any(k in updates for k in EARLY):
+    if any(k in updates for k in (*EARLY, "early_confirm")):
         if (not all(str(updates.get(k) or "").strip() for k in EARLY) or
                 not trigger or requires_user or merged.get("trace_trigger_kind") == "none"
                 or not updates.get("trace_next_trigger") or not updates.get("research_change")):
             raise ValueError("早期問題須同輪附問題、反證、來源、研究變化與有期重問")
         out["early"] = {k: updates[k] for k in EARLY} | {"next": trigger}
+        if updates.get("early_confirm"):
+            out["early"]["early_confirm"] = updates["early_confirm"]
     return out
 
 

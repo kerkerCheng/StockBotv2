@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 
 from crons import additions
 from engine_b import auto_deep, leads, todo_ledger as tl
+from engine_b.early_research import public_access
 
 
 def _short(text, limit):
@@ -266,7 +267,8 @@ def early_lines(store, add, *, full=False):
     questions = []
     for lid, row in store["leads"].items():
         end = (row.get("transitions") or [{}])[-1]
-        if not end.get("early") or end.get("to") != "parked" or row.get("status") != "parked":
+        if (not end.get("early") or end.get("to") != "parked" or row.get("status") != "parked"
+                or not public_access(row.get("refs") or {})):
             continue
         if not additions._inside(end.get("at"), add.since, add.until):
             continue
@@ -287,7 +289,7 @@ def early_cycle(store, add, *, full=False):
     active, returned = [], []
     for lid, row in store["leads"].items():
         trail = row.get("transitions") or []
-        if not trail:
+        if not trail or not public_access(row.get("refs") or {}):
             continue
         end = trail[-1]
         stamp = additions._stamp(end.get("at"))
@@ -338,7 +340,7 @@ def coverage_lines(store, day):
     return lines
 
 
-def render(add, *, board, store, pages, cards, excluded, conn=None, full=False):
+def render(add, *, board, store, pages, cards, excluded, conn=None, full=False, thin=False):
     from alpha.candidates import page_done
 
     today = add.until.astimezone(auto_deep.TPE).date()
@@ -366,8 +368,10 @@ def render(add, *, board, store, pages, cards, excluded, conn=None, full=False):
         lines.append(f"**狀態變更** {names.get(ticker, '')} {ticker}｜{delta}")
         if not full and len(lines) >= 3:
             break
-    lines.extend(early_lines(store, add, full=full))
-    lines.extend(early_cycle(store, add, full=full))
+    if not thin:
+        lines.extend(early_lines(store, add, full=full))
+    lines.extend(line for line in early_cycle(store, add, full=full)
+                 if not thin or line.startswith("**回到研究**"))
     recalls = []
     for row in store["leads"].values():
         receipt = row.get("recall") or {}
@@ -385,6 +389,8 @@ def render(add, *, board, store, pages, cards, excluded, conn=None, full=False):
                                str(x[1].get("first_seen"))))
     seen = set()
     for lid, lead, _, note in recent:
+        if thin and (lead.get("transitions") or [{}])[-1].get("early"):
+            continue
         refs = lead["refs"]
         origin = refs.get("origin_event") or refs.get("trace_original_url") or lead.get("url") or lid
         if str(origin) in seen and not full:
@@ -459,7 +465,7 @@ def coverage(day, folder=tl.ROUND_DIR):
     return ["⚠ Daily 未確認完成｜" + "、".join(gaps)] if gaps else []
 
 
-def collect(add, *, full=False):
+def collect(add, *, full=False, early_out=None):
     from alpha.providers import edge, story_pages, three_lines
     from crons import heartbeat
 
@@ -486,6 +492,21 @@ def collect(add, *, full=False):
         conn = None
     try:
         store = leads.load()
+        try:
+            from crons import early_cards
+            from engine_b import event_watch
+            batch = early_cards.project(store, event_watch.load_watches()["watches"], board, add)
+            out.extend(early_cards.brief(batch, _short))
+            if full:
+                for card in batch["cards"]:
+                    if card["kind"] == "early":
+                        out.append("｜".join(str(card[k]) for k in
+                                  ("name", "status", "question", "change", "checked", "confirm", "disproof",
+                                   "next", "date", "source", "url", "evidence") if card[k]))
+            if early_out is not None:
+                early_out.update(batch)
+        except Exception as exc:
+            out.append(f"⚠ 早期問題未核對，薄卡暫缺（{type(exc).__name__}）")
         out.extend(coverage_lines(store, day))
         excluded = edge.load_edge_thresholds()["excluded_mega_anchors"]
         if board.get("today"):
@@ -498,7 +519,7 @@ def collect(add, *, full=False):
             except Exception as exc:
                 out.append(f"⚠ 研究回看未完成（{type(exc).__name__}）")
         out.extend(render(add, board=board, store=store, pages=pages, cards=cards, conn=conn, full=full,
-                          excluded=excluded))
+                          excluded=excluded, thin=True))
     finally:
         if conn is not None:
             conn.close()

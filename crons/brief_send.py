@@ -209,6 +209,9 @@ def send(day: date, *, by: str, recompose_first: bool, out_dir: Path = OUT_DIR, 
         # 重組或物化失敗照寄：手上那一份（⑱ 寫的）總比不寄好；失敗記在 steps，開 session 時說
         steps.append(recompose(day, snapshot=True, out_dir=out_dir, runner=runner))
         steps.append(materialize_daily(runner=runner))
+    # 重組可能只變展開內容。實寄回看須連當時那份卡片也對得上。
+    from crons.early_cards import file_digest
+    record["early_cards_digest"] = file_digest(out_dir, day)
     row, receipt = publish(day, out_dir=out_dir, runner=runner)
     steps.append(row)
     record.update(steps=steps, receipt=receipt, finished_at=clock().isoformat(), status="sent" if row["ok"] else "failed")

@@ -197,6 +197,14 @@
         "value_type": "string",
         "description": "當輪原件缺口。fetch_failed、parse_failed、not_disclosed、future_event、restricted、resolved"
       },
+      "early_check": {
+        "value_type": "string",
+        "description": "僅供 annotate 對當前公開早期問題留一筆主動追查收據，獨立於等待和正式分軌"
+      },
+      "early_confirm": {
+        "value_type": "string",
+        "description": "薄卡上值得做深的最小驗證條件。僅與當輪早期問題一起登錄"
+      },
       "early_question": {
         "value_type": "string",
         "description": "可公開的早期問題，主詞和可能改變規模的條件。不是分軌或候選狀態"

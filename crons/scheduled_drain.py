@@ -85,6 +85,7 @@ PROMPT = (
     "若涉及上述事項或範圍不明，停在人工 gate。原生審核拒絕時不得繞過，保留未完原因，繼續其他可做的工作。"
     "先依技能產出晨間交付。執行 python -m crons.focus packet --page 0，逐頁讀完線索，依 skills/detective/SKILL.md 的增量偵探段查核心、檢觀察，"
     "按 research-drain 的晨間交付格式在收尾兩行之前逐行交關注批次、關注和觀察已檢。完成守門後才可依自動做深條件開一檔。"
+    "新收件優先，按技能讀一次 engine_b.cli drain --limit 12，餘力先追一題公開早期問題，再回閱該批舊案。"
     "撞到 gate 照常掛號後接著做下一件。研究日誌那一節標題寫「（排程喚醒）」。"
     "最後一行之前單獨一行寫：停下原因：清完｜time｜quota｜error（照 skill「排程喚醒」段；不跑 close-round）。"
     "研究回看另記研究日誌，不佔收尾兩行。開工檢查通過後，讀 engine_b.cli drain 的待核項，依 skills/research-eval/routine.md 做完或留明確原因。沒有線索也要回看，不自行開盲測。"

@@ -3620,6 +3620,63 @@ function renderMissingLayers(m) {
   return sec;
 }
 
+function dailyThinCards(batch) {
+  if (!batch) return null;
+  if (batch.error) return el('p', 'warn', batch.error);
+  if (!batch.cards || !batch.cards.length) return null;
+  const panel = el('section', 'panel thin-cards');
+  panel.appendChild(el('h2', null, 'A 軌早期假設'));
+  panel.appendChild(el('p', 'thin-note', '只追問規模會怎麼變。可開仍要另外分軌、讀層、寫反證與定價脈絡。'));
+  for (const [name, group] of [
+    ['本期補到的證據與問題', batch.cards.filter(c => c.kind === 'early' && c.fresh)],
+    ['追查中與等事件', batch.cards.filter(c => c.kind === 'early' && !c.fresh)],
+    ['缺 X 回看 · 尚未判定 A 軌', batch.cards.filter(c => c.kind === 'missing')]
+  ]) {
+    if (!group.length) continue;
+    const shelf = el('details', 'thin-shelf');
+    shelf.open = group[0].fresh;
+    shelf.appendChild(el('summary', null, name + '　' + group.length));
+    for (const c of group) {
+      const card = el('details', 'thin-entry');
+      const head = el('summary');
+      head.append(el('strong', null, c.name), el('span', 'thin-state', c.status));
+      if (c.question && c.question !== c.name) head.appendChild(el('span', 'thin-question', c.question));
+      if (c.kind === 'missing' && c.change) {
+        head.appendChild(el('span', 'thin-question', c.change.length > 76 ? c.change.slice(0, 76) + '…' : c.change));
+      }
+      card.appendChild(head);
+      const add = (label, value) => {
+        if (!value) return;
+        const line = el('div', 'thin-line');
+        line.append(el('b', null, label), el('span', null, value));
+        card.appendChild(line);
+      };
+      if (c.kind === 'early') add('補回的證據', c.change);
+      add(c.status.endsWith('受阻') ? '取件受阻' : '主動追查', c.checked);
+      add('值得做深', c.confirm);
+      add('推翻假設', c.disproof);
+      add('原本缺什麼', c.kind === 'missing' && c.change.length > 76 ? c.change : c.context);
+      add('原敘事確認條件', c.conditions);
+      add(c.kind === 'early' ? '接著查' : '起始門尚缺', c.next);
+      add('原等待回查', c.date);
+      const refs = el('div', 'thin-links');
+      for (const [label, url] of [[c.source || '原件', c.url], ['追查來源', c.evidence]]) {
+        if (url && /^https:\/\//i.test(url)) {
+          const a = el('a', null, label + ' ↗');
+          a.href = url;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          refs.appendChild(a);
+        } else if (label === c.source) refs.appendChild(el('span', null, label));
+      }
+      card.appendChild(refs);
+      shelf.appendChild(card);
+    }
+    panel.appendChild(shelf);
+  }
+  return panel;
+}
+
 async function renderDaily() {
   markNav('daily');
   let payload;
@@ -3641,6 +3698,8 @@ async function renderDaily() {
   app.appendChild(head);
 
   const brief = payload.brief || {};
+  const thin = dailyThinCards(payload.early_cards);
+  if (thin) app.appendChild(thin);
   const sec = el('section', 'panel daily-brief');
   if (brief.markdown) sec.appendChild(plainText(brief.markdown));
   else sec.appendChild(el('p', 'warn', `▲ ${(brief.absence || {}).reason || '短版今天沒寫出來'}`));

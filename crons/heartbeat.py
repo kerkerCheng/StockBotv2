@@ -3717,16 +3717,26 @@ def main(argv: Sequence[str] | None = None) -> int:
     else:
         sys.stdout.write(text)
     if args.brief_out is not None:
+        early_out = {}
         # Discord 那一則：與心跳同一份快照與摘要行（不另算，L16）；組不出來就退回一行理由＋摘要行，不讓發送沒東西可發
         try:
             from crons.daily_brief import compose_brief
 
             brief = compose_brief(now=now, summary=beat.summary, snapshot=beat.snapshot,
-                                  run_record_path=run_record_path_for(now), diff_lines=beat.diff, ledger=beat.ledger)
+                                  run_record_path=run_record_path_for(now), diff_lines=beat.diff, ledger=beat.ledger,
+                                  early_out=early_out)
         except Exception as exc:  # noqa: BLE001
+            early_out.clear()
             brief = (f"{beat.summary}\n\n（Discord 短版組不出來：{type(exc).__name__}——完整心跳照樣寫在 heartbeat 目錄，"
                      "互動 session 說「daily brief」就讀得到）\n")
         args.brief_out.write_text(brief, encoding="utf-8")
+        if early_out:
+            try:
+                from crons.early_cards import freeze
+                from engine_b.early_research import TPE
+                freeze(args.brief_out, now.astimezone(TPE).date(), brief, early_out)
+            except Exception as exc:
+                print(f"薄卡落檔失敗，短版照寄（{type(exc).__name__}）", file=sys.stderr)
         print(f"短版已寫入 {args.brief_out}（{len(brief.encode('utf-8'))} bytes）", file=sys.stderr)
     # **永遠 0**：心跳的失敗模式是「印出降級行」，不是「不發」。
     return 0

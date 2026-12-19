@@ -109,6 +109,41 @@ def digest_cards(folder, day, brief, run):
     return "".join(cards) or '<p class="warn">沒有可核對的摘要，請查短版。</p>'
 
 
+def thin_html(batch):
+    """只展開同一輪封存過的問題，不拿現在的資料補過去。"""
+    if batch.get("error"):
+        return f'<p class="warn">{h(batch["error"])}</p>'
+    rows = batch.get("cards") or []
+    if not rows:
+        return ""
+    parts = ['<section><h2>A 軌早期假設</h2><p>這裡追查有哪些供應商可能接到量。可開仍須另核起始門。</p>']
+    for label, subset in (
+        ("本期變化", [c for c in rows if c["kind"] == "early" and c["fresh"]]),
+        ("追查中與等事件", [c for c in rows if c["kind"] == "early" and not c["fresh"]]),
+        ("缺 X 回看 · 尚未判定 A 軌", [c for c in rows if c["kind"] == "missing"]),
+    ):
+        if not subset:
+            continue
+        parts.append(f'<h3>{label}　{len(subset)}</h3>')
+        for c in subset:
+            parts.append(f'<details><summary>{h(c["name"])}　{h(c["status"])}'
+                         f'<span class="label">{h(c["question"] if c["name"] != c["question"] else "")}</span></summary>')
+            for k, title in (("change", "補回的證據"), ("checked", "主動追查"), ("confirm", "值得做深"),
+                             ("disproof", "推翻假設"), ("context", "原本缺什麼"), ("conditions", "原敘事確認條件"),
+                             ("next", "接著查" if c["kind"] == "early" else "起始門尚缺"), ("date", "原等待回查")):
+                if c[k]:
+                    if k == "change" and c["kind"] == "missing":
+                        title = "原本缺什麼"
+                    parts.append(f'<p><b>{title}</b>　{h(c[k])}</p>')
+            for k, name in (("url", c["source"] or "原件"), ("evidence", "追查來源")):
+                if c[k]:
+                    parts.append(f'<a rel="noreferrer noopener" target="_blank" href="{h(c[k])}">{h(name)} ↗</a>　')
+                elif k == "url" and c["source"]:
+                    parts.append(h(c["source"]))
+            parts.append("</details>")
+    return "".join(parts) + "</section>"
+
+
 def render(folder: Path, day: str):
     text = (folder / f"brief_{day}.md").read_text(encoding="utf-8-sig")
     send = read(folder, "brief_send", day)
@@ -126,6 +161,8 @@ def render(folder: Path, day: str):
     stop = next((s for s in lines if s.startswith("排程 drain")), "未辨識研究收尾，請查原短版")
     body = '<nav><a href="#market">市場</a><a href="#impact">影響與回看</a><a href="#ask">決定與健康</a><a href="#raw">完整原文</a></nav>'
     body += f'<div class="warn">{h(stop.replace("**", ""))}</div>'
+    from crons.early_cards import read as read_cards
+    body += thin_html(read_cards(folder, day, text, send=send))
     try:
         cards = digest_cards(folder, day, text, run)
     except (KeyError, TypeError, AttributeError, ValueError):
