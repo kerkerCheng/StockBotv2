@@ -1,0 +1,11 @@
+SOURCE: 公開資訊觀測站｜金居 8358｜本公司董事會決議通過馬來西亞銅箔廠投資計畫｜第 15 款
+URL: https://mopsov.twse.com.tw/mops/web/ajax_t05st01
+POST: step=2&seq_no=1&spoke_time=151122&spoke_date=20261218&co_id=8358&TYPEK=otc
+PUBLISHED: 2026-12-18
+RETRIEVED: 2026-12-20
+STORAGE: repo_excerpt
+2.投資計畫內容:馬來西亞銅箔廠廠房興建及設備購置。
+3.預計投資金額:預估約新臺幣130億元以內。
+4.預計投資日期:2027/Q1～2029/Q4。
+5.資金來源:自有資金及外部籌資。
+第 6 項提及因應 HVLP 需求，擬在吉打州居林工業區籌建。未列噸數、試車、驗收及轉債轉換價。
