@@ -1,0 +1,13 @@
+SOURCE: IQE plc RNS——Director/PDMR Shareholding（非執行董事 Bami Bastani 賣出）
+URL: https://www.investegate.co.uk/announcement/rns/iqe--iqe/iqe-plc-director-pdmr-shareholding/9705995
+PUBLISHED: 2026-08-05
+RETRIEVED: 2026-12-19
+STORAGE: repo_excerpt（發行人 RNS 公告，有限逐字節錄）
+VERIFY: 2026-12-19 主 session 寫檔前逐句對下載原檔比對（空白正規化），全數命中
+NOTE: 表格欄位每格一行，照格抄；數量與成交價寫在同一格（「500,000 Ordinary Shares at」後接價格），價格刻意不節錄。
+
+【PDMR 表格】
+"Mr Bami Bastani"
+"PDMR (Non-executive Director)"
+"Sale of Ordinary shares"
+"4 August 2026"
