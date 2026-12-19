@@ -1,0 +1,94 @@
+{
+  "claims": [
+    {
+      "confidence": 0.75,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "若任一方宣布終止協議、更正子公司身分或撤回出資採購或供給承諾，每季核對 Navitas 申報和 X-FAB 季報，觸發後 48 小時內核讀修約與退款條款並提出合作關係更正。",
+      "id": "nvts_xfab_8k_20261215_cl1",
+      "source_ids": [
+        "nvts_xfab_8k_20261215_s1",
+        "nvts_xfab_8k_20261215_s2"
+      ],
+      "statement": "X-FAB Silicon Foundries SE 與 Navitas Semiconductor Corporation 透過子公司建立產能合作。買方 Navitas Semiconductor Limited 承諾採購並資助產能，X-FAB Texas Inc. 承諾在 Lubbock 提供包括六吋碳化矽晶圓的產能。確認的是協議。",
+      "subject_id": "e1"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.75,
+      "dst_id": "co:navitas",
+      "id": "e1",
+      "relation": "partnership_with",
+      "source_ids": [
+        "nvts_xfab_8k_20261215_s1",
+        "nvts_xfab_8k_20261215_s2"
+      ],
+      "src_id": "co:x_fab"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "foundry_packaging",
+      "aliases": [
+        "X-FAB",
+        "XFAB"
+      ],
+      "attributes": {
+        "ticker": "XFAB.PA"
+      },
+      "confidence": 0.9,
+      "id": "co:x_fab",
+      "name": "X-FAB Silicon Foundries SE",
+      "role": null,
+      "source_ids": [
+        "nvts_xfab_8k_20261215_s1"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "device_chip",
+      "aliases": [
+        "Navitas Semiconductor",
+        "NVTS"
+      ],
+      "attributes": {
+        "ticker": "NVTS"
+      },
+      "confidence": 0.9,
+      "id": "co:navitas",
+      "name": "Navitas Semiconductor Corporation",
+      "role": null,
+      "source_ids": [
+        "nvts_xfab_8k_20261215_s1"
+      ],
+      "type": "Company"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "nvts_xfab_8k_20261215",
+    "evidence_tier": 2,
+    "origin_entity": "Navitas Semiconductor Corporation",
+    "permission_basis": "Navitas IR 公開 8-K，日期依 EDGAR 0001104659-26-137088 申報日。僅留第 1.01 項簽約人及相互義務短節錄。",
+    "published_at": "2026-12-15",
+    "publisher": "Navitas Semiconductor Corporation",
+    "retrieved_at": "2026-12-18",
+    "source_type": "filing",
+    "storage_permission": "repo_excerpt",
+    "title": "Navitas Semiconductor Corporation Form 8-K — Item 1.01, Long-Term Wafer Supply, Capacity and Supply Chain Creation Agreement",
+    "url": "https://ir.navitassemi.com/static-files/2e64a539-70de-45b4-98d0-79dd48e590ef"
+  },
+  "sources": [
+    {
+      "id": "nvts_xfab_8k_20261215_s1",
+      "locator": "Form 8-K Item 1.01 首段第1句節錄",
+      "quote": "Navitas Semiconductor Limited (“Navitas Semiconductor”), a private company organized under the laws of the Republic of Ireland and direct wholly owned subsidiary of Navitas Semiconductor Corporation (the “Company”), entered into a Long-Term Wafer Supply, Capacity and Supply Chain Creation Agreement (the “Agreement”), with X-FAB Texas Inc. (“X-FAB Texas”), a Texas corporation and subsidiary of X-FAB Silicon Foundries SE (the “X-FAB”)"
+    },
+    {
+      "id": "nvts_xfab_8k_20261215_s2",
+      "locator": "Form 8-K Item 1.01 首段第3句節錄",
+      "quote": "Navitas Semiconductor commits to purchase and fund capacity, and X-FAB Texas commits to enable and supply capacity for products, including, among other things, 6-inch SiC production wafers, at the Lubbock facility."
+    }
+  ]
+}

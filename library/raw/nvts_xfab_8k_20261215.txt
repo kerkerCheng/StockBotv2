@@ -1,0 +1,13 @@
+Source URL: https://ir.navitassemi.com/static-files/2e64a539-70de-45b4-98d0-79dd48e590ef
+
+Excerpt:
+SOURCE: Navitas Semiconductor Corporation Form 8-K — Item 1.01, Long-Term Wafer Supply, Capacity and Supply Chain Creation Agreement
+URL: https://ir.navitassemi.com/static-files/2e64a539-70de-45b4-98d0-79dd48e590ef
+PUBLISHED: 2026-12-15
+RETRIEVED: 2026-12-18
+STORAGE: repo_excerpt
+
+[Item 1.01]
+Navitas Semiconductor Limited (“Navitas Semiconductor”), a private company organized under the laws of the Republic of Ireland and direct wholly owned subsidiary of Navitas Semiconductor Corporation (the “Company”), entered into a Long-Term Wafer Supply, Capacity and Supply Chain Creation Agreement (the “Agreement”), with X-FAB Texas Inc. (“X-FAB Texas”), a Texas corporation and subsidiary of X-FAB Silicon Foundries SE (the “X-FAB”)
+
+Navitas Semiconductor commits to purchase and fund capacity, and X-FAB Texas commits to enable and supply capacity for products, including, among other things, 6-inch SiC production wafers, at the Lubbock facility.
