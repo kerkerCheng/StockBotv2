@@ -9,6 +9,7 @@ from pathlib import Path
 
 from identity.registry import IdentityRegistry
 from scripts.phase10_daily import h, page
+from scripts.phase10_funnel import funnel, receipts, source_link
 
 TPE = timezone(timedelta(hours=8))
 
@@ -36,7 +37,7 @@ def check_watch(row, index, today):
     return "已登記", record
 
 
-def group_leads(leads, ids, now, *, unassigned=None):
+def group_leads(leads, ids, now, *, unassigned=None, recent=None, registry=None):
     # 七個台北日曆日的收件。發布時間另列，不能從收件時間補。
     counts = Counter()
     linked = defaultdict(list)
@@ -55,6 +56,13 @@ def group_leads(leads, ids, now, *, unassigned=None):
         companies = set((row.get("entities") or {}).get("company_ids") or [])
         if row.get("company_id"):
             companies.add(row["company_id"])
+        # 與 engine_b.impact 的 given 一致，不能用標題、ticker 或相近名稱猜公司。
+        radar = set((row.get("refs") or {}).get("radar_company_ids") or [])
+        if registry is not None and any(not registry.has_company(cid) for cid in radar):
+            raise ValueError(f"雷達公司的識別已無法對回名冊，請核對 {lid}")
+        if recent is not None:
+            recent.append((stamp.astimezone(TPE), lid, row))
+        companies.update(radar)
         hits = companies & ids
         if not hits:
             if not companies and unassigned is not None:
@@ -90,8 +98,10 @@ def trail(items):
     for stamp, lid, lead in sorted(items, key=lambda x: (x[0], x[1])):
         last = (lead.get("transitions") or [{}])[-1]
         change = last.get("research_change") if last.get("to") == lead.get("status") else None
-        out.append(f'<p><b>{h(lead.get("title") or "未附標題")}</b><br>'
-                   f'目前研究紀錄 ｜ {h(change or "末次轉移未見明文研究變化，仍需看原件")}<br>'
+        triage = lead.get("triage") or {}
+        text = change or (lead.get("refs") or {}).get("parked_reason") or triage.get("reason")
+        out.append(f'<p><b>{h(lead.get("title") or "未附標題")}</b> {source_link(lead)}<br>'
+                   f'{h(lead.get("status"))} · {h(text or "未見明文紀錄，仍需看原件")}<br>'
                    f'<small>發布 {h(lead.get("published_at") or "時間未知")} · 收到 {stamp:%m/%d %H:%M}'
                    f' · {h(lid)}</small></p>')
     return "".join(out) or '<p>這段期間未比到同一公司代號的收件。客戶、同業及未辨識的線索仍可能相關。</p>'
@@ -129,12 +139,12 @@ def unassigned_view(items, watches, today):
         reason = "、".join(reasons) or "未找到直接連回此線索的有效等待，須核對其他承接方式"
         links[label if len(reasons) == 1 else ("多筆等待" if reasons else "未直接連結")] += 1
         panels.append(f'<details><summary>{stamp:%m/%d} · {h(row.get("title") or lid)}</summary>'
-                      f'<p>{h(refs.get("parked_reason") or "未附原由")}</p>'
+                      f'<p>{source_link(row)} {h(refs.get("parked_reason") or "未附原由")}</p>'
                       f'<p>原定追問 ｜ {h(refs.get("trace_next_trigger") or "未列")}</p>'
                       f'<small>{h(reason)}<br>{h(lid)}</small></details>')
-    return (f'<section id="outside"><h2>未附公司識別 · 追源受阻</h2>'
-            f'<p>近七日收件 {len(items)} 則 · 以下展開未核到原件而隔離的線索 {len(panels)} 則。</p>'
-            f'<p>{summary(links)}</p><p class="note">未附公司不代表名冊一定沒有。'
+    return (f'<section id="outside"><h2>尚未對到公司 · 追源受阻</h2>'
+            f'<p>近七日有 {len(items)} 則未附結構化公司識別，其中隔離待核 {len(panels)} 則。</p>'
+            f'<p>{summary(links)}</p><p class="note">已讀一般欄與雷達欄。只提及公司名稱、代號、產業或機構都可能留在這裡。'
             '這裡只檢查直接連到線索的等待，其他條件或客戶公告仍可能叫醒研究。</p>'
             + "".join(panels) + f'<details><summary>未附公司的所有去向</summary>{summary(states)}</details></section>')
 
@@ -172,9 +182,9 @@ def report(root, now):
     watch_index = defaultdict(list)
     for w in watches["watches"]:
         watch_index[w["watch_id"]].append(w)
-    unassigned = []
+    unassigned, recent = [], []
     counts, leads = group_leads(store["leads"], {x["company_id"] for x in missing}, now,
-                                unassigned=unassigned)
+                                unassigned=unassigned, recent=recent, registry=registry)
     total = len(store["leads"])
 
     def name(row):
@@ -194,19 +204,27 @@ def report(root, now):
         linked = leads[row["company_id"]]
         failures = [i["label"] for i in row["start_gate"]["items"] if not i["ok"]]
         alarm = "" if status == "已登記" else f'<p class="warn">{h(status)}</p>'
-        cards.append(f'<details><summary>{name(row)} · {h(status)} · 主等待網搜{mode} · 同公司 {len(linked)} 則</summary>'
+        others_active = Counter(i.get("kind") for i in watches["watches"]
+                                if i.get("status") == "active" and i.get("kind") != "date"
+                                and row["company_id"] in (i.get("entities") or []))
+        route = {True: "定期網搜", False: "按日重問，未加網搜"}.get(poll.get("eligible"), "網搜設定待查")
+        cards.append(f'<details><summary>{name(row)} · {h(status)} · {route} · 同公司 {len(linked)} 則</summary>'
                      + alarm + f'<p class="label">現行敘事 · {h(row["brief_id"])} · {h(history(row))}</p>'
                      f'<p>{h(row["reason"])}</p><p>機械門未過 ｜ {h("、".join(failures) or "無")}</p>'
                      f'<p class="label">原問題與重問時間</p><p>{h(w.get("note") or "待查原條件")}</p>'
                      f'<p>重問 {h(w.get("until") or "未核")} · 到期 {h(w.get("expires") or "未核")}'
                      f' · 上次網搜 {h(poll.get("last_checked") or "無紀錄")} · {h(w.get("watch_id") or "待核")}</p>'
+                     f'<p>另有同公司非日期等待 ｜ {summary(others_active)}。條件可能不同，不保證涵蓋缺口。</p>'
                      f'<p class="label">近七日同公司線索 · 不代表已回答原問題</p>{trail(linked)}</details>')
 
-    body = ('<nav><a href="#missing">缺 X</a><a href="#outside">追源受阻</a><a href="#cycle">週期時間差</a>'
+    body = ('<nav><a href="#funnel">初篩與停放</a><a href="#batches">排程對帳</a>'
+            '<a href="#missing">缺 X</a><a href="#outside">未對到公司</a><a href="#cycle">週期時間差</a>'
             '<a href="#past">曾評估 A</a><a href="#coverage">查核邊界</a></nav>'
-            f'<section id="missing"><h2>缺 X · {len(missing)} 份敘事</h2>'
+            + funnel(recent, watches["watches"], root)
+            + receipts(base / "private/heartbeat", now.date(), store["leads"])
+            + f'<section id="missing"><h2>缺 X · {len(missing)} 份敘事</h2>'
             f'<p>主等待 ｜ {summary(checks)}<br>主等待定期網搜 ｜ {summary(polls)}</p>'
-            '<p class="note">先問客戶哪個動作可能改變公司規模，再查轉單、取消或稀釋。'
+            '<p class="note">主等待建立時須另選主動網搜，預設關閉。只看設定無法得知當時取捨。'
             '未啟用定期網搜仍可能有收件、其他反證及到期回查。已啟用也不保證搜到。</p>'
             + "".join(cards) + "</section>")
     body += unassigned_view(unassigned, watches["watches"], now.date())
