@@ -157,8 +157,10 @@ def test_daily_reads_only_same_version_and_safely_renders(tmp_path):
 
     s = leads.empty_store()
     lid, watch = subject(s)
-    w = [watch]
-    missing = dict(company_id="co:widget", watch=watch, ticker="WID", reason_story="等正式交貨", missing_label="訂單",
+    primary = dict(watch_id="ew_wid", wake_brief="co:widget", status="active", kind="date",
+                   until=watch["until"], expires=watch["expires"])
+    w = [watch, primary]
+    missing = dict(company_id="co:widget", watch=primary, ticker="WID", reason_story="等正式交貨", missing_label="訂單",
                    confirm=[dict(condition="客戶端公告"), dict(condition="跨廠複製")])
     board = dict(groups=dict(missing=[missing]))
     period = SimpleNamespace(since=NOW - timedelta(days=1), until=NOW)

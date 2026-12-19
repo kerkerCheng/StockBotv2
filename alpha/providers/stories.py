@@ -154,6 +154,7 @@ def story_spec_problems(spec: Mapping[str, Any], brief: Any) -> list[str]:
 
 def write_story(ticker: str, spec: Mapping[str, Any], *, path: Path | None = None, registry: Any = None,
                 now: datetime | None = None, today: date | None = None, author: str = "session",
+                rebind_from: str | None = None, rebind_note: str | None = None,
                 brief_loader: Callable[[str], tuple[Sequence[Any], Sequence[str]]] | None = None) -> dict[str, Any]:
     """唯一的寫入入口。`spec`：`brief_id`（必須是這一檔**現行**那一版）、`slots`、`evidence`、`candidate`。
     任一條不過就整筆拒收。回寫入的那一筆。"""
@@ -161,6 +162,14 @@ def write_story(ticker: str, spec: Mapping[str, Any], *, path: Path | None = Non
                                      author=author, brief_loader=brief_loader)
     if problems:
         raise ContractViolation(f"{ticker} 的故事拒收（沒寫）：\n  - " + "\n  - ".join(problems))
+    if rebind_from is not None:
+        from shared.redaction import sensitive_payload_path
+        # 只在這一版尚無短故事時沿用。即使期間有人先補了不同的內容，也不可覆蓋。
+        if record.get("supersedes_id") or not rebind_note:
+            raise ContractViolation("短故事對版遇到新稿或缺說明，請重核")
+        record.update(rebind_from=rebind_from, rebind_note=rebind_note)
+        if sensitive_payload_path(record, "stories") is not None:
+            raise ContractViolation("短故事對版內容像密鑰，拒收")
     target = path or STORIES_PATH
     target.parent.mkdir(parents=True, exist_ok=True)
     from engine_b.writer_lock import append_ledger

@@ -1224,7 +1224,12 @@ def cmd_story_page(args: argparse.Namespace) -> int:
         except AlphaError as exc:
             print(f"✗ {exc}", file=sys.stderr)
             return 1
-        print(f"✓ 對版 {record['ticker']}：{record['supersedes_id']} → {record['page_id']}（敘事 {record['brief_id']}）")
+        if record.get("short_only"):
+            print(f"✓ 補齊短故事 {record['ticker']}（長頁沿用 {record['page_id']}）")
+        else:
+            print(f"✓ 對版 {record['ticker']}：{record['supersedes_id']} → {record['page_id']}（敘事 {record['brief_id']}）")
+        if record.get("copied_story_id"):
+            print(f"短故事逐格核對後沿用 {record['copied_story_id']}")
         _refresh_after_write([record["ticker"]], source="story_page")
         return 0
     if args.action == "text":
@@ -1588,7 +1593,7 @@ def build_parser() -> argparse.ArgumentParser:
     page_check.add_argument("--format", choices=("markdown", "json"), default="markdown")
     page_add = page_sub.add_parser("add", help="先 check；沒有 ERROR 才收進帳（片段複製進私有區）")
     page_add.add_argument("folder")
-    page_rebind = page_sub.add_parser("rebind", help="對版：現行頁綁到現行那一版敘事（頁上講的沒變時）")
+    page_rebind = page_sub.add_parser("rebind", help="對版：核對現行頁，僅在相鄰兩版內容與反證未變時沿用舊短故事")
     page_rebind.add_argument("ticker")
     page_rebind.add_argument("--note", required=True, help="一句：新舊兩版敘事差在哪、這一頁為什麼還站得住")
     page_text = page_sub.add_parser("text", help="印看得到的字（資料夾或代號）")

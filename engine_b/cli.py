@@ -530,6 +530,7 @@ def _cmd_drain(args: argparse.Namespace) -> int:
     for p in probe_batch:
         print(f"早期主動追查 1/{len(probes)}（當日收件先做，優先查買方與供應層） {p['lead_id']}")
         print(f"  {p['question']}｜查核方向 {p['next']}｜原等待 {p['due']}")
+        print(f"  轉回公司研究前核對 {p['confirm']}")
         print(f"  原件 {p['source']}｜反證 {p['disproof']}｜回覆版本 {p['token']}")
     if overdue:
         print(f"歷史回閱另有 {len(overdue)} 則待對原件，先處理當日收件")

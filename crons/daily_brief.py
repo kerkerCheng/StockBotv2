@@ -185,7 +185,8 @@ def drain_head_line(*, today: date, now: datetime, send_dir: Path | None = None,
             head += research_delivery.collect(delta, **({"early_out": early_out} if early_out is not None else {}))
         except Exception as exc:
             head.append(f"⚠ 研究摘要未讀到（{type(exc).__name__}）")
-        head += additions.lines(delta)
+        # 分區與起始門由上方研究摘要核對，這裡不再繞過分區重印一次名單。
+        head += additions.lines(delta, company_details=False)
     except Exception as exc:  # noqa: BLE001 — 組不出來照實說，不讓整則消失
         head.append(f"今天多了什麼：這一行組不出來（{type(exc).__name__}）")
     return head

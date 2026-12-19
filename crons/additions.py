@@ -73,6 +73,51 @@ class Additions:
     touched: list[tuple[str, str]] = field(default_factory=list)         # (watch id, 判定的那一句)
     moves: list[tuple[str, str, str]] = field(default_factory=list)      # (代號, 舊, 新)
     unread: list[str] = field(default_factory=list)                      # 讀不到的帳（那一格印「未讀到」，不是 0）
+    paths: dict[str, list[str]] = field(default_factory=dict)          # 當期逐版宣告，保留日內折返
+    path_versions: dict[str, str | None] = field(default_factory=dict)  # 期末敘事，含未改判的換版與撤回
+    # 空集合代表已掃描且沒有壞檔。舊重播只帶變動清單，沒有完整掃描結果。
+    unread_briefs: set[str] | None = None
+    # 本次組報共用同一份候選板。None 代表舊重播未提供，空字典代表核對失敗。
+    candidate_board: Mapping[str, Any] | None = field(default=None, repr=False, compare=False)
+
+
+def _candidate_board(today: date) -> Mapping[str, Any]:
+    """只讀已產生的同日名單。無法驗證時，兩個收尾入口都只報已讀部分。"""
+    from crons import heartbeat
+    from webapp.contracts import board_rows
+
+    try:
+        board, why = heartbeat._load_state(None, "candidates")
+        if why or not board or board.get("today") != today.isoformat():
+            return {}
+        rows = board_rows(board)
+        tickers = {r["ticker"] for r in rows if r.get("ticker")}
+        expected = (board.get("attention_check") or {}).get("total", len(rows))
+        if not tickers or len(tickers) != len(rows) or len(rows) != expected:
+            return {}
+        if "universe" in board and tickers != set(board["universe"]):
+            return {}
+        return board
+    except Exception:  # noqa: BLE001 — 名單失效不能帶走已核實的敘事、等待或入圖包
+        return {}
+
+
+def version_mismatch(add: Additions, row: Mapping[str, Any]) -> bool:
+    """候選板是另一時刻產生的。不能將舊卡點、研究問題或故事接到期末敘事上。"""
+    ticker = row.get("ticker")
+    versions = getattr(add, "path_versions", {})
+    if ticker in versions:
+        return (row.get("brief_id") or None) != versions[ticker]
+    failed = getattr(add, "unread_briefs", None)
+    if failed is not None:
+        # 整本未讀、單檔未讀、候選板有版號卻缺檔，都不能當成沒有換版。
+        return not versions or ticker in failed or bool(row.get("brief_id"))
+    if any(msg.startswith("敘事換版") for msg in getattr(add, "unread", ())):
+        return True
+    # 部分重播資料只有變動清單。已知換過版而無期末版號時也不拼接。
+    return (ticker in getattr(add, "paths", {}) or ticker in getattr(add, "format_only", ())
+            or any(t == ticker for t, _ in getattr(add, "rewrites", ()))
+            or any(t == ticker for t, _, _ in getattr(add, "moves", ())))
 
 
 def admissions_in(items: Iterable[Mapping[str, Any]], since: datetime, until: datetime) -> list[tuple[int, str]]:
@@ -94,7 +139,7 @@ def touched_in(watches: Iterable[Mapping[str, Any]], since: datetime, until: dat
 def _current(records: Sequence[Any], moment: datetime) -> Any:
     """那一刻生效的那一版（`created_at <= moment`、最新者勝出、最新若是撤回就沒有）——`select_brief` 的時刻版。"""
     visible = sorted((r for r in records if (_stamp(r.created_at) or datetime.max.replace(tzinfo=timezone.utc)) <= moment),
-                     key=lambda r: (r.created_at, r.brief_id))
+                     key=lambda r: (_stamp(r.created_at), r.brief_id))
     if not visible or visible[-1].retracted:
         return None
     return visible[-1]
@@ -102,7 +147,7 @@ def _current(records: Sequence[Any], moment: datetime) -> Any:
 
 def _declared(brief: Any) -> str | None:
     state = getattr(brief, "candidate_state", None) if brief is not None else None
-    return state.effective if state is not None else None
+    return getattr(state, "state", state.effective) if state is not None else None
 
 
 def narrative_changes(by_ticker: Mapping[str, Sequence[Any]], since: datetime, until: datetime
@@ -124,20 +169,57 @@ def narrative_changes(by_ticker: Mapping[str, Sequence[Any]], since: datetime, u
     return rewrites, format_only, moves
 
 
+def research_paths(by_ticker, since: datetime, until: datetime) -> dict[str, list[str]]:
+    """只讀當時的宣告。當期新舊兩端相同也保留中間改判，不從今天的候選板回填。"""
+    from alpha.narrative.contracts import TRACKS
+
+    def label(brief):
+        if not brief or brief.retracted:
+            return "沒有敘事"
+        state = getattr(brief, "candidate_state", None)
+        if not state:
+            return "未宣告"
+        group = _declared(brief)
+        track = TRACKS.get(getattr(state, "track", None))
+        base = "研究不要" if group == "pass" else _state_word(group)
+        return base + (f"（{track}）" if track else "（未分軌）" if group == "open" else "")
+
+    out = {}
+    for ticker, records in sorted(by_ticker.items()):
+        changes = [r for r in records if _inside(r.created_at, since, until)]
+        if not changes:
+            continue
+        path = [label(_current(records, since))]
+        # 同一刻只認該時刻生效的版本，與 _current 的同刻裁決一致。
+        effective = {_stamp(r.created_at): r for r in sorted(changes, key=lambda r: r.brief_id)}
+        for _, record in sorted(effective.items()):
+            value = label(record)
+            if value != path[-1]:
+                path.append(value)
+        if len(path) > 1:
+            out[ticker] = path
+    return out
+
+
 def _load_briefs() -> dict[str, list[Any]]:
+    """逐檔讀。檔案存在卻未能完整讀取時保留空列，不把殘缺的歷史當成完整版本。"""
     from alpha.providers.briefs import BRIEF_DIR, read_brief_records
 
     out: dict[str, list[Any]] = {}
     if BRIEF_DIR.is_dir():
         for path in sorted(BRIEF_DIR.glob("*.jsonl")):
-            records, _errors = read_brief_records(path.stem)
-            if records:
-                out[path.stem] = list(records)
+            try:
+                records, errors = read_brief_records(path.stem)
+                out[path.stem] = [] if errors else list(records)
+            except (OSError, ValueError, TypeError, KeyError, AttributeError):
+                out[path.stem] = []
     return out
 
 
 def collect(*, today: date, now: datetime, send_dir: Path = SEND_DIR) -> Additions:
     """讀帳數一次（待辦池、等待帳、敘事帳）；每一本帳讀不到各自記下，不帶走其他格。"""
+    from webapp.contracts import board_rows
+
     since, note = period_start(today=today, now=now, send_dir=send_dir)
     out = Additions(since=since, until=now, since_note=note)
     try:
@@ -152,16 +234,33 @@ def collect(*, today: date, now: datetime, send_dir: Path = SEND_DIR) -> Additio
         out.touched = touched_in(ew.load_watches().get("watches") or [], since, now)
     except Exception as exc:  # noqa: BLE001
         out.unread.append(f"等待觸及（等待帳 {type(exc).__name__}）")
+    out.unread_briefs = set()
     try:
-        out.rewrites, out.format_only, out.moves = narrative_changes(_load_briefs(), since, now)
+        loaded = _load_briefs()
+        out.unread_briefs.update(t for t, records in loaded.items() if not records)
+        briefs = {t: recs for t, recs in loaded.items() if recs}
+        if not briefs:
+            raise ValueError("敘事目錄未取得任何完整檔案")
+        out.rewrites, out.format_only, out.moves = narrative_changes(briefs, since, now)
+        out.paths = research_paths(briefs, since, now)
+        out.path_versions = {t: b.brief_id if (b := _current(records, now)) else None
+                             for t, records in briefs.items()}
     except Exception as exc:  # noqa: BLE001
+        out.rewrites, out.format_only, out.moves, out.paths = [], [], [], {}
         out.unread.append(f"敘事換版與候選狀態移動（敘事帳 {type(exc).__name__}）")
+    out.candidate_board = _candidate_board(today)
+    # 掃目錄看不出整份消失的檔案。只要求有版號的公司，確無敘事的公司不算缺檔。
+    if out.path_versions:
+        out.unread_briefs.update(r["ticker"] for r in board_rows(out.candidate_board)
+                                 if r.get("brief_id") and r["ticker"] not in out.path_versions)
     return out
 
 
 def _state_word(state: str | None) -> str:
     if state is None:
         return "沒有敘事"
+    if state == "priced_wait":
+        return "等回落（舊制）"
     try:
         from alpha.providers.candidates import GROUP_LABELS
 
@@ -180,7 +279,7 @@ def _short(text: str, limit: int = 28) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
-def lines(add: Additions) -> list[str]:
+def lines(add: Additions, *, company_details: bool = True) -> list[str]:
     """短版頂端那幾行（第一個 `### ` 之前——`notifications/publisher.py` 依 `### ` 切訊息，這裡不新增標題）。"""
     def cell(name: str, n: int, sign: str = "") -> str:
         return f"{name} 未讀到" if any(u.startswith(name) for u in add.unread) else f"{name} {sign}{n}"
@@ -188,23 +287,31 @@ def lines(add: Additions) -> list[str]:
     head_cells = [cell("入圖包", len(add.admissions), "+"), cell("敘事換版", len(add.rewrites)),
                   cell("等待觸及", len(add.touched))]
     since_text = add.since.astimezone().strftime("%m-%d %H:%M")
-    all_zero = not add.unread and not (add.admissions or add.rewrites or add.touched)
+    changed = set(add.paths) | {ticker for ticker, _, _ in add.moves}
+    partial = bool(add.path_versions and (add.unread_briefs or add.candidate_board == {}))
+    all_zero = not partial and not add.unread and not (add.admissions or add.rewrites or add.touched or changed)
+    if partial:
+        head_cells[1] = f"敘事換版已核 {len(add.rewrites)} 檔"
+        if add.unread_briefs:
+            head_cells[1] += f"，另 {len(add.unread_briefs)} 檔未讀到"
+        if add.candidate_board == {}:
+            head_cells[1] += "，今日候選名單未核實"
     first = (f"今天沒有新增（{since_text} 之後：入圖包、敘事換版、等待觸及都是 0）" if all_zero
              else f"今天多了什麼（{since_text} 之後）：" + "｜".join(head_cells))
-    moves_cell = ("候選狀態移動 未讀到" if any(u.startswith("敘事換版") for u in add.unread)
-                  else f"候選狀態移動 {len(add.moves)}")
-    out = [first + f"｜{moves_cell}"]
+    moves_cell = ("期間改判與期末異動 未讀到" if any(u.startswith("敘事換版") for u in add.unread)
+                  else f"期間曾改判（含分軌）{len(changed)} 檔｜期末狀態不同 {len(add.moves)} 檔")
+    out = [first + "｜" + ("已核部分 " if partial else "") + moves_cell]
     if add.admissions:
         out.append("-# 入圖包：" + _listing([f"[{n}] {_short(title)}" for n, title in add.admissions]))
-    if add.rewrites:
+    if add.rewrites and company_details:
         out.append("-# 敘事換版：" + _listing([f"{t}（新引 {k} 份）" for t, k in add.rewrites]))
     if add.touched:
         out.append("-# 等待觸及：" + _listing([f"{w} {_short(note, 24)}" for w, note in add.touched]))
-    if add.moves:
-        out.append("-# 候選狀態移動：" + _listing([f"{t} {_state_word(a)}→{_state_word(b)}" for t, a, b in add.moves]))
+    if add.moves and company_details:
+        out.append("-# 期末狀態不同：" + _listing([f"{t} {_state_word(a)}→{_state_word(b)}" for t, a, b in add.moves]))
     notes = []
     if add.format_only:
-        notes.append(f"只補格式或規則的換版 {len(add.format_only)} 檔不算進敘事換版")
+        notes.append(f"未新增引用的換版 {len(add.format_only)} 檔不算進敘事換版")
     if add.since_note:
         notes.append(add.since_note)
     if add.unread:

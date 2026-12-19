@@ -50,6 +50,26 @@ def _lead(decision="go", tier=1, decided="2026-09-02T00:00:00+00:00", entities=N
     }
 
 
+@pytest.mark.parametrize("kind", sorted(ew.ENTITY_MATCH_KINDS))
+def test_entity_watch_rejects_empty_or_malformed_subjects_before_append(kind):
+    data = _fresh()
+    for bad in (None, [], [None], ["", "   "], iter([" "]), "co:buyer", {"co:buyer": 1}):
+        with pytest.raises(ew.EventWatchError, match="entities"):
+            ew.add_watch(data, kind=kind, entities=bad, fact="買方公告", wake_pq2=1, expires="2027-03-31")
+        assert data == _fresh()
+
+
+@pytest.mark.parametrize("kind", ["entity_filing_signal", "related_entity_signal"])
+def test_single_use_subjects_are_saved_and_really_wake_on_buyer_filing(kind):
+    data = _fresh()
+    subjects = iter([" co:buyer ", "  ", "co:buyer", "co:client"])
+    w = ew.add_watch(data, kind=kind, wake_pq2=1, entities=subjects, expires="2027-03-31",
+                     created_at="2026-09-01T00:00:00+00:00")
+    assert w["entities"] == ["co:buyer", "co:client"]
+    fired = ew.check_watches(data, today=date(2026, 9, 2), leads={"l": _lead(entities=["co:buyer"])})
+    assert fired[0]["woken_by"]["lead_id"] == "l"
+
+
 def test_t0_entity_filing_fires_only_on_new_primary_lead():
     data = _fresh()
     watch = ew.add_watch(

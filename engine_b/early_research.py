@@ -128,9 +128,15 @@ def active(store, watches, now):
     return sorted(rows, key=lambda x: (x["order"], x["lid"])), skipped
 
 
+def confirmation(question):
+    """問清楚何種證據能轉回公司研究。沒有填就顯示查核問句，不冒充原判斷。"""
+    return question.get("early_confirm") or "哪份買方原件能指名供應商、用途及放量條件？只有認證或示範時，還缺哪筆採購？"
+
+
 def tasks(store, watches, now):
     rows, skipped = active(store, watches, now)
     return [dict(lead_id=x["lid"], token=x["token"], question=x["question"]["early_question"],
+                 confirm=confirmation(x["question"]),
                  source=x["question"]["early_source"], disproof=x["question"]["early_disproof"],
                  next=x["last"]["next"] if x["last"] else x["question"]["next"], due=x["due"])
             for x in rows if x["todo"]], skipped

@@ -709,7 +709,10 @@ def collect(*, today: date, leads_store: Mapping[str, Any], watches: Sequence[Ma
         gaps = (loaders.get("story_page_gaps") or (lambda: page_gaps_now(today=today)))()
         by_ticker: dict[str, list[str]] = {}
         for g in gaps:
-            by_ticker.setdefault(str(g["ticker"]), []).append(STORY_PAGE_GAP_LABELS.get(str(g["kind"]), str(g["kind"])))
+            label = STORY_PAGE_GAP_LABELS.get(str(g["kind"]), str(g["kind"]))
+            if g["kind"] == "stale" and "短故事" in (g.get("items") or []):
+                label += "・短故事待對版"
+            by_ticker.setdefault(str(g["ticker"]), []).append(label)
         work = "、".join(f"{t}（{'／'.join(labels)}）" for t, labels in list(by_ticker.items())[:5])
         if len(by_ticker) > 5:
             work += f" 等 {len(by_ticker)} 檔"

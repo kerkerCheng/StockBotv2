@@ -120,7 +120,7 @@ def thin_html(batch):
     for label, subset in (
         ("本期變化", [c for c in rows if c["kind"] == "early" and c["fresh"]]),
         ("追查中與等事件", [c for c in rows if c["kind"] == "early" and not c["fresh"]]),
-        ("缺 X 回看 · 尚未判定 A 軌", [c for c in rows if c["kind"] == "missing"]),
+        ("缺 X 回看 · 有 A 軌假設會標明", [c for c in rows if c["kind"] == "missing"]),
     ):
         if not subset:
             continue

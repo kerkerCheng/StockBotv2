@@ -3674,7 +3674,7 @@ function dailyThinCards(batch) {
   for (const [name, group] of [
     ['本期補到的證據與問題', batch.cards.filter(c => c.kind === 'early' && c.fresh)],
     ['追查中與等事件', batch.cards.filter(c => c.kind === 'early' && !c.fresh)],
-    ['缺 X 回看 · 尚未判定 A 軌', batch.cards.filter(c => c.kind === 'missing')]
+    ['缺 X 回看 · 有 A 軌假設會標明', batch.cards.filter(c => c.kind === 'missing')]
   ]) {
     if (!group.length) continue;
     const shelf = el('details', 'thin-shelf');

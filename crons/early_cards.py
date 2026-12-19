@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections import defaultdict
 from datetime import date
 from pathlib import Path
 import re
@@ -10,6 +11,8 @@ from tempfile import NamedTemporaryFile
 
 from crons import additions
 from engine_b import early_research as early
+from engine_b import event_watch
+from engine_b.intake_review import given
 
 FIELDS = ("name", "status", "change", "question", "confirm", "disproof", "date", "next", "source", "url",
           "checked", "evidence", "conditions", "context")
@@ -34,17 +37,43 @@ def _conditions(row):
                     if isinstance(c, dict) and (s := clean(c.get("condition"))))
 
 
+def _missing_label(row):
+    prefix = "A 軌假設 · " if row.get("track") == "a_track" and row.get("declared") == "missing" else ""
+    return prefix + "缺 " + clean(row.get("missing_label") or "X")
+
+
 def project(store, watches, board, add):
+    watches = list(watches)
     cases, skipped = early.active(store, watches, add.until)
     cards, used = [], set()
     missing = {}
     day = add.until.astimezone(early.TPE).date()
-    for r in board.get("groups", {}).get("missing", []):
+    groups = board.get("groups", {})
+    # 分組互斥。已持有仍可能有研究缺口，這裡不揭露持有狀態，也不移動原候選。
+    rows = list(groups.get("missing", []))
+    rows.extend(r for r in groups.get("held", []) if r.get("declared") == "missing")
+    by_id = defaultdict(list)
+    for watch in watches:
+        if watch.get("watch_id"):
+            by_id[watch["watch_id"]].append(watch)
+    for r in rows:
+        if additions.version_mismatch(add, r):
+            skipped["缺 X 敘事待對版"] += 1
+            continue
         w = r.get("watch") or {}
         try:
-            if (not r.get("company_id") or not r.get("ticker") or w.get("status") != "active"
-                    or date.fromisoformat(w.get("until") or w["expires"]) <= day
-                    or date.fromisoformat(w["expires"]) <= day):
+            # entities 是要讀誰的文件，wake_brief 才是要重看的公司。
+            live, = by_id[w["watch_id"]]
+            entities = live.get("entities")
+            if live.get("kind") in event_watch.ENTITY_MATCH_KINDS and (
+                    not isinstance(entities, list) or not entities
+                    or not all(isinstance(e, str) and e and e == e.strip() for e in entities)):
+                raise ValueError
+            if (not r.get("company_id") or not r.get("ticker") or live.get("status") != "active"
+                    or live.get("wake_brief") != r["company_id"] or live.get("kind") not in event_watch.WAKE_BRIEF_KINDS
+                    or any(w.get(k) != live.get(k) for k in ("status", "until", "expires"))
+                    or early.wait_date(live) <= day
+                    or (live.get("until") and not day < date.fromisoformat(live["until"]) <= date.fromisoformat(live["expires"]))):
                 raise ValueError
         except (KeyError, ValueError, TypeError):
             skipped["缺 X 等待待核"] += 1
@@ -55,13 +84,13 @@ def project(store, watches, board, add):
         q, end, last = x["question"], x["end"], x["last"]
         headline, _, change = (end.get("research_change") or "").partition("｜")
         label, url = source(q["early_source"])
-        # 多公司快訊不猜主體。須明示原公司或雷達配對，且當期缺 X 只有一個對應。
-        declared = {row["company_id"]} if row.get("company_id") else set((row.get("refs") or {}).get("radar_company_ids") or [])
-        found = declared & set(missing)
-        owner = missing[next(iter(found))] if len(declared) == len(found) == 1 else None
+        # 先核整篇涉及的公司，不能只剩一家公司在缺 X 就把新聞歸給它。
+        declared = given(row)
+        explicit = row.get("company_id") or (row.get("refs") or {}).get("radar_company_ids")
+        owner = missing.get(declared[0]) if explicit and len(declared) == 1 else None
         status = "早期待驗"
         if owner:
-            status = f"{owner['ticker']} · 缺 {owner.get('missing_label') or 'X'}"
+            status = f"{owner['ticker']} · {_missing_label(owner)}"
             wait = owner["watch"]
             status += " · 主等待 " + str(wait.get("until") or wait.get("expires") or "待核")
         stamp = (last or end)["at"]
@@ -72,7 +101,7 @@ def project(store, watches, board, add):
         card = dict(name=name or question, status=clean(status) + " · " + action,
                     change=clean(change or headline), question=question, conditions=_conditions(owner),
                     context=clean(owner.get("reason_story") or owner.get("reason")) if owner else "",
-                    confirm=clean(q.get("early_confirm")), disproof=clean(q["early_disproof"]),
+                    confirm=clean(early.confirmation(q)), disproof=clean(q["early_disproof"]),
                     date=x["due"], next=clean(last["next"] if last else q["next"]), source=label, url=url,
                     checked=clean(last["result"]) if last else "", evidence=last["source"] if last else "",
                     fresh=changed, kind="early")
@@ -91,7 +120,7 @@ def project(store, watches, board, add):
         if not why:
             skipped["缺 X 敘事待核"] += 1
             continue
-        cards.append(dict(name=clean(row["ticker"]), status="缺 " + clean(row.get("missing_label") or "X"),
+        cards.append(dict(name=clean(row["ticker"]), status=_missing_label(row),
                           change=why, question="", confirm="", disproof="", date=str(w.get("until") or w.get("expires") or ""),
                           next=clean(row.get("gate_blocked_at")), source="當日候選板 · 原敘事", url="",
                           checked="", evidence="", conditions=_conditions(row), context="", fresh=False, kind="missing"))

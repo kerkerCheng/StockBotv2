@@ -494,7 +494,17 @@ def add_watch(
         raise EventWatchError(f"未知 watch kind：{kind}（封閉字彙 {sorted(WATCH_KINDS)}）")
     if kind == "date" and not until:
         raise EventWatchError("kind=date 必須帶 until")
-    if kind in ENTITY_MATCH_KINDS and not list(entities):
+    # 呼叫端可以傳一次性的迭代器。先整理一次，驗證、寫帳與日後比對才會看到同一批主體。
+    if not isinstance(entities, Iterable) or isinstance(entities, (str, bytes, Mapping)):
+        raise EventWatchError("entities 必須是一組字串")
+    entity_set = set()
+    for value in entities:
+        if not isinstance(value, str):
+            raise EventWatchError("entities 每項必須是字串")
+        if value.strip():
+            entity_set.add(value.strip())
+    subjects = sorted(entity_set)
+    if kind in ENTITY_MATCH_KINDS and not subjects:
         raise EventWatchError(f"kind={kind} 必須帶 entities")
     if kind == "fact_verification" and not fact:
         raise EventWatchError("kind=fact_verification 必須帶 fact")
@@ -537,7 +547,7 @@ def add_watch(
         if kind != SEMANTIC_KIND or not str(source_ref).startswith("brief:"):
             raise EventWatchError("condition_role 只用在敘事來源（brief:…）的 semantic_condition")
     if kind == SEMANTIC_KIND:
-        _validate_semantic(condition=condition, entities=list(entities), source_ref=source_ref,
+        _validate_semantic(condition=condition, entities=subjects, source_ref=source_ref,
                            disproof_ref=disproof_ref, check_frequency=check_frequency,
                            action_48h=action_48h, expires=expires, today=today or _today())
         if str(source_ref).startswith(("reading:", "layer_note:")) and not str(node or "").strip():
@@ -549,7 +559,7 @@ def add_watch(
         "expires": expires,
         "kind": kind,
         "until": until,
-        "entities": sorted({str(e).strip() for e in entities if str(e).strip()}),
+        "entities": subjects,
         "fact": fact,
         "fact_check_ref": fact_check_ref,
         "wake_pq2": int(wake_pq2) if wake_pq2 else None,

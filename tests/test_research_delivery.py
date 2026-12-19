@@ -34,7 +34,8 @@ def test_previous_handoff_only_passes_real_labels(tmp_path, monkeypatch):
 
 def test_delivery_requires_current_page_card_and_changes(monkeypatch):
     b, s = board(), leads.empty_store()
-    a = additions.Additions(NOW - timedelta(days=1), NOW, rewrites=[("ZZZZ", 2)], moves=[("ZZZZ", "missing", "open")])
+    a = additions.Additions(NOW - timedelta(days=1), NOW, rewrites=[("ZZZZ", 2)], moves=[("ZZZZ", "missing", "open")],
+                            path_versions={"ZZZZ": "ib"})
     s["leads"]["l"] = dict(status="parked", source="x:a", refs=dict(research_change="客戶沒列分單"),
                            transitions=[dict(to="parked", at=NOW.isoformat(), research_change="客戶沒列分單")])
     s["leads"]["older"] = dict(status="parked", refs=dict(research_change="過期摘要"),
@@ -55,6 +56,9 @@ def test_delivery_requires_current_page_card_and_changes(monkeypatch):
     assert "頁面待更新" in text() and "更新可讀" not in text()
     monkeypatch.setattr(delivery, "_on_page", lambda *a: True)
     assert "更新可讀" in text() and "等新單" in text()
+    a.path_versions["ZZZZ"] = "later"
+    assert "更新可讀" not in text() and "等新單" not in text() and QUERY not in text()
+    a.path_versions["ZZZZ"] = "ib"
     cards.clear()
     assert "更新可讀" not in text()
 
@@ -101,7 +105,7 @@ def test_revisit_gate_missing_and_no_narrative_are_not_pass():
     row = b["groups"]["pass"].pop()
     row.update(group=None, side="gate_blocked", gate_blocked_at="層讀過")
     b["side_groups"] = {"gate_blocked": [row]}
-    delta = additions.Additions(NOW - timedelta(days=1), NOW, rewrites=[("OLD", 2)])
+    delta = additions.Additions(NOW - timedelta(days=1), NOW, rewrites=[("OLD", 2)], path_versions={"OLD": "before"})
     assert "層讀過" in review(b, {}, add=delta)
     row.update(group="missing", side=None, missing_label="客戶驗收")
     assert "客戶驗收" in review(b, {}, add=delta)
@@ -109,7 +113,8 @@ def test_revisit_gate_missing_and_no_narrative_are_not_pass():
     assert review(b, {}, add=delta) == ""
     assert "中國 A 股另列" in review(b, {}, add=delta, full=True)
     row["brief_id"] = None
-    assert review(b, {}, add=delta, full=True) == ""
+    assert "尚未對版" in review(b, {}, add=delta, full=True)
+    assert review(b, {}, full=True) == ""
     b["today"] = "2026-12-16"
     assert "未完成" in review(b, {}, add=delta)
 
@@ -210,7 +215,8 @@ def test_quiet_questions_rotate_but_new_evidence_is_first():
     b["groups"]["open"].extend(dict(sample, ticker=t, company_id="co:" + t) for t in ["AA", "BB", "CC"])
 
     def questions(day, rewrites):
-        a = additions.Additions(day - timedelta(days=1), day, rewrites=rewrites)
+        a = additions.Additions(day - timedelta(days=1), day, rewrites=rewrites,
+                                path_versions={t: "ib" for t, _ in rewrites})
         return [s for s in delivery.render(a, board=b, store=leads.empty_store(), pages={}, cards={}, excluded=[])
                 if "可點名做深" in s]
 

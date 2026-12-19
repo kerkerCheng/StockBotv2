@@ -73,20 +73,20 @@ def test_only_rewrites_that_cite_something_new_count_and_moves_are_declared_chan
 def test_the_lines_say_nothing_new_when_all_three_are_zero_and_never_add_a_heading() -> None:
     empty = ad.Additions(since=SINCE, until=UNTIL)
     out = ad.lines(empty)
-    assert out == ["今天沒有新增（12-10 07:26 之後：入圖包、敘事換版、等待觸及都是 0）｜候選狀態移動 0"]
+    assert out == ["今天沒有新增（12-10 07:26 之後：入圖包、敘事換版、等待觸及都是 0）｜期間曾改判（含分軌）0 檔｜期末狀態不同 0 檔"]
     full = ad.Additions(since=SINCE, until=UNTIL, admissions=[(1034, "光互連高精度耦合／對準設備層（新節點）：羅博特科供給邊")],
                         rewrites=[("COHR", 2)], format_only=["AAA"], touched=[("ew_1", "月營收破門檻")],
                         moves=[("COHR", "open", "pass")], since_note="上一則寄出時刻沒記到")
     text = "\n".join(ad.lines(full))
-    assert text.splitlines()[0] == "今天多了什麼（12-10 07:26 之後）：入圖包 +1｜敘事換版 1｜等待觸及 1｜候選狀態移動 1"
+    assert text.splitlines()[0] == "今天多了什麼（12-10 07:26 之後）：入圖包 +1｜敘事換版 1｜等待觸及 1｜期間曾改判（含分軌）1 檔｜期末狀態不同 1 檔"
     assert "-# 入圖包：[1034] 光互連" in text and "-# 敘事換版：COHR（新引 2 份）" in text
-    assert "-# 等待觸及：ew_1 月營收破門檻" in text and "-# 候選狀態移動：COHR 可開→不要" in text
-    assert "只補格式或規則的換版 1 檔不算進敘事換版" in text and "上一則寄出時刻沒記到" in text
+    assert "-# 等待觸及：ew_1 月營收破門檻" in text and "-# 期末狀態不同：COHR 可開→不要" in text
+    assert "未新增引用的換版 1 檔不算進敘事換版" in text and "上一則寄出時刻沒記到" in text
     assert "### " not in text                     # publisher 依 `### ` 切訊息：頂端不得多一則
     # 一本帳讀不到：那一格印「未讀到」，不印成 0、也不說「今天沒有新增」（INV-3）
     broken = ad.Additions(since=SINCE, until=UNTIL, unread=["敘事換版與候選狀態移動（敘事帳 OSError）"])
     first = ad.lines(broken)[0]
-    assert "敘事換版 未讀到" in first and "候選狀態移動 未讀到" in first and "今天沒有新增" not in first
+    assert "敘事換版 未讀到" in first and "期間改判與期末異動 未讀到" in first and "今天沒有新增" not in first
 
 
 def test_the_top_of_the_brief_carries_the_additions_and_survives_when_they_break(monkeypatch) -> None:

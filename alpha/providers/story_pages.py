@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -140,6 +141,12 @@ def _version_ids(ticker: str, *, brief_loader: BriefLoader | None) -> set[str]:
 
     records, _errors = (brief_loader or read_brief_records)(str(ticker))
     return {str(r.brief_id) for r in records if getattr(r, "brief_id", None)}
+
+
+def _unresolved_wait_ids(wanted, data):
+    counts = Counter(w.get("watch_id") for w in (data or {}).get("watches") or [] if isinstance(w, Mapping))
+    ids = sorted(set(wanted))
+    return [wid for wid in ids if not counts[wid]], [wid for wid in ids if counts[wid] > 1]
 
 
 def waits_on_other_versions(decl: Any, bound_brief_id: Any, version_ids: Iterable[str],
@@ -326,10 +333,11 @@ def check_folder(folder: Path, *, registry: Any = None, brief_loader: BriefLoade
         wanted = sorted({str(w["watch_id"]) for w in waits if isinstance(w.get("watch_id"), str)})
         if wanted:
             data = (watch_loader or _default_watches)()
-            known = {str(w.get("watch_id")) for w in data.get("watches") or [] if isinstance(w, Mapping)}
-            missing = [w for w in wanted if w not in known]
+            missing, duplicates = _unresolved_wait_ids(wanted, data)
             if missing:
                 extra.append(Finding("E5", "waits 的 watch_id 在等待 registry 找不到：" + "、".join(missing)))
+            if duplicates:
+                extra.append(Finding("E5", "waits 的 watch_id 在等待 registry 重複：" + "、".join(duplicates)))
             if ticker:
                 old = waits_on_other_versions(decl, decl.get("brief_id"), _version_ids(ticker, brief_loader=brief_loader), data)
                 if old:
@@ -444,6 +452,48 @@ def add_page(folder: Path, *, path: Path | None = None, page_dir: Path | None = 
     return record, report
 
 
+def _short_book(path: Path | None):
+    """兩本帳同目錄。測試與離線重放不回讀正式短故事。"""
+    from . import stories
+
+    target = path.with_name(stories.STORIES_PATH.name) if path else stories.STORIES_PATH
+    heads, errors = stories.current_stories(path=target)
+    if errors:
+        raise ContractViolation(f"短故事帳有 {len(errors)} 行讀不懂：{errors[0]}")
+    return target, heads
+
+
+def _same_subject(row, brief):
+    return row["company_id"] == brief.company_id and row["ticker"] == brief.ticker
+
+
+def _copy_spec(head, brief, records, shorts, *, today):
+    """只有緊鄰舊版且內容相同才可機械沿用。日期、理由、依據、反證和順序都不能悄悄變。"""
+    from dataclasses import fields
+    from alpha.narrative.contracts import select_brief
+    from . import stories
+
+    previous = select_brief([r for r in records if r.brief_id != brief.brief_id],
+                            as_of=None, today=today or date.today())
+    if (not previous or previous.company_id != brief.company_id or previous.ticker != brief.ticker
+            or (brief.supersedes_id and brief.supersedes_id != previous.brief_id)
+            or head["brief_id"] not in {brief.brief_id, previous.brief_id}):
+        raise ContractViolation("短故事無法核對相鄰版本，請逐格重寫")
+    source = shorts.get(previous.brief_id)
+    if not source or not _same_subject(source, previous):
+        raise ContractViolation("上一版缺同一公司的短故事，請逐格重寫")
+    # note 記錄換版經過。正文、候選理由、來源、時點觀測和反證逐項看原欄位。
+    meta = {"brief_id", "supersedes_id", "created_at", "author", "note"}
+    changed = [f.name for f in fields(brief) if f.name not in meta
+               and getattr(previous, f.name) != getattr(brief, f.name)]
+    if changed:
+        raise ContractViolation("不能照抄短故事，請重核變動欄位 " + "、".join(changed))
+    body = {k: source[k] for k in ("slots", "candidate", "evidence", *stories.OPTIONAL_STORY_KEYS) if k in source}
+    if stories.story_id(previous.brief_id, source["created_at"], body) != source["story_id"]:
+        raise ContractViolation("舊短故事內容與編號不符，不能對版")
+    return {"brief_id": brief.brief_id, **body}, source["story_id"]
+
+
 def rebind_page(ticker: str, note: str, *, path: Path | None = None, root: Path | None = None, registry: Any = None,
                 brief_loader: BriefLoader | None = None, watch_loader: WatchLoader | None = None,
                 now: datetime | None = None, today: date | None = None, author: str = "session") -> dict[str, Any]:
@@ -458,32 +508,90 @@ def rebind_page(ticker: str, note: str, *, path: Path | None = None, root: Path 
     company = registry.company_id_for_ticker(str(ticker).strip())
     if company is None:
         raise ContractViolation(f"{ticker} 不在名冊——先補名冊，不從公司名猜（INV-1）")
-    brief, _errors = _current_brief(str(ticker), brief_loader=brief_loader, today=today)
+    from .briefs import read_brief_records
+    from . import stories
+    ticker = str(ticker).strip()
+    brief_loader = brief_loader or read_brief_records
+    records, errors = brief_loader(ticker)
+    if errors:
+        raise ContractViolation(f"敘事帳讀不全：{errors[0]}")
+    brief, _ = _current_brief(ticker, brief_loader=lambda _: (records, []), today=today)
     if brief is None:
         raise ContractViolation(f"{ticker} 沒有現行的 v2 敘事——沒有東西可以對版")
     ledger = path or STORY_PAGES_PATH
-    head = current_pages(path=ledger)[0].get(company)
+    pages, errors = current_pages(path=ledger)
+    if errors:
+        raise ContractViolation(f"故事頁帳讀不全：{errors[0]}")
+    head = pages.get(company)
     if head is None:
         raise ContractViolation(f"{ticker} 還沒有故事頁——先寫（python -m alpha story-page add <資料夾>）")
-    if head["brief_id"] == brief.brief_id:
+    if not _same_subject(head, brief) or brief.ticker != ticker:
+        raise ContractViolation("名冊、故事頁與敘事主體不一致，不能對版")
+    book, shorts = _short_book(path)
+    current = shorts.get(brief.brief_id)
+    if current and not _same_subject(current, brief):
+        raise ContractViolation("現行短故事主體不一致，不能對版")
+    long_ready = head["brief_id"] == brief.brief_id
+    if long_ready and current:
         raise ContractViolation(f"{ticker} 的故事頁已經對著現行那一版敘事（{brief.brief_id}）——不必對版")
     text = " ".join(str(note or "").split())
     if len(text) < REBIND_NOTE_MIN:
         raise ContractViolation(f"對版要寫一句（{REBIND_NOTE_MIN} 字以上）：新舊兩版敘事差在哪、這一頁為什麼還站得住")
-    old = waits_on_other_versions(head.get("declaration"), brief.brief_id,
-                                  _version_ids(str(ticker), brief_loader=brief_loader), (watch_loader or _default_watches)())
+    from shared.redaction import sensitive_payload_path
+    if sensitive_payload_path({"rebind_note": text}, "story_pages") is not None:
+        raise ContractViolation("對版說明像密鑰，拒收")
+    watches = (watch_loader or _default_watches)()
+    decl = head.get("declaration")
+    if not isinstance(decl, Mapping):
+        raise ContractViolation("舊頁宣告讀不到，不能對版")
+    if not isinstance(decl.get("waits"), list):
+        raise ContractViolation("舊頁等待清單不全，不能對版")
+    # watch_id 為 null 是已列在⑤的未登記事項，與登記過卻找不到要分開。
+    wanted = []
+    for wait in decl["waits"]:
+        if not isinstance(wait, Mapping) or "watch_id" not in wait:
+            raise ContractViolation("舊頁等待欄位不全，不能對版")
+        wid = wait["watch_id"]
+        if wid is not None:
+            if not isinstance(wid, str) or not wid.strip():
+                raise ContractViolation("舊頁等待編號無法辨認，不能對版")
+            wanted.append(wid)
+    missing, duplicates = _unresolved_wait_ids(wanted, watches)
+    if missing or duplicates:
+        why = (["找不到 " + "、".join(missing)] if missing else []) + (["重複 " + "、".join(duplicates)] if duplicates else [])
+        raise ContractViolation("舊頁等待編號待核，長短故事均未寫入：" + "，".join(why))
+    old = waits_on_other_versions(decl, brief.brief_id, {r.brief_id for r in records}, watches)
     if old:
         raise ContractViolation(
             f"{ticker} 頁上有 {len(old)} 條等待掛在舊版敘事自己登記的條件上（{'、'.join(old[:5])}{'…' if len(old) > 5 else ''}）"
             "——它們換版時改了字或已醒來，舊的收掉、新版另開了編號，照抄會把還在等的條件印成「已處理」。照 watch 來源的 brief:<id>#<第幾條> "
             "把宣告換成新版的編號，再 python -m alpha story-page add <資料夾>")
     read_html(head, root=root)            # 片段還在、沒被改過才對版
+    import os
+    from engine_b import writer_lock
+    if (os.environ.get(writer_lock.BORROW_ENV)
+            or os.environ.get(writer_lock.OWNER_ENV, "").strip() not in ("", writer_lock.INTERACTIVE_OWNER)):
+        from engine_b.auto_deep import require_maintenance
+        try:
+            require_maintenance()
+        except (ValueError, RuntimeError) as exc:
+            raise ContractViolation(f"排程對版拒收：{exc}") from exc
+    copied = None
+    if not current:
+        spec, source_id = _copy_spec(head, brief, records, shorts, today=today)
+        # 短版先經原寫入入口重驗。若後續長版寫入中斷，⑤ 仍保留長版缺口，重試不重寫短版。
+        copied = stories.write_story(ticker, spec, path=book, registry=registry, brief_loader=brief_loader,
+                                     today=today, now=now, author=author, rebind_from=source_id, rebind_note=text)
+        if long_ready:
+            return {**head, "short_only": True, "copied_story_id": copied["story_id"]}
     stamp = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat()
     record = {**{k: head.get(k) for k in ("company_id", "ticker", "html_sha256", "html_path", "visible_chars",
                                          "warnings", "declaration")},
               "page_id": page_id(company, str(brief.brief_id), str(head["html_sha256"])),
               "brief_id": str(brief.brief_id), "created_at": stamp, "author": author, "kind": "rebind",
               "rebind_note": text, "supersedes_id": head["page_id"]}
+    if copied:
+        record["copied_story_id"] = copied["story_id"]
     _append(record, ledger)
     return record
 
@@ -533,7 +641,7 @@ STORY_PAGE_GAP_LABELS: dict[str, str] = {
 }
 #: 每一種怎麼清（`story-page gaps` 與待做清單照印；字只有這一份）。
 STORY_PAGE_GAP_REMEDY: dict[str, str] = {
-    "stale": "對過新舊兩版敘事：頁上講的沒變就 rebind（等待掛在舊版自己登記的條件上時 rebind 會拒收——"
+    "stale": "先核對短故事和長頁。舊短故事依據或反證變了就先重寫，沒有變才 rebind（等待掛在舊版自己登記的條件上時 rebind 會拒收——"
              "照 watch 來源的 brief:<id>#<第幾條> 換成新版的編號再 add），變了就小修後 add",
     "unregistered_wait": "敘事換版把它登記成反證或加碼條件，再 add 一版補上 watch_id；不該等的就從頁上拿掉",
     "ride_mismatch": "敘事換版改押；圖上沒有的那一層登記成線索（入圖照人工 go）",
@@ -619,14 +727,29 @@ def gaps_now(*, today: date | None = None, path: Path | None = None,
     pages, errors = current_pages(path=path)
     if errors:
         raise ContractViolation(f"故事頁的帳有 {len(errors)} 行讀不懂：{errors[0]}")
+    shorts = _short_book(path)[1] if pages else {}
     out: list[dict[str, Any]] = []
     for company in sorted(pages, key=lambda c: str(pages[c].get("ticker"))):
         record = pages[company]
-        brief = current_brief(str(record["ticker"]), brief_loader=brief_loader, today=today)
+        brief, errors = _current_brief(str(record["ticker"]), brief_loader=brief_loader, today=today)
+        if errors or (brief and not _same_subject(record, brief)):
+            raise ContractViolation(f"{record['ticker']} 敘事有壞行或主體不符")
         page_on = str(record.get("created_at") or "")[:10]
         brief_on = brief.created_on.isoformat() if brief is not None else ""
         since = {"stale": brief_on or page_on, "unregistered_wait": page_on, "ride_mismatch": max(page_on, brief_on)}
-        for gap in page_gaps(record, brief):
+        gaps = page_gaps(record, brief)
+        if brief:
+            short = shorts.get(brief.brief_id)
+            if short and not _same_subject(short, brief):
+                raise ContractViolation(f"{record['ticker']} 短故事主體不符")
+            if not short:
+                stale = next((g for g in gaps if g["kind"] == "stale"), None)
+                if not stale:
+                    stale = {"kind": "stale", "text": "長頁已對版", "items": []}
+                    gaps.insert(0, stale)
+                stale["text"] += "，短故事未對現行敘事"
+                stale["items"].append("短故事")
+        for gap in gaps:
             out.append({"ticker": str(record["ticker"]), "company_id": company, "page_id": record["page_id"], **gap,
                         "since": since[gap["kind"]]})
     return out

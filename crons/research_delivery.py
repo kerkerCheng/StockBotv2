@@ -6,8 +6,9 @@ import re
 from datetime import datetime, timedelta
 
 from crons import additions
-from engine_b import auto_deep, leads, todo_ledger as tl
+from engine_b import auto_deep, history_review, leads, todo_ledger as tl
 from engine_b.early_research import public_access
+from engine_b.intake_review import given
 
 
 def _short(text, limit):
@@ -41,7 +42,12 @@ def _close(conn, ticker, today):
         return "收盤未讀"
 
 
-def _recent(store, add):
+def _layer_result(row):
+    return (row.get("source") == "theme_scan:early" or (row.get("triage") or {}).get("layer_question")
+            or (row.get("transitions") or [{}])[-1].get("early"))
+
+
+def _recent(store, add, *, withheld=None):
     """只認本期實際轉移到終局的查核，不印原始社群貼文與猜測。"""
     for lid, r in store["leads"].items():
         if r.get("source") == tl.DEEP_DIVE_SOURCE or r.get("status") not in {"parked", "applied", "action_prepared"}:
@@ -50,16 +56,16 @@ def _recent(store, add):
         if end.get("to") != r["status"] or not additions._inside(end.get("at"), add.since, add.until):
             continue
         refs = r.get("refs") or {}
+        if _layer_result(r) and not public_access(refs):
+            if withheld is not None:
+                withheld.append(lid)
+            continue
         note = end.get("research_change")
         if not note and not refs.get("research_change") and refs.get("trace_status") not in (None, "not_pursued"):
             note = refs.get("parked_reason")
         if not note:
             continue
-        ids = set((r.get("entities") or {}).get("company_ids") or [])
-        ids.update(refs.get("radar_company_ids") or [])
-        if r.get("company_id"):
-            ids.add(r["company_id"])
-        yield lid, r, ids, note
+        yield lid, r, set(given(r)), note
 
 
 def _question(row):
@@ -78,13 +84,28 @@ def _review_question(row):
         return "先核對有無現行敘事、客戶採購與替代方案"
     if row.get("side") == "gate_blocked":
         return f"起始條件缺「{row.get('gate_blocked_at') or '待核'}」，原件有沒有補上？"
-    if row.get("group") == "missing":
+    if row.get("group") == "missing" or row.get("declared") == "missing":
         return f"待補「{row.get('missing_label') or '原條件'}」，這份資料能補齊嗎？"
     if row.get("group") in ("held", "open"):
         return _question(row) or "原假設還成立嗎？"
     reason = next((b["quote"] for b in row.get("pass_basis") or [] if b.get("quote")), None)
     reason = reason or row.get("reason_story") or row.get("reason")
     return f"重核原理由｜{reason}" if reason else "查原先暫不看好的理由是否仍成立"
+
+
+def _layer_review(row):
+    """同一份新原件可能補缺口也可能推翻原判斷。只提出下一個研究動作。"""
+    from alpha.candidates import page_done
+    check = _review_question(row)
+    if not row.get("brief_id"):
+        return "先釐清買方、供應商與量產證據，再決定是否建立公司研究"
+    if row.get("declared") == "missing" or row.get("group") == "missing" or row.get("side") == "gate_blocked":
+        return check + " 若補齊，重核分軌和四道起始門"
+    if row.get("declared") == "pass" or row.get("group") == "pass":
+        return "先查新證據有沒有推翻原本不押的理由｜" + check
+    if page_done(row):
+        return "先對反證與舊故事，矛盾時重審原結論｜" + check
+    return "對原件、反證與做深能回答的問題｜" + check
 
 
 def _watch_checks(add, rows, watches):
@@ -115,9 +136,12 @@ def _weekly_questions(add, rows):
     """新的一週抽核兩邊的舊敘事，只給研究輪。用實際版本時間，不把滯留天數當資料年齡。"""
     day = add.until.astimezone(auto_deep.TPE).date()
     monday = day - timedelta(days=day.weekday())
-    if add.since.astimezone(auto_deep.TPE).date() >= monday:
+    if add.since.astimezone(auto_deep.TPE).date() >= monday or not rows:
         return []
-    briefs = additions._load_briefs()
+    try:
+        briefs = additions._load_briefs()
+    except OSError:
+        return ["⚠ 每週抽核未讀到敘事，暫不引用候選板"]
     pools = {"可開": [], "重新評估": []}
     for t, row in rows.items():
         if not row.get("brief_id") or row["attention"]["separate"] or row["attention"]["level"] == "core":
@@ -148,10 +172,20 @@ def _review_lines(add, board, store, excluded, *, full, watches, registry):
         return ["⚠ 研究回看未完成｜候選板或關注範圍未核實"]
     rows = {r["ticker"]: r for r in board_rows(board) if r.get("company_id") not in excluded}
     if any(not r.get("company_id") or registry.company_id_for_ticker(t) != r["company_id"]
-           or "separate" not in (r.get("attention") or {}) for t, r in rows.items()):
+           or not isinstance((r.get("attention") or {}).get("separate"), bool) for t, r in rows.items()):
         return ["⚠ 研究回看未完成｜名冊或市場分區未核實"]
     names = board.get("names") or {}
     out, cases, seen = [], [], set()
+    stale = {t for t, row in rows.items() if additions.version_mismatch(add, row)}
+    whole_book_unknown = getattr(add, "unread_briefs", None) is not None and not add.path_versions
+    if whole_book_unknown:
+        out.append("⚠ 敘事帳未讀到，研究回看暫不引用候選板")
+    for t in sorted(stale):
+        separate = rows.pop(t)["attention"]["separate"]
+        if not whole_book_unknown and (full or not separate):
+            prefix = "中國 A 股另列｜" if separate else ""
+            issue = "敘事未讀到" if t in (getattr(add, "unread_briefs", None) or ()) else "候選板尚未對版"
+            out.append(f"⚠ {prefix}{t} {issue}，暫不引用舊卡點")
 
     def record(t, why, ref, *, detail=False, question=None):
         row = rows[t]
@@ -196,6 +230,8 @@ def _review_lines(add, board, store, excluded, *, full, watches, registry):
             out.append("⚠ 拆層已套用，未讀到入圖收據編號")
         elif not t or registry.company_id_for_ticker(t) != cid:
             out.append(f"⚠ 拆層已套用，主體未對到研究代號（{lid}）" if full else "⚠ 拆層已套用，主體待核")
+        elif t in stale:
+            continue
         elif t not in rows:
             # 名單外也走現有關注設定，不能猜市場或主掛牌。
             if t not in off_board or at > off_board[t][1]:
@@ -218,6 +254,15 @@ def _review_lines(add, board, store, excluded, *, full, watches, registry):
     for lid, lead, ids, note in sorted(_recent(store, add), key=lambda item: str(item[1].get("first_seen"))):
         # 只用本輪有明文記錄的研究改變，避免把轉載或舊停放理由當新證據。
         if not lead["transitions"][-1].get("research_change"):
+            continue
+        if _layer_result(lead):
+            # 只問明示的單一主體，避免把相關買方或同篇另一家公司當作受益者。
+            cid = lead.get("company_id")
+            t = registry.research_ticker(cid) if cid and ids == {cid} else None
+            if t in rows and rows[t]["company_id"] == cid:
+                record(t, "供應層新查核｜" + str(note), lid, question=_layer_review(rows[t]))
+            elif full:
+                out.append(f"供應層追查｜核對單一主體與供應關係，再查跨廠採用或量產原件（{lid}）")
             continue
         for cid in sorted(ids):
             t = registry.research_ticker(cid)
@@ -342,6 +387,7 @@ def coverage_lines(store, day):
 
 def render(add, *, board, store, pages, cards, excluded, conn=None, full=False, thin=False):
     from alpha.candidates import page_done
+    from webapp.contracts import board_rows
 
     today = add.until.astimezone(auto_deep.TPE).date()
     lines = []
@@ -356,16 +402,36 @@ def render(add, *, board, store, pages, cards, excluded, conn=None, full=False, 
         elif add.since < stamp <= add.until:
             lines.append(f"Threads 試讀｜新增 {state.get('new')} 則，依線索流程查核")
     rows = {r["ticker"]: r for group in board["groups"].values() for r in group}
+    # 附組同樣有市場分區和卡點。只供改判摘要查詢，不擴張原做深和故事範圍。
+    changes = {r["ticker"]: r for r in board_rows(board) if r.get("ticker")}
+    weekly = auto_deep.weekly(store, today)
+    pending_markets = set()
+    for item in weekly:
+        ticker = item["refs"]["deep_dive_ticker"]
+        separate = (changes.get(ticker, {}).get("attention") or {}).get("separate")
+        if not isinstance(separate, bool) or not board.get("attention_check") or board["attention_check"].get("errors"):
+            pending_markets.add(ticker)
     names = board.get("names") or {}
     changed = dict(add.rewrites)
     moved = {t: f"{additions._state_word(a)} → {additions._state_word(b)}" for t, a, b in add.moves}
+    moved.update({t: " → ".join(path) for t, path in getattr(add, "paths", {}).items()})
     events = set()
     for wid, note in add.touched[:None if full else 2]:
         lines.append(f"**追蹤條件觸及** {_short(note, 95)}（{wid}）")
     for ticker, delta in moved.items():
-        if not full and (rows.get(ticker, {}).get("attention") or {}).get("separate"):
+        row = changes.get(ticker, {})
+        separate = (row.get("attention") or {}).get("separate")
+        if not full and (separate or not row or ticker in pending_markets):
             continue
-        lines.append(f"**狀態變更** {names.get(ticker, '')} {ticker}｜{delta}")
+        note = ""
+        if row.get("brief_id") and not additions.version_mismatch(add, row):
+            why = row.get("reason_story")
+            if why:
+                note += "｜" + _short(why, 160 if full else 75)
+            if row.get("gate_blocked_at"):
+                note += "｜起始門待核 " + _short(row["gate_blocked_at"], 56)
+        prefix = "中國 A 股另列｜" if separate else ""
+        lines.append(f"**狀態變更** {prefix}{names.get(ticker, '')} {ticker}｜敘事 {delta}{note}")
         if not full and len(lines) >= 3:
             break
     if not thin:
@@ -373,15 +439,25 @@ def render(add, *, board, store, pages, cards, excluded, conn=None, full=False, 
     lines.extend(line for line in early_cycle(store, add, full=full)
                  if not thin or line.startswith("**回到研究**"))
     recalls = []
+    local_count = 0
     for row in store["leads"].values():
         receipt = row.get("recall") or {}
         if (receipt.get("layer_question") and receipt.get("follow")
                 and not (row.get("refs") or {}).get("recall_outcome")
                 and additions._inside(receipt.get("at"), add.since, add.until)):
-            recalls.append((receipt["at"], row["lead_id"], receipt["layer_question"]))
+            if history_review.local_only(row):
+                local_count += 1
+            else:
+                recalls.append((receipt["at"], row["lead_id"], receipt["layer_question"]))
+    if local_count:
+        lines.append(f"另有 {local_count} 則舊案限本機核對")
     for _, lid, text in sorted(recalls)[:None if full else 1]:
         lines.append("**舊案待核原件** " + _short(text, 95) + (f" · {lid}" if full else ""))
-    recent = list(_recent(store, add))
+    withheld = []
+    recent = list(_recent(store, add, withheld=withheld))
+    if withheld:
+        lines.append(f"供應層另有 {len(withheld)} 則已結案或公開條件待核，不沿用舊問題"
+                     + ("｜" + "、".join(withheld) if full else ""))
     for _, _, ids, _ in recent:
         events.update(ids)
     recent.sort(key=lambda x: (not x[1]["refs"].get("research_change"),
@@ -412,7 +488,9 @@ def render(add, *, board, store, pages, cards, excluded, conn=None, full=False, 
     candidates = auto_deep.eligible(board, pages, excluded)
     readable, questions = [], []
     for t, r in rows.items():
-        if not full and (r.get("attention") or {}).get("separate"):
+        if additions.version_mismatch(add, r):
+            continue
+        if not full and ((r.get("attention") or {}).get("separate") or t in pending_markets):
             continue
         cid = r["company_id"]
         page, card = pages.get(cid) or {}, cards.get(cid) or {}
@@ -440,11 +518,23 @@ def render(add, *, board, store, pages, cards, excluded, conn=None, full=False, 
     for unchanged, _, t, q in (fresh + others)[:None if full else 2]:
         why = "" if unchanged else "本期狀態或依據有變｜"
         lines.append(f"**可點名做深** {headline(t)}｜{why}{_short(q, 98)}　`做深 {t}`")
-    for item in auto_deep.weekly(store, today):
+    # 本週收據只證明當時有開工，未記錄提問所屬的敘事版號，不能拿舊題目當今天的缺口。
+    delivered = {s[2] for s in readable}
+    for item in weekly:
         t = item["refs"]["deep_dive_ticker"]
-        if t not in {s[2] for s in readable}:
-            why = item["refs"].get("parked_reason") or (item.get("triage") or {}).get("reason") or item["title"]
-            lines.append(f"**自動做深尚未交齊** {t}｜{_short(why, 95)}")
+        row = changes.get(t, {})
+        separate = (row.get("attention") or {}).get("separate")
+        if t in pending_markets or (separate and not full) or t in delivered:
+            continue
+        prefix = "中國 A 股另列｜" if separate else ""
+        if (not row.get("brief_id") or additions.version_mismatch(add, row)
+                or add.path_versions.get(t) != row["brief_id"] or page_done(row) is not False
+                or (pages.get(row.get("company_id")) or {}).get("brief_id") == row["brief_id"]):
+            lines.append(f"**自動做深交付待核** {prefix}{t}｜尚未確認同版內容可讀")
+        else:
+            lines.append(f"**自動做深尚未交齊** {prefix}{t}｜本版故事與三條線卡尚未齊備")
+    if pending_markets:
+        lines.append(f"**自動做深交付待核** {len(pending_markets)} 檔｜候選板或市場分區未核實")
     return lines
 
 
@@ -467,12 +557,11 @@ def coverage(day, folder=tl.ROUND_DIR):
 
 def collect(add, *, full=False, early_out=None):
     from alpha.providers import edge, story_pages, three_lines
-    from crons import heartbeat
 
     day = add.until.astimezone(auto_deep.TPE).date()
     out = coverage(day)
-    board, why = heartbeat._load_state(None, "candidates")
-    if why or not board or board.get("today") != day.isoformat():
+    board = add.candidate_board if add.candidate_board is not None else additions._candidate_board(day)
+    if not board or board.get("today") != day.isoformat():
         out.append("⚠ 今日候選板未就緒，增量偵探未核對，暫不列個股頁與做深問題")
         board = {"groups": {"open": [], "held": []}}
     else:

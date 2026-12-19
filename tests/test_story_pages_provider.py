@@ -318,6 +318,13 @@ def test_slug_keeps_the_fragment_inside_the_page_dir(tmp_path, ticker: str) -> N
 NOTE = "新版只把檢核日從十二月改到一月，夢與反證都沒變，這一頁照樣站得住"
 
 
+def _short_story(tmp_path, brief=BRIEF, **over):
+    from tests.test_stories import _spec
+    from alpha.providers.stories import write_story
+    return write_story("ZZZZ", _spec(brief, **over), path=_ledger(tmp_path).with_name("stories.jsonl"),
+                       today=TODAY, registry=REGISTRY, brief_loader=lambda _: ([brief], []), now=NOW)
+
+
 def _rebind(tmp_path: Path, note: str = NOTE, **over):
     kw = _kw(tmp_path, **{k: over.pop(k) for k in ("briefs", "watches", "registry") if k in over})
     kw.pop("graph_checker")
@@ -338,11 +345,13 @@ def test_rebind_needs_a_page_first(tmp_path) -> None:
 
 def test_rebind_binds_the_same_fragment_to_the_new_brief(tmp_path) -> None:
     first, _ = _add(tmp_path, _layout(tmp_path))
+    _short_story(tmp_path)
     with pytest.raises(ContractViolation, match="不必對版"):
         _rebind(tmp_path)                                         # 敘事沒換版
     with pytest.raises(ContractViolation, match="12 字以上"):
         _rebind(tmp_path, "沒變", briefs=(BRIEF, NEWER))
     record = _rebind(tmp_path, briefs=(BRIEF, NEWER))
+    assert record["copied_story_id"]
     assert record["kind"] == "rebind" and record["brief_id"] == NEWER.brief_id
     assert record["supersedes_id"] == first["page_id"] and record["page_id"] != first["page_id"]
     assert record["html_path"] == first["html_path"] and record["html_sha256"] == first["html_sha256"]
@@ -371,6 +380,7 @@ def test_rebind_refuses_waits_still_on_the_old_versions_own_conditions(tmp_path)
     """2026-11-27 結案 R2 C2：換版時舊版自己登記、改了字（或已醒來）的反證與加碼條件收掉、新版另開編號——rebind 照抄舊編號，
     APP 會把還在等的條件印成「已處理」、gaps 也歸零（靜默）。拒收、什麼都不寫；連讀圖的（換版不換號）照樣對版。"""
     _add(tmp_path, _layout(tmp_path))
+    _short_story(tmp_path)
     with pytest.raises(ContractViolation, match="舊版敘事自己登記"):
         _rebind(tmp_path, briefs=(BRIEF, NEWER), watch_loader=_sourced(f"brief:{BRIEF.brief_id}#1"))
     assert len(_ledger(tmp_path).read_text(encoding="utf-8").splitlines()) == 1
@@ -445,6 +455,7 @@ def _loader(*briefs):
 def test_gaps_now_runs_page_gaps_on_every_current_page(tmp_path) -> None:
     """⑤「故事頁該對版」與 `story-page gaps` 同一份判定：每一檔現行頁對現行敘事跑 `page_gaps`；since 照種類取日子。"""
     record, _ = _add(tmp_path, _layout(tmp_path))
+    _short_story(tmp_path)
     gaps = spp.gaps_now(path=_ledger(tmp_path), brief_loader=_loader(BRIEF), today=TODAY)
     assert [(g["ticker"], g["kind"]) for g in gaps] == [("ZZZZ", "unregistered_wait"), ("ZZZZ", "ride_mismatch")]
     assert gaps[0]["items"] == ["w2"] and gaps[1]["items"] == ["封裝後檢測那一層，圖上還沒有"]
