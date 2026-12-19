@@ -1,0 +1,8 @@
+SOURCE: TWSE 每日收盤行情 3563 牧德
+URL: https://www.twse.com.tw/exchangeReport/MI_INDEX?response=html&type=ALLBUT0999
+PUBLISHED: 2026-12-18
+RETRIEVED: 2026-12-18
+STORAGE: repo_excerpt
+115年12月18日
+3563 | 牧德 | 1,337,622 | 2,467 | 811,138,725 | 599.00 | 626.00 | 583.00 | 592.00 | + | 15.00
+NOTE: 收盤欄 592。12/15、16、17 收盤為 477.50、525.00、577.00，亦已核本機 price_history。12/17 價以 12/18 價差覆核。12/15、16 另核 https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=20261215&response=html&type=ALLBUT0999 與 date=20261216 同表。
