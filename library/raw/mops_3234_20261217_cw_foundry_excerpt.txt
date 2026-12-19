@@ -1,0 +1,12 @@
+SOURCE: 光環科技 法人說明會｜營運展望與策略佈局
+URL: https://mopsov.twse.com.tw/nas/STR/323420261217M001.pdf
+PUBLISHED: 2026-12-17
+RETRIEVED: 2026-12-20
+STORAGE: repo_excerpt
+PDF 第 14 頁，高功率 CW Laser，Foundry Roadmap，依欄讀取
+70mW/100mW
+持續量產
+400mW高功率技術
+已進入NRE階段
+預計2027年進入量產
+右側只寫積極擴產，未給這一功率的設備投產日、合格數或訂單。
