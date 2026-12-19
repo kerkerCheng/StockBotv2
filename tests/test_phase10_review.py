@@ -1,7 +1,7 @@
 from datetime import date, datetime
 import json
 
-from scripts.phase10_review import check_watch, group_leads, previous_a, TPE
+from scripts.phase10_review import check_watch, group_leads, previous_a, unassigned_view, TPE
 
 
 def test_wait_can_be_missing_ambiguous_late_or_wrong_owner():
@@ -41,3 +41,21 @@ def test_a_history_stops_at_board_revision(tmp_path):
     assert previous_a(path, current) == "曾寫可開 A · next"
     assert "待核" in previous_a(path, dict(current, company_id="co:b"))
     assert "對不上" in previous_a(path, dict(current, brief_id="pending"))
+
+
+def test_unassigned_uses_direct_lead_and_discloses_filters():
+    now = datetime(2026, 12, 19, 9, tzinfo=TPE)
+    raw = dict(first_seen=now.isoformat(), status="parked", title="<A>",
+               refs=dict(trace_status="isolated_tier_3", trace_next_trigger="查原件"))
+    items = []
+    group_leads({"l1": raw, "l2": dict(raw, status="applied")}, set(), now, unassigned=items)
+    watch = dict(watch_id="w", kind="date", status="active", wake_lead="l2", until="2027-01-23",
+                 expires="2027-02-23", poll=dict(eligible=False))
+    html = unassigned_view(items, [watch], now.date())
+    assert "未直接連結 1" in html and "applied 1" in html and "&lt;A&gt;" in html
+    assert "未啟用網搜 1" in unassigned_view(items, [dict(watch, wake_lead="l1")], now.date())
+    filing = dict(watch, wake_lead="l1", kind="entity_filing_signal", until=None, entities=["co:a"])
+    assert "新文件或到期 · 未啟用網搜 1" in unassigned_view(items, [filing], now.date())
+    assert "待核" in unassigned_view(items, [dict(filing, entities=[])], now.date())
+    assert "已到期或期限有誤 1" in unassigned_view(
+        items, [dict(watch, wake_lead="l1", until="2026-12-18")], now.date())

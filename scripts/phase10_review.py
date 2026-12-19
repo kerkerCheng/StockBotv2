@@ -36,7 +36,7 @@ def check_watch(row, index, today):
     return "已登記", record
 
 
-def group_leads(leads, ids, now):
+def group_leads(leads, ids, now, *, unassigned=None):
     # 七個台北日曆日的收件。發布時間另列，不能從收件時間補。
     counts = Counter()
     linked = defaultdict(list)
@@ -57,6 +57,8 @@ def group_leads(leads, ids, now):
             companies.add(row["company_id"])
         hits = companies & ids
         if not hits:
+            if not companies and unassigned is not None:
+                unassigned.append((stamp.astimezone(TPE), lid, row))
             counts["未連至缺 X 公司" if companies else "未附公司"] += 1
             continue
         counts["同公司，待辨內容"] += 1
@@ -95,6 +97,52 @@ def trail(items):
     return "".join(out) or '<p>這段期間未比到同一公司代號的收件。客戶、同業及未辨識的線索仍可能相關。</p>'
 
 
+def unassigned_view(items, watches, today):
+    """追源受阻的名單外收件，直接按 wake_lead 對帳，避免從公司名稱猜實體。"""
+    direct = defaultdict(list)
+    for w in watches:
+        if w.get("wake_lead") and w.get("status") == "active":
+            direct[w["wake_lead"]].append(w)
+    states, links, panels = Counter(), Counter(), []
+    for stamp, lid, row in sorted(items, key=lambda x: (x[0], x[1])):
+        refs = row.get("refs") or {}
+        state = row.get("status")
+        states[state if state != "parked" else f'停放／{refs.get("trace_status") or "原因未分類"}'] += 1
+        if state != "parked" or refs.get("trace_status") != "isolated_tier_3":
+            continue
+        reasons = []
+        for w in direct[lid]:
+            try:
+                expires = date.fromisoformat(w["expires"])
+                if w.get("kind") == "date":
+                    until, mode = date.fromisoformat(w["until"]), "日期"
+                elif w.get("kind") == "entity_filing_signal" and w.get("entities"):
+                    until, mode = expires, "新文件或到期"
+                else:
+                    raise ValueError
+                poll = {True: "有網搜", False: "未啟用網搜"}.get(
+                    (w.get("poll") or {}).get("eligible"), "網搜未知")
+                label = "已到期或期限有誤" if expires < until or until <= today else f"{mode} · {poll}"
+            except (ValueError, TypeError, KeyError):
+                label = "類型、文件主體或期限待核"
+            reasons.append(f'{w["watch_id"]} · {label} · 重問或到期 {w.get("until") or w.get("expires")}')
+        reason = "、".join(reasons) or "未找到直接連回此線索的有效等待，須核對其他承接方式"
+        links[label if len(reasons) == 1 else ("多筆等待" if reasons else "未直接連結")] += 1
+        panels.append(f'<details><summary>{stamp:%m/%d} · {h(row.get("title") or lid)}</summary>'
+                      f'<p>{h(refs.get("parked_reason") or "未附原由")}</p>'
+                      f'<p>原定追問 ｜ {h(refs.get("trace_next_trigger") or "未列")}</p>'
+                      f'<small>{h(reason)}<br>{h(lid)}</small></details>')
+    return (f'<section id="outside"><h2>未附公司識別 · 追源受阻</h2>'
+            f'<p>近七日收件 {len(items)} 則 · 以下展開未核到原件而隔離的線索 {len(panels)} 則。</p>'
+            f'<p>{summary(links)}</p><p class="note">未附公司不代表名冊一定沒有。'
+            '這裡只檢查直接連到線索的等待，其他條件或客戶公告仍可能叫醒研究。</p>'
+            + "".join(panels) + f'<details><summary>未附公司的所有去向</summary>{summary(states)}</details></section>')
+
+
+def summary(counter):
+    return "　".join(f"{h(k)} {v}" for k, v in counter.items()) or "沒有記錄"
+
+
 def report(root, now):
     now = now.astimezone(TPE)
     base = root / "library"
@@ -124,7 +172,9 @@ def report(root, now):
     watch_index = defaultdict(list)
     for w in watches["watches"]:
         watch_index[w["watch_id"]].append(w)
-    counts, leads = group_leads(store["leads"], {x["company_id"] for x in missing}, now)
+    unassigned = []
+    counts, leads = group_leads(store["leads"], {x["company_id"] for x in missing}, now,
+                                unassigned=unassigned)
     total = len(store["leads"])
 
     def name(row):
@@ -152,16 +202,14 @@ def report(root, now):
                      f' · 上次網搜 {h(poll.get("last_checked") or "無紀錄")} · {h(w.get("watch_id") or "待核")}</p>'
                      f'<p class="label">近七日同公司線索 · 不代表已回答原問題</p>{trail(linked)}</details>')
 
-    def summary(counter):
-        return "　".join(f"{h(k)} {v}" for k, v in counter.items()) or "沒有記錄"
-
-    body = ('<nav><a href="#missing">缺 X</a><a href="#cycle">週期時間差</a>'
+    body = ('<nav><a href="#missing">缺 X</a><a href="#outside">追源受阻</a><a href="#cycle">週期時間差</a>'
             '<a href="#past">曾評估 A</a><a href="#coverage">查核邊界</a></nav>'
             f'<section id="missing"><h2>缺 X · {len(missing)} 份敘事</h2>'
             f'<p>主等待 ｜ {summary(checks)}<br>主等待定期網搜 ｜ {summary(polls)}</p>'
             '<p class="note">先問客戶哪個動作可能改變公司規模，再查轉單、取消或稀釋。'
             '未啟用定期網搜仍可能有收件、其他反證及到期回查。已啟用也不保證搜到。</p>'
             + "".join(cards) + "</section>")
+    body += unassigned_view(unassigned, watches["watches"], now.date())
     kinds = Counter()
     lines = []
     for row in cycle:
