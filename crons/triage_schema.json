@@ -8,9 +8,10 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["lead_id", "decision", "filter_kind", "tier", "reason", "content_type", "decision_impact", "payment_direction", "priority_flags"],
+        "required": ["lead_id", "decision", "filter_kind", "layer_question", "tier", "reason", "content_type", "decision_impact", "payment_direction", "priority_flags"],
         "properties": {
           "lead_id": {"type": "string"},
+          "layer_question": {"type": ["string", "null"]},
           "decision": {"type": "string", "enum": ["go", "no_go"]},
           "filter_kind": {"type": ["string", "null"], "enum": ["irrelevant", "opinion", "duplicate", "unreadable", null]},
           "tier": {"type": "integer", "enum": [1, 2, 3, 4]},

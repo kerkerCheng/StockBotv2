@@ -1203,6 +1203,14 @@ def main() -> int:
         require_writer()
         threads_pilot.harvest(store)
         require_writer()
+        from engine_b import company_sweep, event_watch, watch_poll
+        from identity.registry import get_registry
+        try:
+            recovered = company_sweep.receive(store, watch_poll.OUT_DIR, event_watch._today(), get_registry())
+            print(f"[harvest] 公司公告輪查 {recovered}", file=sys.stderr)
+        except (OSError, KeyError, TypeError, ValueError) as exc:
+            print(f"[harvest] 公司公告輪查未完成 {exc}", file=sys.stderr)
+        require_writer()
     added = len(store["leads"]) - before
 
     if args.dry_run:

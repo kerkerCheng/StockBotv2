@@ -136,6 +136,7 @@ def prepare(run_id: str, out: Path, *, today: date | None = None, data: Mapping[
     from identity.registry import get_registry
 
     today = today or ew._today()
+    live = data is None
     data = data if data is not None else ew.load_watches()
     cfg = ew.load_config()
     lead_note = None
@@ -152,6 +153,16 @@ def prepare(run_id: str, out: Path, *, today: date | None = None, data: Mapping[
     counts = {"enabled": status["enabled"], "eligible": status["eligible"], "due": status["due"],
               "selected": len(items), "not_in_batch": max(0, status["due"] - len(items)),
               "budget": status["budget"], "hits_per_watch": int(cfg["poll_hits_per_watch"])}
+    if live and status["enabled"]:
+        from . import company_sweep as cs
+        try:
+            board = json.loads(cs.BOARD.read_text(encoding="utf8"))
+            names = cs.roster(board, registry or get_registry(), today)
+            additions, counts["issuers"] = cs.select(names, cs.recent(out.parent, today), today,
+                                                     status["budget"] - len(items), cfg["min_recheck_days"])
+            items.extend(additions)
+        except (OSError, KeyError, ValueError, TypeError) as exc:
+            counts["issuer_error"] = str(exc)
     if lead_note:
         counts["leads_unreadable"] = lead_note
     envelope = {"schema": BATCH_SCHEMA, "run_id": run_id, "run_date": today.isoformat(),
@@ -196,6 +207,16 @@ def apply(result_path: Path, batch_path: Path, run_id: str, *, watches_path: Pat
                  "titles": titles, "session_id": call.get("session_id")}
         for watch_id in call.get("items") or ():
             scopes[str(watch_id)] = scope
+    from . import company_sweep as cs
+    company_ids = {k for k in in_batch if k.startswith(cs.PREFIX)}
+    issuer_receipt = None
+    if company_ids:
+        in_batch = {k: i for k, i in in_batch.items() if k not in company_ids}
+        try:
+            issuer_receipt = cs.validate(batch, result, today)
+            cs.archive(Path(receipt_dir), batch, result, issuer_receipt)
+        except (KeyError, ValueError, TypeError, AttributeError, OSError) as exc:
+            issuer_receipt = dict(selected=sorted(company_ids), checked=[], hits=[], rejected=[str(exc)])
     path = Path(watches_path) if watches_path else ew.WATCHES_PATH
     data = ew.load_watches(path)
     by_id = {str(w.get("watch_id")): w for w in data["watches"]}
@@ -205,7 +226,8 @@ def apply(result_path: Path, batch_path: Path, run_id: str, *, watches_path: Pat
         except Exception:  # noqa: BLE001 — 讀不到就不擋（只是少一道「已取得」的過濾），照實計數
             leads_store = {}
 
-    answers = [a for a in result.get("results") or ()]
+    answers = [a for a in result.get("results") or ()
+               if not isinstance(a, Mapping) or a.get("watch_id") not in company_ids]
     times_answered = Counter(str(a.get("watch_id") or "").strip() for a in answers if isinstance(a, Mapping))
     counts = {"answered": 0, "checked": 0, "claimed_found": 0, "watches_with_new_hits": 0, "hits_new": 0,
               "published_unparsed": 0, **{k: 0 for k in REJECT_REASONS}, "unanswered": 0}
@@ -310,6 +332,11 @@ def apply(result_path: Path, batch_path: Path, run_id: str, *, watches_path: Pat
                "checked": checked, "hits": written, "rejected": rejected,
                "unanswered": sorted(set(in_batch) - answered), "queries": list(search.get("queries") or ()),
                "sessions": list(result.get("sessions") or ())}
+    if issuer_receipt is not None:
+        receipt["issuers"] = issuer_receipt
+        summary["issuers"] = {k: len(v) for k, v in issuer_receipt.items()}
+    if batch.get("counts", {}).get("issuer_error"):
+        summary["issuer_error"] = batch["counts"]["issuer_error"]
     receipt_dir = Path(receipt_dir)
     receipt_dir.mkdir(parents=True, exist_ok=True)
     (receipt_dir / f"watch_poll_{today.isoformat()}.json").write_text(

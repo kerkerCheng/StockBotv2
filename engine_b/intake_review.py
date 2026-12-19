@@ -44,7 +44,7 @@ def prepare(rows, store, watch_data, *, images=True):
             key = _key(other)
             if key:
                 known[key].append(other)
-    rows = [dict(row, review_version=1) for row in rows]
+    rows = [dict(row, review_version=2) for row in rows]
     counts = Counter(input=len(rows))
     if images:
         attach_images(rows)

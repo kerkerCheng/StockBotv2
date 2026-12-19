@@ -3513,6 +3513,13 @@ weekly prompt 也不呼叫它——沒有呼叫端的提醒不是提醒。連同
 3. `python -X utf8 -m scripts.phase10_review` 查現況。回撈在主機私人目錄保存原收件 gzip 快照 baseline.json.gz、images.jsonl 與 image_receipt.json，`python -X utf8 -m scripts.phase10_recall <該目錄>` 核對後逐行列出。回撈判讀走原 lead 重審或重排，保留初版，不回填發布日。
 4. Sandbox impact review 覆蓋 06 初篩、既有模型與寫入、consume-fired、主等待及研究回看。不新增允許清單、網路取件權、使用者端點或排程，OCR 不可用就報未讀。沿用 writer、權限與原收據，不授權任何新知識或資本。回退要成套恢復 prompt、schema、程式及操作手冊，保留已寫收據的欄位讀取相容性，網搜按異動前收據逐筆核對，不倒帶研究帳。查 `python -m pytest -q tests/test_phase10_discovery.py tests/test_triage_apply.py tests/test_codex_daily_permissions.py`。
 
+### 10B.2 與 10C 全量回閱及公司公告輪查（2026-12-19）
+
+- 用 `python -m scripts.phase10_backfill --build` 從私人原始快照、附件與 changes.json 產生固定名冊。逐筆第一遍檢核分組、文字／原圖缺口及原追源狀態，原已人工查過的十三案不重複。「已回閱」包括已提出問題仍待查原件，不能當成結案。重建不覆寫。查 `python -m scripts.phase10_backfill`、`python -m engine_b.cli drain --limit 12`。舊案不能隨便整批重啟，核完用原本 annotate 單獨寫 `--ref "recall_outcome=原件位置｜差異｜後續或承接"`，程式留查核日與新舊版本。回覆前再查最新限制與等待。原件未取得或不可用不當作反證。 短鏈先按原網址對照同目錄的 `short-public.jsonl`，只核第一個公開轉址，落點與內容仍須獨立驗證。
+- 06 新件先取，12/23 台北晨間前含當日只填未滿的既有呼叫，之後最多補兩批，仍在每日上限內。沒有舊案名冊時只跑新件。缺回不寫，前日未完成讓下一批先走。排程研究仍受 1/10 到期約束，之後未完由互動研究接手。查 Daily 的實際模型與 dropped_items、not_run_items、未答及研究收尾。網搜額度與帳戶流量分開，沒有保證跑完日。
+- 10d 查原輪詢的 enabled、budget 和間隔。公司補查至 12/23 含當日每日最多五家，之後只用現有剩餘名額。查私人 heartbeat 的 watch_poll_batch、watch_poll_proposals、watch_poll 三份同日同 run_id 收據。公司當次查詢與網址用每個搜尋事件核對，完整公開公司名或獨立代號須明確出現，混合查詢無法辨認就不收。每次另以內容指紋封存該批的公司證據至 issuer_runs 日期目錄，避免同日覆蓋。issuers.selected 是派出範圍，checked 才是查過，未回與錯誤單列。新命中至下次 harvest 再核對去重。目標是縮短舊判斷的重查時間，個別等待按原規則處理。名單失效、查詢不符、回覆失敗、缺原始搜尋紀錄均不計成功。用 `python -m crons.research_delivery` 查舊案與卡片。
+- Sandbox impact review 涵蓋既有 harvest、初篩、公告查詢及研究回看。讀取本機名冊、候選板與原收件，不送持股、研究理由或私人附件；舊件僅公開來源白名單可用零工具初篩，取用受限或版本變動改列本機。外查仍只有原 WebSearch、每次一題、核對呼叫與公開 HTTPS 來源，沒有新工具、額外排程、付費或擴權。提議不可改判、核准或觸發資本，程式的寫入仍受原 writer 限制。退回時成套還原同次程式與提示，保留已寫入的回閱、欄位定義和舊收據。查 `python -m pytest -q tests/test_phase10_rotation.py tests/test_watch_poll.py tests/test_daily_task.py tests/test_codex_daily_permissions.py`。
+
 - **Daily pq1 budget：** 每輪上限唯一 authority 是 `config/daily_routine.json` 的
   `pq1.drain_limit_per_run`，它是**吞吐量 cap 不是每日 quota**。查證：
   `python -c "import json;print(json.load(open('config/daily_routine.json'))['pq1']['drain_limit_per_run'])"`

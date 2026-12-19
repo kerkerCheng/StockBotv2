@@ -281,6 +281,62 @@ def early_lines(store, add, *, full=False):
     return lines
 
 
+def early_cycle(store, add, *, full=False):
+    """短版多留一格輪讀未變問題。回醒照實顯示，停放已換版就不再列舊問題。"""
+    today = add.until.astimezone(auto_deep.TPE).date()
+    active, returned = [], []
+    for lid, row in store["leads"].items():
+        trail = row.get("transitions") or []
+        if not trail:
+            continue
+        end = trail[-1]
+        stamp = additions._stamp(end.get("at"))
+        if not stamp or stamp > add.until:
+            continue
+        wake = additions._stamp((row.get("requeued") or [{}])[-1].get("at"))
+        if row.get("status") in {"researching", "triaged_go"} and wake and add.since < wake <= add.until:
+            prior = next((t for t in reversed(trail) if t.get("to") == "parked"), {})
+            if prior.get("early"):
+                returned.append("**回到研究** " + _short(prior["early"]["early_question"], 80))
+        if stamp <= add.since and row.get("status") == end.get("to") == "parked" and end.get("early"):
+            q = end["early"]
+            active.append((lid, f"**A 軌回看** {_short(q['early_question'], 80)}｜反證 "
+                           f"{_short(q['early_disproof'], 64)}｜下次查 {_short(q['next'], 55)}"
+                           + (f"｜{_short(q['early_source'], 72)} · {lid}" if full else "")))
+    active.sort()
+    if full:
+        return returned + [line for _, line in active]
+    if returned:
+        return returned[:1]
+    return [active[today.toordinal() % len(active)][1]] if active else []
+
+
+def coverage_lines(store, day):
+    from engine_b import history_review as hr, watch_poll
+    lines = []
+    try:
+        entries = hr.manifest()
+        if entries:
+            n = hr.progress(store, entries)
+            lines.append(f"歷史回閱 {n['reviewed'] + n['follow']}/{len(entries)}｜待對原件 {n['follow']}"
+                         f"｜未讀 {n['pending']}｜限本機 {n['local']}｜異動另核 {n['changed'] + n['missing']}")
+    except (OSError, ValueError, KeyError):
+        lines.append("⚠ 歷史回閱名冊未核，舊件進度未知")
+    try:
+        report = json.loads((watch_poll.OUT_DIR / f"watch_poll_{day}.json").read_text(encoding="utf8"))
+        batch = json.loads((watch_poll.OUT_DIR / f"watch_poll_batch_{day}.json").read_text(encoding="utf8"))
+        if report["date"] != str(day) or batch["run_id"] != report["run_id"]:
+            raise ValueError
+        info = batch["counts"]["issuers"]
+        receipt = report.get("issuers", {})
+        checked = len(receipt.get("checked", []))
+        lines.append(f"公司公告實查 {checked}/{info['selected']}｜本輪前未查 {info['never']}/{info['total']}"
+                     f"｜下輪收件前待去重 {len(receipt.get('hits', []))} 則")
+    except (OSError, ValueError, KeyError):
+        lines.append("⚠ 公司公告輪查未確認")
+    return lines
+
+
 def render(add, *, board, store, pages, cards, excluded, conn=None, full=False):
     from alpha.candidates import page_done
 
@@ -310,6 +366,16 @@ def render(add, *, board, store, pages, cards, excluded, conn=None, full=False):
         if not full and len(lines) >= 3:
             break
     lines.extend(early_lines(store, add, full=full))
+    lines.extend(early_cycle(store, add, full=full))
+    recalls = []
+    for row in store["leads"].values():
+        receipt = row.get("recall") or {}
+        if (receipt.get("layer_question") and receipt.get("follow")
+                and not (row.get("refs") or {}).get("recall_outcome")
+                and additions._inside(receipt.get("at"), add.since, add.until)):
+            recalls.append((receipt["at"], row["lead_id"], receipt["layer_question"]))
+    for _, lid, text in sorted(recalls)[:None if full else 1]:
+        lines.append("**舊案待核原件** " + _short(text, 95) + (f" · {lid}" if full else ""))
     recent = list(_recent(store, add))
     for _, _, ids, _ in recent:
         events.update(ids)
@@ -419,6 +485,7 @@ def collect(add, *, full=False):
         conn = None
     try:
         store = leads.load()
+        out.extend(coverage_lines(store, day))
         excluded = edge.load_edge_thresholds()["excluded_mega_anchors"]
         if board.get("today"):
             try:

@@ -148,6 +148,21 @@ def _cmd_list(args: argparse.Namespace) -> int:
         from .intake_review import prepare
         watch_data = event_watch.load_watches() if is_default_store else {}
         rows, review = prepare(rows, store, watch_data, images=is_default_store)
+        if is_default_store and args.status == "pending" and args.json and not getattr(args, "no_fetch", False):
+            from . import history_review as hr
+            try:
+                from datetime import timedelta
+                from .watch_poll import OUT_DIR
+                today = event_watch._today()
+                last = OUT_DIR / f"triage_batch_{today - timedelta(days=1)}.json"
+                prior = json.loads(last.read_text(encoding="utf8")).get("payload", []) if last.exists() else []
+                extra = hr.extra(store, hr.manifest(), fresh=len(rows), limit=limit, last_batch=prior,
+                                 chunk=routine_config.load_llm()["triage_chunk_size"], today=today)
+            except (OSError, ValueError, KeyError) as exc:
+                print(f"回撈失敗（保留新件）{exc}", file=sys.stderr)
+            else:
+                rows.extend(extra)
+                review["recall"] = len(extra)
         radar_in_batch = sum(1 for lead in rows if is_radar_lead(lead))
         note = (f"（分類層每日上限 {limit}：本批 {len(rows)} 則"
                 + (f"，**還有 {skipped} 則沒進本批**，明天或互動 session 再處理）" if skipped
@@ -427,10 +442,22 @@ def _cmd_drain(args: argparse.Namespace) -> int:
     )
     # ⚠ `limit=0` 就是零件（D12：daily 不做研究），不是無上限。
     lead_batch = ranked[:max(0, limit)]
+    from .history_review import manifest, outstanding
+    try:
+        overdue = list(outstanding(store, manifest())) if is_default_store else []
+    except (OSError, KeyError, ValueError) as exc:
+        print(f"歷史回閱名冊未核 {exc}", file=sys.stderr)
+        overdue = []
+    # 滿批時保留一格讀舊案。小批只有一格時讓新件先走。
+    if overdue and limit > 1 and len(lead_batch) == limit:
+        lead_batch = lead_batch[:-1]
+    review_batch = overdue[:max(0, limit - len(lead_batch))]
     if args.json:
         rows = [
             {"kind": "lead", "priority": rank.label, "lead": lead}
             for rank, lead in lead_batch
+        ] + [
+            {"kind": "recall_review", "lead": row} for row in review_batch
         ] + [
             {"kind": "withheld_unclassified_lead", "health": gap}
             for gap in classification_gaps
@@ -443,7 +470,11 @@ def _cmd_drain(args: argparse.Namespace) -> int:
         print(json.dumps(rows, ensure_ascii=False, indent=2))
         return 0
     _print_held_pending(store["leads"])
-    if not lead_batch and not classification_gaps:
+    if overdue:
+        print(f"歷史回閱另有 {len(overdue)} 則待對原件，先處理當日收件")
+        for row in review_batch:
+            print(f"  {row['lead_id']}  {row['source']}  {row['follow']}")
+    if not lead_batch and not classification_gaps and not overdue:
         # ⚠⚠ **「上限為 0」與「真的沒有」不得同形**（L12／L13-2，2026-09-20 實測）。
         # Phase 2（D12）把 `drain_limit_per_run` 歸零讓 daily 不做研究，而本行原本一律印
         # 「佇列已空」——實測當天 `drain` 說空、`drain --limit 20` 卻列出 **14 件**。
@@ -465,6 +496,8 @@ def _cmd_drain(args: argparse.Namespace) -> int:
         print(f"           {l.get('title') or '(無標題)'}  {l.get('url')}")
         if (l.get("refs") or {}).get("trace_requeue_trigger") == "public_document_retry":
             print("           公開取件補查：換原站、公告索引或解析方式，記本次入口和未答條件")
+        if question := (l.get("triage") or {}).get("layer_question"):
+            print(f"           供應層待驗 {question}")
         previous = _previous_conclusion(l)
         if previous:
             print(f"           ↩ {previous}")
@@ -571,6 +604,19 @@ def _cmd_triage_apply(args: argparse.Namespace) -> int:
     in_batch = {str(row.get("lead_id")) for row in batch_rows if isinstance(row, dict)}
     sent = {str(row.get("lead_id")): row for row in batch_rows if isinstance(row, dict)}
     from .intake_review import need_review
+    from collections import Counter, defaultdict
+    unsent = result.get("unsent", [])
+    calls = result.get("triage_calls", [])
+    if (not isinstance(unsent, list) or any(not isinstance(r, dict) or not r.get("lead_id") for r in unsent)
+            or not isinstance(calls, list) or any(not isinstance(c, dict) or not isinstance(c.get("items"), list)
+                                                  for c in calls)):
+        return fail("初篩分批或未送清單格式錯誤")
+    withheld = {str(r["lead_id"]) for r in unsent}
+    times_sent = Counter(str(r.get("lead_id")) for r in batch_rows if isinstance(r, dict))
+    owners = defaultdict(list)
+    for call in calls:
+        for k in call["items"]:
+            owners[str(k)].append((call.get("batch"), call.get("decided_by")))
     occurrences: dict[str, int] = {}
     for item in items:
         if isinstance(item, dict):
@@ -580,7 +626,8 @@ def _cmd_triage_apply(args: argparse.Namespace) -> int:
     store = leads.load(args.leads)
     rejected: list[dict[str, str]] = []
     answered: set[str] = set()
-    passed = filtered = 0
+    passed = filtered = recalled = 0
+    roster = None
     for item in items:
         if not isinstance(item, dict):
             rejected.append({"lead_id": "?", "reason": "不是 object"})
@@ -594,7 +641,14 @@ def _cmd_triage_apply(args: argparse.Namespace) -> int:
             rejected.append({"lead_id": lead_id, "reason": "not_in_batch"})
             continue
         live = store["leads"].get(lead_id)
-        if live is None or live.get("status") != "pending":
+        recall = "recall_input" in sent[lead_id]
+        if (lead_id in withheld or times_sent[lead_id] != 1 or
+                ((recall or sent[lead_id].get("review_version") == 2) and
+                 (not item.get("decided_by") or type(item.get("triage_batch")) is not int
+                  or owners[lead_id] != [(item["triage_batch"], item["decided_by"])]))):
+            rejected.append({"lead_id": lead_id, "reason": "未送或回覆批次不符"})
+            continue
+        if live is None or (not recall and live.get("status") != "pending"):
             status = None if live is None else live.get("status")
             rejected.append({"lead_id": lead_id, "reason": f"not_pending（寫入當下是 {status}）"})
             continue
@@ -622,6 +676,18 @@ def _cmd_triage_apply(args: argparse.Namespace) -> int:
                 _check_cli_vocabulary(vocab_args)
             # no_go 帶分類同樣拒收——與 CLI `triage --no-go` 同一條規則（「FILTER 不接受 classification」）
             classification = _classification_from_args(vocab_args, required=go)
+            if sent[lead_id].get("review_version") == 2 and "layer_question" not in item:
+                raise ValueError("新批次未回供應層判斷")
+            question = item.get("layer_question")
+            if question is not None and (not isinstance(question, str) or not question.strip() or not go):
+                raise ValueError("有供應層待驗問題須 PASS，不能濾除")
+            if recall:
+                from . import history_review as hr
+                if roster is None:
+                    roster = hr.manifest()
+                hr.record(store, roster, sent[lead_id], item, args.run_id)
+                recalled += 1
+                continue
             if not go:
                 review = need_review(live, sent[lead_id], item, store)
                 if review:
@@ -633,11 +699,13 @@ def _cmd_triage_apply(args: argparse.Namespace) -> int:
                 classification=classification,
                 decided_by=str(item.get("decided_by") or "") or None,
             )
+            if question:
+                live["triage"]["layer_question"] = question
             if not go and kind:
                 live["triage"]["filter_kind"] = kind
                 if kind == "duplicate":
                     live["triage"]["covered_by"] = sent[lead_id]["covered_by"]
-        except (leads.LeadStateError, ValueError) as exc:
+        except (leads.LeadStateError, OSError, ValueError) as exc:
             rejected.append({"lead_id": lead_id, "reason": str(exc)})
             continue
         if go:
@@ -648,6 +716,8 @@ def _cmd_triage_apply(args: argparse.Namespace) -> int:
     leads.save(store, args.leads)
     summary = {"processed": passed + filtered, "pass": passed, "filter": filtered,
                "rejected": len(rejected), "not_answered": len(not_answered)}
+    if recalled:
+        summary["recalled"] = recalled
     print(json.dumps({"status": "ok", "summary": summary, "rejected": rejected,
                       "not_answered": not_answered}, ensure_ascii=False))
     print(f"處理 {summary['processed']}｜PASS {passed}｜FILTER {filtered}｜拒收 {len(rejected)}"

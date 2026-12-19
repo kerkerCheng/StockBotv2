@@ -963,6 +963,11 @@ class DailyRun:
         env = llm_step.llm_env(self.parent_env)
         runner = self.llm_runner or invocation.run
         per_call = call_timeout_minutes(step, self.llm, self.radar)
+        # 補查失敗不得連帶撤銷已收到的新件與到期等待。沿用逐批遺漏收據。
+        if step.llm_task == "poll" and any(str(i.get("watch_id")).startswith("issuer:") for i in batch):
+            spec.update(partial_ok=True, unsent_keys=("watch_id",))
+        if step.llm_task == "triage" and any(i.get("recall_input") for i in batch):
+            spec.update(partial_ok=True, unsent_keys=("lead_id",))
         partial_ok = bool(spec.get("partial_ok"))
         time_limit = step_time_limit_minutes(step, self.llm)
         step_started = self.clock()
@@ -1083,11 +1088,18 @@ class DailyRun:
                 continue
             outcome, collector = outcomes[index]
             structured = outcome.structured
+            if step.llm_task == "triage":
+                extra.setdefault("triage_calls", []).append(dict(
+                    batch=index, decided_by=f"{invocation.decision_source}:{outcome.session_id}",
+                    items=[r["lead_id"] for r in chunks[index]]))
             for item in structured[spec["out_key"]]:
                 if isinstance(item, dict):
                     session = (f"{invocation.decision_source}:{outcome.session_id}"
                                if step.llm_task == "triage" else outcome.session_id)
-                    proposals.append(spec["stamp"](item, session))
+                    stamped = spec["stamp"](item, session)
+                    if step.llm_task == "triage" and any(r.get("review_version") == 2 for r in chunks[index]):
+                        stamped["triage_batch"] = index
+                    proposals.append(stamped)
             # 主清單以外、schema 允許的第二張清單（每日摘要的 `impacts`，雷達精進 C2）：照收，套用步驟再驗
             for key in spec.get("side_lists", ()):
                 extra.setdefault(key, []).extend(i for i in structured.get(key) or () if isinstance(i, dict))

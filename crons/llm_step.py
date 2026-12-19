@@ -428,7 +428,7 @@ def _prompt_lead(lead: Mapping[str, Any]) -> dict[str, Any]:
     for field in ("radar_company_ids", "radar_entities", "radar_layer", "relates_to"):
         if refs.get(field):
             out[field] = refs[field]
-    for field in ("review_watches", "covered_by"):
+    for field in ("review_watches", "covered_by", "recall_input"):
         if lead.get(field):
             out[field] = lead[field]
     if lead.get("image_review"):
@@ -507,6 +507,8 @@ class SearchCollector:
 
     def __init__(self) -> None:
         self.search_ids: set[str] = set()
+        self.events: list[dict[str, Any]] = []
+        self.by_id: dict[str, str] = {}
         self.queries: list[str] = []
         self.searches = 0
         self.titles: dict[str, str] = {}
@@ -521,6 +523,9 @@ class SearchCollector:
                     query = (block.get("input") or {}).get("query") if isinstance(block.get("input"), Mapping) else None
                     if query:
                         self.queries.append(str(query))
+                        if block.get("id"):
+                            key = str(block["id"])
+                            self.by_id[key] = str(query) if key not in self.by_id else ""
             return
         if etype != "user":
             return
@@ -530,17 +535,24 @@ class SearchCollector:
             return
         count = result.get("searchCount")
         self.searches += int(count) if isinstance(count, int) and not isinstance(count, bool) else 0
+        event_titles = {}
         for entry in result.get("results") or ():
             if not isinstance(entry, Mapping):
                 continue
             for hit in entry.get("content") or ():
                 if isinstance(hit, Mapping) and isinstance(hit.get("url"), str) and hit["url"].strip():
-                    self.titles.setdefault(hit["url"].strip(), str(hit.get("title") or "").strip())
+                    url, title = hit["url"].strip(), str(hit.get("title") or "").strip()
+                    event_titles.setdefault(url, title)
+                    self.titles.setdefault(url, title)
+        if len(ids) == 1 and type(count) is int and count > 0:
+            query = self.by_id.pop(next(iter(ids)), "")
+            if query:
+                self.events.append(dict(queries=[query], urls=sorted(event_titles), titles=event_titles))
 
     def as_record(self) -> dict[str, Any]:
         """寫進雷達結果檔的 `search`：⑥ 套用時拿它驗網址（`urls`）、拿搜尋結果的標題當 lead 標題（`titles`）。"""
         return {"queries": list(self.queries), "searches": self.searches, "urls": sorted(self.titles),
-                "titles": dict(sorted(self.titles.items()))}
+                "titles": dict(sorted(self.titles.items())), "events": list(self.events)}
 
 
 def merge_search_records(records: Sequence[Mapping[str, Any]]) -> dict[str, Any]:

@@ -223,7 +223,9 @@ def test_native_search_requires_paired_events_and_uses_only_result_fields(monkey
     assert result.status == "ok" and result.session_id == "test-session" and result.model is None
     assert result.usage == {"input_tokens": 83, "cached_input_tokens": 11}
     assert evidence == {"searches": 1, "queries": ["one", "two"], "urls": ["https://example.org/news"],
-                        "titles": {"https://example.org/news": "來源"}}
+                        "titles": {"https://example.org/news": "來源"},
+                        "events": [{"queries": ["one", "two"], "urls": ["https://example.org/news"],
+                                    "titles": {"https://example.org/news": "來源"}}]}
 
 
 @pytest.mark.parametrize("kind", ["command_execution", "file_change", "mcp_tool_call", "collab_tool_call",

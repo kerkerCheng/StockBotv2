@@ -28,7 +28,8 @@ SEARCH_TASKS = frozenset({"radar", "poll"})
 SAMPLES = {
     "prescreen": EXPECTED,
     "triage": {"items": [{"lead_id": "TEST-42", "decision": "no_go", "tier": 4, "reason": "合成",
-                          "content_type": "no_content", "decision_impact": None, "payment_direction": None,
+                          "filter_kind": "unreadable", "layer_question": None,
+                          "content_type": None, "decision_impact": None, "payment_direction": None,
                           "priority_flags": {"contradiction": False, "novelty": False, "independent_source": False}}]},
     "digest": {"bullets": [], "no_material_change": True},
     "lead_split": {"proposals": [{"lead_id": "TEST-42", "route": "chase", "why": "合成"}]},
@@ -171,11 +172,15 @@ class SearchCollector(llm_step.SearchCollector):
         _require(isinstance(hits, list))
         self.queries.extend(queries)
         self.searches += 1
+        event_titles = {}
         for hit in hits:
             url = hit["url"].strip()
             parsed = urlsplit(url)
             _require(parsed.scheme in ("https", "http") and parsed.hostname)
-            self.titles.setdefault(url, (hit.get("title") or "").strip())
+            title = (hit.get("title") or "").strip()
+            event_titles.setdefault(url, title)
+            self.titles.setdefault(url, title)
+        self.events.append(dict(queries=list(queries), urls=sorted(event_titles), titles=event_titles))
 
 
 def _read_turn(lines, outcome: llm_step.LlmOutcome, observe) -> str:

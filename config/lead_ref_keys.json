@@ -2,6 +2,12 @@
   "_comment": "Engine B pending lead refs 的唯一鍵名字彙。現有 authority 可保留任何已登記鍵；annotate／advance 拒絕未知鍵，避免 park_reason／parked_reason 這類靜默漂移。新增用途先在此登記，不用改 Python。",
   "version": 1,
   "categories": {
+    "history_review": {
+      "recall_outcome": {
+        "value_type": "string",
+        "description": "歷史回閱後核對原件的日期、位置、差異、下一步及承接編號。不可用來改變處置。"
+      }
+    },
     "graph_walk": {
       "graph_walk_subject": {
         "value_type": "string",

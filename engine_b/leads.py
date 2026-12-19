@@ -481,7 +481,7 @@ _NO_WAIT_TRIGGER_RE = re.compile(
 #: 會蓋掉前次結論的 ref：trace_status 換值要明示（`replace_trace_status=True`），三格舊值一律進 `trace_history`
 #: （failure log #2：2026-10-04 drain 三條的前次結論被同名 ref 覆寫，靠備份 zip 復原）。
 _TRACE_CONCLUSION_KEYS = ("trace_status", "parked_reason", "trace_next_trigger", "research_change",
-                          "early_question", "early_source", "early_disproof", "trace_gap")
+                          "early_question", "early_source", "early_disproof", "trace_gap", "recall_outcome")
 
 
 def trace_wait_plan(lead: Mapping[str, Any]) -> tuple[str, list[str]] | None:
@@ -823,6 +823,8 @@ def advance(
     if to_status not in ALL_STATUSES:
         raise LeadStateError(f"未知狀態：{to_status}")
     cleaned_ref = validate_ref_updates(ref) if ref else {}
+    if "recall_outcome" in cleaned_ref:
+        raise LeadStateError("歷史回閱用 annotate 留獨立收據")
     kind = cleaned_ref.get("trace_trigger_kind")
     if kind is not None and kind not in TRACE_TRIGGER_KINDS:
         raise LeadStateError(f"trace_trigger_kind 未登記：{kind!r}（{sorted(TRACE_TRIGGER_KINDS)}）")
@@ -965,7 +967,13 @@ def annotate_refs(
         # 等待種類與 watch 只在停放那一刻由觸發條件推；補標記改觸發條件不重算——舊的「不等」留著、新寫的「無」沒標成不等，
         # 兩種都落成接不上的等待（failure log #192，2026-12-04 兩則）。拒收、指路，不在這裡複製一份停放邏輯。
         raise LeadStateError(f"{lead_id} 已停放：改觸發條件要走 advance pending → advance parked（停放時才重算等待種類並建 watch）")
-    _record_trace_history(lead, cleaned, at=_now())  # 前次結論不被同名 ref 蓋掉（failure log #2）
+    stamp = _now()
+    if "recall_outcome" in cleaned:
+        from .history_review import manual
+        if len(cleaned) != 1:
+            raise LeadStateError("歷史回閱必須獨立記錄")
+        manual(lead, cleaned["recall_outcome"], stamp)
+    _record_trace_history(lead, cleaned, at=stamp)  # 前次結論不被同名 ref 蓋掉（failure log #2）
     lead["refs"].update(cleaned)
     return lead
 
