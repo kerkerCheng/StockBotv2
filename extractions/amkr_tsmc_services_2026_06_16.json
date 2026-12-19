@@ -1,0 +1,91 @@
+{
+  "claims": [
+    {
+      "confidence": 0.5,
+      "demand_proof_level": "guided",
+      "disproof_condition": "條件為任一方宣布取消或終止服務合作，或更正台積電採購方角色。每季核對 Amkor 的 10-Q、10-K 與台積電 6-K 及雙方新聞稿。觸發後 48 小時內核原文，提合作邊更正並重讀委外分工。",
+      "id": "amkr_tsmc_services_2026_06_16_cl1",
+      "source_ids": [
+        "amkr_tsmc_services_2026_06_16_s1"
+      ],
+      "statement": "台積電與 Amkor 訂立合作框架，約定台積電可向 Amkor 採購先進封裝與測試服務。尚未證實實際採購量、機型或驗收。",
+      "subject_id": "e1"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.5,
+      "dst_id": "co:tsmc",
+      "id": "e1",
+      "relation": "partnership_with",
+      "source_ids": [
+        "amkr_tsmc_services_2026_06_16_s1"
+      ],
+      "src_id": "co:amkor_technology"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "foundry_packaging",
+      "aliases": [
+        "Amkor",
+        "Amkor Technology",
+        "Amkor Technology, Inc.",
+        "AMKR"
+      ],
+      "attributes": {
+        "ticker": "AMKR"
+      },
+      "confidence": 0.9,
+      "id": "co:amkor_technology",
+      "name": "Amkor Technology",
+      "role": null,
+      "source_ids": [
+        "amkr_tsmc_services_2026_06_16_s1"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "foundry_packaging",
+      "aliases": [
+        "2330.TW",
+        "TSM",
+        "Taiwan Semiconductor Manufacturing Company",
+        "台積電"
+      ],
+      "attributes": {
+        "ticker": "TSM"
+      },
+      "confidence": 0.95,
+      "id": "co:tsmc",
+      "name": "TSMC",
+      "role": null,
+      "source_ids": [
+        "amkr_tsmc_services_2026_06_16_s1"
+      ],
+      "type": "Company"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "amkr_tsmc_services_2026_06_16",
+    "evidence_tier": 2,
+    "origin_entity": "Amkor Technology",
+    "permission_basis": "Amkor 官網聯合新聞稿，僅保留辨識雙方角色和服務範圍的一句，沿用庫內 2026-12-17 節錄。",
+    "published_at": "2026-06-16",
+    "publisher": "Amkor Technology",
+    "retrieved_at": "2026-12-17",
+    "source_type": "news",
+    "storage_permission": "repo_excerpt",
+    "title": "TSMC and Amkor Technology Announce Long Term Partnership to Accelerate Advanced Packaging in the United States",
+    "url": "https://ir.amkor.com/news-releases/news-release-details/tsmc-and-amkor-technology-announce-long-term-partnership"
+  },
+  "sources": [
+    {
+      "id": "amkr_tsmc_services_2026_06_16_s1",
+      "locator": "聯合公告，協議框架段第一句，library/raw/amkr_tsmc_20260616_services_excerpt.txt 第 5 行",
+      "quote": "The agreement establishes a collaboration framework for TSMC to procure from Amkor advanced packaging and testing services."
+    }
+  ]
+}
