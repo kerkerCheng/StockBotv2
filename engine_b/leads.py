@@ -481,7 +481,7 @@ _NO_WAIT_TRIGGER_RE = re.compile(
 #: 會蓋掉前次結論的 ref：trace_status 換值要明示（`replace_trace_status=True`），三格舊值一律進 `trace_history`
 #: （failure log #2：2026-10-04 drain 三條的前次結論被同名 ref 覆寫，靠備份 zip 復原）。
 _TRACE_CONCLUSION_KEYS = ("trace_status", "parked_reason", "trace_next_trigger", "research_change",
-                          "early_question", "early_source", "early_disproof", "trace_gap", "recall_outcome")
+                          "early_question", "early_source", "early_disproof", "early_confirm", "trace_gap", "recall_outcome")
 
 
 def trace_wait_plan(lead: Mapping[str, Any]) -> tuple[str, list[str]] | None:
@@ -823,6 +823,8 @@ def advance(
     if to_status not in ALL_STATUSES:
         raise LeadStateError(f"未知狀態：{to_status}")
     cleaned_ref = validate_ref_updates(ref) if ref else {}
+    if "early_check" in cleaned_ref:
+        raise LeadStateError("早期追查只用 annotate 獨立記錄")
     if "recall_outcome" in cleaned_ref:
         raise LeadStateError("歷史回閱用 annotate 留獨立收據")
     kind = cleaned_ref.get("trace_trigger_kind")
@@ -896,7 +898,7 @@ def advance(
         lead["triage"] = restored
     if to_status == "parked":
         from engine_b.discovery import EARLY
-        superseded = {k: None for k in (*EARLY, "trace_gap") if k in refs_before and k not in cleaned_ref}
+        superseded = {k: None for k in (*EARLY, "early_confirm", "trace_gap") if k in refs_before and k not in cleaned_ref}
         _record_trace_history(lead, {**superseded, **cleaned_ref}, at=stamp)
         for key in superseded:
             lead["refs"].pop(key)
@@ -948,12 +950,19 @@ def annotate_refs(
         raise ValueError("refs 不可為空")
     cleaned = validate_ref_updates(refs)
     lead = _require(store, lead_id)
+    if "early_check" in cleaned:
+        from engine_b import early_research, event_watch
+        if len(cleaned) != 1:
+            raise LeadStateError("早期追查須獨立記錄")
+        early_research.record(store, lead_id, cleaned["early_check"],
+                              watches=event_watch.load_watches()["watches"], now=datetime.now(timezone.utc))
+        return lead
     if lead["status"] == "parked":
         from engine_b.discovery import ACCESS, EARLY, GAPS
         end = (lead.get("transitions") or [{}])[-1]
         if "trace_gap" in cleaned and (cleaned["trace_gap"] not in GAPS or cleaned["trace_gap"] in ACCESS):
             raise LeadStateError("新增公開補查須重新停放並登記等待")
-        if set(EARLY).intersection(cleaned) or ((end.get("early") or end.get("trace_gap")) and any(
+        if set((*EARLY, "early_confirm")).intersection(cleaned) or ((end.get("early") or end.get("trace_gap")) and any(
                 k in cleaned and cleaned[k] != lead["refs"].get(k)
                 for k in ("trace_next_trigger", "trace_trigger_kind", "trace_trigger_entities"))):
             raise LeadStateError("更改早期問題或觸發條件須重新停放並登記等待")

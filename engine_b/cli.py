@@ -449,10 +449,21 @@ def _cmd_drain(args: argparse.Namespace) -> int:
     except (OSError, KeyError, ValueError) as exc:
         print(f"歷史回閱名冊未核 {exc}", file=sys.stderr)
         entries, overdue = {}, []
-    # 滿批時保留一格讀舊案。小批只有一格時讓新件先走。
-    if overdue and limit > 1 and len(lead_batch) == limit:
-        lead_batch = lead_batch[:-1]
-    review_batch = overdue[:max(0, limit - len(lead_batch))]
+    # 新件佔滿就不送舊案；補分類還沒完成時也要先處理新件。
+    room = 0 if pending_count or classification_gaps or fired.get("lead") else max(0, limit - len(lead_batch))
+    probes = []
+    if is_default_store and room:
+        from datetime import datetime, timezone
+        from . import early_research, event_watch
+        try:
+            probes, skipped = early_research.tasks(store, event_watch.load_watches()["watches"],
+                                                  datetime.now(timezone.utc))
+            if skipped:
+                print(f"早期追查另核 {dict(skipped)}", file=sys.stderr)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            print(f"早期問題待核，暫不派查 {type(exc).__name__}", file=sys.stderr)
+    probe_batch = probes[:1]
+    review_batch = overdue[:room - len(probe_batch)]
     subjects = [lead["lead_id"] for _, lead in lead_batch]
     subjects.extend(row["lead_id"] for row in review_batch
                     if (store["leads"][row["lead_id"]].get("recall") or {}).get("layer_question"))
@@ -467,6 +478,8 @@ def _cmd_drain(args: argparse.Namespace) -> int:
         rows = [
             {"kind": "lead", "priority": rank.label, "lead": lead}
             for rank, lead in lead_batch
+        ] + [
+            {"kind": "early_probe", "lead": row} for row in probe_batch
         ] + [
             {"kind": "recall_review", "lead": row} for row in review_batch
         ] + [
@@ -485,12 +498,7 @@ def _cmd_drain(args: argparse.Namespace) -> int:
         print(json.dumps(rows, ensure_ascii=False, indent=2))
         return 0
     _print_held_pending(store["leads"])
-    if overdue:
-        print(f"歷史回閱另有 {len(overdue)} 則待對原件，先處理當日收件")
-        for row in review_batch:
-            print(f"  {row['lead_id']}  {row['source']}  {row['follow']}")
-            show_context(row["lead_id"])
-    if not lead_batch and not classification_gaps and not overdue:
+    if not lead_batch and not classification_gaps and not overdue and not probe_batch:
         # ⚠⚠ **「上限為 0」與「真的沒有」不得同形**（L12／L13-2，2026-09-20 實測）。
         # Phase 2（D12）把 `drain_limit_per_run` 歸零讓 daily 不做研究，而本行原本一律印
         # 「佇列已空」——實測當天 `drain` 說空、`drain --limit 20` 卻列出 **14 件**。
@@ -519,6 +527,15 @@ def _cmd_drain(args: argparse.Namespace) -> int:
         if previous:
             print(f"           ↩ {previous}")
     _print_classification_gaps(classification_gaps)
+    for p in probe_batch:
+        print(f"早期主動追查 1/{len(probes)}（當日收件先做，優先查買方與供應層） {p['lead_id']}")
+        print(f"  {p['question']}｜查核方向 {p['next']}｜原等待 {p['due']}")
+        print(f"  原件 {p['source']}｜反證 {p['disproof']}｜回覆版本 {p['token']}")
+    if overdue:
+        print(f"歷史回閱另有 {len(overdue)} 則待對原件，先處理當日收件")
+        for row in review_batch:
+            print(f"  {row['lead_id']}  {row['source']}  {row['follow']}")
+            show_context(row["lead_id"])
     return 0
 
 

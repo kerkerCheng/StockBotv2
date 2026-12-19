@@ -3513,6 +3513,14 @@ weekly prompt 也不呼叫它——沒有呼叫端的提醒不是提醒。連同
 3. `python -X utf8 -m scripts.phase10_review` 查現況。回撈在主機私人目錄保存原收件 gzip 快照 baseline.json.gz、images.jsonl 與 image_receipt.json，`python -X utf8 -m scripts.phase10_recall <該目錄>` 核對後逐行列出。回撈判讀走原 lead 重審或重排，保留初版，不回填發布日。
 4. Sandbox impact review 覆蓋 06 初篩、既有模型與寫入、consume-fired、主等待及研究回看。不新增允許清單、網路取件權、使用者端點或排程，OCR 不可用就報未讀。沿用 writer、權限與原收據，不授權任何新知識或資本。回退要成套恢復 prompt、schema、程式及操作手冊，保留已寫收據的欄位讀取相容性，網搜按異動前收據逐筆核對，不倒帶研究帳。查 `python -m pytest -q tests/test_phase10_discovery.py tests/test_triage_apply.py tests/test_codex_daily_permissions.py`。
 
+### 10C 每日薄卡與主動追查（2026-12-19）
+
+1. 既有 Windows Daily 收件後，排程與互動研究都先辦當天收件及已醒等待。查 `python -m engine_b.cli drain --limit 12`。零上限只看計數。滿批不再預留舊案格。研究每輪有空時先查一個公開供應問題，餘額才對歷史原件。單獨點名做深不代表已清一輪。自動重篩看原初篩收據。
+2. 研究指示見 `skills/research-drain/SKILL.md`。只向既有公開搜尋送公開產品、零件或公司名，不能上傳題目全文或內部資料。重讀現行限制、等待與版本後用 `python -m engine_b.cli annotate <lead> --ref "early_check=回覆版本｜續查｜https://公開原件｜頁段及結果｜接著查誰"`。尚有路徑用「續查」，失敗用「受阻」，已查盡且等原外部條件才用「等事件」。新文件回原收件，未通過正式門檻不自行改判。
+3. Sandbox impact review 涵蓋排程研究提示、原標註命令、組短版、投遞及 APP 每日。沿用原身分、寫入鎖、額度、工具、命令與允許清單，不新增權限、付費、排程或外發。私人 heartbeat 目錄的 early_cards 同批產生。APP 只讀，實寄重放再核 brief_send 所記摘要。沒有用 APP 取外部資料。
+4. 查 `python -m pytest -q tests/test_phase10_thin.py tests/test_phase10_rotation.py tests/test_engine_b_cli.py tests/test_codex_daily_permissions.py tests/test_scheduled_drain.py tests/test_daily_task.py tests/test_brief_send.py tests/test_webapp_request_path.py`。
+5. 實測查 `python -m crons.research_delivery`、研究輪待辦、APP「每日」、實寄收據及次日的新一輪。核對沒送出的資料、同日重跑、補查失敗與改版。失敗保留短版，研究不算完成。回退需一起還原讀取、派題和提示，保留舊收據與欄位定義，不動原等待，不重寄。
+
 ### 10B.2 與 10C 分批回閱及公司公告輪查（2026-12-19）
 
 - 本批用固定台北首次收件日 11/20–12/19 篩選尚未重讀的一般停放。初篩缺口與已提出的追問全保留。先依收據與指紋對帳，缺時間、時間無時區或超過快照日交本機另核。用 `python -m scripts.phase10_backfill` 看完整分組。分母為原名冊扣除 deferred，follow 是已回閱仍須核對的子集。早於區間的 deferred 不算已讀，不跟著日期逐日淘汰。

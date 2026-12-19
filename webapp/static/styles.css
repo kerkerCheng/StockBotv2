@@ -1,6 +1,24 @@
 /* StockBot Web App — responsive private research reader.
    桌機 Chrome/Edge 與 iPhone Safari 共用同一份；沒有外部字型、沒有外部資源（CSP 只允許 self）。 */
 
+.thin-cards { overflow-wrap: anywhere; }
+.thin-cards h2 { margin: 0; }
+.thin-cards .thin-note, .thin-links { color: var(--muted); font-size: 13px; }
+.thin-cards summary { cursor: pointer; padding: 13px 0; min-height: 44px; }
+.thin-shelf { border-top: 1px solid var(--border); }
+.thin-shelf > summary { font-weight: 600; color: var(--accent); }
+.thin-entry { background: var(--surface-2); padding: 0 16px; margin: 0 0 10px; border-radius: var(--radius); }
+.thin-entry .thin-state { display: inline-block; margin-left: 10px; color: var(--muted); font-size: 13px; }
+.thin-question { display: block; margin: 5px 0 0; line-height: 1.6; }
+.thin-line { display: grid; grid-template-columns: 6em minmax(0, 1fr); gap: 8px; line-height: 1.65; font-size: 14px; padding: 6px 0; }
+.thin-line b { color: var(--muted); font-weight: 500; }
+.thin-links { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 10px 0 15px; }
+.thin-links a { color: var(--accent); }
+@media (max-width: 520px) {
+  .thin-line { grid-template-columns: 1fr; gap: 0; }
+  .thin-entry .thin-state { display: block; margin-left: 0; }
+}
+
 :root {
   color-scheme: dark light;
   --bg: #0e1116;

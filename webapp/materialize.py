@@ -2838,7 +2838,9 @@ def materialize_daily(*, store: StateArtifactStore | None = None, day: date | No
         radar_summary = None
     # private 路徑在組 artifact **之前**遮（digest 算的是遮過的內容；遮在後面會讓讀取端的 digest 對不上）
     brief_md = text(f"brief_{day.isoformat()}.md")
+    from crons.early_cards import read as read_cards
     payload = build_daily_artifact(day=day, brief_md=redact_private_paths(brief_md) if brief_md else None,
+                                   early_cards=redact_private_paths(read_cards(folder, day, brief_md)),
                                    digest=load_digest(day, out_dir=folder), radar_summary=radar_summary,
                                    touched=touched, missing_layers=missing, generated_at=generated_at)
     return target.write(payload), payload

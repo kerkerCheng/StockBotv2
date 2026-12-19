@@ -18,7 +18,7 @@ from typing import Any, Iterable, Mapping, Sequence
 
 from .contracts import STATE_SCHEMA_VERSIONS, canonical_digest, state_freshness_identity
 
-DAILY_MATERIALIZER_VERSION = "webapp-materialize-daily/5"     # 9D.5：缺層門檻、拆層提案編號、不養（只加欄位，daily/2 不動）
+DAILY_MATERIALIZER_VERSION = "webapp-materialize-daily/6"     # 10C：同批薄卡，可讀舊版每日
 
 DAILY_THIS_IS_NOT: tuple[str, ...] = (
     "不是新的判讀：短版是 daily ⑱ 當下寫的檔，本頁照抄；TL;DR 那兩段是 LLM 寫的提議（每句指得回當天的 lead），"
@@ -172,7 +172,7 @@ def layer_names_from(layers: Iterable[Mapping[str, Any]]) -> tuple[dict[str, str
 def build_daily_artifact(*, day: date, brief_md: str | None,
                          digest: Mapping[str, Any] | None = None, radar_summary: Mapping[str, Any] | None = None,
                          touched: Mapping[str, Any] | None = None, missing_layers: Mapping[str, Any] | None = None,
-                         generated_at: datetime | None = None) -> dict[str, Any]:
+                         generated_at: datetime | None = None, early_cards=None) -> dict[str, Any]:
     """**純函式**。短版讀不到就寫明缺席（L16：由產生缺席的這一端宣告），不是空字串。兩個新區塊沒給＝缺席，不是「今天沒有」。"""
     stamp = (generated_at or datetime.now(timezone.utc)).astimezone(timezone.utc)
     brief = ({"markdown": brief_md, "absence": None} if brief_md else
@@ -191,6 +191,7 @@ def build_daily_artifact(*, day: date, brief_md: str | None,
                       "command": "python -m webapp materialize --daily",
                       "note": "照抄 daily 當天寫下的檔；本層不重算、不判讀。"},
         "brief": brief,
+        "early_cards": dict(early_cards or {}),
         "digest": {"summary": dict((digest or {}).get("summary") or {}), "present": digest is not None},
         "radar": dict(radar_summary or {}),
         "touched": dict(touched) if touched is not None else {

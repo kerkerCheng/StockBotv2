@@ -287,6 +287,7 @@ Suggested next Step:  ＋它的 success criteria（**只是建議**）
    判準一句：**買的是「不必為了說一聲而停」，不是「不必為了決定而停」**；撞到 pq2 gate 掛號後接著做下一件不需核准的事。
 2. **不得偷改 `ROADMAP.md` 並繼續跑。** 要改先給五欄 amendment（原 roadmap／新觀察／proposed change／why／impact）→ `AWAITING_HUMAN`。
 3. **NO_GO 之後不自動 repair loop。** 顯示 findings → `AWAITING_HUMAN`，由使用者選修／挑戰／改 scope／park／放棄。
+   請使用者選之前，先在對話正文逐項列出阻塞理由。每項寫清楚怎麼重現、使用者會漏看或誤信什麼、建議怎麼修。另列非阻塞提醒，區分模擬反例與已發生的實例。不能只寫在選項、覆核紀錄或工具輸出裡。
 4. **不自行 spawn subagent。** 每次委派都要明確 opt-in；回傳是 review packet 不是 authority。
 5. **四個人工 gate 不放寬**：graph admission／Engine C 判讀寫入／thesis mutation／live choice-fill。
 6. **不建立第二套流程狀態源**：不做 message queue、workflow database、autonomous merge bot、

@@ -1,0 +1,155 @@
+"""一次追一個公開問題。沿用原 lead、轉移與等待，沒有第二份待辦。"""
+from __future__ import annotations
+
+from collections import Counter, defaultdict
+from datetime import date, datetime
+import hashlib
+import json
+import re
+from urllib.parse import unquote, urlsplit
+
+from .discovery import EARLY, TPE, explicitly_public
+
+
+def public_url(value):
+    """只允許一般公開 HTTPS 文件。連結只供人開啟，不在此取件。"""
+    if not isinstance(value, str) or re.search(r'[\s\\<>"\x00-\x1f]', value):
+        return False
+    try:
+        u = urlsplit(value)
+        return bool(u.scheme == "https" and not u.username and not u.password and not u.port
+                    and re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z]{2,}", u.netloc.lower())
+                    and u.netloc.split(".")[-1].lower() not in {"localhost", "local", "internal", "lan"}
+                    and not re.search(r"(?:token|password|secret|signature|credential|auth|sig|api[_-]?key)=|@|[\x00-\x1f]",
+                                      unquote(value), re.I))
+    except ValueError:
+        return False
+
+
+def public_text(value):
+    return isinstance(value, str) and bool(value.strip()) and not re.search(
+        r"[\r\n@]|[A-Za-z]:[\\/](?!/)|library[/\\]|(?:/Users|/home)/|file:|(?:token|secret|password|api[_-]?key)\s*=",
+        value, re.I)
+
+
+def public_access(refs):
+    """追查、回醒和每日投影一律重讀目前權限，缺明示時不沿用歷史判斷。"""
+    return (explicitly_public(refs) and refs.get("trace_gap") not in {"restricted", "resolved"}
+            and not refs.get("trace_user_document") and not refs.get("storage_permission")
+            and refs.get("trace_access_method") in {None, "official_public_download"}
+            and refs.get("trace_storage_permission") in {None, "repo_excerpt"})
+
+
+def wait_date(watch):
+    """日期型必有喚醒日，文件型靠事件，兩者都必須有到期日。"""
+    expiry = date.fromisoformat(watch["expires"])
+    if expiry.isoformat() != watch["expires"]:
+        raise ValueError
+    if watch["kind"] != "date":
+        return expiry
+    due = date.fromisoformat(watch["until"])
+    if due.isoformat() != watch["until"] or due > expiry:
+        raise ValueError
+    return due
+
+
+def active(store, watches, now):
+    """由最新原件及單一有效等待決定能否續查。讀取與記錄用同一條件。"""
+    from . import event_watch, leads
+
+    day = now.astimezone(TPE).date()
+    by_lead = defaultdict(list)
+    for w in watches:
+        if w.get("wake_lead") and w.get("status") in {"active", "fired"}:
+            by_lead[w["wake_lead"]].append(w)
+    rows, skipped = [], Counter()
+    for lid, row in store["leads"].items():
+        end = (row.get("transitions") or [{}])[-1]
+        q = end.get("early")
+        if not q or row.get("status") != "parked" or end.get("to") != "parked":
+            continue
+        refs = row.get("refs") or {}
+        if (row.get("lead_id") != lid or not public_access(refs)
+                or refs.get("trace_gap") not in {"not_disclosed", "future_event"}
+                or refs["trace_gap"] != end.get("trace_gap")
+                or not public_text(end.get("research_change")) or refs.get("research_change") != end["research_change"]
+                or refs.get("trace_status") not in {"partial", "original_obtained", "isolated_tier_3",
+                                                    "tier_1_2_honest_passthrough", "awaiting_named_disclosure"}
+                or any(not public_text(q.get(f)) or q[f] != refs.get(f) for f in EARLY)
+                or any(not public_url(url) for url in re.findall(r'https?://[^\s，。、））》]+', q["early_source"], re.I))
+                or any(re.search("https?://", q.get(k, ""), re.I)
+                       for k in ("early_question", "early_disproof", "early_confirm", "next"))
+                or ("early_confirm" in q and (not public_text(q["early_confirm"]) or q["early_confirm"] != refs.get("early_confirm")))
+                or not public_text(q.get("next")) or q["next"] != refs.get("trace_next_trigger")):
+            skipped["限制或原件異動"] += 1
+            continue
+        matches = by_lead[lid]
+        if len(matches) != 1 or matches[0]["status"] != "active":
+            skipped["等待已醒或未核"] += 1
+            continue
+        watch = matches[0]
+        hint = (watch.get("poll") or {}).get("query_hint")
+        if (not watch.get("watch_id") or hint != q["next"][:200]
+                or watch.get("kind") not in event_watch.TRACE_WATCH_KINDS
+                or leads.trace_wait_plan(row) != (watch["kind"], sorted(watch.get("entities") or []))):
+            skipped["等待條件異動"] += 1
+            continue
+        try:
+            stamp = datetime.fromisoformat(end["at"])
+            due = wait_date(watch)
+            if stamp.tzinfo is None or stamp > now or due <= day:
+                raise ValueError
+        except (TypeError, KeyError, ValueError):
+            skipped["日期已到或待核"] += 1
+            continue
+        # 版本包含本次停放與等待，不將舊查核沿用到改版後的問題。
+        scope = {k: refs.get(k) for k in ("trace_access_method", "trace_storage_permission", "trace_status",
+                                          "trace_original_url", "trace_origin_entity", "trace_original_date")}
+        original = {k: row.get(k) for k in ("source", "url", "title", "raw_text", "published_at", "media",
+                                             "content_updated_at", "source_class", "company_id", "form_type")}
+        raw = json.dumps([lid, original, end, watch["watch_id"], watch.get("until"), watch["expires"],
+                          watch.get("kind"), watch.get("entities"), hint, scope], sort_keys=True)
+        version = hashlib.sha256(raw.encode()).hexdigest()
+        checks = [r for r in row.get("early_checks", []) if r["version"] == version]
+        last = checks[-1] if checks else None
+        try:
+            previous = datetime.fromisoformat(last["at"]) if last else stamp
+            if (previous.tzinfo is None or not stamp <= previous <= now or
+                    (last and (last["action"] not in {"等事件", "續查", "受阻"} or not public_url(last["source"])
+                               or not public_text(last["result"]) or not public_text(last["next"])))):
+                raise ValueError
+        except (TypeError, ValueError, KeyError):
+            skipped["追查收據待核"] += 1
+            continue
+        todo = (last["action"] != "等事件" and previous.astimezone(TPE).date() < day
+                if last else refs["trace_gap"] == "not_disclosed")
+        rows.append(dict(lid=lid, question=q, end=end, due=due.isoformat(), last=last, todo=todo,
+                         version=version, token=f"{version[:24]}-{len(checks)}", order=previous))
+    return sorted(rows, key=lambda x: (x["order"], x["lid"])), skipped
+
+
+def tasks(store, watches, now):
+    rows, skipped = active(store, watches, now)
+    return [dict(lead_id=x["lid"], token=x["token"], question=x["question"]["early_question"],
+                 source=x["question"]["early_source"], disproof=x["question"]["early_disproof"],
+                 next=x["last"]["next"] if x["last"] else x["question"]["next"], due=x["due"])
+            for x in rows if x["todo"]], skipped
+
+
+def record(store, lid, value, *, watches, now):
+    """只能用現在仍待查的版本，逐筆留下嘗試。沒有查到不算已查核。"""
+    fields = [s.strip() for s in value.split("｜")]
+    if len(fields) != 5 or not all(fields):
+        raise ValueError("主動追查須為 版本｜續查、等事件或受阻｜公開原件網址｜頁段及結果｜下個可查對象或事件")
+    token, action, source, result, follow = fields
+    if action not in {"續查", "等事件", "受阻"} or not public_url(source):
+        raise ValueError("須分開續查、等事件與受阻，並附公開 HTTPS 原件位置")
+    if any(len(x) > 300 or not public_text(x) or re.search(r"https?:", x, re.I)
+           for x in (result, follow)):
+        raise ValueError("只留公開短句，不帶路徑、聯絡資訊或其他連結")
+    rows, _ = active(store, watches, now)
+    match = next((x for x in rows if x["lid"] == lid and x["token"] == token and x["todo"]), None)
+    if not match:
+        raise ValueError("問題已改版、等待或權限異動、已查過或尚未輪到")
+    store["leads"][lid].setdefault("early_checks", []).append(dict(
+        version=match["version"], at=now.isoformat(), action=action, source=source, result=result, next=follow))

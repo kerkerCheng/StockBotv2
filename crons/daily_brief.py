@@ -162,7 +162,7 @@ def brief_header(summary: str) -> list[str]:
     return lines
 
 
-def drain_head_line(*, today: date, now: datetime, send_dir: Path | None = None) -> list[str]:
+def drain_head_line(*, today: date, now: datetime, send_dir: Path | None = None, early_out=None) -> list[str]:
     """短版頂端的 drain 那一行（2026-12-10 讀②修正；使用者：「我要怎麼知道 drain 完沒？」）：短版改在 drain 收尾或照寄時刻
     才組、才寄，這一行講**今天**這一輪跑完幾點到幾點、還在跑或沒觸發（`crons.scheduled_drain.status_line`）。原本在 ④、講昨天。
     關閉時不印；組不出來就說組不出來，不讓整則消失。
@@ -182,7 +182,7 @@ def drain_head_line(*, today: date, now: datetime, send_dir: Path | None = None)
                                   **({"send_dir": send_dir} if send_dir is not None else {}))
         try:
             from crons import research_delivery
-            head += research_delivery.collect(delta)
+            head += research_delivery.collect(delta, **({"early_out": early_out} if early_out is not None else {}))
         except Exception as exc:
             head.append(f"⚠ 研究摘要未讀到（{type(exc).__name__}）")
         head += additions.lines(delta)
@@ -1051,7 +1051,7 @@ def copy_line(batch: str | None) -> list[str]:
 def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], run_record_path: Path | None,
                   leads_path: Path | None = None, heartbeat_dir: Path = HEARTBEAT_DIR,
                   diff_lines: Sequence[str] = (), state_dir: Path | None = None,
-                  ledger: Sequence[Any] | None = None, layer_decisions_path: Path | None = None) -> str:
+                  ledger: Sequence[Any] | None = None, layer_decisions_path: Path | None = None, early_out=None) -> str:
     """組 Discord 那一則（markdown）。每一塊各自降級：組不出來就印一行理由，不讓整則消失（L13）；
     ④ 的每一行也各自降級（候選板 artifact 讀不到不帶走 watch 那一行）。`diff_lines`（較昨變動）只在完整心跳印。
     `layer_decisions_path`＝拆／不拆的帳（None＝`engine_b.missing_layers.DECISIONS_PATH`）。"""
@@ -1060,7 +1060,8 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
 
     del diff_lines  # 2026-10-28 起短版不印較昨變動（一行塞 47 項、手機上讀不完）；完整心跳段 2 照印
     today: date = now.astimezone().date()
-    blocks: list[list[str]] = [brief_header(summary) + drain_head_line(today=today, now=now, send_dir=heartbeat_dir)]
+    blocks: list[list[str]] = [brief_header(summary) + drain_head_line(
+        today=today, now=now, send_dir=heartbeat_dir, **({"early_out": early_out} if early_out is not None else {}))]
     digest = digest_mod.load_digest(today, out_dir=heartbeat_dir)
     impact = digest_mod.load_impact(today, out_dir=heartbeat_dir)
     record, record_problem = hb._load_run_record(run_record_path, now=now)
