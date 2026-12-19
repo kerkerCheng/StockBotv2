@@ -36,12 +36,13 @@
 | 9A 憲法校準與止血退役 | [2026-12-06-001](2026-12-06-001-refactor-phase9a-foundation-cleanup-plan.md) | completed（2026-12-07；closeout `docs/reports/2026-12-07-phase9a-closeout.md`；結案 R2 C1–C5 修畢覆核 GO） |
 | 9B 三條線賠率卡引擎與跨模型防呆 | [2026-12-07-001](2026-12-07-001-feat-phase9b-three-lines-card-plan.md) | completed（2026-12-08；closeout `docs/reports/2026-12-08-phase9b-closeout.md`；結案 R2 CONDITIONAL_GO → 條件修正 → 窄範圍覆核 GO） |
 | 9C APP 去蕪存菁大改版 | [2026-12-09-001](2026-12-09-001-feat-phase9c-app-declutter-plan.md) | completed（2026-12-11；closeout `docs/reports/2026-12-10-phase9c-closeout.md`；結案 R2 CONDITIONAL_GO → 條件修正 → 窄範圍覆核 GO；12-11 真排程一格四項都過） |
-| 9D SNS 發現地圖、找帳號、缺層閉環與大掃除 | [2026-12-12-001](2026-12-12-001-feat-phase9d-sns-discovery-map-plan.md)（2026-12-12 入庫；使用者同日同意在 9E 影子等待期間提前開，9E 那一列移到下面第二張表並行——本表同時只能有一份 active；重心由「主張對帳本」改成「SNS 指路的發現地圖」＋找帳號（X API 一次性 10 美元、每月 15 美元），修訂 A16；建置段做到 9D.9，9D.10 強模型做第一輪回推後必停一次等使用者讀地圖與提名單；第二段等 9E.10 標 ✅） | active——等待中（2026-12-12 開；9D.0–9D.10 ✅，9D.10 2026-12-14 真排程核對過；第二段 9D.11–9D.13 等 9E.10 標 ✅，依候選部署實際樣本覆核） |
+| 10 Daily 第一眼與 Alpha 早期發現 | [2026-12-19-001](2026-12-19-001-feat-phase10-daily-alpha-plan.md) | active（10A 與 10B 並行。先讀 §0.5，開發與研究分開。9D、9E 在下表保留各自驗收） |
 
 ---
 
 | Plan | 主題 | 狀態 |
 |------|------|------|
+| [Phase 9D SNS 發現地圖](2026-12-12-001-feat-phase9d-sns-discovery-map-plan.md) | 9D.0–10 已交付，12/14 核過排程。9D.11–13 要等 9E.10 確認完成，原限制續行 | active（等待中，解鎖後明確指名此檔） |
 | [001 (2026-06-07)](2026-06-07-001-feat-cpo-vertical-slice-plan.md) | CPO 垂直切片 — 基礎建設 + extract 管線 | completed |
 | [002 (2026-06-26)](2026-06-26-002-feat-cpo-vertical-slice-thesis-plan.md) | CPO 垂直切片 v1 — 多文件擴張 + thesis 生成 | completed |
 | [003 (2026-06-27)](2026-06-27-003-feat-env-bootstrap-plan.md) | 環境重建 bootstrap | completed |
@@ -89,11 +90,7 @@
 **Phase 8 個股故事頁進 APP 已結案（2026-11-27）**——plan `2026-11-26-001-feat-phase8-story-page-app-plan.md`、closeout `docs/reports/2026-11-27-phase8-closeout.md`
 （五題使用者 11-27 已答，見 §5）；登記在上面第二張表，不在「Phase ↔ plan」那張表，因為那張表的 active 只能有一份。
 
-**目前 active：Phase 9D（SNS 發現地圖、找帳號、缺層閉環與大掃除）**——plan `2026-12-12-001-feat-phase9d-sns-discovery-map-plan.md`（2026-12-12 入庫；使用者同日同意在 9E 影子等待期間提前開），
-**第一段做完、等待中**（9D.0–9D.10 ✅；9D.10 的第一輪回推與使用者讀地圖 2026-12-13、真排程核對 12-14）；第二段 9D.11–9D.13 等 9E.10 標 ✅（不能以原日期自動解鎖），
-到時貼 `/phase-run` 從 9D.11 接續。等待期間每天自己會出現的：心跳「找帳號」那一行（花費、影子試用、上次每週那一步）與待做清單的格。
-**並行：Phase 9E（daily 機械步驟＋drain 自動化）影子等待中**——plan `2026-12-10-001-feat-phase9e-daily-drain-automation-plan.md`，登記在上面第二張表（「Phase ↔ plan」那張表的 active 只能有一份）。
-9E.1–9E.8 ✅；9E.9 需同一部署分流影子滿 14 天且受保護樣本 ≥ 20，9E.10 歸位影子另計 28 天。原 12-26、2027-01-09 看進度，心跳全期值不能單獨放行，見[量測修訂](2026-12-16-001-fix-writer-safety-9e-measurement.md)；到時由使用者指名續跑：
-`/phase-run docs/plans/2026-12-10-001-feat-phase9e-daily-drain-automation-plan.md`。9D 在 9E.10 標 ✅ 之前不改的東西住 9D plan §0 第 1 條；兩份 plan 不同時寫主樹，9E 有日期的 Step 優先。
-Phase 9 分 9A ✅ 止血退役 → 9B ✅ 三條線引擎與跨模型防呆 → 9C ✅ APP 去蕪存菁（closeout `docs/reports/2026-12-10-phase9c-closeout.md`）→
-9E ▶ daily 機械步驟＋drain 自動化（2026-12-10 使用者定排在 9D 之前；建置做完、影子等待中）∥ **9D ▶ SNS 發現地圖、找帳號、缺層閉環與大掃除**（2026-12-12 使用者同意提前開）。排程現況住 [`OPERATIONS.md`](../OPERATIONS.md)「Daily」：Windows 工作排程跑 `crons/daily_task.py`（並觸發 `StockBotv2-Drain` B 試跑），weekly 2026-09-24 退役。
+**開發主線**　使用者 2026-12-19 指定 [Phase 10](2026-12-19-001-feat-phase10-daily-alpha-plan.md)，10A 與 10B 可同時取得證據，進度只看該份計畫。Claude 互動做深依原研究流程，不必為開發另跑 drain，不與其他正式 writer 搶寫。
+
+**保留 9 的驗收**　9D 第一段完成。9D.11–13 只在 9E.10 ✅ 後用 `/phase-run docs/plans/2026-12-12-001-feat-phase9d-sns-discovery-map-plan.md` 續做。9E.1–8 已交付，檢查時用 `/phase-run docs/plans/2026-12-10-001-feat-phase9e-daily-drain-automation-plan.md`。
+9E.1–9E.8 ✅；9E.9 需同一部署分流影子滿 14 天且受保護樣本 ≥ 20，9E.10 歸位影子另計 28 天。原 12-26、2027-01-09 看進度，心跳全期值不能單獨放行，見[量測修訂](2026-12-16-001-fix-writer-safety-9e-measurement.md)。12/26、1/9 是進度點。排程研究 1/10 到期、1/11 回顧，不能自動續期。排程現況見 [OPERATIONS](../OPERATIONS.md)。
