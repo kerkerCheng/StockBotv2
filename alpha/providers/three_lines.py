@@ -168,8 +168,8 @@ def _snapshot_field(snapshot: Any, column: str, name: str, **extra: Any) -> dict
 def _consensus(conn: sqlite3.Connection, ticker: str, metric: str) -> dict[str, Any]:
     """最新一筆 `+1y` 共識，連同它自己的會計年度、家數與幣別。"""
     row = conn.execute(
-        "SELECT snapshot_date, fiscal_period_end, fiscal_label, estimate_avg, analyst_count, currency, source "
-        "FROM consensus_estimates WHERE ticker=? AND metric=? AND relative_label='+1y' "
+        "SELECT snapshot_date, fiscal_period_end, fiscal_label, estimate_avg, estimate_low, estimate_high, analyst_count, "
+        "currency, source FROM consensus_estimates WHERE ticker=? AND metric=? AND relative_label='+1y' "
         "ORDER BY snapshot_date DESC, fetched_at DESC LIMIT 1", (ticker, metric)).fetchone()
     if row is None:
         return _missing("provider_missing", f"consensus_estimates 沒有 +1y 的 {metric} 列")
@@ -177,9 +177,10 @@ def _consensus(conn: sqlite3.Connection, ticker: str, metric: str) -> dict[str, 
         return _missing("provider_missing", f"+1y 的 {metric} 共識沒有估計值")
     if row["analyst_count"] is not None and int(row["analyst_count"]) == 0 and not row["estimate_avg"]:
         return _missing("provider_missing", f"+1y 的 {metric} 共識是空殼列（家數 0、估計值 0）")
+    spread = {k: float(row[k]) for k in ("estimate_low", "estimate_high") if row[k] is not None}  # 判「打平附近」用
     return {"value": float(row["estimate_avg"]), "currency": row["currency"], "as_of": row["snapshot_date"],
             "fiscal_label": row["fiscal_label"], "fiscal_period_end": row["fiscal_period_end"],
-            "analyst_count": row["analyst_count"], "source": f"engine_c.consensus_estimates（{row['source']}）"}
+            "analyst_count": row["analyst_count"], "source": f"engine_c.consensus_estimates（{row['source']}）", **spread}
 
 
 def _bars(conn: sqlite3.Connection, ticker: str) -> dict[str, Any]:

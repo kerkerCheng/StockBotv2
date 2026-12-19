@@ -1055,6 +1055,12 @@ def test_peak_margin_never_lights_and_puts_three_numbers_side_by_side() -> None:
     gone = loss_view["flags"]["peak_margin"]["consensus_next"]
     assert gone["absence_kind"] == "method_not_applicable" and "≤ 0" in gone["reason"] and "net_margin" not in gone
     assert "分析師估明年：算不出來（明年共識 EPS ≤ 0" in core.render_card(loss_view)
+    flat = fx.case_market("CASE.C")  # 打平附近（IQE.L 2026-12-19）：② 的共識淨利率那把尺與這一塊都不算倍數
+    flat["eps_next"].update(value=0.0001, estimate_low=-0.3, estimate_high=0.2)
+    flat_view = card("CASE.C", market=flat)
+    near = flat_view["flags"]["peak_margin"]["consensus_next"]
+    assert near["absence_kind"] == "method_not_applicable" and "打平附近" in near["reason"] and "net_margin" not in near
+    assert flat_view["lines"]["paid_for"]["asked_revenue_consensus_margin"]["absence_kind"] == "method_not_applicable"
     assert [row["net_margin"] for row in peak["series"]] == pytest.approx(margins)
     assert peak["latest"]["fiscal_label"] == "FY2026" and peak["baseline_years"] == 4
     median = (margins[1] + margins[2]) / 2

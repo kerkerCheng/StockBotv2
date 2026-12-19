@@ -210,6 +210,35 @@ def test_sive_shape_negative_consensus_eps_is_method_not_applicable() -> None:
     assert cells["drawdown_52w"]["value"] == pytest.approx(12.61 / 101.9 - 1)
 
 
+def test_iqe_shape_consensus_near_breakeven_is_method_not_applicable() -> None:
+    """IQE.L 2026-12-19（使用者選 A）：共識 EPS 平均 0.00003、3 家從虧 0.0029 到賺 0.00173 英鎊——
+    首頁印成本益比 10,000 倍。分母是打平附近的雜訊，倍數不印，改說「打平附近」與分析師的區間；其餘照算。"""
+    inputs = iqe_inputs()
+    inputs["eps_next"] = {**inputs["eps_next"], "estimate_low": -0.0029, "estimate_high": 0.00173}
+    cells = cells_of(inputs)
+    assert kind(cells["pe_next"]) == kind(cells["asked_vs_consensus"]) == "method_not_applicable"
+    reason = cells["pe_next"]["reason"]
+    assert reason == "FY2027 共識在打平附近（3 家從每股虧 0.0029 到賺 0.00173 GBP），倍數沒有意義"
+    assert cells["asked_vs_consensus"]["reason"] == reason
+    assert cells["pe_next"]["detail"] == {"fiscal_label": "FY2027", "fiscal_period_end": "2027-12-31", "analyst_count": 3,
+                                          "estimate_avg": 0.00003, "estimate_low": -0.0029, "estimate_high": 0.00173}
+    assert cells["market_cap"]["value"] == pytest.approx(361_277_658, rel=1e-6)
+    assert cells["asked_net_margin"]["absence_kind"] is None  # 用的是共識營收，不受 EPS 影響
+
+
+@pytest.mark.parametrize(("avg", "low", "high"), [
+    (0.11307, -0.79, 0.65),   # LBRT 形狀：最低估虧，但平均離零約區間的 7.8%——照印倍數
+    (0.00003, 0.0, 0.00173),  # 最低估計不是虧損
+    (0.00003, None, None),    # 沒有高低估計：判不出來，照舊算
+])
+def test_consensus_away_from_breakeven_keeps_the_multiple(avg, low, high) -> None:
+    inputs = iqe_inputs()
+    spread = {k: v for k, v in (("estimate_low", low), ("estimate_high", high)) if v is not None}
+    inputs["eps_next"] = {**inputs["eps_next"], "value": avg, **spread}
+    cells = cells_of(inputs)
+    assert kind(cells["pe_next"]) is None and cells["pe_next"]["value"] == pytest.approx(0.271 / avg)
+
+
 # ---------------------------------------------------------------------------
 # 缺席語意：有值與缺席二擇一、缺席不補 0
 # ---------------------------------------------------------------------------
@@ -419,7 +448,7 @@ def conn():
             financial_currency TEXT);
         CREATE TABLE consensus_estimates (ticker TEXT, snapshot_date TEXT, metric TEXT, relative_label TEXT,
             fiscal_period_end TEXT, fiscal_label TEXT, estimate_avg REAL, analyst_count INTEGER, currency TEXT,
-            source TEXT, fetched_at TEXT);
+            source TEXT, fetched_at TEXT, estimate_low REAL, estimate_high REAL);
         CREATE TABLE price_history (ticker TEXT, bar_date TEXT, close_raw REAL, close_adjusted REAL);
     """)
     yield db
@@ -433,10 +462,10 @@ def add_snapshot(db, ticker, *, price, shares=1_333_127_889, cash=41_596_000.0, 
 
 
 def add_consensus(db, ticker, metric, value, *, label="+1y", fiscal="FY2027", end="2027-12-31", analysts=3,
-                  currency="GBP", snapshot_date="2026-12-07") -> None:
-    db.execute("INSERT INTO consensus_estimates VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                  currency="GBP", snapshot_date="2026-12-07", low=None, high=None) -> None:
+    db.execute("INSERT INTO consensus_estimates VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
                (ticker, snapshot_date, metric, label, end, fiscal, value, analysts, currency,
-                f"yfinance.{metric}_estimate", f"{snapshot_date}T06:00:00"))
+                f"yfinance.{metric}_estimate", f"{snapshot_date}T06:00:00", low, high))
 
 
 def add_bars(db, ticker, closes: dict[str, float]) -> None:
@@ -469,6 +498,14 @@ def test_provider_converts_pence_to_pounds_through_the_registry(conn) -> None:
     assert cells["drawdown_52w"]["detail"]["high_date"] == "2026-04-21"
     assert row["consensus_context"]["eps"]["fiscal_label"] == "FY2027"
     assert all(one["absence_kind"] is None for one in cells.values())
+
+
+def test_provider_carries_the_estimate_range_so_breakeven_can_be_told(conn) -> None:
+    """取數層把最低與最高估計一起帶上來；IQE.L 的真實區間判成打平附近（2026-12-19）。"""
+    seed_iqe(conn)
+    conn.execute("UPDATE consensus_estimates SET estimate_low=-0.0029, estimate_high=0.00173 WHERE metric='eps'")
+    cells = provider_table(conn, ["IQE.L"])["rows"][0]["cells"]
+    assert cells["pe_next"]["absence_kind"] == "method_not_applicable" and "打平附近" in cells["pe_next"]["reason"]
 
 
 def test_provider_writes_nothing(conn) -> None:

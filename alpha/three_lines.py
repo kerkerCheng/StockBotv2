@@ -183,6 +183,25 @@ def _consensus_detail(obs: Mapping[str, Any]) -> dict[str, Any]:
     return {k: obs.get(k) for k in ("fiscal_label", "fiscal_period_end", "analyst_count") if obs.get(k) is not None}
 
 
+#: 共識平均離零不到「最低到最高估計」這段寬度的這個比例，而且最低估計是虧損 → 打平附近，比值沒有意義。
+#: 2026-12-19 使用者選 A：IQE.L FY2027 平均 0.00003、虧 0.0029 到賺 0.00173 GBP（0.65%）印成本益比 10,000 倍。
+#: 5% 是當天定的線：同日 242 檔裡平均為正、最低是虧損的 7 列，次近的 LBRT 約 7.8%，照印倍數。
+NEAR_BREAKEVEN_SHARE = 0.05
+
+
+def _near_breakeven(obs: Mapping[str, Any]) -> bool:
+    low, high = _num(obs.get("estimate_low")), _num(obs.get("estimate_high"))
+    if low is None or high is None or not low < 0 < high:
+        return False
+    return abs(float(obs["value"])) < NEAR_BREAKEVEN_SHARE * (high - low)
+
+
+def _decimal(value: float) -> str:
+    """不用科學記號的小數（0.00003，不是 3e-05）。"""
+    text = f"{value:.6f}".rstrip("0").rstrip(".")
+    return text if text not in ("", "-0") else "0"
+
+
 def _blocked(key: str, needs: Sequence[tuple[str, Mapping[str, Any]]], *,
              undefined_unless_positive: Sequence[tuple[str, Mapping[str, Any]]] = (),
              same_currency: bool = False) -> dict[str, Any] | None:
@@ -198,6 +217,15 @@ def _blocked(key: str, needs: Sequence[tuple[str, Mapping[str, Any]]], *,
         if float(obs["value"]) <= 0:
             return cell(key, absence_kind="method_not_applicable", reason=f"{name} ≤ 0，這個比值沒有定義",
                         detail=_consensus_detail(obs))
+        if _near_breakeven(obs):
+            low, high = float(obs["estimate_low"]), float(obs["estimate_high"])
+            label = obs.get("fiscal_label") or name
+            who = f"{obs['analyst_count']} 家" if obs.get("analyst_count") else "分析師"
+            unit = f" {obs['currency']}" if obs.get("currency") else ""
+            return cell(key, absence_kind="method_not_applicable",
+                        reason=f"{label} 共識在打平附近（{who}從每股虧 {_decimal(-low)} 到賺 {_decimal(high)}{unit}），倍數沒有意義",
+                        detail={**_consensus_detail(obs), "estimate_avg": float(obs["value"]), "estimate_low": low,
+                                "estimate_high": high})
     if same_currency:
         seen = {name: (str(obs["currency"]).upper() if obs.get("currency") else None) for name, obs in needs}
         if None in seen.values() or len(set(seen.values())) != 1:

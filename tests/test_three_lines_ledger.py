@@ -81,7 +81,7 @@ def conn():
             financial_currency TEXT);
         CREATE TABLE consensus_estimates (ticker TEXT, snapshot_date TEXT, metric TEXT, relative_label TEXT,
             fiscal_period_end TEXT, fiscal_label TEXT, estimate_avg REAL, analyst_count INTEGER, currency TEXT,
-            source TEXT, fetched_at TEXT);
+            source TEXT, fetched_at TEXT, estimate_low REAL, estimate_high REAL);
         CREATE TABLE fundamental_history (ticker TEXT, metric TEXT, period_start TEXT, period_end TEXT, filed TEXT,
             accession TEXT, form TEXT, value REAL, currency TEXT, unit_scale INTEGER, derived TEXT, tag TEXT, source TEXT,
             fetched_at TEXT);
@@ -119,9 +119,10 @@ def seed(db, name: str = "CASE.A", *, price: float | None = None, cash: float | 
         add_history(db, name, "cash", fx.BS_END, cash, currency=currency)
         add_history(db, name, "shares_outstanding_cover", "2026-11-02", shares, currency="shares")
     for metric, obs in (("revenue", market["revenue_next"]), ("eps", market["eps_next"])):
-        db.execute("INSERT INTO consensus_estimates VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        db.execute("INSERT INTO consensus_estimates VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
                    (name, "2026-12-07", metric, "+1y", obs["fiscal_period_end"], obs["fiscal_label"], obs["value"],
-                    obs["analyst_count"], "USD", f"yfinance.{metric}_estimate", "2026-12-07T06:00:00"))
+                    obs["analyst_count"], "USD", f"yfinance.{metric}_estimate", "2026-12-07T06:00:00",
+                    obs.get("estimate_low"), obs.get("estimate_high")))
     db.commit()
 
 
