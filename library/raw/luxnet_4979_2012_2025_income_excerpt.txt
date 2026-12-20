@@ -1,0 +1,61 @@
+SOURCE: 華星光通科技股份有限公司及子公司歷年合併財務報告，官網財務報表
+RETRIEVED: 2026-12-21
+STORAGE: repo_excerpt
+NOTE: 日期依公開資訊觀測站年報期合併財務報告上傳日。各列本年、前年度比較欄依序，金額新台幣仟元。損益表影像節錄，略科目代碼、附註碼、貨幣符號與百分比，負數保留括號。只列本期損益的年度未另列非控制權益分配。
+URL: https://www.luxnetcorp.com.tw/storage/architecture/page~103/page~124/114Q4.pdf
+PUBLISHED: 2026-03-24
+[2025 年合併財報 PDF 第 10 頁，另見 55、63、80 頁]
+營業收入 4,384,846 3,451,043
+本期淨利 764,245 533,253
+
+URL: https://www.luxnetcorp.com.tw/storage/architecture/page~103/page~124/112-Financial-statements-4.pdf
+PUBLISHED: 2024-03-20
+[2023 年合併財報 PDF 第 10 頁]
+營業收入 2,956,487 1,318,546
+本期淨利 442,388 270,795
+
+URL: https://www.luxnetcorp.com.tw/storage/architecture/page~103/page~124/110-Financial-statements-4.pdf
+PUBLISHED: 2022-03-22
+[2021 年合併財報 PDF 第 9 頁]
+營業收入 866,016 1,166,849
+本期淨損 (284,964) (88,190)
+
+URL: https://www.luxnetcorp.com.tw/storage/architecture/page~103/page~124/108-Financial-statements-4.pdf
+PUBLISHED: 2020-03-23
+[2019 年合併財報 PDF 第 9 頁]
+營業收入 1,190,446 1,525,075
+本期淨損 (207,690) (695,017)
+
+URL: https://www.luxnetcorp.com.tw/storage/architecture/page~103/page~124/106-Financial-statements-4.pdf
+PUBLISHED: 2018-03-30
+[2017 年合併財報 PDF 第 9 頁]
+營業收入 1,666,793 2,518,184
+本期淨損 (658,826) (114,784)
+
+URL: https://www.luxnetcorp.com.tw/storage/architecture/page~103/page~124/104-Financial-statements-4.pdf
+PUBLISHED: 2016-03-03
+[2015 年合併財報 PDF 第 6 頁]
+營業收入 4,181,307 3,015,222
+本期淨利 542,341 216,876
+
+URL: https://www.luxnetcorp.com.tw/storage/architecture/page~103/page~124/102-Financial-statements-4.pdf
+PUBLISHED: 2014-03-27
+[2013 年合併財報 PDF 第 6 頁]
+營業收入 2,150,962 2,153,676
+本期淨利 122,729 174,901
+
+[2025 年合併財報第 55 頁，依產品，2025 及 2024 年]
+光通訊主動元件及模組  $3,786,274  $3,256,119
+晶  粒  484,378   136,296
+其     他  114,194   58,628
+[第 63 頁]
+歸屬於母公司普通股持有人之淨利(仟元)  $764,245  $533,253
+[第 80 頁]
+LC01082 客戶  $3,797,512  $3,177,581
+LC20188 客戶  453,150  (註)
+[第 4 至 7 頁，安永聯合會計師事務所]
+關鍵查核事項
+收入認列
+存貨評價
+中華民國一一五年三月五日
+NOTE: 第 5 至 6 頁繼續經營見管理階層及會計師責任段，未見獨立繼續經營重大不確定性段。簽署日與申報上傳日分開。

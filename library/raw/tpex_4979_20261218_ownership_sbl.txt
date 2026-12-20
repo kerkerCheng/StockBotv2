@@ -1,0 +1,16 @@
+SOURCE: 櫃買中心上櫃公司公開資料，4979 華星光
+PUBLISHED: 2026-12-18
+RETRIEVED: 2026-12-21
+STORAGE: repo_excerpt
+URL: https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap11_O
+出表日期 資料年月 公司代號 公司名稱 職稱 姓名 選任時持股 目前持股 設質股數 設質股數佔持股比例 內部人關係人目前持股合計
+1151218 11511 4979 華星光 董事長之法人代表人 簡惠敏 0 31541 0 0.00% 508000
+1151218 11511 4979 華星光 大股東本人 誼虹科技股份有限公司 0 15130000 1800000 11.89% 0
+NOTE: 相同人同量另列其他，不重算。這份表未拆信託與配偶。
+URL: https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap12_O
+URL: https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap13_O
+NOTE: 1151218 持股轉讓與未轉讓日報分別 4、1 筆，沒有 4979，不能倒推別日或信託持有數。
+URL: https://www.tpex.org.tw/openapi/v1/tpex_margin_sbl
+Date SecuritiesCompanyCode CompanyName SaleBalanceOfTheMarketDay SecuritiesBorrowingBalancePreviousDay SecuritiesBorrowingSale SecuritiesBorrowingReturn SecuritiesBorrowingBalanceOfTheMarketDay
+1151218 4979 華星光 173000 5407000 78000 78000 5407000
+NOTE: 融券與借券賣出餘額分列，不能確定動機。

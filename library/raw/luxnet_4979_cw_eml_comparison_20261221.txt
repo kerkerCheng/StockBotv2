@@ -1,0 +1,17 @@
+SOURCE: 同站光源規格比較，Coherent 及誼虹產品頁
+RETRIEVED: 2026-12-21
+STORAGE: repo_excerpt
+URL: https://www.coherent.com/datacenter-and-communications/optoelectronic-devices/inp-optoelectronics/highpower-100-mw-dfb-laser-diode-chips.html
+PUBLISHED: null
+[High-Power 100 mW DFB Laser Diode Chips]
+Get 100 mW of uncooled output power and 300 mW of output power when cooled, to enable 100 Gbps and 200 Gbps per lane, respectively
+URL: https://www.coherent.com/datacenter-and-communications/optoelectronic-devices/inp-optoelectronics/100-gbps-and-200-gbps-eml.html
+PUBLISHED: null
+[100 Gbps and 200 Gbps EML]
+Available alternatives: 112 Gb/s (56 GBd PAM4 modulation) or 224 Gb/s (112 GBd PAM4 modulation)
+URL: https://www.optoway.com/upload/files/Active%20Component/OEL-53G-CXX_53Gbd%20CWDM%20EML%20Chip_V2.pdf
+PUBLISHED: null
+[OEL-53G-CXX 第 1 頁，頁首版次 8/1/2024 V1，網址為 V2，未另推發布日]
+53Gbd EML Chip, CWDM 1271/1291/1311/1331 nm
+Suitable for 25G/50G NRZ and 53Gbd PAM4 modulation
+NOTE: 這三項是同層廠商的技術選項。沒有具名華星光代工。Coherent 列的冷卻與輸出條件只適用該品項。

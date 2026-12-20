@@ -1,0 +1,11 @@
+SOURCE: 仕佳光子與華泰聯合證券 2026 年度向特定對象發行股票審核問詢回覆
+URL: https://static.cninfo.com.cn/finalpage/2026-10-24/1225621122.PDF
+PUBLISHED: 2026-10-24
+RETRIEVED: 2026-12-21
+STORAGE: repo_excerpt
+
+[PDF 第 70 頁，單價與價格變化，併行]
+对于 100mW CW DFB 激光器芯片产品，公司目前已实现批量出货，项目单价系参考历史销售合同单价并结合未来市场竞争及供求关系确定
+100mW CW DFB 激光器芯片、400mW CW DFB COC 预测期内价格变化情况已豁免披露。
+
+NOTE: 募投產品價格以銷售合約為參考，未拆台灣廠商受託切割測試費，不用來估華星光每顆認列。
