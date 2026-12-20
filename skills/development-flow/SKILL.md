@@ -263,6 +263,8 @@ HUMAN SUMMARY
 
 ## Step 5｜STEP_RESULT（八欄，缺一不可）
 
+已獲授權合併到 `master` 時，若主工作樹正由其他人使用，先在獨立工作樹完成測試，輪詢 `writer_guard.py check`，依寫入進度、鎖的狀態與檢查成本自行調整間隔。等主樹乾淨且檢查通過再 `acquire`，若被搶先就繼續等。取鎖後重查最新 `master`，保留期間新增的提交，整合並驗證自己的變更。推送後確認本機 `master`、`origin/master` 與遠端一致，且 `git status --porcelain` 為空。不得為了清空主樹而收走他人的修改、搶鎖或強推。
+
 StockBot 正式本機工作樹部署到 master 時，push 成功後、放寫鎖前執行 `& .\scripts\deploy_webapp.ps1`。腳本只在後端版本落後時重啟並驗健康。前端只需重新整理，研究資料照原流程更新。只有部署失敗才通知使用者。此步限開發部署，研究、Daily 與其他工作樹都不跑。
 
 ```
