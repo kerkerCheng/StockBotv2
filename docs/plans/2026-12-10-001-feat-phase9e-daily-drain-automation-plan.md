@@ -1,11 +1,14 @@
 ---
 date: 2026-12-10
 topic: phase9e-daily-drain-automation
-status: active
+status: superseded
+superseded_by: 2026-12-19-001-feat-phase10-daily-alpha-plan.md
 derived_from: docs/ROADMAP.md（Phase 9E，A7、A12 修訂）、docs/brainstorms/2026-12-09-drain-automation-fanout-trial.md（§1 實測、§2 試跑、§3 使用者 2026-12-10 定案）、docs/reports/phase7/failure-log.md #205、#209
 ---
 
 # Phase 9E：daily 機械步驟＋drain 自動化（給執行模型的完整 plan）
+
+> **2026-12-20 起，接續入口已移至 [10F §2.14](2026-12-19-001-feat-phase10-daily-alpha-plan.md)。** 9E.1–8 保留交付。下文保留歷史決策與 9E.9、.10、.11 驗收規格，不另啟動或自動放行。10F 統一判斷是否採用，原授權、獨立覆核、分部署樣本、9D 前置和到期限制沿用。下方舊 active 註記及續辦指令只供追溯。
 
 > **2026-12-16 量測修訂**　[執行補充與驗收](2026-12-16-001-fix-writer-safety-9e-measurement.md)優先於下方原日期和模型替換說明。12-26、01-09 保留進度檢查。兩個影子期依各自候選部署第一筆可追溯樣本起算，舊執行器成績只供比較。未變更原人工 gate、排程與開關。
 

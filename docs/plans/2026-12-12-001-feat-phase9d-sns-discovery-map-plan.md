@@ -7,6 +7,8 @@ derived_from: docs/ROADMAP.md（Phase 9D，A16 修訂）、docs/brainstorms/2026
 
 # Phase 9D：SNS 發現地圖、找帳號、缺層閉環與大掃除（給執行模型的完整 plan）
 
+> **2026-12-20 接續修訂**　開發主線改為 [Phase 10](2026-12-19-001-feat-phase10-daily-alpha-plan.md)。下方舊接續指令留作歷史。9E 由 10F 驗收，9D.11–13 仍須確認原 9E.10 完成，併案本身不解鎖。
+
 > **登記狀態：active（2026-12-12 入庫）。** 使用者 2026-12-12 同意在 9E 影子等待期間提前開 9D：對照表主表唯一的 active 是本 plan；
 > 9E 移到 `plans/README.md` 第二張表並行，12-26 起由使用者指名續跑（`/phase-run docs/plans/2026-12-10-001-feat-phase9e-daily-drain-automation-plan.md`）。
 >

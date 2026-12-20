@@ -36,7 +36,7 @@
 | 9A 憲法校準與止血退役 | [2026-12-06-001](2026-12-06-001-refactor-phase9a-foundation-cleanup-plan.md) | completed（2026-12-07；closeout `docs/reports/2026-12-07-phase9a-closeout.md`；結案 R2 C1–C5 修畢覆核 GO） |
 | 9B 三條線賠率卡引擎與跨模型防呆 | [2026-12-07-001](2026-12-07-001-feat-phase9b-three-lines-card-plan.md) | completed（2026-12-08；closeout `docs/reports/2026-12-08-phase9b-closeout.md`；結案 R2 CONDITIONAL_GO → 條件修正 → 窄範圍覆核 GO） |
 | 9C APP 去蕪存菁大改版 | [2026-12-09-001](2026-12-09-001-feat-phase9c-app-declutter-plan.md) | completed（2026-12-11；closeout `docs/reports/2026-12-10-phase9c-closeout.md`；結案 R2 CONDITIONAL_GO → 條件修正 → 窄範圍覆核 GO；12-11 真排程一格四項都過） |
-| 10 Daily 第一眼與 Alpha 早期發現 | [2026-12-19-001](2026-12-19-001-feat-phase10-daily-alpha-plan.md) | active（10A 與 10B 並行。先讀 §0.5，開發與研究分開。9D、9E 在下表保留各自驗收） |
+| 10 Daily 第一眼與 Alpha 早期發現 | [2026-12-19-001](2026-12-19-001-feat-phase10-daily-alpha-plan.md) | active（10E 重構與 10D 對照並行。9E 剩餘驗收併入 10F，最後 10.Z。先讀 §0.5、§2.13–14） |
 
 ---
 
@@ -72,7 +72,7 @@
 | [Phase 9A 憲法校準與止血退役 (2026-12-06)](2026-12-06-001-refactor-phase9a-foundation-cleanup-plan.md) | 憲法校準（B 軌為主＋A 軌小注、三條線賠率卡、拆 100 億市值門檻）、Phase 7 一期結案、鬆綁 `pe_forward` 與舊三年百分位硬擋、心跳與物化效能止血、退役孤兒空轉與精簡行政待辦；驗收＝機制、物化／心跳秒數、`event_watches` 零流失、R2 GO | completed（2026-12-07；closeout `docs/reports/2026-12-07-phase9a-closeout.md`） |
 | [Phase 9B 三條線賠率卡引擎與跨模型防呆 (2026-12-07)](2026-12-07-001-feat-phase9b-three-lines-card-plan.md) | 純 Python 三條線引擎 `alpha/three_lines.py`：快篩（只印事實與現價反推行、單一泛用換算尺、不下判定）＋做深卡（財報三陷阱必填、低谷與做滿情境、一個常態倍數區間只能往保守調、兩面警示旗）、輸入兩道機械核對、append-only 假設帳本與給 9C 的 view；先出六張卡（四檔示範對照 12-06 手工卡＋兩檔做深）給使用者讀，再定旗的門檻並升級偵探與故事頁兩份 skill | completed（2026-12-08；closeout `docs/reports/2026-12-08-phase9b-closeout.md`） |
 | [Phase 9C APP 去蕪存菁大改版 (2026-12-09)](2026-12-09-001-feat-phase9c-app-declutter-plan.md) | 每一檔個股頁頂端整寬走勢圖＋現價（讀本機日線，物化不再逐檔連外）；做深頁系統框只留七樣、三條線卡拆四塊接進故事；沒做深頁極簡；首頁健康度條＋候選一檔一行（不提供排序）；每日頁可開只印檔數與變動、加「碰到哪一層」與「圖上還沒有的層」；卡過期進待做清單、假設檔營收倍率把關、沒有敘事的大買家不產頁；使用者兩次讀過之後拆舊（artifact 的鍵、前端死函式、5 條路由） | completed（2026-12-11） |
-| [Phase 9E daily 機械步驟＋drain 自動化 (2026-12-10)](2026-12-10-001-feat-phase9e-daily-drain-automation-plan.md) | 研究的一輪有終點（排最前）：待做清單每格標歸誰、一輪收尾印結帳、不再因為流進新東西叫使用者去清、research-drain 的規定與用詞照終點重整；等待預篩的單位改成「一條等待 × 一份文件」並照文件平行、份數上限改時限、長文件給全文（順帶關掉 failure log #209：同一刻比中的其餘文件被算成看過）；預篩說無關的由程式歸位——先影子 4 週、判定時不給看預篩結論，使用者看過數字才放手，放手時盲抽 5%＋漏判那一類退回人判＋`AGENTS.md` 改一句；線索先由 Sonnet 小工分「直接停放／值得追」——影子 2 週、已入圖／已備包／使用者點名的被判停放 0 則才放行；短版頂端「入圖包／敘事換版／等待觸及」三格；開發過夜收進旁支 commit | active——影子等待，和 9D 並行（2026-12-10 入庫、2026-12-11 轉 active；9E.1–9E.7 ✅ 2026-12-11——9E.5 的 R2 NO_GO 修正後兩位窄範圍覆核 GO；9E.8 ✅ 2026-12-12 真排程核對寫齊；檢查點 A、B 的原日期只看進度，依[12-16 量測修訂](2026-12-16-001-fix-writer-safety-9e-measurement.md)分別重計。**2026-12-12 使用者同意 9D 提前開，本列自上表移到這裡**——續跑由使用者指名：`/phase-run docs/plans/2026-12-10-001-feat-phase9e-daily-drain-automation-plan.md`） |
+| [Phase 9E 既有建置與驗收依據](2026-12-10-001-feat-phase9e-daily-drain-automation-plan.md) | 線索分流、等待歸位試驗保留同一批收據 | 2026-12-20 起由 [10F](2026-12-19-001-feat-phase10-daily-alpha-plan.md) 接續，未結案、不另開 9E 執行 |
 | [台股歷史股數 (2026-10-05)](2026-10-05-001-feat-tw-historical-shares-proposal.md) | Phase 7 旁支 PLAN_PROPOSAL（Z2）：海外財報來源①格——台股季報股數進 Engine C，三題對台股由缺席變有值 | completed（2026-10-05 使用者 go；R2 CONDITIONAL_GO 兩條條件已修） |
 | [多主題等權組 (2026-10-05)](2026-10-05-002-feat-multi-theme-cohort-proposal.md) | Phase 7 旁支 PLAN_PROPOSAL（Z2）：追蹤表與計分表的組基準改成每一列用自己所屬的組；題材 ledger 以題材分組 | completed（S1 ✅ 2026-10-06 複審 GO；S2 兩鏈的組 [713]、[714] 10-06 go） |
 | [雷達精進 C (2026-10-21)](2026-10-21-001-feat-radar-impact-mapping-plan.md) | Phase 7 旁支 PLAN_PROPOSAL（Z2）：一則 lead 碰到哪些敘事／讀圖／在盯條件（確定性對照）、每日摘要「可能怎麼影響」、雷達主題層加讀過的層每日輪替、停放前處置對照 | completed（2026-10-21 使用者「全部 go」；C1–C4） |
@@ -92,5 +92,4 @@
 
 **開發主線**　使用者 2026-12-19 指定 [Phase 10](2026-12-19-001-feat-phase10-daily-alpha-plan.md)，10A 與 10B 可同時取得證據，進度只看該份計畫。Claude 互動做深依原研究流程，不必為開發另跑 drain，不與其他正式 writer 搶寫。
 
-**保留 9 的驗收**　9D 第一段完成。9D.11–13 只在 9E.10 ✅ 後用 `/phase-run docs/plans/2026-12-12-001-feat-phase9d-sns-discovery-map-plan.md` 續做。9E.1–8 已交付，檢查時用 `/phase-run docs/plans/2026-12-10-001-feat-phase9e-daily-drain-automation-plan.md`。
-9E.1–9E.8 ✅；9E.9 需同一部署分流影子滿 14 天且受保護樣本 ≥ 20，9E.10 歸位影子另計 28 天。原 12-26、2027-01-09 看進度，心跳全期值不能單獨放行，見[量測修訂](2026-12-16-001-fix-writer-safety-9e-measurement.md)。12/26、1/9 是進度點。排程研究 1/10 到期、1/11 回顧，不能自動續期。排程現況見 [OPERATIONS](../OPERATIONS.md)。
+**9E 併入 10F**　從 Phase 10 §2.14 續辦。9D.11–13 只在 10F 明記 9E.10 ✅ 後用 `/phase-run docs/plans/2026-12-12-001-feat-phase9d-sns-discovery-map-plan.md` 續做。9E.1–9E.8 ✅；9E.9 需同一部署分流影子滿 14 天且受保護樣本 ≥ 20，9E.10 歸位影子另計 28 天。原 12-26、2027-01-09 看進度，心跳全期值不能單獨放行，見[量測修訂](2026-12-16-001-fix-writer-safety-9e-measurement.md)。12/26、1/9 是進度點。排程研究 1/10 到期、1/11 回顧，不能自動續期。排程現況見 [OPERATIONS](../OPERATIONS.md)。
