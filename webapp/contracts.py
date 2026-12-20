@@ -244,31 +244,33 @@ def freshness_of(generated_at: datetime, *, now: datetime | None = None,
 # APP 自己的程式新不新（Phase 6 Step 6.7b；Phase 5 #11）
 # ---------------------------------------------------------------------------
 # 事發（2026-10-02 Phase 5 Step 5.2）：長駐 APP（09-10 起跑）一直用 09-10 的程式——之後加的四個 GET 回 404、
-# positions 自 schema /2 起回 503，畫面上沒有任何東西說「我是舊的」。重啟是使用者動作，但「該重啟了」必須
+# positions 自 schema /2 起回 503，畫面上沒有任何東西說「我是舊的」。正式部署負責重啟，後端落後時提示
 # 會自己出現（L14：常駐計數器，不是要人記得的段落）。
-# ⚠ **request path 規則**：每次比對只做本機 `stat`——不跑 subprocess、不讀網路、不讀檔案內容、不 import 任何東西。
+# ⚠ **request path 規則**：只讀本機後端程式，無 subprocess、無網路，亦不執行讀到的內容。
 
-#: 指紋的範圍（照 plan 字面）：serve 載入的 Python 在 `webapp/**/*.py`；`static/*` 雖然每次請求都從磁碟讀，
-#: 但新的 app.js 常常要新的 API 才跑得對，一起算（多一次不必要的重啟，成本比少一次低）。
-CODE_FINGERPRINT_SCOPE = "webapp/**/*.py（略過 __pycache__）與 webapp/static/*：最大 mtime＋檔數（只做本機 stat）"
+# 前端由 StaticFiles 每次讀取，資料由 artifact 更新。只比對實際載入的後端程式版本。
+CODE_FINGERPRINT_SCOPE = "webapp/**/*.py（略過 __pycache__、static），比對路徑與內容"
 
 
 def code_fingerprint(root: str) -> dict[str, Any]:
-    """`root`（webapp 套件目錄）的程式指紋：最大 mtime 與檔數。檔數抓得到「多了一支 mtime 舊的新檔」（從別處複製進來）。"""
-    static_dir = os.path.normpath(os.path.join(root, "static"))
+    """不能只看最新時間。回復舊內容、保留時間部署與刪檔都須能辨別。"""
     newest, count = 0.0, 0
+    version = hashlib.sha256()
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [name for name in dirnames if name != "__pycache__"]
-        in_static = os.path.normpath(dirpath) == static_dir
-        for name in filenames:
-            if not (in_static or name.endswith(".py")):
+        dirnames[:] = sorted(n for n in dirnames if n not in {"__pycache__", "static"})
+        for name in sorted(filenames):
+            if not name.endswith(".py"):
                 continue
+            path = os.path.join(dirpath, name)
             try:
-                mtime = os.stat(os.path.join(dirpath, name)).st_mtime
+                with open(path, "rb") as source:
+                    mtime = os.fstat(source.fileno()).st_mtime
+                    digest = hashlib.sha256(source.read()).digest()
             except OSError:
-                continue          # 走訪途中被刪的檔不算進來——檔數因此變了，照樣抓得到
+                continue
+            version.update(os.path.relpath(path, root).encode("utf-8") + b"\0" + digest)
             newest, count = max(newest, mtime), count + 1
-    return {"files": count, "newest_mtime": newest,
+    return {"files": count, "version": version.hexdigest(), "newest_mtime": newest,
             "newest_at": datetime.fromtimestamp(newest).astimezone().isoformat(timespec="minutes") if count else None}
 
 
@@ -278,9 +280,9 @@ def code_snapshot(root: str) -> dict[str, Any]:
 
 
 def code_status(loaded: Mapping[str, Any], root: str) -> dict[str, Any]:
-    """現在的指紋 vs 啟動時記下的：檔數或最大 mtime 不同 ＝ 程式在 APP 啟動之後更新過（`stale`），要重啟。"""
+    """只回報版本相符與否，不洩漏路徑。"""
     current = code_fingerprint(root)
-    stale = (current["files"], current["newest_mtime"]) != (loaded.get("files"), loaded.get("newest_mtime"))
+    stale = not current["files"] or current["version"] != loaded.get("version")
     return {"stale": stale, "started_at": loaded.get("started_at"),
             "loaded": {"files": loaded.get("files"), "newest_at": loaded.get("newest_at")},
             "current": {"files": current["files"], "newest_at": current["newest_at"]},

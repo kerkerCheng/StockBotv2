@@ -450,7 +450,13 @@ def _cmd_drain(args: argparse.Namespace) -> int:
         print(f"歷史回閱名冊未核 {exc}", file=sys.stderr)
         entries, overdue = {}, []
     # 新件佔滿就不送舊案；補分類還沒完成時也要先處理新件。
-    room = 0 if pending_count or classification_gaps or fired.get("lead") else max(0, limit - len(lead_batch))
+    from datetime import datetime, timezone
+    from . import coverage_review
+    current = datetime.now(timezone.utc)
+    groups, checks = coverage_review.tasks(store, current)
+    deferred_titles = checks.get("title_retry", 0) + checks.get("title_withheld", 0)
+    actionable = pending_count - deferred_titles
+    room = 0 if actionable or classification_gaps or fired.get("lead") else max(0, limit - len(lead_batch))
     probes = []
     if is_default_store and room:
         from datetime import datetime, timezone
@@ -463,7 +469,14 @@ def _cmd_drain(args: argparse.Namespace) -> int:
         except (OSError, ValueError, KeyError, TypeError) as exc:
             print(f"早期問題待核，暫不派查 {type(exc).__name__}", file=sys.stderr)
     probe_batch = probes[:1]
-    review_batch = overdue[:room - len(probe_batch)]
+    # 標題屬現有待補分類，不再算一次研究件。新件與已醒等待仍先處理。
+    spare = room - len(probe_batch)
+    check_batch = coverage_review.select(groups, spare, history=bool(overdue),
+                                         day=current.astimezone(coverage_review.TPE).date())
+    assigned = {task["lead_id"] for task in check_batch}
+    review_batch = [r for r in overdue if r["lead_id"] not in assigned][:spare - len(check_batch)]
+    if checks.get("input"):
+        print(f"漏件核對 {checks}，本批另派 {len(check_batch)}，搜尋標題在段 0 補分", file=sys.stderr)
     subjects = [lead["lead_id"] for _, lead in lead_batch]
     subjects.extend(row["lead_id"] for row in review_batch
                     if (store["leads"][row["lead_id"]].get("recall") or {}).get("layer_question"))
@@ -481,6 +494,8 @@ def _cmd_drain(args: argparse.Namespace) -> int:
         ] + [
             {"kind": "early_probe", "lead": row} for row in probe_batch
         ] + [
+            {"kind": "coverage_review", "lead": row} for row in check_batch
+        ] + [
             {"kind": "recall_review", "lead": row} for row in review_batch
         ] + [
             {"kind": "withheld_unclassified_lead", "health": gap}
@@ -497,8 +512,22 @@ def _cmd_drain(args: argparse.Namespace) -> int:
                 item["deferred_context"] = dict(count=len(matches), latest=matches[0])
         print(json.dumps(rows, ensure_ascii=False, indent=2))
         return 0
-    _print_held_pending(store["leads"])
-    if not lead_batch and not classification_gaps and not overdue and not probe_batch:
+    _print_held_pending({k: r for k, r in store["leads"].items() if not r.get("search_origin")})
+    if checks.get("title_withheld"):
+        print(f"搜尋標題 {checks['title_withheld']} 則因限制或日期待核，先處理其餘可辦件")
+    if checks.get("title_to_classify"):
+        for row in store["leads"].values():
+            if (row.get("status") == "pending" and row.get("search_origin") and not row.get("radar_promotion")
+                    and coverage_review.reviewed(row, store, "標題")):
+                print(f"已核標題待補分 {row['lead_id']}｜核對結果 {row['coverage_checks'][-1]['result']}")
+    if checks.get("title_retry"):
+        print(f"搜尋標題 {checks['title_retry']} 則已記受阻，隔日再問，不占本輪")
+    for task in groups["標題"]:
+        print(f"  待補分 {task['lead_id']} {task['url']} {task['question']}｜回覆版本 {task['token']}")
+    if not lead_batch and not classification_gaps and not overdue and not probe_batch and not check_batch:
+        if limit and pending_count:
+            print(f"尚未分類 {pending_count} 則，可先補 {actionable}，另待重試或核對 {deferred_titles}")
+            return 0
         # ⚠⚠ **「上限為 0」與「真的沒有」不得同形**（L12／L13-2，2026-09-20 實測）。
         # Phase 2（D12）把 `drain_limit_per_run` 歸零讓 daily 不做研究，而本行原本一律印
         # 「佇列已空」——實測當天 `drain` 說空、`drain --limit 20` 卻列出 **14 件**。
@@ -532,6 +561,9 @@ def _cmd_drain(args: argparse.Namespace) -> int:
         print(f"  {p['question']}｜查核方向 {p['next']}｜原等待 {p['due']}")
         print(f"  轉回公司研究前核對 {p['confirm']}")
         print(f"  原件 {p['source']}｜反證 {p['disproof']}｜回覆版本 {p['token']}")
+    for task in check_batch:
+        print(f"漏件補查 {task['topic']} {task['lead_id']} {task['date']} {task['url']}")
+        print(f"  {task['question']}｜回覆版本 {task['token']}")
     if overdue:
         print(f"歷史回閱另有 {len(overdue)} 則待對原件，先處理當日收件")
         for row in review_batch:
@@ -638,7 +670,7 @@ def _cmd_triage_apply(args: argparse.Namespace) -> int:
         return fail("批次的 payload 或結果的 items 不是 list")
     in_batch = {str(row.get("lead_id")) for row in batch_rows if isinstance(row, dict)}
     sent = {str(row.get("lead_id")): row for row in batch_rows if isinstance(row, dict)}
-    from .intake_review import need_review
+    from .intake_review import need_review, relay
     from collections import Counter, defaultdict
     unsent = result.get("unsent", [])
     calls = result.get("triage_calls", [])
@@ -733,13 +765,12 @@ def _cmd_triage_apply(args: argparse.Namespace) -> int:
                 priority_flags={key: bool(flags.get(key)) for key in _APPLY_FLAG_KEYS},
                 classification=classification,
                 decided_by=str(item.get("decided_by") or "") or None,
+                covered_by=sent[lead_id].get("covered_by") if not go and relay(item) else None,
             )
             if question:
                 live["triage"]["layer_question"] = question
             if not go and kind:
-                live["triage"]["filter_kind"] = kind
-                if kind == "duplicate":
-                    live["triage"]["covered_by"] = sent[lead_id]["covered_by"]
+                live["triage"]["filter_kind"] = "duplicate" if relay(item) else kind
         except (leads.LeadStateError, OSError, ValueError) as exc:
             rejected.append({"lead_id": lead_id, "reason": str(exc)})
             continue

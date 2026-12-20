@@ -68,7 +68,9 @@ def state(row, entry):
         if receipt["follow"]:
             return "follow"
         return "reviewed"
-    if row.get("status") != entry["group"] or digest(row) != entry["version"]:
+    # 另一輪補讀的收據不改原件，也不能冒充本批回閱。
+    original = {k: v for k, v in row.items() if k != "coverage_checks"}
+    if row.get("status") != entry["group"] or digest(original) != entry["version"]:
         return "changed"
     if entry["group"] == "parked":
         # 只在版本與原名冊相同時取 first_seen。無從辨認的交本機核對。

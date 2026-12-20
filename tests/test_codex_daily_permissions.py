@@ -91,6 +91,8 @@ def test_every_retired_prefix_is_no_longer_allowed_by_the_parser(prefix: tuple[s
         (r".venv\Scripts\python.exe", r"crons\daily_task.py"),
         (r".venv\Scripts\python.exe", r"scripts\record_mechanical_observation.py"),
         (r".venv\Scripts\python.exe", "-m", "webapp", "serve"),
+        ("pwsh", "-File", r"scripts\deploy_webapp.ps1"),
+        (r".venv\Scripts\python.exe", "-m", "engine_b.radar", "apply"),
         ("git", "push", "origin", "master"),
         (r".venv\Scripts\python.exe", r"fetchers\edgar.py"),
         (r".venv\Scripts\python.exe", "-m", "engine_b.cli", "triage-apply"),

@@ -15,8 +15,13 @@ def _save(path, data):
 
 @pytest.fixture
 def run(tmp_path):
+    return _make_run(tmp_path)
+
+
+def _make_run(tmp_path, *urls):
+    # 用新 DailyRun 產生真實不同的輪次，共用當日原帳與收據。
     out = tmp_path / "heartbeat"
-    out.mkdir()
+    out.mkdir(exist_ok=True)
     (tmp_path / "empty.txt").write_text("合成", encoding="utf8")
     now = datetime(2026, 12, 17, 5, 10, tzinfo=timezone.utc)
     daily = daily_task.DailyRun(out_dir=out, clock=lambda: now)
@@ -43,7 +48,7 @@ def run(tmp_path):
                                        codex_policy={"profile": "daily", "web_search": bool(observe)})
         daily.llm_runner = fake
         daily._llm_propose(step, now)
-    _apply_radar(daily)
+    _apply_radar(daily, *urls)
     for kind in ("heartbeat", "brief"):
         (out / f"{kind}_{daily.date}.md").write_text("ok", encoding="utf8")
     for kind, status in (("brief_send", "sent"), ("drain_trigger", "triggered"), ("drain_run", "running")):
@@ -202,22 +207,23 @@ def test_radar_refusal_keeps_step_evidence_even_without_a_proposal(run):
     assert radar["calls"] == 1 and "缺本輪提議檔" in radar["errors"]
 
 
-def test_radar_duplicate_is_accounted_for_but_other_rejections_still_fail(run):
-    _apply_radar(run, "https://example.com/a", "https://EXAMPLE.com/a/#fragment")
+def test_radar_duplicate_is_accounted_for_but_other_rejections_still_fail(tmp_path):
+    run = _make_run(tmp_path, "https://example.com/a", "https://EXAMPLE.com/a/#fragment")
     result = check(run)
     assert result["status"] == "ok", result
     task = result["tasks"]["radar"]
     assert task["apply"]["new"] == task["apply"]["rejected"] == task["deduplicated"] == 1
-    _apply_radar(run, "https://example.com/a")  # 已在池內，整輪只有重複
+    run = _make_run(tmp_path, "https://example.com/a")  # 已在池內，整輪只有重複
     assert check(run)["status"] == "ok"
-    _apply_radar(run, "https://example.com/a", "https://example.com/b")
+    run = _make_run(tmp_path, "https://example.com/a", "https://example.com/b")
     assert check(run)["status"] == "failed"
 
 
 @pytest.mark.parametrize("damage", ["missing", "run", "date", "session", "count", "reason", "id",
                                      "url", "accepted", "daily", "negative", "bool", "other", "fact", "search"])
-def test_duplicate_needs_matching_radar_receipt(run, damage):
-    path = _apply_radar(run, "https://example.com/a", "https://example.com/a")
+def test_duplicate_needs_matching_radar_receipt(tmp_path, damage):
+    run = _make_run(tmp_path, "https://example.com/a", "https://example.com/a")
+    path = run.out_dir / f"radar_{run.date}.json"
     receipt = json.loads(path.read_text(encoding="utf8"))
     row = next(s for s in run.record["steps"] if s["key"] == "01e_radar_apply")
     if damage == "missing":
@@ -316,3 +322,52 @@ def test_completed_does_not_certify_mismatched_records(run, damage):
         rows["07c_classification_health"]["status"] = "failed"
     run.save_record()
     assert check(run)["status"] == {"health": "review", "brief": "pending"}.get(damage, "failed")
+
+
+@pytest.mark.parametrize("prior_items", [False, True])
+def test_two_real_runs_keep_daily_totals_and_verify_latest_separately(tmp_path, prior_items):
+    url = "https://example.com/a"
+    urls = [url, url] if prior_items else []
+    first = _make_run(tmp_path, *urls)
+    assert check(first)["status"] == "ok"
+    second = _make_run(tmp_path, *urls)
+    assert first.run_id != second.run_id
+    report = check(second)
+    assert report["status"] == "ok", report
+    assert report["tasks"]["radar"]["deduplicated"] == len(urls)
+    path = second.out_dir / f"radar_{second.date}.json"
+    record = json.loads(path.read_text(encoding="utf8"))
+    assert record["summary"]["searches"] == 2 and record["run_summary"]["searches"] == 1
+    assert record["summary"]["rejected"] == (3 if prior_items else 0)
+    assert record["summary"]["new"] == int(prior_items)
+    assert record["run_summary"]["new"] == 0
+    fields = ["summary", "run_summary", "earlier_runs", "queries", "run_rejected", "accepted", "word"]
+    if prior_items:
+        fields.append("prior_url")
+    for field in fields:
+        copy = json.loads(json.dumps(record))
+        if field in ("summary", "run_summary"):
+            copy[field]["searches"] += 1
+        elif field == "earlier_runs":
+            copy[field][0]["summary"]["searches"] += 1
+        elif field == "accepted":
+            copy[field].append({"lead_id": "extra"})
+        elif field == "word":
+            copy["queries"][-1] = "另一個查詢"
+        elif field == "prior_url":
+            prior = copy["earlier_runs"][0]
+            for rows in (prior["rejected"], prior["run_rejected"], copy["rejected"]):
+                rows[0]["url"] = "https://example.com/other"
+        else:
+            copy[field].append("extra")
+        _save(path, copy)
+        assert check(second)["status"] == "failed", field
+
+
+def test_original_single_run_receipt_stays_readable(run):
+    path = run.out_dir / f"radar_{run.date}.json"
+    receipt = json.loads(path.read_text(encoding="utf8"))
+    for key in ("earlier_runs", "run_summary", "run_rejected", "input_digest"):
+        receipt.pop(key)
+    _save(path, receipt)
+    assert check(run)["status"] == "ok"

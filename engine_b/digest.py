@@ -117,7 +117,8 @@ EXTERNAL_CLASSES: frozenset[str] = frozenset({"primary", "secondary"})
 
 def is_external(lead: Mapping[str, Any]) -> bool:
     """「lead 抓到的」＝外面來的（2026-10-07 第一輪試跑：①有兩句在講我們自己登記的研究題，那不是今天抓到的新東西）。"""
-    return str(lead.get("source_class") or "") in EXTERNAL_CLASSES
+    from .intake_review import title_only
+    return not title_only(lead) and str(lead.get("source_class") or "") in EXTERNAL_CLASSES
 
 
 def select_leads(store: Mapping[str, Any], *, now: datetime, hours: int = WINDOW_HOURS,
@@ -127,7 +128,7 @@ def select_leads(store: Mapping[str, Any], *, now: datetime, hours: int = WINDOW
     since = since if since is not None else now - timedelta(hours=hours)
     picked = []
     for lead in (store.get("leads") or {}).values():
-        seen = _stamp(lead.get("first_seen"))
+        seen = _stamp(lead.get("radar_received_at") or lead.get("first_seen"))
         decided = _stamp((lead.get("triage") or {}).get("decided_at"))
         if (seen and seen >= since) or (decided and decided >= since):
             picked.append(lead)
@@ -204,16 +205,21 @@ def build_request(leads_rows: Sequence[Mapping[str, Any]], radar_receipt: Mappin
                   impact_truncated: int = 0) -> dict[str, Any]:
     """LLM 要的那一份資料。**沒有任何持股、部位、私人路徑的欄位**——只有外部 lead 的公開內容與雷達收下的新聞；
     我們自己登記的研究題只計數、不給 LLM（它們不是今天抓到的）。"""
+    from .intake_review import title_only
+    withheld = {r["lead_id"] for r in leads_rows if title_only(r)}
     external = [lead for lead in leads_rows if is_external(lead)]
     rows = [_lead_row(lead) for lead in external[:MAX_LEADS]]
     radar_rows = []
     for item in (radar_receipt or {}).get("accepted") or ():
+        if item.get("lead_id") in withheld:
+            continue
         radar_rows.append({"lead_id": item.get("lead_id"), "scope": item.get("scope"), "title": item.get("title"),
                            "fact": item.get("fact"), "why": item.get("why"), "publisher": item.get("publisher")})
     return {"today": today.isoformat(), "sections": dict(SECTIONS), "section_caps": dict(SECTION_CAPS),
             "max_text_chars": MAX_TEXT_CHARS, "leads": rows, "radar": radar_rows,
-            "leads_total": len(external), "leads_given": len(rows), "internal_total": len(leads_rows) - len(external),
-            "impact_candidates": [dict(c) for c in impact_candidates], "impact_cap": IMPACT_CAP,
+            "leads_total": len(external), "leads_given": len(rows), "internal_total": len(leads_rows) - len(external) - len(withheld),
+            "search_review_total": len(withheld),
+            "impact_candidates": [dict(c) for c in impact_candidates if c.get("lead_id") not in withheld], "impact_cap": IMPACT_CAP,
             "impact_truncated": int(impact_truncated), "impact_sentence_chars": IMPACT_SENTENCE_CHARS}
 
 

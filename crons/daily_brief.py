@@ -8,7 +8,7 @@ Websearch 大事件 TL;DR、幾件事待我決定、健康度等等」。
 ① lead 抓了什麼：⑪c LLM 寫的 TL;DR（每句都指得回今天的 lead）；沒產生時退回程式組的來源計數與分流 go 的標題。
    上面是**我們做了哪些處理**（同日使用者：「我們做了哪些處理的數字也要印」）：分類幾則（go／no-go、LLM／互動）、
    還沒分類（其中無內文）、研究到終局幾條（入圖包／已入圖／停放；lead 的轉移紀錄 10-07 起才有）、待查（9E.1 前叫「待深挖」）。
-② 市場大事：雷達收據收下的每一則（事實首句 → 現在的處置）；收據不在才退回 LLM 摘要。
+② 市場大事：雷達收據收下的每一則（完整事實 → 現在的處置）；收據不在才退回 LLM 摘要。
 ③ 待你決定：pq2 要你決定的每一條，一條一塊（主詞、go 是什麼、不含什麼、圖會變什麼、建議）；前面是「可開待你選」——
    起始門都過、這一版敘事你還沒選的檔（進／不要／等到條件；2026-11-03 盲點修法第 18＋16 條），沒有編號、不進批次指令。
 ③b 等你提供的文件：向你要文件的每一條，**獨立一區、批次 go 不收**——提供文件才算 go（同日使用者：「隔離一區讓我知道
@@ -298,16 +298,20 @@ def leads_block(*, digest: Mapping[str, Any] | None, todays: Sequence[Mapping[st
     from engine_b.digest import is_external
 
     external = [lead for lead in todays if is_external(lead)]
-    internal = len(todays) - len(external)
-    fresh = [lead for lead in external if (seen := _stamp(lead.get("first_seen"))) is not None and seen >= since]
+    from engine_b.intake_review import title_only
+    withheld = {lead["lead_id"] for lead in todays if title_only(lead)}
+    internal = len(todays) - len(external) - len(withheld)
+    fresh = [lead for lead in external
+             if (seen := _stamp(lead.get("radar_received_at") or lead.get("first_seen"))) is not None and seen >= since]
     backlog = len(external) - len(fresh)
     families = Counter(_source_family(lead.get("source")) for lead in fresh)
     sub = (f"-# 外面新進 {len(fresh)}"
            + (f"（{'、'.join(f'{name} {n}' for name, n in families.most_common())}）" if fresh else "")
            + (f"＋前幾天進來、這輪才分類 {backlog}" if backlog else "")
+           + (f"＋搜尋補查 {len(withheld)}（不列為今日新聞）" if withheld else "")
            + (f"＋我們自己登記的研究題 {internal}（不摘要）" if internal else ""))
     lines = ["### ① Lead 抓了什麼", sub, *(processing or ()), "", "**今天的重點**"]
-    bullets = list((digest or {}).get("leads") or ())
+    bullets = [b for b in (digest or {}).get("leads") or () if not withheld.intersection(b.get("lead_ids") or ())]
     if bullets:
         lines.extend(f"- {b['text']}" for b in bullets)
         lines.append("-# 重點是 LLM 寫的摘要，每句指得回當天的 lead；判定只在互動 session")
@@ -434,7 +438,7 @@ def events_block(*, digest: Mapping[str, Any] | None, receipt: Mapping[str, Any]
                  impact: Mapping[str, Any] | None = None,
                  lead_states: Mapping[str, str] | None = None,
                  baseline: tuple[int, int] | None = None) -> list[str]:
-    """② 市場大事：**今天雷達收下的每一則都列**（事實首句 → 現在的處置，下一行小字是 LLM 看過的結果），沒收的附理由，
+    """② 市場大事：**今天雷達收下的每一則都列**（完整事實 → 現在的處置，下一行小字是 LLM 看過的結果），沒收的附理由，
     跟前幾天收過的標題很像的標「可能是同一件事」。
 
     2026-10-08 使用者：「tldr 只有三則，但你說收四則……還是 tldr 就把收的都包含上去？如果沒收但想讓我知道的就再註明」。
@@ -466,6 +470,10 @@ def events_block(*, digest: Mapping[str, Any] | None, receipt: Mapping[str, Any]
         low, high = baseline
         span = f"{low}–{high}" if low != high else f"{low}"
         sub += ("｜⚠ " if isinstance(new, int) and new < low else "｜") + f"過去兩週每天收 {span} 則"
+    gaps = (receipt.get("search_gaps") or {}).get("counts") or {}
+    if gaps.get("added") or gaps.get("deferred") or gaps.get("invalid_archive"):
+        sub += (f"｜搜尋標題另送補查 {gaps.get('added', 0)}、候補 {gaps.get('deferred', 0)}"
+                + (f"、存檔待核 {gaps['invalid_archive']}" if gaps.get("invalid_archive") else ""))
     lines = [head, sub]
     # 影響對照（雷達精進 C2）：確定性的「碰到」與 LLM 那一句都用 lead_id 對回這一則
     rows = {str(r.get("lead_id")): r for r in (impact or {}).get("rows") or () if isinstance(r, Mapping)}
@@ -478,10 +486,9 @@ def events_block(*, digest: Mapping[str, Any] | None, receipt: Mapping[str, Any]
         lead_id = str(item.get("lead_id") or "")
         status = (lead_states or {}).get(lead_id)
         tail, _verdicts = radar_item_tail(rows.get(lead_id), proposals.get(lead_id, ()), impact_ran=impact_ran)
-        # 半形逗號夾在兩個數字之間是千分位，不是斷句（2026-10-28：「收窄為 1,350 億」被切成「收窄為 1」）
-        first = re.split(r"[，。；;]|(?<!\d),|,(?!\d)",
-                         str(item.get("fact") or item.get("title") or item.get("url") or ""), maxsplit=1)[0]
-        line = f"- {_clip(first, 60)} → {SHORT_STATE_WORDS.get(str(status), str(status or 'lead 不在'))}"
+        # 雷達已經寫成一則事實。分段交給發送層，避免漏掉後半句或第二個量化條件。
+        fact = " ".join(str(item.get("fact") or item.get("title") or item.get("url") or "").split())
+        line = f"- {fact} → {SHORT_STATE_WORDS.get(str(status), str(status or 'lead 不在'))}"
         repeat = _possible_repeat(item, recent_accepted)
         if repeat is not None:
             line += f"（⚠ 可能跟 {str(repeat.get('_date', ''))[5:]} 收過的是同一件事）"

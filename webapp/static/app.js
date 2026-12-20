@@ -47,7 +47,7 @@ function closingBarsNote(budget) {
 /* ---------- APP 自己的程式新不新（Phase 6 Step 6.7b） ---------- */
 
 /* 長駐的 APP 會一直跑啟動時載入的程式（Phase 5 實測：09-10 起跑的 APP 一路用 09-10 的程式，新頁面全回 404，
-   畫面上沒有任何東西說「我是舊的」）。每次換頁問一次 /health：伺服器比對啟動時與現在的程式指紋（只做本機 stat）。
+   畫面上沒有任何東西說「我是舊的」）。每次換頁問一次 /health：伺服器比對啟動時與現在的程式指紋（只比後端 Python 內容）。
    ⚠ health 沒有 `code` 這一格＝伺服器比這份 app.js 舊（static 每次從磁碟讀，新畫面會先跑在舊伺服器上）——也要印。 */
 async function checkCodeFreshness() {
   let banner = document.getElementById('code-banner');
@@ -66,7 +66,7 @@ async function checkCodeFreshness() {
   const code = health && health.code;
   let text = null;
   if (!code) text = 'APP 跑的程式比這個畫面舊（健康檢查沒有程式指紋）——請重啟';
-  else if (code.stale) text = `APP 跑的是 ${code.started_at} 的程式，之後程式有更新——請重啟`;
+  else if (code.stale) text = `目前後端啟動於 ${code.started_at}，有新版等待部署。部署完成後會自動更新。`;
   banner.textContent = text || '';
   banner.title = (text && code)
     ? `啟動時 ${code.loaded.files} 個檔、最新改動 ${code.loaded.newest_at}｜現在 ${code.current.files} 個檔、最新改動 ${code.current.newest_at}（${code.scope}）`

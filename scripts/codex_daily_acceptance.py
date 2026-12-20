@@ -11,6 +11,7 @@ from crons.daily_task import DAILY_STEPS, OUT_DIR
 from crons.codex_step import SEARCH_TASKS
 from crons.llm_step import merge_search_records
 from engine_b import intake_review, leads, priority, radar
+from engine_b.history_review import digest
 
 # 正式產物檔名、批次欄位與提議欄位。套用步驟與完整性檢查依 Daily 清單核對。
 ARTIFACTS = {
@@ -30,16 +31,63 @@ def _read(folder: Path, name: str, day: str) -> dict:
     return data
 
 
-def _radar_deduplicated(folder, day, proposals, applied):
+def _radar_run(receipt, day, proposals, batch):
+    """先用逐輪明細重建全日收據。完成後，只有本輪的增量可以與本輪提議核對。"""
+    if not any(k in receipt for k in ("earlier_runs", "run_summary", "run_rejected", "input_digest")):
+        return receipt  # 舊版只有單輪
+    if receipt["input_digest"] != digest([proposals, batch]) or not isinstance(receipt["earlier_runs"], list):
+        raise ValueError("雷達輸入版本不符")
+    seen, total, accepted, rejected, queries = set(), {}, [], [], []
+    for part in [*receipt["earlier_runs"], receipt]:
+        if (part["date"] != day or part["schema"] != radar.RECEIPT_SCHEMA or not part["run_id"]
+                or part["run_id"] in seen or not isinstance(part["accepted"], list)
+                or not isinstance(part["rejected"], list) or not isinstance(part["queries"], list)):
+            raise ValueError("雷達各輪日期、編號或明細不符")
+        # 當日第一次可能是舊版。它的全日數亦為該輪數。
+        if not seen and "input_digest" not in part:
+            current, declined = part["summary"], part["rejected"]
+        else:
+            current, declined = part["run_summary"], part["run_rejected"]
+        n = len(accepted)
+        added = part["accepted"][n:]
+        words = part["queries"][len(queries):]
+        if (not isinstance(declined, list) or part["accepted"][:n] != accepted
+                or part["rejected"] != rejected + declined or part["queries"] != queries + words
+                or any(type(current[k]) is not int or current[k] < 0
+                       for k in ("new", "rejected", "proposed", "queries", *radar.REJECT_REASONS))
+                or current["new"] != len(added) or current["rejected"] != len(declined)
+                or current["proposed"] != len(added) + len(declined)
+                or any(current["new_" + k] != sum(r["scope"] == k for r in added) for k in radar.SCOPES)
+                or Counter(r["reason"] for r in declined) != Counter({k: current[k] for k in radar.REJECT_REASONS})
+                or current["queries"] != len(words)):
+            raise ValueError("雷達逐輪明細與計數不符")
+        seen.add(part["run_id"])
+        total = radar.day_summary(total, current)
+        accepted, rejected, queries = part["accepted"], part["rejected"], part["queries"]
+        langs = [radar.query_language(q) for q in queries]
+        if (digest(total) != digest(part["summary"]) or part["query_languages"] != langs
+                or total["query_languages"] != {k: langs.count(k) for k in radar.QUERY_LANGUAGES}
+                or len({r["lead_id"] for r in accepted}) != len(accepted)
+                or any(r["lead_id"] != leads.lead_id_for(r["url"]) for r in added)
+                or any(r["lead_id"] != leads.lead_id_for(r["url"]) for r in declined
+                       if r["reason"] == "duplicate" or "lead_id" in r)):
+            raise ValueError("雷達全日收據與各輪不符")
+    # 早先各輪只有日收據，本輪還能與搜尋原檔逐字對照。
+    if words != [str(q) for q in proposals["search"].get("queries") or ()]:
+        raise ValueError("雷達本輪搜尋字不符")
+    return dict(receipt, accepted=added, rejected=declined, summary=current)
+
+
+def _radar_deduplicated(folder, day, proposals, batch, applied):
     """用當輪收據核對去重。不能拿日後會變動的 lead 池當作當時的證明。"""
-    receipt = _read(folder, "radar", day)
+    receipt = _radar_run(_read(folder, "radar", day), day, proposals, batch)
     summary = applied["summary"]
     accepted, rejected = receipt["accepted"], receipt["rejected"]
     if not isinstance(accepted, list) or not isinstance(rejected, list):
         raise ValueError("雷達明細格式錯誤")
     if (receipt["schema"] != radar.RECEIPT_SCHEMA or receipt["date"] != day
             or receipt["run_id"] != proposals["run_id"] or receipt["sessions"] != proposals["sessions"]
-            or receipt["summary"] != summary or applied["rejected"] != rejected[:30]):
+            or digest(receipt["summary"]) != digest(summary) or applied["rejected"] != rejected[:30]):
         raise ValueError("雷達收據與本輪不符")
     for counts in (summary, receipt["summary"]):
         if any(type(counts[k]) is not int or counts[k] < 0
@@ -210,7 +258,7 @@ def _task(folder, day, run, rows, index):
             errors.append("初篩有真正拒收或補分明細不符")
     if task == "radar":
         try:
-            data["deduplicated"] = _radar_deduplicated(folder, day, proposals, applied)
+            data["deduplicated"] = _radar_deduplicated(folder, day, proposals, batch, applied)
         except (OSError, KeyError, TypeError, AttributeError, json.JSONDecodeError):
             errors.append("雷達套用收據缺漏或毀損")
         except ValueError as exc:

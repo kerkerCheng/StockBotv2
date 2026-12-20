@@ -43,7 +43,7 @@ def test_ocr_is_bounded_and_never_accepts_unreadable_or_foreign_paths(tmp_path):
 def test_context_and_exact_coverage_do_not_change_live_sources():
     entry = dict(lead_id="a", status="pending", source="x:test", title="A", raw_text="production volume ordered "*3,
                  refs=dict(radar_company_ids=["co:test"], relates_to=["w"]))
-    cover = dict(entry, lead_id="b", status="applied")
+    cover = dict(entry, lead_id="b", status="applied", url="https://example.org/post/b")
     store = dict(leads=dict(a=entry, b=cover))
     rows, counts = prepare([entry], store, {"watches": [dict(watch_id="w", condition="signed orders", note="私人")]})
     assert "review_watches" not in entry and counts["covered"] == counts["linked"] == 1
@@ -54,6 +54,10 @@ def test_context_and_exact_coverage_do_not_change_live_sources():
     del entry["refs"]["relates_to"]
     duplicate = dict(filter_kind="duplicate")
     assert not need_review(entry, sent, duplicate, store)
+    # 只有同文且沒有公開來源，不能沿用送審時的承接。
+    url = cover.pop("url")
+    assert need_review(entry, sent, duplicate, store)
+    cover["url"] = url
     cover["raw_text"] += "more"
     assert need_review(entry, sent, duplicate, store)
     assert need_review(dict(entry, raw_text="https://t.co/url"), sent, {}, store)

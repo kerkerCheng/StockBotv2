@@ -3494,6 +3494,15 @@ python -m briefing alpha-card COHR
 4. 更新 permission contract test，明確斷言允許項**與禁止的相鄰動詞**
 5. 用 scheduled task 的相同 sandbox／exact command 跑一次端到端 smoke test
 
+### 2026-12-20　Phase 10 搜尋與研究漏件、APP 部署
+
+1. Windows 既有 `engine_b.radar apply` 讀本機近 30 天搜尋和同日收據，按 URL 補 pending，僅採同次呼叫中動作與產品同現的公開標題。當日市場餘額最多三則。查收據的 `search_gaps.counts`，未配對、規則外、候補和損壞檔另外列。標題不自動取文、不冒充正式事件。原始事件與跨題核查在 `engine_b.cli drain --limit 12` 讀原案，從 2026-11-21 起的公開舊案與新案共用，受阻隔日再問。
+2. 已更新初篩提示和手動、排程共用研究流程。新件、已醒等待與早期問題先行。有餘額先取未核對的，之後按上次實查時間輪轉。同一批次交錯取最早和最新的轉述、跨題文件，每批各至多兩筆，歷史回閱另保留名額。受阻等待不占本輪新件。標題只計補查數，不進摘要與影響對照。同日額度合計正式與補查，重跑沿用收據。搜尋、未收與補查數按日合併，同一輪不重計。最後一次完整雷達收據與前版指紋隨 lead 一次寫入既有 source_state，日檔由此交付。若替換失敗，下次套用前先復原缺檔或已知前版。無法確認的版本會停收，保留日檔和原帳查明，不可刪檔重跑。用原 annotate 每次追加核對收據。無法核對保留原案，不轉寫知識或資本。
+3. 只使用原有讀取、公開查閱、register、triage、annotate，沒有新增外部主機、排程、付費或放行規則。開發部署另在正式樹推送後由開發流程執行 `& .\scripts\deploy_webapp.ps1`，預檢用 `-CheckOnly`。只認這份工作樹原啟動命令及 127.0.0.1:8790。重啟會短暫斷線。失敗檢查出錯步驟與健康頁，不重開整組服務。
+4. 權限與收件回歸用 `python -m pytest tests/test_codex_daily_permissions.py tests/test_phase10_coverage.py tests/test_codex_daily_acceptance.py`。部署、外部雷達套用和直接開服均不放入 Codex 無人排程規則。
+5. 用 `python -m scripts.codex_daily_acceptance --date YYYY-MM-DD` 核對逐輪收據、當日累計和本輪提議。更換輸入須開新一輪。先前的輸入指紋與收件明細保留在日收據。存檔待核按問題日期去重，後輪成功仍保留當日提示。原件另有追源網址時，核實為公開才可承接轉述，網址變動就重查。
+6. 用暫存副本走 radar apply、drain、annotate、同日重跑和跨日取件，正式樹唯讀核對 drain 和 APP 健康。次日再驗自然收件、補分和實際查完的各自數量。回退程式保留 lead、判斷及收據，不回填當年發布日、不重寄。
+
 ### SessionStart hook 的分工（2026-09-08 重審）
 
 **重審結論：兩個 hook 都留，刪掉的是一支沒有呼叫端的死碼。**

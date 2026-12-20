@@ -81,7 +81,7 @@ async def health(request: Request) -> Response:
         "materialized_count": len(store.tickers()),
         "state_kinds": _state(request).kinds(),
         "request_path": "read-only：no LLM、no authority write、no external fetch、no model execution",
-        # Phase 6 Step 6.7b：這個 process 跑的程式是不是啟動之後又改過（只做本機 stat）。首頁頂端據此印橫幅。
+        # Phase 6 Step 6.7b：這個 process 跑的程式是不是啟動之後又改過（只讀本機後端程式）。首頁頂端據此印橫幅。
         "code": code_status(request.app.state.code_loaded, request.app.state.code_root),
     })
 

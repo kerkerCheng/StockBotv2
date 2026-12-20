@@ -382,6 +382,65 @@ def rotation_coverage(receipt_dir: Path, *, today: date, todays: Sequence[str], 
     return covered
 
 
+_DELIVERY = "web_radar:last_delivery"
+
+
+def _publish_receipt(path: Path, receipt):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(receipt, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def _recover_receipt(store, folder: Path, today: date):
+    """先補上最後一次已提交但還沒送到的收據。只接受缺檔或已知的前版。"""
+    from . import leads
+    from .history_review import digest
+
+    saved = leads.get_source_state(store, _DELIVERY)
+    if not saved:
+        return
+    receipt = saved["receipt"]
+    day = date.fromisoformat(receipt["date"])
+    if (day > today or receipt["schema"] != RECEIPT_SCHEMA or not receipt.get("run_id")
+            or digest(receipt) != saved["version"]):
+        raise ValueError("前次提交的收據版本或日期無法確認，暫停收件")
+    path = folder / f"radar_{day.isoformat()}.json"
+    if path.exists():
+        on_disk = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(on_disk, dict) or not on_disk:
+            raise ValueError("前次收據格式異常，不覆寫未知版本")
+        version = digest(on_disk)
+        if version not in (saved["version"], saved["previous"]):
+            raise ValueError("前次收據與原帳不符，不覆寫未知版本")
+    else:
+        version = None
+    for item in [*receipt["accepted"], *(receipt.get("search_gaps") or {}).get("added", [])]:
+        if item["lead_id"] not in store["leads"]:
+            raise ValueError("前次收據有收件遺失，暫停收件")
+    if version == saved["version"]:
+        return
+    _publish_receipt(path, receipt)
+
+
+def day_summary(previous, current):
+    """合併兩輪計數。每日上限、輪替池及設定仍採本輪，不把設定相加。"""
+    if not previous:
+        return dict(current)
+    total = dict(current)
+    for field in ("queries", "searches", "search_urls", "proposed", "rejected", "related", "new",
+                  "new_market", "new_theme", "new_watch", "new_layer", "published_unparsed",
+                  "theme_unknown", "scope_unknown", "layer_unknown", "relates_to_unknown",
+                  "relates_to_resolved_prefix", *REJECT_REASONS):
+        a, b = previous.get(field, 0), current.get(field, 0)
+        total[field] = a + b if type(a) is int and type(b) is int else None
+    total["query_languages"] = {
+        k: (previous.get("query_languages") or {}).get(k, 0) + current["query_languages"][k]
+        for k in QUERY_LANGUAGES}
+    total["no_material_change"] = bool(previous.get("no_material_change") and current["no_material_change"])
+    return total
+
+
 def apply(result_path: Path, batch_path: Path, run_id: str, *, store_path: Path | None = None,
           receipt_dir: Path = OUT_DIR, today: date | None = None, registry: Any = None,
           now: datetime | None = None) -> dict[str, Any]:
@@ -419,6 +478,29 @@ def apply(result_path: Path, batch_path: Path, run_id: str, *, store_path: Path 
     registry = registry or get_registry()
     path = Path(store_path) if store_path else leads.DEFAULT_LEADS_PATH
     store = leads.load(path)
+    from .history_review import digest
+    receipt_path = receipt_dir / f"radar_{today.isoformat()}.json"
+    _recover_receipt(store, receipt_dir, today)
+    previous = {}
+    identity = digest([result, batch])
+    if receipt_path.exists():
+        previous = json.loads(receipt_path.read_text(encoding="utf-8"))
+        if (previous.get("schema") != RECEIPT_SCHEMA or previous.get("date") != today.isoformat()
+                or not previous.get("run_id") or not isinstance(previous.get("accepted"), list)):
+            raise ValueError("當日收據無法核對，不覆寫")
+        for before in [previous, *previous.get("earlier_runs", [])]:
+            if before["run_id"] == run_id:
+                if before.get("input_digest") != identity:
+                    raise ValueError("同輪輸入變更或缺原始指紋，不覆寫收據")
+                return {"summary": before["run_summary"], "rejected": before.get("run_rejected", before["rejected"]),
+                        "replayed": True}
+    earlier = list(previous.get("accepted", []))
+    if any(item["lead_id"] not in store["leads"] for item in earlier):
+        raise ValueError("當日收件與原帳不符，不覆寫")
+    market = {item["lead_id"] for item in earlier if item["scope"] == "market"}
+    other = {item["lead_id"] for item in earlier if item["scope"] != "market"}
+    supplements = {k for k, row in store["leads"].items()
+                   if (row.get("search_origin") or {}).get("added_on") == today.isoformat()}
 
     accepted: list[dict[str, Any]] = []
     rejected: list[dict[str, Any]] = []
@@ -453,13 +535,18 @@ def apply(result_path: Path, batch_path: Path, run_id: str, *, store_path: Path 
             reject("url_not_in_search")
             continue
         lead_id = leads.lead_id_for(url)
-        if key in seen or lead_id in store["leads"]:
+        existing = store["leads"].get(lead_id)
+        # 較早只有搜尋標題，後來正式提議仍可補入事實。先前的來源、收據與狀態保留。
+        promote = (existing and existing.get("search_origin") and existing.get("status") == "pending"
+                   and not existing.get("refs") and not existing.get("raw_text") and not existing.get("media")
+                   and existing.get("url") == allowed[key])
+        if key in seen or (existing and not promote):
             reject("duplicate", lead_id=lead_id)
             continue
         seen.add(key)
         # 兩層各算各的上限：市場大事不擠掉在追的題目，反過來也一樣
-        if (scope == "market" and counts["new_market"] >= max_market) or \
-                (scope != "market" and counts["new_theme"] + counts["new_watch"] >= max_items):
+        if (scope == "market" and lead_id not in supplements and len(market | supplements) >= max_market) or (
+                scope != "market" and len(other) >= max_items):
             reject("over_cap", scope=scope)
             continue
         published, unparsed = _published(item.get("published_at"), today=today)
@@ -478,12 +565,17 @@ def apply(result_path: Path, batch_path: Path, run_id: str, *, store_path: Path 
         counts["relates_to_unknown"] += sum(1 for _, r in resolved if not r)
         counts["relates_to_resolved_prefix"] += sum(1 for w, r in resolved if r and r != w)
         company_ids, raw_names = resolve_entities(item.get("entities") or (), registry)
-        lead_id, is_new = leads.register(store, source=f"{SOURCE_PREFIX}{theme}", url=allowed[key],
-                                         title=titles.get(key) or str(item.get("title") or "").strip(),
-                                         published_at=published, seen_at=stamp, source_class="secondary")
-        if not is_new:                       # register 說已存在（並發寫入的極端情形）——照重複算，不碰它
-            reject("duplicate", lead_id=lead_id)
-            continue
+        current_title = titles.get(key) or str(item.get("title") or "").strip()
+        if promote:
+            leads.promote_search_title(existing, run_id=run_id, source=f"{SOURCE_PREFIX}{theme}",
+                                       title=current_title or fact, published_at=published, stamp=stamp)
+        else:
+            lead_id, is_new = leads.register(store, source=f"{SOURCE_PREFIX}{theme}", url=allowed[key],
+                                             title=current_title, published_at=published, seen_at=stamp,
+                                             source_class="secondary")
+            if not is_new:
+                reject("duplicate", lead_id=lead_id)
+                continue
         refs: dict[str, Any] = {"radar_run": run_id, "radar_fact": fact, "radar_scope": scope}
         for ref_key, value in (("radar_why", item.get("why")), ("radar_publisher", item.get("publisher"))):
             if str(value or "").strip():
@@ -497,6 +589,7 @@ def apply(result_path: Path, batch_path: Path, run_id: str, *, store_path: Path 
         if company_ids:
             refs["radar_company_ids"] = company_ids
         leads.annotate_refs(store, lead_id, refs=refs)
+        (market if scope == "market" else other).add(lead_id)
         counts["new"] += 1
         counts[f"new_{scope}"] += 1
         counts["related"] += int(bool(relates))
@@ -506,8 +599,6 @@ def apply(result_path: Path, batch_path: Path, run_id: str, *, store_path: Path 
                          "relates_to": relates, "scope": scope, "layer": layer or None, "title": titles.get(key) or None,
                          "fact": fact, "why": str(item.get("why") or "").strip() or None,
                          "publisher": str(item.get("publisher") or "").strip() or None})
-    if accepted:
-        leads.save(store, path)
     queries = [str(q) for q in search.get("queries") or ()]
     query_langs = [query_language(q) for q in queries]          # 每一個搜尋字的語言（9D.6；與 queries 同序）
     summary = {**counts, "rejected": len(rejected), "no_material_change": bool(result.get("no_material_change")),
@@ -516,13 +607,44 @@ def apply(result_path: Path, batch_path: Path, run_id: str, *, store_path: Path 
                "max_market_items": max_market, "rotation_layers": len(rotation_nodes),
                "rotation_pool": batch.get("rotation_pool"), "rotation_error": batch.get("rotation_error"),
                "rotation_covered_7d": len(rotation_coverage(receipt_dir, today=today, todays=rotation_nodes))}
-    receipt = {"schema": RECEIPT_SCHEMA, "run_id": run_id, "date": today.isoformat(), "summary": summary,
+    # 日收據保留各輪事實，逐輪來源與未採用理由另存，不拿本輪搜尋替舊事實背書。
+    prior_runs = previous.get("earlier_runs", [])
+    if previous:
+        prior_runs = [*prior_runs, {k: v for k, v in previous.items() if k != "earlier_runs"}]
+    daily_summary = day_summary(previous.get("summary"), summary)
+    receipt = {"schema": RECEIPT_SCHEMA, "run_id": run_id, "date": today.isoformat(), "summary": daily_summary,
+               "input_digest": identity, "earlier_runs": prior_runs, "run_summary": summary,
                "rotation": rotation_nodes,
-               "accepted": accepted, "rejected": rejected, "queries": queries, "query_languages": query_langs,
+               "accepted": earlier + accepted, "rejected": previous.get("rejected", []) + rejected,
+               "run_rejected": rejected, "queries": previous.get("queries", []) + queries,
+               "query_languages": previous.get("query_languages", []) + query_langs,
                "sessions": list(result.get("sessions") or ())}
-    receipt_dir.mkdir(parents=True, exist_ok=True)
-    (receipt_dir / f"radar_{today.isoformat()}.json").write_text(
-        json.dumps(receipt, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    from .radar_gaps import supplement
+    effective_now = now or datetime.now(timezone.utc)
+    # 只用這次已通過的搜尋與配對存檔。補查另計，不得混入已採用事實或同日重跑翻倍。
+    from .discovery import TPE
+    if effective_now.astimezone(TPE).date() == today:
+        try:
+            receipt["search_gaps"] = supplement(store, receipt_dir, today=today, now=effective_now,
+                                                current=(result, receipt))
+        except (ValueError, TypeError, OSError, KeyError, AttributeError) as exc:
+            receipt["search_gaps"] = {"counts": {"invalid_archive": 1}, "invalid_days": [today.isoformat()],
+                                      "error": type(exc).__name__}
+    # 搜尋與拒收按實際呼叫相加。補查按當日 lead 去重，候補則以本輪剩餘為準。
+    if gaps := receipt.get("search_gaps"):
+        receipt["run_search_gaps"] = gaps
+        todays = {item["lead_id"]: item for item in [
+            *(previous.get("search_gaps") or {}).get("added", []),
+            *gaps.get("earlier_today", []), *gaps.get("added", [])]}
+        # 同一存檔重讀多輪只報一次，後輪成功不抹去前輪的異常。
+        invalid = sorted(set((previous.get("search_gaps") or {}).get("invalid_days", []))
+                         | set(gaps["invalid_days"]))
+        receipt["search_gaps"] = {"added": list(todays.values()), "invalid_days": invalid,
+                                  "counts": {**gaps["counts"], "added": len(todays), "invalid_archive": len(invalid)}}
+    # 和收件一次存檔。即使替換日檔中斷，原帳仍有完整的最後一份交付，下一輪先復原再收件。
+    leads.set_source_state(store, _DELIVERY, receipt=receipt, version=digest(receipt), previous=digest(previous))
+    leads.save(store, path)
+    _publish_receipt(receipt_path, receipt)
     return {"summary": summary, "rejected": rejected}
 
 

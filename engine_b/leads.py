@@ -345,6 +345,20 @@ def register(
     return lead_id, True
 
 
+def promote_search_title(lead, *, run_id, title, source, published_at, stamp):
+    """同址的正式提議取代待查標題。先留舊版本，再用本次內容重建所有衍生欄位。"""
+    from .intake_review import title_only
+    if (not title_only(lead) or lead.get("status") != "pending" or lead.get("refs")
+            or lead.get("raw_text") or lead.get("media") or not title.strip() or not run_id):
+        raise LeadStateError("只能提升尚待查核且未補入其他原文的搜尋標題")
+    lead["search_version"] = {k: lead[k] for k in ("title", "source", "published_at", "content_updated_at",
+                                                  "entities", "themes") if k in lead}
+    lead.update(title=title, source=source, published_at=published_at, content_updated_at=stamp,
+                radar_promotion=run_id, radar_received_at=stamp)
+    lead["entities"] = _entities_for(lead)
+    lead["themes"] = _themes_for(lead)
+
+
 def _entities_for(lead: dict[str, Any]) -> dict[str, list[str]]:
     from engine_b.entities import extract_entities
 
@@ -823,6 +837,8 @@ def advance(
     if to_status not in ALL_STATUSES:
         raise LeadStateError(f"未知狀態：{to_status}")
     cleaned_ref = validate_ref_updates(ref) if ref else {}
+    if "coverage_check" in cleaned_ref:
+        raise LeadStateError("漏件回查只用 annotate 獨立記錄")
     if "early_check" in cleaned_ref:
         raise LeadStateError("早期追查只用 annotate 獨立記錄")
     if "recall_outcome" in cleaned_ref:
@@ -831,6 +847,9 @@ def advance(
     if kind is not None and kind not in TRACE_TRIGGER_KINDS:
         raise LeadStateError(f"trace_trigger_kind 未登記：{kind!r}（{sorted(TRACE_TRIGGER_KINDS)}）")
     lead = _require(store, lead_id)
+    from .intake_review import title_only
+    if lead["status"] == "pending" and title_only(lead):
+        raise LeadStateError("搜尋標題須經原件核查及 triage，受阻用 coverage_check 登記次日補查")
     refs_before = lead.get("refs") or {}
     previous = str(refs_before.get("trace_status") or "").strip()
     incoming = str(cleaned_ref.get("trace_status") or "").strip()
@@ -950,6 +969,12 @@ def annotate_refs(
         raise ValueError("refs 不可為空")
     cleaned = validate_ref_updates(refs)
     lead = _require(store, lead_id)
+    if "coverage_check" in cleaned:
+        from . import coverage_review
+        if len(cleaned) != 1:
+            raise LeadStateError("漏件回查須獨立記錄")
+        coverage_review.record(store, lead_id, cleaned["coverage_check"], now=datetime.now(timezone.utc))
+        return lead
     if "early_check" in cleaned:
         from engine_b import early_research, event_watch
         if len(cleaned) != 1:
@@ -1493,6 +1518,7 @@ def triage(
     decided_at: str | None = None,
     decided_by: str | None = None,
     classified_by: str | None = None,
+    covered_by: str | None = None,
 ) -> dict[str, Any]:
     """對 pending lead 下 triage 判斷，轉入 triaged_go／triaged_no_go。
 
@@ -1525,6 +1551,25 @@ def triage(
     if classified_by is not None and classification is None:
         raise ValueError("classified_by 只能配 PASS 的 classification 一起寫")
     lead = _require(store, lead_id)
+    from .intake_review import relay, covered, title_only
+    linked = False
+    checked_no_change = False
+    if title_only(lead):
+        from .coverage_review import reviewed
+        if not reviewed(lead, store, "標題"):
+            raise LeadStateError("搜尋標題未核原件，先補查或保留待處理")
+        result = lead["coverage_checks"][-1]["result"]
+        linked = result == "承接"
+        checked_no_change = result == "無新增"
+        if go != (result == "已核原文"):
+            raise LeadStateError("讀到新增原文走 PASS，已有承接或無新增才排除")
+    if not go:
+        if covered_by or (relay({"reason": reason}) and not (linked or checked_no_change)):
+            if not covered_by:
+                covered_by = next((key for key in re.findall(r"lead_[0-9a-f]{32}", reason)
+                                   if covered(lead, store["leads"].get(key))), None)
+            if not covered(lead, store["leads"].get(covered_by)):
+                raise LeadStateError("未核到同一事實的承接者，請先追原件或 PASS")
     target = "triaged_go" if go else "triaged_no_go"
     if target not in ALLOWED_TRANSITIONS[lead["status"]]:
         raise LeadStateError(f"只能對 pending lead triage；現況 {lead['status']}")
@@ -1557,6 +1602,14 @@ def triage(
         "decided_at": stamp,
         "priority_flags": flags,
     }
+    if linked:
+        triage_record["search_owner"] = lead["coverage_checks"][-1]["owner"]
+    if not go and covered_by:
+        triage_record["covered_by"] = covered_by
+        original = (store["leads"][covered_by].get("refs") or {}).get("trace_original_url")
+        if original:
+            triage_record["covered_original_url"] = original
+        triage_record["filter_kind"] = "duplicate"
     if decided_by:
         triage_record["decided_by"] = str(decided_by)
     if classification_record is not None:

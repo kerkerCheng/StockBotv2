@@ -361,7 +361,7 @@ def test_radar_fact_is_not_cut_at_a_thousands_separator() -> None:
     receipt = {"summary": {"searches": 11, "new": 1, "new_market": 1, "new_theme": 0, "new_watch": 0},
                "accepted": [{"scope": "market", "title": "Meta", "fact": fact, "lead_id": "lead_m"}]}
     lines = events_block(digest=None, receipt=receipt, digest_problem=None, radar_problem=None)
-    assert lines[2].startswith("- Meta 將資本支出指引收窄為 1,350 億至 1,450 億美元 →")   # 千分位不切；「, 並」照切
+    assert lines[2].startswith(f"- {fact} →")   # 千分位和後半句都保留
 
 
 def test_long_lines_are_clipped_at_punctuation_not_inside_a_number_or_word() -> None:

@@ -197,6 +197,10 @@
         "value_type": "string",
         "description": "當輪原件缺口。fetch_failed、parse_failed、not_disclosed、future_event、restricted、resolved"
       },
+      "coverage_check": {
+        "value_type": "string",
+        "description": "僅供 annotate 回覆原始事件或同份文件的跨題核查，按當前原件版本追加收據"
+      },
       "early_check": {
         "value_type": "string",
         "description": "僅供 annotate 對當前公開早期問題留一筆主動追查收據，獨立於等待和正式分軌"

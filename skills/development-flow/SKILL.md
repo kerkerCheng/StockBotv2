@@ -263,6 +263,8 @@ HUMAN SUMMARY
 
 ## Step 5｜STEP_RESULT（八欄，缺一不可）
 
+StockBot 正式本機工作樹部署到 master 時，push 成功後、放寫鎖前執行 `& .\scripts\deploy_webapp.ps1`。腳本只在後端版本落後時重啟並驗健康。前端只需重新整理，研究資料照原流程更新。只有部署失敗才通知使用者。此步限開發部署，研究、Daily 與其他工作樹都不跑。
+
 ```
 STEP_RESULT
 Current Phase:        
