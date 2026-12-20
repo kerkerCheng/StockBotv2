@@ -1,0 +1,24 @@
+SOURCE: Tower Semiconductor 6-K（2026 年 9 月第 2 號，2026-09-17）——與 NewPhotonics 聯名新聞稿：PH18DA 平台上雷射整合（異質整合 InP）的光引擎 PIC 開始大量出貨（800G 到 1.6T），6.4T NPO 晶片組 2027 上半年開始量產出貨
+URL: https://www.sec.gov/Archives/edgar/data/928876/000117891326004535/zk2636128.htm
+PUBLISHED: 2026-09-17（accession 0001178913-26-004535；EDGAR 受理 2026-09-17T10:01:14Z）
+RETRIEVED: 2026-12-20（Python urllib＋通用 UA 抓 HTML、去標籤）
+STORAGE: repo_excerpt（新聞稿有限節錄）
+NOTE: 供應商與它的客戶聯名發的稿（雙方自述；NewPhotonics 是以色列的無晶圓廠矽光子晶片公司、沒上市），沒寫數量、金額或終端買方。12-14 做深沒讀到這一份（蒐證包的事件清單從 08-17 跳到 10-13）；敘事 ib_cfc48327f8a83656 的量級格寫「雷射整合…11 月開始初期量產」，日期錯：9 月 17 日已發稿說開始大量出貨；11 月 2 日第三季法說回頭稱 initial production for NewPhotonics、說還不在營收模型裡（tsem_q3_2026_call_official_ir_transcript_excerpt.txt）。兩份自述的措辭不同（稿：high-volume shipments／法說：initial production），量都沒給。磊晶是誰供的沒寫（IQE 那條加碼條件 ew_4481 沒碰到）。稿尾公司簡介另寫 Tower 與 STMicroelectronics 共用義大利 Agrate 的 300mm 廠。
+
+[EXCERPT — 6-K 新聞稿之有限逐字引文]
+
+"On September 17, 2026, the Registrant and NewPhotonics® Announce Beginning of High-Volume Shipments of Laser Integrated, Serviceable Optical Engine PICs for Scale-Out and Scale Up AI Interconnect"
+
+"Companies commercialize scale manufacturability of 800G to 1.6T PICs in external pluggable and CPX MSA compliant NPO socket pluggable solutions built on PH18DA platform designed for high-density monolithic laser integration, SOAs, modulators and detectors"
+
+"Shipping volume production PICs today support data rates from 800G to 1.6T, with future volume manufacturing planned at 6.4T NPO solutions suitable for scale-out and scale-up architectures."
+
+"The collaboration leverages the high-volume PH18DA silicon photonics (SiPho) technology platform featuring heterogeneously integrated InP components enabling monolithic integration of lasers, semiconductor optical amplifiers (SOAs), modulators, and photodetectors on a single photonic integrated circuit."
+
+"Volume shipment of NewPhotonics NPG102 PIC products for 800G and 1.6T feature 200G-per-lane designs and heterogeneously integrated lasers on a monolithic PIC enable customers to leverage optical signal processing in a unified architecture that delivers power efficiency, bandwidth density, and manufacturing consistency. The CPX-MSA compliant NPC505 chipsets for 6.4T will begin volume shipment in 1H27."
+
+[Tower 射頻事業部副總 Ed Preisler]
+"NewPhotonics is a valued partner and the first to bring heterogenous laser-integrated optical engines on the PH18DA platform into high-volume production, marking an important milestone in scaling optical connectivity for next-generation AI infrastructure."
+
+[公司簡介]
+"Tower Semiconductor currently owns one operating facility in Israel (200mm), two in the U.S. (200mm), and two in Japan (200mm and 300mm) which it owns through its 51% holdings in TPSCo and shares a 300mm facility in Agrate, Italy with STMicroelectronics."

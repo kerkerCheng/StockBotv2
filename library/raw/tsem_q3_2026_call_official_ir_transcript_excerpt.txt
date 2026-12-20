@@ -1,0 +1,44 @@
+SOURCE: Tower Semiconductor 2026 年第三季法說會逐字稿（發行人官網投資人關係頁發布的 PDF：「Tower Semiconductor (Q3 2026 Earnings) November 3, 2026」）——矽光子第三季營收、產能三倍與 7.2 億美元一季、2029 長約、價格條款、雷射整合不在模型
+URL: https://ir.towersemi.com/static-files/9b81b24b-caa5-4a70-8545-40c79b88aca8
+PUBLISHED: 2026-11-02（法說會日期；PDF 標題寫 November 3, 2026＝以色列時間；同日 6-K accession 0001178913-26-004949）
+RETRIEVED: 2026-12-20（Python urllib＋通用 UA 抓 PDF、pypdf 抽字；行與行以一個空白相接）
+STORAGE: repo_excerpt（逐字稿有限節錄）
+NOTE: 發行人自己發布的逐字稿（不是 SEC 申報；內容是發行人自述＝L8 弱證據，但沒有機器轉錄的錯字風險）。12-14 做深用的是第三方機器轉錄（gloom.sh：tsem_q3_2026_call_capacity_ltas_2029_excerpt.txt、tsem_q3_2026_call_pricing_targets_discounting_excerpt.txt、tsem_q3_2026_call_inp_laser_integration_excerpt.txt），12-20 拿這份逐一核：第三季矽光子約 2.4 億、產能三倍、7.2 億一季、Fab 7 每月約 1 萬片→4 萬片、增量毛利率 55%–58%、200mm 利用率 85%–90%、deeply discounting、set a bar of a starting position、reasonable with our customers 全部對得上。兩處更正：①第三方轉錄的「new photonics」是客戶名 NewPhotonics（雷射整合的初期量產客戶；它與 Tower 2026-09-17 已發聯名稿說開始大量出貨，見 tsem_6k_20260917_newphotonics_laser_integrated_pic_hvm_excerpt.txt）；②價格那句官方稿是「what our contract do」（單數），第三方轉錄寫「contracts」。說話者：產能 7.2 億一季與 55%–58% 是財務長 Oren Shirazi；價格條款、2.85–2.9 億美元年化、10,000→40,000 片與「billions of dollars of long-term agreements」是執行長 Russell Ellwanger。
+
+[EXCERPT — 發行人官網逐字稿之有限逐字引文]
+
+[CEO prepared remarks — p.3]
+"Our Silicon Photonics business is experiencing exceptional growth. To support accelerating customer demand, we are expanding capacity across four manufacturing sites, a business that contributed approximately 240 million of Silicon Photonics revenue in Q3 2026 alone."
+
+"Additionally, the execution of our released Track-1 300-millimeter expansion is progressing ahead of schedule with all tools ordered and slotted with full production starts targeted for Q3 2027, including the Track-1 300-millimeter expansion, our Silicon Photonics start capacity is targeted to increase by 3x versus the level that supported the Q3 2026, 250 million SiPho -- or 240 million SiPho shipments."
+
+"Importantly, this capacity is spoken for. Through a combination of signed agreements and contracts in advanced stages of negotiation, we have secured customer demand commitments for both 200-millimeter and 300-millimeter production and now having extended it to include 2029, at which time our incremental Track-2 plan capacity ramp is well underway, ultimately, quadrupling our 300-millimeter Japan capacity."
+
+[CEO prepared remarks — laser integration, p.4]
+"In one such example, we announced initial production for NewPhotonics with a new technology where we integrated Indium phosphide lasers within our silicon photonics die. This is done through a die to wafer attached in indium phosphide epi-chiplets, further processed in our factory to create a final die that incorporates indium phosphide lasers within our Silicon Photonics."
+
+[prepared remarks — utilization, p.6]
+"During the third quarter, all of our 200-millimeter fabs operated at utilization levels of 85% to 90%. Our 300-millimeter 12-inch fab continues to be fully utilized, well above our 85% utilization model."
+
+"As a summary point, our Q4 '26 SiPho annualized run rate is expected to exceed $1.1 billion with significant target further increases in Q1 '27."
+
+[Q&A — CEO, run rate at Q3 2027 start rates, p.10]
+"But the capacity, if you go against the multiplications that I talked about, that would give somewhere of a $2.85 billion to $2.9 billion SiPho run rate as of Q3 start rates. However, that is really not 100% accurate, because it does not include what we're doing with integrated laser. So that is outside of it and on top of it and a substantial forecast in and of itself."
+
+[Q&A — CFO, incremental gross margin, p.10]
+"And this is why the long-term model, I don't think has the 65% incremental gross margin that we saw this quarter and has like 55%, 58% annually. And so, we repeat our same forecast of 55% to 58% incremental gross profit."
+
+[Q&A — CEO, pricing, p.11]
+"Our long-term contracts include pricing targets. There's been maybe some inputs from time to time that curtails price increases, but it does the opposite as new players possibly come into the game. One way that they try to get into market is by deeply discounting. Now those that deeply discount typically do it because they don't compete technically. But what our contract do is that they set a bar of a starting position, not that if market really with demand, some lowering of prices that we wouldn't adhere to being reasonable with our customers."
+
+[Q&A — CFO, capacity per quarter, p.13]
+"Tripling it means 720 million, not 960 million, so 720 million per quarter run rate towards I think it was quoted answer -- a question about 2028, or rather the Q3 27 capacity baseline can support capacity 720 million a quarter. So time four, it's 2.8 billion, which Russell mentioned, right? Not 960 million."
+
+[Q&A — CEO, Fab 7 quadrupling, p.13]
+"So, I'm not saying that we are gated at the 2.8 billion. There's integrated lasers or many things that do not include into that. If we're talking specifically about the quadrupling, we're quadrupling what we're talking of the present capacity, which is somewhere about 10,000 wafer per month in our Fab 7, 300- millimeter, and that will be quadrupled to 40,000 wafer per month, approximately. I mean, we don't know the exact numbers as of yet, the build hasn't been done."
+
+[Q&A — CEO, long-term agreements, p.16]
+"We really are engaged in billions of dollars of long-term agreements. Customers will never sign up to being the end of '26 now, not '27, not just '28 but 2029, unless they have faith that, number one, you can ship wafers on time at the highest quality."
+
+[Q&A — CEO, integrated laser not in model, p.18]
+"Our elite customers there are very, very committed for growth, with very strong forecast. And again, those are numbers that are not yet within the model, but they can be very appreciable, especially as one could imagine, the -- there are appreciably higher ASPs, against a very good baseline to begin with."

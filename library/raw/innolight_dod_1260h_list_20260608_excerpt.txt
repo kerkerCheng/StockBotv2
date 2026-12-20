@@ -1,0 +1,23 @@
+SOURCE: 美國國防部「Entities Identified as Chinese Military Companies Operating in the United States in Accordance with Section 1260H」名單（2026-06-08 版，PDF）——中際旭創（Zhongji Innolight）列入；附律所 WilmerHale 2026-06-11 客戶通訊對這份名單法律效果的說明
+URL: https://media.defense.gov/2026/Jun/08/2003945537/-1/-1/1/ENTITIES-IDENTIFIED-AS-CHINESE-MILITARY-COMPANIES-OPERATING-IN-THE-UNITED-STATES-IN-ACCORDANCE-WITH-SECTION-1260H.PDF
+URL2: https://www.wilmerhale.com/en/insights/client-alerts/20260611-pentagon-adds-65-new-entities-to-the-1260h-list-of-chinese-military-companies
+PUBLISHED: 2026-06-08（國防部名單；網址路徑的日期）／2026-06-11（律所通訊）
+RETRIEVED: 2026-12-20（Python urllib＋通用 UA；PDF 用 pypdf 抽字）
+STORAGE: repo_excerpt（政府名單與律所說明之有限節錄）
+NOTE: 名單是一手（美國政府）；法律效果那三句是律所的整理（第三方），不是法條原文——FY2024 NDAA 第 805 條本身這次沒讀。與 TSEM 的關係：旭創是 Tower 四座廠的 cornerstone 客戶（Tower 聯名稿，自述）。這份名單限制的是美國國防部向名單公司（及其控制的公司）採購：2026-06-30 起不得直接簽約，2027-06-30 起不得採購「含它們生產或開發的貨或服務」的貨或服務，但含它們零件的整機或零件不在此限——不是進口禁令，也沒限制 Tower 出貨給旭創；所以 TSEM 反證第 5 條（ew_4477：美國對中國光收發器的進口或對中國光學廠的出貨限制正式生效）沒碰到。12-14 做深與敘事 ib_cfc48327f8a83656 都沒寫到這份名單（自家庫原本沒有「1260H」與旭創的紀錄）。新易盛不在這份名單上（全文搜 Eoptolink 0 筆）。
+
+[EXCERPT — 國防部名單（一手）之有限逐字引文]
+
+"The Deputy Secretary of Defense has determined that the following entities qualify for designation as “Chinese military companies,” are engaged in providing commercial services, manufacturing, producing, or exporting (as required by Section 1260H(g)(2)(B)(ii)), and operate directly or indirectly in the United States (as required by Section 1260H(a)) in accordance with section 1260H:"
+
+"Zhongji Innolight Co., Ltd. (Innolight)"
+
+"• InnoLight is indirectly owned by SASAC and directly affiliated with MIIT (Section 1260H(g)(2)(B)(i)(I))."
+
+[EXCERPT — WilmerHale 客戶通訊（第三方）之有限逐字引文]
+
+"On June 8, 2026, the US Department of Defense/War (the Department or the Pentagon) released an updated version of its list of “Chinese Military Companies” operating in the United States, pursuant to the requirements of Section 1260H of the National Defense Authorization Act (NDAA) for Fiscal Year 2021 (the 1260H List)."
+
+"Entity Ban : Effective June 30, 2026, the Pentagon is prohibited from entering into, renewing or extending a contract for the procurement of goods, services or technology with an entity on the 1260H List or with an entity subject to their control."
+
+"Product Ban : Effective June 30, 2027, the Pentagon is prohibited from entering into, renewing or extending a contract for the procurement of goods or services that “include goods or services produced or developed by” a 1260H entity or an entity subject to the control of a 1260H entity. However, this product-based prohibition does not prohibit acquisitions of end items or components that contain components (or subcomponents) from 1260H entities."
