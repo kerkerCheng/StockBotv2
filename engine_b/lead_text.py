@@ -53,7 +53,7 @@ HELD = frozenset(STATUSES) - SENDABLE
 def offline_status(lead: Mapping[str, Any], *, text_dir: Path = TEXT_DIR) -> str:
     """不連網判斷分類器看得到什麼：`raw_text`｜`radar_fact`｜`self_described`｜`cached`｜`missing`（要抓）。
     存檔照 `semantic_prescreen.cached_text` 的同一條規則：#105 之前只存了封面的 6-K／8-K 算 `missing`。"""
-    from .intake_review import title_only
+    from .lead_state import title_only
     if title_only(lead):
         return "missing"
     if str(lead.get("raw_text") or "").strip():
@@ -82,7 +82,8 @@ def body_fetcher_for(lead: Mapping[str, Any]) -> Callable[[], str | None] | None
     Form 4 淹沒），叫醒預篩的「抓得到嗎」也照舊（L12：同一個函式不承載兩種意思）。"""
     from fetchers.edgar import fetch_form4_text, is_ownership_xsl_url
 
-    if lead.get("search_origin"):
+    from .lead_state import search_sourced
+    if search_sourced(lead):
         # 只看到搜尋標題。保留未讀狀態，交研究輪查公開原件，不讓取文器直接跟隨外部網址。
         return None
     url = str(lead.get("url") or "")

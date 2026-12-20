@@ -7,7 +7,8 @@ import hashlib
 import json
 from pathlib import Path
 
-from .intake_review import given, need_review
+from .intake_review import need_review
+from .lead_state import digest, given, history_local_only as local_only
 
 ROOT = Path(__file__).resolve().parents[1] / "library/private/research_notes/phase10-recall-20261219"
 CAMPAIGN = "phase10-20261219"
@@ -20,10 +21,6 @@ TPE = timezone(timedelta(hours=8))
 DIGEST = "7cd7cfcc5234b611c2da3ae22aa5ed9b93027a3261de20e8d07cc320a71a5865"
 
 
-def digest(obj):
-    return hashlib.sha256(json.dumps(obj, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
-
-
 def manifest(root=ROOT):
     path = root / ROSTER
     if not path.exists():
@@ -32,16 +29,6 @@ def manifest(root=ROOT):
     if hashlib.sha256(raw).hexdigest() != DIGEST:
         raise ValueError("回撈名冊或原件有變動，暫停舊件")
     return {r["id"]: r for r in map(json.loads, raw.splitlines())}
-
-
-def local_only(row):
-    refs = row.get("refs") or {}
-    return (str(row.get("source", "")).split(":")[0] not in {"x", "edgar", "mops", "mfn", "web_radar"}
-            or not str(row.get("url", "")).startswith("https://")
-            or str(refs.get("trace_requires_user")).lower() in {"1", "true", "yes"}
-            or refs.get("trace_gap") == "restricted"
-            or any(refs.get(k) for k in ("trace_user_document", "storage_permission",
-                                        "trace_storage_permission", "trace_access_method")))
 
 
 def manual(row, outcome, stamp):

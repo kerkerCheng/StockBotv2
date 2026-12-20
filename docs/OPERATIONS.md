@@ -3496,12 +3496,24 @@ python -m briefing alpha-card COHR
 
 ### 2026-12-20　Phase 10 搜尋與研究漏件、APP 部署
 
-1. Windows 既有 `engine_b.radar apply` 讀本機近 30 天搜尋和同日收據，按 URL 補 pending，僅採同次呼叫中動作與產品同現的公開標題。當日市場餘額最多三則。查收據的 `search_gaps.counts`，未配對、規則外、候補和損壞檔另外列。標題不自動取文、不冒充正式事件。原始事件與跨題核查在 `engine_b.cli drain --limit 12` 讀原案，從 2026-11-21 起的公開舊案與新案共用，受阻隔日再問。
+1. Windows 既有 `engine_b.radar apply` 首輪接續時讀本機近 30 天及 2026-12-20 當時的 30 日搜尋檔和同日收據。之後讀本輪搜尋、前輪已保存的候補及仍有問題的舊檔。按 URL 補 pending，僅採同次呼叫中動作與產品同現的公開標題。當日市場餘額最多三則。查收據的 `search_gaps.counts`，未配對、規則外、候補和損壞檔另外列。標題不自動取文、不冒充正式事件。原始事件與跨題核查在 `engine_b.cli drain --limit 12` 讀原案，從 2026-11-21 起的公開舊案與新案共用，受阻隔日再問。
 2. 已更新初篩提示和手動、排程共用研究流程。新件、已醒等待與早期問題先行。有餘額先取未核對的，之後按上次實查時間輪轉。同一批次交錯取最早和最新的轉述、跨題文件，每批各至多兩筆，歷史回閱另保留名額。受阻等待不占本輪新件。標題只計補查數，不進摘要與影響對照。同日額度合計正式與補查，重跑沿用收據。搜尋、未收與補查數按日合併，同一輪不重計。最後一次完整雷達收據與前版指紋隨 lead 一次寫入既有 source_state，日檔由此交付。若替換失敗，下次套用前先復原缺檔或已知前版。無法確認的版本會停收，保留日檔和原帳查明，不可刪檔重跑。用原 annotate 每次追加核對收據。無法核對保留原案，不轉寫知識或資本。
 3. 只使用原有讀取、公開查閱、register、triage、annotate，沒有新增外部主機、排程、付費或放行規則。開發部署另在正式樹推送後由開發流程執行 `& .\scripts\deploy_webapp.ps1`，預檢用 `-CheckOnly`。只認這份工作樹原啟動命令及 127.0.0.1:8790。重啟會短暫斷線。失敗檢查出錯步驟與健康頁，不重開整組服務。
-4. 權限與收件回歸用 `python -m pytest tests/test_codex_daily_permissions.py tests/test_phase10_coverage.py tests/test_codex_daily_acceptance.py`。部署、外部雷達套用和直接開服均不放入 Codex 無人排程規則。
+4. 權限與收件回歸用 `python -m pytest tests/test_phase10_consistency.py tests/test_codex_daily_permissions.py tests/test_phase10_coverage.py tests/test_codex_daily_acceptance.py`。部署、外部雷達套用和直接開服均不放入 Codex 無人排程規則。
 5. 用 `python -m scripts.codex_daily_acceptance --date YYYY-MM-DD` 核對逐輪收據、當日累計和本輪提議。更換輸入須開新一輪。先前的輸入指紋與收件明細保留在日收據。存檔待核按問題日期去重，後輪成功仍保留當日提示。原件另有追源網址時，核實為公開才可承接轉述，網址變動就重查。
 6. 用暫存副本走 radar apply、drain、annotate、同日重跑和跨日取件，正式樹唯讀核對 drain 和 APP 健康。次日再驗自然收件、補分和實際查完的各自數量。回退程式保留 lead、判斷及收據，不回填當年發布日、不重寄。
+
+### 10E 每輪收件核對
+
+- 用上一節第 5 步驗收。逐輪的 `run_search_gaps.continuity` 在原日收據，`found` 記本輪觀察，`imported` 記換版或重讀的舊案，`existing` 記已在原帳的識別，`waiting` 記仍未補收的原始標題、搜尋日、輪次和期限。補收在 `run_search_gaps.added`。用原帳最後一次提交復原，不可以從今日結果推回昨日查詢。舊版只留最後一輪的資料無從補證。
+- 市場事件先用名額，補查每日最多三則。先收今日新題，舊件按原到期日輪轉。候補首次觀察後第 30 天列到期仍待查，每次未收記原因與次日再查。補收後原題只在原 lead 補分，`python -m engine_b.cli drain --limit 12` 和 Daily 共用原件判讀。檔案未核或額度不足仍佔待查，不可回報完成研究。
+**排程權限核對（2026-12-20，10E）**
+
+1. Windows 雷達準備、套用、初篩與原有研究讀取命令不變。準備只在當天要替換舊版輸入時，在原私人 heartbeat 目錄原子封存 `radar_cutover_日期.json`。先從已提交的原帳核對批次與搜尋，舊版缺輸入指紋時只能驗日期、執行識別和搜尋呼叫。沒有新增外部來源、排程或模型。
+2. 換批前舊資料不符即停止本步，不覆蓋原始檔。當日首輪沒有前輪補收收據就沒有可抵的額度。若原帳出現今日已補收、舊日檔卻未逐筆列明，不能用搜尋結果代替實收。保留原檔，不要手改日期或重跑以取代它。隔日以新的台北收件日計算，舊件仍在原帳，舊版可核標題仍由首次接手補讀。若原帳保存的是舊版已交付收據，且舊日另有未列在該收據的手動補收，跨日只逐件核對舊收據明列的項目。其餘識別在接手日的 `search_gaps.legacy_extra` 列出，Daily 提示差異，同日重跑保留，隔日不再重報。原收據明列而缺漏或變動仍會擋下。新版收據不適用此例外。失敗後同日可重試，隔日接手能讀同一份封存。無法補證的歷史日列未核，不能手改舊收據。保留封存與原版輸入的同等存取限制。
+3. 沿用原有權限，準備只寫批次和換版輸入副本，套用仍須正式寫鎖。無新增命令、命令前綴、主機或權限。自動與手動核對原件都在原件降級時重開。無研究判讀或人工關卡變動。
+4. 比對當輪 `candidate_digest`、逐輪選取與全日收據，核對原帳既有收件的來源、首次收件日及補收日。先按台北日期找同日確實已發的補收明細，再驗原帳；跨日不沿用前日已花額度。同日重跑不重用額度。若回退，保留原帳、最後一次完整提交、日收據與封存。舊版無法承接新版候補，不用舊版覆寫交接。
+5. 在暫存副本跑 `python -m pytest tests/test_phase10_consistency.py tests/test_phase10_coverage.py tests/test_codex_daily_acceptance.py tests/test_radar.py`。自然跨日另以 `python -m scripts.codex_daily_acceptance --date YYYY-MM-DD` 核對執行日，勿以模擬當正式成功。
 
 ### SessionStart hook 的分工（2026-09-08 重審）
 

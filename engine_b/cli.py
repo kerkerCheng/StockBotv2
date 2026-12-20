@@ -451,7 +451,7 @@ def _cmd_drain(args: argparse.Namespace) -> int:
         entries, overdue = {}, []
     # 新件佔滿就不送舊案；補分類還沒完成時也要先處理新件。
     from datetime import datetime, timezone
-    from . import coverage_review
+    from . import coverage_review, lead_state
     current = datetime.now(timezone.utc)
     groups, checks = coverage_review.tasks(store, current)
     deferred_titles = checks.get("title_retry", 0) + checks.get("title_withheld", 0)
@@ -512,13 +512,12 @@ def _cmd_drain(args: argparse.Namespace) -> int:
                 item["deferred_context"] = dict(count=len(matches), latest=matches[0])
         print(json.dumps(rows, ensure_ascii=False, indent=2))
         return 0
-    _print_held_pending({k: r for k, r in store["leads"].items() if not r.get("search_origin")})
+    _print_held_pending({k: r for k, r in store["leads"].items() if not lead_state.title_only(r)})
     if checks.get("title_withheld"):
         print(f"搜尋標題 {checks['title_withheld']} 則因限制或日期待核，先處理其餘可辦件")
     if checks.get("title_to_classify"):
         for row in store["leads"].values():
-            if (row.get("status") == "pending" and row.get("search_origin") and not row.get("radar_promotion")
-                    and coverage_review.reviewed(row, store, "標題")):
+            if (row.get("status") == "pending" and lead_state.title_result(row, store)):
                 print(f"已核標題待補分 {row['lead_id']}｜核對結果 {row['coverage_checks'][-1]['result']}")
     if checks.get("title_retry"):
         print(f"搜尋標題 {checks['title_retry']} 則已記受阻，隔日再問，不占本輪")

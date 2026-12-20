@@ -5,9 +5,10 @@ from collections import Counter
 from datetime import date, datetime, timedelta
 import re
 
-from . import history_review, intake_review
+from . import history_review, lead_state
 from .discovery import TPE
-from .early_research import public_access, public_text, public_url
+from .early_research import public_text, public_url
+from .lead_state import reviewed
 
 # 啟用日往前 30 日（含當日）。不採滑動截止，未查不能隨日期消失。
 START = date(2026, 11, 21)
@@ -23,70 +24,16 @@ QUESTIONS = {
 
 def _kind(row, store):
     status = row.get("status")
-    if status == "pending" and intake_review.title_only(row):
+    if status == "pending" and lead_state.title_only(row):
         return "標題"
-    if status == "triaged_no_go":
-        triage = row.get("triage") or {}
-        proof = store["leads"].get(triage.get("covered_by"))
-        if triage.get("search_owner") or intake_review.title_only(row):
-            return None if reviewed(row, store, "標題") else "轉述"
-        original = ((proof or {}).get("refs") or {}).get("trace_original_url")
-        if intake_review.relay(triage) and (not intake_review.covered(row, proof)
-                                            or original != triage.get("covered_original_url")):
-            return "轉述"
+    if status == "triaged_no_go" and lead_state.relay_needs_check(row, store):
+        return "轉述"
     if status in {"parked", "applied"}:
         text = " ".join(str(v or "") for v in (row.get("title"), row.get("url"),
                         (row.get("refs") or {}).get("radar_fact")))
         if row.get("form_type") in {"10-K", "10-Q", "20-F"} or DOCUMENT.search(text):
             return "跨題"
     return None
-
-
-def _version(row, kind):
-    # 獨立回閱結果不影響原文，原件、處置、限制變更一律失效。
-    ignore = {"coverage_checks", "recall", "recall_checks"}
-    if kind == "標題":
-        ignore.update(("status", "triage", "transitions"))  # 開始研究不改原件，實際變動仍由 refs 與內文核對。
-    return history_review.digest([kind, {k: v for k, v in row.items() if k not in ignore}])
-
-
-def _has_original(other):
-    if not other.get("search_origin"):
-        return True
-    # 搜尋標題與正式雷達提議都不足以證明讀到原件。依當下公開追源或同版原文核查收據。
-    refs = other.get("refs") or {}
-    if (other.get("status") in {"parked", "applied"} and refs.get("trace_status") == "original_obtained"
-            and public_access({**refs, "trace_gap": None} if refs.get("trace_gap") == "resolved" else refs)):
-        return True
-    check = (other.get("coverage_checks") or [{}])[-1]
-    return (other.get("status") in {"triaged_go", "researching"} and check.get("kind") == "標題"
-            and check.get("result") == "已核原文" and check.get("version") == _version(other, "標題")
-            and check.get("source") == other["url"] and bool(check.get("at")))
-
-
-def _owner(store, row, key, url):
-    other = store["leads"].get(key)
-    refs = (other or {}).get("refs") or {}
-    if (other and key != row["lead_id"] and other.get("url") == url and intake_review.public_original(other)
-            and other.get("status") in {"pending", "triaged_go", "researching", "applied", "parked"}
-            and _has_original(other) and not other["source"].startswith("x:")
-            and not re.match(r"https://(?:[a-z]+\.)?(?:twitter|x)\.com/", url, re.I)):
-        identity = [other.get(k) for k in ("lead_id", "source", "url", "title", "raw_text", "media",
-                                            "published_at", "content_updated_at")]
-        if "trace_original_url" in refs:
-            identity.append([refs.get(k) for k in ("trace_original_url", "trace_original_date", "trace_origin_entity")])
-        return history_review.digest(identity)
-    return None
-
-
-def reviewed(row, store, kind):
-    last = (row.get("coverage_checks") or [{}])[-1]
-    if (not intake_review.public_original(row) or last.get("version") != _version(row, kind)
-            or last.get("kind") != kind or not last.get("at")):
-        return False
-    return ((last.get("result") in {"無新增", "已核原文"} and kind != "轉述") or (last.get("result") == "承接"
-            and bool(last.get("owner_version"))
-            and last["owner_version"] == _owner(store, row, last.get("owner"), last.get("source"))))
 
 
 def _task(row, store, now, counts):
@@ -104,7 +51,7 @@ def _task(row, store, now, counts):
         if kind == "標題":
             counts["title_withheld"] += 1
         return None
-    if day < START or not intake_review.public_original(row):
+    if day < START or not lead_state.public_original(row):
         counts["outside" if day < START else "restricted"] += 1
         if kind == "標題":
             counts["title_withheld"] += 1
@@ -114,7 +61,7 @@ def _task(row, store, now, counts):
             counts["title_to_classify"] += 1
         counts["reviewed"] += 1
         return None
-    version = _version(row, kind)
+    version = lead_state.version(row, kind)
     checks = row.get("coverage_checks") or []
     last = (checks or [{}])[-1]
     if (last.get("version") == version and last.get("result") == "受阻"
@@ -173,7 +120,7 @@ def record(store, lid, value, *, now):
         raise ValueError("核對當前版本與權限，填版本｜承接、已核原文、無新增或受阻｜公開網址｜頁段｜原題外發現或對照｜承接編號或原因")
     token, result, url, location, finding, owner = parts
     kind = task["topic"]
-    owner_version = _owner(store, row, owner, url) if result == "承接" else None
+    owner_version = lead_state.owner_version(store, row, owner, url) if result == "承接" else None
     if result == "承接" and not owner_version:
         raise ValueError("承接須指向另一筆同網址、可公開核對且未排除的原件")
     if result == "已核原文" and kind != "標題":
@@ -183,7 +130,7 @@ def record(store, lid, value, *, now):
             raise ValueError("轉述須有承接原件，取不到就記受阻")
         if url != row["url"]:
             raise ValueError("無新增須對回本份文件網址與頁段")
-    receipt = dict(at=now.isoformat(), kind=kind, version=_version(row, kind), token=token,
+    receipt = dict(at=now.isoformat(), kind=kind, version=lead_state.version(row, kind), token=token,
                    result=result, source=url, location=location, finding=finding, owner=owner, owner_version=owner_version)
     if result == "受阻":
         receipt["retry"] = (now.astimezone(TPE).date() + timedelta(days=1)).isoformat()

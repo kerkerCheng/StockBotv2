@@ -117,7 +117,7 @@ EXTERNAL_CLASSES: frozenset[str] = frozenset({"primary", "secondary"})
 
 def is_external(lead: Mapping[str, Any]) -> bool:
     """「lead 抓到的」＝外面來的（2026-10-07 第一輪試跑：①有兩句在講我們自己登記的研究題，那不是今天抓到的新東西）。"""
-    from .intake_review import title_only
+    from .lead_state import title_only
     return not title_only(lead) and str(lead.get("source_class") or "") in EXTERNAL_CLASSES
 
 
@@ -205,7 +205,7 @@ def build_request(leads_rows: Sequence[Mapping[str, Any]], radar_receipt: Mappin
                   impact_truncated: int = 0) -> dict[str, Any]:
     """LLM 要的那一份資料。**沒有任何持股、部位、私人路徑的欄位**——只有外部 lead 的公開內容與雷達收下的新聞；
     我們自己登記的研究題只計數、不給 LLM（它們不是今天抓到的）。"""
-    from .intake_review import title_only
+    from .lead_state import title_only
     withheld = {r["lead_id"] for r in leads_rows if title_only(r)}
     external = [lead for lead in leads_rows if is_external(lead)]
     rows = [_lead_row(lead) for lead in external[:MAX_LEADS]]

@@ -30,6 +30,8 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
+from .radar_gaps import DELIVERY as _DELIVERY, previous_delivery, verify_origins
+
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "library" / "private" / "heartbeat"
 BATCH_SCHEMA = "radar-batch-v1"
@@ -301,6 +303,12 @@ def prepare(run_id: str, out: Path, *, max_items: int, today: date | None = None
                 "condition_ids": dict((plan or {}).get("condition_ids") or {}), "rotation_pool": (plan or {}).get("pool"),
                 "rotation_error": plan_error}
     out.parent.mkdir(parents=True, exist_ok=True)
+    # 先封存上一版的搜尋及請求，再由本步換批、下一步換搜尋檔。
+    if out.name == f"radar_batch_{today}.json":
+        from . import leads
+        from .radar_gaps import preserve_legacy
+        preserve_legacy(out.parent, today, store_path=(leads.DEFAULT_LEADS_PATH
+                        if out.parent.resolve() == OUT_DIR.resolve() else None))
     out.write_text(json.dumps(envelope, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return {"themes": len(request["themes"]), "watched_conditions": len(request["watched_conditions"]),
             "max_items": request["max_items"], "market_topics": len(request["market_topics"]),
@@ -382,7 +390,6 @@ def rotation_coverage(receipt_dir: Path, *, today: date, todays: Sequence[str], 
     return covered
 
 
-_DELIVERY = "web_radar:last_delivery"
 
 
 def _publish_receipt(path: Path, receipt):
@@ -397,13 +404,12 @@ def _recover_receipt(store, folder: Path, today: date):
     from . import leads
     from .history_review import digest
 
-    saved = leads.get_source_state(store, _DELIVERY)
-    if not saved:
+    receipt, _ = previous_delivery(store, today)
+    if receipt is None:
         return
-    receipt = saved["receipt"]
+    saved = leads.get_source_state(store, _DELIVERY)
     day = date.fromisoformat(receipt["date"])
-    if (day > today or receipt["schema"] != RECEIPT_SCHEMA or not receipt.get("run_id")
-            or digest(receipt) != saved["version"]):
+    if receipt["schema"] != RECEIPT_SCHEMA or not receipt.get("run_id"):
         raise ValueError("前次提交的收據版本或日期無法確認，暫停收件")
     path = folder / f"radar_{day.isoformat()}.json"
     if path.exists():
@@ -446,6 +452,7 @@ def apply(result_path: Path, batch_path: Path, run_id: str, *, store_path: Path 
           now: datetime | None = None) -> dict[str, Any]:
     """驗證後寫 lead，回傳 `{summary, rejected}`（daily 的套用步驟把最後一行 JSON 收進執行紀錄）。"""
     from engine_b import leads
+    from engine_b.lead_state import can_promote
     from engine_b.themes import load_themes
     from identity.registry import get_registry
 
@@ -488,6 +495,7 @@ def apply(result_path: Path, batch_path: Path, run_id: str, *, store_path: Path 
         if (previous.get("schema") != RECEIPT_SCHEMA or previous.get("date") != today.isoformat()
                 or not previous.get("run_id") or not isinstance(previous.get("accepted"), list)):
             raise ValueError("當日收據無法核對，不覆寫")
+        verify_origins(store, previous, stamp=today.isoformat())
         for before in [previous, *previous.get("earlier_runs", [])]:
             if before["run_id"] == run_id:
                 if before.get("input_digest") != identity:
@@ -499,8 +507,7 @@ def apply(result_path: Path, batch_path: Path, run_id: str, *, store_path: Path 
         raise ValueError("當日收件與原帳不符，不覆寫")
     market = {item["lead_id"] for item in earlier if item["scope"] == "market"}
     other = {item["lead_id"] for item in earlier if item["scope"] != "market"}
-    supplements = {k for k, row in store["leads"].items()
-                   if (row.get("search_origin") or {}).get("added_on") == today.isoformat()}
+    supplements = {r["lead_id"] for r in verify_origins(store, previous, stamp=today.isoformat())}
 
     accepted: list[dict[str, Any]] = []
     rejected: list[dict[str, Any]] = []
@@ -537,9 +544,7 @@ def apply(result_path: Path, batch_path: Path, run_id: str, *, store_path: Path 
         lead_id = leads.lead_id_for(url)
         existing = store["leads"].get(lead_id)
         # 較早只有搜尋標題，後來正式提議仍可補入事實。先前的來源、收據與狀態保留。
-        promote = (existing and existing.get("search_origin") and existing.get("status") == "pending"
-                   and not existing.get("refs") and not existing.get("raw_text") and not existing.get("media")
-                   and existing.get("url") == allowed[key])
+        promote = existing and can_promote(existing) and existing.get("url") == allowed[key]
         if key in seen or (existing and not promote):
             reject("duplicate", lead_id=lead_id)
             continue
@@ -619,28 +624,28 @@ def apply(result_path: Path, batch_path: Path, run_id: str, *, store_path: Path 
                "run_rejected": rejected, "queries": previous.get("queries", []) + queries,
                "query_languages": previous.get("query_languages", []) + query_langs,
                "sessions": list(result.get("sessions") or ())}
-    from .radar_gaps import supplement
+    from .radar_gaps import FLOW, candidate_digest, supplement
     effective_now = now or datetime.now(timezone.utc)
     # 只用這次已通過的搜尋與配對存檔。補查另計，不得混入已採用事實或同日重跑翻倍。
     from .discovery import TPE
     if effective_now.astimezone(TPE).date() == today:
-        try:
-            receipt["search_gaps"] = supplement(store, receipt_dir, today=today, now=effective_now,
-                                                current=(result, receipt))
-        except (ValueError, TypeError, OSError, KeyError, AttributeError) as exc:
-            receipt["search_gaps"] = {"counts": {"invalid_archive": 1}, "invalid_days": [today.isoformat()],
-                                      "error": type(exc).__name__}
+        receipt["candidate_schema"] = FLOW
+        receipt["search_gaps"] = supplement(store, receipt_dir, today=today, now=effective_now,
+                                            current=(result, receipt))
+    elif leads.get_source_state(store, _DELIVERY).get("receipt", {}).get("candidate_schema"):
+        raise ValueError("收件日期不符，不可越過上輪候補")
     # 搜尋與拒收按實際呼叫相加。補查按當日 lead 去重，候補則以本輪剩餘為準。
     if gaps := receipt.get("search_gaps"):
         receipt["run_search_gaps"] = gaps
-        todays = {item["lead_id"]: item for item in [
-            *(previous.get("search_gaps") or {}).get("added", []),
-            *gaps.get("earlier_today", []), *gaps.get("added", [])]}
+        todays = gaps["earlier_today"] + gaps["added"]
         # 同一存檔重讀多輪只報一次，後輪成功不抹去前輪的異常。
         invalid = sorted(set((previous.get("search_gaps") or {}).get("invalid_days", []))
                          | set(gaps["invalid_days"]))
-        receipt["search_gaps"] = {"added": list(todays.values()), "invalid_days": invalid,
+        legacy_extra = previous.get("search_gaps", {}).get("legacy_extra", gaps["legacy_extra"])
+        receipt["search_gaps"] = {"added": todays, "invalid_days": invalid, "legacy_extra": legacy_extra,
+                                  "reason": gaps["continuity"]["reason"], "retry_on": gaps["continuity"]["retry_on"],
                                   "counts": {**gaps["counts"], "added": len(todays), "invalid_archive": len(invalid)}}
+        summary["candidate_digest"] = daily_summary["candidate_digest"] = candidate_digest(receipt)
     # 和收件一次存檔。即使替換日檔中斷，原帳仍有完整的最後一份交付，下一輪先復原再收件。
     leads.set_source_state(store, _DELIVERY, receipt=receipt, version=digest(receipt), previous=digest(previous))
     leads.save(store, path)

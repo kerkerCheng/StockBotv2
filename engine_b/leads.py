@@ -347,9 +347,8 @@ def register(
 
 def promote_search_title(lead, *, run_id, title, source, published_at, stamp):
     """同址的正式提議取代待查標題。先留舊版本，再用本次內容重建所有衍生欄位。"""
-    from .intake_review import title_only
-    if (not title_only(lead) or lead.get("status") != "pending" or lead.get("refs")
-            or lead.get("raw_text") or lead.get("media") or not title.strip() or not run_id):
+    from .lead_state import can_promote
+    if not can_promote(lead) or not title.strip() or not run_id:
         raise LeadStateError("只能提升尚待查核且未補入其他原文的搜尋標題")
     lead["search_version"] = {k: lead[k] for k in ("title", "source", "published_at", "content_updated_at",
                                                   "entities", "themes") if k in lead}
@@ -847,7 +846,7 @@ def advance(
     if kind is not None and kind not in TRACE_TRIGGER_KINDS:
         raise LeadStateError(f"trace_trigger_kind 未登記：{kind!r}（{sorted(TRACE_TRIGGER_KINDS)}）")
     lead = _require(store, lead_id)
-    from .intake_review import title_only
+    from .lead_state import title_only
     if lead["status"] == "pending" and title_only(lead):
         raise LeadStateError("搜尋標題須經原件核查及 triage，受阻用 coverage_check 登記次日補查")
     refs_before = lead.get("refs") or {}
@@ -1551,14 +1550,13 @@ def triage(
     if classified_by is not None and classification is None:
         raise ValueError("classified_by 只能配 PASS 的 classification 一起寫")
     lead = _require(store, lead_id)
-    from .intake_review import relay, covered, title_only
+    from .lead_state import relay, covered, title_only, title_result, evidence_version
     linked = False
     checked_no_change = False
     if title_only(lead):
-        from .coverage_review import reviewed
-        if not reviewed(lead, store, "標題"):
+        result = title_result(lead, store)
+        if not result:
             raise LeadStateError("搜尋標題未核原件，先補查或保留待處理")
-        result = lead["coverage_checks"][-1]["result"]
         linked = result == "承接"
         checked_no_change = result == "無新增"
         if go != (result == "已核原文"):
@@ -1606,6 +1604,7 @@ def triage(
         triage_record["search_owner"] = lead["coverage_checks"][-1]["owner"]
     if not go and covered_by:
         triage_record["covered_by"] = covered_by
+        triage_record["covered_version"] = evidence_version(store["leads"][covered_by])
         original = (store["leads"][covered_by].get("refs") or {}).get("trace_original_url")
         if original:
             triage_record["covered_original_url"] = original

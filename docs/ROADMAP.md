@@ -49,7 +49,7 @@
 ## Phase 表
 
 > 標記：▶ 進行中｜◐ 部分交付、剩下的寫在該列｜○ 未開工｜✅ 完成。研究項（pq2）不占本表。
-> **2026-12-20 使用者決定，開發主線是 [Phase 10](plans/2026-12-19-001-feat-phase10-daily-alpha-plan.md)。** 每則外部消息要能指回來源、該觸發的工作和結果。10E 先修跨日交接，10D 仍獨立對照。9E 剩餘驗收併入 10F，比較漏件、誤觸、研究延遲與成本，再進 10.Z。9D 的解鎖條件與排程試跑到期日不變。無參數 `/phase-run` 只接 10。查證 `python -c "from crons.phase_status_hint import active_step_text; print(active_step_text())"`。
+> **2026-12-20 使用者決定，開發主線是 [Phase 10](plans/2026-12-19-001-feat-phase10-daily-alpha-plan.md)。** 每則外部消息要能指回來源、該觸發的工作和結果。10E 已交付，待實際跨日核對。10F.1 先驗各來源到新舊問題的交接。10D 仍獨立對照。9E 剩餘驗收併入 10F，比較漏件、誤觸、研究延遲與成本，再進 10.Z。9D 的解鎖條件與排程試跑到期日不變。無參數 `/phase-run` 只接 10。查證 `python -c "from crons.phase_status_hint import active_step_text; print(active_step_text())"`。
 > **研究與開發分工。** Claude Code、Codex 都能互動做深。單一正式 writer，其他對話可獨立查公開資料或只讀證據包，不同時寫同一棵樹，不在副本另立研究帳。獨立雷達七個交易日先各自交稿。
 > **推進規則：** Verdict 為 `GO` 且沒有待使用者決定的問題時直接接續，Step 與 Phase 邊界一視同仁；六條停止條件住 `AGENTS.md`「協作與邊界」。
 > **執行者是便宜模型時 Z1 以上預設 R1**（development-flow）。

@@ -1,0 +1,166 @@
+"""收件與證據的唯讀判讀。由原 lead、當下限制與核查版號重算，不儲存第二份狀態。"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+
+from .early_research import public_access, public_url
+
+
+def digest(obj):
+    return hashlib.sha256(json.dumps(obj, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+
+
+def search_sourced(row):
+    """追源網址一律交給既有的公開查核流程。升級後仍保留首見出處。"""
+    return bool(row.get("search_origin"))
+
+
+def can_promote(row):
+    return (title_only(row) and row.get("status") == "pending" and not row.get("refs")
+            and not row.get("raw_text") and not row.get("media"))
+
+
+def title_only(row):
+    # 僅雷達套用可以把候補標題提升為正式提議，不能靠 annotate 一句摘要繞過核查。
+    return search_sourced(row) and not row.get("radar_promotion")
+
+
+def relay(item):
+    """舊版只有文字理由。不能用 opinion 或 irrelevant 繞過「已有承接」。"""
+    return item.get("filter_kind") == "duplicate" or bool(re.search(
+        r"relay_no_new_fact|\bduplicate\b|重複(?:轉述|報導|消息|舊聞)|已(?:有|經)?(?:收錄|涵蓋)|"
+        r"轉述|無新事實|沒有新增事實|舊聞", str(item.get("reason") or ""), re.I))
+
+
+def given(row):
+    refs = row.get("refs") or {}
+    return sorted({*((row.get("entities") or {}).get("company_ids") or []),
+                   *(refs.get("radar_company_ids") or []), *([row["company_id"]] if row.get("company_id") else [])})
+
+
+def content_key(row):
+    # 完全相同內容才可機械承接。標題相似、同公司、同網址不足以證明同一主張。
+    raw = row.get("raw_text") or (row.get("refs") or {}).get("radar_fact")
+    if not isinstance(raw, str) or row.get("media"):
+        return None
+    text = " ".join(raw.split())
+    if len(text) < 30 or not text.replace(" ", "").strip() or re.fullmatch(r"(https?://\S+\s*)+", text):
+        return None
+    return text, tuple(given(row)), row.get("url") if not row.get("raw_text") else None
+
+
+def _public_reference(row):
+    """共用的來源下限。原件缺權限時，原始公開線索可能仍能回閱。"""
+    refs = row.get("refs") or {}
+    return (public_url(row.get("url")) and (row.get("source") or "").split(":")[0]
+            in {"x", "web_radar", "edgar", "mops", "mfn", "official"}
+            and ("trace_original_url" not in refs or public_url(refs["trace_original_url"]))
+            and str(refs.get("trace_requires_user")).strip().lower() not in {"true", "1", "yes"}
+            and refs.get("trace_gap") != "restricted" and not refs.get("trace_user_document")
+            and not refs.get("storage_permission"))
+
+
+def history_local_only(row):
+    """歷史批次只重讀原線索白名單，不送追回的原文、附件或追源欄。"""
+    refs = row.get("refs") or {}
+    return (not _public_reference(row) or row["source"].split(":")[0] == "official"
+            or bool(refs.get("trace_storage_permission") or refs.get("trace_access_method")))
+
+
+def public_original(row):
+    refs = row.get("refs") or {}
+    if not _public_reference(row):
+        return False
+    # 尚未追源的公開收件只有來源，可能沒有 trace_requires_user。已追源的沿用當下限制。
+    if any(k.startswith("trace_") for k in refs):
+        # 原題已解只終止早期追查。核對其他題目時仍要驗公開權限。
+        return public_access({**refs, "trace_gap": None} if refs.get("trace_gap") == "resolved" else refs)
+    return not refs.get("storage_permission")
+
+
+def covered(row, other, receipt=None):
+    if (not other or not other.get("lead_id") or not row.get("lead_id")
+            or row["lead_id"] == other["lead_id"]):
+        return False
+    if not public_original(other) or not _has_original(other):
+        return False
+    if receipt and receipt.get("covered_version") and receipt["covered_version"] != evidence_version(other):
+        return False
+    key = content_key(row)
+    if not key or key != content_key(other):
+        return False
+    return other.get("status") == "applied" or (
+        other.get("status") == "parked" and (other.get("refs") or {}).get("trace_status") == "original_obtained")
+
+
+def version(row, kind):
+    # 獨立回閱結果不影響原文，原件、處置、限制變更一律失效。
+    ignore = {"coverage_checks", "recall", "recall_checks"}
+    if kind == "標題":
+        ignore.update(("status", "triage", "transitions"))  # 開始研究不改原件，實際變動仍由 refs 與內文核對。
+    return digest([kind, {k: v for k, v in row.items() if k not in ignore}])
+
+
+def _has_original(other):
+    refs = other.get("refs") or {}
+    # 未追過的公開收件可以接手；明確只取得部分內容時，舊收據不能再代替查原件。
+    if "trace_status" in refs and refs["trace_status"] != "original_obtained":
+        return False
+    if not search_sourced(other):
+        return True
+    # 搜尋標題與正式雷達提議都不足以證明讀到原件。依當下公開追源或同版原文核查收據。
+    if other.get("status") in {"parked", "applied"} and refs.get("trace_status") == "original_obtained":
+        return True
+    check = (other.get("coverage_checks") or [{}])[-1]
+    return (other.get("status") in {"triaged_go", "researching"} and check.get("kind") == "標題"
+            and check.get("result") == "已核原文" and check.get("version") == version(other, "標題")
+            and check.get("source") == other["url"] and bool(check.get("at")))
+
+
+def owner_version(store, row, key, url):
+    other = store["leads"].get(key)
+    if (other and key != row["lead_id"] and other.get("url") == url and public_original(other)
+            and other.get("status") in {"pending", "triaged_go", "researching", "applied", "parked"}
+            and _has_original(other) and not other["source"].startswith("x:")
+            and not re.match(r"https://(?:[a-z]+\.)?(?:twitter|x)\.com/", url, re.I)):
+        return evidence_version(other)
+    return None
+
+
+def evidence_version(other):
+    refs = other.get("refs") or {}
+    identity = [other.get(k) for k in ("lead_id", "source", "url", "title", "raw_text", "media",
+                                        "published_at", "content_updated_at")]
+    if "trace_original_url" in refs:
+        identity.append([refs.get(k) for k in ("trace_original_url", "trace_original_date", "trace_origin_entity")])
+    return digest(identity)
+
+
+def reviewed(row, store, kind):
+    last = (row.get("coverage_checks") or [{}])[-1]
+    if (not public_original(row) or last.get("version") != version(row, kind)
+            or last.get("kind") != kind or not last.get("at")):
+        return False
+    return ((last.get("result") in {"無新增", "已核原文"} and kind != "轉述") or (last.get("result") == "承接"
+            and bool(last.get("owner_version"))
+            and last["owner_version"] == owner_version(store, row, last.get("owner"), last.get("source"))))
+
+
+def title_result(row, store):
+    if title_only(row) and reviewed(row, store, "標題"):
+        return row["coverage_checks"][-1]["result"]
+    return None
+
+
+def relay_needs_check(row, store):
+    """初篩排除不代表原件永遠有效。查原件和逐字去重都重新核對目前版本。"""
+    triage = row.get("triage") or {}
+    if triage.get("search_owner") or title_only(row):
+        return not reviewed(row, store, "標題")
+    if not relay(triage):
+        return False
+    proof = store["leads"].get(triage.get("covered_by"))
+    original = ((proof or {}).get("refs") or {}).get("trace_original_url")
+    return not covered(row, proof, triage) or original != triage.get("covered_original_url")

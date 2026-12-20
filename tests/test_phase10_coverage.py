@@ -216,13 +216,20 @@ def test_rotation_shares_leftover_with_older_work():
                 for item in coverage.select(groups, 1, history=True, day=DAY+timedelta(days=i))}) == 4
 
 
+def committed_title(root, *, limit=1):
+    """同日補收只認已提交的明細。先走真實套用，下一批才能升級或沿用額度。"""
+    first, _ = source()
+    first["run_id"] = "before"
+    run_radar(root, first, limit=limit)
+    return leads.load(root/"leads")
+
+
 def test_subsequent_radar_fact_can_adopt_pending_title(tmp_path):
-    store = leads.empty_store()
-    result, receipt = source()
-    res = supplement(store, tmp_path, today=DAY, now=NOW, current=(result, receipt))
-    lid = res["added"][0]["lead_id"]
+    store = committed_title(tmp_path, limit=2)
+    result, _ = source()
+    lid = leads.lead_id_for(URL)
+    assert store["leads"][lid]["search_origin"]["run_id"] == "before"
     path = tmp_path/"leads"
-    leads.save(store, path)
     batch = dict(run_id="r", requests=[dict(max_market_items=2)])
     result["items"] = [dict(url=URL, fact="公司宣布正式上市", scope="market", theme="new")]
     for name, value in (("result", result), ("batch", batch)):
@@ -235,10 +242,9 @@ def test_subsequent_radar_fact_can_adopt_pending_title(tmp_path):
 
 
 def test_replay_cap_remembers_previous_intake(tmp_path):
-    store = leads.empty_store()
+    store = committed_title(tmp_path)
     result, receipt = source()
     receipt["summary"]["new_market"] = 9
-    supplement(store, tmp_path, today=DAY, now=NOW, current=(result, receipt))
     result = json.loads(json.dumps(result).replace(URL, URL+"/new"))
     second = supplement(store, tmp_path, today=DAY, now=NOW, current=(result, receipt))
     assert second["counts"]["deferred"] == 1 and len(second["earlier_today"]) == 1
@@ -451,8 +457,7 @@ def test_day_summary_counts_search_reject_and_supplement_only_once(tmp_path):
 
 @pytest.mark.parametrize("promotion", [False, True])
 def test_verified_original_can_take_over_relay_even_if_it_started_as_title(tmp_path, promotion):
-    store = leads.empty_store()
-    supplement(store, tmp_path, today=DAY, now=NOW, current=source())
+    store = committed_title(tmp_path)
     source_id = leads.lead_id_for(URL)
     relay = example(store, "轉述", URL+"/relay")
     key = relay["lead_id"]
@@ -540,8 +545,7 @@ def test_archive_warning_survives_later_success_and_counts_distinct_days(tmp_pat
 
 @pytest.mark.parametrize("promote", [False, True])
 def test_actual_original_must_remain_public_and_unchanged(tmp_path, promote):
-    store = leads.empty_store()
-    supplement(store, tmp_path, today=DAY, now=NOW, current=source())
+    store = committed_title(tmp_path)
     lid = leads.lead_id_for(URL)
     relay = example(store, "轉述", URL+"/relay")["lead_id"]
     def reply():

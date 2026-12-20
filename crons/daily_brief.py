@@ -298,7 +298,7 @@ def leads_block(*, digest: Mapping[str, Any] | None, todays: Sequence[Mapping[st
     from engine_b.digest import is_external
 
     external = [lead for lead in todays if is_external(lead)]
-    from engine_b.intake_review import title_only
+    from engine_b.lead_state import title_only
     withheld = {lead["lead_id"] for lead in todays if title_only(lead)}
     internal = len(todays) - len(external) - len(withheld)
     fresh = [lead for lead in external
@@ -474,6 +474,13 @@ def events_block(*, digest: Mapping[str, Any] | None, receipt: Mapping[str, Any]
     if gaps.get("added") or gaps.get("deferred") or gaps.get("invalid_archive"):
         sub += (f"｜搜尋標題另送補查 {gaps.get('added', 0)}、候補 {gaps.get('deferred', 0)}"
                 + (f"、存檔待核 {gaps['invalid_archive']}" if gaps.get("invalid_archive") else ""))
+    if gaps.get("deferred") and receipt["search_gaps"].get("reason"):
+        sub += f"（{receipt['search_gaps']['reason']}，下輪再查"
+        if gaps.get("overdue"):
+            sub += f"，其中 {gaps['overdue']} 則已到期仍待查"
+        sub += "）"
+    if legacy_extra := (receipt.get("search_gaps") or {}).get("legacy_extra"):
+        sub += f"｜舊版收據未列 {len(legacy_extra)} 則，保留原帳，不計今日"
     lines = [head, sub]
     # 影響對照（雷達精進 C2）：確定性的「碰到」與 LLM 那一句都用 lead_id 對回這一則
     rows = {str(r.get("lead_id")): r for r in (impact or {}).get("rows") or () if isinstance(r, Mapping)}
