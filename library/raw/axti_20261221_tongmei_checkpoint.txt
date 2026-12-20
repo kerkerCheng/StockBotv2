@@ -1,0 +1,13 @@
+SOURCE: AXT 公開申報及投資人關係新聞列表，豪威公開延期公告
+RETRIEVED: 2026-12-21 台北 05:58 至 05:59
+STORAGE: repo_note
+URL: https://data.sec.gov/submissions/CIK0001051627.json
+SEC filings.recent，台北 12 月 18 日中午後至查核時未見新件，最末三筆均為 12 月 15 日 Form 4。Coherent、Lumentum 同窗未見供貨新申報，AOI 有 12 月 18 日 Form 4。
+URL: https://investors.axt.com/Investors/news/default.aspx
+AXT PressRelease.svc 年份 2026，最新為 11 月 30 日參會通知。美東仍為週日，未見新公告不能推知是否交割、延期或終止。
+URL: https://www.sec.gov/Archives/edgar/data/1051627/000121390026113058/ea0309774-8k_axt.htm
+PUBLISHED: 2026-10-28
+Item 1.01，10 月 27 日簽約。最低額人民幣 1,912,350,000 元的交割期限為 12 月 20 日，必要政府核准還在辦時，雙方同意合理考慮延期。12 月 31 日另指指定追加投資人的期限。這兩個條款與研究的月底揭露檢查分開。
+URL: https://www.hkexnews.hk/listedco/listconews/sehk/2026/1218/2026121800566_c.pdf
+PUBLISHED: 2026-12-18
+第 2 頁公告 2026-106。延期申請見 hkex_603501_20261218_leixin_extension_excerpt.txt，並未提供鐳芯採購數字。
