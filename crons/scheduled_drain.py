@@ -655,6 +655,7 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
                                       stderr_path=Path(record["stderr_log"]), kill=_kill_tree,
                                       timeout_minutes=float(cfg["timeout_minutes"]))
                 record.update(commands=outcome.get("commands"), searches=outcome.get("searches"),
+                              activity=outcome.get("activity"),
                               agent_messages=outcome.get("agent_messages"))
             else:
                 outcome = runner(claude_argv(cfg), prompt=prompt, env=env, stderr_path=Path(record["stderr_log"]),
@@ -711,7 +712,13 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
                 park_report["commits"] = [line.strip() for line in log.splitlines() if line.strip()][:3]
         closing = round_fields(verdict["status"], verdict.get("reason"), finished=clock(), cfg=cfg,
                                reported=verdict.get("stop_reported"))
+        from engine_b import research_handoff
+        record["question_audit"] = research_handoff.summary(day, out_dir)
         from crons.focus import capture
+        detail = _marked_line(result.get("result") or "", "未完卡點：")
+        blocker = detail.removeprefix("未完卡點：").strip() if detail else None
+        if closing.get("round_left") and blocker in ("取件", "解析", "核對", "判讀", "寫入", "權限", "上限", "收尾"):
+            record["reported_blocker"] = blocker
         return finish(verdict["status"], verdict.get("reason"), **closing, stop_reported=verdict.get("stop_reported"),
                       focus=capture(result.get("result")),
                       done_line=verdict.get("done_line"),
@@ -813,6 +820,13 @@ def describe_day(day: date, *, out_dir: Path = OUT_DIR, now: datetime | None = N
                 label = "已收尾，尚有未完"
             elif "round_left" in run_rec and run_rec["round_left"] is None:
                 label = "已退出，結帳未確認"
+            audit = run_rec.get("question_audit")
+            if label == "跑完" and isinstance(audit, dict) and (
+                    audit.get("problem") or type(audit.get("pairs")) is not int
+                    or not isinstance(audit.get("counts"), dict) or not isinstance(audit.get("receipts"), dict)
+                    or audit["pairs"] != audit["counts"].get("同鍵有紀錄", 0)
+                    or audit["pairs"] != audit["receipts"].get("single", 0)):
+                label = "已收尾，逐題交接待核"
             text = f"{label} {start}–{_hm(run_rec.get('finished_at'))}"
             if run_rec.get("commits"):
                 text += f"（{run_rec['commits']} 個 commit）"
@@ -821,6 +835,34 @@ def describe_day(day: date, *, out_dir: Path = OUT_DIR, now: datetime | None = N
             text += (f"：{str(done).split('：', 1)[-1].split('｜', 1)[0].strip()}" if done
                      else "，**最後沒有「drain 完成」那一行**")
             text += _cost_words(run_rec.get("cost_usd"))
+            if isinstance(audit, dict):
+                if audit.get("problem"):
+                    if label != "已收尾，逐題交接待核":
+                        text += "｜逐題交接未核"
+                elif isinstance(audit.get("receipts"), dict) and type(audit.get("pairs")) is int:
+                    direct = audit["receipts"].get("single", 0)
+                    if type(direct) is int and direct < audit["pairs"]:
+                        text += f"｜另核交接 {audit['pairs'] - direct} 組（含合讀）"
+                    if isinstance(audit.get("counts"), dict) and type(direct) is int:
+                        checked = audit["counts"].get("同鍵有紀錄", 0)
+                        if type(checked) is int and direct > checked:
+                            text += f"｜另有 {direct - checked} 組有紀錄，版本或限制待核"
+            if run_rec.get("round_left"):
+                if stop == "early":
+                    text += "｜自報時間不足，早於收工"
+                blockage = run_rec.get("reported_blocker")
+                if blockage in ("取件", "解析", "核對", "判讀", "寫入", "權限", "上限", "收尾"):
+                    text += f"｜自報卡在{blockage}"
+                activity = run_rec.get("activity") or {}
+                if isinstance(activity, dict) and isinstance(activity.get("seconds"), dict):
+                    seconds = activity["seconds"]
+                    labels = {"web_search": "網搜", "waiting": "等待查核", "leads": "線索命令",
+                              "research": "研究命令", "command": "其他命令", "overlap": "工具重疊"}
+                    known = [(v, labels[k]) for k, v in seconds.items() if k in labels and
+                             type(v) in (int, float) and 0 < v < 86400]
+                    if known and activity.get("unmatched") == 0:
+                        sec, label = max(known)
+                        text += f"｜可核工具最久為{label} {sec/60:.1f} 分"
             if run_rec.get("dirty_after"):
                 text += f"；**工作目錄沒收乾淨**（{len(run_rec['dirty_after'])} 個檔）"
             parked = run_rec.get("parked")

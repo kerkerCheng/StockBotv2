@@ -462,6 +462,8 @@ def _routine_with_limit(tmp_path, limit: int = 5) -> str:
     return str(path)
 
 def test_drain_lists_triaged_go_and_researching_by_priority(tmp_path, capsys) -> None:
+    from engine_b import event_watch as ew
+    ew.save_watches({"schema_version": 1, "watches": []})
     path = tmp_path / "pending_leads.json"
     store = leads.empty_store()
     a, _ = leads.register(store, source="edgar:AAOI", url="https://x.io/a")
@@ -734,6 +736,8 @@ def test_drain_does_not_call_a_closed_research_layer_an_empty_queue(tmp_path, ca
 
 def test_drain_still_says_empty_when_the_queue_is_genuinely_empty(tmp_path, capsys) -> None:
     """**這個機制必須會滅**（L14-4）：真的空的時候照舊說空，否則它就變成恆亮的噪音。"""
+    from engine_b import event_watch as ew
+    ew.save_watches({"schema_version": 1, "watches": []})
     path = tmp_path / "pending_leads.json"
     leads.save(leads.empty_store(), path)
 

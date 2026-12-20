@@ -195,6 +195,12 @@ def load_llm(path: Path = DEFAULT_CONFIG, *, repo_root: Path = ROOT) -> dict[str
     # 寫了就照下面同一套驗——打錯的數字比沒有更危險。
     for key, default in POLL_LLM_DEFAULTS.items():
         llm.setdefault(key, default)
+    for key in ("triage_parallel", "poll_parallel"):
+        value = llm.setdefault(key, 1)
+        if type(value) is not int or value not in (1, 2):
+            raise ValueError(f"llm.{key} 只允許 1 或 2")
+    if type(llm["poll_chunk_size"]) is not int or llm["poll_chunk_size"] != 1:
+        raise ValueError("llm.poll_chunk_size 必須為 1，輪詢逐題核對搜尋紀錄")
     split = payload.get("lead_split") if isinstance(payload.get("lead_split"), dict) else {}
     for key, default in LEAD_SPLIT_LLM_KEYS.items():
         llm[f"lead_split_{key}"] = split.get(key, default)

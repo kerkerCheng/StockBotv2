@@ -54,10 +54,61 @@ def _project_command(label: str) -> bool:
     return entry.with_suffix(".py").is_file() or (entry / "__main__.py").is_file()
 
 
+class Activity:
+    """以父程序收到事件的單調時間量工具區間。交疊只算一次，空檔不可推為模型思考。"""
+
+    def __init__(self, clock):
+        self.clock = clock
+        self.begin = self.last = clock()
+        self.active = {}
+        self.buckets = {}
+        self.unmatched = 0
+
+    def tick(self):
+        now = self.clock()
+        group = ("overlap" if len(self.active) > 1 else next(iter(self.active.values()), "unattributed"))
+        self.buckets[group] = self.buckets.get(group, 0) + (now - self.last)
+        self.last = now
+
+    def observe(self, event):
+        kind, item = event.get("type"), event.get("item") or {}
+        if kind not in ("item.started", "item.completed") or not isinstance(item, dict):
+            return
+        category = item.get("type")
+        if category not in ("command_execution", "web_search", "file_change", "collab_tool_call"):
+            return
+        key = item.get("id")
+        if not isinstance(key, str) or not key:
+            self.unmatched += 1
+            return
+        self.tick()
+        if kind == "item.started":
+            if key in self.active:
+                self.unmatched += 1
+                return
+            if category == "command_execution":
+                label = _label(str(item.get("command") or ""))
+                category = ("waiting" if label.startswith(("engine_b.event_watch", "engine_b.watch_poll")) else
+                            "leads" if label.startswith("engine_b.cli ") else
+                            "research" if label.startswith(("alpha ", "query.", "sourcing.", "fetchers/")) else
+                            "command")
+            self.active[key] = category
+        elif self.active.pop(key, None) is None:
+            self.unmatched += 1
+
+    def report(self):
+        self.tick()
+        return {"seconds": {k: round(v, 3) for k, v in self.buckets.items()},
+                "unmatched": self.unmatched + len(self.active),
+                "elapsed": round(self.last - self.begin, 3)}
+
+
 class Receipt:
     """原生工具照常執行。只讀取串流事件，失敗或殘缺的回合不能當成研究成功。"""
 
     def __init__(self):
+        from time import monotonic
+        self.activity = Activity(monotonic)
         self.session = self.answer = self.usage = self.error = None
         self.started = self.completed = False
         self.refused = False
@@ -65,6 +116,7 @@ class Receipt:
         self.searches = self.calls = self.messages = 0
 
     def observe(self, event):
+        self.activity.observe(event)
         kind = event.get("type")
         if self.refused and kind in ("item.started", "item.completed") and event["item"]["type"] in (
                 "command_execution", "web_search", "file_change", "collab_tool_call", "mcp_tool_call"):
@@ -142,6 +194,7 @@ class Receipt:
         # 這是要求的啟動參數。exec 的 thread.started 只回 session，不能當成模型回報。
         return {"init": {"session_id": self.session, "interface": "codex exec", "approval": "--approve-for-me"},
                 "commands": self.commands, "searches": self.searches,
+                "activity": self.activity.report(),
                 "usage": self.usage, "tool_calls": self.calls + self.searches, "stream_turns": int(self.completed),
                 "agent_messages": self.messages,
                 "result": {"subtype": "codex_error" if error else "success", "is_error": bool(error),

@@ -87,7 +87,7 @@ def test_fired_summary_puts_semantic_watches_in_their_own_bucket(monkeypatch) ->
     for watch in data["watches"]:
         watch["status"] = "fired"
     monkeypatch.setattr(ew, "load_watches", lambda *a, **k: data)
-    summary = cli._fired_watch_summary()
+    summary, _ = cli._fired_watch_summary()
     assert len(summary["disproof"]) == 1 and all(w.get("hypothesis_ref") for w in summary["hypothesis"])
 
 
@@ -105,7 +105,7 @@ def test_drain_counters_put_narrative_waits_in_their_own_pile_not_hypothesis_che
          "hypothesis_ref": "hyp_1"},
     ]}
     monkeypatch.setattr(ew, "load_watches", lambda *a, **k: data)
-    summary = cli._fired_watch_summary()
+    summary, _ = cli._fired_watch_summary()
     assert [w["watch_id"] for w in summary["narrative"]] == ["ew_d", "ew_b"]
     assert [w["watch_id"] for w in summary["hypothesis"]] == ["ew_h"] and summary["disproof"] == []
 

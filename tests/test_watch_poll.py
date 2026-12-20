@@ -178,7 +178,8 @@ def test_daily_keeps_one_search_record_per_call_and_rechecks_the_deadline_per_ca
             {"watch_id": f"ew_{n}", "queries": [f"q{n}"], "found": False, "items": []}]})
 
     run = dt.DailyRun(out_dir=tmp_path / "out", clock=lambda: clock["now"], llm_runner=fake_llm)
-    run.llm = dict(routine_config.load_llm(), executor="claude", cwd_path=tmp_path / "llm_cwd")
+    # 這個反例要等前一批推進時鐘才開下一批。雙路時限另由 test_phase10_capacity 驗。
+    run.llm = dict(routine_config.load_llm(), executor="claude", cwd_path=tmp_path / "llm_cwd", poll_parallel=1)
     run.deadline = clock["now"] + timedelta(minutes=30)
     paths = run._templates()
     Path(paths["poll_batch"]).parent.mkdir(parents=True, exist_ok=True)

@@ -143,7 +143,7 @@ def test_drain_and_both_daily_surfaces_show_same_work(tmp_path, monkeypatch, cap
     monkeypatch.setattr(cli.leads, "DEFAULT_LEADS_PATH", leads)
     monkeypatch.setattr(cli, "_held", lambda **_: (set(), set()))
     monkeypatch.setattr(cli, "_closure_line", lambda: "")
-    monkeypatch.setattr(cli, "_fired_watch_summary", lambda: dict(lead=[], pq2=[], hypothesis=[]))
+    monkeypatch.setattr("engine_b.event_watch.load_watches", lambda **kw: {"watches": []})
     assert cli.main(["drain", "--limit", "0"]) == 0
     assert work.detail() in capsys.readouterr().out
     assert cli.main(["drain", "--limit", "0", "--json"]) == 0

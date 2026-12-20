@@ -468,7 +468,8 @@ def compose_prescreen_prompt(items: Sequence[Mapping[str, Any]]) -> str:
     blocks = []
     for n, members in enumerate(documents.values(), 1):
         head = members[0]
-        text = Path(str(head.get("text_path"))).read_text(encoding="utf-8")
+        from engine_b.semantic_prescreen import read_batch_text
+        text = read_batch_text(head)
         segments = int(head.get("segments") or 1)
         segment = head.get("segment")
         if segments > 1:

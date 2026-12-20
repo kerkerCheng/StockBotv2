@@ -190,7 +190,7 @@ def test_drains_share_room_and_receipt(tmp_path, monkeypatch, capsys):
     fresh = example(store, "待分", URL+"/new")
     path = tmp_path/"leads"
     monkeypatch.setattr(cli, "_held", lambda **kw: (frozenset(), frozenset()))
-    monkeypatch.setattr(cli, "_fired_watch_summary", lambda: dict(lead=[], pq2=[], hypothesis=[]))
+    monkeypatch.setattr("engine_b.event_watch.load_watches", lambda **kw: {"watches": []})
     cmd = ["--leads", str(path)]
     def drain():
         leads.save(store, path)
@@ -321,7 +321,7 @@ def test_pending_retry_does_not_hold_other_work(tmp_path, monkeypatch, capsys):
     path = tmp_path/"store"
     leads.save(store, path)
     monkeypatch.setattr(cli, "_held", lambda **kw: (frozenset(), frozenset()))
-    monkeypatch.setattr(cli, "_fired_watch_summary", lambda: dict(lead=[], pq2=[], hypothesis=[]))
+    monkeypatch.setattr("engine_b.event_watch.load_watches", lambda **kw: {"watches": []})
     assert cli.main(["--leads", str(path), "drain", "--limit", "12", "--json"]) == 0
     item, = json.loads(capsys.readouterr().out)
     assert item["lead"]["lead_id"] == doc["lead_id"]

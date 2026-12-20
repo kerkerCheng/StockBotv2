@@ -162,13 +162,27 @@ def test_prepare_carries_the_class_but_the_prompt_does_not(tmp_path, monkeypatch
 # 判定紀錄：抄會不會歸位、看過預篩
 # ---------------------------------------------------------------------------
 
-def test_judgment_copies_the_cell_and_is_blind_by_default(tmp_path) -> None:
-    data, batch = _apply_setup(tmp_path, n=2)
+def _same_version(tmp_path, monkeypatch):
+    """同版對照使用真的預篩批次，孤立的旗標或引文沒有足夠證據算同版。"""
+    monkeypatch.setattr(sp, "TEXT_DIR", tmp_path)
+    data = _fresh()
+    _fired_semantic(data, 2)
+    live = {}
+    for i, w in enumerate(data["watches"]):
+        lid = "lead_" + str(i) * 32
+        w["woken_by"]["lead_id"] = lid
+        live[lid] = _lead(lead_id=lid, source="mops:1234.TW", company_id=None, url=f"https://example.org/news/{i}",
+                          raw_text="The CW DFB laser array entered volume production in Q3.")
+    return data, sp.prepare(data, live, run_id="r1", text_dir=tmp_path), live
+
+
+def test_judgment_copies_the_cell_and_is_blind_by_default(tmp_path, monkeypatch) -> None:
+    data, batch, live = _same_version(tmp_path, monkeypatch)
     sp.apply(data, batch, {"run_id": "r1", "flags": [_flag(i, "likely_unrelated", None) for i in batch["items"]]},
              run_id="r1", settle=SHADOW)
     first, second = data["watches"]
-    ew.mark_prescreen_shown(second, ["L1"])                 # 佇列 --show-prescreen 印過 L1
-    blind = ew.judge(data, first["watch_id"], touches=False, note="只是股權")
+    ew.mark_prescreen_shown(second, [ew.current_lead(second)])
+    blind = ew.judge(data, first["watch_id"], touches=False, note="只是股權", leads=live)
     saw = ew.judge(data, second["watch_id"], touches=True, note="量產", quote="entered volume production")
     assert blind["prescreen_settle"]["would"] is True and blind["saw_prescreen"] is False
     assert saw["saw_prescreen"] is True and saw["prescreen_verdict"] == "likely_unrelated"
@@ -325,15 +339,15 @@ def test_backfill_wake_is_not_counted_as_woken_today() -> None:
 # 心跳那一行
 # ---------------------------------------------------------------------------
 
-def test_shadow_line_counts_and_says_wait_for_you_after_expiry(tmp_path) -> None:
-    data, batch = _apply_setup(tmp_path, n=2)
+def test_shadow_line_counts_and_says_wait_for_you_after_expiry(tmp_path, monkeypatch) -> None:
+    data, batch, live = _same_version(tmp_path, monkeypatch)
     sp.apply(data, batch, {"run_id": "r1", "flags": [_flag(i, "likely_unrelated", None) for i in batch["items"]]},
              run_id="r1", settle=SHADOW)
     for w in data["watches"]:
         for entry in w["semantic_flags"].values():
             entry["at"] = "2026-12-12T00:00:00+00:00"
-    ew.judge(data, data["watches"][0]["watch_id"], touches=True, note="其實觸及", quote="entered volume production")
-    data["watches"][1]["prescreen_shown"] = {"L1": "2026-12-12T01:00:00+00:00"}
+    ew.judge(data, data["watches"][0]["watch_id"], touches=True, note="其實觸及", quote="entered volume production", leads=live)
+    data["watches"][1]["prescreen_shown"] = {ew.current_lead(data["watches"][1]): "2026-12-12T01:00:00+00:00"}
     ew.judge(data, data["watches"][1]["watch_id"], touches=False, note="看過才判的")
     line = ew.settle_shadow_line(data, settle=SHADOW, today=date(2026, 12, 12), backfill_limit=40)
     assert line.startswith("歸位影子第 2 天／28")

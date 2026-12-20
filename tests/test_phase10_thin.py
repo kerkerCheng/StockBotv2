@@ -124,8 +124,7 @@ def test_drain_keeps_fresh_work_first_and_persists_receipt_once(tmp_path, monkey
     path = tmp_path / "store"
     monkeypatch.setattr(leads, "DEFAULT_LEADS_PATH", path)
     monkeypatch.setattr(cli, "_held", lambda **kw: (frozenset(), frozenset()))
-    monkeypatch.setattr(cli, "_fired_watch_summary", lambda: dict(lead=[], pq2=[], hypothesis=[]))
-    monkeypatch.setattr(event_watch, "load_watches", lambda: dict(watches=[watch]))
+    monkeypatch.setattr(event_watch, "load_watches", lambda **kw: dict(watches=[watch]))
     monkeypatch.setattr(hr, "manifest", lambda: {})
     monkeypatch.setattr(hr, "outstanding", lambda *_: [dict(lead_id=old, source="x:test", follow="查證")])
     cmd = ["--leads", str(path)]

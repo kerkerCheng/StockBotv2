@@ -88,7 +88,7 @@ def tasks(store, now):
     return groups, dict(counts)
 
 
-def select(groups, spare, *, history, day):
+def select(groups, spare, *, history, day, relay_limit=2):
     """新舊各取一則，兩類交錯。名額不足時按日換先後，避免長期只讀單邊。"""
     kinds = ["轉述", "跨題"]
     if day.toordinal() % 2:
@@ -97,8 +97,11 @@ def select(groups, spare, *, history, day):
     batch = []
     reserve = int(history and (spare > 1 or day.toordinal() % 3 == 0))
     queues = {kind: list(groups[kind]) for kind in kinds}
-    for end in ends:
+    for turn in range(relay_limit):
+        end = ends[turn % 2]
         for kind in kinds:
+            if turn >= 2 and kind != "轉述":
+                continue
             rows = queues[kind]
             if not rows:
                 continue
@@ -107,6 +110,20 @@ def select(groups, spare, *, history, day):
             i = 0 if end == 0 else max(i for i, t in enumerate(rows) if t.get("last_checked") == last)
             batch.append(rows.pop(i))
     return batch[:max(0, spare - reserve)]
+
+
+def allocate(groups, probes, overdue, *, room, day):
+    """新件以外最多十二格。小批沿用舊分配，大批保留跨題兩格、歷史兩格。"""
+    room = max(0, min(12, room))
+    early = probes[:min(room, 2 if room >= 7 else 1)]
+    assigned = {x["lead_id"] for x in early}
+    available = {k: [x for x in groups[k] if x["lead_id"] not in assigned]
+                 for k in ("轉述", "跨題")}
+    checks = select(available, room - len(early), history=bool(overdue), day=day,
+                    relay_limit=max(2, room - 6))
+    assigned.update(x["lead_id"] for x in checks)
+    history = [x for x in overdue if x["lead_id"] not in assigned][:room - len(early) - len(checks)]
+    return early, checks, history
 
 
 def record(store, lid, value, *, now):

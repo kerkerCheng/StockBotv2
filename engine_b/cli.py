@@ -222,20 +222,12 @@ def _print_classification_gaps(gaps: list[dict]) -> None:
         )
 
 
-def _fired_watch_summary() -> dict[str, list[dict]]:
-    """佇列段 1 的現況：已 fired、還沒被任何 consumer 收掉的 watch，依喚醒對象分三堆。
+def _fired_watch_summary() -> tuple[dict[str, list[dict]], list[dict]]:
+    """同一份等待名冊供列件、補查分配與早期追查使用，包含已命中待判的輪詢。
 
-    讀不到 registry 時回三個空 list——**這是 fail-soft 不是 fail-closed**，因為 drain 的主責是
-    列研究工作；但 audit 的 QueueSegments 會用同一份資料 fail closed，兩邊不會同時安靜。
+    讀不到 registry 時照列新件，暫不派多餘補查，交代未核。
     """
-    out: dict[str, list[dict]] = {"lead": [], "pq2": [], "hypothesis": [], "disproof": [], "reading": [],
-                                  "narrative": [], "wake_hold": []}
-    try:
-        from engine_b import event_watch as ew
-
-        watches = ew.load_watches().get("watches", [])
-    except Exception:  # noqa: BLE001 — registry 壞掉由 audit 現形
-        return out
+    from engine_b import event_watch as ew
     # 分堆**呼叫佇列段的唯一分類** `classify_watch`，不在這裡另寫一份（L16）。2026-09-29 3.6 覆核：原本這裡自己分，
     # `wake_brief` 的 date watch 醒來會落到「假設對照」、敘事自己的 `brief:` 反證醒來落到「反證待檢」——正是 3.4 在
     # classify_watch 修過的錯 consumer，第二份分類沒跟著改。敘事該重寫（醒來／觸及／到期未判）另成一堆。
@@ -243,20 +235,33 @@ def _fired_watch_summary() -> dict[str, list[dict]]:
 
     by_segment = {"fired_lead_requeue": "lead", "fired_pq2_wake": "pq2", "semantic_pending_check": "disproof",
                   "fired_reading_reread": "reading", "fired_hypothesis_check": "hypothesis",
-                  "narrative_rewrite": "narrative", "wake_screen_hold": "wake_hold"}
-    for watch in watches:
-        key = by_segment.get(str(classify_watch(watch)))
-        if key is not None and (watch.get("status") == "fired" or key == "narrative"):
-            out[key].append(watch)
-    return out
+                  "narrative_rewrite": "narrative", "wake_screen_hold": "wake_hold",
+                  "poll_hits_pending": "poll"}
+    out: dict[str, list[dict]] = {name: [] for name in by_segment.values()}
+    watches = []
+    try:
+        watches = ew.load_watches(require_existing=True)["watches"]
+        for watch in watches:
+            segment = classify_watch(watch)
+            if segment is not None:
+                out[by_segment[segment]].append(watch)
+    except Exception as exc:  # 名冊不明仍讓新件進來，但不把缺資料當作有空位。
+        out["unknown"] = [{"reason": f"等待名冊未核（{type(exc).__name__}）"}]
+        print("等待名冊未核，補查暫不派發。", file=sys.stderr)
+    return out, watches
 
 
 def _print_segment_counters(pending_count: int, fired: dict[str, list[dict]]) -> None:
     """段 0–1 常駐計數器（L14：防呆要自己出現）。段序定義見 engine_b/queue_segments.py。"""
+    if fired.get("unknown"):
+        print(f"段0 pending 分流 {pending_count}｜段1 等待名冊未核，補查暫不派發")
+        print(_closure_line())
+        return
     print(
         f"段0 pending 分流 {pending_count}｜段1 fired 未消化："
         f"lead 型 {len(fired['lead'])}（→ `engine_b.cli consume-fired`）／"
         f"pq2 型 {len(fired['pq2'])}（→ `engine_b.todo sync`）／"
+        f"輪詢命中待判 {len(fired.get('poll') or [])}（→ `engine_b.watch_poll queue`）／"
         f"假設對照 {len(fired['hypothesis'])}（→ 對照後 `engine_b.event_watch consume <id>`）／"
         f"反證待檢 {len(fired.get('disproof') or [])}（→ `engine_b.event_watch semantic-queue` → `judge`）／"
         f"讀圖該重讀 {len(fired.get('reading') or [])}（→ `alpha structure-reading <node> --add`）／"
@@ -400,7 +405,7 @@ def _cmd_drain(args: argparse.Namespace) -> int:
         Path(args.leads).resolve() == leads.DEFAULT_LEADS_PATH.resolve()
     )
 
-    fired = _fired_watch_summary()
+    fired, watches = _fired_watch_summary()
     pending_count = sum(
         1 for l in store["leads"].values() if l.get("status") == "pending"
     )
@@ -456,25 +461,22 @@ def _cmd_drain(args: argparse.Namespace) -> int:
     groups, checks = coverage_review.tasks(store, current)
     deferred_titles = checks.get("title_retry", 0) + checks.get("title_withheld", 0)
     actionable = pending_count - deferred_titles
-    room = 0 if actionable or classification_gaps or fired.get("lead") else max(0, limit - len(lead_batch))
+    waiting = any(fired.values())
+    room = 0 if actionable or classification_gaps or waiting else max(0, limit - len(lead_batch))
     probes = []
     if is_default_store and room:
         from datetime import datetime, timezone
-        from . import early_research, event_watch
+        from . import early_research
         try:
-            probes, skipped = early_research.tasks(store, event_watch.load_watches()["watches"],
-                                                  datetime.now(timezone.utc))
+            probes, skipped = early_research.tasks(store, watches, current)
             if skipped:
                 print(f"早期追查另核 {dict(skipped)}", file=sys.stderr)
         except (OSError, ValueError, KeyError, TypeError) as exc:
             print(f"早期問題待核，暫不派查 {type(exc).__name__}", file=sys.stderr)
-    probe_batch = probes[:1]
-    # 標題屬現有待補分類，不再算一次研究件。新件與已醒等待仍先處理。
-    spare = room - len(probe_batch)
-    check_batch = coverage_review.select(groups, spare, history=bool(overdue),
-                                         day=current.astimezone(coverage_review.TPE).date())
-    assigned = {task["lead_id"] for task in check_batch}
-    review_batch = [r for r in overdue if r["lead_id"] not in assigned][:spare - len(check_batch)]
+    if waiting:
+        print("等待待核或敘事仍待處理，補查本批未派，原件仍留原佇列。", file=sys.stderr)
+    probe_batch, check_batch, review_batch = coverage_review.allocate(
+        groups, probes, overdue, room=room, day=current.astimezone(coverage_review.TPE).date())
     if checks.get("input"):
         print(f"漏件核對 {checks}，本批另派 {len(check_batch)}，搜尋標題在段 0 補分", file=sys.stderr)
     subjects = [lead["lead_id"] for _, lead in lead_batch]
@@ -502,9 +504,10 @@ def _cmd_drain(args: argparse.Namespace) -> int:
             for gap in classification_gaps
         ] + [
             # 段 1 的 fired 未消化：只在非零時出現，讓「沒有」與「沒讀到」分得開。
-            {"kind": "fired_watch_pending", "target": target, "watch": watch}
-            for target in ("lead", "pq2", "hypothesis")
-            for watch in fired[target]
+            ({"kind": "watch_registry_unverified", **watch} if target == "unknown"
+             # 列件只交接工作。題文及證據由原佇列供應，預篩與影子判斷永不隨名冊輸出。
+             else {"kind": "fired_watch_pending", "target": target, "watch": {"watch_id": watch["watch_id"]}})
+            for target, items in fired.items() for watch in items
         ]
         for item in rows:
             k = (item.get("lead") or {}).get("lead_id")
@@ -524,6 +527,8 @@ def _cmd_drain(args: argparse.Namespace) -> int:
     for task in groups["標題"]:
         print(f"  待補分 {task['lead_id']} {task['url']} {task['question']}｜回覆版本 {task['token']}")
     if not lead_batch and not classification_gaps and not overdue and not probe_batch and not check_batch:
+        if waiting and limit and not pending_count:
+            return 0
         if limit and pending_count:
             print(f"尚未分類 {pending_count} 則，可先補 {actionable}，另待重試或核對 {deferred_titles}")
             return 0
@@ -555,8 +560,8 @@ def _cmd_drain(args: argparse.Namespace) -> int:
         if previous:
             print(f"           ↩ {previous}")
     _print_classification_gaps(classification_gaps)
-    for p in probe_batch:
-        print(f"早期主動追查 1/{len(probes)}（當日收件先做，優先查買方與供應層） {p['lead_id']}")
+    for index, p in enumerate(probe_batch, 1):
+        print(f"早期主動追查 {index}/{len(probes)}（當日收件先做，優先查買方與供應層） {p['lead_id']}")
         print(f"  {p['question']}｜查核方向 {p['next']}｜原等待 {p['due']}")
         print(f"  轉回公司研究前核對 {p['confirm']}")
         print(f"  原件 {p['source']}｜反證 {p['disproof']}｜回覆版本 {p['token']}")

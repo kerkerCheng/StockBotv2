@@ -172,7 +172,7 @@ def test_draw_deferred_context_only_for_current_research(tmp_path, monkeypatch, 
     monkeypatch.setattr("identity.registry.get_registry", Registry)
     monkeypatch.setattr(hr, "manifest", lambda: entries)
     monkeypatch.setattr(cli, "_held", lambda **kw: (frozenset(), frozenset()))
-    monkeypatch.setattr(cli, "_fired_watch_summary", lambda: dict(lead=[], pq2=[], hypothesis=[]))
+    monkeypatch.setattr("engine_b.event_watch.load_watches", lambda **kw: {"watches": []})
     path = tmp_path / "store"
     monkeypatch.setattr(leads, "DEFAULT_LEADS_PATH", path)
     leads.save(store, path)

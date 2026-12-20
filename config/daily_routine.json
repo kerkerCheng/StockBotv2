@@ -71,12 +71,14 @@
     "cwd": null,
     "triage_timeout_minutes": 12,
     "triage_chunk_size": 30,
+    "triage_parallel": 2,
     "prescreen_timeout_minutes": 15,
     "prescreen_chunk_size": 3,
     "prescreen_parallel": 4,
     "prescreen_total_minutes": 25,
     "poll_timeout_minutes": 4,
     "poll_chunk_size": 1,
+    "poll_parallel": 2,
     "digest_timeout_minutes": 8
   },
   "drain": {

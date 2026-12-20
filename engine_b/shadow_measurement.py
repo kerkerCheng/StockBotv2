@@ -12,7 +12,7 @@ from functools import lru_cache
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from engine_b import lead_split
+from engine_b import event_watch, lead_split
 
 TPE = ZoneInfo("Asia/Taipei")
 ROOT = Path(__file__).resolve().parents[1]
@@ -115,6 +115,8 @@ def _judgment(watch, lid, stamp):
         return ("unverified_judgment" if same else "pending"), None
     if len(blind) != 1 or len(same) != 1 or blind[0].get("touches") not in ("yes", "no"):
         return "ambiguous_judgment", None
+    if issue := event_watch.comparison_issue(blind[0], event_watch.pair_flag(watch, lid)):
+        return issue, None
     return ("overturned" if blind[0]["touches"] == "yes" else "unrelated"), blind[0]
 
 
@@ -293,6 +295,10 @@ def measure(root: Path, *, today: date, version=rule_version) -> dict:
                 issues["settle", err or "bad_flag"] += 1
                 continue
             status, judge = _judgment(watch, lid, time)
+            if judge and "text_sha256" in flag:
+                items, _ = batches[rid][watch["watch_id"], lid]
+                if any(item.get("text_sha256") != flag["text_sha256"] for item in items):
+                    status, judge = "version_unverified", None
             flagged[group].append((day, watch["watch_id"], lid, cell.get("class"), status, judge))
 
     output = []

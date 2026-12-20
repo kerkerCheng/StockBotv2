@@ -436,12 +436,21 @@ def ensure_trace_watch(
     return watch
 
 
-def load_watches(path: Path | None = None) -> dict[str, Any]:
+def load_watches(path: Path | None = None, *, require_existing: bool = False) -> dict[str, Any]:
     # 路徑在呼叫時解析而非用預設參數綁定——預設參數在 import 時就固定了，
     # 測試無法用 monkeypatch 導向暫存檔（見 tests/conftest.py 的自動隔離）。
     path = Path(path) if path else WATCHES_PATH
     from engine_b.registry_io import load as load_snapshot
-    data = load_snapshot(path, {"schema_version": 1, "watches": []})
+    # 登記第一條等待允許空白起步。分配剩餘名額與逐題交接只能使用確實讀到的名冊。
+    data = load_snapshot(path, {} if require_existing else {"schema_version": 1, "watches": []})
+    if require_existing:
+        if not isinstance(data, dict) or not isinstance(data.get("watches"), list):
+            raise ValueError("等待名冊缺失或格式錯誤")
+        ids = [w.get("watch_id") for w in data["watches"] if isinstance(w, dict)]
+        if (len(ids) != len(data["watches"]) or any(not isinstance(i, str) or not i.strip() for i in ids)
+                or len(set(ids)) != len(ids)):
+            raise ValueError("等待識別缺失或重複")
+        return data
     data.setdefault("watches", [])
     return data
 
@@ -1539,7 +1548,7 @@ def _attach(watch: dict[str, Any], lead_id: str, shared: Iterable[str] | None) -
 def flag(data: dict[str, Any], watch_id: str, *, lead_id: str, verdict: str,
          quote: str | None = None, session_id: str | None = None, note: str | None = None,
          attach: bool = False, shared: Iterable[str] | None = None,
-         settle: Mapping[str, Any] | None = None) -> dict[str, Any]:
+         settle: Mapping[str, Any] | None = None, text_sha256: str | None = None) -> dict[str, Any]:
     """預篩標旗（C7；只由 ⑩c `prescreen-apply` 呼叫）：**只寫標旗，不改狀態**（G7：只標旗不判定）。
 
     對象：fired 的語意 watch，與 fired 的追源／讀圖叫醒（#96：標旗決定放不放行，擋下的仍由互動判定）。
@@ -1563,6 +1572,8 @@ def flag(data: dict[str, Any], watch_id: str, *, lead_id: str, verdict: str,
             _attach(watch, lead_id, shared)
         entry = {"lead_id": lead_id, "at": _now(), "verdict": verdict, "quote": quote,
                  "session_id": session_id}
+        if text_sha256 is not None:
+            entry["text_sha256"] = text_sha256
         if str(note or "").strip():
             entry["note"] = str(note).strip()
         if settle is not None:
@@ -1599,7 +1610,20 @@ def judge_target_error(watch: Mapping[str, Any], lead_id: str | None, leads: Map
     return f"{watch.get('watch_id')} 這一次醒來沒有待判的 {lead}（判過了、或不是它比得到的文件）"
 
 
-def _judgment_prescreen(watch: Mapping[str, Any], lead: str) -> dict[str, Any]:
+def comparison_issue(entry, flag=None):
+    """原件同版才可評斷當時的預篩。舊判定沿用當時口徑，不用今日快取回填。"""
+    if "judged_text_sha256" not in entry and "text_sha256" not in (flag or {}):
+        return None
+    before = entry.get("prescreen_text_sha256")
+    after = entry.get("judged_text_sha256")
+    if not all(isinstance(x, str) and re.fullmatch(r"[a-f0-9]{64}", x) for x in (before, after)):
+        return "version_unverified"
+    if flag is not None and before != flag.get("text_sha256"):
+        return "version_unverified"
+    return "version_changed" if before != after else None
+
+
+def _judgment_prescreen(watch: Mapping[str, Any], lead: str, leads=None, quote=None) -> dict[str, Any]:
     """判定紀錄裡和預篩有關的三格（`judge`、`judge_wake` 同一支，L16）：那一對當時的預篩結論、「程式會不會歸位」
     （9E.5；沒標旗或標旗時是 off ＝ None），與這一筆判定之前那一對的預篩結論有沒有被印給判的人看過（`prescreen_shown`，
     佇列加 `--show-prescreen` 時記下）。**`saw_prescreen` 這個鍵在不在＝是不是 9E.5 之後的判定**；量測只數 False 的那幾筆。
@@ -1612,6 +1636,11 @@ def _judgment_prescreen(watch: Mapping[str, Any], lead: str) -> dict[str, Any]:
            "saw_prescreen": lead in (watch.get("prescreen_shown") or {})}
     if watch.get("kind") in SCREENED_WAKE_KINDS:
         out.update(saw_prescreen=True, saw_prescreen_why=WAKE_QUEUE_POPULATION)
+    elif flagged:
+        from engine_b.semantic_prescreen import judgment_digest
+
+        out["prescreen_text_sha256"] = flagged.get("text_sha256")
+        out["judged_text_sha256"] = judgment_digest(lead, (leads or {}).get(lead), flagged.get("text_sha256"), quote)
     return out
 
 
@@ -1658,7 +1687,7 @@ def judge_wake(data: dict[str, Any], watch_id: str, *, touches: bool, note: str,
             raise EventWatchError("判定觸及必須附 --quote（文件逐字）")
         lead = _judged_lead(watch, lead_id, leads)
         judgment = {"at": _now(), "touches": "yes" if touches else "no", "note": note,
-                    "lead_id": lead, **_judgment_prescreen(watch, lead)}
+                    "lead_id": lead, **_judgment_prescreen(watch, lead, leads, quote if touches else None)}
         if touches:
             judgment["quote"] = quote
             watch["wake_judgments"] = [*(watch.get("wake_judgments") or []), judgment]
@@ -1727,7 +1756,7 @@ def judge(data: dict[str, Any], watch_id: str, *, touches: bool, note: str,
         lead = _judged_lead(watch, lead_id, leads)
         woken = watch.get("woken_by") or {}
         judgment = {"at": _now(), "touches": "yes" if touches else "no", "note": note,
-                    "lead_id": lead, **_judgment_prescreen(watch, lead)}
+                    "lead_id": lead, **_judgment_prescreen(watch, lead, leads, quote if touches else None)}
         announcement = woken.get("announcement")
         if announcement and lead == woken.get("lead_id"):   # 批次二 E2：類別是叫醒它的那一則的主旨判的
             judgment["announcement_category"] = announcement.get("category")
@@ -1797,6 +1826,7 @@ def prescreen_agreement(data: Mapping[str, Any], *, days: int = 30, today: date 
             "backfilled")
     counts, legacy = dict.fromkeys(keys, 0), dict.fromkeys(keys, 0)
     saw = 0
+    versions = {"version_changed": 0, "version_unverified": 0}
     for watch in data["watches"]:
         if watch.get("kind") != SEMANTIC_KIND:
             continue
@@ -1806,6 +1836,9 @@ def prescreen_agreement(data: Mapping[str, Any], *, days: int = 30, today: date 
                 continue
             if entry.get("saw_prescreen") is True:
                 saw += 1
+                continue
+            if issue := comparison_issue(entry, pair_flag(watch, entry.get("lead_id"))):
+                versions[issue] += 1
                 continue
             bucket = counts if entry.get("saw_prescreen") is False else legacy
             bucket["judged"] += 1
@@ -1820,7 +1853,7 @@ def prescreen_agreement(data: Mapping[str, Any], *, days: int = 30, today: date 
             said_touches, judged_yes = verdict == "likely_touches", entry.get("touches") == "yes"
             bucket["agreed" if said_touches == judged_yes
                    else "said_touches_judged_no" if said_touches else "said_unrelated_judged_yes"] += 1
-    return {"days": days, **counts, "saw_prescreen": saw, "legacy": legacy}
+    return {"days": days, **counts, **versions, "saw_prescreen": saw, "legacy": legacy}
 
 
 #: #209 回補（Phase 9E Step 9E.5 第 5 點）：由回補開的那一次醒來記 `woken_by.reason`——心跳「今日醒」不數它（不是新事件）；
@@ -1995,7 +2028,8 @@ def settle_shadow(data: Mapping[str, Any], *, settle: Mapping[str, Any] | None =
     total = int(settle["shadow_days"])
     out: dict[str, Any] = {"mode": "shadow", "day": (day - start).days + 1, "days": total,
                            "expired": (day - start).days + 1 > total, "would": 0, "independent": 0,
-                           "overturned": [], "saw_prescreen": 0, "saw_population": 0}
+                           "overturned": [], "saw_prescreen": 0, "saw_population": 0,
+                           "version_changed": 0, "version_unverified": 0}
     for watch in data["watches"]:
         entries = [e for e in [*(watch.get("judgments") or []), *(watch.get("wake_judgments") or []),
                                *([watch["judgment"]] if isinstance(watch.get("judgment"), Mapping) else [])]
@@ -2016,6 +2050,10 @@ def settle_shadow(data: Mapping[str, Any], *, settle: Mapping[str, Any] | None =
             out["would"] += 1
             blind = [e for e in entries if str(e.get("lead_id")) == str(lead) and e.get("saw_prescreen") is False]
             if blind:
+                issue = next((v for e in blind if (v := comparison_issue(e, entry))), None)
+                if issue:
+                    out[issue] += 1
+                    continue
                 out["independent"] += 1
                 if any(e.get("touches") == "yes" for e in blind):
                     out["overturned"].append(str(watch["watch_id"]))
@@ -2044,7 +2082,8 @@ def settle_shadow_line(data: Mapping[str, Any], *, settle: Mapping[str, Any] | N
     overturned = s["overturned"]
     return (f"{head}｜程式會歸位 {s['would']} 對、其中已有獨立判定 {s['independent']} 對"
             f"｜改判觸及 {len(overturned)} 對" + (f"〔{'、'.join(overturned)}〕" if overturned else "")
-            + f"｜看過預篩不計 {s['saw_prescreen']} 筆（其中叫醒類 {s['saw_population']}：佇列本身就透露）" + backfill)
+            + f"｜看過預篩不計 {s['saw_prescreen']} 筆（其中叫醒類 {s['saw_population']}：佇列本身就透露）"
+            + f"｜原件換版 {s['version_changed']}、版本未核 {s['version_unverified']} 對不計" + backfill)
 
 
 def primary_coverage() -> frozenset[str]:
@@ -2290,6 +2329,18 @@ def _prescreen_text(flagged: Mapping[str, Any] | None) -> str:
             + (f"｜引文：{flagged.get('quote')}" if flagged.get("quote") else ""))
 
 
+def _document_hint(lead_id, lead):
+    """提供現行正文位置，不透露預篩狀態。已補文但尚未更新存檔時不能指向舊文。"""
+    from engine_b import semantic_prescreen as sp
+
+    path = sp.TEXT_DIR / f"{lead_id}.txt"
+    if not path.is_file():
+        return None
+    if sp.inline_body(lead) is not None and sp.cached_text(lead_id, lead, text_dir=sp.TEXT_DIR) is None:
+        return f"收件已更新，請讀 {lead_id} 的現行原文或來源網址"
+    return str(path)
+
+
 def _print_other_docs(watch: Mapping[str, Any], leads_store: Mapping[str, Any], command: str,
                       shown: list[str] | None = None) -> None:
     """佇列裡一條等待底下：現在輪到的那一份以外，這一次醒來還沒判的文件＋醒著之後才到、此刻比得到的（9E.4；
@@ -2304,14 +2355,14 @@ def _print_other_docs(watch: Mapping[str, Any], leads_store: Mapping[str, Any], 
           + f"（一份一筆：{command} {watch['watch_id']} --lead <lead_id> …）：")
     for lead_id in [*others, *fresh]:
         lead = leads_store.get(lead_id) or {}
-        text_path = Path("library/private/semantic_text") / f"{lead_id}.txt"
+        text_path = _document_hint(lead_id, lead)
         prescreen = ""
         if shown is not None:
             prescreen = "｜" + _prescreen_text(pair_flag(watch, lead_id))
             shown.append(lead_id)
         print(f"      {lead_id}" + ("（醒著之後才到）" if lead_id in fresh else "")
               + f"｜{str(lead.get('title') or '')[:80]}｜{lead.get('url')}" + prescreen
-              + (f"｜全文 {text_path}" if text_path.is_file() else ""))
+              + (f"｜全文 {text_path}" if text_path else ""))
 
 
 def _save_shown(data: dict[str, Any], shown: Mapping[str, list[str]] | None) -> None:
@@ -2464,6 +2515,7 @@ def main(argv: list[str] | None = None) -> int:
               + f"（預篩說可能觸及→判無關 {agree['said_touches_judged_no']}、"
               f"預篩說無關→判觸及 {agree['said_unrelated_judged_yes']}）｜預篩看不出 {agree['cannot_tell']}｜"
               f"沒標旗 {agree['unflagged']}｜看過預篩不計 {agree['saw_prescreen']}"
+              f"｜原件換版 {agree['version_changed']}、版本未核 {agree['version_unverified']} 筆不計"
               f"｜另列 9E.5 之前（看得到提示，不是獨立量測）{old['judged']} 筆：一致 {old['agreed']}、"
               f"不一致 {old['said_touches_judged_no'] + old['said_unrelated_judged_yes']}"
               f"（其中 {old['backfilled']} 筆是 11-03 前的判定、從現存標旗對回去的）")
@@ -2503,8 +2555,8 @@ def main(argv: list[str] | None = None) -> int:
             lead = leads_store.get(trigger_id) or {}
             print(f"【一份文件】{lead.get('title') or trigger_id}｜{lead.get('url')}｜form {lead.get('form_type') or '—'}"
                   f"｜叫醒 {len(members)} 條")
-            text_path = Path("library/private/semantic_text") / f"{trigger_id}.txt"
-            print(f"  全文：{text_path if text_path.is_file() else '（還沒抓；daily ⑩a 會抓，或自己讀網址）'}")
+            text_path = _document_hint(trigger_id, lead)
+            print(f"  全文：{text_path or '（還沒抓；daily ⑩a 會抓，或自己讀網址）'}")
             for watch in members:
                 if watch.get("wake_lead"):
                     parked = leads_store.get(str(watch["wake_lead"])) or {}
@@ -2604,8 +2656,8 @@ def main(argv: list[str] | None = None) -> int:
                     mine = shown.setdefault(str(watch["watch_id"]), [])
                     print(f"  {_prescreen_text(flag_for_current(watch))}")
                     mine.append(str(now_lead))
-                text_path = Path("library/private/semantic_text") / f"{now_lead}.txt"
-                if text_path.is_file():
+                text_path = _document_hint(now_lead, lead)
+                if text_path:
                     print(f"  全文：{text_path}")
                 _print_other_docs(watch, leads_store, "judge", mine)
             ids = " ".join(w["watch_id"] for w in group["watches"])
@@ -2616,7 +2668,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.cmd == "judge":
         # 一組一次判（批次二 E2）：先全部驗過再寫——一筆不合法就整組不寫（不留半套判定）
-        leads_for_lead = _leads_store() if args.lead else None
+        leads_for_lead = _leads_store()
         for watch_id in args.watch_id:
             target = next((w for w in data["watches"] if w["watch_id"] == watch_id), None)
             if target is None or target.get("kind") != SEMANTIC_KIND or target.get("status") != "fired":

@@ -234,6 +234,14 @@ Get-Content library\private\heartbeat\daily_task.log -Tail 30
 
 ### 排程 drain（`crons/scheduled_drain.py`）——第二個 Windows 工作，B 試跑（2026-12-06 使用者同意）
 
+**10F.4 逐題核對與分工的 sandbox impact review 五步**
+
+1. 在同一個 Daily 和排程研究入口調整。預篩在原私人批次加配對清單，研究輪的 `python -m engine_b.research_handoff` 列當天原件與等待，帶 `--document <lead_id>` 才讀同版可核的題文。完整問題仍依原佇列處理。限本機、題文換版、時窗不符都不可沿用。舊批次無清單就列未核。Daily 完成預篩準備與完整性檢查、正式收尾成功且已釋鎖即可接手，後續心跳送達獨立。主題與原件在取文當時、研究接手時皆要能核來源和存取。預篩送出、逐字核引與交接都驗正文版本，台股重訊等自帶全文改版就重讀。結構化派工只列等待識別及類型，前輪同文待辦看 `also_pending`，回原盲讀入口核。語意標旗和判定各自記錄當輪正文版本，排程收尾只加計數。
+2. `llm.triage_parallel`、`llm.poll_parallel` 各限 1 或 2。取代下方較早的固定補查上限，規則見 ARCHITECTURE §10F.4。並行只複用既有隔離工作目錄和執行器。每次送出前各自檢查目錄、上層指令、權限、時限、工具及來源。重用前目錄已變或殘留檔案，整步拒收，保留現場與已送批次紀錄。初篩及輪詢的所有已回報回合識別均要唯一，逾時與失敗也算，整步結束後沿原本的檢查與唯一套用入口。Codex 研究計時只存類別秒數，無逐條指令、網址或全文。
+3. 新增唯讀查詢無網路、無寫入，沒有新增排程、登入、供應者、付費來源、憑據或永久 prefix。原有搜尋、鎖、父子程序身分及人工 gate 不變。沒有允許無人追加模型子代理。新回合只在互動盲測執行。
+4. 執行 `python -B -m pytest -q tests/test_phase10_capacity.py tests/test_daily_task.py tests/test_watch_poll.py tests/test_codex_drain_executor.py tests/test_scheduled_drain.py tests/test_phase10_coverage.py tests/test_semantic_watch.py`。確認反序、重用回合、目錄殘留、單批異常、缺段、同網址補文、權限變動、同日換批及跨日不串。名冊缺失不能派補查，合法空名冊能派。有任一待處理問題時按同一分類阻擋與列件。交接待核在短版另列，9E 的原帳結帳口徑保留。另跑 `python -B -m pytest -q tests/test_phase10_blind_dispatch.py tests/test_settle_shadow.py tests/test_shadow_measurement.py`。確認派工前後無提示，原文換版、無從核版不計獨立判讀，原判定和研究進度保留。
+5. `python -m crons.daily_task --dry-run` 核命令，`python -m engine_b.cli drain --limit 12` 只列派發。下次自然輪查 daily_run 的 parallel、max_in_flight、elapsed_seconds、calls、未送與拒收。drain_run 看 activity、reported_blocker、question_audit、round_left 與放鎖，最後對短版。停用雙路將上述兩設定改為 1。完整回退還原本次程式與 skill，保留所有已寫研究和原始收據。
+
 **2026-12-17 首輪修復與 sandbox impact review 五步**（[當日驗收與計數口徑](plans/2026-12-16-codex-migration.md#12-17-首輪驗收結果)）
 
 1. Daily 保留雷達搜尋的逐次配對與拒收，錯誤只留固定原因。單一 raw 檔名拒收混合網址。16 未產出本輪快照時跳過 16b，只有本機成功或僅上傳失敗（exit 3）才驗還原。

@@ -129,6 +129,21 @@ def fetch_page_text(url: str, *, opener: Callable[..., Any] | None = None) -> st
     return html_to_text(html)
 
 
+def inline_body(lead: Mapping[str, Any]) -> str | None:
+    """只有取文路徑本身使用收件全文時才對 raw_text，網頁摘要不能取代申報書。"""
+    text = str(lead.get("raw_text") or "")
+    if not text.strip():
+        return None
+    source = str(lead.get("source") or "")
+    if source.startswith("mops:"):
+        return text
+    url = urlsplit(str(lead.get("url") or ""))
+    if url.netloc in ("www.sec.gov", "mfn.se"):
+        return None
+    host = primary_feed_hosts().get(source)
+    return None if host and url.netloc == host and url.scheme == "https" else text
+
+
 def fetcher_for(lead: Mapping[str, Any]) -> Callable[[], str | None] | None:
     """這則 lead 有沒有取全文的方法。None＝沒有 fetcher（計 `no_fetcher`、不佔名額）。
 
@@ -136,8 +151,9 @@ def fetcher_for(lead: Mapping[str, Any]) -> Callable[[], str | None] | None:
     其他自帶 `raw_text` 的（X 貼文本身就是全文；只有 `related_entity_signal` 的追源叫醒會用到——語意 watch 只認一手）。"""
     source = str(lead.get("source") or "")
     url = str(lead.get("url") or "")
-    if source.startswith("mops:") and str(lead.get("raw_text") or "").strip():
-        return lambda: str(lead.get("raw_text"))
+    body = inline_body(lead)
+    if body is not None:
+        return lambda: body
     if urlsplit(url).netloc == "www.sec.gov":
         parsed = parse_edgar_url(url)
         if parsed is None:
@@ -162,8 +178,6 @@ def fetcher_for(lead: Mapping[str, Any]) -> Callable[[], str | None] | None:
     host = primary_feed_hosts().get(source)
     if host and urlsplit(url).netloc == host and urlsplit(url).scheme == "https":
         return lambda: fetch_page_text(url)
-    if str(lead.get("raw_text") or "").strip():
-        return lambda: str(lead.get("raw_text"))
     return None
 
 
@@ -194,6 +208,12 @@ def cached_text(lead_id: str, lead: Mapping[str, Any], *, text_dir: Path = TEXT_
             meta = {}
         if not meta.get("exhibits_checked"):
             return None
+    body = inline_body(lead)
+    if body is not None:
+        # Windows 既有快取寫文字時會將 LF 轉成 CRLF。用原始位元組驗證，避免重複轉換。
+        data = path.read_bytes()
+        raw = body.encode("utf-8")
+        return body if data in (raw, raw.replace(b"\n", b"\r\n")) else None
     return path.read_text(encoding="utf-8")
 
 
@@ -220,6 +240,64 @@ def load_or_fetch_text(lead_id: str, lead: Mapping[str, Any], *, text_dir: Path 
     path.with_suffix(".json").write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n",
                                          encoding="utf-8")
     return str(text), False
+
+
+def batch_text(data: bytes, expected: str) -> str:
+    """同一份位元組供分段送出、逐字核引及交接核版。舊版 Windows 檔案可能寫了兩次 CR。"""
+    lf = data.replace(b"\r\n", b"\n")
+    for raw in (data, lf, lf.replace(b"\r", b"\n")):
+        if raw.strip() and hashlib.sha256(raw).hexdigest() == expected:
+            return raw.decode("utf-8")
+    raise ValueError("全文與取文批次不符")
+
+
+def read_batch_text(item):
+    path = Path(str(item["text_path"]))
+    if "text_sha256" in item:
+        return batch_text(path.read_bytes(), item["text_sha256"])
+    return path.read_text(encoding="utf-8")
+
+
+def verified_body(directory, key, lead, expected=None):
+    """核對存檔、原件與來源。給定指紋時嚴格限該版，否則讀已核的目前版本。"""
+
+    if not re.fullmatch(r"lead_[0-9a-f]{32}", key):
+        return None
+    path = directory / f"{key}.txt"
+    try:
+        meta = path.with_suffix(".json")
+        if path.is_symlink() or meta.is_symlink() or path.resolve().parent != directory.resolve():
+            return None
+        info = json.loads(meta.read_text(encoding="utf-8"))
+        if (info.get("source_url") != lead.get("url") or info.get("lead_id") != key
+                or wants_exhibits(lead) and info.get("exhibits_checked") is not True):
+            return None
+        data = path.read_bytes()
+        # Windows 寫檔可能多轉一次 CRLF。只認還原後完全相同的原批雜湊。
+        variants = (data, data.replace(b"\r\n", b"\n"))
+        if not any(hashlib.sha256(v).hexdigest() == info.get("sha256") for v in variants):
+            return None
+        inline = inline_body(lead)
+        if inline is not None and (inline.encode("utf-8") not in variants
+                                   or hashlib.sha256(inline.encode("utf-8")).hexdigest() != info.get("sha256")):
+            return None
+        return batch_text(data, info["sha256"] if expected is None else expected)
+    except (OSError, ValueError, AttributeError):
+        pass
+    return None
+
+
+def judgment_digest(lead_id, lead, expected, quote=None):
+    """查不到版本仍可研究，僅排除無法比較的量測。"""
+    if not lead or lead.get("lead_id") != lead_id:
+        return None
+    # 先認同一版，含 Windows 已存檔的換行。否則核對目前原文，讓驗收分開列出換版。
+    current = verified_body(TEXT_DIR, lead_id, lead, expected)
+    if current is None and expected:
+        current = verified_body(TEXT_DIR, lead_id, lead)
+    if not current or (quote and normalize_whitespace(quote) not in normalize_whitespace(current)):
+        return None
+    return hashlib.sha256(current.encode("utf-8")).hexdigest()
 
 
 def segment_spans(length: int, size: int, overlap: int) -> list[tuple[int, int]]:
@@ -315,6 +393,8 @@ def prepare(data: Mapping[str, Any], leads: Mapping[str, Any], *, run_id: str, t
               **{f"pairs_{kind}": sum(1 for p in pairs if p["pair"] == kind) for kind in PAIR_KINDS}}
     items: list[dict[str, Any]] = []
     texts: dict[str, str | None] = {}
+    from engine_b.research_handoff import snapshot
+    handoff = snapshot(pairs, leads)
     for pair in pairs:
         watch, lead_id = pair["watch"], pair["lead_id"]
         lead = leads.get(lead_id) or {}
@@ -353,9 +433,12 @@ def prepare(data: Mapping[str, Any], leads: Mapping[str, Any], *, run_id: str, t
     items.sort(key=lambda i: (rank[i["lead_id"]], i["segment"] or 0))
     counts["documents"] = len(rank)
     counts["segments"] = len({i["doc_key"] for i in items if i["segment"]})
+    from engine_b.lead_state import digest as input_digest
+    handoff["input_digest"] = input_digest([run_id, counts, items, handoff])
     return {"schema": "prescreen-batch-v2", "run_id": run_id,
             "run_date": datetime.now().astimezone().strftime("%Y-%m-%d"),
-            "segment_chars": size, "overlap_chars": overlap, "items": items, "counts": counts}
+            "segment_chars": size, "overlap_chars": overlap, "items": items, "counts": counts,
+            "handoff": handoff}
 
 
 def cmd_prepare(*, run_id: str, out: Path) -> int:
@@ -454,8 +537,8 @@ def apply(data: dict[str, Any], batch: Mapping[str, Any], result: Mapping[str, A
             continue
         if str(quote or "").strip():
             try:
-                text = Path(str(item["text_path"])).read_text(encoding="utf-8")
-            except OSError:
+                text = read_batch_text(item)
+            except (OSError, ValueError):
                 text = ""
             if normalize_whitespace(quote) not in normalize_whitespace(text):
                 rejected.append({"pair": label, "reason": "引文不是原文逐字"})
@@ -478,7 +561,8 @@ def apply(data: dict[str, Any], batch: Mapping[str, Any], result: Mapping[str, A
         try:
             ew.flag(data, pair[0], lead_id=pair[1], verdict=merged["verdict"], quote=merged["quote"],
                     session_id=merged["session_id"], note=merged["note"],
-                    attach=item.get("pair") == "extra", shared=item.get("shared_entities"), settle=cell)
+                    attach=item.get("pair") == "extra", shared=item.get("shared_entities"), settle=cell,
+                    text_sha256=item.get("text_sha256"))
         except ew.EventWatchError as exc:
             rejected.append({"pair": "／".join(pair), "reason": str(exc)})
             continue

@@ -76,6 +76,26 @@ def test_window_per_deployment_and_no_leak_or_authorization(tmp_path):
     assert flags["earliest_review"] == "2027-01-10" and flags["overturned"] == [["wlead1", "lead1"]]
 
 
+def test_settle_measures_only_the_original_version_and_keeps_other_outcomes(tmp_path):
+    hb = _seed(tmp_path)
+    batch = hb / "prescreen_batch_2026-12-13.json"
+    path = tmp_path / "library/leads/event_watches.json"
+    data, payload = json.loads(path.read_text()), json.loads(batch.read_text())
+    w = data["watches"][1]
+    w["semantic_flags"]["lead1"]["text_sha256"] = "a" * 64
+    w["judgments"][0]["prescreen_text_sha256"] = "a" * 64
+    for original, current, outcome in [("a", "a", "overturned"), ("a", "b", "version_changed"),
+                                       ("a", None, "version_unverified"), ("b", "a", "version_unverified")]:
+        payload["items"][0]["text_sha256"] = original * 64
+        w["judgments"][0]["judged_text_sha256"] = current * 64 if current else None
+        _write(path, data)
+        _write(batch, payload)
+        block = _report(tmp_path)["groups"][-1]
+        assert block["would"] == 1 and block["outcomes"] == {outcome: 1}
+        assert block["independent"] == int(outcome == "overturned")
+        assert bool(block["overturned"]) == (outcome == "overturned")
+
+
 def test_bad_receipts_and_replayed_sessions_are_visible(tmp_path):
     hb = _seed(tmp_path)
     p = hb / "daily_run_2026-12-13.json"

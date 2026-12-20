@@ -432,6 +432,22 @@ def _tail(text: str, limit: int) -> str:
     return text if len(text) <= limit else "…" + text[-limit:]
 
 
+def _slot_error(slot: Path) -> str | None:
+    """兩個執行器共用。目錄只在整步開始時建立，重用前不修復或清空。"""
+    try:
+        if not slot.is_absolute() or slot.resolve(strict=True) != slot or slot.is_symlink():
+            return "工作目錄路徑已變或重新導向"
+        if any(slot.iterdir()):
+            return "不是空目錄"
+        instructions = [str(p / name) for p in (slot, *slot.parents) for name in INSTRUCTION_FILES
+                        if (p / name).exists() or (p / name).is_symlink()]
+        if instructions:
+            return f"或上層目錄有指令檔 {instructions[:3]}"
+    except (OSError, RuntimeError) as exc:
+        return f"工作目錄未核（{type(exc).__name__}）"
+    return None
+
+
 @dataclass
 class DailyRun:
     """一輪 daily 的全部可變狀態；測試以注入 runner／clock／路徑驅動它。"""
@@ -865,6 +881,7 @@ class DailyRun:
             return {"batch": Path(paths["poll_batch"]), "result": Path(paths["poll_result"]),
                     "batch_key": "items", "out_key": "results",
                     "compose": llm_step.compose_poll_prompt, "chunk": int(self.llm["poll_chunk_size"]),
+                    "parallel": self.llm.get("poll_parallel", 1),
                     "tools": llm_step.RADAR_TOOLS,
                     "collector": llm_step.SearchCollector, "item_key": "watch_id",
                     "stamp": lambda item, session: {**item, "session_id": session}}
@@ -873,6 +890,7 @@ class DailyRun:
                     "batch_key": "payload", "out_key": "items",
                     "compose": llm_step.compose_triage_prompt,
                     "chunk": int(self.llm["triage_chunk_size"]),
+                    "parallel": self.llm.get("triage_parallel", 1),
                     "stamp": lambda item, session: {**item, "decided_by": session}}
         if task == "prescreen":
             return {"batch": Path(paths["prescreen_batch"]), "result": Path(paths["prescreen_result"]),
@@ -952,15 +970,10 @@ class DailyRun:
             label = "llm.cwd" if slot == cwd else f"llm.cwd 的平行目錄 {slot.name}"
             try:
                 slot.mkdir(parents=True, exist_ok=True)
-                leftover = [p.name for p in slot.iterdir()]
             except OSError as exc:
                 return fail("failed", f"{label} 建不起來：{exc}")
-            if leftover:
-                return fail("failed", f"{label} 不是空目錄（{leftover[:3]}）——CLI 會把裡面的東西帶進 context")
-            instruction_files = [str(p / name) for p in (slot, *slot.parents) for name in INSTRUCTION_FILES
-                                 if (p / name).is_file()]
-            if instruction_files:
-                return fail("failed", f"{label} 或上層目錄有指令檔 {instruction_files[:3]}——`agents-md@builtin` 會載入它們（R2-a NB-11）")
+            if reason := _slot_error(slot):
+                return fail("failed", f"{label} {reason}")
         argv = list(invocation.argv)
         env = llm_step.llm_env(self.parent_env)
         runner = self.llm_runner or invocation.run
@@ -989,7 +1002,7 @@ class DailyRun:
             timeout, now_ = per_call, self.clock()
             if self.deadline is not None:
                 remaining = (self.deadline - now_).total_seconds() / 60
-                if partial_ok and remaining < MIN_BATCH_MINUTES:
+                if (partial_ok or len(slots) > 1) and remaining < MIN_BATCH_MINUTES:
                     return None, "deadline"
                 timeout = max(0.5, min(timeout, remaining))
             if time_limit is not None:
@@ -1017,11 +1030,21 @@ class DailyRun:
                     if timeout is None:
                         stopped = reason
                         break
-                    index, chunk = pending.pop(0)
-                    slot = free.pop(0)
+                    index, chunk = pending[0]
+                    slot = free[0]
+                    try:
+                        prompt = spec["compose"](chunk)
+                    except (ValueError, OSError, KeyError) as exc:
+                        fatal = ("failed", f"送出前原件未核（{type(exc).__name__}）")
+                        break
+                    if problem := _slot_error(slot):
+                        fatal = ("failed", f"第 {index + 1} 批 {slot.name} {problem}")
+                        break
+                    pending.pop(0)
+                    free.pop(0)
                     collector = make_collector() if make_collector else None
                     kwargs = dict(base_kwargs, **({"observe": collector.observe} if collector is not None else {}))
-                    call = functools.partial(runner, spec["compose"](chunk), argv=argv, cwd=slot, env=env,
+                    call = functools.partial(runner, prompt, argv=argv, cwd=slot, env=env,
                                              timeout_minutes=timeout, **kwargs)
                     if pool is not None:
                         future = pool.submit(call)
@@ -1056,6 +1079,16 @@ class DailyRun:
                         fatal = fatal or ("capability_violation", "；".join(outcome.violations))
                         continue
                     structured = outcome.structured
+                    if status == "ok" and len(slots) > 1 and step.llm_task in ("triage", "poll"):
+                        identity = "lead_id" if step.llm_task == "triage" else "watch_id"
+                        allowed = {i.get(identity) for i in chunks[index]}
+                        if (not isinstance(outcome.session_id, str) or not outcome.session_id.strip()
+                                or not isinstance(structured, dict)
+                                or not isinstance(structured.get(spec["out_key"]), list)
+                                or any(not isinstance(i, dict) or not isinstance(i.get(identity), str) or not i[identity]
+                                       or i[identity] not in allowed for i in structured[spec["out_key"]])):
+                            status, error = "failed", "回覆來源或題號與實際送出批次不符"
+                            outcome.status, outcome.error = status, error
                     if status == "ok" and not (isinstance(structured, dict)
                                                and isinstance(structured.get(spec["out_key"]), list)):
                         status, error = "failed", f"structured_output 不是 {{{spec['out_key']}: [...]}}"
@@ -1079,6 +1112,18 @@ class DailyRun:
                           configured_effort=invocation.effort)
             calls.append({**record, "batch": index} if partial_ok else record)
         row["calls"] = calls
+        if step.llm_task in ("triage", "poll"):
+            # 逾時、拒收及格式錯誤仍可能已有搜尋紀錄，不能只比成功批次。
+            ids = [str(c["session_id"]).strip() for c in calls if c.get("session_id") is not None]
+            if len(set(ids)) != len(ids):
+                fatal = fatal or ("failed", "多批使用同一回合，無法核對來源")
+            row.update(parallel=len(slots), max_in_flight=max_in_flight,
+                       elapsed_seconds=round((self.clock() - step_started).total_seconds(), 1))
+            if not partial_ok or fatal is not None:
+                row.update(batches=len(chunks), not_run_batches=len(pending),
+                           not_run_items=sum(len(chunk) for _, chunk in pending))
+                if pending and fatal is None:
+                    fatal = ("failed", "尚有未送批次，拒絕套用")
         if fatal is not None:
             return fail(*fatal)
         proposals: list[dict[str, Any]] = []
