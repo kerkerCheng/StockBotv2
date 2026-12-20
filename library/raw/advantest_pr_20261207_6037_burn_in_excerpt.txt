@@ -1,0 +1,17 @@
+SOURCE: Advantest Corporation — 新聞稿「Advantest Introduces 6037 Burn-In System with Advanced Thermal Management for Next-Generation High-Power Devices」（2026-12-07）
+URL: https://www.advantest.com/en/news/2026/20261207.html
+PUBLISHED: 2026-12-07
+RETRIEVED: 2026-12-20（HTML 轉文字後逐字照抄）
+STORAGE: repo_excerpt（公司公開新聞稿有限節錄）
+NOTE: 供應商自述（L8 弱證據）；沒有具名客戶、沒有台數、沒有金額。這是封裝後（advanced packages）逐顆控溫的專門燒機機台，不是系統級測試機加燒機（7038 STR 那一種），也不是晶圓級燒機。對 Aehr：和 Sonoma（封裝級燒機）站在同一站；晶圓級（FOX-XP）那一站不受這一份影響。
+來源：AEHR「我要看這檔」查核（2026-12-20）。
+
+[PR 2026-12-07｜副標與首段]
+New burn-in architecture delivers high-power operation, multisite scalability, and precise thermal management for testing HPC, AI, and automotive devices
+TOKYO, Japan—December 7, 2026—Leading semiconductor test equipment supplier Advantest Corporation (TSE: 6857) today announced the 6037 Burn-In Test System, its next-generation platform designed to address the growing thermal requirements of advanced semiconductor devices. The scalable, semi-automated tester's architecture is optimized for advanced packages combining high-power processors with thermally sensitive components such as high-bandwidth memory (HBM).
+
+[PR 2026-12-07｜散熱與交機]
+The 6037 Burn-In Test System with scalable, semi-automated burn-in architecture was developed to address these challenges. Rather than relying on traditional oven-based burn-in that applies relatively uniform ambient heating for the entire chamber, the 6037 applies multi-zone thermal management directly to the device under test (DUT) through an individual Active Thermal Control architecture. The system provides precise thermal management of up to 3 kW per DUT with independent per-site and zone-based temperature control, allowing manufacturers to apply targeted thermal stress to different parts of the device. Initial system deliveries to customers have commenced. Thermal capabilities beyond 3 kW will be coming soon.
+
+[PR 2026-12-07｜規模]
+Designed for both engineering development and high-volume manufacturing, the 6037 features a modular architecture that scales from single-site characterization to high-volume production, supporting up to 192 test sites in a six-rack configuration.
