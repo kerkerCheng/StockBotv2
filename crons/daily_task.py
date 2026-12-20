@@ -834,7 +834,9 @@ class DailyRun:
                 applied = None
             if isinstance(applied, dict):
                 row["summary"] = applied.get("summary")
-                row["rejected"] = (applied.get("rejected") or [])[:30]
+                # 07b 逐筆交接給同輪 Drain，驗收需要完整編號與原因。
+                rejected = applied.get("rejected") or []
+                row["rejected"] = rejected if step.key == "07b_triage_apply" else rejected[:30]
                 row.pop("stdout_tail", None)
         if step.kind == "publish" and completed is not None:
             try:

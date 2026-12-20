@@ -102,6 +102,11 @@ def load_config(path: Path | str = DEFAULT_CONFIG_PATH) -> dict:
         for key in ("derive_from_tracked", "derive_from_narratives", "derive_from_waits"):
             if key in watch and not isinstance(watch[key], bool):
                 raise ValueError(f"edgar_watch.{key} 必須是 boolean")
+        ciks = watch.get("submission_ciks", {})
+        if not isinstance(ciks, dict) or any(
+                ticker not in watch["tickers"] or not isinstance(cik, str) or not re.fullmatch(r"[0-9]{10}", cik)
+                for ticker, cik in ciks.items()):
+            raise ValueError("edgar_watch.submission_ciks 須為監看清單代號及十位 SEC 編號")
     mops = data.get("mops_watch") or {}
     if mops:
         if not isinstance(mops.get("tickers"), list):
@@ -750,7 +755,8 @@ def harvest_edgar(config: dict, store: dict, *, seen_at: str | None = None) -> N
     if not tickers:
         return
     try:
-        from fetchers.edgar import fetch_form4_transaction_codes, get_cik, get_filings
+        from fetchers.edgar import (fetch_form4_transaction_codes, fetch_submissions, filings_from_submissions,
+                                    get_cik, get_filings)
     except ImportError as exc:
         for ticker in tickers:
             leads.record_run(store, source=f"edgar:{ticker.upper()}",
@@ -760,14 +766,29 @@ def harvest_edgar(config: dict, store: dict, *, seen_at: str | None = None) -> N
         return
     for ticker in tickers:
         source = f"edgar:{ticker.upper()}"
+        company_id = _registry_company(ticker)
         try:
-            cik = get_cik(ticker)
-            if not cik:
-                raise RuntimeError(f"找不到 CIK：{ticker}")
-            filings = get_filings(cik, forms, count)
+            cik = watch.get("submission_ciks", {}).get(ticker)
+            if cik is not None:
+                # 換代號後仍讀同一份 SEC 申報檔。核對現名或曾用名，不能退回同代號的另一家公司。
+                from identity.registry import get_registry
+
+                company = get_registry().company(company_id) if company_id else None
+                data = fetch_submissions(cik)
+                names = {data.get("name"), *(row.get("name") for row in data.get("formerNames", []))}
+                if (not company or not company.display_name or company.display_name not in names
+                        or str(data.get("cik", "")).zfill(10) != cik or not data.get("filings", {}).get("recent")):
+                    raise ValueError(f"{ticker} 的 SEC 申報人或申報檔與監看設定不符")
+                filings = filings_from_submissions(data, cik, forms, count)
+            else:
+                cik = get_cik(ticker)
+                if not cik:
+                    raise RuntimeError(f"找不到 CIK：{ticker}")
+                filings = get_filings(cik, forms, count, raise_on_error=True)
         except Exception as exc:  # noqa: BLE001 網路／解析都算 fetch_failed
             leads.record_run(store, source=source, result="fetch_failed", new=0,
-                             run_at=seen_at, failure_class=classify_access_failure(exc))
+                             run_at=seen_at, failure_class=classify_access_failure(
+                                 exc, default="parse_error" if isinstance(exc, ValueError) else "transport_failure"))
             print(f"[harvest] {source} fetch_failed: {exc}", file=sys.stderr)
             continue
         items = filings_to_leads(ticker, cik, filings)
@@ -776,7 +797,7 @@ def harvest_edgar(config: dict, store: dict, *, seen_at: str | None = None) -> N
         # EDGAR 天生一手；公司由 ticker 經 registry 解析（查不到＝null，不猜；INV-1）
         new = _register_all(store, source, items, seen_at,
                             auto_no_go_forms=auto_no_go, errors=errors,
-                            provenance={"source_class": "primary", "company_id": _registry_company(ticker)},
+                            provenance={"source_class": "primary", "company_id": company_id},
                             insider_codes=fetch_form4_transaction_codes, insider_report=insider_report)
         leads.record_run(store, source=source, result="ok", new=new, run_at=seen_at,
                          provenance_errors=len(errors), filter_report=insider_report or None)

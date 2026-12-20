@@ -28,6 +28,46 @@ SUBJECT_B = "代子公司COTECH DEVELOPMENT (PENANG) SDN. BHD.公告取得土地
 HISTORY = {"lookback_days": 7, "backfill_days": 90, "backfill_tickers_per_run": 3, "detail_fetch_per_run": 40}
 
 
+@pytest.mark.parametrize("statuses,headers", [([502, 200], {}), ([503, 502], {}), ([504, 200], {}),
+                                             ([403], {}), ([429], {}), ([503], {"Retry-After": "60"})])
+def test_history_transient_gateway_retries_only_once(monkeypatch, statuses, headers):
+    calls, sleeps = [], []
+
+    def post(url, *, data, **kwargs):
+        response = mops.requests.Response()
+        response.status_code = statuses[len(calls)]
+        response.headers.update(headers)
+        response._content = "查無需求資料".encode()
+        calls.append((url, data))
+        return response
+
+    monkeypatch.setattr(mops.requests, "post", post)
+    monkeypatch.setattr(mops, "rate_sleep", sleeps.append)
+    if statuses[-1] == 200:
+        assert mops.fetch_announcement_history("6239.TW", 2026, 12) == []
+    else:
+        with pytest.raises(mops.MopsOpenDataError, match=str(statuses[-1])):
+            mops.fetch_announcement_history("6239.TW", 2026, 12)
+    assert len(calls) == len(statuses)
+    if len(calls) == 2:
+        assert sleeps[0] >= mops.HISTORY_PACE_SECONDS and calls[0] == calls[1]
+
+
+def test_history_retry_does_not_expand_other_queries(monkeypatch):
+    calls = []
+
+    def post(url, **kwargs):
+        calls.append(url)
+        response = mops.requests.Response()
+        response.status_code = 502
+        return response
+
+    monkeypatch.setattr(mops.requests, "post", post)
+    with pytest.raises(mops.MopsOpenDataError, match="502"):
+        mops._post(mops.BALANCE_SHEET_URL, {})
+    assert calls == [mops.BALANCE_SHEET_URL]
+
+
 def _button(seq: str, clock: str, day: str, code: str = "8358", typek: str = "otc") -> str:
     return ("<input type='button' value='詳細資料' onclick=\"document.t05st01_fm.action='ajax_t05st01';"
             f"document.t05st01_fm.seq_no.value='{seq}';document.t05st01_fm.spoke_time.value='{clock}';"

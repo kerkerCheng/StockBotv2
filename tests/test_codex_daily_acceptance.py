@@ -76,7 +76,109 @@ def _apply_radar(daily, *urls):
 
 
 def check(run):
-    return inspect_day(date.fromisoformat(run.date), run.out_dir)
+    return inspect_day(date.fromisoformat(run.date), run.out_dir, leads_path=run.out_dir / "pending_leads.json")
+
+
+def test_daily_keeps_all_deferred_ids_beyond_the_usual_sample(run, monkeypatch):
+    rejected = [{"lead_id": str(n), "reason": "留待同輪研究補分：原件尚未讀到，需補讀"} for n in range(31)]
+    payload = json.dumps({"summary": {"rejected": len(rejected)}, "rejected": rejected})
+    monkeypatch.setattr(run, "_skip_reason", lambda *args: None)
+    monkeypatch.setattr(run, "_run", lambda *a, **kw: ("ok", daily_task.Completed(0, payload, ""), 1, None))
+    step = next(s for s in daily_task.DAILY_STEPS if s.key == "07b_triage_apply")
+    run.run_step(step)
+    assert run.record["steps"][-1]["rejected"] == rejected
+
+
+@pytest.fixture
+def deferred(run):
+    spec = run._llm_task("triage")
+    batch = json.loads(spec["batch"].read_text(encoding="utf8"))
+    batch["payload"][0].update(status="pending", review_version=2)
+    _save(spec["batch"], batch)
+    proposals = json.loads(spec["result"].read_text(encoding="utf8"))
+    call = proposals["triage_calls"][0]
+    proposals["items"][0].update(lead_id="TEST-42", decision="no_go", filter_kind="unreadable",
+                                 triage_batch=call["batch"], decided_by=call["decided_by"])
+    _save(spec["result"], proposals)
+    apply = next(row for row in run.record["steps"] if row["key"] == "07b_triage_apply")
+    apply.update(summary={"pass": 0, "filter": 0, "processed": 0, "rejected": 1, "not_answered": 0},
+                 rejected=[{"lead_id": "TEST-42", "reason": "留待同輪研究補分：原件尚未讀到，需補讀"}])
+    run.save_record()
+    path = run.out_dir / f"drain_run_{run.date}.json"
+    drain = json.loads(path.read_text(encoding="utf8"))
+    end = "2026-12-17T05:20:00+00:00"
+    drain.update(by="scheduled", status="ok", finished_at=end, stopped_why="clear",
+                 writer_lock={"acquired_at": drain["started_at"], "released_at": end, "released": True})
+    _save(path, drain)
+    stamp = "2026-12-17T13:15:00+08:00"
+    receipt = {"decision": "go", "tier": 4, "reason": "已核原圖", "decided_at": stamp,
+               "classification": {"classified_by": "interactive:backfill", "classified_at": stamp,
+                                  "content_type": "structural_fact", "decision_impact": "structure_change",
+                                  "reason": "已核原圖"}}
+    lead = {"lead_id": "TEST-42", "triage": receipt}
+    return apply, path, drain, lead
+
+
+@pytest.mark.parametrize("case", ["go", "no_go", "history", "running", "missing", "late", "early", "duplicate",
+                                  "wrong_id", "rejected", "truncated", "missing_class", "late_class",
+                                  "bad_lock", "bad_batch", "recall", "no_answer", "not_triggered"])
+def test_only_same_drain_decisions_resolve_07b(run, deferred, case):
+    apply, path, drain, lead = deferred
+    decision = lead["triage"]
+    if case == "no_go":
+        decision.update(decision="no_go")
+        decision.pop("classification")
+    elif case in ("history", "duplicate"):
+        lead["triage_history"] = [{"triage": decision}]
+        if case == "history":
+            lead["triage"] = None
+    elif case in ("missing", "running"):
+        lead["triage"] = None
+        if case == "running":
+            drain.update(status="running", finished_at=None)
+    elif case in ("early", "late"):
+        decision["decided_at"] = f"2026-12-17T05:{'09' if case == 'early' else '21'}:00+00:00"
+    elif case == "wrong_id":
+        apply["rejected"][0]["lead_id"] = "OTHER"
+    elif case == "rejected":
+        apply["rejected"][0]["reason"] = "filter_kind 與初篩結果不符，待補分"
+    elif case == "truncated":
+        apply["rejected"].clear()
+    elif case == "no_answer":
+        apply["summary"]["not_answered"] = 1
+    elif case == "missing_class":
+        decision.pop("classification")
+    elif case == "late_class":
+        decision["classification"]["classified_at"] = "2026-12-17T05:21:00+00:00"
+    elif case == "bad_lock":
+        drain["writer_lock"]["released"] = False
+    elif case == "not_triggered":
+        (run.out_dir / f"drain_trigger_{run.date}.json").unlink()
+    elif case in ("bad_batch", "recall"):
+        spec = run._llm_task("triage")
+        p = spec["batch" if case == "recall" else "result"]
+        obj = json.loads(p.read_text(encoding="utf8"))
+        if case == "recall":
+            obj["payload"][0]["recall_input"] = {}
+        else:
+            obj["items"][0]["triage_batch"] = 5
+        _save(p, obj)
+    run.save_record()
+    _save(path, drain)
+    _save(run.out_dir / "pending_leads.json", {"leads": {"TEST-42": lead}})
+    result = check(run)
+    task = result["tasks"]["triage"]
+    if case in ("go", "no_go", "history"):
+        assert result["status"] == "ok", task
+        assert task["handoff"] == {"deferred": 1, "go": int(case != "no_go"),
+                                   "no_go": int(case == "no_go"), "missing": []}
+        assert task["apply"]["rejected"] == 1
+    elif case == "running":
+        assert result["status"] == "pending"
+    else:
+        assert result["status"] == "failed" and task["errors"]
+        if case in ("missing", "early", "late", "duplicate"):
+            assert task["handoff"]["missing"] == ["TEST-42"]
 
 
 def test_accepts_six_real_proposal_records_with_no_assumed_model(run):

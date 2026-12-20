@@ -89,6 +89,14 @@ Daily 和 Drain 的執行器均為 Codex，沒有回退。06:44 短版寄出一�
 
 設定不代填實際模型。Codex CLI 沒回報的實際模型、用量或費用保留缺值，跳過不視為呼叫。保留各執行器原有 token 欄名，快取與推理 token 不自行加總。不回填歷史收據，不改 9E 樣本、比較方式或門檻。
 
+## 12-20 初篩交接與來源補抓的 sandbox impact review
+
+1. Windows 工作、執行身分、模型和研究範圍都不變。Daily 的 07b 在原收據保留所有拒收編號與理由，驗收程式唯讀核對同輪線索帳。
+2. 沿用原 SEC submissions 與公開資訊觀測站端點。SEC 申報人不符就報錯。歷史重訊僅對暫時性閘道錯誤多試一次，不重送整批，不擴大清單、日期或說明額度。
+3. 無新命令、網域、憑證或放行。原寫入鎖和人工核准不變，僅公告監看指定 SEC 檔案，行情、公司名冊及舊帳均不動。
+4. 反例驗證用 `python -m pytest -q tests/test_codex_daily_acceptance.py tests/test_form4_purchase.py tests/test_mops_history_backfill.py`。涵蓋跨輪、重複、漏件、申報人錯置、限流與連續失敗。
+5. `python -m scripts.codex_daily_acceptance --date 2026-12-20` 重驗當日初篩交接 9 筆，續查 6、淘汰 3。12-17 雷達失敗與 12-18、12-19 命令遭拒仍保留。以記憶體副本實查申報與三檔歷史重訊，未補跑正式排程或寫回。
+
 ## Scheduled Drain 原分段設計與鎖介面需求（歷史）
 
 1. 外層 Python 排程仍擁有觸發時間、試跑期限、guard、鎖、時限、結帳與寄送。Codex 只在空目錄收一份已選定、限定欄位的資料。第一項僅回來源、線索與引用原句。回覆不能指定指令、檔名、URL、寫入身分或處置。

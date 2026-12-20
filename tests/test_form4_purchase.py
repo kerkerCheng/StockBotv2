@@ -122,7 +122,7 @@ def test_harvest_edgar_writes_the_filter_report_into_the_log(monkeypatch) -> Non
     monkeypatch.setattr(harvest_leads, "_edgar_watch_tickers", lambda watch: ["X"])
     monkeypatch.setattr(harvest_leads, "_registry_company", lambda ticker: None)
     monkeypatch.setattr(edgar, "get_cik", lambda ticker: "1")
-    monkeypatch.setattr(edgar, "get_filings", lambda cik, forms, count: filings)
+    monkeypatch.setattr(edgar, "get_filings", lambda cik, forms, count, *, raise_on_error: filings)
     monkeypatch.setattr(edgar, "fetch_form4_transaction_codes", lambda url: ["P"])
     store = leads.empty_store()
     harvest_leads.harvest_edgar({"edgar_watch": {"forms": ["4", "8-K"], "auto_no_go_forms": ["4"]}}, store,
@@ -130,6 +130,59 @@ def test_harvest_edgar_writes_the_filter_report_into_the_log(monkeypatch) -> Non
     entry = next(e for e in store["harvest_log"] if e["source"] == "edgar:X")
     assert entry["result"] == "ok" and entry["new"] == 2
     assert entry["filter"] == {"form4_new": 1, "form4_purchase": 1}
+
+
+@pytest.mark.parametrize("case", ["renamed", "wrong_cik", "unrelated", "missing", "offline"])
+def test_edgar_submissions_follow_the_verified_filer_after_rename(monkeypatch, case):
+    watch = harvest_leads.load_config()["edgar_watch"]
+    assert watch["submission_ciks"]["CCXI"] == "0002074973"
+    data = {"name": "Agility Robotics, Inc.", "cik": "0002074973",
+            "formerNames": [{"name": "Churchill Capital Corp XI"}],
+            "filings": {"recent": {"form": ["8-K"], "filingDate": ["2026-12-16"],
+                                   "accessionNumber": ["0001437749-26-040038"], "primaryDocument": ["a.htm"]}}}
+    if case == "wrong_cik":
+        data["cik"] = "0000000012"
+    elif case == "unrelated":
+        data["formerNames"] = [{"name": "ChemoCentryx"}]
+    elif case == "missing":
+        data.pop("filings")
+
+    def fetch(cik):
+        assert cik == "0002074973"
+        if case == "offline":
+            raise OSError("timed out")
+        return data
+
+    monkeypatch.setattr(harvest_leads, "_edgar_watch_tickers", lambda watch: ["CCXI"])
+    monkeypatch.setattr(edgar, "get_cik", lambda ticker: pytest.fail("舊代號不得走模糊搜尋"))
+    monkeypatch.setattr(edgar, "fetch_submissions", fetch)
+    store = leads.empty_store()
+    harvest_leads.harvest_edgar({"edgar_watch": watch}, store)
+    result = store["harvest_log"][-1]
+    if case == "renamed":
+        assert result["result"] == "ok" and result["new"] == 1
+        lead, = store["leads"].values()
+        assert lead["company_id"] == "co:churchill_capital_xi"
+        assert lead["source"] == "edgar:CCXI" and "/data/2074973/" in lead["url"]
+        harvest_leads.harvest_edgar({"edgar_watch": watch}, store)
+        assert store["harvest_log"][-1]["new"] == 0
+    else:
+        assert not store["leads"] and result["result"] == "fetch_failed"
+        assert result["failure_class"] == ("timeout" if case == "offline" else "parse_error")
+
+
+def test_normal_edgar_submission_failure_is_not_zero_filings(monkeypatch):
+    monkeypatch.setattr(harvest_leads, "_edgar_watch_tickers", lambda watch: ["X"])
+    monkeypatch.setattr(edgar, "get_cik", lambda ticker: "1")
+
+    def offline(cik):
+        raise OSError("timed out")
+
+    monkeypatch.setattr(edgar, "fetch_submissions", offline)
+    store = leads.empty_store()
+    harvest_leads.harvest_edgar({"edgar_watch": {"forms": ["8-K"]}}, store)
+    assert store["harvest_log"][-1]["result"] == "fetch_failed"
+    assert store["harvest_log"][-1]["failure_class"] == "timeout"
 
 
 def test_section_one_line_sums_the_latest_runs_and_bolds_only_unread() -> None:

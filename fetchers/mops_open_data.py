@@ -308,6 +308,12 @@ def _get(url: str, *, timeout: int = 40) -> requests.Response:
 def _post(url: str, data: Mapping[str, str], *, timeout: int = 60, pace: float = 0.5) -> requests.Response:
     try:
         response = requests.post(url, data=dict(data), headers=build_headers(), timeout=timeout)
+        # 歷史重訊列表與說明都是唯讀查詢。僅暫時性閘道故障重試一次，限流或拒絕不重送。
+        if (url == ANNOUNCEMENT_HISTORY_URL and response.status_code in (502, 503, 504)
+                and not response.headers.get("Retry-After")):
+            print(f"[mops] 歷史重訊 {data.get('co_id')} 回應 {response.status_code}，稍後重試一次", file=sys.stderr)
+            rate_sleep(2 * pace)
+            response = requests.post(url, data=dict(data), headers=build_headers(), timeout=timeout)
     except requests.RequestException as exc:  # pragma: no cover - 網路
         raise MopsOpenDataError(f"{url} 取得失敗：{type(exc).__name__}: {exc}") from exc
     if response.status_code != 200:

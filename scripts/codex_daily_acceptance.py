@@ -1,4 +1,4 @@
-"""指定日期 Daily 的唯讀驗收。只讀當天檔案，不啟動執行器、不寄送、不補跑。"""
+"""指定日期 Daily 的唯讀驗收。核對當日收據與線索帳，不啟動執行器、不寄送、不補跑。"""
 from __future__ import annotations
 
 import argparse
@@ -10,7 +10,7 @@ from pathlib import Path
 from crons.daily_task import DAILY_STEPS, OUT_DIR
 from crons.codex_step import SEARCH_TASKS
 from crons.llm_step import merge_search_records
-from engine_b import leads, radar
+from engine_b import intake_review, leads, priority, radar
 
 # 正式產物檔名、批次欄位與提議欄位。套用步驟與完整性檢查依 Daily 清單核對。
 ARTIFACTS = {
@@ -69,6 +69,80 @@ def _radar_deduplicated(folder, day, proposals, applied):
     return reasons["duplicate"]
 
 
+def _triage_handoff(items, proposals, applied):
+    """07b 的拒收只有明確交回補讀的待判件可以由 Drain 補齊。"""
+    summary, rejected = applied["summary"], applied["rejected"]
+    sent = {row["lead_id"]: row for row in items}
+    answers = {row["lead_id"]: row for row in proposals["items"]}
+    ids = {row["lead_id"] for row in rejected}
+    if (not isinstance(rejected, list) or not ids or len(ids) != len(rejected)
+            or len(items) != len(sent) or len(answers) != len(proposals["items"])
+            or sent.keys() != answers.keys() or not ids <= sent.keys()
+            or any(type(n) is not int or n < 0 for n in (
+                summary["processed"], summary["pass"], summary["filter"], summary["rejected"],
+                summary["not_answered"], summary.get("recalled", 0)))
+            or summary["rejected"] != len(ids) or summary["processed"] != summary["pass"] + summary["filter"]
+            or summary.get("recalled", 0) != sum("recall_input" in row for row in items)
+            or summary["processed"] + len(ids) + summary.get("recalled", 0) != len(items)):
+        raise ValueError("初篩補分筆數或編號不符")
+    owners = [(key, call["batch"], call["decided_by"])
+              for call in proposals["triage_calls"] for key in call["items"]]
+    if Counter(key for key, _, _ in owners) != Counter(sent.keys()):
+        raise ValueError("初篩補分與分批收據不符")
+    for row in rejected:
+        key = row["lead_id"]
+        original, answer = sent[key], answers[key]
+        reason = intake_review.need_review(original, original, answer, {"leads": sent})
+        if (not key or original.get("status") != "pending" or "recall_input" in original
+                or type(answer.get("triage_batch")) is not int or not answer.get("decided_by")
+                or (key, answer["triage_batch"], answer["decided_by"]) not in owners
+                or answer.get("filter_kind") not in ("irrelevant", "opinion", "duplicate", "unreadable")
+                or answer.get("decision") != "no_go" or not reason
+                or row["reason"] != f"留待同輪研究補分：{reason}"):
+            raise ValueError("初篩有補分以外的拒收")
+    return sorted(ids)
+
+
+def _check_handoff(ids, trigger, drain, run, path):
+    """補分必須在同輪排程持鎖期間有正式裁決。日後重排時核對留下的歷史收據。"""
+    start, end = (datetime.fromisoformat(drain[k]) for k in ("started_at", "finished_at"))
+    lock = drain["writer_lock"]
+    held = datetime.fromisoformat(lock["acquired_at"])
+    at = datetime.fromisoformat(trigger["at"])
+    if (drain["by"] != "scheduled" or lock.get("released") is not True
+            or not datetime.fromisoformat(run["started_at"]) <= at <= datetime.fromisoformat(run["finished_at"])
+            or not at <= start <= held < end <= datetime.fromisoformat(lock["released_at"])
+            or held.tzinfo is None):
+        raise ValueError("初篩補分與排程時段不符")
+    records = leads.load(path)["leads"]
+    counts, missing = Counter(), []
+    for key in ids:
+        lead = records.get(key) or {}
+        found = []
+        for entry in [*(lead.get("triage_history") or []), lead]:
+            decision = entry.get("triage")
+            if decision and held <= datetime.fromisoformat(decision["decided_at"]) <= end:
+                found.append(decision)
+        if lead.get("lead_id") != key or len(found) != 1:
+            missing.append(key)
+            continue
+        receipt = found[0]
+        choice = receipt["decision"]
+        classification = receipt.get("classification")
+        if (choice not in ("go", "no_go") or not isinstance(receipt.get("reason"), str) or not receipt["reason"].strip()
+                or type(receipt.get("tier")) is not int or receipt["tier"] not in range(1, 5)
+                or (choice == "no_go" and classification is not None)):
+            raise ValueError("初篩補分裁決不完整")
+        if choice == "go":
+            priority.validate_classification(classification, require_receipt=True)
+            if (classification["classified_by"] not in leads.CLASSIFIED_BY
+                    or not datetime.fromisoformat(receipt["decided_at"]) <= datetime.fromisoformat(
+                        classification["classified_at"]) <= end):
+                raise ValueError("初篩補分類別收據與排程不符")
+        counts[choice] += 1
+    return {"deferred": len(ids), "go": counts["go"], "no_go": counts["no_go"], "missing": missing}
+
+
 def _task(folder, day, run, rows, index):
     step, integrity, apply = DAILY_STEPS[index:index + 3]
     task = step.llm_task
@@ -86,7 +160,7 @@ def _task(folder, day, run, rows, index):
         errors.append("提議、完整性或套用未完成")
     if row.get("executor") != "codex":
         errors.append("執行器不符")
-    if (task != "radar" and summary.get("rejected")) or any(summary.get(k) for k in (
+    if (task not in ("radar", "triage") and summary.get("rejected")) or any(summary.get(k) for k in (
             "unanswered", "not_answered", "missing", "unsent", "quote_rejected",
             "url_not_in_search", "wrong_call", "not_searched")):
         errors.append("套用有拒收或缺漏")
@@ -129,6 +203,11 @@ def _task(folder, day, run, rows, index):
     sessions = [c.get("session_id") for c in calls if c.get("status") == "ok"]
     if proposals.get("sessions") != sessions or len(set(sessions)) != len(sessions):
         errors.append("session 對不上")
+    if task == "triage" and (summary.get("rejected") or applied.get("rejected")):
+        try:
+            data["deferred_ids"] = _triage_handoff(items, proposals, applied)
+        except (KeyError, TypeError, AttributeError, ValueError):
+            errors.append("初篩有真正拒收或補分明細不符")
     if task == "radar":
         try:
             data["deduplicated"] = _radar_deduplicated(folder, day, proposals, applied)
@@ -151,7 +230,7 @@ def _task(folder, day, run, rows, index):
     return data
 
 
-def inspect_day(day: date, folder: Path = OUT_DIR) -> dict:
+def inspect_day(day: date, folder: Path = OUT_DIR, *, leads_path: Path | None = None) -> dict:
     stamp = day.isoformat()
     report = {"date": stamp, "status": "pending", "tasks": {}, "errors": [], "other_steps": {}}
     errors = report["errors"]
@@ -197,9 +276,11 @@ def inspect_day(day: date, folder: Path = OUT_DIR) -> dict:
                 errors.append(name + " 空檔")
         except (OSError, ValueError):
             errors.append(name + " 無法讀取")
+    receipts = {}
     for name in ("brief_send", "drain_trigger", "drain_run"):
         try:
             rec = _read(folder, name, stamp)
+            receipts[name] = rec
             report[name] = rec.get("status") if rec.get("date") == stamp else "wrong_date"
             if name == "drain_run" and report[name] == "ok":
                 report["drain_stopped_why"] = rec.get("stopped_why")
@@ -220,11 +301,32 @@ def inspect_day(day: date, folder: Path = OUT_DIR) -> dict:
             report[name] = "pending"
         except (OSError, KeyError, ValueError, TypeError):
             report[name] = "invalid"
+    triage = report["tasks"].get("triage", {})
+    ids = triage.pop("deferred_ids", [])
+    waiting = False
+    if ids:
+        triage["handoff"] = {"deferred": len(ids)}
+        if report["drain_trigger"] == "triggered" and report["drain_run"] == "ok":
+            try:
+                if leads_path is None and folder != OUT_DIR:
+                    raise ValueError("驗收副本須指定線索帳")
+                triage["handoff"] = _check_handoff(ids, receipts["drain_trigger"], receipts["drain_run"],
+                                                   run, leads_path or leads.DEFAULT_LEADS_PATH)
+                if triage["handoff"]["missing"]:
+                    triage["errors"].append("同輪補分缺件或裁決重複")
+            except (OSError, KeyError, TypeError, AttributeError, ValueError, priority.ClassificationVocabularyError):
+                triage["errors"].append("同輪補分收據缺漏或毀損")
+        elif report["drain_run"] == "running" and report["drain_trigger"] == "triggered":
+            waiting = True
+        elif report["drain_run"] == "pending" and report["brief_send"] == "pending":
+            waiting = True
+        else:
+            triage["errors"].append("未取得同輪研究補分紀錄")
     if not any(t.get("calls") for t in report["tasks"].values()):
         errors.append("沒有可驗收的模型呼叫")
     if errors or any(t["errors"] for t in report["tasks"].values()):
         report["status"] = "failed"
-    elif report["brief_send"] in ("pending", "sending"):
+    elif waiting or report["brief_send"] in ("pending", "sending"):
         report["status"] = "pending"
     elif (report["other_steps"] or report["brief_send"] != "sent" or report["drain_trigger"] != "triggered"
           or report["drain_run"] not in ("ok", "running") or report.get("drain_stopped_why") == "error"

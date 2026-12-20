@@ -56,6 +56,14 @@ Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json    # 每步 st
 正式收據核對用 `python -m scripts.codex_daily_acceptance --date YYYY-MM-DD`，日期填排程當天的台北日期。
 雷達的 `apply.rejected` 沿用原始計數（含去重）。驗收只在同輪提議、搜尋、套用與收據的網址、編號和數量一致，
 且所有拒收都因重複時，將這幾筆列為 `deduplicated`。真正拒收、缺件或跨輪仍報錯。其他步驟沒有去重例外。
+`07b` 把初篩建議寫進線索帳。須補讀的新件保留原始拒收數，另看 `tasks.triage.handoff`。
+驗收逐筆比對本輪批次、補讀理由及排程持鎖時段內的裁決（含日後重排留下的歷史收據）。
+續查需有分類，淘汰需有理由。還在跑顯示 `pending`，結束後缺件列在 `missing` 並報錯。
+正式收據之外的副本須傳入配對的 `leads_path`。歷史回閱的 `recalled` 只計初篩，是否核過原件另看回閱進度。
+來源健康另看心跳的 harvest 失敗清單。已換代號的 SEC 申報監看可在 `crons/harvest_config.json` 的
+`edgar_watch.submission_ciks` 指定已核實的十位申報編號，須與公司名冊及 SEC 現名或曾用名相符。
+這項設定只供公告監看，不更動行情或研究帳代號。歷史重訊查詢遇到 502、503、504 且無 Retry-After 時，
+等兩個節流間隔重試一次，失敗仍留紀錄、保留原回補進度。
 若 `07c` 失敗，先跑 `python -m engine_b.cli classification-health` 分辨當前缺口與舊收據。
 做深點名要依 research-drain 登記、分類再停放。歷史停放件由 signal-triage 核對，使用
 `python scripts/backfill_lead_classification.py --from-json <分類檔>` 先預覽範圍，核准範圍內才加 `--apply`。
