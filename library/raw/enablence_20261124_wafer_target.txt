@@ -1,0 +1,10 @@
+SOURCE: Enablence Technologies Inc. Q1 FY2027 MD&A 以及未審合併季報
+URL: https://www.enablence.com/s/Enablence_Technologies_MDA_Q1_FY2027_Final.pdf
+PUBLISHED: 2026-11-24（MD&A 封面日期）
+RETRIEVED: 2026-12-21
+STORAGE: repo_excerpt
+MD&A p.4，越南為主要生產線設備認證，投片量為日曆年底目標，分開核對。
+The Company is targeting more than 4,000 wafer starts per month by the end of calendar 2026
+URL: https://www.enablence.com/s/Enablence_Technologies_FS_Q1_FY2027_Final.pdf
+Q1 FY2027 FS pp.9–10，2026-09-30，美元千元。現金 18,901 內含受限 19，本季營業活動現金流出 5,011。管理層預估含私募的現金流可支應至少十二個月，倚賴營收、毛利、授信及轉股。持續經營仍有重大不確定性。
+NOTE: 以本季營業淨耗用不變，(18,901 - 19) / 5,011 × 3 = 11.30 個月。若耗用少一成則為 12.56 個月。均未涵蓋擴產、還本，並非預測。無法推為特定八通道光源客戶的合格交付。

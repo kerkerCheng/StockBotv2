@@ -1,0 +1,8 @@
+SOURCE: Enphase Energy 34.5 kV 示範公告
+URL: https://www.globenewswire.com/news-release/2026/12/10/3419032/0/en/Enphase-Energy-Demonstrates-IQ-Solid-State-Transformer-Technology-Converting-34-5-kV-AC-to-800-VDC-for-AI-Data-Centers.html
+PUBLISHED: 2026-12-10
+RETRIEVED: 2026-12-21
+STORAGE: repo_excerpt
+首兩段。342 個模組組合測試，三相，模擬負載變動。
+The demonstration took place at the company’s research and development lab in Austin, Texas
+NOTE: 未見此文提供 Navitas 採購文件、元件份額或案場驗收。
