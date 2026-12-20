@@ -210,6 +210,20 @@ def _row_lamps(page: Mapping[str, Any] | None, *, done: bool) -> list[str]:
     return lamps
 
 
+def _personal_decision(board: Mapping[str, Any], company_id: str | None, brief_id: str | None) -> dict[str, Any]:
+    """只選本公司可呈現的欄位。沒有紀錄與整份紀錄未載入分開回報。"""
+    decisions = board.get("personal_decisions")
+    if not isinstance(decisions, Mapping) or not company_id or board.get("as_of") is not None:
+        return {"absence": "決策紀錄未載入"}
+    if company_id not in decisions:
+        return {"choice": None}
+    record = decisions[company_id]
+    if not isinstance(record, Mapping) or not record.get("choice") or not record.get("date"):
+        return {"absence": "決策紀錄不完整"}
+    return {**{k: record.get(k) for k in ("date", "choice", "why", "until", "expired")},
+            "new_research": bool(brief_id and record.get("brief_id") and brief_id != record["brief_id"])}
+
+
 def _home_list(request: Request, items: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     """首頁名單（Phase 9C 修訂 A11「照顧得來的才上頁」）：候選板的每一檔一行一個燈。燈與字、名字、差什麼都由物化寫好
     （`light`、`names`、`page_gap_labels`），這裡只照組序分組、組內照代號；**沒有排序控制、不比數值**。
@@ -237,16 +251,20 @@ def _home_list(request: Request, items: Sequence[Mapping[str, Any]]) -> dict[str
         card = (page or {}).get("card") or {}
         attention = row.get("attention") or {}
         bucket = "mainland" if attention.get("separate") else str(light.get("key"))
+        decision = _personal_decision(payload, row.get("company_id"), row.get("brief_id"))
+        pending = (row.get("choice") or {}).get("pending")
+        reminder = "本版待確認" if decision.get("choice") else "還沒選"
         buckets.setdefault(bucket, []).append({
             "ticker": ticker,
             "attention": attention.get("label"),
             "name": names.get(ticker) or card.get("short_name") or (page or {}).get("company_label"),
             "light": light.get("key"), "label": "研究暫不看好" if light.get("label") == "不要" else light.get("label"),
             "has_page": page is not None,
+            "personal_decision": decision,
             "gaps": [gap_labels.get(g, g) for g in gaps],
             # 「還沒選」（9C.4）：候選板可開那一列的 `choice`（物化時與心跳「可開待你選」同一支判的），名單才與短版 ③
             # 一一對上（§0 第 5 條）；2026-12-10 讀②修正 A 起只問做完的——沒做完的 `choice.pending` 為 False、不亮
-            "lamps": _row_lamps(page, done=done) + (["還沒選"] if (row.get("choice") or {}).get("pending") else []),
+            "lamps": _row_lamps(page, done=done) + ([reminder] if pending else []),
             "move": card.get("move") if page is not None else None,
         })
     groups = []
@@ -440,6 +458,20 @@ async def stock_detail(request: Request) -> Response:
     body = dict(payload)
     body["freshness"] = freshness.to_dict()
     body["correlation_warning"] = _CORRELATION_WARNING
+    # 只讀名單物化好的歷史，歷史視角不接今天的決策。
+    decision = {"absence": "此頁未載入決策紀錄"}
+    if payload.get("point_in_time_mode") == "current" and payload.get("as_of") is None:
+        try:
+            board, _ = _state(request).read("candidates")
+        except ArtifactUnavailable:
+            decision = {"absence": "名單讀不到，無法核對決策紀錄"}
+        else:
+            lines = (payload["view"].get("candidate") or {}).get("lines") or ()
+            state = next(((line.get("datum") or {}).get("value") for line in lines
+                          if line.get("key") == "candidate:state"), None)
+            brief_id = state.get("brief_id") if isinstance(state, Mapping) else None
+            decision = _personal_decision(board, payload.get("company_id"), brief_id)
+    body["personal_decision"] = decision
     return _json(body)
 
 

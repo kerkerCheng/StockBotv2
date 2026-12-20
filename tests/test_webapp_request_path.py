@@ -383,11 +383,11 @@ def test_every_api_route_is_in_meta_and_walked_by_the_four_proofs(served) -> Non
 
 
 def test_api_response_is_semantically_equal_to_the_artifact(served) -> None:
-    """API 不是第二份投影：回的就是 artifact 本身 ＋ 兩個唯讀附註。"""
+    """個股頁原文不動，另附新鮮度、相關性和候選板已物化的個人決定。"""
     client, directory = served
     body = client.get("/api/v1/stocks/READY").json()
     stored, _ = ArtifactStore(directory).read("READY")
     extra = set(body) - set(stored)
-    assert extra == {"freshness", "correlation_warning"}
+    assert extra == {"freshness", "correlation_warning", "personal_decision"}
     for key in stored:
         assert body[key] == stored[key], key

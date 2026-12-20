@@ -24,7 +24,10 @@ import re
 import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import TYPE_CHECKING, Any, Mapping, Sequence
+
+if TYPE_CHECKING:
+    from portfolio.looked_log import LookedEntry
 
 # 圖節點的中文名：讀取點只有 `alpha.node_labels`（2026-10-29 候選列也要用，兩邊各讀一份會偏離，L16）；這裡照舊匯出同名。
 from alpha.node_labels import NODE_LABELS_ZH_PATH, node_labels_zh  # noqa: F401
@@ -2339,6 +2342,8 @@ def build_candidates_artifact(board: Mapping[str, Any], *, generated_at: datetim
         # 「這一版還沒選」（Phase 9C Step 9C.4）：可開列的 `choice` 一併算好的總數與讀不到的理由。板上沒有這一格（舊板）＝None，
         # 讀的一方說「沒算（舊板）」——加法欄、不升版。**不進 freshness_identity**——選擇是使用者的（A5），不是認知變了。
         "choice_check": dict(board["choice_check"]) if board.get("choice_check") is not None else None,
+        # 決策歷史跨敘事版本，與這一版是否還要提醒分開。舊板缺欄時不可當作未決定。
+        "personal_decisions": board.get("personal_decisions"),
         "attention_check": board.get("attention_check"),
         # 在門檻上（ROADMAP「邊緣門檻的遲滯與在門檻上計數器」，2026-11-01）：整個宇宙逐檔；板上沒有這一格（舊板）＝None，
         # 不是 []（INV-3）。**不進 freshness_identity**——市值每天在動，落不落在帶內不是認知變了。
@@ -2578,7 +2583,49 @@ def refresh_attention(today: date) -> dict:
     return board["attention_check"]
 
 
-def _attach_open_choice(board: dict[str, Any], *, today: date | None = None, looked_path: Path | None = None) -> None:
+def _personal_decisions(entries: Sequence[LookedEntry], trade_path: Path, today: date) -> dict[str, Any]:
+    """讀最近一次人工決定。僅供 APP 顯示，不用候選狀態、持有與否或成交附註補理由。"""
+    from portfolio.research_receipt import _local_date
+
+    latest: dict[str, tuple[datetime, dict[str, Any]]] = {}
+
+    def keep(company: str, at: datetime, day: date, choice: str, why: str, brief: str,
+             until: date | None = None) -> None:
+        if not isinstance(company, str) or not company or at.tzinfo is None or day > today or not isinstance(why, str):
+            raise ValueError("決定缺身分、日期或理由")
+        if company in latest and at < latest[company][0]:
+            return
+        latest[company] = (at, {"date": day.isoformat(), "choice": choice, "why": _redact_text(why),
+                                "brief_id": brief, "until": until.isoformat() if until else None,
+                                "expired": until is not None and today >= until})
+
+    for entry in entries:
+        keep(entry.company_id, entry.recorded_at, entry.date, entry.choice, entry.why, entry.brief_id, entry.until)
+    for line in trade_path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        event = json.loads(line)
+        if not isinstance(event, Mapping) or event.get("side") not in ("buy", "sell"):
+            raise ValueError("成交事件格式錯誤")
+        receipt = event.get("research_receipt")
+        if event["side"] != "buy" or receipt is None:
+            continue
+        if not isinstance(receipt, Mapping) or receipt.get("side") != "buy":
+            raise ValueError("買進收據格式錯誤")
+        if receipt.get("narrative") == "backfilled":
+            continue  # 沒有當時的研究收據，不能當作對該版的決定
+        declared = receipt.get("declared")
+        day = _local_date(event.get("executed_at"))
+        brief = declared.get("brief_id") if isinstance(declared, Mapping) else None
+        if (not brief and not receipt.get("narrative_override_reason")) or day is None:
+            raise ValueError("買進收據缺版本或日期")
+        keep(receipt.get("company_id"), datetime.fromisoformat(str(event.get("executed_at"))),
+             day, "買進", receipt.get("why"), brief or "")
+    return {company: data for company, (_, data) in latest.items()}
+
+
+def _attach_open_choice(board: dict[str, Any], *, today: date | None = None, looked_path: Path | None = None,
+                        trade_path: Path | None = None) -> None:
     """首頁「這一版還沒選」（Phase 9C Step 9C.4 第 4 點；9C.5 拿掉短版 ③ 逐檔列的前置）：可開組每一列多一格 `choice`——
     `{"pending": 這一版敘事還沒選（或等到條件已到期）, "wait_until": 等到條件還沒到期的那天, "wait_expired": 上次等的是什麼}`。
     判法與心跳「可開待你選」同一支（`portfolio.looked_log.split_open_choice`），不另寫一份。**唯讀**看了沒買的帳；
@@ -2595,15 +2642,24 @@ def _attach_open_choice(board: dict[str, Any], *, today: date | None = None, loo
     for row in all_not_done:
         row["choice"] = {"pending": False, "wait_until": None, "wait_expired": None, "not_done": True}
     opened = [r for r in every if page_done(r) is not False]
+    today = today or ll.today_local()
+    board["personal_decisions"] = None  # 刷新既有板時先清舊投影，錯誤不得留下舊的「最近一次」
     try:
-        entries, _problems = ll.load(looked_path)
+        entries, problems = ll.load(looked_path)
     except (OSError, UnicodeDecodeError, ValueError) as exc:
         for row in opened:
             row["choice"] = None
         board["choice_check"] = {"status": "unavailable", "pending": None, "waiting": None, "not_done": len(not_done),
                                  "reason": f"看了沒買的帳讀不到（{type(exc).__name__}）——不知道哪幾檔你已經選過"}
         return
-    pending, waiting = ll.split_open_choice(opened, ll.standing(entries), today=today or ll.today_local())
+    source = looked_path or ll.LOOKED_LOG
+    if not problems and source.is_file():
+        try:
+            board["personal_decisions"] = _personal_decisions(
+                entries, trade_path or source.with_name("trade_log.jsonl"), today)
+        except (OSError, ValueError, TypeError) as exc:
+            print(f"⚠ 我的決定無法完整讀取（{type(exc).__name__}）", file=sys.stderr)
+    pending, waiting = ll.split_open_choice(opened, ll.standing(entries), today=today)
     pending = visible_choices(pending)
     expired = {str(r.get("ticker")): r.get("wait_expired") for r in pending}
     until = {str(r.get("ticker")): last.until.isoformat() if last.until else None for r, last in waiting}

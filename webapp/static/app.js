@@ -306,6 +306,8 @@ function viewToggle(mode, hasAttention) {
   const bar = el('div', 'view-toggle');
   const modes = [['state', '依狀態', '#/'], ['layer', '依層', '#/by-layer']];
   if (hasAttention) modes.push(['attention', '依關注', '#/attention']);
+  modes.push(['decisions', '我的決定', '#/decisions']);
+  bar.classList.add('stock-tabs');
   modes.forEach((item) => {
     const a = el('a', 'toggle-btn' + (item[0] === mode ? ' on' : ''), item[1]);
     a.href = item[2];
@@ -314,10 +316,26 @@ function viewToggle(mode, hasAttention) {
   return bar;
 }
 
+// 我的決定保留當時的原話。研究狀態與是否需要再看，都不能補成個人的選擇。
+function personalDecision(d, detail = false) {
+  const box = el(detail ? 'section' : 'span', detail ? 'my-decision detail-decision' : 'my-decision');
+  const title = el(detail ? 'h2' : 'span', 'decision-title', detail ? '我的上次決定' : '我的決定');
+  box.appendChild(title);
+  if (!d?.choice) {
+    title.appendChild(el('span', 'decision-date', d?.absence || (d ? '尚無決定紀錄' : '決策紀錄未載入')));
+    return box;
+  }
+  title.append(el('strong', 'decision-choice', d.choice), el('span', 'decision-date', d.date));
+  if (d.until) title.appendChild(el('span', 'decision-date', (d.expired ? '等待已到期 ' : '重看日 ') + d.until));
+  if (d.new_research) title.appendChild(el('span', 'decision-update', '有新研究'));
+  box.appendChild(el('span', 'decision-reason', d.why || '當時未留理由'));
+  return box;
+}
+
 /* 首頁名單（Phase 9C 修訂 A11，2026-12-09 使用者：「我打開然後只看到一堆沒做過 然後我根本不知道我看到的是不是garbage
    我想完全改善這件事」「這一堆日期 你覺得可以嗎？ 要不要用燈號」）：一檔一行一個燈。組序、組內順序、燈與字、差什麼都由
    後端給（`/api/v1/stocks` 的 `list`；物化寫在候選板），前端不排、不命名、不比數值。有顏色的燈只給做完的檔，只有它們
-   點得進去；不印寫於哪天——出事才一個兩三個字的燈（`lamps`）。數字只有程式每天算的（那一頁卡片上的 30 個交易日漲跌）。 */
+   點得進去。另列本人上次決定，研究換版仍保留當時日期與原文。 */
 function listRow(r) {
   const row = el(r.has_page ? 'a' : 'div', 'list-row' + (r.has_page ? '' : ' no-page'));
   if (r.has_page) row.href = '#/' + encodeURIComponent(r.ticker);
@@ -329,7 +347,10 @@ function listRow(r) {
   const tail = el('span', 'list-tail');
   // 沒做深的那一組，組名就是燈的字——列上只印差什麼；其餘照印燈的字（可開・軌別、缺什麼、卡在哪、已持有）
   if (r.light !== 'not_done') tail.appendChild(el('span', 'list-label', r.label || ''));
-  (r.lamps || []).forEach((t) => tail.appendChild(el('span', 'list-lamp', t)));
+  (r.lamps || []).forEach((t) => {
+    const text = t === '還沒選' && r.personal_decision?.choice !== null ? '本版待確認' : t;
+    tail.appendChild(el('span', 'list-lamp', text));
+  });
   if ((r.gaps || []).length) tail.appendChild(el('span', 'list-gaps', '差：' + r.gaps.join('、')));
   const m = r.move;
   if (m && typeof m.own === 'number') {
@@ -337,7 +358,11 @@ function listRow(r) {
     mv.title = `${m.label || '30 個交易日'}：本檔 ${signedPct(m.own)}、主題等權組 ${signedPct(m.cohort)}`;
     tail.appendChild(mv);
   }
+  if (r.has_page && r.personal_decision?.choice === null && !(r.lamps || []).includes('還沒選')) {
+    tail.appendChild(el('span', 'decision-date', '尚無決定紀錄'));
+  }
   row.appendChild(tail);
+  if (r.personal_decision?.choice) row.appendChild(personalDecision(r.personal_decision));
   return row;
 }
 
@@ -367,15 +392,19 @@ function listGroup(g, warning) {
 }
 
 async function renderList(mode) {
-  markNav('stocks');
+  markNav('stocks', mode === 'decisions' ? '我對哪些公司做過決定，當時的理由是什麼？' : '');
   const data = await getJSON(`${API}/stocks`);
   app.textContent = '';
   footerWarning.textContent = data.correlation_warning || '';
-  // 首頁順序（9C.4）：健康度條 → 大盤同期 → 名單
-  const health = renderBuyerHealth(data.buyer_health);
-  if (health) app.appendChild(health);
-  const bench = renderBenchmarks(data.benchmarks);
-  if (bench) app.appendChild(bench);
+  // 決定頁直接讀個人紀錄，其餘保留健康度條和大盤同期。
+  const byDecision = mode === 'decisions';
+  app.dataset.fromDecisions = byDecision ? 'yes' : 'no';
+  if (!byDecision) {
+    const health = renderBuyerHealth(data.buyer_health);
+    if (health) app.appendChild(health);
+    const bench = renderBenchmarks(data.benchmarks);
+    if (bench) app.appendChild(bench);
+  }
   const list = data.list || {};
   if (list.absence) {
     // 候選板讀不到就說讀不到——不拿個股頁目錄冒充名單（那只剩做完的幾檔，INV-3）
@@ -390,8 +419,20 @@ async function renderList(mode) {
   const byLayer = mode === 'layer' && data.by_layer;
   const levels = list.attention_levels || [];
   const byAttention = mode === 'attention' && levels.length;
-  app.appendChild(viewToggle(byLayer ? 'layer' : (byAttention ? 'attention' : 'state'), levels.length));
-  if (byAttention) {
+  app.appendChild(viewToggle(byDecision ? 'decisions' : byLayer ? 'layer' : byAttention ? 'attention' : 'state', levels.length));
+  const rows = groups.flatMap((g) => g.rows || []);
+  const incomplete = rows.some((r) => !r.personal_decision || r.personal_decision.absence);
+  if (incomplete) app.appendChild(el('p', 'warn', '決策紀錄未完整載入，無法確認所有歷史決定。'));
+  if (byDecision) {
+    if (list.held_unverified) app.appendChild(el('p', 'warn', list.held_unverified));
+    const decided = rows.filter((r) => r.personal_decision?.choice);
+    if (decided.length) {
+      app.appendChild(el('h2', 'group-head', '我的上次決定（' + decided.length + '）'));
+      app.appendChild(listRows(decided));
+    } else if (!incomplete && !list.absence) {
+      app.appendChild(el('p', 'note', '名單中的公司尚無決定紀錄。'));
+    }
+  } else if (byAttention) {
     if (list.held_unverified) app.appendChild(el('p', 'warn', list.held_unverified));
     if ((list.choice || {}).absence) app.appendChild(el('p', 'warn', list.choice.absence));
     const main = groups.filter((g) => g.key !== 'mainland').flatMap((g) => g.rows || []);
@@ -424,18 +465,18 @@ async function renderList(mode) {
     groups.forEach((g) => app.appendChild(listGroup(g, g.key === 'held' ? list.held_unverified
       : (g.key === 'open' && choiceAbsence ? `還沒選讀不到：${choiceAbsence}` : null))));
   }
-  const cal = renderCalendar(data.calendar);
+  const cal = !byDecision && renderCalendar(data.calendar);
   if (cal) app.appendChild(cal);
   /* 常駐計數器（L14：真正的防呆是會自己出現的計數器，不是要人讀的段落）：各組檔數（0 也印；持股讀不到印「未驗」）＋有頁幾檔。 */
-  if (groups.length) {
+  if (!byDecision && groups.length) {
     app.appendChild(el('p', 'note group-counts', `名單 ${list.count} 檔：` + groups.map((g) =>
       `${g.light || ''}${g.label} ${g.key === 'held' && list.held_unverified ? '未驗' : g.count}`).join('｜')
       + `｜有頁 ${list.pages}`
       // 「還沒選」與等到條件的檔數（9C.4；與短版 ③「可開待你選」同一個判法）；讀不到印「未驗」
-      + `｜還沒選 ${typeof (list.choice || {}).pending === 'number' ? list.choice.pending : '未驗'}`
+      + `｜本版待確認 ${typeof (list.choice || {}).pending === 'number' ? list.choice.pending : '未驗'}`
       + ((list.choice || {}).waiting ? `｜等到條件 ${list.choice.waiting}` : '')));
   }
-  if (list.note) app.appendChild(mdParagraph(list.note));
+  if (!byDecision && list.note) app.appendChild(mdParagraph(list.note));
 
   if ((data.unavailable || []).length) {
     const box = el('div', 'error');
@@ -919,8 +960,9 @@ async function renderDetail(ticker) {
   app.textContent = '';
   footerWarning.textContent = payload.correlation_warning || '';
 
-  const back = el('a', 'back', '← 回清單');
-  back.href = '#/';
+  const fromDecisions = app.dataset.fromDecisions === 'yes';
+  const back = el('a', 'back', fromDecisions ? '← 回我的決定' : '← 回清單');
+  back.href = fromDecisions ? '#/decisions' : '#/';
   app.appendChild(back);
 
   const head = el('div', 'detail-head');
@@ -935,6 +977,7 @@ async function renderDetail(ticker) {
   app.appendChild(head);
   const status = statusLine(view);
   const { body, checks } = stockPage(payload, view);
+  app.appendChild(personalDecision(payload.personal_decision, true));
   const recap = researchRecap(view, checks);
   if (recap) app.appendChild(recap);
   app.append(priceTopBlock(payload), status, body);
@@ -3798,6 +3841,7 @@ async function route() {
     // 2026-10-28：首頁「依層」。小寫帶連字號，不會撞到 ticker（ticker 一律大寫）。
     else if (target === 'by-layer') await renderList('layer');
     else if (target === 'attention') await renderList('attention');
+    else if (target === 'decisions') await renderList('decisions');
     // 舊版個股頁 2026-11-28 刪除：存著的舊連結（`old/` 小寫帶斜線，不會撞到 ticker）換成新版個股頁，不印「讀不到」。
     else if (target.startsWith('old/')) window.location.replace('#/' + target.slice('old/'.length));
     else if (target) await renderDetail(target);
