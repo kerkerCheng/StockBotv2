@@ -1,0 +1,77 @@
+SOURCE: Marvell Technology, Inc. 內部人 Form 4（2026-09-01 至 2026-12-21 申報），逐筆 XML 機械彙整
+URL: https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001835632&type=4 （逐筆 XML 路徑 https://www.sec.gov/Archives/edgar/data/1835632/<accession>/<檔名>.xml）
+PUBLISHED: 各筆申報日見每列第一欄
+RETRIEVED: 2026-12-21（urllib＋通用 UA 抓 XML，本機 tools/form4.py 解析；刻意不印成交價格欄）
+NOTE: 不是原文，是機械彙整。欄位：申報日 accession 申報人 職稱 交易日 代碼(S=賣、M=RSU 轉股、F=扣稅繳回) A/D 股數 post=交易後持股 D/I 持有性質 註腳；FN 行為註腳原文（只印含 10b5-1／trust／tax 的）。持股含信託列（I By Trust）。
+
+2026-12-17 000162828026080036 MURPHY MATTHEW J Chairman of the Board and CEO 2026-12-15 S D 7500 post= 763363 D  F1 F2
+   FN F1 Sales were made pursuant to a 10b5-1 Plan adopted by the Reporting Person on December 16, 2025.
+2026-12-16 000162828026079636 Durn Daniel Chief Financial Officer 2026-12-15 M A 6469 post= 16432 D  
+2026-12-16 000162828026079636 Durn Daniel Chief Financial Officer 2026-12-15 F D 3406 post= 13026 D  F1
+   FN F1 Surrender of shares in payment of tax withholding due as a result of the vesting of restricted stock units.
+2026-12-16 000162828026079582 Bharathi Sandeep President, Data Center Group 2026-12-15 M A 4713 post= 63492 D  F1
+2026-12-16 000162828026079582 Bharathi Sandeep President, Data Center Group 2026-12-15 F D 2482 post= 61010 D  F2
+   FN F2 Surrender of shares in payment of tax withholding due as a result of the vesting of restricted stock units.
+2026-12-02 000162828026076881 Koopmans Chris President and COO 2026-12-01 S D 10000 post= 192800 I By Trust F1 F2
+   FN F1 Sales were made pursuant to a 10b5-1 Plan adopted by the Reporting Person on June 16, 2026.
+   FN F2 Shares held by the Christopher R. Koopmans and Heather J. Koopmans Family Trust.
+2026-11-17 000162828026074618 MURPHY MATTHEW J Chairman of the Board and CEO 2026-11-16 S D 7500 post= 770863 D  F1 F2
+   FN F1 Sales were made pursuant to a 10b5-1 Plan adopted by the Reporting Person on December 16, 2025.
+2026-11-17 000162828026074462 Scarpulla Justin SVP, Chief Accounting Officer 2026-11-15 M A 791 post= 1957 D  
+2026-11-17 000162828026074462 Scarpulla Justin SVP, Chief Accounting Officer 2026-11-15 F D 393 post= 1564 D  F1
+   FN F1 Surrender of shares in payment of tax withholding due as a result of the vesting of restricted stock units.
+2026-11-03 000162828026069600 Koopmans Chris President and COO 2026-11-02 S D 10000 post= 202800 I By Trust F1 F2 F3
+   FN F1 Sales were made pursuant to a 10b5-1 Plan adopted by the Reporting Person on June 16, 2026.
+   FN F3 Shares held by the Christopher R. Koopmans and Heather J. Koopmans Family Trust.
+2026-10-16 000162828026066169 Scarpulla Justin SVP, Chief Accounting Officer 2026-10-15 M A 510 post= 1419 D  
+2026-10-16 000162828026066169 Scarpulla Justin SVP, Chief Accounting Officer 2026-10-15 F D 253 post= 1166 D  F1
+   FN F1 Surrender of shares in payment of tax withholding due as a result of the vesting of restricted stock units.
+2026-10-16 000162828026066141 Koopmans Chris President and COO 2026-10-15 M A 2788 post= 210729 I By Trust F1
+2026-10-16 000162828026066141 Koopmans Chris President and COO 2026-10-15 F D 1468 post= 209261 I By Trust F2 F1
+2026-10-16 000162828026066141 Koopmans Chris President and COO 2026-10-15 M A 4077 post= 213338 I By Trust F1
+2026-10-16 000162828026066141 Koopmans Chris President and COO 2026-10-15 F D 2147 post= 211191 I By Trust F2 F1
+2026-10-16 000162828026066141 Koopmans Chris President and COO 2026-10-15 M A 3400 post= 214591 I By Trust F1
+2026-10-16 000162828026066141 Koopmans Chris President and COO 2026-10-15 F D 1791 post= 212800 I By Trust F2 F1
+   FN F1 Shares held by the Christopher R. Koopmans and Heather J. Koopmans Family Trust.
+   FN F2 Surrender of shares in payment of tax withholding due as a result of the vesting of restricted stock units.
+2026-10-16 000162828026066137 Bharathi Sandeep President, Data Center Group 2026-10-15 M A 2462 post= 59601 D  
+2026-10-16 000162828026066137 Bharathi Sandeep President, Data Center Group 2026-10-15 F D 1297 post= 58304 D  F1
+2026-10-16 000162828026066137 Bharathi Sandeep President, Data Center Group 2026-10-15 M A 3568 post= 61872 D  
+2026-10-16 000162828026066137 Bharathi Sandeep President, Data Center Group 2026-10-15 F D 1879 post= 59993 D  F1
+2026-10-16 000162828026066137 Bharathi Sandeep President, Data Center Group 2026-10-15 M A 1757 post= 61750 D  
+2026-10-16 000162828026066137 Bharathi Sandeep President, Data Center Group 2026-10-15 F D 926 post= 60824 D  F1
+2026-10-16 000162828026066137 Bharathi Sandeep President, Data Center Group 2026-10-15 M A 3400 post= 64224 D  
+2026-10-16 000162828026066137 Bharathi Sandeep President, Data Center Group 2026-10-15 F D 1791 post= 62433 D  F1
+2026-10-16 000162828026066137 Bharathi Sandeep President, Data Center Group 2026-10-16 S D 3685 post= 58748 D  F2
+   FN F1 Surrender of shares in payment of tax withholding due as a result of the vesting of restricted stock units.
+   FN F2 The transaction reported herein was effected pursuant to a Rule 10b5-1 trading plan adopted by the Reporting Person on December 4, 2025.
+2026-10-16 000162828026066132 Casper Mark EVP & Chief Legal Officer 2026-10-15 M A 1394 post= 3810 D  
+2026-10-16 000162828026066132 Casper Mark EVP & Chief Legal Officer 2026-10-15 F D 734 post= 3076 D  F1
+2026-10-16 000162828026066132 Casper Mark EVP & Chief Legal Officer 2026-10-15 M A 1529 post= 4605 D  
+2026-10-16 000162828026066132 Casper Mark EVP & Chief Legal Officer 2026-10-15 F D 806 post= 3799 D  F1
+2026-10-16 000162828026066132 Casper Mark EVP & Chief Legal Officer 2026-10-15 M A 1190 post= 4989 D  
+2026-10-16 000162828026066132 Casper Mark EVP & Chief Legal Officer 2026-10-15 F D 627 post= 4362 D  F1
+2026-10-16 000162828026066132 Casper Mark HOLDING post= 44907 I By Trust
+   FN F1 Surrender of shares in payment of tax withholding due as a result of the vesting of restricted stock units.
+   FN F2 Held in the Mark J. Casper and Stephanie Casper Revocable Trust, of which the Reporting Person is the trustee, for the benefit of members of his immediate family.
+2026-10-16 000162828026066130 MURPHY MATTHEW J Chairman of the Board and CEO 2026-10-15 S D 7500 post= 768186 D  F1 F2
+2026-10-16 000162828026066130 MURPHY MATTHEW J Chairman of the Board and CEO 2026-10-15 M A 6968 post= 775154 D  
+2026-10-16 000162828026066130 MURPHY MATTHEW J Chairman of the Board and CEO 2026-10-15 F D 3669 post= 771485 D  F3
+2026-10-16 000162828026066130 MURPHY MATTHEW J Chairman of the Board and CEO 2026-10-15 M A 8409 post= 779894 D  
+2026-10-16 000162828026066130 MURPHY MATTHEW J Chairman of the Board and CEO 2026-10-15 F D 4428 post= 775466 D  F3
+2026-10-16 000162828026066130 MURPHY MATTHEW J Chairman of the Board and CEO 2026-10-15 M A 6120 post= 781586 D  
+2026-10-16 000162828026066130 MURPHY MATTHEW J Chairman of the Board and CEO 2026-10-15 F D 3223 post= 778363 D  F3
+   FN F1 Sales were made pursuant to a 10b5-1 Plan adopted by the Reporting Person on December 16, 2025.
+   FN F3 Surrender of shares in payment of tax withholding due as a result of the vesting of restricted stock units.
+2026-10-09 000162828026065570 Scarpulla Justin SVP, Chief Accounting Officer 2026-10-08 S D 1100 post= 909 D  
+2026-10-01 000162828026064351 Koopmans Chris President and COO 2026-10-01 S D 10000 post= 207941 I By Trust F1 F2 F3
+   FN F1 Sales were made pursuant to a 10b5-1 Plan adopted by the Reporting Person on June 16, 2026.
+   FN F3 Shares held by the Christopher R. Koopmans and Heather J. Koopmans Family Trust.
+2026-09-16 000162828026062334 Durn Daniel Chief Financial Officer 2026-09-15 M A 6469 post= 13371 D  
+2026-09-16 000162828026062334 Durn Daniel Chief Financial Officer 2026-09-15 F D 3408 post= 9963 D  F1
+   FN F1 Surrender of shares in payment of tax withholding due as a result of the vesting of restricted stock units.
+2026-09-15 000162828026062124 MURPHY MATTHEW J Chairman of the Board and CEO 2026-09-15 S D 7500 post= 775686 D  F1 F2
+   FN F1 Sales were made pursuant to a 10b5-1 Plan adopted by the Reporting Person on December 16, 2025.
+2026-09-02 000162828026060112 Koopmans Chris President and COO 2026-09-01 S D 10000 post= 217941 I By Trust F1 F2 F3
+   FN F1 Sales were made pursuant to a 10b5-1 Plan adopted by the Reporting Person on January 5, 2026.
+   FN F3 Shares held by the Christopher R. Koopmans and Heather J. Koopmans Family Trust.

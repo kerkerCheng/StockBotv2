@@ -1,0 +1,16 @@
+SOURCE: Alfa Laval — media story「Cooling the AI revolution」（Boyd ROL2300 in-row CDU 採用 Alfa Laval 客製硬焊板式熱交換器）
+URL: https://www.alfalaval.com/media/stories/data-center-cooling/cooling-the-ai-revolution/
+PUBLISHED: 2026-02-06（頁面「DATE 2026-02-06」；案例 PDF 標 2026-01-02）
+RETRIEVED: 2026-12-21（WebFetch 逐字轉錄）
+STORAGE: repo_excerpt（供應商案例頁之有限逐字引文；抓取工具轉錄後，主 session 2026-12-21 以 urllib 重抓原頁核過第 11–12 行兩句）
+NOTE: 供應商自述的案例，但寫的是具名 CDU 廠（Boyd）在評估多家後選它——CDU 廠點名板式熱交換器來源的一手（供應商頁上、轉述客戶理由）。推一步：CDU 廠點名的對象是大廠 Alfa Laval，不是高力；選擇理由是效率、壓降、驗證快、全球供貨。
+
+【WebFetch 逐字轉錄（工具因單句長度限制，部分句子只截取片段，片段內逐字）】
+"Boyd, partnering with Alfa Laval’s heat exchanger expertise, developed a breakthrough in-row coolant distribution unit"
+"The Boyd ROL2300 CDU changes that."
+"At its core is a custom Alfa Laval brazed plate heat exchanger"
+"After evaluating several options, Boyd determined that the Alfa Laval heat exchanger met their demanding requirements."
+"Other heat exchangers fell short on efficiency and pressure drop."
+"Boyd highlighted the value: fast validation, reliable global supply, and solid collaboration."
+"Provides up to 2.3 MW of cooling capacity"
+"DATE 2026-02-06"

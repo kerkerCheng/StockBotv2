@@ -1,0 +1,12 @@
+SOURCE: Semiconductor Today〈JX Advanced Metals〉InP 基板擴產報導
+URL: https://semiconductor-today.com/news_items/2026/jun/jx-170626.shtml
+PUBLISHED: 2026-06-17（dateline「17 June 2026」）
+RETRIEVED: 2026-12-21（蒐證子代理以抓取工具轉錄；主 session 同日以 urllib 重抓原頁核過下列引文，第一句以原頁前後文擴寫）
+STORAGE: repo_excerpt（媒體報導之有限逐字引文）
+NOTE: 第三方媒體轉述 JX 自述。用途：InP 基板的供給時鐘——JX 四年內再投資至多 1,200 億日圓、產能擴 7–10 倍；原文沒寫新產能哪一財年開出、沒提長約（「沒寫」是蒐證子代理對全文的轉述）。JX 會和客戶談價格調整：對買基板的磊晶廠（英特磊等）是成本面的反向訊號。
+
+"17 June 2026"
+"After announcing capacity investments last July and October and this February, Tokyo-based JX Advanced Metals Corp is to invest up to ¥120bn more over the next four years to further expand its production capacity of indium phosphide (InP) substrates, used in optical communications"
+"to increase production capacity by 7-10 times."
+"establishing additional capacity in Hitachinaka City, Ibaraki Prefecture."
+"JX will discuss price revisions with customers."

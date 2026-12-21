@@ -1,0 +1,25 @@
+SOURCE: Danfoss Power Solutions——兩份產品 fact sheet：(1)「Danfoss Hansen® Compact UQD and UQDB NVIDIA GB200 qualified products per RVL11814」（AD489931119420en-000101，June 2024）；(2)「Danfoss Hansen® MQD and MQDB Fact sheet」（AM521139373386en-000103，November 2026）
+URL: (1) https://assets.danfoss.com/documents/latest/398195/AD489931119420en-000102.pdf ；(2) https://assets.danfoss.com/documents/latest/567115/AM521139373386en-000401.pdf
+PUBLISHED: (1) 2024-06（頁尾「Produced by Power Solutions | June 2024」；PDF CreationDate 2024-07-06）；(2) 2026-11（頁尾「Produced by Power Solutions I November 2026」；PDF CreationDate 2026-12-07）
+RETRIEVED: 2026-12-21（urllib 取 PDF，pypdf 抽字；「speci/f_ication」是 PDF 連字 fi 的抽字結果，照抄）
+NOTE: 供應商自述（L8 弱主張）。(1) 是 Danfoss 自稱其 UQD／UQDB 部分料號列在 NVIDIA GB200 的 RVL（編號 RVL11814），並列出料號——第二家（Stäubli 之外）自述進 RVL、且給到料號層級。(2) 是 Rubin 世代托盤內接頭 MQD／MQDB：規格名是「NVIDIA Quick Disconnect (MQD & MQDB) Specification 3.2」——即 MQD 的規格由 NVIDIA 定（不是 OCP 委員會），而供應商自述「可與符合此規格的廠商互換」。推一步：托盤內一級也是「客戶寫規格、多家互換」的路線。
+
+【(1) p.1 標題與特點】
+Danfoss Hansen® Compact UQD
+and UQDB NVIDIA GB200
+qualified products per RVL11814
+•  UQD / UQDB Manufacturing: Global
+manufacturing and availability.
+
+【(1) p.2 料號】
+RVL11814 Listed Part Numbers:  4UQS25HARDS11, 4UQS25HABLS11, 4UQS37HARDS11, 4UQS37HABLS11, 4UQP56ORMRD, 4UQP56ORMBL
+RVL11814 Listed Part Numbers:  4UQBS75ORM
+
+【(2) p.2 MQD／MQDB 說明】
+MQD and MQDB are designed for
+single-phase (water/glycol) systems for liquid cooling
+of electronics. This product is compliant to NVIDIA Quick
+Disconnect (MQD & MQDB) Speci/f_ication 3.2 and can be
+interchanged with vendors compliant to this speci/f_ication.
+• Available in 3 different sizes (MQD02, MQD03, MQD04)
+• All parts are 100 % helium-leak tested

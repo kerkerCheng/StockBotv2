@@ -1,0 +1,13 @@
+SOURCE: Hyundai Mobis 英文新聞稿〈Hyundai Mobis to Showcase Robotics Convergence Technologies Beyond Mobility at CES 2027〉
+URL: https://www.mobis.com/en/aboutus/press.do?category=press&idx=6356
+PUBLISHED: 2026-12-03（本文 dateline Seoul, December 3, 2026）
+RETRIEVED: 2026-12-21（urllib 抓 HTML、標籤剝除後逐行節錄）
+NOTE: Mobis 自稱 Atlas 致動器是『large-scale actuator supply agreement』；CES 2027 加秀手部夾爪等零件原型。沒有數量、金額、時點。
+
+【新聞稿本文節錄】
+Hyundai Mobis to unveil an expanded lineup of core robotics components, including hand grippers in addition to actuators, along with its business strategy at CES 2027 next January
+[Photo] An actuator that debuted in the Robotics Core Components Zone at the 2026 Hyundai Mobis R&D Tech Day. At this CES, Hyundai Mobis will present its blueprint for expanding its technology development and mass-production order-winning capabilities beyond actuators to hand grippers and other core robotics components.
+Seoul, December 3, 2026 Hyundai Mobis (KRX 012330) will participate in CES 2027 in Las Vegas next month, unveiling a range of robotics core-component prototypes and presenting its comprehensive robotics business strategy. Earlier this year at CES, Hyundai Mobis attracted industry attention by announcing its large-scale actuator supply agreement for Atlas, the humanoid robot developed by Boston Dynamics.
+At this CES, the company will present an expanded, more finely segmented lineup covering hand grippers and other components as well as actuators. It is also expected to outline plans to develop technology and to secure competitiveness in winning mass-production orders, both aimed at diversifying its product portfolio.
+Hyundai Mobis will set up a dedicated exhibition area and meeting rooms on the third floor of the West Hall at the Las Vegas Convention Center (LVCC). The space is designed to enable C-level executives from global customers to closely examine the company's latest technologies and engage in substantive business discussions. To highlight its future growth vision, the exhibition will feature distinct Mobility Zone and Robotics Zone areas.
+The Robotics Zone, designed around the concept of a research lab, will emphasize Hyundai Mobis' expertise in robotics core components developed through the expansion of its automotive technologies. The company plans to showcase hands-on exhibits capable of real-world operation, demonstrating practical industrial applications of its robotics technologies. Adding to this momentum, Hyundai Mobis has once again proven its technological competitiveness, with various new technologies it developed in-house winning Innovation Awards at this CES.

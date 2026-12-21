@@ -1,0 +1,13 @@
+SOURCE: Hyundai Mobis IR 網站『J.P. Morgan Conference』（2026）簡報 p.14〈HMG Robotics Value Chain〉
+URL: https://www.mobis.com/en/ir/irdisclosure.do（Business Strategy & Shareholder Return → 2026 J.P. Morgan Conference → Download）
+PUBLISHED: unknown（IR 列表只標 2026；J.P. Morgan Healthcare/Tech 會議年份 2026，具體日期未見）
+RETRIEVED: 2026-12-21（urllib 下載 PDF；該頁是圖片，Read 工具逐頁讀圖轉錄）
+NOTE: 集團把 Hyundai、Kia、Mobis、Transys、WIA 五家放在『Manufacturing & Components』格，沒有寫哪家做哪個零件。推一步：Transys（傳動/齒輪）與 WIA（機械/工具機）可能承接減速器或精密件，但本頁沒有任何零件對應，不得當證據。
+
+【p.14 圖片轉錄】
+1. Group Robotics Vision ２. HMG Robotics Value Chain ３. Global Robotics Ecosystem
+Robot Intelligence & Product: Boston Dynamics
+Manufacturing & Components: HYUNDAI / KIA / HYUNDAI MOBIS / HYUNDAI TRANSYS / HYUNDAI WIA
+Logistics & Deployment: HYUNDAI GLOVIS / HYUNDAI AutoEver
+Finance & Customer Expansion: Hyundai Capital
+Physical AI Ecosystem

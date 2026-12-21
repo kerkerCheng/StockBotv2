@@ -1,0 +1,13 @@
+SOURCE: Tesla, Inc. Form 8-K Exhibit 99.1（Q4 and FY 2025 Update），SEC accession 0001628280-26-003837
+URL: https://www.sec.gov/Archives/edgar/data/1318605/000162828026003837/exhibit991.htm
+PUBLISHED: 2026-01-28（EDGAR 全文搜尋 file_date）
+RETRIEVED: 2026-12-21（WebFetch 逐字轉錄；長句被工具拆成兩段照抄）
+STORAGE: 經抓取工具轉錄、本機未核原檔
+NOTE: 買方端（人形機器人整機廠）一手。用途：Tesla 自己寫的 Optimus 第一條產線時程與「計畫產能」——是計畫產能不是產量、不是訂單，也完全沒提減速器供應商。HDS 的文件沒有點名 Tesla；HDS 說的「垂直統合型」大型新創是誰，原文沒寫。
+
+【Robotics 段】
+"We made further progress on the Optimus program in 2025."
+"Preparations are underway for the first production line, including supply chain readiness,"
+"with start of production planned before the end of 2026 and eventual planned capacity of 1 million robots per year."
+【Outlook 段】
+"First generation production lines for Optimus are being installed in anticipation of volume production."

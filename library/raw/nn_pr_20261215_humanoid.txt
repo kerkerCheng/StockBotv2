@@ -1,0 +1,45 @@
+SOURCE: NN, Inc. press release "NN, Inc. Announces New Business Wins and Ramp-up for Humanoid AI-Robotics Manufacturer" (GlobeNewswire, IR PDF)
+URL: https://investors.nninc.com/node/17861/pdf
+PUBLISHED: 2026-12-15
+RETRIEVED: 2026-12-21（urllib 通用 UA 下載 PDF 1,175,406 bytes，pypdf 抽字；WebFetch 同網址回 403）
+NOTE: 早期薄卡的原件。未列金額、未列客戶名（公司稱保密）。逐字照 pypdf 抽出的行，換行照原 PDF 排版；未在 SEC 申報 8-K（submissions 最新至 2026-12-09）。推一步：本文全是供應商自述（L8 弱主張）。
+
+【PAGE 1】
+NN, Inc. Announces New Business Wins and Ramp-up for Humanoid AI-Robotics Manufacturer
+December 15, 2026
+Manufacturing precision motion control components for humanoid robotic motion systems
+NN has secured multiple new business awards with one of the world's leading humanoid robotics manufacturers. NN’s production scale-up is
+underway in Q4 2026 and is carrying into 2027. This production ramp is based upon new, specialized 5-axis vertical milling centers. The Company is
+leveraging its existing in-house micron-level measuring systems and veteran operators that are skilled in this type of micro production.
+of a small number of new suppliers to industrialize this sophisticated humanoid robotic market.
+NN is actively pursuing the global humanoid robotics market and is already working with multiple top industry players. NN is focused upon specialized
+motion control subsystems, with the objective of establishing a broader position across the rapidly developing humanoid robotics supply chain.
+NN's entry into the robotics business is concentrated on precision motion control components used within rotary actuator and dexterous hand
+subsystems. These sophisticated mechanical systems are critical to enabling the movement, articulation, dexterity and object manipulation capabilities
+NN’s humanoid robotics business encompasses several focus areas including the hands / end effectuators, wrists, elbows and shoulders.
+The Company's precision motion control product portfolio encompasses:
+Pulley-and-cable systems for tendon-like hand movements similar to human anatomy
+Gear systems for powerful hand gripping and industrial movements
+360 degree movement actuation via bevel gears, sun gears and planet gears
+and Chief Executive Officer of NN, Inc. "Our team has been strategically pursuing this market, and we are in ramp-up mode with one of the world's
+leading humanoid robotics manufacturers. This will immediately add to our outcomes in 2027. We are participating in multiple critical motion systems
+within the robot. From amongst the 250+ new programs NN has won in 2026, this is one of our fastest ramp-ups, and we are very focused on
+delivering perfect execution. Our goal is for this area to become another new $50 million market for NN."
+"These wins are with a very big global robot maker, and we are pleased to be their chosen partner for critical componentry. We have a broad portfolio
+of precision motion control capabilities which we are bringing to bear on this great robot. Being selected as one of a small number of new
+manufacturing partners is humbly meaningful for NN. It is a strong validation of our engineering expertise, metrology expertise, tribology expertise, and
+
+【PAGE 3】
+NN is targeting both leading global robot manufacturers and specialized subsystem providers responsible for motion control, rotary actuators, and
+dexterous hands.
+manufacturers and through their emerging global supply chains, their Tier 1 suppliers.
+The Company is actively engaged in business development activities with multiple prospective customers, including additional leading humanoid AI
+robotics manufacturers and motion control subsystem providers.
+Due to customer confidentiality requirements, NN is not disclosing the identity of its humanoid robotics customers or prospective customers at this
+time.
+secured earlier in 2026 for precision engineered components used in robotic assisted surgical systems. This ramp-up is also underway and carrying
+into 2027.
+
+【PAGE 5 About NN】
+for high-growth end markets, especially Data Center, Electric Grid, Medical, Defense, and High-Value Vehicle systems. Founded in 1980, NN serves
+over 700 customers on 4 continents through its 2,700 person workforce operating out of 28 global plants. This footprint enables rapid innovation and

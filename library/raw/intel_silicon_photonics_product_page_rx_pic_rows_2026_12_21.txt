@@ -1,0 +1,9 @@
+SOURCE: Intel Silicon Photonics 產品頁（networking / silicon-photonics）——產品表的列
+URL: https://www.intel.com/content/www/us/en/products/details/networking/silicon-photonics.html
+PUBLISHED: unknown（產品頁不印日期；下列為 2026-12-21 讀到的頁面狀態）
+RETRIEVED: 2026-12-21（蒐證子代理以抓取工具轉錄；主 session 同日以 urllib 重抓原頁核過下列兩列）
+STORAGE: repo_excerpt（發行人產品頁之有限逐字節錄）
+NOTE: 技術岔路的旁證。800G 那一列有矽光子接收端 Rx PIC；1.6T 那幾列（蒐證子代理轉述）只有 Tx PIC、Driver、TIA、PMIC，沒有 Rx PIC。推一步：1.6T 接收端的光偵測器不在 Intel 的矽光子單晶片產品裡，可能另外採用分離式 PD；這是「頁上沒列出」，不是「不存在」。主 session 只核了下列兩列逐字存在。
+
+"800G Rx uNIPD Octal"
+"1.6T TIA octal"

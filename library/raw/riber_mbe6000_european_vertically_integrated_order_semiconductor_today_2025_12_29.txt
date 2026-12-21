@@ -1,0 +1,11 @@
+SOURCE: Semiconductor Today〈Riber〉歐洲客戶兩台 MBE 6000 量產機訂單報導
+URL: https://semiconductor-today.com/news_items/2025/dec/riber-291225.shtml
+PUBLISHED: 2025-12-29（dateline「29 December 2025」）
+RETRIEVED: 2026-12-21（蒐證子代理以抓取工具轉錄；主 session 同日以 urllib 重抓原頁核過下列引文）
+STORAGE: repo_excerpt（媒體報導之有限逐字引文）
+NOTE: 第三方媒體轉述設備商自述。用途：MBE 磊晶的反向證據之一——垂直整合光電廠自己買量產 MBE、2026 年交機（推一步：客戶端自建 MBE 磊晶的例子）；原文沒寫 InP 或 PD、沒點名客戶（「沒寫」是蒐證子代理對全文的轉述）。
+
+"29 December 2025"
+"The customer is a European company with fully vertically integrated production facilities,"
+"for two MBE 6000 production systems (including associated services) for delivery in 2026."
+"These include optical connectivity for AI data centers,"

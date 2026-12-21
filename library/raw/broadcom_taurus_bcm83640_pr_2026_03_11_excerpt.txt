@@ -1,0 +1,18 @@
+SOURCE: Broadcom Inc. 新聞稿〈Broadcom Delivers Industry's First 400G/lane Optical DSP for Next-Generation AI Networks〉
+URL: https://www.broadcom.com/company/news/product-releases/64016
+PUBLISHED: 2026-03-11（原文日期行「PALO ALTO, Calif., March 11, 2026 (GLOBE NEWSWIRE)」）
+RETRIEVED: 2026-12-21（WebFetch 逐字轉錄；轉錄工具每段限 125 字元，部分句子只截取一段）
+STORAGE: 經抓取工具轉錄、本機未核原檔
+NOTE: 對手（光 DSP 同一站）自述。用途：供給時鐘——下一代（400G/lane，1.6T 8:4 與 3.2T）DSP 對手的時點：2026-03 已送樣早期客戶，量產日期原文沒給。
+
+【標題與日期】
+"PALO ALTO, Calif., March 11, 2026 (GLOBE NEWSWIRE)"
+
+【產品要點（轉錄原樣，部分為截段）】
+"Monolithic 3nm 1.6T (8:4) PAM-4 DSP with integrated laser driver"
+"Supports optical modules from 1.6T to 3.2T"
+"lays the foundation for the eventual deployment of 3.2T module solutions"
+"We expect more than 100 million units of 1.6T and 3.2T optical transceivers to be shipped over the next 5 years"
+
+【供貨】
+"Broadcom has begun sampling its Taurus BCM83640 to its early access customers and partners."

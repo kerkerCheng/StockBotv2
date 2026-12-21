@@ -1,0 +1,14 @@
+SOURCE: Counterpoint Research〈AI Server Compute ASIC Shipments to Triple by 2027 as Custom Silicon Enters Hyper-Growth Phase〉，Team Counterpoint（引述 Associate Director Gareth Owen）
+URL: https://counterpointresearch.com/de/insights/AI-Server-Compute-ASIC-Shipments-to-Triple-by-2027
+PUBLISHED: 2026-01-26（頁面「Veröffentlicht」欄；轉錄工具回報內文開頭另印 Jan 26, 2025——文中提到 Celestial AI 收購〔2025-12 宣布〕，推一步判 2026-01-26）
+RETRIEVED: 2026-12-21（WebFetch 逐字轉錄，轉錄工具每段限 125 字元，故句子被切成兩段引號）
+STORAGE: repo_excerpt（第三方研究機構網頁之有限逐字節錄；抓取工具轉錄後，主 session 2026-12-21 以 urllib 重抓原頁核過引文）
+NOTE: 第三方研究機構的供應鏈調查與預測（非一手申報、非買方）。是本次查到唯一具體的「客製加速器轉單」反向線索：AWS Trainium 後續世代有 Alchip 進來。這是預測，不是 AWS 或 Marvell 的申報。
+
+【提及 Marvell 的句子（轉錄原樣）】
+"Marvell faces a few design win headwinds, as its design service share is estimated to reduce to 8% in 2027" "despite doubling its shipment volumes between 2024 and 2027."
+"With our supply chain checks indicating Alchip's arrival, Marvell could face intensifying competitive headwinds" "related to the future AWS Trainium roadmap."
+"With Microsoft's Maia series being the major data center AI Server Compute ASIC ramp," "Marvell would be aiming to diversify its pipeline."
+"Securing new net-new design wins is now critical to de-risk its growth thesis"
+"Having said that, Marvell's end-to-end custom chip portfolio looks more solid than ever,"
+"the Celestial AI acquisition broadening Marvell's addressable market in scale-up connectivity."

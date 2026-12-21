@@ -1,0 +1,15 @@
+SOURCE: (1) Eaton 官網頁「Eaton validated for NVIDIA GB200 NVL72 recommended vendor list」（原 Boyd 部落格網址 301 轉到此頁）；(2) Parker Hannifin 行銷頁「Liquid Cooling Connections」（Quick Coupling Division）
+URL: (1) https://www.eaton.com/us/en-us/markets/data-centers/ai-machine-learning/eaton-validated-for-nvidia-gb200-nvl72-recommended-vendor-list.html （原 https://www.boydcorp.com/blog/boyd-validated-for-nvidia-gb200-nvl72-recommended-vendor-list.html）；(2) https://discover.parker.com/Liquid-Cooling-Connections
+PUBLISHED: unknown——兩頁都沒有發布日；(1) 頁尾只有「© 2026 Eaton. All Rights Reserved.」（版權年不是發布日）；原為 Boyd 部落格，Eaton 2026-03-12 收購 Boyd Thermal 後改掛 Eaton（收購日見 repo etn_10_q_20260731_boyd_excerpt，推一步）
+RETRIEVED: 2026-12-21（urllib 取 HTML、去標籤抽字）
+NOTE: 供應商自述（L8 弱主張）。(1) 第三家自述進 NVIDIA RVL 的快接頭廠（GB200 NVL72；盲插 QD、冷板、CDU 一起）。(2) Parker 沒說 RVL，只說「NVIDIA Partner Network approved」，並寫 MQD 是「Nvidia-driven interchange」、與其他核可 MQD 廠互換——Parker 也做 MQD。
+
+【(1) Eaton】
+As a recommended vendor for the GB200 NVL72 platform, Eaton provides dependable, production-ready
+NVIDIA evaluated Eaton’s thermal solutions and recognized their performance, reliability and platform compatibility by adding Eaton to its recommended vendor list (RVL).
+As an RVL supplier Eaton supplies validated thermal components for the GB200 NVL72 architecture.
+On the GB200 NVL72 platform, Eaton supports both inner manifold and rack manifold architectures, enabling fast, leak-free connections with blind mate quick disconnects (QDs).
+
+【(2) Parker】
+Universal Quick Disconnect (UQD) v1 and v2 couplings are OCP and NVIDIA Partner Network approved for data center liquid cooling. These clean-room assembled, helium leak-tested stainless-steel couplings connect rack manifolds, flexible hoses and IT equipment. The plugs and sockets are interoperable with OCP-approved suppliers. UQD v2 adds defined geometry and improved flow.
+MQD Series, quick disconnects are optimized for liquid cooling applications in data centers, servers and supercomputers. Multi Quick Disconnect, MQD, is based on an Nvidia-driven interchange to accommodate in-tray, inner manifold liquid connections. Both plugs and sockets are interoperable and interchangeable with other approved MQD manufacturers.

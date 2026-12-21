@@ -1,0 +1,11 @@
+SOURCE: Hyundai Mobis 英文新聞稿〈Hyundai Mobis Unveils Future Growth Strategy at CEO Investor Day〉
+URL: https://www.mobis.com/en/aboutus/press.do?category=press&idx=6118
+PUBLISHED: 2025-08-27（網頁列表日期）
+RETRIEVED: 2026-12-21（urllib 抓 HTML、標籤剝除後逐行節錄）
+NOTE: 致動器與電子轉向系統共用核心零件；先做致動器再擴到感測器與控制器；2027 年營收年增 8% 以上、營益率 5–6% 的中期目標（全公司，非機器人）。
+
+【新聞稿本文節錄】
+Planning to strengthen its independent capabilities in automotive semiconductors (systems/power) and pursue entry into the actuator market, a core component in the robotics field.
+In robotics, Hyundai Mobis announced its entry into the actuator market, leveraging its expertise in vehicle steering systems. Actuators, which control robot movement, share core components with electronic steering systems and account for over 60% of humanoid robot production costs. Starting with actuators, the company plans to expand into sensors and controllers.
+To support sustainable growth, Hyundai Mobis is restructuring its business portfolio with a focus on profitability. It aims to achieve over 8% annual sales growth and a 5?6% operating profit margin by 2027 through product specialization and resource reallocation toward future core technologies. The company is currently evaluating the competitiveness of around 60 products and enhancing its profit management system across all stages?from development to mass production.
+Hyundai Mobis also plans to strengthen its global presence by increasing the share of global customers in core parts sales to 40% by 2033. It will deepen partnerships in North America and Europe and expand orders in high-growth markets like China and India through localized product strategies and supply chain reinforcement.

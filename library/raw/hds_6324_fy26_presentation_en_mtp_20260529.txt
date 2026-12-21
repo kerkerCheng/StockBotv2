@@ -1,0 +1,42 @@
+SOURCE: Harmonic Drive Systems Inc.（6324）"Presentation on Business Results for the Fiscal Year Ending March 31, 2026 Full Document"（英文版；含新中期經營計畫 FY2026–2030）＋ 公司 IR 網頁「ミッション・ビジョン・中期経営計画」
+URL: https://contents.xj-storage.jp/xcontents/AS06879/6f127100/7c73/4124/8931/427e427666c6/20260529194506836s.pdf ；https://www.hds.co.jp/ir/management_policy/strategy/
+PUBLISHED: 2026-05-29（英文簡報，IR 清單 publishDate；日文版 2026-05-21）；網頁無日期（中計發布的適時開示為 2026-05-13）
+RETRIEVED: 2026-12-21（urllib 下載 PDF：slide 32 以 Read 工具看圖轉錄，標【圖轉錄】；其餘 pypdf 抽字；網頁 urllib 抓 HTML 去標籤）
+NOTE: issuer 一手（公司目標，不是實績）。用途：中計對「AI and humanoid robot applications」營收的逐年目標（依銷售目的地）；2030 年度連結營收 1,000 億日圓以上、營業利益率 15% 以上目標；美國月產能擴張。目標≠訂單≠收入。
+
+【slide 32「3-2-2. AI・Humanoid robot」右側圖「Sales for AI and humanoid robot applications (2025–2030)」（¥100mn）】【圖轉錄】
+* Sales by destination market
+年度 | Japan | China | Europe | North America | 合計（圖上方粗體）
+2025 | 2 | 3 | （無） | 14 | 19
+2026 | 3 | 3 | （無） | 17 | 23
+2028 | 33 | 4 | （無） | 34 | 71
+2030 | 43 | 6 | （無） | 84 | 133
+【slide 32 左側 pypdf 抽字】
+ Develop actuators that become the industry standard
+ Cultivate partner companies
+ Establish a collaborative division-of-labor structure
+across the Group
+ Increase production capacity and productivity of
+ultra-compact * Harmonic Drive®
+
+【pypdf 抽字：美國產能】
+・Began expanding production capacity in the U.S.
+(plan to increase monthly production capacity from
+10,000 units to 15,000 units by the end of FY2026)
+
+【pypdf 抽字：中計五年資本配置（括號內為 FY2021–FY2025 五年實績）】
+Growth investments:
+¥65.5 billion (¥62.0 billion)
+・Capital investment: ¥40.0 billion (¥29.5 billion)
+・R&D investment: ¥22.0 billion (¥17.7 billion)
+・Others: ¥3.5 billion
+(Acquisition of subsidiary shares: ¥14.8 billion)
+Dividends: ¥13.5 billion
+(Dividends: ¥10.4 billion)
+Debt repayment and strategic
+funding capacity: ¥11.0 billion
+(Share repurchases: ¥6.6 billion)
+
+【HDS IR 網頁 ミッション・ビジョン・中期経営計画（HTML 去標籤）】
+新中期経営計画では、「 AI・ヒト型 ロボット」「航空・宇宙・防衛」「 e モビリティ」を注力する成長領域と位置付け、各分野における成長機会に果敢に挑戦する方針です。
+当社グループでは、持続的な成長と長期的な企業価値向上の実現に向けて、中期経営計画（2026年度〜2030年度）における当社グループの重要な経営管理指標として、2030年度目標連結売上高1,000億円以上、売上高営業利益率を15％以上を経営目標にしております。

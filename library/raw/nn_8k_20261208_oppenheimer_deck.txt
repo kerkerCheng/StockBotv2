@@ -1,0 +1,49 @@
+SOURCE: NN, Inc. Form 8-K (Item 7.01) Exhibit 99.1 "Oppenheimer Investor Conference December 8 – 9, 2026" investor presentation
+URL: https://www.sec.gov/Archives/edgar/data/918541/000091854126000124/nnincoppenheimerdecember.htm
+PUBLISHED: 2026-12-08（8-K filingDate；簡報封面日 December 8 – 9, 2026）
+RETRIEVED: 2026-12-21（urllib 通用 UA 下載 HTML，自寫腳本去標籤）
+NOTE: 人形機器人在公開申報中第一次出現（10-28 的 Q3 財報稿與簡報、11-16 Craig-Hallum 簡報都沒有 humanoid 字樣，見 MEMO 第 9 節）。每段為投影片文字的逐字子字串，投影片頁碼在【】。推一步：簡報數字全是公司自述與指引。
+
+【slide 3 NN at a Glance】
+Sales $490 Million Adjusted EBITDA $66 Million
+New Business Wins $120 Million NN 2026 Midpoint Guidance, as of December 7, 2026
+
+【slide 4 Investment Thesis】
+Entered several new markets during 2024 / 2025 / 2026 which are bearing fruit - data center liquid cooling, firearms, surgical robots, humanoid AI robot market (new)
+
+【slide 5】
+$471M $467M $453M $422M $490M Q3 2023 TTM 2023 2024 2025 2026 Sales $19M or +4% $39M $63M $73M $75M $120M Q3 2023 TTM 2023 2024 2025 2026 New Business Wins $300+M of Cumulative New Wins
+Note: 2026 is based upon mid-point guidance
+
+【slide 7】
+Exit of low-value auto Eliminate by 2029
+
+【slide 8】
+$424M Non-auto Auto $483M Non-auto Auto +26% Non-auto growth +2% Auto growth 2025 Q3 TTM Sales
+Gross margins on new business wins are approximately ~30%
+
+【slide 9】
+Sales Program Launch Rates Increased Throughout 2026, Full Year Estimate at 175 programs → Worth $100+M of additional sales at full run-rate Tracking to ~$35 million of capex in 2026, with majority being new capacity for newly won sales growth programs in multiple targeted end-markets
+
+【slide 11】
+Humanoid AI Robots • Solutions for the wrists, elbows, shoulders and hips – high end products for robot functions, recent award in 2026
+
+【slide 13 Data Center】
+~$35M Q4 2026 EXIT ANNUAL REVENUE RUN RATE Up from ~$2M annually at beginning of 2025 INSTALLED MACHINE CAPACITY Expansion underway for liquid cooling parts Underway with continuous capacity expansion ~180 Objective ~19 Q3 2026 ~55 Q1 2027
+
+【slide 16 Medical】
+GOAL $40M Sales, at 25%+ gross margin SALES $13M TTM Q3 2026 NEW BUSINESS WINS ~$4M PIPELINE ~$80M
+
+【slide 17 Humanoid Robotics】
+Actuators are the largest part of a robot's hardware cost, and each one uses precision shafts, gears, housings and electrical contacts.
+Existing relationships with global motion- control and automotive suppliers.
+Engaged with robotics OEMs and motion- control suppliers on component programs.
+A disciplined, staged investment approach tied to customer commitments.
+
+【slide 18】
+$106M Q3’26 Y/Y Net Sales Growth Q3 YTD Y/Y Net Sales Growth Q3’26 Y/Y Adj. EBITDA Growth Q3 YTD Y/Y Adj. EBITDA Growth Q3 YTD New Business Awards
+
+【slide 20】
+Preferred Stock is Gone, Leverage is Corrected
+$160 million in equity investments over 3 separate transactions
+(**) Proforma reflects Preferred Stock and Net Debt of $192M as of September 30, 2026 less $53M final redemption of series D preferred stock $261 million $139 million Year-End 2025 Q3 2026 Proforma

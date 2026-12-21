@@ -1,0 +1,31 @@
+SOURCE: SEC XBRL companyfacts API, NN INC (CIK 0000918541), 10-K 年度值（12 個月期間；同年取最晚申報值）
+URL: https://data.sec.gov/api/xbrl/companyfacts/CIK0000918541.json
+PUBLISHED: 各年度值的申報日不同（最後一筆 FY2025 來自 2026-03-04 的 10-K）
+RETRIEVED: 2026-12-21（urllib 通用 UA 下載 JSON；tools/facts.py 機械抽取，百萬美元）
+NOTE: 標籤：Revenue＝Revenues／SalesRevenueNet／RevenueFromContractWithCustomerExcludingAssessedTax／SalesRevenueGoodsNet 依序取第一個有值的；NetIncome＝NetIncomeLoss（2015–2020 該標籤缺，改看 NetIncomeToCommon）；OCF＝NetCashProvidedByUsedInOperatingActivities(ContinuingOperations)；Capex＝PaymentsToAcquirePropertyPlantAndEquipment；DandA＝DepreciationDepletionAndAmortization。推一步：2017 對普通股淨利為正、2018–2020 大額虧損，與資產出售與減損有關（未逐筆核附註）。2018 營收高點含後來出售的事業（未核）。
+
+【年度表，百萬美元】
+year | Revenue | NetIncome | NetIncomeToCommon | OCF | Capex | DandA
+2009 | 259.4 | -35.3 | - | 14.8 | 4.3 | 22.2
+2010 | 365.4 | 6.4 | - | 27.9 | 15.2 | 19.2
+2011 | 424.7 | 20.9 | - | 15.0 | 20.3 | 17.0
+2012 | 370.1 | 24.3 | - | 37.4 | 17.1 | 17.6
+2013 | 373.2 | 17.2 | - | 31.8 | 15.2 | 17.0
+2014 | 488.6 | 8.2 | - | 30.7 | 27.6 | 22.1
+2015 | 405.4 | - | - | 33.3 | 38.6 | 33.0
+2016 | 585.0 | - | - | 69.4 | 43.8 | 50.7
+2017 | 619.8 | - | 162.2 | -28.2 | 43.7 | 52.4
+2018 | 770.7 | - | -221.2 | 40.9 | 64.0 | 43.0
+2019 | 489.5 | - | -31.4 | 49.2 | 54.0 | 44.9
+2020 | 427.5 | - | -113.0 | 15.5 | 23.8 | 45.7
+2021 | 477.6 | -13.2 | -34.7 | 15.6 | 18.2 | 46.2
+2022 | 498.7 | -26.1 | -37.0 | 7.7 | 18.0 | 47.2
+2023 | 489.3 | -50.1 | -63.2 | 29.3 | 20.5 | 46.1
+2024 | 464.3 | -38.3 | -54.0 | 11.1 | 18.3 | 45.3
+2025 | 422.2 | -34.0 | - | 5.7 | 12.9 | 35.9
+
+【dei EntityCommonStockSharesOutstanding（封面流通股數）】
+shares 2025-02-14 49886862 10-K 2025-03-06
+shares 2026-02-13 50190124 10-K 2026-03-04
+shares 2026-04-27 52773512 10-Q 2026-05-06
+shares 2026-07-28 82580864 10-Q 2026-08-05

@@ -1,0 +1,65 @@
+SOURCE: Marvell Technology, Inc. Form 8-K Exhibit 99.1（2026-12-01 新聞稿：FY2027 第三季財報與 Lumentum 交易更新），accession 0001104659-26-133339
+URL: https://www.sec.gov/Archives/edgar/data/1835632/000110465926133339/tm2630963d1_ex99-1.htm
+PUBLISHED: 2026-12-01
+RETRIEVED: 2026-12-21（urllib＋通用 UA，HTTP 200；HTML 本機去標籤後逐字照抄；調節表以空白接成一行）
+NOTE: 發行人自述。抓來補 repo 既有節錄缺的兩塊：①第四季 GAAP 與非 GAAP 毛利率、營業費用、股數指引；②GAAP 到非 GAAP 調節表（口徑差：股票酬勞、併購無形資產攤銷、或有對價公允價值變動、重組、其他）。非 GAAP 稅率 11.0%。
+
+【Highlights】
+| · | Q3 Gross Margin: 52.8% GAAP gross margin; 58.4% non-GAAP gross margin |
+| · | Q3 Diluted income per share: $0.75 GAAP diluted income per share; $1.11 non-GAAP diluted income per share |
+
+【第三季營收與淨利】
+Net revenue for the third quarter of fiscal 2027 was $3.155 billion,
+$5.2 million above the mid-point of the Company’s guidance provided on August 27, 2026.
+GAAP net income for the third quarter of fiscal 2027 was $693.1 million,
+or $0.75 per diluted share. Non-GAAP net income for the third quarter of fiscal 2027 was $1.025 billion, or $1.11 per diluted share. Cash
+flow from operations for the third quarter was $775.5 million, a record high.
+
+【Lumentum 交易更新（執行長）】
+“The Form S-4 we are filing today highlights the significant
+expected financial synergies of the combination of Marvell and Lumentum. In addition to being accretive to revenue, non-GAAP gross margins,
+non-GAAP operating margins and non-GAAP EPS in the first full year post close, we see opportunities for significantly greater revenue
+synergies and non-GAAP EPS accretion in the subsequent years,” said Matt Murphy, Marvell’s Chairman and CEO. “By our
+fiscal year 2031, we are targeting combined company non-GAAP EPS of over $35, meaningfully higher than our stand-alone target of over
+$30. Additionally, given the lack of competitive overlap between our companies, the positive feedback on the merits of the combination
+we’ve received from customers, and our track record of completing acquisitions ahead of schedule, we’re increasingly optimistic
+about our goal to close by the end of calendar 2027.”
+
+【第四季展望】
+| · | Net revenue is expected to be $3.900 billion +/- 5%. |
+| · | GAAP gross margin is expected to be 55.3% to 56.3%. |
+| · | Non-GAAP gross margin is expected to be 59.0% to 60.0%. |
+| · | GAAP operating expenses are expected to be approximately $1.126 billion. |
+| · | Non-GAAP operating expenses are expected to be approximately $760 million. |
+| · | Basic weighted-average shares outstanding are expected to be 901 million. |
+| · | Diluted weighted-average shares outstanding are expected to be 922 million. |
+| · | GAAP diluted net income per share is expected to be $0.89 +/- $0.09 per share. |
+| · | Non-GAAP diluted net income per share is expected to be $1.47 +/- $0.09 per share. |
+GAAP diluted EPS is calculated using basic weighted-average shares
+outstanding when there is a GAAP net loss, and calculated using diluted weighted-average shares outstanding when there is a GAAP net income.
+Non-GAAP diluted EPS is calculated using diluted weighted-average shares outstanding. The Company calculated EPS under the two-class method
+as a result of the issuance of the Series A Convertible Preferred Stock on March 31, 2026.
+
+【非 GAAP 排除項目定義與稅率】
+Discussion of Non-GAAP Financial Measures
+Non-GAAP financial measures exclude the effect of stock-based compensation
+expense, amortization of acquired intangible assets, acquisition and divestiture related costs, restructuring and other related charges
+(gains), (including, but not limited to, changes in contractual obligations, employee severance costs, and facility exit related charges),
+change in fair value of contingent consideration liability and forward stock purchase contract, resolution of legal matters, and certain
+expenses and benefits that are driven primarily by discrete events that management does not consider to be directly related to Marvell’s
+core business. Although Marvell excludes the amortization of all acquired intangible assets from these non-GAAP financial measures, management
+believes that it is important for investors to understand that such intangible assets were recorded as part of purchase price accounting
+arising from acquisitions, and that such amortization of intangible assets that relate to past acquisitions will recur in future periods
+until such intangible assets have been fully amortized. Investors should note that the use of intangible assets contributed to Marvell’s
+revenues earned during the periods presented and are expected to contribute to Marvell’s future period revenues as well.
+Marvell uses a non-GAAP tax rate to compute the non-GAAP tax provision.
+This non-GAAP tax rate is based on Marvell’s estimated annual GAAP income tax forecast, adjusted to account for items excluded from
+Marvell’s non-GAAP income, as well as the effects of significant non-recurring and period specific tax items which vary in size
+and frequency, and excludes tax deductions and benefits from acquired tax loss and credit carryforwards and changes in valuation allowance
+on acquired deferred tax assets. Marvell’s non-GAAP tax rate is determined on an annual basis and may be adjusted during the year
+to take into account events that may materially affect the non-GAAP tax rate such as tax law changes; acquisitions; significant changes
+in Marvell’s geographic mix of revenue and expenses; or changes to Marvell’s corporate structure. For the third quarter of
+fiscal 2027, a non-GAAP tax rate of 11.0% has been applied to the non-GAAP financial results.
+
+【Reconciliations from GAAP to Non-GAAP（第三季、第二季、去年同期、九個月）】
+Reconciliations from GAAP to Non-GAAP (Unaudited) (In millions, except per share amounts) Three Months Ended | Nine Months Ended | October 31, 2026 | August 1, 2026 | November 1, 2025 | October 31, 2026 | November 1, 2025 | GAAP gross profit | $ | 1,667.3 | $ | 1,455.6 | $ | 1,069.8 | $ | 4,383.7 | $ | 3,032.8 | Special items - expenses (income): | Stock-based compensation | | 24.1 | | 15.9 | | 14.1 | | 54.2 | | 38.7 | Amortization of acquired intangible assets | | 121.3 | | 142.7 | | 153.4 | | 414.8 | | 490.2 | Restructuring related charges (gains) (a) | | (0.3 | ) | | (0.2 | ) | | 0.5 | | (2.5 | ) | | 0.5 | Other cost of goods sold (b) | | 30.6 | | — | | 0.3 | | 30.6 | | 0.8 | Total special items | | 175.7 | | 158.4 | | 168.3 | | 497.1 | | 530.2 | Non-GAAP gross profit | $ | 1,843.0 | $ | 1,614.0 | $ | 1,238.1 | $ | 4,880.8 | $ | 3,563.0 | GAAP gross margin | | 52.8 | % | | 53.1 | % | | 51.6 | % | | 52.7 | % | | 50.8 | % | Stock-based compensation | | 0.8 | % | | 0.6 | % | | 0.7 | % | | 0.7 | % | | 0.6 | % | Amortization of acquired intangible assets | | 3.8 | % | | 5.2 | % | | 7.4 | % | | 5.0 | % | | 8.2 | % | Restructuring related charges (gains) (a) | | — | % | | — | % | | — | % | | (0.1 | )% | | — | % | Other cost of goods sold (b) | | 1.0 | % | | — | % | | — | % | | 0.4 | % | | — | % | Non-GAAP gross margin | | 58.4 | % | | 58.9 | % | | 59.7 | % | | 58.7 | % | | 59.6 | % | GAAP operating expenses | $ | 1,023.4 | $ | 995.9 | $ | 712.0 | $ | 2,940.7 | $ | 2,114.3 | Special items - (expenses) income: | Stock-based compensation | | (275.3 | ) | | (310.3 | ) | | (138.0 | ) | | (779.0 | ) | | (409.1 | ) | Amortization of acquired intangible assets | | (72.2 | ) | | (72.2 | ) | | (75.6 | ) | | (218.8 | ) | | (228.2 | ) | Restructuring related (charges) gains (a) | | 0.1 | | 2.8 | | (9.6 | ) | | (7.8 | ) | | (6.0 | ) | Other (c) | | (16.3 | ) | | (5.4 | ) | | (3.8 | ) | | (87.7 | ) | | (7.2 | ) | Total special items | | (363.7 | ) | | (385.1 | ) | | (227.0 | ) | | (1,093.3 | ) | | (650.5 | ) | Non-GAAP operating expenses | $ | 659.7 | $ | 610.8 | $ | 485.0 | $ | 1,847.4 | $ | 1,463.8 | GAAP operating income | $ | 643.9 | $ | 459.7 | $ | 357.8 | $ | 1,443.0 | $ | 918.5 | Special items - expenses (income): | Stock-based compensation | | 299.4 | | 326.2 | | 152.1 | | 833.2 | | 447.8 | Amortization of acquired intangible assets | | 193.5 | | 214.9 | | 229.0 | | 633.6 | | 718.4 | Restructuring related charges (gains) (a) | | (0.4 | ) | | (3.0 | ) | | 10.1 | | 5.3 | | 6.5 | Other cost of goods sold (b) | | 30.6 | | — | | 0.3 | | 30.6 | | 0.8 | Other (c) | | 16.3 | | 5.4 | | 3.8 | | 87.7 | | 7.2 | Total special items | | 539.4 | | 543.5 | | 395.3 | | 1,590.4 | | 1,180.7 | Non-GAAP operating income | $ | 1,183.3 | $ | 1,003.2 | $ | 753.1 | $ | 3,033.4 | $ | 2,099.2 | Three Months Ended | Nine Months Ended | October 31, 2026 | August 1, 2026 | November 1, 2025 | October 31, 2026 | November 1, 2025 | GAAP operating margin | | 20.4 | % | | 16.8 | % | | 17.2 | % | | 17.3 | % | | 15.4 | % | Stock-based compensation | | 9.5 | % | | 11.9 | % | | 7.3 | % | | 10.0 | % | | 7.5 | % | Amortization of acquired intangible assets | | 6.1 | % | | 7.8 | % | | 11.0 | % | | 7.6 | % | | 12.0 | % | Restructuring related charges (gains) (a) | | — | % | | (0.1 | )% | | 0.5 | % | | 0.1 | % | | 0.1 | % | Other cost of goods sold (b) | | 1.0 | % | | — | % | | — | % | | 0.4 | % | | — | % | Other (c) | | 0.5 | % | | 0.2 | % | | 0.3 | % | | 1.2 | % | | 0.1 | % | Non-GAAP operating margin | | 37.5 | % | | 36.6 | % | | 36.3 | % | | 36.6 | % | | 35.1 | % | GAAP interest and other income (loss), net | $ | 152.9 | $ | (81.4 | ) | $ | 1,857.6 | $ | (184.6 | ) | $ | 1,746.5 | Special items - expenses (income): | Gain on sale of business | | — | | — | | (1,830.4 | ) | | — | | (1,830.4 | ) | Change in fair value of contingent consideration liability, net of forward stock purchase contract | | (64.8 | ) | | 52.0 | | — | | 237.9 | | — | Other (c) | | (120.3 | ) | | (0.9 | ) | | (52.5 | ) | | (155.9 | ) | | (36.9 | ) | Total special items | | (185.1 | ) | | 51.1 | | (1,882.9 | ) | | 82.0 | | (1,867.3 | ) | Non-GAAP interest and other loss, net | $ | (32.2 | ) | $ | (30.3 | ) | $ | (25.3 | ) | $ | (102.6 | ) | $ | (120.8 | ) | GAAP net income | $ | 693.1 | $ | 308.0 | $ | 1,901.3 | $ | 1,035.6 | $ | 2,274.0 | Special items - expenses (income): | Stock-based compensation | | 299.4 | | 326.2 | | 152.1 | | 833.2 | | 447.8 | Amortization of acquired intangible assets | | 193.5 | | 214.9 | | 229.0 | | 633.6 | | 718.4 | Restructuring related charges (gains) (a) | | (0.4 | ) | | (3.0 | ) | | 10.1 | | 5.3 | | 6.5 | Other cost of goods sold (b) | | 30.6 | | — | | 0.3 | | 30.6 | | 0.8 | Gain on sale of business | | — | | — | | (1,830.4 | ) | | — | | (1,830.4 | ) | Change in fair value of contingent consideration liability, net of forward stock purchase contract | | (64.8 | ) | | 52.0 | | — | | 237.9 | | — | Other (c) | | (104.0 | ) | | 4.5 | | (48.7 | ) | | (68.2 | ) | | (29.7 | ) | Pre-tax total special items | | 354.3 | | 594.6 | | (1,487.6 | ) | | 1,672.4 | | (686.6 | ) | Other income tax effects and adjustments (d) | | (22.9 | ) | | (36.7 | ) | | 241.3 | | (99.6 | ) | | 193.1 | Non-GAAP net income | $ | 1,024.5 | $ | 865.9 | $ | 655.0 | $ | 2,608.4 | $ | 1,780.5 | GAAP weighted-average shares outstanding — basic | | 898.8 | | 897.4 | | 855.8 | | 892.7 | | 861.1 | GAAP weighted-average shares outstanding — diluted | | 922.3 | | 921.2 | | 863.7 | | 912.2 | | 869.9 | Non-GAAP weighted-average shares outstanding — diluted | | 922.3 | | 921.2 | | 863.7 | | 912.2 | | 869.9 | GAAP diluted net income per share |

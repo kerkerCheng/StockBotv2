@@ -1,0 +1,41 @@
+SOURCE: NN, Inc. Form 10-Q for the quarter ended 2026-09-30（filed 2026-10-28）與 Form 10-K for fiscal year 2025（filed 2026-03-04）節錄
+URL: 每段開頭列出
+PUBLISHED: 10-Q 2026-10-28；10-K 2026-03-04（SEC filingDate）
+RETRIEVED: 2026-12-21（urllib 通用 UA 下載 SEC HTML，自寫腳本去標籤；表格欄以 | 分隔，金額單位千美元）
+NOTE: 財報三陷阱核對用：客戶集中度與合約性質、稀釋（私募、預籌認股權、2023 認股權）、負債與流動性、產能利用不足的會計處理。逐字子字串；[ ] 內為我們的註記。
+
+【A. 10-Q Q3 2026】
+URL: https://www.sec.gov/Archives/edgar/data/918541/000091854126000120/nnbr-20260930.htm
+[資產負債表，2026-09-30 | 2025-12-31，千美元]
+Cash and cash equivalents | $ | 12,290 | $ | 11,377 |
+Long-term debt, net of current maturities | 165,851 | 153,758 |
+Total stockholders’ equity | 103,732 | 33,998 |
+[現金流量表，九個月 2026 | 2025，千美元]
+Net cash provided by operating activities | 16,896 | 7,124 |
+Acquisition of property, plant, and equipment | (14,931) | (11,058) |
+The favorable change is primarily due to a $12.7 million collection of a tax refund claim and other favorable operating impacts.
+[Note 8 Debt]
+As of September 30, 2026, there were no outstanding borrowings under the ABL Facility, $12.4 million of outstanding letters of credit, and $34.7 million available for future borrowings under the ABL Facility.
+At September 30, 2026, we had $135.3 million of principal outstanding under the Term Loan Facility without regard to capitalized debt issuance costs.
+The Term Loans mature on April 16, 2030.
+[Note 9 Common Stock and Preferred Stock]
+On July 2, 2026, the Company closed the July Private Placement, which resulted in the Company issuing 24,509,804 shares of the Company’s common stock.
+(ii) we issued 5,500,000 shares of our common stock in exchange for 9,850 shares of Series D Preferred Stock (the “Exchange”) for a total value representing $18.8 million;
+On October 7, 2026, we completed the Final Redemption, redeeming all 18,400 remaining outstanding shares of Series D Preferred Stock for aggregate cash consideration of approximately $30.7 million
+[Note 16 Fair Value]
+In conjunction with an amendment to our 2021 Term Loan in 2023, we issued warrants to purchase up to 2.0 million shares of our common stock at an exercise price of $0.01 per share (the “2023 Warrants”).
+[Note 18 Subsequent Events]
+Each Pre-Funded Warrant has an exercise price of $0.01 per share of Common Stock, is immediately exercisable, subject to certain conditions set forth in the Pre-Funded Warrants, and will not expire. On October 5, 2026, the Company closed the October Private Placement, resulting in approximately $49.8 million of net proceeds to the Company after deducting placement agent fees and estimated offering expenses. Immediately following the issuance of the Shares, the Company had 93,744,244 shares of Common Stock outstanding.
+pursuant to which the Company agreed to sell and issue to the Purchasers 11,275,605 shares (the “Shares”) of the Company’s common stock (“Common Stock”) and pre-funded warrants (the “Pre-Funded Warrants”) to purchase up to 4,824,395 shares of Common Stock
+[MD&A]
+Based on recent developments, we anticipate reopening of our Juarez facility in 2027.
+Net sales for the three months ended September 30, 2026 were $131.1 million, an increase of 26.2% compared to the same period in 2025. Loss from operations was $3.3 million, compared to $2.2 million in the prior year period. Net loss was $4.6 million, compared to $6.7 million in the prior year period.
+
+【B. 10-K FY2025】
+URL: https://www.sec.gov/Archives/edgar/data/918541/000091854126000006/nnbr-20251231.htm
+risks that current customers will commence or increase captive production; risks of capacity underutilization;
+our dependence on certain major customers, some of whom are not parties to long-term agreements (and/or are terminable on short notice);
+In 2025, our top ten customers accounted for approximately 49% of our net sales.
+We sell our products to most of our largest customers under either sales contracts or agreed upon commercial terms. In general, we pass through material cost fluctuations when incurred to our customers in the form of changes in selling prices.
+During the year ended December 31, 2025, a customer in our Mobile Solutions segment represented 11% of consolidated net sales. During the years ended December 31, 2024 and 2023, no single customer accounted for 10% or more of consolidated net sales.
+The costs from excess capacity or under-utilization of fixed production overheads were expensed in the period incurred and are not included as a component of inventory.

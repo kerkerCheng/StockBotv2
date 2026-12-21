@@ -1,0 +1,17 @@
+SOURCE: IEEE Electronics Packaging Society 刊出之技術短文〈Linear Pluggable Optics – An Overview〉，Sujit Ramachandra（Celestial AI）、Farnood Rezaie（Cisco Systems Inc.）
+URL: https://eps.ieee.org/wp-content/uploads/2026/03/Linear-Pluggable-Optics_V2-UPDATED.pdf
+PUBLISHED: 2026-03-05（PDF 中繼資料 CreationDate D:20260305；上傳路徑 2026/03）
+RETRIEVED: 2026-12-21（urllib 下載 PDF，pypdf 抽字；抽字有斷字空白，照抄不修）
+NOTE: 技術文件（非賣方新聞稿，但第一作者任職 Celestial AI——2026-02-02 已被 Marvell 併購，利害關係要標）。用途：LPO／LRO 會不會取代全重定時 DSP 的岔路。要點：800G 世代 LPO 採用受限（DSP 基礎建設根深）；1.6T（200G/lane）功耗 >30W，LRO（只拿掉接收端 DSP、發送端保留）是較可行的近程方案。推一步：LRO 仍需發送端 DSP，對 DSP 廠是「單模組 DSP 內容減少」而不是「歸零」。
+
+【p.1–2 LRO 說明】
+Similar to LPO, LRO systems (Fig. 3) eliminate the DSP on the receiver but retain it in the transmit path to meet integrity standards (IEEE 802.3). Hence, this solution trades off power -efficiency for performance.
+
+【p.2–3 部署現況】
+This is a consequence of the data center infrastructures that have already been designed to be DSP - compatible. However, Juniper’s Broadcom based QFX switches support LPO optics without requiring modifications to the hardware and Arista’s demonstrations of Broadcom TH5 compatibility for over 2 years show some continued effort in LPO deployment. At 200G/lane or 1.6Tbps, LRO is expected to be a better choice since the initial solutions require > 30W of power, presenting challenges to efficiently managing the thermals.
+
+【p.3 OFC 觀察】
+Cignal notes that every company they interacted with during OFC that demonstrated 1.6T LPO also had exhibits of LRO -based solutions.
+
+【p.3 Summary】
+The LPO MSA aims to standardize interoperability, but adoption remains limited, especially at 800G due to entrenched DSP -based infrastructure. While platforms from Juniper and Arista support LPO optics, deployment is still emerging. At 1.6T, power and thermal challenges (>30W) make LRO a more viable near -term solution. LRO reintroduces a transmit DSP, trading some efficiency for better integration and thermal management.

@@ -1,0 +1,26 @@
+SOURCE: SEC XBRL companyfacts——Marvell Technology Group Ltd.（CIK 0001058057，至 FY2021）與 Marvell Technology, Inc.（CIK 0001835632，FY2022 起）年度 10-K 數值
+URL: https://data.sec.gov/api/xbrl/companyfacts/CIK0001058057.json ; https://data.sec.gov/api/xbrl/companyfacts/CIK0001835632.json
+PUBLISHED: 各期 10-K 申報日不同（見每列 accn；每個期間取最晚申報的一筆，可能是後續年度 10-K 的比較欄重編數）
+RETRIEVED: 2026-12-21（urllib＋通用 UA 抓 JSON；本機腳本 tools/annual.py 篩 form=10-K、期間 350–380 天）
+NOTE: 這不是文件原文，是機械整理的 XBRL 數值表（單位：百萬美元）。營收標籤 FY2019 起為 RevenueFromContractWithCustomerExcludingAssessedTax。淨利為 GAAP NetIncomeLoss，含一次性：FY2020（2020-02-01）含出售 Wi-Fi/藍牙業務利益與稅務利益（推一步，未逐一核附註）；FY2026（2026-01-31）含出售車用乙太網路業務稅前利益 18.304 億（見 FY27Q3 10-Q 損益比較欄）。FCF＝OCF−資本支出（本機算）。
+
+period_end | revenue_musd | net_income_musd | GAAP_net_margin | OCF | capex | FCF | SBC | rev_tag | accn
+2008-02-02 | 2,894.7 | -114.4 | -4.0% | 177.4 | 113.5 | 63.9 | 231.0 | Revenues | 0001193125-10-073247
+2009-01-31 | 2,950.6 | 147.2 | 5.0% | 680.7 | 73.2 | 607.4 | 177.1 | Revenues | 0001193125-11-078410
+2010-01-30 | 2,807.7 | 353.5 | 12.6% | 811.5 | 39.8 | 771.7 | 126.6 | Revenues | 0001193125-12-134488
+2011-01-29 | 3,611.9 | 904.1 | 25.0% | 1,193.5 | 90.2 | 1,103.4 | 118.4 | Revenues | 0001193125-13-134707
+2012-01-28 | 3,393.0 | 615.1 | 18.1% | 771.2 | 88.8 | 682.5 | 119.9 | Revenues | 0001193125-14-118715
+2013-02-02 | 3,168.6 | 306.6 | 9.7% | 729.0 | 68.2 | 660.9 | 127.3 | Revenues | 0001193125-15-107187
+2014-02-01 | 3,404.4 | 315.3 | 9.3% | 448.0 | 66.6 | 381.4 | 155.9 | Revenues | 0001193125-16-653778
+2015-01-31 | 3,637.2 | 435.3 | 12.0% | 728.9 | 63.0 | 665.9 | 137.2 | Revenues | 0001628280-17-002968
+2016-01-30 | 2,602.5 | -811.4 | -31.2% | 205.4 | 37.3 | 168.1 | 133.8 | Revenues | 0001058057-18-000009
+2017-01-28 | 2,301.0 | 21.2 | 0.9% | -358.4 | 44.5 | -402.9 | 114.0 | Revenues | 0001058057-18-000009
+2018-02-03 | 2,409.2 | 520.8 | 21.6% | 571.1 | 38.6 | 532.6 | 86.7 | Revenues | 0001058057-18-000009
+2019-02-02 | 2,865.8 | -179.1 | -6.2% | 596.7 | 75.9 | 520.8 | 184.1 | RevenueFromContractWithCustomerExcludingAssessedTax | 0001058057-21-000009
+2020-02-01 | 2,699.2 | 1,584.4 | 58.7% | 360.3 | 81.9 | 278.4 | 242.2 | RevenueFromContractWithCustomerExcludingAssessedTax | 0001835632-22-000016
+2021-01-30 | 2,968.9 | -277.3 | -9.3% | 817.3 | 106.8 | 710.5 | 241.5 | RevenueFromContractWithCustomerExcludingAssessedTax | 0001835632-23-000013
+2022-01-29 | 4,462.4 | -421.0 | -9.4% | 819.3 | 169.2 | 650.1 | 460.7 | RevenueFromContractWithCustomerExcludingAssessedTax | 0001835632-24-000009
+2023-01-28 | 5,919.6 | -163.5 | -2.8% | 1,288.8 | 206.2 | 1,082.6 | 552.4 | RevenueFromContractWithCustomerExcludingAssessedTax | 0001835632-25-000057
+2024-02-03 | 5,507.7 | -933.4 | -16.9% | 1,370.5 | 336.3 | 1,034.2 | 609.8 | RevenueFromContractWithCustomerExcludingAssessedTax | 0001835632-26-000011
+2025-02-01 | 5,767.3 | -885.0 | -15.3% | 1,681.2 | 284.6 | 1,396.6 | 597.4 | RevenueFromContractWithCustomerExcludingAssessedTax | 0001835632-26-000011
+2026-01-31 | 8,194.6 | 2,670.1 | 32.6% | 1,750.5 | 354.1 | 1,396.4 | 590.8 | RevenueFromContractWithCustomerExcludingAssessedTax | 0001835632-26-000011

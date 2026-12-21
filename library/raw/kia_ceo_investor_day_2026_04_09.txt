@@ -1,0 +1,13 @@
+SOURCE: Kia 2026 CEO Investor Day 新聞稿（Hyundai Motor Group newsroom）
+URL: https://www.hyundaimotorgroup.com/en/news/CONT0000000000208362
+PUBLISHED: 2026-04-09（本文 dateline (SEOUL) April 9, 2026）
+RETRIEVED: 2026-12-21（urllib 抓 HTML、標籤剝除後逐行節錄）
+NOTE: 買方端（起亞）一手：Atlas 2028 HMGMA、2029 下半年 KaGA；『next-generation Atlas actuators』與 Mobis 合作取得規模經濟。
+
+【新聞稿本文節錄】
+(SEOUL) April 9, 2026 – Kia Corporation (Kia) today shared its mid-to-long-term business strategies and financial targets at its 2026 CEO Investor Day held in Seoul, Korea.
+Securing demand and collecting data through the integration of robots across Hyundai Motor Group’s global manufacturing facilities
+Strengthening capabilities in Physical AI and Vision-Language-Action (VLA) models through more than USD 500 million in investments in AI infrastructure and talent, as well as strategic partnerships with leading technology companies, such as Google DeepMind and NVIDIA
+Achieving economies of scale by leveraging collaboration with Hyundai Mobis —including next-generation Atlas actuators — and Hyundai Motor Group’s global supply chain
+For Atlas deployment, the robot will be deployed in a phased approach, expanding from currently proven technologies to higher-value use cases through AI learning and capability enhancement.
+Boston Dynamics plans to begin full-scale deployment of Atlas at Hyundai Motor Group Metaplant America (HMGMA) in 2028, with a phased expansion to Kia AutoLand Georgia (KaGA) in the second half of 2029, as well as other Group global production facilities.

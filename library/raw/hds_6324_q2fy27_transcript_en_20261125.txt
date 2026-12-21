@@ -1,0 +1,96 @@
+SOURCE: Harmonic Drive Systems Inc.（6324）"The transcript of Presentation on Business Results for the 1st-Half of Fiscal Year Ending March 31, 2027"（公司官方英文逐字稿，原日文決算説明会書き起こし 2026-11-20 公開）
+URL: https://contents.xj-storage.jp/xcontents/AS06879/7b67a3c3/2daf/402f/8d26/dd9c9e585ee3/20261211162031293s.pdf
+PUBLISHED: 2026-11-25（公司 IR 文件清單 xj-storage GetList2 的 publishDate「2026/11/25」；PDF 檔名時間戳 20261211 可能是之後替換檔，以清單日期為準）
+RETRIEVED: 2026-12-21（urllib 下載 PDF，pypdf 抽字，逐行照抄；行尾空白去掉，原文斷行照留）
+NOTE: issuer 一手（自述＋賣方分析師提問）。發言人 Maruyama＝代表取締役社長 丸山顕。用途：人形機器人量產時點（FY2028 起）、中計 2030 年 AI・人形機器人營收規模（130 億日圓）、「大規模量產案件」客戶型態（北美、垂直整合型的大型新創）、日本國內月產與產能、對中國廠的看法。全文沒有任何客戶名；問答中 Goldman Sachs／Macquarie 等分析師的提問是提問不是事實。
+
+【p.17 中期五年計畫三個成長領域】
+First, the figures for AI and humanoid robots are still at this level of sales. Although the scale is small, we
+expect them to exceed forecasts this period. Our current assessment is that large-scale PoCs for AI and
+humanoid robots have been conducted over the past two years. Following this, we expect movements
+toward mass production starting in FY2028. We believe that the phase of rapid expansion will occur after
+FY2028; this fiscal year and next year can be regarded as a transitional period toward that goal.
+
+【p.18 重点活動】
+started developing dedicated products, as will be explained later. At the same time, preparations for the
+mass production phase expected after FY2028, including production capacity, have also begun. Also, we’re
+to the next generation. Meanwhile, with major orders pending, we need to enhance our production capacity
+for H2 and next year. However, we do not anticipate needing significant capital investment for the time
+being. Rather, increasing the workforce is essential in the short term, and we believe we are successfully
+securing the necessary personnel.
+We are also steadily advancing discussions on boosting the Group’s overall production capacity to meet
+large orders for AI robots and advanced medical applications emerging in the US.
+
+【p.20】
+Our goal is not to produce hundreds of thousands of units annually right away; rather, as a preliminary step,
+we see many startups in Japan now seriously engaging in PoC efforts. What these startups particularly want
+are actuators, rather than reducers. Demand for these is extremely high, which poses a challenge for us.
+
+【p.21】
+The growth strategy for the AI humanoid robot market mainly involves two approaches.
+truly large-scale production, targeting full-scale mass production starting in FY2028, for large startups that
+adopt a vertically integrated model and handle everything in-house. As mentioned earlier, the Group is
+seriously considering expanding its scale to achieve this.
+
+【p.24 生產能力】
+While we cannot yet specify exact figures such as how many units in specific years, we expect to be able to
+disclose them soon; for now, this is merely an estimate. That said, the areas where we plan to expand
+production are primarily Japan and North America, with some initiatives already underway.
+
+【Q&A：Isayama（Goldman Sachs）問產能與稼動；Maruyama 答】
+we have been working on determining how large the production capacity should be before entering
+FY2026. Looking back, during the initial three months of ramping up when orders surge rapidly, we were
+for this, in the latter half of the previous period, we quickly established a system to increase domestic
+monthly production from around 60,000 to 65,000 units to 80,000 units in a short time. The fact that we
+achieved this was the main reason we did not stumble during the ramp-up phase.
+Even with the current orders, although there are exceptions related to semiconductor manufacturing
+equipment and medical equipment, we are able to meet the standard delivery time of two to three months
+for robots. Regarding these order volumes, if the order figures themselves reflected actual demand, we
+would need to be somewhat alarmed; however, we can see that this is not yet the case.
+
+【Q&A：Isayama 問人形機器人；Maruyama 答】
+Maruyama [A]: Thank you. Our understanding of humanoids is limited, even at the operational level. There
+have been developments since around the year before last, and when orders came in all at once, we
+discussed moving toward mass production. In reality, full-scale mass production involves continuously
+repeating various PoCs and gradually improving capabilities; the products delivered over these two years
+have now entered the market as hundreds or thousands of robots. That’s not the end goal—rather, PoCs
+start from there.
+suitable for social implementation and various applications; thus, I think a turning point could be reached
+around FY2028.
+The medium-term plan targets a scale of JPY13 billion by 2030, but personally, I have the outlook that the
+timeline for achieving the required volume and scale may start earlier than anticipated, though I wouldn’t
+call it a certainty. That’s all.
+comment about an earlier timeline as referring mainly to customers in North America engaged in PoC-based
+mass production. Is that correct?
+Maruyama [A]: I think that’s generally an accurate understanding. Generally speaking.
+Maruyama [A]: I think the hand component is lagging behind in the phase that follows the so-called PoC and
+leads into mass production. However, a huge number of startups are now starting to work on hands. We
+
+【Q&A：Fukuhara（Macquarie）問成長領域；Maruyama 答】
+On the other hand, regarding AI robots, I think the growth rate is somewhat lacking compared to last year
+and the year before. Although the figure is small, we believe the plan can be exceeded. However, it won’t
+double or triple. As I mentioned earlier, we are in a transition period from PoC to mass production, and a
+substantial development period is required for this. During that time, we won’t produce massive quantities.
+This year and next may remain modest, but we are preparing for the period after the year following next.
+
+【Q&A：產能】
+domestically, our production capacity remains at 130,000 units; this hasn’t changed. The challenge lies in
+how we can adapt our workforce through recruitment and training to meet this goal. While there are
+
+【Q&A：Morota 問中國；Maruyama 答】
+Maruyama [A]: I think that perspective is correct. However, there will undoubtedly continue to be
+applications and specifications in China where our products are indispensable. So, it remains. We are
+currently investigating actuators for humanoids made in China. They aren’t reliable enough for long-term
+use; they’re likely low-cost price driven actuators designed for mass production. It doesn’t mean we’re
+abandoning China just because there is little point in competing with them, but in terms of direction, I think
+it’s very possible that what Mr. Morota mentioned could happen.
+[Morota 的提問內容：中國頂級 FA 機器人廠用 HDS 零件做工業機器人，但其人形機器人仿生手臂的諧波由誰供應「they declined to comment」；並問「in the US, where Chinese parts aren’t used」HDS 是否會被廣泛採用。這是分析師的說法，不是事實。]
+
+【Q&A：Isayama 問美國生產；Maruyama 答】
+Maruyama [A]: That’s a very difficult question. Based on our estimate of production capacity, we need to
+develop capabilities exceeding those in Germany. From last year to this year, we increased monthly
+production from 10,000 units to 15,000 units, but even that may not be sufficient; this has become a major
+item in our discussions about boosting overall production capacity.
+Regarding pricing, while labor costs are indeed a factor, we have never carried out large-scale mass
+production in the US before. Whether customers are fully satisfied is another matter, we still remain
+competitive. If pricing becomes an issue, we can rely on strong support from Japan.

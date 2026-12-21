@@ -1,0 +1,118 @@
+SOURCE: Hyundai Mobis〈Q3 2026 Business Results Conference Call Script〉與〈2026 3Q Business Results〉簡報
+URL: https://www.mobis.com/en/ir/irdisclosure.do（Our Business Performance → 2026 3Q Business Results → Script / Material；檔案走 /cmm/fms/PdfFileDown.do）
+PUBLISHED: 2026-10-30（逐字稿首頁「October 30, 2026」）
+RETRIEVED: 2026-12-21（urllib 下載 PDF、pypdf 抽字；pypdf 會把字切斷換行，逐字照抄抽出結果不修字）
+NOTE: 法說逐字稿 p.5–6：9 月首次公開兩種致動器、11 月在義王廠試產線開始原型、集團內自研致動器與手部夾爪；簡報 p.13：Actuator (Order Secured)、Hand Gripper (Co-developing)、Perception Module (Bidding in Progress)；p.14：Mobis 對 Boston Dynamics 的出資歷史（透過 HMG Global 間接）。p.4：3Q 營收與營業利益。
+
+【逐字稿 p.5（節錄）】
+(p12) (Non
+-
+Captive Module Orders and Actuator Prototype Production) 
+Next, I will discuss module orders and the Robotics business. This month, we won a 
+chassis module order from a major U.S. OE, which will be produced in the United States 
+and supplied for approximately seven years. The order reflects our proven operating 
+st
+ability, supported by the rapid analysis of customer requirements, timely response, and 
+our capabilities in production, logistics, and quality management. With this chassis 
+module order and other orders, we expect to exceed our annual order plan of USD 11.
+8 
+billion, including modules. Building on this order, we will continue to explore new
+
+【逐字稿 p.6（節錄）】
+business opportunities with global customers in parts manufacturing, Electrification, and 
+other areas. 
+Starting with our collaboration with B
+ oston 
+ D
+yna
+mi
+cs
+, we are working to establish 
+ourselves as a specialized robotics parts company. In September, we unveiled two types 
+of actuators for the first time, and prototype production is scheduled to begin in 
+November. The prototypes will be produced on a pilot lin
+e at the Uiwang plant to validate 
+processes that will be applied to future mass
+ -
+production lines, including reliability 
+verification. We are also pursuing in
+-
+house development of core robotics parts within the 
+Group, including actuators and hand grippers, 
+while seeking opportunities to participate 
+in areas such as perception modules based on our existing technologies. By internalizing 
+technologies and supplying core parts, we will strengthen our position as a key partner 
+within the Group.
+
+【簡報 p.4（節錄）】
+3Q Revenue
+2026 3Q revenue increased by 4.6% YoY to KRW 15.7tn
+Despite Hyundai and Kia volume decrease (-2.3%), Module and Core Parts revenue went up by  
+5.1% YoY to KRW 12.3tn driven by sales expansion centered on electrification and 
+electronics.
+A/S business revenue increased by 2.7% YoY to KRW 3.4tn thanks to favorable F/X 
+and ASP increase by region
+ 3Q Operating Profit
+3Q operating profit increased by 17.2% YoY to KRW 914.1bn
+Module and Core Parts recorded an operating profit of KRW 33.5bn, supported by EV volume 
+increase in Europe, and growth in core parts centered on electronics.
+A/S business profit increased by 7.8% YoY to KRW 880.7bn thanks to ASP increase by
+
+【簡報 p.13（全頁抽字）】
+12 / 18
+5-2. Non-captive Orders and Actuator Pilot Production
+Estimated Annual Non-captive Orders for Module and Core Parts
+※ The above order intake figures are based on estimated volumes and prices at the time of quotation and are subject to change depending on the customer’s
+future production plans.
+554 
+(10%)
+Chassis Module Order from North American Major OE
+416
+(22%)
+Customer : U.S. Major OE
+Product : Chassis Module
+Duration : Approx. 7 years
+Production : USA 
+First unveiling of 2 robotics actuators (Sep.) & pilot production (Nov.)
+Order Background
+Rapid analysis of customer requirements and timely 
+response
+Proven operational stability across production, logistics, 
+quality and customer support
+Hand Gripper
+(Co-developing)
+Perception Module
+(Bidding in Progress)
+Actuator
+(Order Secured)
+Actuator
+Hand
+Gripper
+Perception
+Module
+Etc.
+Establishing a key partnership within Hyundai Group 
+through technology internalization & core parts supply
+On track to exceed the annual order target of USD 11.8bn 
+(incl. modules), including chassis module order
+In-house Development of
+Core Robotics Components
+within Hyundai MotorGroup
+Pursuing Participation
+Based on
+ExistingTechnologies
+9,220 
+2,569 
+9,238
+14,000
+2023 2024 2025 2026 E
+(Plan 11,836)
+Estimated orderCumulative orders
+(Unit : USD million)
+
+【簡報 p.14（Boston Dynamics 出資列）】
+Jun. Boston Dynamics (US) Equity Investment ($220mn) Robotics & synergy with future business (e.g.autonomous driving)
+Boston Dynamics* (US) Equity investment ($43mn)
+Aug. Boston Dynamics* (US) Equity Investment($106mn) Enhancing Robotics competitiveness (2025: $64mn, 2026: $42mn)
+Aug. Boston Dynamics* (US) Equity Investment($41mn) Enhancing Robotics business competitiveness
+* Indirect investment through U.S. holding company (HMG Global)

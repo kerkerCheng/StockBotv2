@@ -1,0 +1,36 @@
+SOURCE: NN, Inc. Form 8-K 2026 各份（Q3 2026 財報新聞稿 EX-99、9-22 投資人簡報 EX-99、Q2 2026 財報新聞稿 EX-99、10-08 優先股新聞稿 EX-99、12-07 循環信用額度第三次修訂 8-K 本文）
+URL: 每段開頭列出各自的 SEC 網址
+PUBLISHED: 每段開頭列出各自的 8-K filingDate
+RETRIEVED: 2026-12-21（urllib 通用 UA 下載 SEC HTML，自寫腳本去標籤）
+NOTE: 合併存檔，每段標明出處。用途：新案金額的定義（年化）、新案轉營收的類比（醫療機器人、資料中心）、Q3 營收成長來源（金屬轉嫁）、資本結構與循環額度。推一步：全部為公司自述。
+
+【A. Q3 2026 earnings press release, 8-K filed 2026-10-28】
+URL: https://www.sec.gov/Archives/edgar/data/918541/000091854126000118/pressrelease2026-q3.htm
+On a trailing 12 months basis ended September 30, 2026, the Company has secured $130 million of annualized new business awards, a significant portion of which is not yet reflected in the Company’s run-rate.
+NN is ramping up the business by installing over 50 new machines dedicated to this market through Q1 2027.
+In 2026, NN expects to launch more than 150 new programs worth approximately $100 million in peak annual sales.
+We also raised strategic capital to fund additional programs that were previously on hold due to lack of funding.
+The increase was primarily driven by higher selling prices, reflecting the pass-through of increased raw material costs to customers, higher volumes, and favorable foreign exchange effects.
+Loss from operations for the third quarter was $6.3 million, a decline of $3.4 million compared to $2.9 million for the same period in 2025. The increase was primarily due to higher costs from volume increases, increased labor costs due to the start-up of new programs, material cost increases, and facility costs.
+•New business wins are expected to range between $110 to $130 million.
+[上面倒數第二句屬 Mobile Solutions 段；第五句屬全公司 Q3 營收段]
+
+【B. Investor presentation, 8-K filed 2026-09-22, slide 13 Medical】
+URL: https://www.sec.gov/Archives/edgar/data/918541/000091854126000093/nnincinvestorpresentatio.htm
+Qualified and received initial purchase orders for a leading robotic-assisted surgery platform
+This new large customer can effectively double the business alone – from $15 Million to $25–$30 Million
+$15 Million TTM Q2 Net Sales, profit rate continues to improve – near-term goal of $40 Million
+
+【C. Q2 2026 earnings press release, 8-K filed 2026-08-05】
+URL: https://www.sec.gov/Archives/edgar/data/918541/000091854126000065/pressrelease2026-q2.htm
+During the quarter, NN secured significant 2026 immediate-supply awards for Data Center liquid cooling products, robotic surgery medical products, and defense products.
+
+【D. Press release "NN, Inc. Eliminates all of its Preferred Stock", 8-K filed 2026-10-08】
+URL: https://www.sec.gov/Archives/edgar/data/918541/000091854126000107/pressreleasedatedoctober82.htm
+The redemption was funded with proceeds raised from the Company's $53.1 million private investment in public equity (PIPE) private placement completed on October 5, 2026.
+We also intend to refinance our Term Loan at the right time and further improve our capital structure.
+
+【E. Form 8-K Item 1.01/2.03 Third Amendment to Revolving Credit and Security Agreement, filed 2026-12-09】
+URL: https://www.sec.gov/Archives/edgar/data/918541/000091854126000127/nnbr-20261207.htm
+increases the Maximum Revolving Advance Amount and Maximum Loan Amount under the senior secured revolving credit facility from $50.0 million to $60.0 million
+increases the permitted basket for indebtedness incurred to finance the acquisition, construction or improvement of fixed or capital assets, including capitalized lease obligations, from $40.0 million to $45.0 million

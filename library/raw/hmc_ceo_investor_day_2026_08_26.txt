@@ -1,0 +1,13 @@
+SOURCE: Hyundai Motor Company 新聞稿〈Hyundai Motor Company Charts Profit-Driven Growth Roadmap at 2026 CEO Investor Day〉
+URL: https://www.hyundai.com/worldwide/en/newsroom/detail/0000001260?category=corporate&topic=cp-corporate-information
+PUBLISHED: 2026-08-26（本文 dateline SEOUL, August 26, 2026）
+RETRIEVED: 2026-12-21（urllib 抓 HTML、標籤剝除後逐行節錄）
+NOTE: 買方端（現代汽車）一手：美國機器人生產 2028 年開始、年產能 3 萬台；RMAC 6 月開幕、年底擴大十倍；Atlas 2028 起部署 HMGMA。
+
+【新聞稿本文節錄】
+Scaling robotics commercialization with Boston Dynamics, exploring distribution and financing, RMAC to expand ten-fold by end of year
+Robotaxi supply scales with Waymo deliveries beginning in the fourth quarter of 2026; U.S. robot production begins in 2028 with 30,000 units of annual capacity
+SEOUL, August 26, 2026 – Hyundai Motor Company today announced an aggressive product offensive at its 2026 CEO Investor Day, reinforcing the company’s goal of 5.55 million units in global sales by 2030 while also bolstering profitability across the business.
+Hyundai Motor’s development of manufacturing AI robotics with Boston Dynamics is accelerating toward commercialization. The Robot Metaplant Application Center (RMAC) opened in the United States in June and will expand ten-fold by the end of the year. Built to simulate real operating environments, RMAC trains manufacturing AI robots, collects real-world data, and runs the testing and verification required before a robot reaches a production line.
+Hyundai Motor aims to deploy the industrial humanoid robot Atlas at Hyundai Motor Group Metaplant America from 2028.
+Let me give some dimension on our opportunity to scale and deploy our robotics business. Boston Dynamics is now part of Hyundai Motor Group. We're building Spot and Stretch robots and soon, we'll be mass producing Atlas humanoid robots. We have existing potential distribution for selling robots through our dealer partners. And Hyundai Capital is exploring the feasibility to finance sales of robots. Development, production, distribution, sales and finance for robotics. This is the power of the Group!

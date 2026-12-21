@@ -1,0 +1,337 @@
+SOURCE: Marvell Technology, Inc. Form 10-Q（期間截至 2026-10-31，FY2027 第三季，accession 0001835632-26-000034）——資產負債表、損益、現金流、營收拆分、合約負債、客戶權證、負債到期、採購承諾、產能預付、優先股、稀釋股數、客戶集中度、期後 Lumentum 合併、風險因子
+URL: https://www.sec.gov/Archives/edgar/data/1835632/000183563226000034/mrvl-20261031.htm
+PUBLISHED: 2026-12-01（EDGAR filingDate，見 data.sec.gov submissions）
+RETRIEVED: 2026-12-21（urllib＋通用 UA，HTTP 200；HTML 本機去標籤，表格儲存格以「 | 」接，逐字照抄）
+NOTE: 發行人法定申報（自述）。為財報三陷阱與安全墊格而抓：現金 39.22 億、無短投；合約負債只說由 deferred revenue 組成、金額未單列；受限現金字樣 0 筆（本機 grep「restricted cash」0 筆）；有息負債 50 億（全為 senior notes）；產能保留預付 7.425 億列其他非流動資產；無條件採購承諾 120.9 億；客製 ASIC 的 RPO 未揭露（採 practical expedient）。單位：百萬美元。推一步的算術放 MEMO。
+
+【資產負債表（Unaudited Condensed Consolidated Balance Sheets）】
+October 31,
+2026 | January 31,
+2026 |
+ASSETS |
+Current assets: |
+Cash and cash equivalents | $ | 3,922.0 | $ | 2,638.8 |
+Accounts receivable, net | 2,313.3 | 2,186.6 |
+Inventories | 1,640.7 | 1,388.0 |
+Prepaid expenses and other current assets | 541.1 | 247.2 |
+Total current assets | 8,417.1 | 6,460.6 |
+Property and equipment, net | 1,264.3 | 935.0 |
+Goodwill | 13,978.9 | 11,062.2 |
+Acquired intangible assets, net | 2,153.1 | 1,754.7 |
+Deferred tax assets | 322.7 | 345.9 |
+Other non-current assets | 2,337.9 | 1,726.9 |
+Total assets | $ | 28,474.0 | $ | 22,285.3 |
+LIABILITIES AND STOCKHOLDERS’ EQUITY |
+Current liabilities: |
+Accounts payable | $ | 1,329.0 | $ | 1,073.8 |
+Accrued liabilities | 1,084.0 | 1,337.1 |
+Accrued employee compensation | 373.9 | 309.8 |
+Short-term debt | — | 499.8 |
+Total current liabilities | 2,786.9 | 3,220.5 |
+Long-term debt | 4,964.7 | 3,970.8 |
+Other non-current liabilities | 1,657.2 | 785.6 |
+Total liabilities | 9,408.8 | 7,976.9 |
+Commitments and contingencies (Note 9) |
+Stockholders’ equity: |
+Preferred stock, $ 0.002 par value; 8.0 shares authorized; 2.0 shares issued and outstanding as of October 31, 2026 of Series A Convertible Preferred Stock ( none issued and outstanding as of January 31, 2026)
+| — | — |
+Common stock, $ 0.002 par value
+| 1.8 | 1.7 |
+Additional paid-in capital | 16,834.0 | 12,950.9 |
+Accumulated other comprehensive loss | ( 0.4 ) | — |
+Retained earnings | 2,229.8 | 1,355.8 |
+Total stockholders’ equity | 19,065.2 | 14,308.4 |
+Total liabilities and stockholders’ equity | $ | 28,474.0 | $ | 22,285.3 |
+
+【損益表（Statements of Operations）】
+Three Months Ended | Nine Months Ended |
+October 31,
+2026 | November 1,
+2025 | October 31,
+2026 | November 1,
+2025 |
+Net revenue | $ | 3,155.2 | $ | 2,074.5 | $ | 8,312.3 | $ | 5,975.9 |
+Cost of goods sold | 1,487.9 | 1,004.7 | 3,928.6 | 2,943.1 |
+Gross profit | 1,667.3 | 1,069.8 | 4,383.7 | 3,032.8 |
+Operating expenses: |
+Research and development | 777.9 | 512.5 | 2,171.3 | 1,539.2 |
+Selling, general and administrative | 245.6 | 189.9 | 761.6 | 569.1 |
+Restructuring related charges (gains), net | ( 0.1 ) | 9.6 | 7.8 | 6.0 |
+Total operating expenses | 1,023.4 | 712.0 | 2,940.7 | 2,114.3 |
+Operating income | 643.9 | 357.8 | 1,443.0 | 918.5 |
+Interest expense | ( 62.4 ) | ( 51.2 ) | ( 176.8 ) | ( 151.8 ) |
+Other income (expense), net | 215.3 | 1,908.8 | ( 7.8 ) | 1,898.3 |
+Interest and other income (loss), net | 152.9 | 1,857.6 | ( 184.6 ) | 1,746.5 |
+Income before income taxes | 796.8 | 2,215.4 | 1,258.4 | 2,665.0 |
+Provision for income taxes | 103.7 | 314.1 | 222.8 | 391.0 |
+Net income | $ | 693.1 | $ | 1,901.3 | $ | 1,035.6 | $ | 2,274.0 |
+Net income per share — basic | $ | 0.77 | $ | 2.22 | $ | 1.16 | $ | 2.64 |
+Net income per share — diluted | $ | 0.75 | $ | 2.20 | $ | 1.14 | $ | 2.61 |
+Weighted-average shares outstanding - common stock and preferred stock assuming conversion: |
+Basic | 898.8 | 855.8 | 892.7 | 861.1 |
+Diluted | 922.3 | 863.7 | 912.2 | 869.9 |
+
+【現金流量表（Statements of Cash Flows，九個月）】
+Nine Months Ended |
+October 31,
+2026 | November 1,
+2025 |
+Cash flows from operating activities: |
+Net income | $ | 1,035.6 | $ | 2,274.0 |
+Adjustments to reconcile net income to net cash provided by operating activities: |
+Depreciation and amortization | 308.0 | 255.2 |
+Stock-based compensation | 833.2 | 447.8 |
+Amortization of acquired intangible assets | 633.6 | 718.4 |
+Change in fair value of contingent consideration liability | 386.1 | — |
+Change in fair value of forward stock purchase contract | ( 148.2 ) | — |
+Restructuring related charges (gains), net | — | ( 14.0 ) |
+Unrealized gains from equity investments, net | ( 146.0 ) | ( 37.7 ) |
+Deferred income taxes | 75.4 | ( 2.2 ) |
+Gain on sale of business | — | ( 1,830.4 ) |
+Other expense, net | 115.6 | 122.8 |
+Changes in assets and liabilities, net of acquisitions: |
+Accounts receivable | ( 121.2 ) | ( 518.0 ) |
+Inventories | ( 242.7 ) | ( 19.3 ) |
+Prepaid expenses and other assets | ( 511.2 ) | ( 283.5 ) |
+Accounts payable | 17.1 | ( 79.1 ) |
+Accrued employee compensation | 52.6 | ( 68.0 ) |
+Accrued liabilities and other non-current liabilities | ( 268.1 ) | 410.8 |
+Net cash provided by operating activities | 2,019.8 | 1,376.8 |
+Cash flows from investing activities: |
+Purchases of technology licenses | ( 12.2 ) | ( 3.4 ) |
+Purchases of property and equipment | ( 463.9 ) | ( 239.8 ) |
+Proceeds from sales of property and equipment | — | 27.4 |
+Acquisitions, net of cash acquired | ( 1,359.5 ) | — |
+Net proceeds from sale of business | — | 2,478.6 |
+Other, net | 5.4 | ( 42.9 ) |
+Net cash provided by (used in) investing activities | ( 1,830.2 ) | 2,219.9 |
+Cash flows from financing activities: |
+Repurchases of common stock | ( 600.0 ) | ( 1,840.0 ) |
+Proceeds from employee stock plans | 60.4 | 51.5 |
+Proceeds from issuance of preferred stock | 2,000.0 | — |
+Tax withholding paid on behalf of employees for net share settlement | ( 588.2 ) | ( 163.4 ) |
+Dividend payments to stockholders | ( 161.6 ) | ( 154.3 ) |
+Payments on technology license obligations | ( 85.3 ) | ( 102.0 ) |
+Proceeds from borrowings | 998.9 | 1,198.6 |
+Principal payments of debt | ( 500.0 ) | ( 790.6 ) |
+Other, net | ( 30.6 ) | ( 30.3 ) |
+Net cash provided by (used in) financing activities | 1,093.6 | ( 1,830.5 ) |
+Net increase in cash and cash equivalents | 1,283.2 | 1,766.2 |
+Cash and cash equivalents at beginning of period | 2,638.8 | 948.3 |
+Cash and cash equivalents at end of period | $ | 3,922.0 | $ | 2,714.5 |
+
+【Note 3 營收依終端市場拆分】
+Three Months Ended | Nine Months Ended |
+October 31,
+2026 | % of Total | November 1,
+2025 | % of Total | October 31,
+2026 | % of Total | November 1,
+2025 | % of Total |
+Net revenue by end market: |
+Data center | $ | 2,650.4 | 84 | % | $ | 1,517.9 | 73 | % | $ | 6,654.6 | 80 | % | $ | 4,449.0 | 75 | % |
+Communications and other | 504.8 | 16 | % | 556.6 | 27 | % | 1,657.7 | 20 | % | 1,526.9 | 25 | % |
+$ | 3,155.2 | $ | 2,074.5 | $ | 8,312.3 | $ | 5,975.9 |
+
+【Note 3 營收依出貨地拆分與說明】
+Net revenue based on destination of shipment: |
+China | $ | 1,355.1 | 43 | % | $ | 838.7 | 40 | % | $ | 3,574.5 | 43 | % | $ | 2,131.0 | 36 | % |
+Taiwan | 606.2 | 19 | % | 318.9 | 15 | % | 1,582.7 | 19 | % | 1,187.4 | 20 | % |
+Singapore | 433.7 | 14 | % | 185.3 | 9 | % | 931.0 | 11 | % | 489.9 | 8 | % |
+United States | 225.5 | 7 | % | 294.3 | 14 | % | 586.8 | 7 | % | 910.3 | 15 | % |
+Other | 534.7 | 17 | % | 437.3 | 22 | % | 1,637.3 | 20 | % | 1,257.3 | 21 | % |
+$ | 3,155.2 | $ | 2,074.5 | $ | 8,312.3 | $ | 5,975.9 |
+These destinations of shipment are not necessarily indicative of the geographic location of the Company’s end customers or the country in which the Company’s end customers sell devices containing the Company’s products. For example, a substantial majority of the shipments made to China relate to sales to non-China based customers that have factories or contract manufacturing operations located within China. Net revenue for individual countries included in Other did not exceed 10% of the Company’s net revenue for any of the fiscal periods presented.
+
+【Note 3 營收依客戶類型、合約負債、未履約義務】
+Net revenue by customer type: |
+Direct customers | $ | 1,513.2 | 48 | % | $ | 1,145.7 | 55 | % | $ | 4,067.0 | 49 | % | $ | 3,406.4 | 57 | % |
+Distributors | 1,642.0 | 52 | % | 928.8 | 45 | % | 4,245.3 | 51 | % | 2,569.5 | 43 | % |
+$ | 3,155.2 | $ | 2,074.5 | $ | 8,312.3 | $ | 5,975.9 |
+Contract Liabilities
+Contract liabilities consist of the Company’s obligation to transfer goods or services to a customer for which the Company has received consideration or the amount is due from the customer. Contract liability balances are comprised of deferred revenue. The amount of revenue recognized during the nine months ended October 31, 2026 that was included in the deferred revenue balance at January 31, 2026 was not material.
+10
+Table of Contents
+MARVELL TECHNOLOGY, INC.
+NOTES TO UNAUDITED CONDENSED CONSOLIDATED FINANCIAL STATEMENTS ‑ (Continued)
+As of the end of a reporting period, some of the performance obligations associated with contracts will have been unsatisfied or only partially satisfied. The Company has elected the practical expedient and does not disclose the value of unsatisfied performance obligations for contracts with an original expected duration of one year or less.
+
+【Note 3 客戶權證（Customer Warrant）】
+During fiscal 2025, the Company issued a warrant to a customer for the purchase of up to 4.2 million shares (“Fiscal 2025 Warrant Shares”) of the Company’s common stock at an exercise price of $ 87.77 per share. The warrant has an exercise term of seven years and a vesting term of five years . The Fiscal 2025 Warrant Shares vest primarily based on the customer’s achievement of qualifying product revenue milestones and are recognized as a reduction to revenue as qualifying revenues are recognized during the vesting term. The grant date fair value of the warrant was determined to be $ 54.44 per share and a total fair value of $ 227.6 million using the Black-Scholes option pricing model. A total of 1.4 million Fiscal 2025 Warrant Shares were vested as of October 31, 2026.
+During fiscal 2026, the Company issued a warrant to a customer for the purchase of up to 1.0 million shares (“Fiscal 2026 Warrant Shares”) of the Company’s common stock at an exercise price of $ 87.00 per share. The warrant has an exercise term of six years and a vesting term of five years . The Fiscal 2026 Warrant Shares vest based on the customer’s achievement of qualifying product revenues and are recognized during the vesting term. The grant date fair value of the warrant was determined to be $ 53.02 per share and a total fair value of $ 55.4 million using the Black-Scholes option pricing model. None of the Fiscal 2026 Warrant Shares were vested as of October 31, 2026.
+During the third quarter of fiscal 2027, the Company issued a warrant to a customer for the purchase of up to 59.0 million shares (“Fiscal 2027 Warrant Shares”) of the Company’s common stock at an exercise price of $ 206.58 per share. The warrant has an exercise term of seven years and a vesting term of 6.5 years. The Fiscal 2027 Warrant Shares vest primarily based on the customer’s achievement of qualifying product revenue milestones and are recognized as a reduction to revenue as qualifying revenues are recognized during the vesting term. The grant date fair value of the warrant was determined to be $ 137.52 per share and a total fair value of $ 8.1 billion using the Black-Scholes option pricing model, using the following assumptions:
+Expected volatility | 59 | % |
+Expected term (in years) | 7.0 |
+Risk-free interest rate | 4.5 | % |
+Expected dividend yield | 0.1 | % |
+None of the Fiscal 2027 Warrant Shares were vested as of October 31, 2026.
+
+【Note 6 Celestial 或有對價上限】
+The contingent consideration liability associated with the Celestial acquisition is classified as Level 3 in the fair value hierarchy as the Company uses unobservable inputs in estimating the fair value using the Monte Carlo simulation valuation model. Critical estimates and inputs used for the valuation of contingent consideration include forecasted revenue, probability of achievement, stock price volatility, the Company’s stock price and other relevant assumptions and inputs. A significant change in any of these assumptions or relevant inputs could have a material impact to the fair value of the contingent consideration liability. Under the contingent consideration arrangement, the maximum potential settlement is approximately $ 233.0 million of undiscounted cash consideration and approximately 22.4 million shares of the Company’s common stock. See “Note 4 – Business Combinations” for further information.
+
+【Note 7 負債明細】
+The following table summarizes the Company’s outstanding debt at October 31, 2026 and January 31, 2026 (in millions):
+Effective Interest Rate | October 31,
+2026 | January 31,
+2026 |
+Face Value Outstanding: |
+4.875 % MTG/MTI 2028 Senior Notes
+| 4.940 % / 4.988 %
+| $ | 499.9 | $ | 499.9 |
+1.650 % 2026 Senior Notes
+| 1.839 % | — | 500.0 |
+2.450 % 2028 Senior Notes
+| 2.554 % | 750.0 | 750.0 |
+5.750 % 2029 Senior Notes
+| 5.891 % | 500.0 | 500.0 |
+4.750 % 2030 Senior Notes
+| 4.880 % | 500.0 | 500.0 |
+2.950 % 2031 Senior Notes
+| 3.043 % | 750.0 | 750.0 |
+5.950 % 2033 Senior Notes
+| 6.082 % | 500.0 | 500.0 |
+5.450 % 2035 Senior Notes
+| 5.531 % | 500.0 | 500.0 |
+5.300 % 2036 Senior Notes
+| 5.358 % | 1,000.0 | — |
+Total borrowings | $ | 4,999.9 | $ | 4,499.9 |
+Less: Unamortized debt discount and issuance cost | ( 35.2 ) | ( 29.3 ) |
+Net carrying amount of debt | $ | 4,964.7 | $ | 4,470.6 |
+Less: Current portion (1) | — | 499.8 |
+Non-current portion | $ | 4,964.7 | $ | 3,970.8 |
+(1) The weighted-average interest rate on short-term debt outstanding at January 31, 2026 was 1.650 %.
+
+【Note 7 循環信用額度】
+On October 22, 2026, the Company entered into an agreement to amend and restate the credit facility to increase the borrowing capacity to $ 3.0 billion (as so amended and restated, the “2026 Revolving Credit Facility”). Subject to certain conditions, the Company may increase the commitments under the 2026 Revolving Credit Facility by up to an aggregate of $ 2.0 billion. The 2026 Revolving Credit Facility has a 5 -year term, and, subject to certain conditions, the Company may request that the lenders extend the maturity date by one year . The 2026 Revolving Credit Facility has a stated floating interest rate which equates to an adjusted term SOFR plus an applicable margin. The borrowings from the 2026 Revolving Credit Facility will be used for working capital in the ordinary course of business and general corporate purposes of the Company and its subsidiaries. The Company may prepay any borrowings at any time without premium or penalty. An unused commitment fee is payable quarterly based on unused balances at a rate that is based on the ratings of the Company’s senior unsecured long-term indebtedness. The annual unused commitment fee rate was 0.100 % at October 31, 2026.
+As of October 31, 2026, the 2026 Revolving Credit Facility was undrawn and is available for draw down through October 22, 2031.
+
+【Note 7 到期分布】
+As of October 31, 2026, the aggregate future contractual maturities of the Company’s outstanding debt, at face value, are as follows (in millions):
+Fiscal Year | Amount |
+Remainder of 2027 | $ | — |
+2028 | — |
+2029 | 1,249.9 |
+2030 | 500.0 |
+2031 | 500.0 |
+Thereafter | 2,750.0 |
+Total | $ | 4,999.9 |
+
+【Note 9 承諾與採購訂單可取消條款】
+The Company’s commitments primarily consist of purchase obligations with foundry partners and substrate partners, supply capacity reservation payment commitments with foundries, substrate partners, and test and assembly partners, technology license fee obligations and minimum purchase commitments under technology service agreements. Under the Company’s manufacturing relationships with its foundry partners, cancellation of outstanding purchase orders is allowed but requires payment of all costs and expenses incurred through the date of cancellation, and in some cases, may result in incremental fees, loss of amounts paid in advance, or loss of priority to reserved capacity for a period of time. Such purchase commitments are summarized in the following table.
+
+【Note 9 無條件採購承諾表】
+Future unconditional purchase commitments as of October 31, 2026, are as follows (in millions):
+Fiscal Year | Purchase Commitments to Foundries and Test and Assembly Partners
+| Technology Services and License Fees
+Remainder of 2027 | $ | 1,579.8 | $ | 97.5 |
+2028 | 5,636.2 | 302.8 |
+2029 | 2,275.5 | 265.8 |
+2030 | 2,415.6 | 258.2 |
+2031 | 66.0 | 148.0 |
+Thereafter | 118.1 | 33.9 |
+Total unconditional purchase commitments | $ | 12,091.2 | $ | 1,106.2 |
+Technology license fees include the liabilities under agreements for technology licenses between the Company and various vendors.
+In addition, as of October 31, 2026, the Company had approximately $ 505.2 million of commitments for capital expenditures, the majority of which are expected to be paid within the next twelve months.
+
+【Note 10 NVIDIA Series A 可轉換優先股】
+On March 31, 2026, the Company completed the issuance and sale of 2.0 million shares of Series A Convertible Preferred Stock, par value $ 0.002 per share (the “Series A Preferred Stock”), to NVIDIA Corporation (“NVIDIA”), for an aggregate purchase price of $ 2.0 billion. Each share of Series A Preferred Stock has a stated value of $ 1,000 and is initially convertible, at the option of the holder, into shares of the Company’s common stock at an initial conversion price of approximately $ 91.84 per share into an aggregate maximum of approximately 21.8 million shares of common stock, subject to the satisfaction of applicable regulatory requirements, including the expiration or termination of any applicable waiting period. Holders of the Series A Preferred Stock are entitled to receive dividends on an as‑converted basis in the same manner as holders of common stock, if and when such dividends are declared. In the event of a liquidation, dissolution, or winding up of the Company, holders of the Series A Preferred Stock participate pro rata with holders of common stock on an as‑converted basis. The Series A Preferred Stock has no redemption or preemptive rights. As of October 31, 2026, no shares of Series A Preferred Stock had been converted into common stock.
+
+【Note 12 稀釋股數（三個月與九個月）】
+Denominator: |
+Weighted-average shares outstanding — basic | 877.0 | 21.8 | 898.8 | 855.8 | 875.6 | 17.1 | 892.7 | 861.1 |
+Effect of dilutive securities: |
+Stock-based awards and warrant shares | 23.5 | — | 23.5 | 7.9 | 19.5 | — | 19.5 | 8.8 |
+Conversion of preferred stock | 21.8 | — | * | — | 17.1 | — | * |
+Weighted-average shares outstanding — diluted | 922.3 | 21.8 | 922.3 | 863.7 | 912.2 | 17.1 | 912.2 | 869.9 |
+Net income per share — diluted | $ | 0.75 | $ | 0.75 | $ | 0.75 | $ | 2.20 | $ | 1.14 | $ | 1.19 | $ | 1.14 | $ | 2.61 |
+Anti-dilutive potential common shares | 0.5 | 4.5 | 0.9 | 4.7 |
+
+【Note 14 其他非流動資產】
+Other non-current assets: |
+Prepayments on supply capacity reservation agreements | $ | 742.5 | $ | 278.8 |
+Technology licenses | 377.1 | 296.3 |
+Prepaid ship and debits | 330.0 | 584.2 |
+Operating lease right-of-use assets | 300.3 | 284.1 |
+Non-marketable equity investments | 273.7 | 129.6 |
+Other | 314.3 | 153.9 |
+Other non-current assets | $ | 2,337.9 | $ | 1,726.9 |
+
+【Note 14 應計負債（含 ship and debit）】
+Accrued liabilities: |
+Variable consideration estimates (1) | $ | 398.6 | $ | 713.8 |
+Accrued income tax payable | 133.8 | 228.3 |
+Technology license obligations | 120.7 | 84.1 |
+Accrued restructuring | 63.3 | 55.1 |
+Lease liabilities - current portion | 61.8 | 56.5 |
+Other | 305.8 | 199.3 |
+Accrued liabilities | $ | 1,084.0 | $ | 1,337.1 |
+(1) Substantially all of the variable consideration estimate is comprised of the ship and debit claims accrual, but also includes estimated customer returns, price discounts, price protection, rebates, and stock rotation programs.
+
+【Note 15 期後事件：Lumentum 合併與終止費】
+Subsequent to quarter end, on November 1, 2026, the Company entered into an Agreement and Plan of Merger (“Merger Agreement”) to acquire Lumentum Holdings Inc. (“Lumentum”), a provider of high-performance lasers, optical transceivers, optical circuit switching (“OCS”) and specialized compound semiconductor manufacturing.
+Under the terms of the Merger Agreement, each share of Lumentum common stock will be converted into the right to receive 4.500 shares of the Company’s common stock, and each share of Lumentum Series A Convertible Preferred Stock will be converted into the right to receive 4.500 shares of the Company’s common stock assuming conversion or, at the holder’s election, the right to receive one share of a new series of the Company’s convertible preferred stock. The Company’s goal is to close the Lumentum merger by the end of calendar year 2027, subject to approval by the Company’s and Lumentum’s stockholders, as well as regulatory approval and other customary closing conditions.
+The Merger Agreement may be terminated by either party under certain circumstances, whereby the Company may be required to pay a termination fee of $ 5.8 billion or Lumentum may be required to pay a termination fee of $ 2.9 billion, as more fully described in the Merger Agreement. In addition, if the Merger Agreement is terminated in certain regulatory-related circumstances, the Company may be required to pay a termination fee of $ 3.2 billion.
+
+【MD&A Overview：營收成長來源】
+Net revenue in the third quarter of fiscal 2027 was $3.2 billion and was 52% higher than net revenue in the third quarter of fiscal 2026. This was due to increases in sales from the data center end market by 75%, partially offset by decreases in sales from the communications and other end market by 9%.
+Strong revenue growth from our data center market was driven by AI-related demand for a broad range of our products, including electro-optics, custom, storage, and switching. We have continued to see revenue recovery in our communications and other end market driven by normalizing customer inventory levels.
+
+【MD&A 客戶組成（10% 以上客戶）】
+Sales and Customer Composition. Our accounts receivable were concentrated with four customers at October 31, 2026, who represented a total of 72% of gross accounts receivable, compared with three customers at November 1, 2025, who represented a total of 70% of gross accounts receivable. Net revenue attributable to significant customers including both distributor and direct customers whose revenues represented 10% or more of total net revenue is presented in the following table:
+Three Months Ended | Nine Months Ended |
+October 31,
+2026 | November 1,
+2025 | October 31,
+2026 | November 1,
+2025 |
+Direct Customer: |
+Customer A
+| 22% | 11% | 18% | 14% |
+Distributor: |
+Distributor A | 46% | 38% | 45% | 36% |
+
+【MD&A 產能保留安排】
+To secure capacity over the long term, we have entered into capacity reservation arrangements with certain foundries and partners. See “Note 9 – Commitments and Contingencies” in the Notes to Unaudited Condensed Consolidated Financial Statements for additional information.
+
+【MD&A 毛利率說明】
+Gross margin increased for the three and nine months ended October 31, 2026, compared to the three and nine months ended November 1, 2025, primarily due to better cost absorption driven by higher revenues. As a result, gross margin for the three and nine months ended October 31, 2026, increased by 1.2 and 1.9 percentage points, respectively, compared to the three and nine months ended November 1, 2025.
+
+【MD&A 營業現金流說明（產能費）】
+Net cash provided by operating activities for the nine months ended October 31, 2026 was $2.0 billion. We had a net income of $1.0 billion adjusted for the following non-cash items: stock-based compensation expense of $833.2 million, amortization of acquired intangible assets of $633.6 million, change in fair value of contingent consideration liability of $386.1 million, depreciation and amortization of $308.0 million, unrealized gain on forward stock purchase contract of $148.2 million, net unrealized gains from equity investments of $146.0 million, deferred income tax of $75.4 million, and $115.6 million of net loss from other non-cash items. Cash outflow from working capital of $1.1 billion for the nine months ended October 31, 2026 was primarily driven by increases in prepaid expenses and other assets, inventories, and accounts receivable, and a decrease in accrued liabilities and other non-current liabilities. The increase in prepaid expenses and other assets was primarily due to payments made for capacity fees. The increase in inventories is aligned with expected revenue growth. The increase in accounts receivable was primarily the result of higher revenues. The decrease in accrued liabilities and other non-current liabilities was primarily driven by a decrease in ship and debit claims accrual.
+
+【Risk Factors：客戶集中度】
+We receive a significant amount of our revenue from a limited number of customers which are comprised of both distributors and direct customers. For example, during fiscal 2026, there were two customers (one distributor and one direct customer) whose revenues represented 10% or more of total net revenue. In addition, net revenue from our ten (10) largest customers, inclusive of our distributor and direct customers, represented 82% of our total net revenue for fiscal 2026. Sales to our largest customers have fluctuated significantly from period to period and year to year and will likely continue to fluctuate in the future, primarily due to the timing and number of design wins with customers, the continued diversification of our customer base as we expand into new markets, adverse changes in the political and economic policies of the U.S. or other governments (such as changes in export policies), and natural disasters or other issues. The loss of any of our large customers or a significant reduction in sales we make to them would likely harm our financial condition and results of operations. For example, some of our large customers depend on rapid and continuous innovation and will select partners who can help them deliver innovation at their pace and if we are unable to deliver on these timelines we may miss significant business opportunities. To the extent one or more of our large customers experience financial challenges, bankruptcy or insolvency, this could have a material adverse effect on our sales and our ability to collect on receivables, which could harm our financial condition and results of operations. See also, “Management’s Discussion and Analysis of Financial Condition and Results of Operations - Sales and Customer Composition” for information on our significant customers for the current quarterly reporting period.
+If we are unable to increase the number of large customers in key markets, then our operating results in the foreseeable future would be expected to continue to depend on sales to a relatively small number of customers, as well as the ability of these customers to sell products that incorporate our products. In the future, these customers may decide not to purchase our products at all, purchase fewer products than they did in the past, or alter their purchasing patterns in some other way, particularly because:
+• a significant portion of our sales are made on a purchase order basis, which allows our customers to cancel, change or delay product purchase commitments with relatively short notice to us;
+
+【Risk Factors：內製（insourcing）】
+AI-driven design tools may lower traditional barriers to entry in the semiconductor industry by enabling new market participants, including technology companies that have not historically engaged in chip design, to develop high-performance, custom semiconductor solutions in-house with reduced reliance on third-party chip suppliers. This trend toward internal chip development, sometimes referred to as “insourcing” or “vertical integration,” could reduce demand for our products and erode our market share. In particular, large cloud computing providers, automotive original equipment manufacturers, and other technology-focused enterprises have already begun investing in proprietary chip design capabilities, and advancements in AI may accelerate this trend.
+
+【Risk Factors：訂單可取消】
+We typically sell products pursuant to purchase orders rather than long-term purchase commitments. Some of our customers have, and others may in the future, cancel or defer purchase orders on short notice without incurring a significant penalty. In addition, customers who have purchase commitments may not honor those commitments. Due to their inability to predict demand or for other reasons, during the last few years some of our customers have accumulated excess inventories and, as a consequence, they either have deferred or they may defer future purchases of our products. We cannot accurately predict what or how many products our customers will need in the future. Anticipating demand is difficult because our customers face unpredictable demand for their own products and are increasingly focused more on cash preservation and tighter inventory management.
+
+【Risk Factors：ASIC 模式毛利較低與 NRE】
+We may enter into new markets, including markets with different business models, as a result of our acquisitions or for other reasons that may reduce our gross margin and operating margin. For example, for certain products we use an ASIC model to offer end-to-end solutions for intellectual property, design team, fab and packaging to deliver a tested, yielded product to customers. This business model tends to have a lower gross margin. In addition, the costs related to this type of business model typically include significant NRE costs that customers pay based on the completion of milestones. Our operating margin may decline if our customers do not agree to pay for NREs, if they do not pay enough to cover the costs we incur in connection with NREs, or non-payment of previously agreed NRE costs. In addition, our operating margin may decline if we are unable to sell products in sufficient volumes to cover the development costs that we have incurred. In addition, the ASIC business model requires us to use third-party intellectual property and we may lose business or experience reputational harm if third parties, including customers, lose confidence in our ability to protect their intellectual property rights. With respect to risks related to our use of third-party intellectual property, see also, “ We have been named as a party to several legal proceedings and may be named in additional ones in the future, including litigation involving our patents and other intellectual property, which could subject us to liability, require us to indemnify our customers, require us to obtain or renew licenses, require us to stop selling our products or force us to redesign our products. ”
+
+【Risk Factors：Lumentum 合併條件、監管、終止費、稀釋 33%、成本綜效】
+On November 1, 2026, we entered into the Lumentum Merger Agreement with Lumentum and two of our wholly owned subsidiaries, under which Lumentum will become our wholly owned subsidiary. Completion of the Lumentum Merger is subject to several conditions. These include adoption of the Lumentum Merger Agreement by Lumentum’s stockholders. These conditions also include approval by our stockholders of the issuance of our shares and a charter amendment. Required regulatory approvals must be received, and a registration statement on Form S-4 must become effective. We cannot assure you that these conditions will be satisfied or waived in a timely manner or at all. Either party may terminate the Lumentum Merger Agreement if the Lumentum Merger has not been completed within 12 months after the date of the Lumentum Merger Agreement, subject to three automatic three-month extensions. Marvell and Lumentum’s goal is to close the Merger by the end of calendar year 2027, subject to requisite approvals by each party’s stockholders, receipt of required regulatory approvals and other customary closing conditions.
+Regulators may delay or block the Lumentum Merger, or impose conditions that reduce its anticipated benefits.
+The Lumentum Merger requires clearance under the HSR Act and certain other competition and foreign investment laws. Regulators may conduct extended reviews before consummation of the Merger, including the possibility of a Second Request in the United States or similar extended reviews in other jurisdictions. At any time before or after consummation of the Merger, and notwithstanding the expiration or termination of the HSR Act waiting period, the FTC, the DOJ or a state attorney general could take such action under the antitrust laws as it deems necessary or desirable in the public interest, including seeking to enjoin or unwind the Merger, seeking the divestiture of substantial assets, or requiring the parties to license or hold separate assets or to terminate existing relationships and contractual rights. Private parties may also seek to take legal action under the antitrust laws in certain circumstances. Competition Regulators in other jurisdictions may also impose conditions, divestitures, behavioral remedies or other requirements as a condition of approval. These authorities may impose conditions on their approvals as they deem necessary or desirable, including requiring divestitures of substantial assets, licensing or hold-separate arrangements, or restrictions on certain types of conduct, and their review processes may extend the timing of completion of the Merger beyond the date currently anticipated. Any of these could delay completion, increase costs, or reduce the Combined Company’s revenue, synergies, or strategic value. Regulators may also seek to block the transaction altogether. As described in “We are subject to risks associated with the rapid growth of the Company and with our strategic transactions,” merger-control requirements in the United States are also evolving.
+Failure to complete the Lumentum Merger could require us to pay a substantial termination fee and could adversely affect our stock price, business and financial results.
+If the Lumentum Merger Agreement is terminated, we may be required to pay Lumentum a termination fee of $5.8 billion in certain circumstances. These include our board of directors withdrawing its recommendation to our stockholders, or our terminating the agreement to enter into a definitive agreement for a superior proposal. We may also have to pay that fee if the agreement is terminated after a proposal for an alternative transaction is made and certain other conditions are met. Separately, we may be required to pay Lumentum a regulatory termination fee of $3.2 billion in certain circumstances. These relate to failure to complete the Lumentum Merger by the outside date, a final and non-appealable legal restraint under the HSR Act or certain other antitrust or foreign investment laws, or the final denial of a required regulatory approval. Lumentum would be required to pay us a termination fee of $2.9 billion in corresponding circumstances. Paying a termination fee could materially and adversely affect our liquidity and financial condition. In addition, if the Lumentum Merger is not completed, the market price of our common stock may decline. We would also have incurred significant costs and devoted significant management time to the transaction without realizing its benefits, and we could face negative reactions from the investment community, customers and employees.
+52
+Table of Contents
+Because the exchange ratio is fixed, the value of the shares we issue may vary significantly, and the completion of the Lumentum Merger will substantially dilute our existing stockholders.
+Lumentum stockholders will receive 4.500 shares of our common stock for each share of Lumentum common stock. Because this exchange ratio is fixed, it will not be adjusted for changes in the market price of our common stock or Lumentum’s common stock. As a result, the value of the consideration at closing may be significantly higher or lower than at announcement. Former Lumentum stockholders are currently expected to own approximately 33% of the combined company on a fully diluted basis. This will substantially reduce the ownership and voting interests of our current stockholders. We may also issue a new series of convertible preferred stock to certain holders of Lumentum preferred stock. Additional dilution may result from Lumentum equity awards we assume and convert. Sales of substantial numbers of our shares by former Lumentum stockholders after closing, or the perception that such sales may occur, could adversely affect the market price of our common stock.
+The pendency of the Lumentum Merger could disrupt our business and limit our operating flexibility.
+Uncertainty about the effect of the Lumentum Merger may affect our and Lumentum’s relationships with employees, customers, suppliers and other business partners. Customers and suppliers may delay or defer decisions, or seek to change or terminate existing relationships. Some customers or suppliers may also compete with the combined company. Key employees may leave because of uncertainty about their future roles. The Lumentum Merger Agreement also restricts us from taking certain actions outside the ordinary course of business before closing without Lumentum’s consent. These restrictions could prevent us from pursuing attractive business opportunities, acquisitions or capital allocation decisions. The transaction may also divert management’s attention from day-to-day operations.
+We may fail to integrate Lumentum successfully or to realize the anticipated benefits of the Lumentum Merger.
+Expected synergies include estimated annualized run-rate cost synergies of more than $1 billion to be achieved approximately one year after the completion of the Merger, primarily within cost of goods sold. However, we may not realize these benefits within the expected time frames or at all. Lumentum also has specialized manufacturing operations that differ from our historical business model. Integration may be more complex, costly and time-consuming than anticipated. Difficulties may involve combining operations, systems, supply chains, manufacturing facilities and personnel, and retaining customers and key employees. Integration costs may exceed our estimates. Unanticipated liabilities of Lumentum may also emerge. If we fail to realize the anticipated benefits, we could be required to record significant impairment charges against goodwill and intangible assets, and the market price of our common stock could decline.
+Litigation relating to the Lumentum Merger could delay or prevent its completion and result in significant costs.
+Stockholders or others may file lawsuits challenging the Lumentum Merger against us, Lumentum or our respective directors and officers. An adverse ruling could delay or prevent completion. Even unsuccessful claims could result in significant defense costs and divert management attention.
+
+【Risk Factors：TSMC 產能保留預付與目標量、供給吃緊】
+In order to secure sufficient capacity when demand is high and to mitigate the risks described in the foregoing paragraph, we have entered into, and in the future may enter into, various arrangements with certain manufacturing partners or other suppliers that could be costly and harm our results of operations, such as nonrefundable deposits with, or loans to, such parties in exchange for capacity commitments, or contracts that commit us to purchase specified quantities of components over extended periods. In particular, we have entered into a capacity reservation agreement with TSMC pursuant to which we agreed to make substantial advance payments in exchange for wafer capacity over a multi-year period. Under this arrangement, we are required to purchase specified target quantities of wafers during the term, and if we do not meet such target quantities, we may forfeit a proportional portion of our advance payments. We may not be able to make such arrangements in the future in a timely fashion or at all, and any arrangements may be costly, reduce our financial flexibility, and not be on terms favorable to us. Moreover, if we are able to secure capacity, we may be obligated to use all of that capacity or incur penalties. These penalties may be expensive and could harm our financial results.
+We are currently in a supply constrained environment. These supply challenges have limited our ability to fully satisfy demand for some of our products. For example, there continues to be a tight supply environment for AI related components and manufacturing resources, such as advanced wafer fabrication, advanced packaging, and large body substrates which results in increased lead times, inability to meet demand, and increased costs.
+
+【Risk Factors：design win 黏著度】
+One of our primary focuses is on winning competitive bid selection processes, known as “design wins,” to develop products for use in our customers’ products. We devote significant time and resources in working with our customers’ system designers to understand their future needs and to provide products that we believe will meet those needs and these bid selection processes can be lengthy. If a customer’s system designer initially chooses a competitor’s product, it becomes significantly more difficult for us to sell our products for use in that system because changing suppliers can involve significant cost, time, effort and risk for our customers. Thus, our failure to win a competitive bid can result in our foregoing revenues from a given customer’s product line for the life of that product. In addition, design opportunities may be infrequent or delayed. Our ability to compete in the future will depend, in large part, on our ability to design products to ensure compliance with our customers’ and potential customers’ specifications. We expect to invest significant time and resources and to incur significant expenses to design our products to ensure compliance with relevant specifications.

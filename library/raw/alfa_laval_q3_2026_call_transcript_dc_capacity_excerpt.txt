@@ -1,0 +1,92 @@
+SOURCE: Alfa Laval AB — Earnings Call for the Third Quarter 2026, transcript (company IR PDF, 20 pages)
+URL: https://www.alfalaval.com/globalassets/documents/investors/english/quarterly-publications/2026/2026-q3-transcript.pdf
+PUBLISHED: 2026-10-27（推一步：Alfa Laval 第三季報告與法說日，依搜尋結果的公司新聞頁日期；逐字稿 PDF 屬性的建立日 2026-10-30；逐字稿本身沒寫日期）
+RETRIEVED: 2026-12-21（WebFetch 取回 PDF 原檔、本機 pypdf 抽字、逐字切出）
+NOTE: 同一層對手（大型硬焊板式熱交換器）的供給時鐘與需求可見度：資料中心單季訂單約 SEK 2B、滾動 12 個月遠高於 SEK 5B；不認列 12 個月以後的訂單、資料中心一部分是 frame agreements；擴產投資約 24 個月前置、資本支出高峰 2027、2028；壓機可在不同用途間互換。推一步：大廠的熱交換器產能 2027–28 年陸續到位、而且可互換——這是高力板式熱交換器資料中心窗口的關門時鐘之一。
+
+【開場】
+Tom Erixon Good morning, and welcome to Alfa Laval's Earnings Call 
+for the Third Quarter 2026. Fredrik and I will take you 
+through the quarter, and then we open for Q&A, as always. 
+Let me then start with a few introductory comments. 
+ Although we had strong tailwinds from both data centers 
+and ship contracting in the quarter, the growth was broad 
+
+【Energy 部門——資料中心訂單】
+The data center business amounted to approximately SEK2 
+billion in the quarter in terms of order intake, and the 12 -
+month rolling or roll ing pace right now is in line with the 
+earlier guidance, now at the level well above SEK5 billion. 
+ To ensure a healthy order book, we do not recognize orders 
+in this area more than 12 months forward. The return to 
+growth in the important HVAC segment, including heat 
+pumps, started earlier this year and continued well during 
+
+【產能與資本支出】
+7.8% compared to quarter three last year. The transactional 
+part of the business outpaces the total, meaning that 
+manufacturing capacity is well-utilized in the majority of our 
+manufacturing units. I n certain areas and applications, a 
+higher delivery pace and capacity will require more -- further 
+investments. 
+ Those investment cases will be planned and executed over 
+the coming years with investment peaks in 2027 and 2028. 
+These investments in capacity lead us to revise our capex 
+guidance to a range between SEK3 billion to SEK4 billion 
+per year for the next 3 years, and up from the guidance of 
+SEK2.5 billion to SEK3 billion that we currently have. 
+
+【Q&A——資料中心需求與資本支出】
+Yang Meihen Hi, good morning. Thank you for taking my question. I just 
+have two questions. First of all, on the rationale behind your 
+increasing capex in '27-'28. You mentioned that you expect 
+data center demand to remain stable over the next 2 years, 
+which is a bit surprising. But given that, why did you decide 
+
+【Q&A——為什麼加資本支出】
+now, and it's been sort of part of a long -term growth plan. 
+It's not only data center that is driving it. But as we are 
+ramping to the full leve l that we have indicated on data 
+centers, we will need some additional press and business 
+capacity to get the job done. 
+ So, that takes us up to what we at this point in time would 
+
+【Q&A——訂單認列與能見度】
+data center business, which to a degree are frame 
+agreements, and to a degree are anticipations, we find that 
+the visibility beyond 12 months is somewhat unclear. And 
+for that reason, we prefer t o be a bit stringent in how we 
+recognize it in the order book. 
+ And for that reason, we're also given a bit of a forward -
+looking comment when it comes to how we look at the 
+ramping and rolling 12 -month pace in the data center 
+business. And as indicated, we may arrive to a number 
+around 10 billion or so going forward, b ut we are 
+communicating what we're seeing right now, what the 
+
+【Q&A——美國與中國比重】
+customers and in different regions of the world. 
+Tom Erixon I'll be maybe not 100% precise, but I think right now, if we 
+look at this year and last quarter, US accounts for 
+approximately 80% of our data center business. The 
+Chinese side, we start started to see the growth coming in 
+to our books in the beginning of the year, and that's the lion's 
+share that is outside of the US, and that's approximately how 
+the mix looks like. 
+ From the trends we are seeing -- we will see a clearly 
+continued increase in China for the next couple of years, 
+and in fact, part of the capex guidance is related to us 
+making sure that we are capacity -balanced in the Chinese 
+market specifically. Was ther e a second part to the 
+
+【Q&A——產能投資前置與互換】
+we have about 24 months' lead time, so it is a leap of faith 
+in terms of where we believe that demand trends will be over 
+the coming years. I think, you know, I don't -- we don't have 
+
+【Q&A——壓機互換】
+ And then I would add that the interchangeability of these 
+presses is pretty good. So, if we say that data centers 
+doesn't turn out or doesn't pan out to the same volumes that 
+we expect, there are other growth verticals that will take up 
+those volumes. 

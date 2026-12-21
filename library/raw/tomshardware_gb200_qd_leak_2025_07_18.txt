@@ -1,0 +1,13 @@
+SOURCE: Tom's Hardware〈Large-scale shipments of Nvidia GB300 servers tipped to start in September — GB200 demand remains 'robust' despite widespread coolant leak reports〉
+URL: https://www.tomshardware.com/tech-industry/artificial-intelligence/large-scale-shipments-of-nvidia-gb300-servers-tipped-to-start-in-september-gb200-demand-remains-robust-despite-widespread-coolant-leak-reports
+PUBLISHED: 2025-07-18（頁面「Published 18 July 2025」）
+RETRIEVED: 2026-12-21（urllib 取 HTML、去標籤抽字）
+NOTE: 媒體轉述媒體（Tom's Hardware 轉述 DigiTimes）——不是一手；沒點名快接頭廠商。講的是 GB200 部署後漏液、主因在快接頭；同頁讀者留言說在 DigiTimes 找不到這段（原始出處未取得）。推一步：可靠度是這一層的真門檻，但這份不能用來證明「誰合格、誰被換掉」。
+
+【Cooling leaks 段】
+Although the GB200 is shipping in high volumes to data centers, it has faced persistent problems with its liquid cooling systems, according to
+DigiTimes
+. The primary failures occur with quick-connect fittings, which have shown a tendency to leak despite undergoing factory stress tests. Data center operators have responded by adopting measures like localized shutdowns and extensive leak testing, which means that they essentially prioritize deployment speed and performance over hardware reliability.
+
+【讀者留言】
+May I ask where Digitimes reported widespread leaks reports on the gb200... looked all over on their site but found no such statement.
