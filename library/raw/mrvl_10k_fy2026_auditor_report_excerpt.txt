@@ -1,0 +1,21 @@
+SOURCE: Marvell Technology, Inc. Form 10-K（fiscal year ended January 31, 2026），Item 8〈REPORT OF INDEPENDENT REGISTERED PUBLIC ACCOUNTING FIRM〉
+URL: https://www.sec.gov/Archives/edgar/data/1835632/000183563226000011/mrvl-20260131.htm
+PUBLISHED: 2026-03-11（10-K 申報日；會計師簽署日同日）
+RETRIEVED: 2026-12-21（sec.gov 直抓回 403；由唯讀網頁讀取子代理經 WebFetch 讀全文，轉錄工具單段引文上限 125 字元，故意見段只抄到句子前半，其餘未抄）
+NOTE: 發行人申報（會計師報告）。用途：會死嗎第四盞燈（going_concern_opinion）。另以 EDGAR 全文搜尋核對同一份 10-K（ciks=0001835632、forms=10-K、2026-03-01～03-31）：片語 "substantial doubt" 0 筆、"going concern" 0 筆、"Report of Independent Registered Public Accounting Firm" 1 筆（adsh 0001835632-26-000011）。
+
+【查核意見段（印刷頁 62）】
+"Opinion on the Financial Statements"
+"We have audited the accompanying consolidated balance sheets of Marvell Technology, Inc. and subsidiaries"
+"In our opinion, the financial statements present fairly, in all material respects, the financial position of the Company"
+"our report dated March 11, 2026, expressed an unqualified opinion"
+
+【任期】
+"We have served as the Company's auditor since 2016."
+
+【簽署】
+"/s/ Deloitte & Touche LLP"
+"San Jose, California"
+"March 11, 2026"
+
+【段落結構（子代理讀全文後描述，非逐字）】意見段、意見之基礎段、一項關鍵查核事項（存貨跌價：2026-01-31 存貨 13.88 億美元，附註 2、15）、簽署；沒有繼續經營（substantial doubt／going concern）段。
