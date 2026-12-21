@@ -76,16 +76,22 @@ PROMPT = (
     "請使用本專案的 research-drain skill，完整讀取 skills/research-drain/SKILL.md，照「排程喚醒」段跑一輪。"
     "以原生 shell 直接執行既有命令，使用 .venv 的 Python。維持 scheduled_drain 身分，不顯示憑據。"
     "父程序已持鎖並負責放鎖、結帳和寄送，不自行操作排程或釋放鎖。需要連線或提交時，只可對該次必要命令走原生自動審核，不新增永久規則，拒絕就記下未完成原因。"
-    "Step 0 單獨執行 scripts/writer_guard.py check，保留完整 JSON，不接管線。guard 回 safe=false 即停止、不重試。"
+    "第一個命令必須是 Step 0，逐字單獨執行 & '.venv\\Scripts\\python.exe' scripts/writer_guard.py check 。"
+    "保留完整 JSON，不用變數、不接管線。必須見 safe=true、owner=scheduled_drain 及本輪持鎖才可工作。拒絕即停止、不重試。"
     "檢查成功才繼續。先查反證、到期與前輪未完，再完成當日新聞與線索追源。"
     "使用者指定的例行研究範圍包含依證據更新 A3 研究敘事。對帳上待重寫的公司，依 skill 核對現行版本、讀圖與一手來源後，"
     "以 python -m alpha brief <T> --add spec.json 追加新版，標明 author=scheduled_drain，保留舊版。範圍含賭注、反證、驗證條件、候選狀態的實質修訂，"
     "以及由同一命令登記、沿用或處置相關有到期日的等待。據實說明變更與寫入影響，核對換版和等待收據。"
     "入圖、Engine C 判讀寫入、獨立 thesis 與其生命週期變更、實盤決定與成交紀錄均須人工核准，排程不得代行。"
     "若涉及上述事項或範圍不明，停在人工 gate。原生審核拒絕時不得繞過，保留未完原因，繼續其他可做的工作。"
+    "查線索時與收尾各執行 python -m crons.research_delivery。逐項核故事維護，換版後對照短故事與長頁，按技能處理或交接。"
     "先依技能產出晨間交付。執行 python -m crons.focus packet --page 0，逐頁讀完線索，依 skills/detective/SKILL.md 的增量偵探段查核心、檢觀察，"
-    "按 research-drain 的晨間交付格式在收尾兩行之前逐行交關注批次、關注和觀察已檢。完成守門後才可依自動做深條件開一檔。"
-    "新收件優先，按技能讀一次 engine_b.cli drain --limit 12，餘力先追一題公開早期問題，再回閱該批舊案。"
+    "按 research-drain 的晨間交付格式在收尾兩行之前逐行交關注批次、第 0 頁版次回報內每行關注版本、關注和觀察已檢。"
+    "只回傳實際核過的版次，核後換版必須重讀重核或報未完成。完成守門後才可依自動做深條件開一檔。"
+    "第 0 頁有累積比較的每家公司都執行 python -m crons.focus compare 代號，逐頁讀完，核對原選擇與現況。"
+    "含觀察檔都交關注及累積影響兩行，不以換版、重述或已知事件叫人重選。個人理由只供本機對照，禁止貼到搜尋。"
+    "開場 drain 只盤新件。清完新件與已醒等待後、開始做深之前，另執行 python -m engine_b.cli drain --supplements --limit 12。"
+    "待新件就先清新件再查，可接手只取一批。逐件查完或留實際卡點、接手位置，不能用開場的零格代替這次盤點。"
     "撞到 gate 照常掛號後接著做下一件。研究日誌那一節標題寫「（排程喚醒）」。"
     "最後一行之前單獨一行寫：停下原因：清完｜time｜quota｜error（照 skill「排程喚醒」段；不跑 close-round）。"
     "研究回看另記研究日誌，不佔收尾兩行。開工檢查通過後，讀 engine_b.cli drain 的待核項，依 skills/research-eval/routine.md 做完或留明確原因。沒有線索也要回看，不自行開盲測。"
@@ -651,10 +657,12 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
         _save(path, record)
         try:
             if executor == "codex":
-                outcome = _stream_cli(argv, prompt=prompt, env=native_env, cwd=root, codex=codex.Receipt(),
+                outcome = _stream_cli(argv, prompt=prompt, env=native_env, cwd=root, codex=codex.Receipt(lease["lease_id"]),
                                       stderr_path=Path(record["stderr_log"]), kill=_kill_tree,
                                       timeout_minutes=float(cfg["timeout_minutes"]))
                 record.update(commands=outcome.get("commands"), searches=outcome.get("searches"),
+                              supplements=outcome.get("supplements", []),
+                              unverified_focus=outcome.get("unverified_focus", []),
                               activity=outcome.get("activity"),
                               agent_messages=outcome.get("agent_messages"))
             else:
@@ -714,13 +722,13 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
                                reported=verdict.get("stop_reported"))
         from engine_b import research_handoff
         record["question_audit"] = research_handoff.summary(day, out_dir)
-        from crons.focus import capture
+        from crons.focus import capture, closing_context
         detail = _marked_line(result.get("result") or "", "未完卡點：")
         blocker = detail.removeprefix("未完卡點：").strip() if detail else None
         if closing.get("round_left") and blocker in ("取件", "解析", "核對", "判讀", "寫入", "權限", "上限", "收尾"):
             record["reported_blocker"] = blocker
         return finish(verdict["status"], verdict.get("reason"), **closing, stop_reported=verdict.get("stop_reported"),
-                      focus=capture(result.get("result")),
+                      focus=capture(result.get("result")), focus_context=closing_context(day),
                       done_line=verdict.get("done_line"),
                       result_tail=str(result.get("result") or "")[-1500:] or None,
                       head_after=head_after, commits=commits, dirty_after=dirty[:10] or None, parked=park_report)
@@ -863,6 +871,8 @@ def describe_day(day: date, *, out_dir: Path = OUT_DIR, now: datetime | None = N
                     if known and activity.get("unmatched") == 0:
                         sec, label = max(known)
                         text += f"｜可核工具最久為{label} {sec/60:.1f} 分"
+            if "supplements" in run_rec:
+                text += supplement_summary(run_rec["supplements"])
             if run_rec.get("dirty_after"):
                 text += f"；**工作目錄沒收乾淨**（{len(run_rec['dirty_after'])} 個檔）"
             parked = run_rec.get("parked")
@@ -947,6 +957,21 @@ def status_line(*, today: date, out_dir: Path = OUT_DIR, load: Callable[[], Mapp
     if not searched:
         return f"{head}｜試跑今天開始，今天還沒有紀錄"
     return f"{head}｜**今天和前 {searched} 天都沒有紀錄**（daily 沒跑到觸發那一步？）"
+
+
+def supplement_summary(scans):
+    """只報派工，不推定已完成。開場或被新件占用的查詢不消耗補查批次。"""
+    if not isinstance(scans, list) or not scans:
+        return "｜做深前補查未盤點"
+    batches = [s for s in scans if isinstance(s, dict) and s.get("state") == "可接手"]
+    if not batches:
+        return "｜補查未派，先處理新件或等待"
+    if len(batches) != 1:
+        return "｜補查盤點重複，待核"
+    counts = [batches[0].get(k) for k in ("early", "relay", "cross", "history")]
+    if not all(type(n) is int and n >= 0 for n in counts) or sum(counts) > 12:
+        return "｜補查派工未核"
+    return "｜補查列件（未計完成）早期 %d、轉述 %d、跨題 %d、歷史 %d" % tuple(counts)
 
 
 def _round_done(day: date, out_dir: Path) -> bool:

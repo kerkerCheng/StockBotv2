@@ -361,7 +361,17 @@ def test_one_waiting_list_controls_dispatch_and_visibility(tmp_path, monkeypatch
         registry.write_text({"empty_object": "{}", "malformed": "bad"}.get(case, json.dumps(data)))
     assert cli.main(["--leads", str(path), "drain", "--limit", "12", "--json"]) == 0
     result, = json.loads(capsys.readouterr().out)
+    assert cli.main(["--leads", str(path), "drain", "--supplements", "--limit", "12", "--json"]) == 0
+    extra = capsys.readouterr()
     if case in ("empty", "active"):
+        assert "補查盤點 可接手 0 1 0 0" in extra.err
+        assert json.loads(extra.out) == [result]
+        leads.register(store, source="x:new", url="https://example.org/new",
+                       seen_at="2026-12-13T00:00:00+08:00", title="新件", raw_text="new")
+        leads.save(store, path)
+        assert cli.main(["--leads", str(path), "drain", "--supplements", "--limit", "12", "--json"]) == 0
+        again = capsys.readouterr()
+        assert "補查盤點 待新件 0 0 0 0" in again.err and "coverage_review" not in again.out
         assert result["kind"] == "coverage_review" and result["lead"]["lead_id"] == lid
     elif case in ("pq2", "disproof", "poll"):
         assert result["target"] == case and result["watch"]["watch_id"] == "a"

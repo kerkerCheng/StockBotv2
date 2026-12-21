@@ -333,6 +333,19 @@ def validate_state_artifact(kind: str, payload: Any) -> Mapping[str, Any]:
     return payload
 
 
+def decision_reference(decision):
+    """個人比較基準。改選、同版改理由或改期限都要重核，不使研究本身失效。"""
+    if not isinstance(decision, Mapping) or not all(decision.get(k) for k in ("date", "brief_id", "choice", "why")):
+        return None
+    return canonical_digest({k: decision.get(k) for k in ("date", "brief_id", "choice", "why", "until", "recorded_at")})
+
+
+def focus_roster(board):
+    return {r["ticker"]: [r.get("company_id"), r.get("brief_id"), r["attention"]["level"]]
+            for r in board_rows(board) if r.get("ticker") and
+            (r.get("attention") or {}).get("level") in ("core", "observe")}
+
+
 def board_rows(payload: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     """候選板（candidates）artifact 的每一列：四組＋附組＋沒有敘事的（修訂 A11）。首頁名單（請求路徑）與撤頁（物化）共用這一個走法。"""
     rows = [row for group in (*(payload.get("groups") or {}).values(), *(payload.get("side_groups") or {}).values())

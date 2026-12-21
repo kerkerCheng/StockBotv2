@@ -365,7 +365,7 @@ def coverage_lines(store, day):
         entries = hr.manifest()
         if entries:
             n = hr.progress(store, entries)
-            lines.append(f"歷史回閱 {n['reviewed'] + n['follow']}/{len(entries) - n['deferred']}｜待對原件 {n['follow']}"
+            lines.append(f"歷史回閱已核完 {n['reviewed']}/{len(entries) - n['deferred']}｜重篩後待對原件 {n['follow']}"
                          f"｜待自動重篩 {n['pending']}｜限本機 {n['local']}｜異動另核 {n['changed'] + n['missing']}"
                          f"｜另暫緩 {n['deferred']}（舊停放）")
     except (OSError, ValueError, KeyError):
@@ -383,6 +383,23 @@ def coverage_lines(store, day):
     except (OSError, ValueError, KeyError):
         lines.append("⚠ 公司公告輪查未確認")
     return lines
+
+
+def maintenance_questions(rows, pages):
+    """只把既有敘事及對版待辦帶進前後兩次盤點。個人選擇不觸發重寫。"""
+    for t, row in rows.items():
+        page = pages.get(row.get("company_id"))
+        if not page:
+            continue
+        if (not row.get("brief_id") or not page.get("brief_id") or page.get("ticker") != t
+                or page.get("company_id") != row.get("company_id")):
+            yield f"故事維護｜{t} 公司或版本未核，先核原件，不自動沿用"
+            continue
+        if row.get("rewrite"):
+            reason = "、".join(row.get("rewrite_words") or row["rewrite"])
+            yield f"故事維護｜{t} 先核敘事與等待（{_short(reason, 100)}），有實質變化才改寫，隨後核對本頁"
+        elif page["brief_id"] != row["brief_id"] or row.get("page_gaps"):
+            yield f"故事維護｜{t} 檢查短故事、長頁與等待的差異，按 story-page gaps 逐項處理"
 
 
 def render(add, *, board, store, pages, cards, excluded, conn=None, full=False, thin=False):
@@ -404,6 +421,8 @@ def render(add, *, board, store, pages, cards, excluded, conn=None, full=False, 
     rows = {r["ticker"]: r for group in board["groups"].values() for r in group}
     # 附組同樣有市場分區和卡點。只供改判摘要查詢，不擴張原做深和故事範圍。
     changes = {r["ticker"]: r for r in board_rows(board) if r.get("ticker")}
+    if full:
+        lines.extend(maintenance_questions(changes, pages))
     weekly = auto_deep.weekly(store, today)
     pending_markets = set()
     for item in weekly:
@@ -560,6 +579,7 @@ def collect(add, *, full=False, early_out=None):
 
     day = add.until.astimezone(auto_deep.TPE).date()
     out = coverage(day)
+    notices = {}
     board = add.candidate_board if add.candidate_board is not None else additions._candidate_board(day)
     if not board or board.get("today") != day.isoformat():
         out.append("⚠ 今日候選板未就緒，增量偵探未核對，暫不列個股頁與做深問題")
@@ -567,7 +587,7 @@ def collect(add, *, full=False, early_out=None):
     else:
         try:
             from crons import focus
-            out.extend(focus.lines(board, day, full=full))
+            out.extend(focus.lines(board, day, full=full, notices=notices))
         except Exception as exc:
             out.append(f"⚠ 增量偵探未完成（{type(exc).__name__}）")
     pages, ep = story_pages.current_pages()
@@ -594,6 +614,8 @@ def collect(add, *, full=False, early_out=None):
                                    "next", "date", "source", "url", "evidence") if card[k]))
             if early_out is not None:
                 early_out.update(batch)
+                if notices and not full:
+                    early_out["focus_delivery"] = notices
         except Exception as exc:
             out.append(f"⚠ 早期問題未核對，薄卡暫缺（{type(exc).__name__}）")
         out.extend(coverage_lines(store, day))

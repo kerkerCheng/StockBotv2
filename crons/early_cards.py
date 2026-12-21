@@ -168,18 +168,46 @@ def freeze(path: Path, day, text, bundle):
         tmp.unlink(missing_ok=True)
 
 
+def _frozen(folder, day, text, send):
+    path = folder / f"early_cards_{day}.json"
+    raw = path.read_bytes()
+    if send is not None and send.get("early_cards_digest") != hashlib.sha256(raw).hexdigest():
+        raise ValueError
+    value = json.loads(raw.decode("utf8"))
+    if (value["day"] != str(day) or value["brief_digest"] != _digest(text)
+            or value["cards_digest"] != _digest(json.dumps(value["cards"], sort_keys=True))):
+        raise ValueError
+    return value
+
+
+def sent_focus(folder, day, send):
+    """同批封存的逐檔提醒要在完整實寄版裡找得到。舊格式和缺件一律不去重。"""
+    receipt = send.get("receipt")
+    if send.get("date") != str(day) or send.get("status") != "sent" or not isinstance(receipt, dict):
+        return {}
+    total, sent = receipt.get("total_parts"), receipt.get("sent_parts")
+    if (receipt.get("status") != "sent" or type(total) is not int or total < 1
+            or type(sent) is not int or total != sent):
+        return {}
+    try:
+        text = (folder / f"brief_{day}.md").read_text(encoding="utf-8-sig")
+        if not text.strip() or receipt.get("brief_digest") != _digest(text):
+            return {}
+        notices = _frozen(folder, day, text, send).get("focus_delivery")
+        if not isinstance(notices, dict):
+            return {}
+        lines = {_digest(line) for line in text.splitlines()}
+        return {t: n for t, n in notices.items() if isinstance(n, dict)
+                and isinstance(n.get("line"), str) and n["line"] in lines}
+    except (ValueError, TypeError, KeyError, OSError):
+        return {}
+
+
 def read(folder, day, text, *, send=None):
     if not text:
         return {}
-    path = folder / f"early_cards_{day}.json"
     try:
-        raw = path.read_bytes()
-        if send is not None and send.get("early_cards_digest") != hashlib.sha256(raw).hexdigest():
-            raise ValueError
-        value = json.loads(raw.decode("utf8"))
-        if (value["day"] != str(day) or value["brief_digest"] != _digest(text)
-                or value["cards_digest"] != _digest(json.dumps(value["cards"], sort_keys=True))):
-            raise ValueError
+        value = _frozen(folder, day, text, send)
         cards = []
         for c in value["cards"]:
             if c["kind"] not in {"early", "missing"} or type(c["fresh"]) is not bool:

@@ -363,7 +363,8 @@ def inspect_day(day: date, folder: Path = OUT_DIR, *, leads_path: Path | None = 
     waiting = False
     if ids:
         triage["handoff"] = {"deferred": len(ids)}
-        if report["drain_trigger"] == "triggered" and report["drain_run"] == "ok":
+        # 同輪逐筆有收據與整輪成功分開檢查。失敗不翻成通過，也不把原件覆蓋說成漏讀。
+        if report["drain_trigger"] == "triggered" and report["drain_run"] in ("ok", "failed"):
             try:
                 if leads_path is None and folder != OUT_DIR:
                     raise ValueError("驗收副本須指定線索帳")
@@ -371,6 +372,8 @@ def inspect_day(day: date, folder: Path = OUT_DIR, *, leads_path: Path | None = 
                                                    run, leads_path or leads.DEFAULT_LEADS_PATH)
                 if triage["handoff"]["missing"]:
                     triage["errors"].append("同輪補分缺件或裁決重複")
+                if report["drain_run"] != "ok":
+                    triage["errors"].append("逐筆補分已另核，整輪收尾未通過")
             except (OSError, KeyError, TypeError, AttributeError, ValueError, priority.ClassificationVocabularyError):
                 triage["errors"].append("同輪補分收據缺漏或毀損")
         elif report["drain_run"] == "running" and report["drain_trigger"] == "triggered":

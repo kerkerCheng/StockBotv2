@@ -186,6 +186,15 @@ def test_only_same_drain_decisions_resolve_07b(run, deferred, case):
             assert task["handoff"]["missing"] == ["TEST-42"]
 
 
+def test_failed_round_keeps_exact_handoff_without_passing(run, deferred):
+    _, path, drain, lead = deferred
+    _save(path, dict(drain, status="failed", reason="missing_writer_check"))
+    _save(run.out_dir / "pending_leads.json", {"leads": {"TEST-42": lead}})
+    result = check(run)
+    assert result["status"] == "failed"
+    assert result["tasks"]["triage"]["handoff"] == {"deferred": 1, "go": 1, "no_go": 0, "missing": []}
+
+
 def test_accepts_six_real_proposal_records_with_no_assumed_model(run):
     result = check(run)
     assert result["status"] == "ok", result

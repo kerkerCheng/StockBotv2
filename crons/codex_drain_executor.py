@@ -27,7 +27,7 @@ def invocation(root: Path, env: dict) -> tuple[list[str], dict]:
 
 def _label(command: str) -> str:
     """只取模組或腳本名供隔天對帳，不存命令全文、參數、輸出或草稿。"""
-    python = re.search(r"""\bpython(?:\.exe)?['"]?(?:\s+-B|\s+-X\s*utf8)*\s+""", command, re.I)
+    python = re.search(r"""\bpython(?:\.exe)?['"]?(?:\s+-[Bu]|\s+-X\s*utf8)*\s+""", command, re.I)
     if not python:
         return "shell"
     args = command[python.end():]
@@ -39,6 +39,25 @@ def _label(command: str) -> str:
         return "shell"
     path = script[1].replace("\\", "/")
     return "scripts.writer_guard check" if path == "scripts/writer_guard.py" and script[2] == "check" else path
+
+
+def _guard_only(command: str) -> bool:
+    """只驗獨立檢查，不從任意 PowerShell 片段推測第一件工作或預覽範圍。"""
+    cmd = command.strip()
+    shell = re.fullmatch(
+        r'''(?:"(?:[A-Z]:[\\/\w .()-]+[\\/])?(?:powershell|pwsh)(?:\.exe)?"|(?:powershell|pwsh)(?:\.exe)?)'''
+        r'''(?:\s+-NoProfile)?\s+-Command\s+"([^"\r\n]+)"''', cmd, re.I)
+    if shell:
+        cmd = shell[1].strip()
+    normalized = cmd.replace("/", "\\")
+    return bool(re.fullmatch(
+        r"""(?:&[ \t]+)?(?P<q>['"]?)(?:(?:\.\\)?\.venv\\Scripts\\)?python(?:\.exe)?(?P=q)"""
+        r"""(?:[ \t]+(?:-B|-u|-X[ \t]*utf8))*[ \t]+(?P<s>['"]?)(?:\.\\)?scripts\\writer_guard\.py(?P=s)"""
+        r"""[ \t]+check(?:[ \t]+--minutes[ \t]+[1-9][0-9]*)?""", normalized, re.I))
+
+
+def _preview(command: str) -> bool:
+    return bool(re.search(r"(?<!\S)(?:--dry-run|--help|-h|--version|--plan|--preview)\b", command))
 
 
 def _project_command(label: str) -> bool:
@@ -106,12 +125,15 @@ class Activity:
 class Receipt:
     """原生工具照常執行。只讀取串流事件，失敗或殘缺的回合不能當成研究成功。"""
 
-    def __init__(self):
+    def __init__(self, lease_id):
         from time import monotonic
         self.activity = Activity(monotonic)
         self.session = self.answer = self.usage = self.error = None
         self.started = self.completed = False
         self.refused = False
+        self.lease_id = lease_id
+        self.guard_seen = False
+        self.supplements = []
         self.commands = []
         self.searches = self.calls = self.messages = 0
 
@@ -120,7 +142,13 @@ class Receipt:
         kind = event.get("type")
         if self.refused and kind in ("item.started", "item.completed") and event["item"]["type"] in (
                 "command_execution", "web_search", "file_change", "collab_tool_call", "mcp_tool_call"):
-            self.error = "work_after_refusal"
+            self.error = self.error or "work_after_refusal"
+        if not self.guard_seen and not self.refused and kind in ("item.started", "item.completed"):
+            item = event["item"]
+            if (item.get("type") in ("web_search", "file_change", "collab_tool_call", "mcp_tool_call")
+                    or (item.get("type") == "command_execution" and not _guard_only(item.get("command") or ""))):
+                self.error, self.refused = "missing_writer_check", True
+                return
         if kind == "thread.started":
             if self.session or not event.get("thread_id"):
                 raise ValueError("thread")
@@ -147,8 +175,8 @@ class Receipt:
                     self.answer = item["text"]
             elif category == "command_execution":
                 command = item["command"]
-                label = _label(command)
-                preview = bool(re.search(r"(?<!\S)(?:--dry-run|--help|-h|--version|--plan|--preview)\b", command))
+                label = "scripts.writer_guard check" if _guard_only(command) else _label(command)
+                preview = _preview(command)
                 entry = {"command": label, "exit": item.get("exit_code"),
                          "preview": preview, "status": item.get("status")}
                 if label == "scripts.writer_guard check":
@@ -159,13 +187,29 @@ class Receipt:
                     except ValueError:
                         check = None
                     safe = check.get("safe") if isinstance(check, dict) else None
-                    entry["safe"] = safe is True and check.get("owner") == wl.DRAIN_OWNER
+                    lock = check.get("writer_lock") if isinstance(check, dict) else None
+                    owner_ok = safe is True and check.get("owner") == wl.DRAIN_OWNER
+                    entry["safe"] = bool(owner_ok and self.lease_id and isinstance(lock, dict)
+                                         and lock.get("lease_id") == self.lease_id and lock.get("owner") == wl.DRAIN_OWNER)
                     if safe is True and not entry["safe"]:
-                        self.error = "wrong_writer_owner"
+                        self.error = "wrong_writer_lease" if owner_ok else "wrong_writer_owner"
                         self.refused = True
+                    if entry["safe"] and entry["exit"] == 0 and entry["status"] == "completed" and not preview:
+                        self.guard_seen = True
+                    elif safe is None and entry["exit"] == 0 and not preview:
+                        self.error, self.refused = "missing_writer_check", True
                     launch_failed = "can't open file" in output and "writer_guard.py" in output
                     if safe is False or (entry["exit"] == 2 and not launch_failed):
                         self.refused = True
+                elif (label == "engine_b.cli drain" and not preview and entry["exit"] == 0
+                      and entry["status"] == "completed" and "--supplements" in command):
+                    matched = re.findall(r"^補查盤點 (待新件|可接手) (\d+) (\d+) (\d+) (\d+)\s*$",
+                                         item.get("aggregated_output") or "", re.MULTILINE)
+                    if len(matched) == 1:
+                        state, *counts = matched[0]
+                        if all(len(n) <= 2 for n in counts) and sum(map(int, counts)) <= 12:
+                            self.supplements.append(dict(state=state, **dict(zip(
+                                ("early", "relay", "cross", "history"), map(int, counts)))))
                 self.commands.append(entry)
             elif category == "web_search":
                 self.searches += 1
@@ -192,7 +236,10 @@ class Receipt:
                      for c in self.commands[guard + 1:]):
             error = error or "no_research_command"
         # 這是要求的啟動參數。exec 的 thread.started 只回 session，不能當成模型回報。
+        from crons.focus import capture
         return {"init": {"session_id": self.session, "interface": "codex exec", "approval": "--approve-for-me"},
+                "supplements": self.supplements,
+                "unverified_focus": capture(self.answer.replace(token, "[redacted]")) if error and self.answer else [],
                 "commands": self.commands, "searches": self.searches,
                 "activity": self.activity.report(),
                 "usage": self.usage, "tool_calls": self.calls + self.searches, "stream_turns": int(self.completed),

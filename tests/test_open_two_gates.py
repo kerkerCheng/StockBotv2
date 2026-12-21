@@ -8,7 +8,7 @@
 ③深挖清單存進敘事（`depth_check`）：引用／不適用／加碼條件：c<n>／缺；沒寫不進 payload（舊紀錄 id 不變）；c<n> 要指得到這一版的
   confirm[]；一手節錄要指得回；
 ④⑤「加碼條件還沒查」：只數可開與已持有、還有沒查的項目的檔（已持有沒有 v2 敘事＝十項都還沒查）；進展格；
-⑤短版 ③「可開待你選」：只列**這一版敘事**還沒選過的（看了沒買記過就不再列，敘事換版再問）；摘要行「球在你」旁邊印它；
+⑤短版 ③「可開待你選」：只列還沒選過或已到重看日的公司；摘要行「球在你」旁邊印它；
   完整心跳段 3 也印一行（0 也印、讀不到照說）。
 """
 from __future__ import annotations
@@ -396,8 +396,8 @@ def test_open_rows_this_version_already_chosen_are_not_asked_again(monkeypatch, 
     rows, _ = hb.open_choice_rows(tmp_path, looked_path=_looked(tmp_path, "ib_a2"))     # 這一版選過 → 不再列
     assert [r["ticker"] for r in rows] == ["BBB"]
     (tmp_path / "looked.jsonl").unlink()
-    rows, _ = hb.open_choice_rows(tmp_path, looked_path=_looked(tmp_path, "ib_a1"))     # 選的是舊版 → 換版再問
-    assert [r["ticker"] for r in rows] == ["AAA", "BBB"]
+    rows, _ = hb.open_choice_rows(tmp_path, looked_path=_looked(tmp_path, "ib_a1"))     # 只換版不重問
+    assert [r["ticker"] for r in rows] == ["BBB"]
     monkeypatch.undo()
     rows, problem = hb.open_choice_rows(tmp_path / "none")
     assert rows is None and problem                                                     # 讀不到＝None＋理由，不是 []

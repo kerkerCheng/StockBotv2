@@ -172,7 +172,7 @@ def layer_names_from(layers: Iterable[Mapping[str, Any]]) -> tuple[dict[str, str
 def build_daily_artifact(*, day: date, brief_md: str | None,
                          digest: Mapping[str, Any] | None = None, radar_summary: Mapping[str, Any] | None = None,
                          touched: Mapping[str, Any] | None = None, missing_layers: Mapping[str, Any] | None = None,
-                         generated_at: datetime | None = None, early_cards=None) -> dict[str, Any]:
+                         generated_at: datetime | None = None, early_cards=None, research_updates=None) -> dict[str, Any]:
     """**純函式**。短版讀不到就寫明缺席（L16：由產生缺席的這一端宣告），不是空字串。兩個新區塊沒給＝缺席，不是「今天沒有」。"""
     stamp = (generated_at or datetime.now(timezone.utc)).astimezone(timezone.utc)
     brief = ({"markdown": brief_md, "absence": None} if brief_md else
@@ -192,6 +192,7 @@ def build_daily_artifact(*, day: date, brief_md: str | None,
                       "note": "照抄 daily 當天寫下的檔；本層不重算、不判讀。"},
         "brief": brief,
         "early_cards": dict(early_cards or {}),
+        "research_updates": dict(research_updates or {}),
         "digest": {"summary": dict((digest or {}).get("summary") or {}), "present": digest is not None},
         "radar": dict(radar_summary or {}),
         "touched": dict(touched) if touched is not None else {

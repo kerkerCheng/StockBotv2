@@ -11,7 +11,7 @@
   記下的必須是你在板上讀的那一版，否則「可開待你選」會把你沒看過的新版當成選過；INV-6）；選擇不在封閉字彙；「不要」帶到期；
   等到的日子不在今天之後；同一版敘事的同一個選擇還在生效時重記（`repeat_of`）。
 - **等到條件有到期**（11-04 R2；INV-2「每個等待都必須有到期」）：`until`，不給＝`WAIT_DEFAULT_DAYS` 天後。到期那天起
-  「可開待你選」把它列回來重問（附上次等的是什麼）；敘事換版也重問。這筆等待住這本帳、**不進等待 registry**——registry 的
+  「可開待你選」把它列回來重問（附上次等的是什麼）；敘事換版保留原重看日。這筆等待住這本帳、**不進等待 registry**——registry 的
   喚醒目標是封閉字彙，為它加一種要動 contract（2026-11-04 使用者核准的例外）；補償是短版 ③ 每天一句「等到條件 M 檔在等」。
 - **系統不由它產生任何動作、不由它算尺寸**（A3 不替 A5 做決定）。讀者兩個：①短版 ④ 每天一行「你的決定」——決定紀錄 §10.1
   停止條件第一子句（可開名單非空、而使用者的決定為 0 筆）量的就是它，所以**只數當時是可開的**（收據裡候選板那一列的組；
@@ -210,24 +210,32 @@ def standing(entries: Iterable[LookedEntry]) -> dict[tuple[str, str], LookedEntr
     """每個（公司, 敘事版本）最後一次的選擇（照 recorded_at；同一刻照帳上順序）——選擇可以改，最後一次算數。"""
     out: dict[tuple[str, str], LookedEntry] = {}
     for entry in sorted(entries, key=lambda e: e.recorded_at):
-        out[(entry.company_id, entry.brief_id)] = entry
+        key = (entry.company_id, entry.brief_id)
+        # 同時刻同一版本又出現時，亦保留最後一筆的帳上次序。
+        out.pop(key, None)
+        out[key] = entry
     return out
 
 
 def hides(entry: LookedEntry, *, today: date) -> bool:
-    """這個選擇還讓那一列不必再問嗎：不要＝這一版不再問（換版再問）；等到條件＝到期那天（含）起重問。"""
+    """不要不因研究換版重問。等到條件保留原到期日，到期當天重問。"""
     return entry.choice == "不要" or (entry.until is not None and today < entry.until)
 
 
 def split_open_choice(rows: Iterable[Mapping[str, Any]], standing_map: Mapping[tuple[str, str], LookedEntry], *,
                       today: date) -> tuple[list[Mapping[str, Any]], list[tuple[Mapping[str, Any], LookedEntry]]]:
     """可開那幾列分兩半（判法只有這一份：心跳的「可開待你選」與 APP 首頁的「這一版還沒選」都呼叫它；Phase 9C Step 9C.4）：
-    (這一版還沒選的列, 等到條件還沒到期的 [(列, 那一次選擇)])。選了不要＝這一版不再列；等到條件＝到期那天起列回來、
-    附上次等的是什麼（`wait_expired`）；敘事換版一律再問——鍵是（公司, 敘事版本）。等待那一半照到期日、代號排。"""
+    (這一版還沒選的列, 等到條件還沒到期的 [(列, 那一次選擇)])。選了不要＝換版不重問；等到條件＝到期那天起列回來、
+    附上次等的是什麼（`wait_expired`）。提醒依公司最新選擇，原收據仍逐版保留。實質影響由研究回報另列。"""
+    latest = {}
+    for entry in standing_map.values():
+        prior = latest.get(entry.company_id)
+        if entry.date <= today and (prior is None or entry.recorded_at >= prior.recorded_at):
+            latest[entry.company_id] = entry
     pending: list[Mapping[str, Any]] = []
     waiting: list[tuple[Mapping[str, Any], LookedEntry]] = []
     for row in rows:
-        last = standing_map.get((row.get("company_id"), row.get("brief_id")))
+        last = latest.get(row.get("company_id"))
         if last is not None and hides(last, today=today):
             if last.choice == "等到條件":
                 waiting.append((row, last))

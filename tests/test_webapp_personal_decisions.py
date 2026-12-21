@@ -57,7 +57,7 @@ def test_history_survives_research_revision_and_pass(tmp_path, ticker):
         "choice": "不要", "date": "2026-12-18", "why": "後來的理由", "until": None,
         "expired": False, "new_research": True}
     assert "還沒選" not in row["lamps"]
-    assert ("本版待確認" in row["lamps"]) == (ticker == "OPEN1")
+    assert "本版待確認" not in row["lamps"]
 
 
 def test_wait_expiry_does_not_erase_the_reason_or_date(tmp_path):

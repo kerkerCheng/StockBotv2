@@ -1334,9 +1334,9 @@ def open_choice_rows(state_dir: Path | None, *, looked_path: Path | None = None,
                      ) -> tuple[list[Mapping[str, Any]] | None, str | None]:
     """可開待你選（2026-11-03 盲點修法第 18＋16 條；決定紀錄 §10.1 停止條件第一子句量的就是它）→ (列, 讀不到的理由)。
 
-    候選板「可開」組裡、**這一版敘事**還沒在看了沒買（`portfolio.looked_log`）記過、或記過但已不生效的列：選了不要就這一版
+    候選板「可開」組裡、這家公司還沒在看了沒買（`portfolio.looked_log`）記過、或重看日已到的列：選了不要就
     不再列；選了等到條件就等到 `until` 那天，那天起列回來、附上次等的是什麼（`wait_expired`；INV-2：每個等待都有到期）；
-    敘事換版一律再問——選擇綁的是當時讀的那一版；買了由 Sheet 推成已持有、自己離開可開。進／不要／等到條件是使用者的，
+    敘事換版不影響選擇，收據仍綁當時那一版。買了由 Sheet 推成已持有、自己離開可開。進／不要／等到條件是使用者的，
     所以它住短版 ③ 待你決定、不進批次指令。候選板或帳讀不到回 (None, 理由)——未讀到不是 0（INV-3）；看了沒買讀不懂的行
     不藏任何一列（寧可多問一次）。"""
     from portfolio import looked_log as ll
@@ -1344,7 +1344,7 @@ def open_choice_rows(state_dir: Path | None, *, looked_path: Path | None = None,
     opened, standing, problem = _open_choice(state_dir, looked_path=looked_path)
     if opened is None or standing is None:
         return None, problem
-    # 判法只有一份（`portfolio.looked_log.split_open_choice`）：APP 首頁的「這一版還沒選」呼叫同一支（Phase 9C Step 9C.4）
+    # 判法只有一份（`portfolio.looked_log.split_open_choice`）：APP 首頁的「尚無選擇或已到期」呼叫同一支（Phase 9C Step 9C.4）
     pending, _waiting = ll.split_open_choice(opened, standing, today=today or ll.today_local())
     from engine_b.attention import visible_choices
     return visible_choices(pending), None
@@ -1389,7 +1389,7 @@ def open_choice_queue_line(rows: Sequence[Mapping[str, Any]] | None, problem: st
     if rows is None:
         return f"可開待你選：讀不到（{problem}）"
     wait = open_waiting_text(waiting)
-    return (f"**可開待你選 {len(rows)}**（起始門都過、這一版敘事你還沒選；進／不要／等到條件由你下，短版 ③）"
+    return (f"**可開待你選 {len(rows)}**（起始門都過、尚無個人選擇或已到重看日；進／不要／等到條件由你下，短版 ③）"
             + ("：" + "、".join(str(r.get("ticker")) for r in rows) if rows else "")
             + (f"｜{wait}：" + "、".join(str(r.get("ticker")) for r, _ in waiting) if wait and waiting else ""))
 

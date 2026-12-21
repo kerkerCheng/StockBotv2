@@ -45,7 +45,76 @@ def test_codex_config_needs_no_claude(tmp_path):
     assert routine_config.load_drain(path)["claude_path_resolved"] is None
 
 
-def stream(case):
+@pytest.mark.parametrize("case", ["valid", "variable", "wrong_lease", "missing_guard", "malformed"])
+def test_check_early_and_match_lease(case):
+    receipt = ce.Receipt("test")
+    for event in stream(case, "other" if case == "wrong_lease" else "test"):
+        item = event.get("item", {})
+        if "writer_guard" in item.get("command", ""):
+            if case == "variable":
+                item["command"] = r"& $py scripts\writer_guard.py check"
+            if case == "malformed":
+                item["aggregated_output"] = "{}"
+        receipt.observe(event)
+        if receipt.refused:
+            break
+    if case == "valid":
+        assert receipt.guard_seen and not receipt.refused
+    else:
+        assert receipt.refused and not receipt.completed and not receipt.guard_seen
+        assert receipt.error == ("wrong_writer_lease" if case == "wrong_lease" else "missing_writer_check")
+
+
+@pytest.mark.parametrize("command", [
+    r"$py = '.venv\Scripts\python.exe'; & $py -m engine_b.cli drain --limit 12",
+    "python -m engine_b.cli counts; python -m engine_b.cli --help",
+    "python -m engine_b.cli drain; python scripts/writer_guard.py check",
+    "python scripts/writer_guard.py check | Out-String",
+    "python scripts/writer_guard.py check; Get-Date",
+])
+@pytest.mark.parametrize("kind", ["item.started", "item.completed"])
+def test_late_check_cannot_rescue_unknown_or_mixed_command(command, kind):
+    receipt = ce.Receipt("test")
+    for event in stream("ok"):
+        if "writer_guard.py" in event.get("item", {}).get("command", ""):
+            receipt.observe({"type": kind, "item": {"type": "command_execution", "command": command}})
+            assert receipt.refused
+        receipt.observe(event)
+    assert receipt.finish(0, token="never")["result"]["result"] == "missing_writer_check"
+
+
+def test_windows_wrapper_accepts_only_guard():
+    shell = r'''"C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe" -Command "& '.venv\Scripts\python.exe' scripts/writer_guard.py check"'''
+    assert ce._guard_only(shell)
+    assert not ce._guard_only(shell[:-1] + '; python -m engine_b.cli counts"')
+
+
+def test_first_project_start_is_already_too_late_for_guard():
+    receipt = ce.Receipt("test")
+    receipt.observe({"type": "item.started", "item": {"type": "command_execution",
+                     "command": "python -u -B -m engine_b.cli drain --limit 12"}})
+    assert receipt.refused and receipt.error == "missing_writer_check"
+
+
+def test_failure_keeps_unpublished_observations_and_distinct_dispatch():
+    receipt = ce.Receipt("test")
+    for event in stream("ok"):
+        item = event.get("item", {})
+        if "counts" in item.get("command", ""):
+            item.update(command="python -m engine_b.cli drain --supplements --limit 12",
+                        aggregated_output="補查盤點 可接手 2 6 2 2\n")
+        if item.get("phase") == "final_answer":
+            item["text"] = "關注批次｜test｜4\n不要送出的草稿"
+        receipt.observe(event)
+    out = receipt.finish(1, token="never")
+    assert out["result"]["is_error"] and "草稿" not in str(out)
+    assert out["unverified_focus"] == ["關注批次｜test｜4"]
+    assert "歷史 2" in sd.supplement_summary(out["supplements"])
+    assert "重複" in sd.supplement_summary(out["supplements"] * 2)
+    assert "未派" in sd.supplement_summary([dict(state="待新件")])
+
+
+def stream(case, lease="test"):
     yield {"type": "thread.started", "thread_id": "trial"}
     yield {"type": "turn.started"}
     yield {"type": "item.completed", "item": {"type": "agent_message", "phase": "commentary", "text": "尚未完成"}}
@@ -59,7 +128,8 @@ def stream(case):
                "status": "failed" if case.startswith("skip") else "completed",
                "command": r"& '.venv\Scripts\python.exe' scripts\writer_guard.py check --minutes 80",
                "aggregated_output": json.dumps({"safe": not case.startswith("skip"),
-                                                "owner": "interactive" if case == "wrong_owner" else wl.DRAIN_OWNER}),
+                                                "owner": "interactive" if case == "wrong_owner" else wl.DRAIN_OWNER,
+                                                "writer_lock": {"owner": wl.DRAIN_OWNER, "lease_id": lease}}),
                "exit_code": 2 if case.startswith("skip") else 0}}
     if case in ("skip", "skip_uncertain"):
         return  # 父程序現在就終止 CLI，沒有正常收尾事件
@@ -142,7 +212,8 @@ def test_scheduled_native_cli(tmp_path, monkeypatch, case):
             assert wl.holder(lock)["delegate"] == hashlib.sha256(env[wl.BORROW_ENV].encode()).hexdigest()
             assert env[wl.OWNER_ENV] == wl.DRAIN_OWNER
             self.stdin = Input()
-            self.stdout = io.BytesIO(b"".join((json.dumps(event) + "\n").encode() for event in stream(case)))
+            self.stdout = io.BytesIO(b"".join((json.dumps(event) + "\n").encode()
+                                             for event in stream(case, wl.holder(lock)["lease_id"])))
 
         def wait(self, timeout):
             self.waits += 1

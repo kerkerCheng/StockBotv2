@@ -2339,11 +2339,12 @@ def build_candidates_artifact(board: Mapping[str, Any], *, generated_at: datetim
         "names": dict(board.get("names") or {}),
         "list_lights": [{"key": k, "light": light, "label": label} for k, light, label in LIST_LIGHTS],
         "page_gap_labels": dict(PAGE_GAPS),
-        # 「這一版還沒選」（Phase 9C Step 9C.4）：可開列的 `choice` 一併算好的總數與讀不到的理由。板上沒有這一格（舊板）＝None，
+        # 「尚無選擇或已到期」（Phase 9C Step 9C.4）：可開列的 `choice` 一併算好的總數與讀不到的理由。板上沒有這一格（舊板）＝None，
         # 讀的一方說「沒算（舊板）」——加法欄、不升版。**不進 freshness_identity**——選擇是使用者的（A5），不是認知變了。
         "choice_check": dict(board["choice_check"]) if board.get("choice_check") is not None else None,
         # 決策歷史跨敘事版本，與這一版是否還要提醒分開。舊板缺欄時不可當作未決定。
         "personal_decisions": board.get("personal_decisions"),
+        "research_revisions": board.get("research_revisions"),
         "attention_check": board.get("attention_check"),
         # 在門檻上（ROADMAP「邊緣門檻的遲滯與在門檻上計數器」，2026-11-01）：整個宇宙逐檔；板上沒有這一格（舊板）＝None，
         # 不是 []（INV-3）。**不進 freshness_identity**——市值每天在動，落不落在帶內不是認知變了。
@@ -2418,6 +2419,7 @@ def materialize_candidates(*, tickers: Sequence[str] | None = None, store: State
     from portfolio.looked_log import today_local
     attention.attach(board, today=today_local())
     _attach_open_choice(board)
+    _attach_revisions(board, today_local())
     # Phase 7 Step 7.0g-1：資料檢查（營收量級）——母體＝本輪全部個股頁，不跟閉環母體走；要換匯，所以只在這裡算
     # （closure-gate 每輪都跑，只讀結果）。失敗只記理由、候選板照寫——它不是候選狀態的前提。
     try:
@@ -2565,6 +2567,14 @@ def _attach_list_names(board: dict[str, Any]) -> None:
     board["names"] = names
 
 
+def _attach_revisions(board, day):
+    from .research_updates import build
+    try:
+        board["research_revisions"] = redact_private_paths(build(board, day))
+    except Exception as exc:
+        board["research_revisions"] = {"absence": f"個股版本差異未核（{type(exc).__name__}）"}
+
+
 def refresh_attention(today: date) -> dict:
     """在互動 writer 鎖內只更新名單的關注與提醒。保留原始行情、研究時間與完整宇宙。"""
     from engine_b import attention
@@ -2578,6 +2588,7 @@ def refresh_attention(today: date) -> dict:
     board = dict(board)
     attention.attach(board, today=today)
     _attach_open_choice(board, today=today)
+    _attach_revisions(board, today)
     board["content_digest"] = canonical_digest(board)
     store.write(board)
     return board["attention_check"]
@@ -2595,7 +2606,8 @@ def _personal_decisions(entries: Sequence[LookedEntry], trade_path: Path, today:
             raise ValueError("決定缺身分、日期或理由")
         if company in latest and at < latest[company][0]:
             return
-        latest[company] = (at, {"date": day.isoformat(), "choice": choice, "why": _redact_text(why),
+        latest[company] = (at, {"date": day.isoformat(), "recorded_at": at.isoformat(),
+                                "choice": choice, "why": _redact_text(why),
                                 "brief_id": brief, "until": until.isoformat() if until else None,
                                 "expired": until is not None and today >= until})
 
@@ -2626,8 +2638,8 @@ def _personal_decisions(entries: Sequence[LookedEntry], trade_path: Path, today:
 
 def _attach_open_choice(board: dict[str, Any], *, today: date | None = None, looked_path: Path | None = None,
                         trade_path: Path | None = None) -> None:
-    """首頁「這一版還沒選」（Phase 9C Step 9C.4 第 4 點；9C.5 拿掉短版 ③ 逐檔列的前置）：可開組每一列多一格 `choice`——
-    `{"pending": 這一版敘事還沒選（或等到條件已到期）, "wait_until": 等到條件還沒到期的那天, "wait_expired": 上次等的是什麼}`。
+    """首頁「尚無選擇或已到期」（Phase 9C Step 9C.4 第 4 點；9C.5 拿掉短版 ③ 逐檔列的前置）：可開組每一列多一格 `choice`——
+    `{"pending": 這家公司尚未選過（或等到條件已到期）, "wait_until": 等到條件還沒到期的那天, "wait_expired": 上次等的是什麼}`。
     判法與心跳「可開待你選」同一支（`portfolio.looked_log.split_open_choice`），不另寫一份。**唯讀**看了沒買的帳；
     帳讀不到＝每一列 `choice` 為 None、`choice_check.status="unavailable"`——不知道哪幾檔選過，不是「都還沒選」（INV-3）。
     2026-12-10 讀②修正 A：只問**做完的**（`alpha.candidates.page_done`，與心跳同一支）——沒做完的那幾列 `choice.not_done`
@@ -2895,7 +2907,15 @@ def materialize_daily(*, store: StateArtifactStore | None = None, day: date | No
     # private 路徑在組 artifact **之前**遮（digest 算的是遮過的內容；遮在後面會讓讀取端的 digest 對不上）
     brief_md = text(f"brief_{day.isoformat()}.md")
     from crons.early_cards import read as read_cards
+    from .research_updates import build as research_updates
+    try:
+        board, fresh = target.read("candidates")
+        updates = (research_updates(board, day, folder) if fresh.state == "fresh"
+                   else {"absence": "個股名單已過期"})
+    except Exception as exc:  # 局部查核失敗不擋短版，也不能把缺席當作沒有變化
+        updates = {"absence": f"個股變化未核（{type(exc).__name__}）"}
     payload = build_daily_artifact(day=day, brief_md=redact_private_paths(brief_md) if brief_md else None,
+                                   research_updates=redact_private_paths(updates),
                                    early_cards=redact_private_paths(read_cards(folder, day, brief_md)),
                                    digest=load_digest(day, out_dir=folder), radar_summary=radar_summary,
                                    touched=touched, missing_layers=missing, generated_at=generated_at)

@@ -79,6 +79,23 @@ def delivery_case(monkeypatch):
     return board, store, row
 
 
+def test_only_canonical_short_version_carries_notice_proofs(delivery_case, tmp_path, monkeypatch):
+    from crons import focus
+    now = delivery.NOW
+    delta = additions.collect(today=now.date(), now=now, send_dir=tmp_path)
+
+    def lines(*args, notices, **kwargs):
+        notices["OLD"] = {"line": "verified"}
+        return ["個人比較"]
+
+    monkeypatch.setattr(focus, "lines", lines)
+    for full in (True, False):
+        bundle = {}
+        assert "個人比較" in research_delivery.collect(delta, full=full, early_out=bundle)
+        assert "cards" in bundle
+        assert bundle.get("focus_delivery") == (None if full else {"OLD": {"line": "verified"}})
+
+
 @pytest.mark.parametrize("change", ["rewrite", "format", "retract", "move"])
 def test_period_end_version_stops_old_gate_in_both_deliveries(change, tmp_path, monkeypatch, delivery_case):
     from engine_b import auto_deep

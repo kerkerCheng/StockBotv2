@@ -234,6 +234,18 @@ Get-Content library\private\heartbeat\daily_task.log -Tail 30
 
 ### 排程 drain（`crons/scheduled_drain.py`）——第二個 Windows 工作，B 試跑（2026-12-06 使用者同意）
 
+**12/21 晨間交接與自動維護的 sandbox impact review 五步**
+
+12/21 逐檔送達補驗仍走原短版、薄卡封存及寄送流程。先核 `brief_send` 及內層收據當日已寄、分段全送、實寄短版和封存檔指紋相符，再逐檔比對 `focus_delivery` 與實際印出的行。另對昨日 drain_run 的日期、逐檔回報與收尾版次指紋。原回報遺失或改寫不合併。兩個入口直接讀同一份事件摘要、比較與下一查。實寄新事件的完整行也必須對得上，才可合併該事件。檔案不存在、舊版缺欄、單檔缺行、投遞不完整均不合併。寄出不代表使用者已讀。沒有新目錄、外發欄位、排程或寫入權限。查 `python -m pytest -q tests/test_focus.py tests/test_brief_send.py tests/test_phase10_maintenance.py`。
+
+方案 B 補充（§2.20）。只在原排程研究與互動研究加入 `python -m crons.focus compare 代號`，原入口的本機讀取，無新權限。只允許當日核心和觀察檔，用當前已物化的個人選擇及兩版敘事，原理由不可送搜尋。讀到最後一頁再回比較碼。新指令不改任何帳。既有寫入鎖、原生審核、私人檔案限制與人工 gate 照舊。07:45 只改原對話閱讀指示，不改時間、模型或權限。補跑 `python -m pytest -q tests/test_focus.py tests/test_research_updates.py tests/test_buyer_health_choice_9c4.py tests/test_open_two_gates.py tests/test_webapp_personal_decisions.py`。既有 APP 升級在寫入鎖內以 `webapp.materialize.refresh_attention(today_local())` 刷新同日名單，再重建每日頁。回退一起還原原閱讀指示和程式、重新物化，只讀既有選擇及等待。
+
+1. 未加排程。Windows 與互動共用既有研究流程，07:45 固定對話只讀實寄版。未加任何可寫的 APP 入口。只在既有物化階段讀本機兩版敘事。
+2. Codex 第一個命令獨立執行 `python scripts/writer_guard.py check`，驗 scheduled_drain 與當輪 lease_id，再處理既有工作。原有研究身分、人工核准、冷讀、來源限制及自動做深範圍照舊。未放寬命令、付費或網路權限。
+3. 清新件後、做深前再盤補查。若回待新件，回原流程。可接手只取一批，重複盤點報待核。指定參數只列件，不會自動查完。開場、收尾同看 `python -m crons.research_delivery` 和原有故事對版待辦，不因個人未選重寫。查核用第 0 頁「版次回報」，不自行製作。逐檔驗原文、批號、讀取版次、收尾與現行版本及關注身分。任何一份缺失或同檔重複只列未核。個人收據改變時，查核仍可讀。
+4. `python -m pytest -q tests/test_codex_drain_executor.py tests/test_scheduled_drain.py tests/test_codex_daily_acceptance.py tests/test_phase10_capacity.py tests/test_research_delivery.py tests/test_focus.py tests/test_research_updates.py tests/test_webapp_request_path.py`。驗同鎖、失敗隔離、派發重查、盤中換版、資料過期與無寫入。
+5. 下輪核 drain_run 的 writer_lock、supplements、focus_context、focus 與結束狀態。驗 `python -m crons.focus status` 與 APP。回退時還原這輪程式與原 07:45 對話的閱讀指示，保留收據及研究。只重建每日頁用 `python -m webapp materialize --daily`，不重寄。
+
 **10F.4 逐題核對與分工的 sandbox impact review 五步**
 
 1. 在同一個 Daily 和排程研究入口調整。預篩在原私人批次加配對清單，研究輪的 `python -m engine_b.research_handoff` 列當天原件與等待，帶 `--document <lead_id>` 才讀同版可核的題文。完整問題仍依原佇列處理。限本機、題文換版、時窗不符都不可沿用。舊批次無清單就列未核。Daily 完成預篩準備與完整性檢查、正式收尾成功且已釋鎖即可接手，後續心跳送達獨立。主題與原件在取文當時、研究接手時皆要能核來源和存取。預篩送出、逐字核引與交接都驗正文版本，台股重訊等自帶全文改版就重讀。結構化派工只列等待識別及類型，前輪同文待辦看 `also_pending`，回原盲讀入口核。語意標旗和判定各自記錄當輪正文版本，排程收尾只加計數。

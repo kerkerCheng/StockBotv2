@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -33,6 +33,7 @@ from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Route
 
 from .contracts import ARTIFACT_SCHEMA_VERSION, ArtifactUnavailable, board_rows, code_snapshot, code_status, max_age_hours
+from .contracts import decision_reference, focus_roster
 from .store import ArtifactStore, StateArtifactStore, resolve_state_dir
 
 API_VERSION = "v1"
@@ -224,6 +225,53 @@ def _personal_decision(board: Mapping[str, Any], company_id: str | None, brief_i
             "new_research": bool(brief_id and record.get("brief_id") and brief_id != record["brief_id"])}
 
 
+def _today_updates(request, board):
+    today = datetime.now(timezone(timedelta(hours=8))).date().isoformat()
+    if board.get("as_of") is not None or board.get("today") != today:
+        return {}
+    try:
+        daily, fresh = _state(request).read("daily")
+    except ArtifactUnavailable:
+        return {}
+    updates = daily.get("research_updates") or {}
+    if fresh.state != "fresh" or daily.get("as_of") != board["today"] or updates.get("date") != board["today"]:
+        return {}
+    return updates
+
+
+def _update_for(updates, board, ticker, cid, brief_id, level=None):
+    decision = (board.get("personal_decisions") or {}).get(cid) or {}
+    result = {}
+    for source in (updates, board.get("research_revisions") or {}):
+        row = (source.get("rows") or {}).get(ticker) or {}
+        if (not cid or not brief_id or row.get("company_id") != cid or row.get("brief_id") != brief_id
+                or row.get("day") != board.get("today")):
+            continue
+        # 選擇只改比較基準，不能抹掉同一份研究的晨間核查。
+        if source is updates and row.get("check") and level in ("core", "observe") and row.get("level") == level:
+            result["check"] = row["check"]
+            comparison = row.get("cumulative")
+            if comparison and comparison.get("reference") and comparison["reference"] == decision_reference(decision):
+                result["cumulative"] = {k: comparison[k] for k in (
+                    "since", "effect", "reason", "revisit", "continuing", "label", "summary") if k in comparison}
+        if "revision" in row and row.get("previous") == decision.get("brief_id"):
+            result["revision"] = row["revision"]
+        if result:
+            result.update({k: row[k] for k in ("day", "stake", "disproof") if k in row})
+    return result or None
+
+
+def _coverage(updates, board):
+    """只檢查物化後的名單異動。來源與原文的判定完全沿用晨報，不解析提示文字。"""
+    current = focus_roster(board)
+    morning = updates.get("roster") or {}
+    gaps = set(updates.get("unverified") or ())
+    if morning or updates.get("date"):
+        gaps.update(t for t in current.keys() | morning.keys() if current.get(t) != morning.get(t))
+    return {"research_incomplete": updates.get("incomplete") is not False or bool(gaps),
+            "research_gaps": sorted(gaps)}
+
+
 def _home_list(request: Request, items: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     """首頁名單（Phase 9C 修訂 A11「照顧得來的才上頁」）：候選板的每一檔一行一個燈。燈與字、名字、差什麼都由物化寫好
     （`light`、`names`、`page_gap_labels`），這裡只照組序分組、組內照代號；**沒有排序控制、不比數值**。
@@ -235,6 +283,7 @@ def _home_list(request: Request, items: Sequence[Mapping[str, Any]]) -> dict[str
         return {"groups": [], "count": 0, "absence": f"候選板讀不到：{exc.reason}",
                 "remedy": "python -m webapp materialize --candidates", "note": LIST_NOTE}
     pages = {str(row.get("ticker") or "").upper(): row for row in items}
+    updates = _today_updates(request, payload) if _freshness.state == "fresh" else {}
     names = payload.get("names") or {}
     gap_labels = payload.get("page_gap_labels") or {}
     buckets: dict[str, list[dict[str, Any]]] = {str(g.get("key")): [] for g in payload.get("list_lights") or ()}
@@ -261,6 +310,9 @@ def _home_list(request: Request, items: Sequence[Mapping[str, Any]]) -> dict[str
             "light": light.get("key"), "label": "研究暫不看好" if light.get("label") == "不要" else light.get("label"),
             "has_page": page is not None,
             "personal_decision": decision,
+            "research_update": (_update_for(updates, payload, ticker, row.get("company_id"), row.get("brief_id"),
+                                            (row.get("attention") or {}).get("level"))
+                                if _freshness.state == "fresh" and payload.get("as_of") is None else None),
             "gaps": [gap_labels.get(g, g) for g in gaps],
             # 「還沒選」（9C.4）：候選板可開那一列的 `choice`（物化時與心跳「可開待你選」同一支判的），名單才與短版 ③
             # 一一對上（§0 第 5 條）；2026-12-10 讀②修正 A 起只問做完的——沒做完的 `choice.pending` 為 False、不亮
@@ -288,6 +340,7 @@ def _home_list(request: Request, items: Sequence[Mapping[str, Any]]) -> dict[str
                "absence": (check.get("reason") if isinstance(check, Mapping) else None)
                or "這一版候選板沒算「還沒選」（舊板）——重跑 `python -m webapp materialize --candidates`"})
     return {"groups": groups, "count": len(seen), "done": counts.get("done"), "choice": choice,
+            **_coverage(updates, payload),
             "attention_errors": (payload.get("attention_check") or {}).get("errors"),
             "attention_levels": (payload.get("attention_check") or {}).get("levels"),
             "pages": sum(1 for g in groups for r in g["rows"] if r["has_page"]),
@@ -462,7 +515,7 @@ async def stock_detail(request: Request) -> Response:
     decision = {"absence": "此頁未載入決策紀錄"}
     if payload.get("point_in_time_mode") == "current" and payload.get("as_of") is None:
         try:
-            board, _ = _state(request).read("candidates")
+            board, board_fresh = _state(request).read("candidates")
         except ArtifactUnavailable:
             decision = {"absence": "名單讀不到，無法核對決策紀錄"}
         else:
@@ -471,6 +524,12 @@ async def stock_detail(request: Request) -> Response:
                           if line.get("key") == "candidate:state"), None)
             brief_id = state.get("brief_id") if isinstance(state, Mapping) else None
             decision = _personal_decision(board, payload.get("company_id"), brief_id)
+            row = next((r for r in board_rows(board) if r.get("company_id") == payload.get("company_id")
+                        and r.get("ticker") == payload.get("ticker") and r.get("brief_id") == brief_id), None)
+            if row and board_fresh.state == "fresh" and board.get("as_of") is None:
+                body["research_update"] = _update_for(_today_updates(request, board), board, payload.get("ticker"),
+                                                      payload.get("company_id"), brief_id,
+                                                      (row.get("attention") or {}).get("level"))
     body["personal_decision"] = decision
     return _json(body)
 

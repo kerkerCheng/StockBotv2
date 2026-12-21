@@ -148,15 +148,28 @@ def _standing() -> dict:
         _entry("co:nope", "ib_nope", "不要", None),
         _entry("co:wait", "ib_wait", "等到條件", date(2026, 12, 20)),
         _entry("co:back", "ib_back", "等到條件", date(2026, 12, 9)),             # 今天到期：列回來重問
-        _entry("co:rev", "ib_rev_old", "不要", None),                            # 選的是舊版：換版再問
+        _entry("co:rev", "ib_rev_old", "不要", None),                            # 單純換版不再問
     ])
 
 
 def test_split_open_choice_is_the_one_rule() -> None:
     pending, waiting = ll.split_open_choice(_open_rows(), _standing(), today=date(2026, 12, 9))
-    assert [r["ticker"] for r in pending] == ["NEW", "BACK", "REV"]
+    assert [r["ticker"] for r in pending] == ["NEW", "BACK"]
     assert pending[1]["wait_expired"] == {"until": "2026-12-09", "why": "理由"}
     assert [(r["ticker"], last.until.isoformat()) for r, last in waiting] == [("WAIT", "2026-12-20")]
+
+
+def test_latest_choice_survives_multiple_versions_until_actual_deadline():
+    entries = [_entry("co:rev", "ib_0", "不要", None),
+               _entry("co:rev", "ib_1", "等到條件", date(2026, 12, 25), at=2)]
+    for key in ("ib_0", "ib_1", "ib_5"):
+        rows = [dict(_open_rows()[-1], brief_id=key)]
+        pending, waiting = ll.split_open_choice(rows, ll.standing(entries), today=date(2026, 12, 24))
+        assert not pending and waiting[0][1] == entries[-1]
+        pending, waiting = ll.split_open_choice(rows, ll.standing(entries), today=date(2026, 12, 25))
+        assert not waiting and pending[0]["wait_expired"]["until"] == "2026-12-25"
+    entries.append(_entry("co:rev", "ib_0", "不要", None, at=2))
+    assert ll.split_open_choice(rows, ll.standing(entries), today=date(2026, 12, 26)) == ([], [])
 
 
 def test_heartbeat_and_materialize_both_call_the_one_rule() -> None:
@@ -173,9 +186,9 @@ def test_the_board_carries_choice_on_open_rows(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(ll, "load", lambda _path=None: (list(_standing_entries()), []))
     _attach_open_choice(board, today=date(2026, 12, 9))
     got = {r["ticker"]: r["choice"] for r in board["groups"]["open"]}
-    assert {t for t, c in got.items() if c["pending"]} == {"NEW", "BACK", "REV"}
+    assert {t for t, c in got.items() if c["pending"]} == {"NEW", "BACK"}
     assert got["WAIT"]["wait_until"] == "2026-12-20" and got["BACK"]["wait_expired"]["until"] == "2026-12-09"
-    assert board["choice_check"] == {"status": "ok", "pending": 3, "waiting": 1, "not_done": 0, "reason": None}
+    assert board["choice_check"] == {"status": "ok", "pending": 2, "waiting": 1, "not_done": 0, "reason": None}
 
 
 def test_not_done_open_rows_are_not_asked(monkeypatch) -> None:
@@ -189,9 +202,9 @@ def test_not_done_open_rows_are_not_asked(monkeypatch) -> None:
     monkeypatch.setattr(ll, "load", lambda _path=None: (list(_standing_entries()), []))
     _attach_open_choice(board, today=date(2026, 12, 9))
     got = {r["ticker"]: r["choice"] for r in board["groups"]["open"]}
-    assert {t for t, c in got.items() if c["pending"]} == {"BACK", "REV"}
+    assert {t for t, c in got.items() if c["pending"]} == {"BACK"}
     assert got["NEW"] == {"pending": False, "wait_until": None, "wait_expired": None, "not_done": True}
-    assert board["choice_check"]["pending"] == 2 and board["choice_check"]["not_done"] == 1
+    assert board["choice_check"]["pending"] == 1 and board["choice_check"]["not_done"] == 1
 
 
 def _standing_entries():

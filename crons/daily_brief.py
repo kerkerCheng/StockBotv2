@@ -10,7 +10,7 @@ Websearch 大事件 TL;DR、幾件事待我決定、健康度等等」。
    還沒分類（其中無內文）、研究到終局幾條（入圖包／已入圖／停放；lead 的轉移紀錄 10-07 起才有）、待查（9E.1 前叫「待深挖」）。
 ② 市場大事：雷達收據收下的每一則（完整事實 → 現在的處置）；收據不在才退回 LLM 摘要。
 ③ 待你決定：pq2 要你決定的每一條，一條一塊（主詞、go 是什麼、不含什麼、圖會變什麼、建議）；前面是「可開待你選」——
-   起始門都過、這一版敘事你還沒選的檔（進／不要／等到條件；2026-11-03 盲點修法第 18＋16 條），沒有編號、不進批次指令。
+   起始門都過、尚無個人選擇或已到重看日的檔（進／不要／等到條件；2026-11-03 盲點修法第 18＋16 條），沒有編號、不進批次指令。
 ③b 等你提供的文件：向你要文件的每一條，**獨立一區、批次 go 不收**——提供文件才算 go（同日使用者：「隔離一區讓我知道
    也不要讓我直接 go 提供文件才算 go」；名單只有 `todo.document_requests()` 一份）。
 ④ 狀態與健康度：**每天都印**的基本狀態（daily 步數與出錯的步驟、候選四格檔數與最老滯留、你的決定、watch 今日醒／
@@ -627,7 +627,7 @@ def _open_choice_block(lines: Sequence[str] | None, problem: str | None, waiting
                        stale: bool = False, no_card: int = 0, *, total: int | None = None,
                        departed: Sequence[str] | None = None, since: str | None = None,
                        full_reason: str | None = None) -> list[str]:
-    """③ 的「可開待你選」（2026-11-03 第 18＋16 條；決定紀錄 §10.1 停止條件第一子句量的就是它）：起始門都過、這一版敘事
+    """③ 的「可開待你選」（2026-11-03 第 18＋16 條；決定紀錄 §10.1 停止條件第一子句量的就是它）：起始門都過、這家公司
     你還沒選（或等到條件已到期）的檔。進／不要／等到條件是你的，所以住 ③；沒有 pq2 編號、不進批次指令；0 檔不印（④ 候選
     那一行照印可開 0）——但還有等到條件在等時，那一句照印（`open_waiting_line`）。`stale`＝候選板比它讀的事件舊：
     名單照印、標題註明可能過期（failure log #108 第 2 次：11-13 短版印 33、當天實際 14；細節與重跑命令在 ④）。
@@ -654,7 +654,7 @@ def _open_choice_block(lines: Sequence[str] | None, problem: str | None, waiting
     note = "——⚠ 候選板比它讀的事件舊，這份名單可能過期（見 ④）" if stale else ""
     cards = f"｜其中 {no_card} 檔還沒有三條線卡，那幾行只印敘事的已定價答案" if no_card else ""
     why = f"｜{full_reason}，這一次逐檔列" if full_reason else ""
-    return [f"**可開 {len(lines)} 檔待你選**（起始門都過、這一版敘事你還沒選；已定價是脈絡、不是門檻{cards}{why}）{note}",
+    return [f"**可開 {len(lines)} 檔待你選**（起始門都過、尚無個人選擇或已到重看日；已定價是脈絡、不是門檻{cards}{why}）{note}",
             *lines, *([waiting] if waiting else []), OPEN_CHOICE_ANSWER_LINE]
 
 
@@ -695,8 +695,8 @@ def missing_layer_lines(rows: Sequence[Mapping[str, Any]] | None, *, problem: st
 #: 回法那一行（兩種印法共用）。
 OPEN_CHOICE_ANSWER_LINE = (
     "- 回法：進＝下單後照成交記；不要／等到條件＝看了沒買 `python scripts/record_trade.py looked --symbol <代號> "
-    "--choice 不要|等到條件 --why … [--until YYYY-MM-DD]`——不要＝這一版不再列；等到條件＝到期那天（不給＝30 天後）"
-    "列回來重問；敘事換版一律再問")
+    "--choice 不要|等到條件 --why … [--until YYYY-MM-DD]`——不要＝沿用原選擇；等到條件＝到期那天（不給＝30 天後）"
+    "提醒。研究換版不必重選，原理由動搖或條件觸及另列，無須逐檔回覆")
 
 
 def decisions_block(*, actionable: Sequence[Mapping[str, Any]] | None, problem: str | None,

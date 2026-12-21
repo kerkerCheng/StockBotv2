@@ -327,7 +327,6 @@ function personalDecision(d, detail = false) {
   }
   title.append(el('strong', 'decision-choice', d.choice), el('span', 'decision-date', d.date));
   if (d.until) title.appendChild(el('span', 'decision-date', (d.expired ? '等待已到期 ' : '重看日 ') + d.until));
-  if (d.new_research) title.appendChild(el('span', 'decision-update', '有新研究'));
   box.appendChild(el('span', 'decision-reason', d.why || '當時未留理由'));
   return box;
 }
@@ -336,6 +335,34 @@ function personalDecision(d, detail = false) {
    我想完全改善這件事」「這一堆日期 你覺得可以嗎？ 要不要用燈號」）：一檔一行一個燈。組序、組內順序、燈與字、差什麼都由
    後端給（`/api/v1/stocks` 的 `list`；物化寫在候選板），前端不排、不命名、不比數值。有顏色的燈只給做完的檔，只有它們
    點得進去。另列本人上次決定，研究換版仍保留當時日期與原文。 */
+function researchUpdate(update, decision, detail = false) {
+  const change = update?.revision;
+  const check = update?.check;
+  const total = update?.cumulative;
+  const show = check && (detail || !check.quiet || total);
+  if (!decision?.new_research && !show && !total) return null;
+  const box = el('span', 'auto-research' + (detail ? ' auto-detail' : ''));
+  if (show) {
+    box.appendChild(el('span', 'change-impact', update.day.slice(5).replace('-', '/') + ' ' + check.direction
+      + '｜' + check.summary));
+  }
+  if (total) {
+    box.appendChild(el('span', total.revisit ? 'change-summary' : 'change-impact',
+      total.label + '｜' + total.summary));
+  }
+  if (show) box.appendChild(el('span', 'change-stake', check.next_step));
+  if (decision?.new_research && (detail || !total)) {
+    const labels = change?.sections || [];
+    const when = change?.date ? change.date.slice(5).replace('-', '/') + ' ' : '';
+    const delta = labels.length ? '更新了' + labels.join('、') : change ? '敘事換版' : '敘事換版，差異待核';
+    box.appendChild(el('span', 'change-stake', when + '與上次選擇相比，' + delta
+      + (!total ? '。對原理由的影響待核' : '')));
+  }
+  if (update?.stake && (detail || decision?.new_research)) box.appendChild(el('span', 'change-stake', '在追什麼　' + update.stake));
+  if (detail && update?.disproof && !show) box.appendChild(el('span', 'change-stake', '什麼會推翻　' + update.disproof));
+  return box;
+}
+
 function listRow(r) {
   const row = el(r.has_page ? 'a' : 'div', 'list-row' + (r.has_page ? '' : ' no-page'));
   if (r.has_page) row.href = '#/' + encodeURIComponent(r.ticker);
@@ -348,7 +375,8 @@ function listRow(r) {
   // 沒做深的那一組，組名就是燈的字——列上只印差什麼；其餘照印燈的字（可開・軌別、缺什麼、卡在哪、已持有）
   if (r.light !== 'not_done') tail.appendChild(el('span', 'list-label', r.label || ''));
   (r.lamps || []).forEach((t) => {
-    const text = t === '還沒選' && r.personal_decision?.choice !== null ? '本版待確認' : t;
+    const text = t === '本版待確認' ? (r.personal_decision?.expired ? '等待到期，可重看' : '未核對個人選擇')
+      : t === '還沒選' ? '尚無選擇' : t;
     tail.appendChild(el('span', 'list-lamp', text));
   });
   if ((r.gaps || []).length) tail.appendChild(el('span', 'list-gaps', '差：' + r.gaps.join('、')));
@@ -362,6 +390,8 @@ function listRow(r) {
     tail.appendChild(el('span', 'decision-date', '尚無決定紀錄'));
   }
   row.appendChild(tail);
+  const change = researchUpdate(r.research_update, r.personal_decision);
+  if (change) row.appendChild(change);
   if (r.personal_decision?.choice) row.appendChild(personalDecision(r.personal_decision));
   return row;
 }
@@ -420,6 +450,11 @@ async function renderList(mode) {
   const levels = list.attention_levels || [];
   const byAttention = mode === 'attention' && levels.length;
   app.appendChild(viewToggle(byDecision ? 'decisions' : byLayer ? 'layer' : byAttention ? 'attention' : 'state', levels.length));
+  app.appendChild(el('p', 'note', '例行研究自動更新。原理由動搖、條件觸及或到期才提醒重看，無須逐檔回覆。'));
+  if (list.research_incomplete) {
+    const gaps = list.research_gaps || [];
+    app.appendChild(el('p', 'warn', '本輪逐檔查核未齊。' + (gaps.length ? '未核或名單變動　' + gaps.join('、') : '沒有提示的公司仍可能有新消息。')));
+  }
   const rows = groups.flatMap((g) => g.rows || []);
   const incomplete = rows.some((r) => !r.personal_decision || r.personal_decision.absence);
   if (incomplete) app.appendChild(el('p', 'warn', '決策紀錄未完整載入，無法確認所有歷史決定。'));
@@ -473,7 +508,7 @@ async function renderList(mode) {
       `${g.light || ''}${g.label} ${g.key === 'held' && list.held_unverified ? '未驗' : g.count}`).join('｜')
       + `｜有頁 ${list.pages}`
       // 「還沒選」與等到條件的檔數（9C.4；與短版 ③「可開待你選」同一個判法）；讀不到印「未驗」
-      + `｜本版待確認 ${typeof (list.choice || {}).pending === 'number' ? list.choice.pending : '未驗'}`
+      + `｜尚無選擇或到期 ${typeof (list.choice || {}).pending === 'number' ? list.choice.pending : '未驗'}`
       + ((list.choice || {}).waiting ? `｜等到條件 ${list.choice.waiting}` : '')));
   }
   if (!byDecision && list.note) app.appendChild(mdParagraph(list.note));
@@ -978,6 +1013,8 @@ async function renderDetail(ticker) {
   const status = statusLine(view);
   const { body, checks } = stockPage(payload, view);
   app.appendChild(personalDecision(payload.personal_decision, true));
+  const change = researchUpdate(payload.research_update, payload.personal_decision, true);
+  if (change) app.appendChild(change);
   const recap = researchRecap(view, checks);
   if (recap) app.appendChild(recap);
   app.append(priceTopBlock(payload), status, body);
@@ -1783,9 +1820,9 @@ function reviewPrompt(payload) {
 function reviewButton(payload) {
   const box = el('div', 'reading-actions');
   const button = el('button', 'ask-btn', '我要看這檔');
-  button.title = '複製指令，貼到本專案的對話後開始查核';
+  button.title = '選用。複製指令，貼到本專案的對話後加查並列入核心';
   button.type = 'button';
-  const status = el('span', 'dim ask-status', '複製指令，貼到對話後開始');
+  const status = el('span', 'dim ask-status', '選用。要額外查核並列入核心才需複製，例行更新免操作。');
   status.setAttribute('role', 'status');
   box.appendChild(button);
   box.appendChild(status);

@@ -434,8 +434,13 @@ def _cmd_drain(args: argparse.Namespace) -> int:
             from engine_b import research_review
 
             print(research_review.status(date.today()).detail())
+    supplements = getattr(args, "supplements", False)
+    if supplements:
+        limit = min(12, limit)
     try:
-        held_tickers, held_company_ids = _held(strict=is_default_store)
+        # 清完新件再盤點補查時，沒有新件要排序，不需要為空清單連線取持股。
+        held_tickers, held_company_ids = ((frozenset(), frozenset()) if supplements and not candidates
+                                          else _held(strict=is_default_store))
     except PriorityContextError as exc:
         print(f"錯誤：pq1 priority context 無法讀取：{exc}", file=sys.stderr)
         return 2
@@ -462,7 +467,8 @@ def _cmd_drain(args: argparse.Namespace) -> int:
     deferred_titles = checks.get("title_retry", 0) + checks.get("title_withheld", 0)
     actionable = pending_count - deferred_titles
     waiting = any(fired.values())
-    room = 0 if actionable or classification_gaps or waiting else max(0, limit - len(lead_batch))
+    blocked = bool(actionable or classification_gaps or waiting or (supplements and candidates))
+    room = 0 if blocked else max(0, limit - len(lead_batch))
     probes = []
     if is_default_store and room:
         from datetime import datetime, timezone
@@ -477,6 +483,10 @@ def _cmd_drain(args: argparse.Namespace) -> int:
         print("等待待核或敘事仍待處理，補查本批未派，原件仍留原佇列。", file=sys.stderr)
     probe_batch, check_batch, review_batch = coverage_review.allocate(
         groups, probes, overdue, room=room, day=current.astimezone(coverage_review.TPE).date())
+    if supplements:
+        print("補查盤點", "待新件" if blocked else "可接手", len(probe_batch),
+              sum(r["topic"] == "轉述" for r in check_batch), sum(r["topic"] == "跨題" for r in check_batch),
+              len(review_batch), file=sys.stderr if args.json else sys.stdout)
     if checks.get("input"):
         print(f"漏件核對 {checks}，本批另派 {len(check_batch)}，搜尋標題在段 0 補分", file=sys.stderr)
     subjects = [lead["lead_id"] for _, lead in lead_batch]
@@ -1324,6 +1334,7 @@ def build_parser() -> argparse.ArgumentParser:
                          help="逗號分隔的已追蹤 ticker；省略時由 lifecycle/cohort 自動導出")
     p_drain.add_argument("--routine-config", default=str(routine_config.DEFAULT_CONFIG))
     p_drain.add_argument("--json", action="store_true")
+    p_drain.add_argument("--supplements", action="store_true", help="新件清完、做深前重新盤點一次早期、轉述、跨題及歷史回閱")
     p_drain.set_defaults(func=_cmd_drain)
 
     cli_vocab = _cli_vocabulary()
