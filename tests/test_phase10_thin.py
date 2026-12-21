@@ -108,6 +108,79 @@ def test_link_only_exact_company_and_edition(tmp_path, state):
     assert batch()["cards"][0]["question"] == c["question"]
 
 
+def test_stocks_and_detail_reconcile_the_same_page_before_showing_a_card(tmp_path):
+    """經過真正兩個入口，避免只有詳頁把個股版本交給核對步驟。"""
+    import asyncio
+    from identity.registry import get_registry
+    from webapp import api
+
+    ticker, day = "LPK.DE", NOW.date()
+    cid = get_registry().company_id_for_ticker(ticker)
+    store = leads.empty_store()
+    lid, watch = subject(store)
+    store["leads"][lid]["company_id"] = cid
+    initial = dict(company_id=cid, ticker=ticker, group="pass", declared="pass", page_gaps=[],
+                   story_id="s1", brief_id="b1", reason="尚未驗收", reason_story="等待買方")
+    board_row, detail_row = dict(initial), dict(initial)
+    board = dict(today=str(day), groups={"pass": [board_row]},
+                 list_lights=[{"key": "not_done", "label": "未成頁"}])
+    period = SimpleNamespace(since=NOW - timedelta(days=1), until=NOW, path_versions={})
+    batch = cards.project(store, [watch], board, period)
+    cards.freeze(tmp_path / f"brief_{day}.md", day, "晨報", batch)
+    daily = dict(as_of=str(day), early_cards=cards.read(tmp_path, day, "晨報"))
+    [frozen] = daily["early_cards"]["cards"]
+    line = {"key": "candidate:state", "datum": {"value": detail_row}}
+    page = dict(point_in_time_mode="current", as_of=None, company_id=cid, ticker=ticker,
+                overview={"ticker": ticker}, view={"candidate": {"lines": [line]}})
+    fresh = SimpleNamespace(state="fresh", to_dict=lambda: {"state": "fresh"})
+    snapshots = [(ticker, page, fresh, None)]
+    files = SimpleNamespace(read_all=lambda: iter(snapshots), read=lambda _: (page, fresh), directory=tmp_path)
+    states = {"candidates": board, "daily": daily}
+    app = SimpleNamespace(state=SimpleNamespace(store=files, state_store=SimpleNamespace(
+        read=lambda kind: (states.get(kind, {}), fresh))))
+    request = SimpleNamespace(app=app, path_params={"ticker": ticker})
+
+    def home():
+        data = json.loads(asyncio.run(api.stocks(request)).body)
+        [row] = [row for g in data["list"]["groups"] for row in g["rows"]]
+        return row
+
+    def detail():
+        return json.loads(asyncio.run(api.stock_detail(request)).body)
+
+    assert home()["early_cards"] == detail()["early_cards"]
+    assert home()["early_cards"][0]["question"] == frozen["question"]
+    for changed in (detail_row, board_row):
+        for key in ("story_id", "reason", "reason_story", "brief_id", "gate_blocked_at"):
+            changed[key] = "新版"
+            for response in (home(), detail()):
+                assert response.get("early_pending") and "early_cards" not in response, key
+            changed.clear()
+            changed.update(initial)
+    # 先換個股、後換名單也不能讓晨間理由重新出現。
+    detail_row.update(story_id="s2")
+    board_row.update(story_id="s2")
+    assert home()["early_pending"] and detail()["early_pending"]
+    detail_row.update(initial)
+    board_row.update(initial)
+    assert home()["early_cards"] == detail()["early_cards"]
+    # 原本應有頁但檔案缺失要待核。確實無頁的公司沿用名單閱讀。
+    snapshots.clear()
+    assert home()["early_pending"] and "early_cards" not in home()
+    board_row["page_gaps"] = ["card"]
+    assert not home()["has_page"] and home()["early_cards"][0]["question"] == frozen["question"]
+    snapshots.append((ticker, None, None, "讀檔失敗"))
+    assert home()["early_pending"] and "early_cards" not in home()
+    snapshots[:] = [(ticker, page, fresh, None)]
+    board_row["page_gaps"] = []
+    page["view"]["candidate"]["lines"] = []
+    assert home()["early_pending"] and detail()["early_pending"]
+    page["view"]["candidate"]["lines"] = [line]
+    page["point_in_time_mode"] = "historical"
+    assert "early_cards" not in home() and "early_cards" not in detail()
+    assert frozen["context"].endswith("等待買方")
+
+
 def test_early_render_on_list_detail_and_daily():
     import shutil
     import subprocess
