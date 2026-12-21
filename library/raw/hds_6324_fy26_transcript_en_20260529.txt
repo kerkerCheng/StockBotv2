@@ -1,0 +1,41 @@
+SOURCE: Harmonic Drive Systems Inc.（6324）"The transcript of Presentation on Business Results for the Fiscal Year Ending March 31, 2026"（公司官方英文逐字稿）
+URL: https://contents.xj-storage.jp/xcontents/AS06879/bfb9d3c1/9dc1/4a5e/946b/0ff03986f215/20260529194354908s.pdf
+PUBLISHED: 2026-05-29（xj-storage 清單 publishDate；日文書き起こし 2026-05-22）
+RETRIEVED: 2026-12-21（urllib 下載 PDF，pypdf 抽字，逐行照抄；彎撇號改直撇號、行尾空白去掉）
+NOTE: issuer 一手（自述）。**以前就公開、原敘事漏讀的舊資料**（round 1 只讀了同日英文簡報）。用途：北美 AI 機器人訂單集中在 Q1 與 Q4、FY2025/3 有特定客戶大單、人形進度落後於上一版中計、價格壓力已織入 133 億目標、自研致動器策略、「兩年前太依賴單一 AI 機器人」。
+
+【p.8 地域別受注】
+In the North America region, demand was generally firm, but the level of orders received increased in Q1 and
+Q4 when many orders for AI robots were received.
+
+【p.9 用途別受注】
+the previous year, but in the fiscal year ended March 31, 2025, a large order for reduction gears for AI robots
+from a specific customer was included. For example, as you can see on the far left of the graph, orders for
+industrial robots in Q1 of 2024 totaled JPY3 billion, but if you exclude orders for AI robots, the figure would
+be JPY2.2 billion.
+On the other hand, orders for robots in Q4 of the latest fiscal year (the rightmost graph) totaled JPY4 billion,
+but if we exclude orders for AI robots, the figure would be JPY3.7 billion,
+
+【p.23 AI ロボット売上見通し】
+These are sales assumptions and estimates. Compared to the past, these projections may appear somewhat
+conservative; however, customer inquiries remain highly dynamic. Especially in the North American market,
+which is our target market, we expect that the figures for this level may be brought forward,
+
+【p.27 前中計の振り返り】
+the growth at the existing-use level is about the same as we had assumed in our plan. However, we have not
+been able to make the same progress with AI robots that we had originally intended.
+This is not simply a matter of production capacity; rather, it is due to the fact that the pace of social
+implementation among the AI robot manufacturers and start -ups we are targeting has slowed considerably
+compared to our initial expectations
+
+【Q&A：Isayama 問單價；Maruyama 答】
+our target customers are in North America, and they want to complete their supply chain in the US and Japan
+if possible. In this context, we are currently selling reducers individually at a reasonable price, but we believe
+that there will be price pressure as the volume of reducers increases. We have incorporated such price
+pressure into the amount we have just mentioned, at a level we have assumed.
+can supply and the added value we can provide. If we were simply to supply large quantities of gearboxes on
+their own, we would have no choice bu t to set a price that reflects that. However, even in such a situation,
+we have an estimate that we can surely earn a profit margin.
+
+【Q&A：Maruyama 答中計目標】
+explanation, two years ago we were too dependent on a single AI robot for our growth.

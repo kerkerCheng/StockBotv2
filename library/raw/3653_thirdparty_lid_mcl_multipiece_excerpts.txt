@@ -1,0 +1,29 @@
+SOURCE: 第三方與對手／晶片端文件四份：(1) TrendForce News〈TSMC Eyes Chip-Level Microchannel Cooling as AI System Power Could Rise 6x in Five Years〉；(2) IEEE Spectrum〈Intel Upgrades Chip Packaging for Bigger AI〉（Samuel K. Moore）；(3) AMD〈Radiation Tolerant Versal AI Core Series Data Sheet (DS946)〉Lidless Flip-Chip Packages 節；(4) Solstice Advanced Materials（Honeywell 電子材料分拆）FY2025 Form 10-K
+URL: (1) https://www.trendforce.com/news/2026/09/02/news-tsmc-eyes-chip-level-microchannel-cooling-as-ai-system-power-could-rise-6x-in-five-years/ (2) https://spectrum.ieee.org/intel-advanced-packaging-for-ai-2672216743 (3) https://docs.amd.com/r/en-US/ds946-xqr-versal-ai-core/Lidless-Flip-Chip-Packages (4) https://www.sec.gov/Archives/edgar/data/2064953/000206495326000008/sols-20251231.htm
+PUBLISHED: (1) 2026-09-02 (2) 2025-06-08 (3) 2025-02-19（Rev 1.2） (4) 2026-02-19（EDGAR 申報日）
+RETRIEVED: 2026-12-21（全部 WebFetch 逐字轉錄；單句上限 125 字元，部分為片段）
+STORAGE: 經抓取工具轉錄、本機未核原檔
+NOTE: (1) 是媒體轉述台積電先進封裝研發處長在 SEMICON Taiwan 2026 的演講（第三方轉述，來源註明引用鉅亨、工商、經濟日報）：MCL 在台積電研發路線上，沒有年份、沒有供應商。(2) 是英特爾 ECTC 2025 論文的媒體報導：大封裝改用「分件組裝的均熱片」加補強件，理由是基板翹曲與均熱片不平——這是「多片式上蓋」的晶片／封裝端理由。(3) AMD 規格書把 lid 與 heat spreader 視為同一件（「lid (heat spreader)」），無蓋時改加補強環。(4) 對手（Honeywell 系）自述有 integrated heat spreaders，未給產能、客戶名。
+
+【(1) TrendForce 2026-09-02】
+"TSMC Advanced Packaging R&D Director James Chen said at SEMICON Taiwan 2026"
+"Current liquid-cooling designs typically place a cold plate on top of the chip package"
+"Chen noted that while TIMs help fill gaps between the chip, lid, and cold plate, they also add thermal resistance."
+"The next step is to integrate microchannels into the package lid, shortening the heat-transfer path."
+"TSMC has included the technology in its R&D roadmap and is working toward integrating it with advanced packaging"
+
+【(2) IEEE Spectrum 2025-06-08】
+"An integrated piece of metal called a heat spreader is key to that"
+"The package substrate can warp, and the metal heat spreader itself might not stay perfectly flat"
+"so it might not touch the tops of the hot dies it’s supposed to be sucking the heat from."
+"Intel’s solution was to assemble the integrated heat spreader in parts rather than as one piece."
+"This allowed the company to add extra stiffening components, among other things, to keep everything flat and in place."
+"“Keeping it flat at higher temperatures is a big benefit for reliability and yield,” says Manepalli."
+
+【(3) AMD DS946 Lidless Flip-Chip Packages】
+"removing the lid (heat spreader) and the thermal interface material allows for direct contact"
+[轉錄工具摘要，非原文：無蓋封裝在基板周邊加 stiffener ring 以提升剛性與共面度；散熱器須避開補強環。]
+
+【(4) Solstice FY2025 10-K, Business and Products】
+"and thermal solutions such as integrated heat spreaders and thermal interface materials."
+"We also collaborate with leading semiconductor manufacturers and OEMs to provide premium thermal solutions,"

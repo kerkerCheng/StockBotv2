@@ -1,0 +1,14 @@
+SOURCE: Vertiv Holdings Co（CIK 0001674101）SEC XBRL companyfacts，10-K 年度值 2019–2025
+URL: https://data.sec.gov/api/xbrl/companyfacts/CIK0001674101.json
+PUBLISHED: 各值所屬 10-K 申報日（2023–2025 年值取自 2026-02-13 申報之 10-K，accn 0001674101-26-000008；2019–2022 取自各自最晚 10-K）
+RETRIEVED: 2026-12-21（urllib 通用 UA；原 JSON 存 dl/sec_vrt/facts.json；tools/sec_facts.py 抽 frame=CYyyyy、form=10-K）
+NOTE: 結構化法定申報（mechanical）。同業常態對照用：Vertiv 是液冷系統（CDU、機櫃、冰水機）＋電源＋服務的整合商，毛利率含服務，不是純冷板廠——只當「整櫃／系統層」毛利率的上緣參考。單位 USD。
+
+【us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax】
+CY2019 4431200000 / CY2020 4370600000 / CY2021 4998100000 / CY2022 5691500000 / CY2023 6863200000 / CY2024 8011800000 / CY2025 10229900000
+
+【us-gaap:CostOfGoodsAndServicesSold】
+CY2019 2978200000 / CY2020 2896900000 / CY2021 3475400000 / CY2022 4075400000 / CY2023 4462700000 / CY2024 5077600000 / CY2025 6514700000
+
+【us-gaap:OperatingIncomeLoss】
+CY2019 206100000 / CY2020 213500000 / CY2021 259900000 / CY2022 223400000 / CY2023 872200000 / CY2024 1367400000 / CY2025 1829700000

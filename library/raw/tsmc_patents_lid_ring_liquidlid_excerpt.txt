@@ -1,0 +1,21 @@
+SOURCE: 台積電（TSMC）美國專利三件：US11450580B2〈Semiconductor structure and method of fabricating the same〉、US12628687B2〈Semiconductor device and method of manufacturing the same〉、US11410910B2〈Packaged semiconductor device including liquid-cooled lid and methods of forming the same〉
+URL: https://patents.google.com/patent/US11450580B2/en ；https://patents.google.com/patent/US12628687B2/en ；https://patents.google.com/patent/US11410910B2/en
+PUBLISHED: US11450580B2 公告 2022-09-20（優先權日 2019-12-24）；US12628687B2 公告 2026-05-12（優先權日 2019-12-24；早期公開 US20240096719A1 2024-03-21）；US11410910B2 公告 2022-08-09（優先權日 2020-07-30）
+RETRIEVED: 2026-12-21（WebFetch 逐字轉錄；抓取工具單句引文上限 125 字元，部分為片段）
+STORAGE: 經抓取工具轉錄、本機未核原檔
+NOTE: 封裝端（台積電）自己申請、權利人為台積電的上蓋結構專利。和題目有關：(1) 誰指定——台積電自己設計 CoWoS 上蓋的幾何（cap 部、ring 部、overhang）與材料範圍，且明寫上蓋可一體或多片；(2) 微流道蓋——台積電 2020 年就申請了「有微流道、以液體冷卻的上蓋」，材料可為矽、玻璃、金屬，可用介電質直接鍵合接到晶粒。推一步：若 MCL 走矽／晶圓級鍵合路線，製作者可能是台積電自己而不是金屬沖壓廠；若走金屬路線，才落在健策這類廠商。專利是揭露不是量產證據。
+
+【US11450580B2 / US12628687B2 共同描述（兩件同一優先權家族）】
+"The lid 126 includes a cap part 128, a ring part 130 and a plurality of overhangs 132."
+"In some embodiments, the lid 126 is a single continuous material."
+"In other embodiments, the lid 126 may include multiple pieces that may be the same or different materials."
+"the cap part 128 allows for the dissipation of heat from TIM 124 away from the CoW package 103."
+"The lid 126 may be formed from a material having a high thermal conductivity, such as steel, stainless steel, copper, aluminum, combinations thereof, or the like."
+【US12628687B2 overhang 的作用（片段）】
+"to prevent warpage of the CoWoS structure and cold joints between the CoWoS structure and the board."
+"In some embodiments, the lid 126 may be a metal coated with another metal, such as gold."
+
+【US11410910B2 液冷上蓋（片段）】
+"a packaged semiconductor device which includes a lid having micro channels which are cooled by a liquid coolant."
+"the lid may be formed of a material such as silicon, glass, metal, polymers, or the like,"
+"Coupling the lid to the integrated circuit dies through direct dielectric-to-dielectric bonding"
