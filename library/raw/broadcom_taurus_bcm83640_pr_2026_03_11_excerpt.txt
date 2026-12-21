@@ -3,6 +3,7 @@ URL: https://www.broadcom.com/company/news/product-releases/64016
 PUBLISHED: 2026-03-11（原文日期行「PALO ALTO, Calif., March 11, 2026 (GLOBE NEWSWIRE)」）
 RETRIEVED: 2026-12-21（WebFetch 逐字轉錄；轉錄工具每段限 125 字元，部分句子只截取一段）
 STORAGE: 經抓取工具轉錄、本機未核原檔
+VERIFIED: 2026-12-21 主 session 以 Broadcom 投資人網站同一則新聞稿（https://investors.broadcom.com/news-releases/news-release-details/broadcom-delivers-industrys-first-400glane-optical-dsp-next）逐字核四句全中：日期行、「Monolithic 3nm 1.6T (8:4) PAM-4 DSP」、「more than 100 million units of 1.6T and 3.2T optical transceivers」、「Broadcom has begun sampling its Taurus BCM83640」（broadcom.com 那一頁是 JS 殼、只有標題）
 NOTE: 對手（光 DSP 同一站）自述。用途：供給時鐘——下一代（400G/lane，1.6T 8:4 與 3.2T）DSP 對手的時點：2026-03 已送樣早期客戶，量產日期原文沒給。
 
 【標題與日期】
