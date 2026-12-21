@@ -3828,7 +3828,8 @@ function dailyThinCards(batch, company = false) {
     shelf.appendChild(el('summary', null, name + '　' + group.length));
     for (const c of group) {
       const card = el('details', 'thin-entry');
-      card.open = company;
+      // 展開一組後可直接往下讀，個別卡片仍能手動收合。
+      card.open = true;
       const head = el('summary');
       head.append(el('strong', null, c.name), el('span', 'thin-state', c.status));
       if (c.question && c.question !== c.name) head.appendChild(el('span', 'thin-question', c.question));
@@ -3868,6 +3869,44 @@ function dailyThinCards(batch, company = false) {
   return panel;
 }
 
+// 直達同一頁已有的段落。只接唯一的小標，舊格式和重複標題仍完整印出。
+function dailyReading(sec, thin) {
+  const headings = [...sec.querySelectorAll('h4')];
+  const unique = (pattern) => {
+    const hits = headings.filter(node => pattern.test(node.textContent.trim()));
+    return hits.length === 1 ? hits[0] : null;
+  };
+  const decisions = unique(/^③\s+待你決定(?:（.*）)?$/);
+  const next = unique(/^⑤\s+下一次研究$/);
+  const cards = thin && thin.querySelector('h2');
+  const jumps = (label, entries) => {
+    const nav = el('nav', 'daily-jumps');
+    nav.setAttribute('aria-label', label);
+    for (const [text, target] of entries) {
+      if (!target) continue;
+      const jump = el('button', null, text);
+      jump.type = 'button';
+      jump.addEventListener('click', () => {
+        // hash 留給換頁。直達後鍵盤也從新位置接續，避開會依螢幕寬度換行的頂欄。
+        target.tabIndex = -1;
+        target.focus({preventScroll: true});
+        const top = document.querySelector('.topbar').getBoundingClientRect().height;
+        window.scrollBy(0, target.getBoundingClientRect().top - top - 12);
+      });
+      nav.appendChild(jump);
+    }
+    if (nav.childElementCount) app.appendChild(nav);
+  };
+  const actions = [['待你決定', decisions], ['下一次研究', next]];
+  if (thin && !cards) app.appendChild(thin);  // 薄卡讀不到時，警示仍在最前面。
+  jumps('每日直達', [...actions, ['A 軌薄卡', cards]]);
+  app.appendChild(sec);
+  if (cards) {
+    app.appendChild(thin);
+    jumps('薄卡讀完後', [['回到頁首', app.querySelector('h1')], ...actions]);
+  }
+}
+
 async function renderDaily() {
   markNav('daily');
   let payload;
@@ -3890,11 +3929,10 @@ async function renderDaily() {
 
   const brief = payload.brief || {};
   const thin = dailyThinCards(payload.early_cards);
-  if (thin) app.appendChild(thin);
   const sec = el('section', 'panel daily-brief');
   if (brief.markdown) sec.appendChild(plainText(brief.markdown));
   else sec.appendChild(el('p', 'warn', `▲ ${(brief.absence || {}).reason || '短版今天沒寫出來'}`));
-  app.appendChild(sec);
+  dailyReading(sec, thin);
   app.appendChild(renderTouched(payload.touched));
   app.appendChild(renderMissingLayers(payload.missing_layers));
 
