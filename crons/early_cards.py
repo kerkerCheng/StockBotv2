@@ -42,6 +42,55 @@ def _missing_label(row):
     return prefix + "缺 " + clean(row.get("missing_label") or "X")
 
 
+def _subjects(board, day, add, missing, skipped):
+    """只接名冊可核的本版。不替未核缺口或多主體猜測研究理由。"""
+    from identity.registry import get_registry
+    from webapp.contracts import board_rows
+
+    if board.get("as_of") is not None or board.get("today") != str(day):
+        return {}
+    registry = get_registry()
+    result = {}
+    seen = set()
+    for r in board_rows(board):
+        cid, t = r.get("company_id"), r.get("ticker")
+        if cid in seen:
+            skipped["薄卡主體不唯一"] += 1
+            result[cid] = None
+            continue
+        seen.add(cid)
+        if not cid or not t or registry.company_id_for_ticker(t) != cid or additions.version_mismatch(add, r):
+            continue
+        if r.get("declared") == "missing" and cid not in missing:
+            continue
+        if not r.get("brief_id") and r not in (board.get("no_narrative") or []):
+            continue
+        result[cid] = r
+    return result
+
+
+def _bind(card, row, day):
+    from webapp.contracts import early_owner, early_subject
+
+    card["owner"] = early_owner(row, day)
+    card["subject"] = early_subject(row, day)
+    # 持有分組不取代研究判斷。沿用候選板的門與宣告，不自行重判。
+    declared = row.get("declared")
+    why = ""
+    if row.get("gate_blocked_at") or row.get("side") in ("gate_blocked", "precondition_failed"):
+        why = "起始門未過 · " + (clean(row.get("gate_blocked_at")) or "卡點待核")
+    elif declared == "pass":
+        why = "研究暫不看好"
+    elif declared == "open":
+        why = "現行研究 · " + (clean(row.get("track_label")) or "分軌待核")
+    elif not row.get("brief_id"):
+        why = "尚無現行敘事"
+    if declared != "missing":
+        card["status"] = row["ticker"] + " · " + card["status"]
+    reason = clean(row.get("reason_story")) or clean(row.get("reason"))
+    card["context"] = "｜".join(filter(None, [why, reason]))
+
+
 def project(store, watches, board, add):
     watches = list(watches)
     cases, skipped = early.active(store, watches, add.until)
@@ -79,6 +128,7 @@ def project(store, watches, board, add):
             skipped["缺 X 等待待核"] += 1
             continue
         missing[r["company_id"]] = r
+    subjects = _subjects(board, day, add, missing, skipped)
     for x in cases:
         row = store["leads"][x["lid"]]
         q, end, last = x["question"], x["end"], x["last"]
@@ -87,7 +137,10 @@ def project(store, watches, board, add):
         # 先核整篇涉及的公司，不能只剩一家公司在缺 X 就把新聞歸給它。
         declared = given(row)
         explicit = row.get("company_id") or (row.get("refs") or {}).get("radar_company_ids")
+        subject = subjects.get(declared[0]) if explicit and len(declared) == 1 else None
         owner = missing.get(declared[0]) if explicit and len(declared) == 1 else None
+        if owner and board.get("today") and subject is not owner:
+            owner = None
         status = "早期待驗"
         if owner:
             status = f"{owner['ticker']} · {_missing_label(owner)}"
@@ -108,6 +161,8 @@ def project(store, watches, board, add):
         if not all(card[k] for k in ("name", "question", "disproof", "next")):
             skipped["文字未核"] += 1
             continue
+        if subject:
+            _bind(card, subject, day)
         cards.append(card)
         if owner:
             used.add(owner["company_id"])
@@ -220,7 +275,14 @@ def read(folder, day, text, *, send=None):
                         raise ValueError
                 elif c[key] != clean(c[key]):
                     raise ValueError
-            cards.append({k: c[k] for k in (*FIELDS, "kind", "fresh")})
+            item = {k: c[k] for k in (*FIELDS, "kind", "fresh")}
+            for key in ("owner", "subject"):
+                if key not in c:
+                    continue
+                if c["kind"] != "early" or not re.fullmatch(r"sha256:[a-f0-9]{64}", c[key]):
+                    raise ValueError
+                item[key] = c[key]
+            cards.append(item)
         return {"cards": cards}
     except FileNotFoundError:
         if "**A 軌薄卡**" not in text:

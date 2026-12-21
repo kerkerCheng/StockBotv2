@@ -460,6 +460,7 @@ def _visible(row):
     """執行實際名單與詳頁共用的前端，檢查最後讀得到的文字。"""
     source = (Path(__file__).parents[1] / "webapp/static/app.js").read_text(encoding="utf8")
     functions = source[source.index("function personalDecision("):source.index("function listRows(")]
+    functions += source[source.index("function companyEarly("):source.index("async function renderDaily(")]
     script = """
 function el(tag, cls, text) {
   return {tag, cls, parts:[text || ''], append(...nodes){this.parts.push(...nodes)},

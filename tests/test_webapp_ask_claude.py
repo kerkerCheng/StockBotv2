@@ -34,6 +34,17 @@ def test_single_reading_request_only_uses_existing_payload():
             assert forbidden not in _function(name)
     skill = "skills/stock-story/SKILL.md"
     assert skill in prompt and "## 我要看這檔" in (ROOT / skill).read_text(encoding="utf-8")
+    assert "不改關注設定" in prompt and "補到的舊原件" in prompt
+    assert "並列入核心" not in SOURCE
+    assert "均不改關注" in (ROOT / skill).read_text(encoding="utf-8")
+
+
+def test_daily_and_story_share_reading_intent():
+    daily = (ROOT / "skills/daily-brief/SKILL.md").read_text(encoding="utf8")
+    story = (ROOT / "skills/stock-story/SKILL.md").read_text(encoding="utf8")
+    assert "加查並列核心" not in daily and "只作加查，不改關注" in daily
+    assert "均不改關注" in story and "語意不明維持原設定" in story
+    assert "不改關注設定" in _function("reviewPrompt")
 
 
 def test_only_marked_chapters_are_moved_after_the_hero():

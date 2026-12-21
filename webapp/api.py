@@ -234,9 +234,46 @@ def _today_updates(request, board):
     except ArtifactUnavailable:
         return {}
     updates = daily.get("research_updates") or {}
-    if fresh.state != "fresh" or daily.get("as_of") != board["today"] or updates.get("date") != board["today"]:
+    if fresh.state != "fresh" or daily.get("as_of") != board["today"]:
         return {}
-    return updates
+    out = dict(updates) if updates.get("date") == board["today"] else {}
+    batch = daily.get("early_cards") or {}
+    if not batch.get("error") and batch.get("cards"):
+        out["thin"] = batch["cards"]
+    return out
+
+
+def _page_candidate(payload: Mapping[str, Any]) -> Mapping[str, Any]:
+    """清單和詳頁取同一份個股研究列。已知有檔但不能對版時回空列，不能當成無頁。"""
+    if payload.get("point_in_time_mode") != "current" or payload.get("as_of") is not None:
+        return {}
+    lines = ((payload.get("view") or {}).get("candidate") or {}).get("lines") or ()
+    state = next(((line.get("datum") or {}).get("value") for line in lines
+                  if line.get("key") == "candidate:state"), None)
+    if not isinstance(state, Mapping) or any(
+            state.get(k) is not None and state[k] != payload.get(k) for k in ("company_id", "ticker")):
+        return {}
+    return state
+
+
+def _early_for(updates, board, row, *, page=None):
+    """當日主體相同才能提示待核。名單、短故事和當前頁的研究版本都相同才取原文。"""
+    from .contracts import early_owner, early_subject
+
+    day = board.get("today")
+    if (not updates.get("thin") or not row.get("company_id") or not row.get("ticker")
+            or not day or board.get("as_of") is not None):
+        return {}
+    owner = early_owner(row, day)
+    cards = [c for c in updates["thin"] if c.get("kind") == "early" and c.get("owner") == owner
+             and c.get("subject")]
+    if not cards:
+        return {}
+    edition = early_subject(row, day)
+    if (any(c["subject"] != edition for c in cards)
+            or (page is not None and early_subject(page, day) != edition)):
+        return {"early_pending": True}
+    return {"early_cards": [{k: v for k, v in c.items() if k not in ("owner", "subject")} for c in cards]}
 
 
 def _update_for(updates, board, ticker, cid, brief_id, level=None):
@@ -272,7 +309,8 @@ def _coverage(updates, board):
             "research_gaps": sorted(gaps)}
 
 
-def _home_list(request: Request, items: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+def _home_list(request: Request, items: Sequence[Mapping[str, Any]], *,
+               page_states: Mapping[str, Mapping[str, Any]] | None = None) -> dict[str, Any]:
     """首頁名單（Phase 9C 修訂 A11「照顧得來的才上頁」）：候選板的每一檔一行一個燈。燈與字、名字、差什麼都由物化寫好
     （`light`、`names`、`page_gap_labels`），這裡只照組序分組、組內照代號；**沒有排序控制、不比數值**。
     連結只給做完的、而且頁檔真的在的；順手帶那一頁卡片已算好的漲跌（`card.move`，與個股頁同一個數）。
@@ -297,6 +335,8 @@ def _home_list(request: Request, items: Sequence[Mapping[str, Any]]) -> dict[str
         gaps = [str(g) for g in row.get("page_gaps") or ()]
         done = isinstance(row.get("page_gaps"), list) and not gaps
         page = pages.get(ticker.upper()) if done else None
+        # 只有名單明確說尚未成頁、且實際無頁，才容許單看名單核對。
+        state = (page_states or {}).get(ticker.upper(), None if gaps else {})
         card = (page or {}).get("card") or {}
         attention = row.get("attention") or {}
         bucket = "mainland" if attention.get("separate") else str(light.get("key"))
@@ -306,6 +346,7 @@ def _home_list(request: Request, items: Sequence[Mapping[str, Any]]) -> dict[str
         buckets.setdefault(bucket, []).append({
             "ticker": ticker,
             "attention": attention.get("label"),
+            **_early_for(updates, payload, row, page=state),
             "name": names.get(ticker) or card.get("short_name") or (page or {}).get("company_label"),
             "light": light.get("key"), "label": "研究暫不看好" if light.get("label") == "不要" else light.get("label"),
             "has_page": page is not None,
@@ -413,12 +454,16 @@ async def stocks(request: Request) -> Response:
     """清單／總覽。壞掉的 artifact **不靜默丟棄**——以 `unavailable` 一併回報（INV-3）。"""
     store = _store(request)
     items: list[dict[str, Any]] = []
+    page_states: dict[str, Mapping[str, Any]] = {}
     unavailable: list[dict[str, str]] = []
     for ticker, payload, freshness, reason in store.read_all():
         if payload is None or freshness is None:
+            page_states[ticker.upper()] = {}
             unavailable.append({"ticker": ticker, "reason": reason or "unknown",
                                 "remedy": "重跑 `python -m webapp materialize`（artifact 是可重建的 cache）"})
             continue
+        # 保留同次讀到的版本供核對，不再讀檔，也不把內部研究列放進總覽。
+        page_states[ticker.upper()] = _page_candidate(payload)
         # ⚠ 2026-12-12（Phase 9D Step 9D.7）：每列原本另加的 `freshness`、`generated_at`、`research_context_digest`、
         # `closure_label` 與重看日的「已過／印法」隨回傳的 `stocks` 拆掉——只有那一份清單印它們（日曆自己判已過）。
         items.append(dict(payload["overview"]))
@@ -447,7 +492,7 @@ async def stocks(request: Request) -> Response:
         "buyer_health": _buyer_health(request),
         "benchmarks": _benchmarks(request),
         # 首頁名單（Phase 9C 修訂 A11）：候選板每一檔一行一個燈；只有做完的有連結。下面的 calendar／by_layer 只剩做完的那幾頁。
-        "list": _home_list(request, items),
+        "list": _home_list(request, items, page_states=page_states),
         "calendar": _calendar(items, today=date.today(), order=order),
         "by_layer": _by_layer(items, order=order, labels=labels),
         "unavailable": unavailable,
@@ -519,17 +564,19 @@ async def stock_detail(request: Request) -> Response:
         except ArtifactUnavailable:
             decision = {"absence": "名單讀不到，無法核對決策紀錄"}
         else:
-            lines = (payload["view"].get("candidate") or {}).get("lines") or ()
-            state = next(((line.get("datum") or {}).get("value") for line in lines
-                          if line.get("key") == "candidate:state"), None)
-            brief_id = state.get("brief_id") if isinstance(state, Mapping) else None
+            state = _page_candidate(payload)
+            brief_id = state.get("brief_id")
             decision = _personal_decision(board, payload.get("company_id"), brief_id)
             row = next((r for r in board_rows(board) if r.get("company_id") == payload.get("company_id")
-                        and r.get("ticker") == payload.get("ticker") and r.get("brief_id") == brief_id), None)
+                        and r.get("ticker") == payload.get("ticker")), None)
             if row and board_fresh.state == "fresh" and board.get("as_of") is None:
-                body["research_update"] = _update_for(_today_updates(request, board), board, payload.get("ticker"),
-                                                      payload.get("company_id"), brief_id,
-                                                      (row.get("attention") or {}).get("level"))
+                updates = _today_updates(request, board)
+                body.update(_early_for(updates, board, row, page=state))
+                if row.get("brief_id") == brief_id:
+                    body["attention"] = (row.get("attention") or {}).get("label")
+                    body["research_update"] = _update_for(updates, board, payload.get("ticker"),
+                                                         payload.get("company_id"), brief_id,
+                                                         (row.get("attention") or {}).get("level"))
     body["personal_decision"] = decision
     return _json(body)
 

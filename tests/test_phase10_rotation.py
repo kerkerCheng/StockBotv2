@@ -148,11 +148,15 @@ def test_fixed_parked_window_preserves_gaps_followups_and_versions(monkeypatch):
                   dict(lead_id=old, decision="no_go", reason="過期批次", tier=3), "outdated")
     monkeypatch.setattr(hr, "manifest", lambda: entries)
     text = delivery.coverage_lines(store, DAY)[0]
-    assert "1/8" in text and "待對原件 1" in text and "另暫緩 2" in text
-    rows[private]["refs"]["trace_gap"] = "變更"
-    assert hr.state(rows[private], entries[private]) == "changed"
+    # 讀過標題、仍待對原件的例子不能提前算進「已核完」。
+    assert "已核完 0/8" in text and "待對原件 1" in text and "另暫緩 2" in text
     leads.annotate_refs(store, checked, refs={"recall_outcome": "原件｜無異動｜續等"})
     assert hr.state(rows[checked], entries[checked]) == "reviewed"
+    text = delivery.coverage_lines(store, DAY)[0]
+    assert "已核完 1/8" in text and "待對原件 0" in text
+    rows[private]["refs"]["trace_gap"] = "變更"
+    assert hr.state(rows[private], entries[private]) == "changed"
+    assert "已核完 1/9" in delivery.coverage_lines(store, DAY)[0]
 
 
 def test_draw_deferred_context_only_for_current_research(tmp_path, monkeypatch, capsys):

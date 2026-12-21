@@ -129,7 +129,7 @@ def thin_html(batch):
             parts.append(f'<details><summary>{h(c["name"])}　{h(c["status"])}'
                          f'<span class="label">{h(c["question"] if c["name"] != c["question"] else "")}</span></summary>')
             for k, title in (("change", "補回的證據"), ("checked", "主動追查"), ("confirm", "值得做深"),
-                             ("disproof", "推翻假設"), ("context", "原本缺什麼"), ("conditions", "原敘事確認條件"),
+                             ("disproof", "推翻假設"), ("context", "原研究與卡點"), ("conditions", "原敘事確認條件"),
                              ("next", "接著查" if c["kind"] == "early" else "起始門尚缺"), ("date", "原等待回查")):
                 if c[k]:
                     if k == "change" and c["kind"] == "missing":

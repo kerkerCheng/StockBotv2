@@ -611,7 +611,7 @@ def collect(add, *, full=False, early_out=None):
                     if card["kind"] == "early":
                         out.append("｜".join(str(card[k]) for k in
                                   ("name", "status", "question", "change", "checked", "confirm", "disproof",
-                                   "next", "date", "source", "url", "evidence") if card[k]))
+                                   "context", "conditions", "next", "date", "source", "url", "evidence") if card[k]))
             if early_out is not None:
                 early_out.update(batch)
                 if notices and not full:
