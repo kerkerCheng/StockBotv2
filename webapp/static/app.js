@@ -363,6 +363,40 @@ function researchUpdate(update, decision, detail = false) {
   return box;
 }
 
+// 只把同頁已算好的文字排在一起。相關等待可能同時涉及多家，不能加到這家敘事的筆數。
+function researchWork(rewrite, labels, hasStory, kinds) {
+  const words = [];
+  if (rewrite) {
+    if (Array.isArray(labels)) {
+      for (const s of labels) {
+        if (typeof s === 'string' && s.trim()) words.push(s.replace('條件醒了', '條件待核'));
+      }
+    }
+    if (!words.length) words.push('敘事待核對');
+  }
+  if (hasStory) {
+    const events = new Set(Array.isArray(kinds) ? kinds : []);
+    if (events.has('wait_touched')) words.push('相關條件已觸及');
+    if (events.has('new_primary')) words.push('新原件入庫');
+    if (events.has('brief_changed')) words.push('故事待對版');
+    if (events.has('wait_woken') && !words.some(w => w.startsWith('條件待核'))) words.push('相關問題待核');
+    if (!words.length) words.push('故事有後續');
+  }
+  return words.join('、');
+}
+
+function pageResearchWork(payload) {
+  const card = payload.overview?.card;
+  const items = payload.story_page?.since?.items;
+  return researchWork(card?.rewrite > 0, card?.rewrite_words, payload.overview?.story?.lines?.length,
+    Array.isArray(items) ? items.map(i => i?.kind) : []);
+}
+
+// 這一項還驗等待的處置與來源是否仍在盯。換成項目名，通過與否照抄原門。
+function gateLabel(label) {
+  return (label || '').replace('反證寫了', '反證查核');
+}
+
 function listRow(r) {
   const row = el(r.has_page ? 'a' : 'div', 'list-row' + (r.has_page ? '' : ' no-page'));
   if (r.has_page) row.href = '#/' + encodeURIComponent(r.ticker);
@@ -373,8 +407,13 @@ function listRow(r) {
   row.appendChild(head);
   const tail = el('span', 'list-tail');
   // 沒做深的那一組，組名就是燈的字——列上只印差什麼；其餘照印燈的字（可開・軌別、缺什麼、卡在哪、已持有）
-  if (r.light !== 'not_done') tail.appendChild(el('span', 'list-label', r.label || ''));
-  (r.lamps || []).forEach((t) => {
+  if (r.light !== 'not_done') tail.appendChild(el('span', 'list-label', r.light === 'blocked' ? gateLabel(r.label) : r.label || ''));
+  // 同一份補查可能同時點亮敘事和故事。合併顯示，保留獨立的個人提示和已核變化。
+  const lamps = r.lamps || [];
+  const work = researchWork(lamps.includes('該重寫'), r.rewrite_words, lamps.includes('有新事'), r.story_kinds);
+  if (work) tail.appendChild(el('span', 'list-work', '研究｜' + work));
+  lamps.forEach((t) => {
+    if (t === '該重寫' || t === '有新事') return;
     const text = t === '本版待確認' ? (r.personal_decision?.expired ? '等待到期，可重看' : '未核對個人選擇')
       : t === '還沒選' ? '尚無選擇' : t;
     tail.appendChild(el('span', 'list-lamp', text));
@@ -844,7 +883,7 @@ function candidateHeading(view) {
   if (row) {
     // 軌別接在狀態後（修訂 A11：「可開・B 軌」）；門沒過的不接——軌別沒驗過，印了像是背書
     const trackSuffix = !gateBlocked && row.track_label ? `・${row.track_label}` : '';
-    head.appendChild(el('strong', null, gateBlocked ? `不可開：卡在 ${row.gate_blocked_at || '起始門'}`
+    head.appendChild(el('strong', null, gateBlocked ? `不可開：卡在 ${gateLabel(row.gate_blocked_at) || '起始門'}`
       : (row.derived_label || row.derived || '—') + trackSuffix));
     if (row.declared_retired) {
       // 當時寫的是退役的宣告值（11-03 前的等回落）：印當時的字，不印讀法（2026-11-04 R2；INV-6）
@@ -891,7 +930,7 @@ function candidateLine(view) {
     // 敘事該重寫：一行、每個原因兩到四個字（`alpha.candidates.rewrite_words`；2026-10-29 使用者：「該重寫為啥沒寫…一目了然」）；
     // 原句放 title。舊 artifact 沒帶 `rewrite_words` 就照舊逐句印。
     if ((row.rewrite_words || []).length) {
-      const why = el('div', 'warn', '敘事該重寫：' + row.rewrite_words.join('、'));
+      const why = el('div', 'note', '敘事維護原因　' + row.rewrite_words.join('、'));
       why.title = (row.rewrite || []).join('\n');
       node.appendChild(why);
     } else {
@@ -1020,14 +1059,14 @@ async function renderDetail(ticker) {
   if (change) app.appendChild(change);
   const thin = companyEarly(payload.early_cards, false, payload.early_pending);
   if (thin) app.appendChild(thin);
-  const recap = researchRecap(view, checks);
+  const recap = researchRecap(view, checks, pageResearchWork(payload));
   if (recap) app.appendChild(recap);
   app.append(priceTopBlock(payload), status, body);
   window.scrollTo(0, 0);
 }
 
 /** 研究者的最新結論。只有正式登記的條件才印追蹤狀態，不能把研究建議當成使用者的選擇。 */
-function researchRecap(view, checks) {
+function researchRecap(view, checks, work) {
   const row = candidateStateRow(view);
   if (!row) return null;
   const panel = el('section', 'research-recap');
@@ -1053,7 +1092,9 @@ function researchRecap(view, checks) {
       panel.appendChild(el('p', 'note', row.research_note === '' ? '這一版未另留研究備註' : '本頁尚未載入這一版的研究備註'));
     }
   }
-  if (row.rewrite?.length || row.rewrite_words?.length) panel.appendChild(el('p', 'warn', '有變化待重讀，以上為前次判斷。'));
+  if (work || row.rewrite?.length || row.rewrite_words?.length) {
+    panel.appendChild(el('p', 'note', '研究｜' + (work || '敘事待核對') + '。由研究端跟進，個人決定另列。'));
+  }
   panel.appendChild(checks);
   return panel;
 }
@@ -1145,13 +1186,13 @@ function gateBlock(gate) {
   const line = el('div', 'gate-row');
   line.appendChild(el('span', 'gate-title', '起始門'));
   (gate.items || []).forEach((item) => {
-    line.appendChild(el('span', item.ok ? 'gate-ok' : 'gate-no', `${item.label} ${item.ok ? '✓' : '✗'}`));
+    line.appendChild(el('span', item.ok ? 'gate-ok' : 'gate-no', `${gateLabel(item.label)} ${item.ok ? '✓' : '✗'}`));
   });
   out.push(line);
   (gate.items || []).filter((item) => !item.ok).forEach((item) => {
     // 失效理由多半自己就以那一項開頭（「會死嗎是紅…」）：開頭已是項名就不再前綴，同一個詞不印兩次
     (item.failed || []).forEach((text) => out.push(el('p', 'gate-why',
-      String(text).startsWith(item.label) ? text : `${item.label}：${text}`)));
+      String(text).startsWith(item.label) ? text : `${gateLabel(item.label)}：${text}`)));
   });
   return out;
 }
