@@ -2,6 +2,7 @@
    桌機 Chrome/Edge 與 iPhone Safari 共用同一份；沒有外部字型、沒有外部資源（CSP 只允許 self）。 */
 
 .thin-cards { overflow-wrap: anywhere; }
+.list-row > .thin-cards { flex: 1 1 100%; min-width: 0; margin: 8px 0; }
 .thin-cards h2 { margin: 0; }
 .thin-cards .thin-note, .thin-links { color: var(--muted); font-size: 13px; }
 .thin-cards summary { cursor: pointer; padding: 13px 0; min-height: 44px; }

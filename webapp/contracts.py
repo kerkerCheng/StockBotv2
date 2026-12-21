@@ -346,6 +346,18 @@ def focus_roster(board):
             (r.get("attention") or {}).get("level") in ("core", "observe")}
 
 
+def early_owner(row, day):
+    """只辨認當日主體，讓同公司換版時可提示待核，不能用它取用舊理由。"""
+    return canonical_digest({"day": str(day), "company": row.get("company_id"), "ticker": row.get("ticker")})
+
+
+def early_subject(row, day):
+    """薄卡連回當日原列的核對碼。關注設定與個人決定不參與。"""
+    return canonical_digest({"owner": early_owner(row, day), "edition": {k: row.get(k) for k in (
+        "brief_id", "story_id", "reason_story", "reason", "side", "declared", "gate_blocked_at",
+        "track", "track_label", "missing_label", "watch", "confirm")}})
+
+
 def board_rows(payload: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     """候選板（candidates）artifact 的每一列：四組＋附組＋沒有敘事的（修訂 A11）。首頁名單（請求路徑）與撤頁（物化）共用這一個走法。"""
     rows = [row for group in (*(payload.get("groups") or {}).values(), *(payload.get("side_groups") or {}).values())

@@ -32,6 +32,112 @@ def value(token, action="續查"):
     return f"{token}｜{action}｜{URL}｜第 3 頁只到模組｜追公開招標"
 
 
+@pytest.mark.parametrize("state", ["pass", "open", "gate_blocked", "precondition_failed",
+                                   "held_pass", "held_blocked", "no_narrative"])
+def test_link_only_exact_company_and_edition(tmp_path, state):
+    from identity.registry import get_registry
+    from webapp import api
+    from scripts.phase10_daily import thin_html
+
+    s = leads.empty_store()
+    lid, watch = subject(s)
+    t = "LPK.DE"
+    cid = get_registry().company_id_for_ticker(t)
+    assert cid
+    s["leads"][lid]["company_id"] = cid
+    day = NOW.date()
+    period = SimpleNamespace(since=NOW - timedelta(days=1), until=NOW, path_versions={})
+    case = dict(ticker=t, company_id=cid, brief_id="v1", group=state, declared=state,
+                reason_story="早先未驗收", track_label="週期時間差", attention={"level": "core"})
+    board = dict(today=str(day), groups={}, side_groups={})
+    if state == "no_narrative":
+        case = dict(ticker=t, company_id=cid)
+        board["no_narrative"] = [case]
+    elif state in ("gate_blocked", "precondition_failed"):
+        case.update(group=None, side=state, declared="pass" if state == "gate_blocked" else "open",
+                    gate_blocked_at="層讀過")
+        board["side_groups"][state] = [case]
+    elif state.startswith("held_"):
+        case.update(group="held", declared="pass", choice={"why": "私人的選擇"},
+                    gate_blocked_at="層讀過" if state == "held_blocked" else None)
+        board["groups"]["held"] = [case]
+    else:
+        board["groups"][state] = [case]
+    def batch():
+        return cards.project(s, [watch], board, period)
+    b = batch()
+    [c] = b["cards"]
+    assert c["owner"] and c["subject"] and c["kind"] == "early" and t in c["status"]
+    label = {"no_narrative": "尚無現行敘事", "pass": "研究暫不看好",
+             "precondition_failed": "層讀過", "held_blocked": "層讀過", "held_pass": "研究暫不看好",
+             "gate_blocked": "層讀過", "open": "週期時間差"}[state]
+    assert label in c["context"]
+    if state != "no_narrative":
+        assert "早先未驗收" in c["context"]
+    assert "持有" not in str(c) and "私人的選擇" not in str(c)
+    path = tmp_path / f"brief_{day}.md"
+    cards.freeze(path, day, "早報", b)
+    frozen = cards.read(tmp_path, day, "早報")
+    assert label in thin_html(frozen)
+    u = {"thin": frozen["cards"]}
+    linked = api._early_for(u, board, case)
+    assert linked == {"early_cards": [{k: v for k, v in c.items() if k not in ("owner", "subject")}]}
+    assert api._early_for(u, board, case, page=case.copy()) == linked
+    assert api._early_for(u, board, dict(case, attention={}, choice={})) == linked
+    for mutation in (dict(ticker="OTHER"), dict(company_id="co:other")):
+        assert not api._early_for(u, board, dict(case, **mutation))
+    for mutation in (dict(brief_id="v2"), dict(gate_blocked_at="另有缺口"), dict(story_id="s2"),
+                     dict(reason_story="已驗收"), dict(reason="新理由"), dict(story_id="s2", reason_story="已驗收")):
+        new = dict(case, **mutation)
+        for result in (api._early_for(u, board, new), api._early_for(u, board, case, page=new),
+                       api._early_for(u, board, new, page=case)):
+            assert result == {"early_pending": True}
+    assert "早先未驗收" in thin_html(frozen) or state == "no_narrative"
+    assert not api._early_for(u, dict(board, today="2020-01-01"), case)
+    assert not api._early_for(u, dict(board, as_of=str(day)), case)
+    assert not api._early_for({"thin": [dict(c, subject=None)]}, board, case)
+    assert not api._early_for({"thin": [dict(c, owner=None)]}, board, case)
+    period.path_versions[t] = "new"
+    assert "subject" not in batch()["cards"][0]
+    period.path_versions.clear()
+    board["groups"]["duplicate"] = [case.copy()]
+    assert "subject" not in batch()["cards"][0]
+    del board["groups"]["duplicate"]
+    s["leads"][lid]["entities"] = {"company_ids": ["co:other"]}
+    assert "subject" not in batch()["cards"][0]
+    assert batch()["cards"][0]["question"] == c["question"]
+
+
+def test_early_render_on_list_detail_and_daily():
+    import shutil
+    import subprocess
+    from pathlib import Path
+    if not shutil.which("node"):
+        pytest.skip("需要 Node.js")
+    source = (Path(__file__).parents[1] / "webapp/static/app.js").read_text(encoding="utf8")
+    code = source[source.index("function companyEarly("):source.index("async function renderDaily(")]
+    code += source[source.index("function checkCoverage("):source.index("function reviewPrompt(")]
+    script = """
+const assert = require('node:assert/strict');
+function el(tag,cls,text) {return {parts:[text||''], append(...n){this.parts.push(...n)},
+  appendChild(n){this.append(n)}, get textContent(){return this.parts.map(x=>x.textContent||x).join(' ')}}}
+const cards = [{kind:'early',name:'新線索',question:'有外購嗎',fresh:false,status:'早期待驗',
+   context:'研究暫不看好',confirm:'連續驗收',disproof:'改自製',next:'讀原件',change:'剛通過認證'}];
+for(const n of [companyEarly(cards,false),dailyThinCards({cards})])
+  for (const t of ['有外購嗎','研究暫不看好','連續驗收','改自製','讀原件']) assert.ok(n.textContent.includes(t));
+assert.ok(companyEarly(cards,true).textContent.includes('有外購嗎'));
+for(const compact of [true,false]) {
+  const pending = companyEarly(cards,compact,true).textContent;
+  assert.ok(pending.includes('薄卡待核') && pending.includes('Daily') && !pending.includes('研究暫不看好'));
+}
+assert.ok(!companyEarly([],false));
+assert.ok(checkCoverage({}).includes('沒有已核'));
+const p = {attention:'持續觀察',research_update:{day:'2026-12-21',check:{direction:'未完成'}}};
+assert.ok(checkCoverage(p).includes('觀察線索比對') && checkCoverage(p).includes('未完成'));
+"""
+    subprocess.run(["node", "-"], input=code + script, encoding="utf8", check=True, timeout=10)
+
+
 @pytest.mark.parametrize("action", ["受阻", "等事件", "續查"])
 def test_rotation_records_only_current_version_and_leaves_real_wait(action):
     s = leads.empty_store()

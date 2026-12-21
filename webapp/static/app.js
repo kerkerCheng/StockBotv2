@@ -392,6 +392,8 @@ function listRow(r) {
   row.appendChild(tail);
   const change = researchUpdate(r.research_update, r.personal_decision);
   if (change) row.appendChild(change);
+  const thin = companyEarly(r.early_cards, !!r.has_page, r.early_pending);
+  if (thin) row.appendChild(thin);
   if (r.personal_decision?.choice) row.appendChild(personalDecision(r.personal_decision));
   return row;
 }
@@ -450,7 +452,7 @@ async function renderList(mode) {
   const levels = list.attention_levels || [];
   const byAttention = mode === 'attention' && levels.length;
   app.appendChild(viewToggle(byDecision ? 'decisions' : byLayer ? 'layer' : byAttention ? 'attention' : 'state', levels.length));
-  app.appendChild(el('p', 'note', '例行研究自動更新。原理由動搖、條件觸及或到期才提醒重看，無須逐檔回覆。'));
+  app.appendChild(el('p', 'note', '核心逐檔主動查，觀察逐檔比對新線索，背景保留事件與到期回看。閱讀與補查不改關注。'));
   if (list.research_incomplete) {
     const gaps = list.research_gaps || [];
     app.appendChild(el('p', 'warn', '本輪逐檔查核未齊。' + (gaps.length ? '未核或名單變動　' + gaps.join('、') : '沒有提示的公司仍可能有新消息。')));
@@ -1008,6 +1010,7 @@ async function renderDetail(ticker) {
   const sub = headerLine(payload);
   if (sub) head.appendChild(sub);
   head.appendChild(el('div', 'detail-sub', readingDates(payload)));
+  head.appendChild(el('div', 'detail-sub', checkCoverage(payload)));
   head.appendChild(reviewButton(payload));
   app.appendChild(head);
   const status = statusLine(view);
@@ -1015,6 +1018,8 @@ async function renderDetail(ticker) {
   app.appendChild(personalDecision(payload.personal_decision, true));
   const change = researchUpdate(payload.research_update, payload.personal_decision, true);
   if (change) app.appendChild(change);
+  const thin = companyEarly(payload.early_cards, false, payload.early_pending);
+  if (thin) app.appendChild(thin);
   const recap = researchRecap(view, checks);
   if (recap) app.appendChild(recap);
   app.append(priceTopBlock(payload), status, body);
@@ -1807,10 +1812,18 @@ function readingDates(payload) {
   return `${story} · 收盤 ${close || '日期不明'}`;
 }
 
+function checkCoverage(payload) {
+  const u = payload.research_update;
+  if (!u?.check || !u.day) return '本版沒有已核的當日逐檔回報，長版日期不代表查核截止。';
+  const scope = payload.attention === '核心追蹤' ? '核心主動查核' : '觀察線索比對';
+  return u.day + ' · ' + scope + ' · ' + u.check.direction + '。涵蓋範圍見本次回報。';
+}
+
 function reviewPrompt(payload) {
   const page = payload.story_page;
   const version = page && !page.absence && page.page_id;
   return [`我要看這檔 ${payload.ticker}。`,
+    '這次只要求查核與必要的研究更新，不改關注設定，不列入核心。請交代查到哪一天、未核來源、補到的舊原件及新事件如何影響原判斷。',
     `我看到的頁面為 ${readingDates(payload)}${version ? ' · ' + version : ''}。請先核對本機最新版本。`,
     '照 skills/stock-story/SKILL.md 的「我要看這檔」查核新資料，自行判斷是否要補查或重新做深。需要就做到更新並驗收頁面，最後給我簡報和連結。',
     '討論收尾時，按現有授權把有變化的研究結論與理由記到正式研究備註與短故事，逐條確認重看條件和期限已登記。回讀個股頁，列出已記的結論與條件、未寫入的項目和原因。沒有變化就沿用原紀錄。若須改候選狀態，先列出來等我確認。',
@@ -1820,9 +1833,9 @@ function reviewPrompt(payload) {
 function reviewButton(payload) {
   const box = el('div', 'reading-actions');
   const button = el('button', 'ask-btn', '我要看這檔');
-  button.title = '選用。複製指令，貼到本專案的對話後加查並列入核心';
+  button.title = '複製一次性補查指令，保留原關注設定';
   button.type = 'button';
-  const status = el('span', 'dim ask-status', '選用。要額外查核並列入核心才需複製，例行更新免操作。');
+  const status = el('span', 'dim ask-status', '要補查最新原件再複製。這次查核不改長期關注。');
   status.setAttribute('role', 'status');
   box.appendChild(button);
   box.appendChild(status);
@@ -3744,13 +3757,25 @@ function renderMissingLayers(m) {
   return sec;
 }
 
-function dailyThinCards(batch) {
+function companyEarly(cards, compact, pending) {
+  if (pending) return el('span', 'auto-research', 'A 軌薄卡待核 · 研究版本不同，晨間原文請看今日 Daily');
+  if (!cards?.length) return null;
+  if (!compact) return dailyThinCards({cards}, true);
+  const box = el('span', 'auto-research');
+  for (const c of cards) {
+    box.appendChild(el('span', 'change-impact', 'A 軌早期問題 · ' + c.question));
+    box.appendChild(el('span', 'change-stake', c.status + ' · ' + c.next));
+  }
+  return box;
+}
+
+function dailyThinCards(batch, company = false) {
   if (!batch) return null;
   if (batch.error) return el('p', 'warn', batch.error);
   if (!batch.cards || !batch.cards.length) return null;
   const panel = el('section', 'panel thin-cards');
-  panel.appendChild(el('h2', null, 'A 軌早期假設'));
-  panel.appendChild(el('p', 'thin-note', '只追問規模會怎麼變。可開仍要另外分軌、讀層、寫反證與定價脈絡。'));
+  panel.appendChild(el('h2', null, company ? '今日相關的 A 軌早期假設' : 'A 軌早期假設'));
+  panel.appendChild(el('p', 'thin-note', '線索提到的公司可能是買方。供貨關係與可開條件仍須分別查證。'));
   for (const [name, group] of [
     ['本期補到的證據與問題', batch.cards.filter(c => c.kind === 'early' && c.fresh)],
     ['追查中與等事件', batch.cards.filter(c => c.kind === 'early' && !c.fresh)],
@@ -3758,10 +3783,11 @@ function dailyThinCards(batch) {
   ]) {
     if (!group.length) continue;
     const shelf = el('details', 'thin-shelf');
-    shelf.open = group[0].fresh;
+    shelf.open = company || group[0].fresh;
     shelf.appendChild(el('summary', null, name + '　' + group.length));
     for (const c of group) {
       const card = el('details', 'thin-entry');
+      card.open = company;
       const head = el('summary');
       head.append(el('strong', null, c.name), el('span', 'thin-state', c.status));
       if (c.question && c.question !== c.name) head.appendChild(el('span', 'thin-question', c.question));
@@ -3779,7 +3805,7 @@ function dailyThinCards(batch) {
       add(c.status.endsWith('受阻') ? '取件受阻' : '主動追查', c.checked);
       add('值得做深', c.confirm);
       add('推翻假設', c.disproof);
-      add('原本缺什麼', c.kind === 'missing' && c.change.length > 76 ? c.change : c.context);
+      add(c.kind === 'missing' ? '原本缺什麼' : '原研究與卡點', c.kind === 'missing' && c.change.length > 76 ? c.change : c.context);
       add('原敘事確認條件', c.conditions);
       add(c.kind === 'early' ? '接著查' : '起始門尚缺', c.next);
       add('原等待回查', c.date);

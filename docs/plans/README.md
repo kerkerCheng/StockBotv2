@@ -36,7 +36,7 @@
 | 9A 憲法校準與止血退役 | [2026-12-06-001](2026-12-06-001-refactor-phase9a-foundation-cleanup-plan.md) | completed（2026-12-07；closeout `docs/reports/2026-12-07-phase9a-closeout.md`；結案 R2 C1–C5 修畢覆核 GO） |
 | 9B 三條線賠率卡引擎與跨模型防呆 | [2026-12-07-001](2026-12-07-001-feat-phase9b-three-lines-card-plan.md) | completed（2026-12-08；closeout `docs/reports/2026-12-08-phase9b-closeout.md`；結案 R2 CONDITIONAL_GO → 條件修正 → 窄範圍覆核 GO） |
 | 9C APP 去蕪存菁大改版 | [2026-12-09-001](2026-12-09-001-feat-phase9c-app-declutter-plan.md) | completed（2026-12-11；closeout `docs/reports/2026-12-10-phase9c-closeout.md`；結案 R2 CONDITIONAL_GO → 條件修正 → 窄範圍覆核 GO；12-11 真排程一格四項都過） |
-| 10 Daily 第一眼與 Alpha 早期發現 | [2026-12-19-001](2026-12-19-001-feat-phase10-daily-alpha-plan.md) | active（10E 首批已核，待跨日候補交接。[10F.3 成本與量能對照](2026-12-20-phase10f3-capacity.md)已交付，[10F.4](2026-12-21-phase10f4-adoption.md) 跨輪與盲判修正通過獨立覆核，12/21 研究收尾未過。見[晨報與個股交接](2026-12-21-phase10-daily-handoff.md)及主計畫 §2.19–20。採方案 B，按個人原理由的累積影響提醒，不因換版重選。9E 併入 10F，10D 獨立對照，最後 10.Z。先讀 §0.5、§2.13–20） |
+| 10 Daily 第一眼與 Alpha 早期發現 | [2026-12-19-001](2026-12-19-001-feat-phase10-daily-alpha-plan.md) | active（10E 首批已核，待跨日候補交接。[10F.3 成本與量能對照](2026-12-20-phase10f3-capacity.md)已交付，[10F.4](2026-12-21-phase10f4-adoption.md) 跨輪與盲判修正通過獨立覆核，12/21 研究收尾未過。見[晨報與個股交接](2026-12-21-phase10-daily-handoff.md)及主計畫 §2.19–21。採方案 B，按個人原理由的累積影響提醒，不因換版重選。9E 併入 10F，10D 獨立對照，最後 10.Z。先讀 §0.5、§2.13–21。閱讀不改關注，核對同版薄卡及舊案。分軌待 Claude 十題） |
 
 ---
 

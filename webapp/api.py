@@ -234,9 +234,33 @@ def _today_updates(request, board):
     except ArtifactUnavailable:
         return {}
     updates = daily.get("research_updates") or {}
-    if fresh.state != "fresh" or daily.get("as_of") != board["today"] or updates.get("date") != board["today"]:
+    if fresh.state != "fresh" or daily.get("as_of") != board["today"]:
         return {}
-    return updates
+    out = dict(updates) if updates.get("date") == board["today"] else {}
+    batch = daily.get("early_cards") or {}
+    if not batch.get("error") and batch.get("cards"):
+        out["thin"] = batch["cards"]
+    return out
+
+
+def _early_for(updates, board, row, *, page=None):
+    """當日主體相同才能提示待核。名單、短故事和當前頁的研究版本都相同才取原文。"""
+    from .contracts import early_owner, early_subject
+
+    day = board.get("today")
+    if (not updates.get("thin") or not row.get("company_id") or not row.get("ticker")
+            or not day or board.get("as_of") is not None):
+        return {}
+    owner = early_owner(row, day)
+    cards = [c for c in updates["thin"] if c.get("kind") == "early" and c.get("owner") == owner
+             and c.get("subject")]
+    if not cards:
+        return {}
+    edition = early_subject(row, day)
+    if (any(c["subject"] != edition for c in cards)
+            or (page is not None and early_subject(page, day) != edition)):
+        return {"early_pending": True}
+    return {"early_cards": [{k: v for k, v in c.items() if k not in ("owner", "subject")} for c in cards]}
 
 
 def _update_for(updates, board, ticker, cid, brief_id, level=None):
@@ -306,6 +330,7 @@ def _home_list(request: Request, items: Sequence[Mapping[str, Any]]) -> dict[str
         buckets.setdefault(bucket, []).append({
             "ticker": ticker,
             "attention": attention.get("label"),
+            **_early_for(updates, payload, row),
             "name": names.get(ticker) or card.get("short_name") or (page or {}).get("company_label"),
             "light": light.get("key"), "label": "研究暫不看好" if light.get("label") == "不要" else light.get("label"),
             "has_page": page is not None,
@@ -525,11 +550,15 @@ async def stock_detail(request: Request) -> Response:
             brief_id = state.get("brief_id") if isinstance(state, Mapping) else None
             decision = _personal_decision(board, payload.get("company_id"), brief_id)
             row = next((r for r in board_rows(board) if r.get("company_id") == payload.get("company_id")
-                        and r.get("ticker") == payload.get("ticker") and r.get("brief_id") == brief_id), None)
+                        and r.get("ticker") == payload.get("ticker")), None)
             if row and board_fresh.state == "fresh" and board.get("as_of") is None:
-                body["research_update"] = _update_for(_today_updates(request, board), board, payload.get("ticker"),
-                                                      payload.get("company_id"), brief_id,
-                                                      (row.get("attention") or {}).get("level"))
+                updates = _today_updates(request, board)
+                body.update(_early_for(updates, board, row, page=state if isinstance(state, Mapping) else {}))
+                if row.get("brief_id") == brief_id:
+                    body["attention"] = (row.get("attention") or {}).get("label")
+                    body["research_update"] = _update_for(updates, board, payload.get("ticker"),
+                                                         payload.get("company_id"), brief_id,
+                                                         (row.get("attention") or {}).get("level"))
     body["personal_decision"] = decision
     return _json(body)
 
