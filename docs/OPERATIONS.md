@@ -246,6 +246,22 @@ Get-Content library\private\heartbeat\daily_task.log -Tail 30
 4. `python -m pytest -q tests/test_codex_drain_executor.py tests/test_scheduled_drain.py tests/test_codex_daily_acceptance.py tests/test_phase10_capacity.py tests/test_research_delivery.py tests/test_focus.py tests/test_research_updates.py tests/test_webapp_request_path.py`。驗同鎖、失敗隔離、派發重查、盤中換版、資料過期與無寫入。
 5. 下輪核 drain_run 的 writer_lock、supplements、focus_context、focus 與結束狀態。驗 `python -m crons.focus status` 與 APP。回退時還原這輪程式與原 07:45 對話的閱讀指示，保留收據及研究。只重建每日頁用 `python -m webapp materialize --daily`，不重寄。
 
+**12/22 同次多件重排的 sandbox impact review 五步**
+
+1. 在既有 `python -m engine_b.cli drain --limit 12` 和 `--json`，列出同次喚醒仍無逐件判讀的文件及已有紀錄的文件。先看「尚無逐件判讀」，也核實已有紀錄能否對上現版。遇到「原件未核」回同一原題的等待與重排收據，舊制只有第一份時不得視為完整。依當次喚醒區分到日回查和輪詢命中。日期等待也可能提前被輪詢叫醒。只有可公開、同一次命中與判讀都對得上的網址才跟著等待識別交接，受限或資料不足則回原題核對。不輸出判讀、引文或命中摘要。自命中時刻（其餘自喚醒時刻）核對原題和等待的變更史，無法核對一律明示未核。
+2. 研究者憑文件識別回 `python -m engine_b.research_handoff --document <lead_id>` 核當輪同文的問題與版本。跨輪文件回原佇列查題文與存取。原件指標不證明可外送、可共讀或已判讀。結構化清單不轉送喚醒理由中的預篩提示。只有本次核對到人工重排的原因可以顯示。取文批次的原件核法另有版號，同一批次簽核範圍涵蓋版號。新批排除重排時間、原因分類和兩個交接指標，原件、問題、主體與存取仍逐一對版。
+3. 交接仍唯讀。在原本的追源停放寫入中，換題沿用同一個等待時，同步明示日期和由原題帶出的查詢詞。一般停放保留自訂詞，網搜已啟用時須可公開才改寫搜尋詞。種類、標的及重排後首次補題都沿用原題的變更記錄。未另建入口，既有名冊不批次改寫。不增加命令、憑據、連線對象、無人執行權限或手動授權範圍，不改排程、上限、模型、分類及研究處置。既有取文程序只在原交接資料內記核法，缺版號的舊批照原規則核對，未知版號拒用。
+4. 用 `python -B -m pytest -q tests/test_phase10_requeued_files.py tests/test_phase10_capacity.py tests/test_engine_b_cli.py tests/test_phase10_blind_dispatch.py tests/test_wake_screen.py` 驗同次、換題、換檔、改權限、舊批、同日重排及提示隔離。另在副本比對叫醒紀錄和實際文字及 JSON 清單，逐件確認原題、等待、每件收件時間、逐件判讀及排回的順序，不用逐件紀錄推定研究已完成。
+5. 實際接手再看當天逐題交接與研究收尾的未核項。回退還原本次清單、等待同步和交接讀寫程式，保留原研究、等待及私人批次。舊程式遇到新批已重排的題須從原佇列重新核，不重簽舊資料。
+
+**12/22 同一題的搜尋與等待**　沿用 `python -m engine_b.watch_poll prepare` 產生的本機批次和 `apply`。兩個步驟使用相同的等待、公開原件和題文核法。若跨版尚有舊批在途，須重出題，不以新規格重簽。`withheld` 在原批次列出等待和未送原因，心跳報數。實查紀錄須屬於同一條等待和當次回答，舊題或新舊混合不可分的搜尋不得算給新題。能分開原工具事件時依各自的網址收件。只有同次呼叫紀錄的舊格式不能據此分拆。新命中在原有 `poll.hits` 同列記錄查詢指紋及網址對版資料，交接照當下的公開資格再核一次。舊命中只核原有收據，不能當成新版實查證明。追源題文、查詢提示和送出的文字都先檢查公開性。沒有增加授權、付費呼叫、網域或可執行命令。回退時一起還原出題、收件、等待及交接讀取，保留原始紀錄。驗 `python -B -m pytest -q tests/test_watch_poll.py tests/test_phase10_requeued_files.py tests/test_heartbeat_phase1.py tests/test_phase10_rotation.py`。
+
+**12/22 送查前與等到日的對照**　`prepare` 的 `counts.not_in_batch` 包括因公開性或原題未核暫緩的 `withheld` 和未輪到的等待，兩者不可重複加總。按原順序挑可送的，額滿就停。等待過多時 `withheld` 僅列已檢查的部分。即使 `apply` 逾時也能從 `10d_poll_prepare` 的摘要看到未送數。保留自訂搜尋詞，題文另列。更改日期或主體用原本的解除停放及再停放流程，不能直接改註記跳過等待登記。重查日取這次登記之後第一個明示日，公告可以先到。原題內容更新後應對新版重查，不能把舊結論接上去。回歸入口同前，另含 `tests/test_daily_task.py`。
+
+**12/22 問題、查詢與文字公開性**　`crons/poll_prompt.md` 及本機查詢清單共用本次 `question`。手訂 `query_hint` 只協助找資料，沒有明示題文時才搭配 `fact` 界定範圍。排除已知舊題時可忽略站域、檔案類型與日期搜尋限定，實際工具回覆和網址的配對仍須核對完整實查詞。點名的位置若是內部識別，僅公開問題能用，內部標題及位置不傳。若另附非公開原件、待驗的帳戶權限或本機檔名，整題留在原等待並報未送。檢查 `python -B -m pytest -q tests/test_phase10_requeued_files.py tests/test_watch_poll.py tests/test_phase10_thin.py`。沿用原有一次一條 WebSearch 和 `prepare`、`apply` 呼叫，未加命令前綴、工具、網域、寫入權或付費管道。回退需將提示詞一同還原。
+
+**12/22 跨題重查及舊件**　手訂提示可以輔助同主體的一般等待。重新指定主體或走原本的公開補查時可能重設提示。內網專用網址及不能區分是檔名還是名詞並列的斜線組合，不交付外部搜尋。只有出題時這樣檢查，與等待到日及文件被動喚醒分開。原 20 條可輪詢等待副本同日可出題，另有 12 筆舊題用斜線連寫英文，沒有一筆啟用輪詢。啟用前要改為無歧義的文字。驗 `python -B -m pytest -q tests/test_phase10_requeued_files.py tests/test_watch_poll.py tests/test_trace_wait_plan.py`。同一原件欄位補充若已換版，舊判讀不得移掛。前次歷史只加舊版識別，不存新的本機位置。
+
 **10F.4 逐題核對與分工的 sandbox impact review 五步**
 
 1. 在同一個 Daily 和排程研究入口調整。預篩在原私人批次加配對清單，研究輪的 `python -m engine_b.research_handoff` 列當天原件與等待，帶 `--document <lead_id>` 才讀同版可核的題文。完整問題仍依原佇列處理。限本機、題文換版、時窗不符都不可沿用。舊批次無清單就列未核。Daily 完成預篩準備與完整性檢查、正式收尾成功且已釋鎖即可接手，後續心跳送達獨立。主題與原件在取文當時、研究接手時皆要能核來源和存取。預篩送出、逐字核引與交接都驗正文版本，台股重訊等自帶全文改版就重讀。結構化派工只列等待識別及類型，前輪同文待辦看 `also_pending`，回原盲讀入口核。語意標旗和判定各自記錄當輪正文版本，排程收尾只加計數。

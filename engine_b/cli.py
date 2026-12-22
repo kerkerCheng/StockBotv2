@@ -494,6 +494,10 @@ def _cmd_drain(args: argparse.Namespace) -> int:
                     if (store["leads"][row["lead_id"]].get("recall") or {}).get("layer_question"))
     context = _parked_context(store, entries, subjects)
 
+    from .research_handoff import requeued_files
+    same_registry = watches if is_default_store and not fired.get("unknown") else ()
+    files = {row["lead_id"]: requeued_files(row, same_registry, store["leads"]) for _, row in lead_batch}
+
     def show_context(k):
         if matches := context.get(k):
             print(f"           暫緩舊案有 {len(matches)} 則同公司或同供應層，僅供比對。"
@@ -501,7 +505,7 @@ def _cmd_drain(args: argparse.Namespace) -> int:
 
     if args.json:
         rows = [
-            {"kind": "lead", "priority": rank.label, "lead": lead}
+            {"kind": "lead", "priority": rank.label, "lead": _queue_lead(lead)}
             for rank, lead in lead_batch
         ] + [
             {"kind": "early_probe", "lead": row} for row in probe_batch
@@ -521,6 +525,8 @@ def _cmd_drain(args: argparse.Namespace) -> int:
         ]
         for item in rows:
             k = (item.get("lead") or {}).get("lead_id")
+            if item["kind"] == "lead" and files.get(k) is not None:
+                item["requeued_files"] = files[k]
             if matches := context.get(k):
                 item["deferred_context"] = dict(count=len(matches), latest=matches[0])
         print(json.dumps(rows, ensure_ascii=False, indent=2))
@@ -566,7 +572,7 @@ def _cmd_drain(args: argparse.Namespace) -> int:
         if question := (l.get("triage") or {}).get("layer_question"):
             print(f"           供應層待驗 {question}")
         show_context(l["lead_id"])
-        previous = _previous_conclusion(l)
+        previous = _previous_conclusion(l, files[l["lead_id"]])
         if previous:
             print(f"           ↩ {previous}")
     _print_classification_gaps(classification_gaps)
@@ -586,18 +592,66 @@ def _cmd_drain(args: argparse.Namespace) -> int:
     return 0
 
 
-def _previous_conclusion(lead: dict) -> str | None:
+def _queue_lead(lead: dict) -> dict:
+    """重排理由可能含預篩原句。稽核帳不動，盲讀清單只保留重排識別。"""
+    row = dict(lead)
+    refs = lead.get("refs") or {}
+    trigger = str(refs.get("trace_requeue_trigger") or "")
+    if "requeued" in lead:
+        # 預設只交識別。通知原因限本次確定是使用者要求，缺欄、矛盾或舊重排均不帶出。
+        history = lead["requeued"]
+        clean = []
+        for item in history if isinstance(history, list) else ():
+            if not isinstance(item, dict):
+                continue
+            record = {k: item[k] for k in ("at", "from_status", "trigger", "watch_id", "user_requested") if k in item}
+            if (item is history[-1] and trigger in leads.USER_REQUEUE_TRIGGERS
+                    and item.get("trigger") == trigger and not item.get("watch_id")
+                    and item.get("user_requested", True) is True and item.get("at")
+                    and item["at"] == refs.get("trace_requeued_at") and "reason" in item):
+                record["reason"] = item["reason"]
+            clean.append(record)
+        row["requeued"] = clean
+    # 舊的單一指標可留在帳上，清單只從同次交接取文件。
+    if (trigger.startswith("related_triaged_lead:") and
+            refs.get("trace_trigger_event_ref") == "lead:" + trigger.removeprefix("related_triaged_lead:")):
+        return row  # 同步重排的觸發原件已在 trigger 指明，不是舊等待殘留的指標。
+    if refs.get("trace_trigger_watch_ref") or refs.get("trace_trigger_event_ref"):
+        row["refs"] = {k: v for k, v in refs.items() if k not in ("trace_trigger_event_ref", "trace_trigger_watch_ref")}
+    return row
+
+
+def _previous_conclusion(lead: dict, files: dict | None = None) -> str | None:
     """被排回的 lead 上一輪的結論（failure log #2）：前次 trace_status、停放理由、這次為什麼被叫醒。
 
     2026-10-04 drain 三條的前次結論被同名 ref 覆寫，原因之一是清單只印標題——看不到上一輪判了什麼，
     重研究的人只能從頭再判一次。沒被排回過的回 None。
     """
     refs = lead.get("refs") or {}
-    if not refs.get("trace_requeued_at"):
+    if not refs.get("trace_requeued_at") and files is None:
         return None
     status = refs.get("trace_status") or "（沒有 trace_status）"
     reason = " ".join(str(refs.get("parked_reason") or "").split())
-    woken = refs.get("trace_trigger_event_ref") or refs.get("trace_requeue_trigger") or "—"
+    trigger = str(refs.get("trace_requeue_trigger") or "—")
+    woken = trigger
+    if files is not None:
+        if files.get("kind") == "poll_hit":
+            woken = ("輪詢命中 " + files["url"] + "｜" + files["watch_id"] if files["matched"]
+                     else "輪詢網址未核，回原等待 " + files["watch_id"])
+        elif files.get("kind") == "date":
+            woken = f"到日回查 {files['until']}｜{files['watch_id']}"
+        elif not files["matched"]:
+            woken = (f"{trigger}｜最先叫醒 {files['first']}，完整清單未核" if files.get("first")
+                     else "同次原件未核，按原題識別回等待名冊核對")
+        else:
+            def mark(key):
+                return key + ("（最先叫醒）" if key == files["first"] else "")
+            groups = [f"{label} {len(keys)} 份 " + "、".join(map(mark, keys))
+                      for label, keys in (("尚無逐件判讀", files["pending"]), ("已有判讀紀錄", files["recorded"]))
+                      if keys]
+            woken = trigger + "｜" + "｜".join(groups) + "｜紀錄只對當時版本，逐份核原題、原文版本與權限"
+    elif trigger.startswith("event_watch:") and refs.get("trace_trigger_event_ref") == trigger.removeprefix("event_"):
+        woken = refs["trace_trigger_event_ref"]
     return (f"上一輪：{status}｜{reason[:90]}{'…' if len(reason) > 90 else ''}｜這次叫醒：{woken}"
             "（要改 trace_status 得加 --replace-trace-status）")
 

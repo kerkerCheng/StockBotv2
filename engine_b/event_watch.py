@@ -39,7 +39,7 @@ import tempfile
 from datetime import date, datetime, timedelta, timezone, tzinfo
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Iterable, Mapping
+from typing import Any, Callable, Iterable, Mapping
 
 WATCHES_PATH = Path("library/leads/event_watches.json")
 CONFIG_PATH = Path("config/event_watch.json")
@@ -349,10 +349,42 @@ TRACE_WATCH_KINDS = frozenset({"entity_filing_signal", "related_entity_signal", 
 TRACE_DATE_GRACE_DAYS = 30
 
 
+def next_declared_date(text: str, *, today: date) -> date | None:
+    """登記、再停放和交接，都以這次設定條件時的下一個明示日期為準。"""
+    return min((d for d in condition_dates(text) if d > today), default=None)
+
+
 def trace_date_until(query_hint: str, *, today: date, ttl: int) -> date:
     """日期型追源等待哪天叫醒：觸發條件寫出的最早一個**未來**日期；沒寫就是等滿一輪（TTL）。"""
-    future = sorted(d for d in condition_dates(query_hint) if d > today)
-    return future[0] if future else today + timedelta(days=ttl)
+    return next_declared_date(query_hint, today=today) or today + timedelta(days=ttl)
+
+
+def revise_trace_query(watch: dict[str, Any], query: str, *, today: date, update_hint: bool = True,
+                       public_query: bool = False) -> bool:
+    """同對象重停時只移動明示的新日期，保留舊收據。改文字不自動續期。"""
+    kind = watch["kind"]
+    from .early_research import public_text
+    poll = watch.get("poll") or {}
+    hint = poll.get("query_hint")
+    update_hint = update_hint and public_text(query, for_search=bool(poll.get("eligible"))) and (
+        not poll.get("eligible") or public_query)
+    new_hint = query[:200] if update_hint else hint
+    future = next_declared_date(query, today=today) if kind == "date" else None
+    until = future.isoformat() if future else watch.get("until")
+    if until == watch.get("until") and new_hint == hint:
+        return False
+    entities = sorted(watch.get("entities") or [])
+    watch.setdefault("retargets", []).append({
+        "at": _now(), "from_kind": kind, "to_kind": kind,
+        "from_entities": entities, "to_entities": entities,
+        "from_until": watch.get("until"), "to_until": until, "from_expires": watch.get("expires"),
+        "from_query_hint": hint, "from_created_at": watch.get("created_at")})
+    if future and until != watch.get("until"):
+        watch["until"] = until
+        watch["expires"] = (future + timedelta(days=TRACE_DATE_GRACE_DAYS)).isoformat()
+    if update_hint:
+        watch.setdefault("poll", {})["query_hint"] = new_hint
+    return True
 
 
 def ensure_trace_watch(
@@ -361,6 +393,8 @@ def ensure_trace_watch(
     kind: str,
     entities: Iterable[str],
     query_hint: str = "",
+    previous_query_hint: str | None = None,
+    public_query: bool = False,
     note: str = "",
     consumed_entities: Iterable[str] = (),
     created_at: str | None = None,
@@ -396,6 +430,8 @@ def ensure_trace_watch(
         if watch.get("wake_lead") == lead_id and watch.get("status") in ("active", "fired"):
             # 只改追源型：假說查核（fact_verification）掛在 lead 上的那兩條（ew_0068、ew_0069）等的是一個具體事實，
             # 不是觸發條件——停放重算不得把它改成等申報（R1，2026-10-08）
+            if watch["status"] == "fired":
+                return watch  # 已喚醒的收據要先消化，換主體也不能覆寫。
             if retarget and watch.get("kind") in TRACE_WATCH_KINDS and (
                     watch.get("kind"), sorted(watch.get("entities") or ())) != (kind, entities):
                 if kind not in TRACE_WATCH_KINDS:
@@ -403,6 +439,7 @@ def ensure_trace_watch(
                 watch.setdefault("retargets", []).append({
                     "at": _now(), "from_kind": watch.get("kind"), "from_entities": list(watch.get("entities") or ()),
                     "from_until": watch.get("until"), "from_created_at": watch.get("created_at"),
+                    "from_query_hint": (watch.get("poll") or {}).get("query_hint"),
                     "to_kind": kind, "to_entities": entities})
                 watch["kind"], watch["entities"] = kind, entities
                 watch["until"] = until.isoformat() if until else None
@@ -410,12 +447,22 @@ def ensure_trace_watch(
                     watch["expires"] = (until + timedelta(days=TRACE_DATE_GRACE_DAYS)).isoformat()
                 # 新條件從這條線索最後一次進 pq1 起算：那之前的事研究時已經看過，不該立刻再叫醒它。
                 watch["created_at"] = created_at or watch.get("created_at")
-                if query_hint:
+                from .early_research import public_text
+                active_poll = bool((watch.get("poll") or {}).get("eligible"))
+                if public_text(query_hint, for_search=active_poll) and (not active_poll or public_query):
                     watch.setdefault("poll", {})["query_hint"] = query_hint[:200]
                 if own:
                     save_watches(data)
+            elif retarget and previous_query_hint is not None and watch["kind"] in TRACE_WATCH_KINDS:
+                # 只同步題文產生的提示。日期以實際等待核對，不能假定解除停放時未改題。
+                poll = watch.get("poll") or {}
+                automatic = (poll.get("query_hint") or "") == previous_query_hint[:200]
+                if revise_trace_query(watch, query_hint, today=today, update_hint=automatic,
+                                      public_query=public_query) and own:
+                    save_watches(data)
             return watch
     expires = until + timedelta(days=TRACE_DATE_GRACE_DAYS) if until else today + timedelta(days=ttl)
+    from .early_research import public_text
     watch = add_watch(
         data,
         kind=kind,
@@ -424,7 +471,7 @@ def ensure_trace_watch(
         until=until.isoformat() if until else None,
         entities=entities,
         consumed_entities=consumed_entities,
-        poll_query_hint=query_hint[:200],
+        poll_query_hint=query_hint[:200] if public_text(query_hint) else "",
         note=note,
         # 等待從「這條線索被 park」那一刻起算，不是從 registry 寫入那一刻。
         # T0 比對用 `created_at` 判斷「這則 lead 是不是等待開始後才出現的」，
@@ -1092,7 +1139,8 @@ def _is_trace_requeue(lead: Mapping[str, Any]) -> bool:
     return max(stamps) >= str((lead.get("triage") or {}).get("decided_at") or "")
 
 
-def sweep_due(data: Mapping[str, Any], *, today: date | None = None) -> list[dict[str, Any]]:
+def sweep_due(data: Mapping[str, Any], *, today: date | None = None,
+              project: Callable[[Mapping[str, Any]], dict[str, Any] | None] = dict) -> list[dict[str, Any]]:
     """T2：回傳本輪該主動查的 watch（最多 sweep_budget_per_run 個）。
 
     只回清單不做查詢——WebSearch 是 agent 的工作；budget=0 或 enabled=false 時
@@ -1103,7 +1151,15 @@ def sweep_due(data: Mapping[str, Any], *, today: date | None = None) -> list[dic
     if not cfg["enabled"] or cfg["sweep_budget_per_run"] <= 0:
         return []
     today = today or _today()
-    return [dict(w) for _, w in _t2_candidates(data, cfg, today)[: cfg["sweep_budget_per_run"]]]
+    selected = []
+    for _, w in _t2_candidates(data, cfg, today):
+        # 只有真正送查才用一格。不可外送的題不能每天卡住後面的等待。
+        item = project(w)
+        if item is not None:
+            selected.append(item)
+            if len(selected) == cfg["sweep_budget_per_run"]:
+                break
+    return selected
 
 
 def _t2_candidates(data: Mapping[str, Any], cfg: Mapping[str, Any],

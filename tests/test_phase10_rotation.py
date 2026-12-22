@@ -126,7 +126,8 @@ def setup_history(n=4):
     return store, entries
 
 
-def test_fixed_parked_window_preserves_gaps_followups_and_versions(monkeypatch):
+def test_fixed_parked_window_preserves_gaps_followups_and_versions(tmp_path, monkeypatch):
+    monkeypatch.setattr(watch_poll, "OUT_DIR", tmp_path)
     store, entries = setup_history(10)
     rows = store["leads"]
     gap, old, _, first, _, private, _, checked, _, bad = entries

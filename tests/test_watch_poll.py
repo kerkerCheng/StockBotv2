@@ -21,6 +21,7 @@ from engine_b.queue_segments import classify_watch
 
 TODAY = date(2026, 10, 8)
 RUN = "run_t2"
+ORIGINS = {"lead_parked": {"title": "NVDA", "refs": {"trace_requires_user": "false"}}}
 SEC_URL = "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000001/nvda-8k.htm"
 
 
@@ -45,10 +46,17 @@ def _write_registry(rows: list[dict]) -> None:
     ew.save_watches({"schema_version": 1, "watches": rows})
 
 
-def _batch(tmp_path: Path, watch_ids: list[str], *, hits_per_watch: int = 3) -> Path:
+def _batch(tmp_path: Path, watch_ids: list[str], *, hits_per_watch: int = 3, origins=ORIGINS) -> Path:
+    from unittest.mock import patch
+
     path = tmp_path / "batch.json"
-    path.write_text(json.dumps({"schema": wp.BATCH_SCHEMA, "run_id": RUN, "hits_per_watch": hits_per_watch,
-                                "items": [{"watch_id": w} for w in watch_ids]}), encoding="utf-8")
+    # 用實際出題步驟。測套用前叫醒時，出題當下仍是 active。
+    rows = [dict(_get(wid), status="active") for wid in watch_ids]
+    cfg = dict(ew.load_config(), poll_hits_per_watch=hits_per_watch, min_recheck_days=0)
+    with patch.object(ew, "load_config", return_value=cfg):
+        counts = wp.prepare(RUN, path, today=TODAY, data={"watches": rows}, registry=_Registry(),
+                            leads_store=origins)
+    assert counts["selected"] == len(rows)
     return path
 
 
@@ -88,12 +96,48 @@ def _get(wid: str) -> dict:
 # prepare
 # ---------------------------------------------------------------------------
 
+def test_unverified_questions_cannot_block_later_waits(tmp_path, monkeypatch):
+    cfg = dict(ew.load_config(), enabled=True, sweep_budget_per_run=20)
+    monkeypatch.setattr(ew, "load_config", lambda: cfg)
+    rows = [_watch(f"ew_{i:04}", wake_lead=None) for i in range(42)]
+    for w in rows[:20]:
+        w["poll"]["query_hint"] = r"\\NAS\private\hidden"
+    out = tmp_path / "batch"
+    counts = wp.prepare(RUN, out, today=TODAY, data={"watches": rows}, registry=_Registry(), leads_store={})
+    book = json.loads(out.read_text(encoding="utf8"))
+    assert counts["due"] == 42 and counts["not_in_batch"] == 22
+    assert counts["withheld"] == 20 and counts["selected"] == counts["budget"] == 20
+    assert [i["watch_id"] for i in book["items"]] == [w["watch_id"] for w in rows[20:40]]
+    assert "hidden" not in str(book)
+
+
+@pytest.mark.parametrize("empty", [True, False])
+def test_t2_prepare_survives_deadline_before_apply(tmp_path, empty):
+    from crons import daily_task as dt, heartbeat as hb
+
+    summary = {"withheld": 1, "selected": int(not empty)}
+    run = dt.DailyRun(out_dir=tmp_path,
+                      runner=lambda *a, **kw: dt.Completed(0, json.dumps({"summary": summary}), ""))
+    run.run_step(next(s for s in dt.DAILY_STEPS if s.key == "10d_poll_prepare"))
+    rows = run.record["steps"]
+    assert rows[-1]["status"] == "ok" and rows[-1]["summary"] == summary
+    rows.extend([dict(key="10e_poll_propose", status="ok", proposed=int(not empty), note="批次為空" if empty else ""),
+                 dict(key="10g_poll_apply", status="skipped", reason="deadline")])
+    record = tmp_path / "run.json"
+    record.write_text(json.dumps(run.record), encoding="utf8")
+    line = hb._t2_run_text(now=hb.datetime.now(hb.timezone.utc), record_path=record)
+    assert "1 條未送查" in line and "沒有到期" not in line
+    if not empty:
+        assert "deadline" in line
+
+
 def test_prepare_takes_the_sweep_selection_and_only_the_wait_itself(tmp_path: Path) -> None:
     data = {"watches": [_watch("ew_due", checked="2026-10-01"),
                         _watch("ew_fresh", checked="2026-10-07"),            # 1 天前才查過 → 還不到期
                         _watch("ew_done", status="consumed"),
                         _watch("ew_seen", checked="2026-10-01", hits=[{"url": SEC_URL, "at": "x"}])]}
-    leads_store = {"lead_parked": {"title": "  NVDA guarantees   OpenAI lease  ", "url": "https://x.com/a"}}
+    leads_store = {"lead_parked": {"title": "  NVDA guarantees   OpenAI lease  ", "url": "https://x.com/a",
+                                  "refs": {"trace_requires_user": "false"}}}
     out = tmp_path / "batch.json"
     counts = wp.prepare(RUN, out, today=TODAY, data=data, registry=_Registry(), leads_store=leads_store)
     batch = json.loads(out.read_text(encoding="utf-8"))
@@ -218,7 +262,7 @@ def test_a_day_with_nothing_due_is_ok_end_to_end(tmp_path: Path, monkeypatch) ->
 
     assert json.loads(Path(paths["poll_result"]).read_text(encoding="utf-8"))["search_calls"] == []
     out = wp.apply(Path(paths["poll_result"]), Path(paths["poll_batch"]), run.run_id, receipt_dir=tmp_path,
-                   today=TODAY)
+                   today=TODAY, leads_store={})
     assert out["summary"]["batch"] == 0 and out["summary"]["rejected"] == 0 and out["summary"]["checked"] == 0
     record = tmp_path / "run.json"
     record.write_text(json.dumps({"steps": [{"key": "10d_poll_prepare", "status": "ok"},
@@ -226,6 +270,21 @@ def test_a_day_with_nothing_due_is_ok_end_to_end(tmp_path: Path, monkeypatch) ->
                                             {"key": "10g_poll_apply", "status": "ok", "summary": out["summary"]}]}),
                       encoding="utf-8")
     assert "本輪：沒有到期該查的等待" in hb._t2_line(now=hb.datetime.now(hb.timezone.utc), record_path=record)
+
+
+@pytest.mark.parametrize("summary, word", [
+    ({"batch": 0, "withheld": 1}, "1 條未送查"),
+    ({"batch": 0, "calls": 2}, "公司公告另查"),
+    ({"batch": 2, "checked": 1, "previous_question": 1}, "題目不符 1 條未計查過"),
+])
+def test_heartbeat_distinguishes_withheld_from_empty(tmp_path, summary, word):
+    from crons import heartbeat as hb
+
+    record = tmp_path / "run.json"
+    record.write_text(json.dumps({"steps": [{"key": "10g_poll_apply", "status": "ok", "summary": summary}]}),
+                      encoding="utf-8")
+    line = hb._t2_run_text(now=hb.datetime.now(hb.timezone.utc), record_path=record)
+    assert word in line and "沒有呼叫模型" not in line
 
 
 def test_dry_run_survives_an_unreadable_cap(monkeypatch) -> None:
@@ -256,7 +315,7 @@ def test_codex_search_evidence_reaches_apply_and_rejects_invented_urls(tmp_path)
     result = _result(tmp_path, [_answer("ew_a", queries=["two"],
                                       items=[_item(SEC_URL), _item("https://made.up/x")])], calls=[call])
     summary = wp.apply(result, _batch(tmp_path, ["ew_a"]), RUN, receipt_dir=tmp_path, today=TODAY,
-                       leads_store={})["summary"]
+                       leads_store=ORIGINS)["summary"]
     assert summary["hits_new"] == 1 and summary["url_not_in_search"] == 1
     assert _get("ew_a")["poll"]["hits"][0]["title"] == "來源標題"
 
@@ -272,7 +331,7 @@ def test_apply_records_checked_and_hangs_hits_without_changing_status(tmp_path: 
                     titles={SEC_URL: "Form 8-K（搜尋結果的標題）"}),
               _call("ew_b", queries=["另一個字串"]), _call("ew_c", queries=[])])
 
-    s = wp.apply(result, batch, RUN, receipt_dir=tmp_path, today=TODAY)["summary"]
+    s = wp.apply(result, batch, RUN, receipt_dir=tmp_path, today=TODAY, leads_store=ORIGINS)["summary"]
 
     assert s["checked"] == 1 and s["hits_new"] == 1 and s["url_not_in_search"] == 1
     assert s["not_searched"] == 1 and s["unanswered"] == 1          # ew_b 宣稱的查詢沒送出過；ew_c 沒回
@@ -295,12 +354,13 @@ def test_a_hit_on_a_filing_the_lead_already_obtained_is_not_hung(tmp_path: Path)
     main_doc, exhibit = f"{base}/000104581026000069/nvda-20260817.htm", f"{base}/000104581026000069/ex99-1.htm"
     ten_q, fresh = f"{base}/000104581026000075/nvda-20260726.htm", f"{base}/000104581026000081/nvda-8k.htm"
     _write_registry([_watch("ew_a", checked="2026-10-01")])
-    leads_store = {"lead_parked": {"refs": {"trace_original_url": main_doc,
+    leads_store = {"lead_parked": {"refs": {"trace_original_url": main_doc, "trace_requires_user": "false",
                                             "trace_attempts_ref": "查過 10-Q 0001045810-26-000075 擔保附註"}}}
     urls = [main_doc, exhibit, ten_q, fresh]
     result = _result(tmp_path, [_answer("ew_a", queries=["nvda 8-k"], items=[_item(u) for u in urls])],
                      calls=[_call("ew_a", queries=["nvda 8-k"], urls=urls)])
-    s = wp.apply(result, _batch(tmp_path, ["ew_a"], hits_per_watch=5), RUN, receipt_dir=tmp_path, today=TODAY,
+    s = wp.apply(result, _batch(tmp_path, ["ew_a"], hits_per_watch=5, origins=leads_store), RUN,
+                 receipt_dir=tmp_path, today=TODAY,
                  leads_store=leads_store)["summary"]
     assert s["already_obtained"] == 3 and s["hits_new"] == 1
     assert [h["url"] for h in _get("ew_a")["poll"]["hits"]] == [fresh]
@@ -318,7 +378,7 @@ def test_apply_dedupes_caps_and_treats_dates_as_claims(tmp_path: Path) -> None:
                      calls=[_call("ew_a", queries=["q"], urls=[seen, *fresh])])
 
     s = wp.apply(result, _batch(tmp_path, ["ew_a"], hits_per_watch=2), RUN, receipt_dir=tmp_path,
-                 today=TODAY)["summary"]
+                 today=TODAY, leads_store=ORIGINS)["summary"]
 
     assert s["duplicate_hit"] == 1 and s["hits_new"] == 2 and s["over_cap"] == 2
     new_hits = _get("ew_a")["poll"]["hits"][1:]
@@ -333,12 +393,13 @@ def test_apply_rejects_answers_it_cannot_attribute(tmp_path: Path) -> None:
     result = _result(tmp_path, [_answer("ew_a", queries=["q"]), _answer("ew_a", queries=["q"]),
                                 _answer("ew_x", queries=["q"]), _answer("ew_woke", queries=["q"])], calls=calls)
 
-    s = wp.apply(result, batch, RUN, receipt_dir=tmp_path, today=TODAY)["summary"]
+    s = wp.apply(result, batch, RUN, receipt_dir=tmp_path, today=TODAY, leads_store=ORIGINS)["summary"]
 
     assert s["duplicate_answer"] == 2 and s["not_in_batch"] == 1 and s["not_active"] == 1
     assert s["checked"] == 0 and _get("ew_a")["poll"]["last_checked"] == "2026-10-01"
     with pytest.raises(ValueError, match="run_id"):
-        wp.apply(_result(tmp_path, [], calls=calls, run_id="old"), batch, RUN, receipt_dir=tmp_path, today=TODAY)
+        wp.apply(_result(tmp_path, [], calls=calls, run_id="old"), batch, RUN, receipt_dir=tmp_path,
+                 today=TODAY, leads_store=ORIGINS)
 
 
 def test_a_watch_cannot_borrow_another_calls_search(tmp_path: Path) -> None:
@@ -349,14 +410,16 @@ def test_a_watch_cannot_borrow_another_calls_search(tmp_path: Path) -> None:
     copied = dict(queries=["nvda 8-k openai guarantee"], items=[_item(SEC_URL)])
     result = _result(tmp_path, [_answer("ew_a", **copied), _answer("ew_b", **copied)], calls=calls)
 
-    s = wp.apply(result, _batch(tmp_path, ["ew_a", "ew_b"]), RUN, receipt_dir=tmp_path, today=TODAY)["summary"]
+    s = wp.apply(result, _batch(tmp_path, ["ew_a", "ew_b"]), RUN, receipt_dir=tmp_path,
+                 today=TODAY, leads_store=ORIGINS)["summary"]
 
     assert s["checked"] == 1 and s["hits_new"] == 1 and s["not_searched"] == 1
     assert _get("ew_b")["poll"]["last_checked"] == "2026-10-01" and not _get("ew_b")["poll"].get("hits")
     # 查詢詞照抄得對、網址也照抄得對，但回答不是出自負責 ew_b 的那次呼叫 → 也不收
     calls[1] = _call("ew_b", queries=["nvda 8-k openai guarantee"], urls=[SEC_URL])
     result = _result(tmp_path, [_answer("ew_b", session="s-ew_a", **copied)], calls=calls)
-    s = wp.apply(result, _batch(tmp_path, ["ew_a", "ew_b"]), RUN, receipt_dir=tmp_path, today=TODAY)["summary"]
+    s = wp.apply(result, _batch(tmp_path, ["ew_a", "ew_b"]), RUN, receipt_dir=tmp_path,
+                 today=TODAY, leads_store=ORIGINS)["summary"]
     assert s["wrong_call"] == 1 and s["checked"] == 0
 
 
@@ -364,7 +427,7 @@ def test_a_result_without_per_call_search_records_is_not_applied(tmp_path: Path)
     _write_registry([_watch("ew_a", checked="2026-10-01")])
     result = _result(tmp_path, [_answer("ew_a", queries=["q"])], calls=None)
     with pytest.raises(ValueError, match="search_calls"):
-        wp.apply(result, _batch(tmp_path, ["ew_a"]), RUN, receipt_dir=tmp_path, today=TODAY)
+        wp.apply(result, _batch(tmp_path, ["ew_a"]), RUN, receipt_dir=tmp_path, today=TODAY, leads_store=ORIGINS)
     assert _get("ew_a")["poll"]["last_checked"] == "2026-10-01"
 
 

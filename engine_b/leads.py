@@ -159,6 +159,7 @@ def backfill_provenance(store: dict[str, Any], *, feeds: Iterable[Mapping[str, A
                 lead[key] = value
                 changed = True
         if changed:
+            lead["content_updated_at"] = _now()
             counts[bucket] = counts.get(bucket, 0) + 1
     return counts
 
@@ -289,9 +290,10 @@ def register(
                                      form_type=form_type)
     if lead_id in leads:
         lead = leads[lead_id]
+        # 舊件補登來源、公司或表單也會換掉交接原件，沿用一般補件的失效時間。
+        enriched = any(key not in lead for key in provenance)
         for key, value in provenance.items():
             lead.setdefault(key, value)
-        enriched = False
         old_title = str(lead.get("title") or "")
         if (
             clean_title
@@ -677,6 +679,17 @@ def _record_trace_history(lead: dict[str, Any], updates: Mapping[str, Any], *, a
     refs = lead.get("refs") or {}
     before = {key: refs.get(key) for key in _TRACE_CONCLUSION_KEYS
               if key in updates and refs.get(key) not in (None, "") and refs.get(key) != updates.get(key)}
+    # 沿用同一個等待時也要能核對換公司、改種類、排回後首次補題。初次停放不造舊版。
+    if (lead.get("requeued") or refs.get("trace_status") or refs.get("trace_next_trigger")
+            or {"trace_trigger_kind", "trace_trigger_entities"}.intersection(refs)
+            or any(t.get("from") == "parked" for t in lead.get("transitions", ()))):
+        for key in ("trace_next_trigger", "trace_trigger_kind", "trace_trigger_entities"):
+            if key in updates and refs.get(key) != updates[key]:
+                before[key] = refs.get(key)
+        # 不重列另一份會換版的欄位。補原件、換發布主體、改權限都沿用交接本身的對版規則。
+        from .research_handoff import changed_source
+        if not any(k.startswith("trace_") for k in before) and (old := changed_source(lead, updates)):
+            before["trace_source_version"] = old
     if before:
         lead.setdefault("trace_history", []).append({"at": at, **before})
 
@@ -851,6 +864,7 @@ def advance(
         raise LeadStateError("搜尋標題須經原件核查及 triage，受阻用 coverage_check 登記次日補查")
     refs_before = lead.get("refs") or {}
     previous = str(refs_before.get("trace_status") or "").strip()
+    previous_query = str(refs_before.get("trace_next_trigger") or "").strip()
     incoming = str(cleaned_ref.get("trace_status") or "").strip()
     if (to_status == "parked" and previous and incoming and incoming != previous
             and refs_before.get("trace_requeued_at") and not replace_trace_status):
@@ -941,8 +955,19 @@ def advance(
 
             register = (register_wait if review or refs.get("trace_requeue_trigger") == RETRY
                         else ew.ensure_trace_watch)
+            from engine_b.early_research import public_access, public_text
+            # 換題也可能在解除停放時就已記錄。找回被覆蓋的自動提示，手訂詞仍由原等待保管。
+            question = str(refs.get("trace_next_trigger") or "").strip()
+            if previous_query == question:
+                previous_query = next((str(r["trace_next_trigger"] or "").strip()
+                                       for r in reversed(lead.get("trace_history", ()))
+                                       if "trace_next_trigger" in r), previous_query)
+            revision = dict(public_query=public_access(refs) and public_text(question, for_search=True))
+            if register is ew.ensure_trace_watch:
+                revision["previous_query_hint"] = previous_query
             register(
                 lead_id,
+                **revision,
                 kind=plan[0],
                 entities=plan[1],
                 query_hint=str(refs.get("trace_next_trigger") or ""),
@@ -995,7 +1020,6 @@ def annotate_refs(
     trigger = str(cleaned.get("trace_next_trigger") or "").strip()
     if (lead.get("status") == "parked" and trigger
             and trigger != str(lead["refs"].get("trace_next_trigger") or "").strip()
-            and not {"trace_trigger_kind", "trace_trigger_entities"} & set(cleaned)
             and str({**lead["refs"], **cleaned}.get("trace_requires_user") or "").lower() not in {"1", "true", "yes"}):
         # 等待種類與 watch 只在停放那一刻由觸發條件推；補標記改觸發條件不重算——舊的「不等」留著、新寫的「無」沒標成不等，
         # 兩種都落成接不上的等待（failure log #192，2026-12-04 兩則）。拒收、指路，不在這裡複製一份停放邏輯。
