@@ -66,13 +66,26 @@ def inline_links(text):
         yield start, _inline_address(match[0], text[:start])
 
 
-def document_source(raw):
-    start, url = next(inline_links(raw), (len(raw), ""))
-    prefix, after = raw[:start], raw[start + len(url):]
-    if prefix and after and _OUTER_PAIRS.get(prefix[-1]) == after[0]:
+def document_source(raw, *, original=None):
+    """原件欄已核過時，先按完整字串定位。頁碼和來源限制不參與網址判定。"""
+    matches = list(_INLINE_URL.finditer(raw))
+    if len(matches) != 1:
+        # 多個超連結不能任意選一個作答。保留原有文字，不把其他文件的說明貼到第一份。
+        return replace_links(raw, lambda _: "〔連結〕"), "", ""
+    match, = matches
+    start = match.start()
+    prefix = raw[:start]
+    rest = raw[start + len(original):] if original else ""
+    url = _inline_address(match[0], prefix)
+    # 不能反向截短另一個完整的查詢，例如同一端點的單家公司與多家公司。
+    if (original and original.startswith(url) and raw.startswith(original, start)
+            and (not rest or rest[0].isspace() or rest[0] in "，。；：？！、｜|,;<>”\""
+                 or rest[0] == _OUTER_PAIRS.get(prefix[-1:]))):
+        url = original
+    after = raw[start + len(url):]
+    if after and _OUTER_PAIRS.get(prefix[-1:]) == after[0]:
         prefix, after = prefix[:-1], after[1:]
-    suffix = after.strip(" ，。；：？！、｜|,;")
-    return prefix, url, suffix
+    return prefix, url, after.strip(" ，。；：？！、｜|,;")
 
 
 def replace_links(text, render):

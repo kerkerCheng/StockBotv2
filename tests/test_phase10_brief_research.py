@@ -1056,6 +1056,68 @@ def test_full_manual_reading_prints_the_final_limit_and_version_status(delivery_
     assert (url in manual) == sealed
 
 
+@pytest.mark.parametrize("file", [
+    "法說（{url}），但尚未取得客戶驗收。",
+    "法說 {url}，但尚未取得客戶驗收。",
+    "尚未取得客戶驗收，詳見法說 {url}",
+])
+@pytest.mark.parametrize("field", ["trace_original_url", "primary_url", ""])
+@pytest.mark.parametrize("state", ["partial", "original_obtained"])
+def test_same_directed_source_keeps_its_caveat_in_all_reading_modes(
+        file, field, state, delivery_case, tmp_path, monkeypatch):
+    from crons import research_delivery
+    from engine_b import event_watch, lead_state
+
+    board, store, _ = delivery_case
+    board["today"] = DAY
+    test, row, watches, _ = thin_case()
+    row["first_seen"] = (NOW - timedelta(hours=2)).isoformat()
+    end = row["transitions"][-1]
+    end["at"] = (NOW - timedelta(hours=1)).isoformat()
+    watches[0].update(until="2026-12-29", expires="2027-01-27")
+    row.update(source="directed:user", url="directed://XYZ/note")
+    url = "https://example.org/ir?stocks=台灣，韓國" if field else "https://example.org/法說（下午）.pdf"
+    row["refs"].update(trace_status=state, trace_original_date="2026-12-19")
+    if field:
+        row["refs"][field] = url
+    row["refs"]["early_source"] = end["early"]["early_source"] = file.format(url=url)
+    end["research_evidence_version"] = lead_state.research_version(row)
+    store["leads"] = test["leads"]
+    monkeypatch.setattr(event_watch, "load_watches", lambda: {"watches": watches})
+    delta = additions.Additions(START, NOW, candidate_board=board)
+    monkeypatch.setattr(additions, "collect", lambda **_: delta)
+    monkeypatch.setattr(heartbeat, "watch_today_counts", lambda **_: {})
+    bundle = {}
+    text = daily_brief.compose_brief(now=NOW, summary="Daily", snapshot={}, heartbeat_dir=tmp_path,
+                                     run_record_path=None, early_out=bundle)
+    sent(tmp_path, text, bundle)
+    frozen = early_cards.read(tmp_path, DAY, text)
+    assert frozen["cards"][0]["url"] == url
+    for out in (str(frozen["cards"][0]), phase10_daily.render(tmp_path, DAY),
+                "\n".join(research_delivery.collect(delta, full=True))):
+        assert "尚未取得客戶驗收" in out and url in out and "directed:" not in out
+
+
+@pytest.mark.parametrize("suffix", ["ABC,+DEF", "台灣，韓國"])
+def test_same_prefix_does_not_merge_two_separate_queries(suffix):
+    link = URL + "?ids=" + suffix
+    assert early_cards.source("第3頁 " + link, original=link[:len(URL) + 6]) == ("第3頁", link)
+
+
+def test_directed_source_label_without_embedded_url_does_not_disappear():
+    from engine_b import lead_state
+
+    store, row, watches, period = thin_case()
+    row.update(source="directed:user", url="directed://XYZ/note")
+    end = row["transitions"][-1]
+    row["refs"].update(trace_status="original_obtained", trace_original_date="2026-12-18",
+                       trace_original_url=URL)
+    row["refs"]["early_source"] = end["early"]["early_source"] = "第3頁，客戶尚未驗收"
+    end["research_evidence_version"] = lead_state.research_version(row)
+    [card] = early_cards.project(store, watches, {}, period)["cards"]
+    assert card["url"] == URL and "第3頁，客戶尚未驗收" in card["source"]
+
+
 def test_clean_display_cannot_join_another_title():
     title = "設備完工\n但是沒有客戶公告。@public https://example.org/news/1"
     raw = dict(lead("r"), title=title)

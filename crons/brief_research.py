@@ -67,24 +67,20 @@ def _date(value):
         return ""
 
 
-def _source(row, end, refs, original):
-    """點名題的內部地址不是原訊。僅能引用該次問題自帶、仍可公開的文件。"""
+def _source(row, end, refs, original, document):
+    """點名題的內部地址不是原訊。只用該題已驗的公開文件，原件與早期引文可能是兩份。"""
     raw = row.get("url")
     if not (str(row.get("source")).startswith("directed:") and str(raw).lower().startswith("directed://")):
         return _public_link(raw)
-    if ("research_evidence_version" in end and refs.get("trace_status") == "original_obtained" and refs.get("trace_original_date")
-            and original):
+    if document and refs.get("trace_status") in {"original_obtained", "partial"}:
+        return document
+    if ("research_evidence_version" in end and refs.get("trace_status") == "original_obtained"
+            and refs.get("trace_original_date") and original):
         return original
-    q = end.get("early") or {}
-    document = q.get("early_source")
-    if (not early_research.public_text(document) or document != refs.get("early_source")
-            or refs.get("trace_status") not in {"original_obtained", "partial"}):
-        return ""
-    urls = [url for _, url in early_research.inline_links(document)]
-    return urls[0] if len(urls) == 1 and _public_link(urls[0]) else ""
+    return ""
 
 
-def _verify(lid, row, end):
+def _verify(lid, row, end, *, early=None):
     """同一筆終局在短版、薄卡及查核明細只用這個判斷。時間窗另決定它今天是否新增。"""
     refs = row.get("refs") or {}
     note = end.get("research_change")
@@ -105,9 +101,17 @@ def _verify(lid, row, end):
     if (end.get("research_public", True) is not True or not early_research.public_research(refs)
             or any(refs.get(k) and not _public_link(refs[k])
                    for k in ("trace_original_url", "primary_url", "canonical_url", "audio_url"))
-            or not (text := _text(note))
-            or not (source := _source(row, end, refs, link))):
+            or not (text := _text(note))):
         return None, "公開條件未核"
+    # 只有核過當時和現在的題文、期限、公開權限才可用早期引文。薄卡不再重讀網址。
+    label, document = early_cards.source(early["question"]["early_source"], original=link) if early else ("", "")
+    source = _source(row, end, refs, link, document)
+    if not source:
+        return None, "公開條件未核"
+    if early is not None:
+        if not document and str(row.get("source")).startswith("directed:"):
+            label, document = label or "公開原件", source
+        early["document"] = label, document
     return dict(note=text, checked=at.isoformat(), received=seen.isoformat(),
                 published=published or "", original=original or "",
                 link=link or "", source=source,
@@ -125,7 +129,7 @@ def verify_early(store, watches, until):
                 and end["research_wait_version"] != lead_state.research_wait_version(x["watch"])):
             result = None, "等待已換版"
         else:
-            result = _verify(lid, store["leads"][lid], end)
+            result = _verify(lid, store["leads"][lid], end, early=x)
         answers[lid] = (x, result)
     return answers, skipped
 

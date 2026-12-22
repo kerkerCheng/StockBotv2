@@ -26,8 +26,8 @@ def clean(value):
     return " ".join(text.strip("｜、 ").split())
 
 
-def source(raw):
-    prefix, url, suffix = early.document_source(raw)
+def source(raw, *, original=None):
+    prefix, url, suffix = early.document_source(raw, original=original)
     label = " · ".join(filter(None, (clean(prefix), clean(suffix))))
     return label, url if early.public_url(url) else ""
 
@@ -154,9 +154,7 @@ def project(store, watches, board, add, *, verified=None, mentions=None):
             cards.append(blank)
             continue
         headline, _, change = result["note"].partition("｜")
-        label, url = source(q["early_source"])
-        if str(row.get("source")).startswith("directed:") and result["link"] == result["source"]:
-            label, url = "公開原件", result["source"]
+        label, url = x["document"]
         # 先核整篇涉及的公司，不能只剩一家公司在缺 X 就把新聞歸給它。
         declared = given(row)
         explicit = row.get("company_id") or (row.get("refs") or {}).get("radar_company_ids")
