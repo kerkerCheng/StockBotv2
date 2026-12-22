@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from datetime import date, datetime
+from datetime import datetime
 import re
 
 from crons import early_cards
@@ -56,15 +56,10 @@ def radar_caption(title, url, *, limit):
 
 
 def _date(value):
-    if not isinstance(value, str):
-        return ""
-    try:
-        if len(value) == 10:
-            return date.fromisoformat(value).isoformat()
-        stamp = _time(value)
-        return stamp.date().isoformat() if stamp else ""
-    except ValueError:
-        return ""
+    stamp = lead_state.publication(value)
+    if isinstance(stamp, datetime):
+        stamp = stamp.date()
+    return stamp.isoformat() if stamp else ""
 
 
 def _source(row, end, refs, original, document):

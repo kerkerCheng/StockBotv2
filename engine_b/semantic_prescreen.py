@@ -102,19 +102,36 @@ PAGE_UA = "StockBotv2 research (contact via repo owner)"
 HARVEST_CONFIG = Path("crons/harvest_config.json")
 
 
-def primary_feed_hosts(config_path: Path | None = None) -> dict[str, str]:
-    """harvest 登記的一手 feed（MFN、EDGAR、MOPS 以外）→ 那個 feed 的主機。公司新聞頁只准連這些主機——
-    harvest 本來就每天連，預篩不新增對外主機（#96：`sivers:press` 的股東會通知叫醒 20 則停放 lead，當時沒有 fetcher）。"""
+def primary_page_feeds(config_path: Path | None = None) -> dict[str, dict[str, Any]]:
+    """取文與本機交接共用登記。僅接受能唯一核對的一手官網來源。"""
     try:
         config = json.loads(Path(config_path or HARVEST_CONFIG).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        feeds = config.get("feeds", [])
+        if not isinstance(feeds, list):
+            return {}
+        out = {}
+        seen = set()
+        for feed in feeds:
+            source = feed.get("source")
+            if not isinstance(source, str) or not source:
+                continue
+            if source in seen:
+                out.pop(source, None)
+                continue
+            seen.add(source)
+            if feed.get("source_class") != "primary" or source.startswith(("mfn:", "edgar:", "mops:")):
+                continue
+            host = urlsplit(feed["url"]).netloc
+            if host:
+                out[source] = dict(host=host, company_id=feed.get("company_id"), url=feed["url"])
+        return out
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return {}
-    out: dict[str, str] = {}
-    for feed in config.get("feeds") or ():
-        source = str(feed.get("source") or "")
-        if feed.get("source_class") == "primary" and not source.startswith(("mfn:", "edgar:", "mops:")):
-            out[source] = urlsplit(str(feed.get("url") or "")).netloc
-    return out
+
+
+def primary_feed_hosts(config_path: Path | None = None) -> dict[str, str]:
+    """只連 harvest 本來就每天連的主機（#96）。"""
+    return {key: feed["host"] for key, feed in primary_page_feeds(config_path).items()}
 
 
 def fetch_page_text(url: str, *, opener: Callable[..., Any] | None = None) -> str:
