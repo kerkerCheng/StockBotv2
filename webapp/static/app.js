@@ -3894,6 +3894,16 @@ function dailyThinCards(batch, company = false) {
       add('推翻假設', c.disproof);
       add(c.kind === 'missing' ? '原本缺什麼' : '原研究與卡點', c.kind === 'missing' && c.change.length > 76 ? c.change : c.context);
       add('原敘事確認條件', c.conditions);
+      const risks = c.original_disproof || [];
+      if (risks.length === 1) add('原敘事反證條件', risks[0]);
+      if (risks.length > 1) {
+        const details = el('details', 'thin-risks');
+        details.appendChild(el('summary', null, `原敘事反證條件　${risks.length} 條`));
+        const list = el('ol');
+        risks.forEach((text) => list.appendChild(el('li', null, text)));
+        details.appendChild(list);
+        card.appendChild(details);
+      }
       add(c.kind === 'early' ? '接著查' : '起始門尚缺', c.next);
       add(c.date_label || '原等待日期', c.date);
       const refs = el('div', 'thin-links');

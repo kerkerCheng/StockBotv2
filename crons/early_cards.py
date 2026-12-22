@@ -41,6 +41,26 @@ def _conditions(row):
                     if isinstance(c, dict) and (s := clean(c.get("condition"))))
 
 
+def _original_disproof(card, row, add, skipped):
+    """薄卡假設與正式敘事是兩種問題。只帶同版原句，不把條件當成已發生的事。"""
+    ticker, brief = row.get("ticker"), row.get("brief_id")
+    if not brief or getattr(add, "path_versions", {}).get(ticker) != brief:
+        return
+    key = (ticker, row.get("company_id"), brief)
+    lines = []
+    for raw in getattr(add, "brief_disproof", {}).get(key, ()):
+        text = clean(raw)
+        if not text or text != " ".join(raw.split()):
+            skipped["原敘事反證文字待核"] += 1
+        elif text not in lines:
+            lines.append(text)
+    if card["disproof"] in lines:
+        lines.remove(card["disproof"])
+        card["disproof"] += "（原敘事也列為反證）"
+    if lines:
+        card["original_disproof"] = lines
+
+
 def _missing_label(row):
     prefix = "A 軌假設 · " if row.get("track") == "a_track" and row.get("declared") == "missing" else ""
     return prefix + "缺 " + clean(row.get("missing_label") or "X")
@@ -190,6 +210,7 @@ def project(store, watches, board, add, *, verified=None, mentions=None):
             continue
         if subject:
             _bind(card, subject, day)
+            _original_disproof(card, subject, add, skipped)
         cards.append(card)
         if mentions is not None and not last:
             # 只在本次組稿傳遞原卡、原題與全文，不在交付資料放內部識別。
@@ -212,6 +233,8 @@ def project(store, watches, board, add, *, verified=None, mentions=None):
                           date=early.wait_date(live).isoformat(), date_label=_date_label(live),
                           next=clean(row.get("gate_blocked_at")), source="當日候選板 · 原敘事", url="",
                           checked="", evidence="", conditions=_conditions(row), context="", fresh=False, kind="missing"))
+        if subjects.get(cid) is row:
+            _original_disproof(cards[-1], row, add, skipped)
     cards.sort(key=lambda c: not c["fresh"])
     return dict(cards=cards, skipped=dict(skipped), pending=sum(x["todo"] for x, _ in cases.values()))
 
@@ -370,6 +393,13 @@ def read(folder, day, text, *, send=None, market=None):
                 elif c[key] != clean(c[key]):
                     raise ValueError
             item = {k: c[k] for k in (*FIELDS, "kind", "fresh")}
+            if "original_disproof" in c:
+                lines = c["original_disproof"]
+                if (not isinstance(lines, list) or not lines
+                        or any(not isinstance(s, str) or not s or s != clean(s) for s in lines)
+                        or (c["kind"] == "early" and not (c.get("owner") and c.get("subject")))):
+                    raise ValueError
+                item["original_disproof"] = lines
             if "date_label" in c:
                 if c["date_label"] not in {"回查日", "等待到期日"}:
                     raise ValueError

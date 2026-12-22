@@ -79,6 +79,8 @@ class Additions:
     unread_briefs: set[str] | None = None
     # 本次組報共用同一份候選板。None 代表舊重播未提供，空字典代表核對失敗。
     candidate_board: Mapping[str, Any] | None = field(default=None, repr=False, compare=False)
+    # 只在這次組報傳遞原敘事的條件，不再打開一次可能已換版的帳。
+    brief_disproof: dict[tuple[str, str, str], tuple[str, ...]] = field(default_factory=dict, repr=False, compare=False)
 
 
 def _candidate_board(today: date) -> Mapping[str, Any]:
@@ -243,8 +245,12 @@ def collect(*, today: date, now: datetime, send_dir: Path = SEND_DIR) -> Additio
             raise ValueError("敘事目錄未取得任何完整檔案")
         out.rewrites, out.format_only, out.moves = narrative_changes(briefs, since, now)
         out.paths = research_paths(briefs, since, now)
-        out.path_versions = {t: b.brief_id if (b := _current(records, now)) else None
-                             for t, records in briefs.items()}
+        current = {t: _current(records, now) for t, records in briefs.items()}
+        out.path_versions = {t: b.brief_id if b else None for t, b in current.items()}
+        out.brief_disproof = {
+            (t, b.company_id, b.brief_id): tuple(x.condition for x in b.disproof)
+            for t, b in current.items() if b and getattr(b, "disproof", ()) and b.ticker == t
+        }
     except Exception as exc:  # noqa: BLE001
         out.rewrites, out.format_only, out.moves, out.paths = [], [], [], {}
         out.unread.append(f"敘事換版與候選狀態移動（敘事帳 {type(exc).__name__}）")

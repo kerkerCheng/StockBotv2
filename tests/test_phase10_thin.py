@@ -110,6 +110,85 @@ def test_link_only_exact_company_and_edition(tmp_path, state):
     assert batch()["cards"][0]["question"] == c["question"]
 
 
+@pytest.mark.parametrize("linked", [True, False])
+def test_original_disproof_is_frozen_with_verified_brief(tmp_path, monkeypatch, linked):
+    from crons import additions
+    from engine_b import todo
+    from identity.registry import get_registry
+    from webapp import api
+
+    t, day = "LPK.DE", NOW.date()
+    cid = get_registry().company_id_for_ticker(t)
+    store = leads.empty_store()
+    lid, watch = subject(store)
+    if linked:
+        store["leads"][lid]["company_id"] = cid
+    main = dict(watch_id="ew_main", wake_brief=cid, status="active", kind="date",
+                until=watch["until"], expires=watch["expires"])
+    row = dict(ticker=t, company_id=cid, declared="missing", watch=main, brief_id="v1",
+               reason="尚未驗收", confirm=[dict(condition="驗收後增購第二條產線")])
+    board = dict(today=str(day), groups={"missing": [row]})
+    clause = "取消訂單或將剩餘機台交貨延至 2027 年第一季以後"
+    def record(version, at, *conditions):
+        return SimpleNamespace(created_at=at, brief_id=version, ticker=t, company_id=cid,
+                               retracted=False, evidence_refs=[], candidate_state=None,
+                               disproof=[SimpleNamespace(condition=x) for x in conditions])
+    past = record("v1", NOW - timedelta(hours=1), clause)
+    future = record("v2", NOW + timedelta(hours=1), "下一版才知道")
+    monkeypatch.setattr(additions, "_load_briefs", lambda: {t: [future, past]})
+    monkeypatch.setattr(additions, "_candidate_board", lambda _: board)
+    monkeypatch.setattr(todo, "load", lambda: {})
+    monkeypatch.setattr(event_watch, "load_watches", lambda: {})
+    def project():
+        add = additions.collect(today=day, now=NOW, send_dir=tmp_path)
+        assert not add.unread
+        return cards.project(store, [main, watch], board, add)
+    def selected(batch):
+        return next(c for c in batch["cards"] if c["kind"] == ("early" if linked else "missing"))
+    batch = project()
+    card = selected(batch)
+    assert card["original_disproof"] == [clause] and card["conditions"] == "驗收後增購第二條產線"
+    assert card["disproof"] == ("買方自製" if linked else "")
+    assert str(batch).count(clause) == 1 and "下一版才知道" not in str(batch)
+    assert clause not in str(cards.brief(batch, research_delivery._short))
+    path = tmp_path / f"brief_{day}.md"
+    cards.freeze(path, day, "短版", batch)
+    past.company_id = "co:other"
+    assert clause not in str(project())
+    past.company_id = cid
+    future.created_at = NOW
+    assert clause not in str(project()) and "下一版才知道" not in str(project())
+    future.retracted = True
+    assert clause not in str(project())
+    frozen = cards.read(tmp_path, day, "短版")
+    assert thin_html(frozen).count(clause) == 1 and "下一版才知道" not in str(frozen)
+    if linked:
+        updates = {"thin": frozen["cards"]}
+        assert api._early_for(updates, board, row)["early_cards"][0]["original_disproof"] == [clause]
+        assert api._early_for(updates, board, dict(row, brief_id="v2")) == {"early_pending": True}
+    future.retracted = False
+    row["brief_id"] = "v2"
+    if linked:
+        future.disproof = record("v2", NOW, "買方自製", clause, "買方自製").disproof
+        cards.freeze(path, day, "同文", project())
+        same = cards.read(tmp_path, day, "同文")
+        assert selected(same)["original_disproof"] == [clause]
+        assert "買方自製（原敘事也列為反證）" in thin_html(same)
+        assert thin_html(same).count("買方自製") == 1
+    future.disproof = record("v2", NOW, clause, "第二條 <條件>", "C:\\private\\file.txt").disproof
+    many = project()
+    assert selected(many)["original_disproof"] == [clause, "第二條 <條件>"]
+    assert many["skipped"]["原敘事反證文字待核"] == 1
+    assert "private" not in str(many)
+    assert "原敘事反證條件　2 條" in thin_html(many) and "&lt;條件&gt;" in thin_html(many)
+    selected(many)["original_disproof"] = ["C:\\private\\file.txt"]
+    cards.freeze(path, day, "短版", many)
+    assert cards.read(tmp_path, day, "短版").get("error")
+    del card["original_disproof"]
+    cards.freeze(path, day, "舊版", batch)
+    assert "original_disproof" not in selected(cards.read(tmp_path, day, "舊版"))
+
+
 def test_stocks_and_detail_reconcile_the_same_page_before_showing_a_card(tmp_path):
     """經過真正兩個入口，避免只有詳頁把個股版本交給核對步驟。"""
     import asyncio

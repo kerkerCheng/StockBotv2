@@ -669,6 +669,8 @@ def collect(add, *, full=False, early_out=None, store=None, handoff=None):
                         out.append("｜".join(str(card[k]) for k in
                                   ("name", "status", "question", "change", "checked", "confirm", "disproof",
                                    "context", "conditions", "next", "date_label", "date", "source", "url", "evidence") if card[k]))
+                        if card.get("original_disproof"):
+                            out.append("原敘事反證條件｜" + " ／ ".join(card["original_disproof"]))
             if early_out is not None:
                 early_out.update(batch)
         except Exception as exc:

@@ -124,6 +124,13 @@ def thin_html(batch):
                     if k == "change" and c["kind"] == "missing":
                         title = "原本缺什麼"
                     parts.append(f'<p><b>{h(title)}</b>　{h(c[k])}</p>')
+                if k == "conditions" and (lines := c.get("original_disproof")):
+                    if len(lines) == 1:
+                        parts.append(f'<p><b>原敘事反證條件</b>　{h(lines[0])}</p>')
+                    else:
+                        parts.append(f'<details><summary>原敘事反證條件　{len(lines)} 條</summary><ol>')
+                        parts.extend(f'<li>{h(line)}</li>' for line in lines)
+                        parts.append('</ol></details>')
             for k, name in (("url", c["source"] or "原件"), ("evidence", "追查來源")):
                 if c[k]:
                     parts.append(f'<a rel="noreferrer noopener" target="_blank" href="{h(c[k])}">{h(name)} ↗</a>　')
