@@ -48,7 +48,7 @@ def lead_sentence(lead: Mapping[str, Any] | None, fallback_title: Any = None) ->
 
 
 def touched_block(impact_doc: Mapping[str, Any] | None, *, day: date, leads: Mapping[str, Mapping[str, Any]],
-                  layer_names: Mapping[str, str], layer_order: Sequence[str] = ()) -> dict[str, Any]:
+                  layer_names: Mapping[str, str], layer_order: Sequence[str] = (), sealed: bool = False) -> dict[str, Any]:
     """**純函式**。照節點（讀圖碰到的層＋原文點名的節點）分組；一則碰到兩層就兩組各列一次。分組次序照結構表的層序（圖頁同序），
     不排名。每一則都歸到一格：碰到層，或 `impact()` 的缺席字彙（沒點名、只碰到樞紐、什麼都沒碰到），或只碰到敘事／在盯條件——
     格數加起來＝當天那一批（INV-3）。`language_gap` 與分格重疊，另計。"""
@@ -72,7 +72,9 @@ def touched_block(impact_doc: Mapping[str, Any] | None, *, day: date, leads: Map
             counts[kind if kind in ("no_entities", "hub_only", "untouched") else "other_only"] += 1
             continue
         counts["layer"] += 1
-        item = {"lead_id": lead_id, "short": lead_id[:13], "text": lead_sentence(leads.get(lead_id), row.get("title"))}
+        # 封存的查核須保留整句限制與反證，不能只截到第一個句號。
+        text = row["title"] if sealed else lead_sentence(leads.get(lead_id), row.get("title"))
+        item = {"lead_id": lead_id, "short": lead_id[:13], "text": text}
         for node in nodes:
             groups.setdefault(node, []).append(item)
     order = {str(n): i for i, n in enumerate(layer_order)}

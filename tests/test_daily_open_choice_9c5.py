@@ -156,6 +156,9 @@ def test_the_whole_brief_counts_not_done_rows_in_section_three(monkeypatch, tmp_
 
 def test_the_drain_line_sits_at_the_top_and_says_when_it_cannot_be_built(monkeypatch, tmp_path) -> None:
     import crons.scheduled_drain as sd
+    from engine_b import routine_config
+
+    actual_status_line = sd.status_line
 
     monkeypatch.setattr(sd, "status_line", lambda **kw: "排程 drain：今天 06:15–07:26 跑完")
     text = _compose(monkeypatch, tmp_path, [])
@@ -167,5 +170,7 @@ def test_the_drain_line_sits_at_the_top_and_says_when_it_cannot_be_built(monkeyp
 
     monkeypatch.setattr(sd, "status_line", broken)
     assert "排程 drain：這一行組不出來（OSError）" in _compose(monkeypatch, tmp_path, [])
-    monkeypatch.setattr(sd, "status_line", lambda **kw: None)                 # 關閉時不印
+    # 開頭與⑤都從關閉設定讀，不讓缺少實機收尾紀錄的副本在⑤誤報漏跑。
+    monkeypatch.setattr(sd, "status_line", actual_status_line)
+    monkeypatch.setattr(routine_config, "load_drain", lambda: {"configured": True, "enabled": False})
     assert "排程 drain" not in _compose(monkeypatch, tmp_path, [])

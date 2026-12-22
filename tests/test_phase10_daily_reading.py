@@ -31,13 +31,13 @@ function el(tag, cls, value) {
 }
 const mdInline = s=>el('span','',s), inlineWithCites = mdInline;
 let app;
-function view(text, batch) {
+function view(text, batch, checked) {
   app = el('main');
   app.appendChild(el('h1',null,'每日'));
   const sec = el('section','daily-brief');
   sec.appendChild(plainText(text));
   const original = sec.textContent;
-  dailyReading(sec, dailyThinCards(batch));
+  dailyReading(sec, dailyThinCards(batch), checked);
   eq(app.parts.filter(p=>p===sec).length,1);
   eq(sec.textContent,original);
   return app.querySelector('nav')?.parts.map(x=>x.textContent) || [];
@@ -69,5 +69,24 @@ eq(view('### ③ 待你決定的傳聞\n'+next,{error:'薄卡原檔待核'}), ['
 eq(app.parts[1].textContent,'薄卡原檔待核');
 eq(view('短版沒有這一段',batch), ['A 軌薄卡']);
 eq(view('',null), []);
+const report = {note:'新題尚待確認', published:'12/20', original:'12/19', received:'12/21', checked:'12/22',
+                source:'https://example.org/source', link:'https://example.org/report'};
+const brief = {...report, note:'短版已有', shown:true};
+const sources = [{title:'原始公告', url:report.source}, {title:'內部路徑',url:'file:///test'}];
+eq(view(next, batch, {research:[[brief, report],[brief]], sources}), ['下一次研究','A 軌薄卡','查核明細','同批來源']);
+eq(app.querySelectorAll('h2').slice(-2).map(n=>n.textContent), ['本輪查核 · 短版以外','同批來源']);
+for (const [i, target] of app.querySelectorAll('h2').slice(-2).entries()) {
+  app.querySelector('nav').parts[2+i].click();
+  eq(focus===target,true);
+}
+eq(app.querySelectorAll('a').slice(3).map(n=>n.href), [report.source,report.link,report.source]);
+eq(app.textContent.includes('短版已有'),false);
+eq(app.textContent.split('新題尚待確認').length,2);
+eq(app.textContent.includes('同一份申報，分題核對'),true);
+eq(view('',null,{research:[[brief]], sources:sources.slice(1)}),[]);
+eq(view('',null,{research:[[report]]}),['查核明細']);
+eq(view('',null,{sources}),['同批來源']);
+eq(view('',null,{research_error:'當天查核資料待核'}),[]);
+eq(app.parts[1].textContent,'當天查核資料待核');
 """
     subprocess.run(["node", "-"], input=helpers + script, encoding="utf-8", check=True, timeout=10)

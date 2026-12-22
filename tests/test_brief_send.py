@@ -56,6 +56,60 @@ def _clock():
     return datetime(2026, 12, 11, 7, 12, tzinfo=TPE)
 
 
+@pytest.mark.parametrize("same_text", [True, False])
+def test_late_app_refresh_preserves_only_the_verified_delivery(tmp_path, same_text):
+    """實際 12/16 的先照寄、再收尾。字一樣時也不能套用第二批明細。"""
+    from crons import early_cards as ec
+    from scripts.phase10_daily import render
+
+    text = "## 上午短版\n**本輪查核**\n第一版的標示"
+    path = bs.brief_paths(DAY, tmp_path)["short"]
+
+    def write(body, headline):
+        path.write_text(body, encoding="utf8")
+        mark = ec._digest("第一版的標示")
+        research = dict(since="2026-12-10T06:15:00+08:00", until="2026-12-11T07:10:00+08:00",
+                        rows={}, groups=[], shown=[], sources=[dict(title=headline, url="https://example.org/live",
+                                                                      published=str(DAY))])
+        ec.freeze(path, DAY, body, dict(cards=[], research=research,
+                                       focus_delivery={"XYZ": {"line": mark, "which": headline}}))
+
+    write(text, "第一批查核")
+    runner = FakeRunner(dict(status="sent", total_parts=2, sent_parts=2, brief_digest=ec._digest(text)))
+    assert bs.deadline_entry(DAY, out_dir=tmp_path, runner=runner, clock=_clock)["status"] == "sent"
+    before = render(tmp_path, str(DAY))
+    assert "第一批查核" in before
+    later = text if same_text else text.replace("上午短版", "收尾補版")
+
+    def refresh(argv, timeout_minutes):
+        if runner.kind(argv) == "recompose":
+            write(later, "收尾才有的消息")
+        return runner(argv, timeout_minutes)
+
+    result = bs.after_drain(DAY, out_dir=tmp_path, runner=refresh, clock=_clock, sleep=lambda _: None)
+    assert result["status"] == "app_refreshed" and runner.kinds().count("publish") == 1
+    assert ec.read(tmp_path, DAY, later)["sources"][0]["title"] == "收尾才有的消息"
+    assert render(tmp_path, str(DAY)) == before
+    send = bs.load(DAY, tmp_path)[0]
+    assert ec.sent_focus(tmp_path, DAY, send)["XYZ"]["which"] == "第一批查核"
+    (tmp_path / "sent" / f"early_cards_{DAY}.json").write_bytes(b"{}")
+    assert "第一批查核" not in render(tmp_path, str(DAY))
+    assert "收尾才有的消息" not in render(tmp_path, str(DAY))
+    assert ec.sent_focus(tmp_path, DAY, send) == {}
+    send["receipt"]["sent_parts"] = 1
+    bs.record_path(DAY, tmp_path).write_text(json.dumps(send), encoding="utf8")
+    with pytest.raises(ValueError):
+        render(tmp_path, str(DAY))
+
+
+def test_late_refresh_never_overwrites_an_inflight_delivery(tmp_path):
+    bs.claim(DAY, by="deadline", at=_clock(), out_dir=tmp_path)
+    runner = FakeRunner()
+    result = bs.after_drain(DAY, out_dir=tmp_path, runner=runner, clock=_clock, sleep=lambda _: None)
+    assert "仍在寄送" in result["problem"] and not runner.calls
+    assert bs.load(DAY, tmp_path)[0]["status"] == "sending"
+
+
 def _put_trigger(out: Path, status: str) -> None:
     sd.record_path("trigger", DAY, out).write_text(json.dumps({"status": status}), encoding="utf-8")
 

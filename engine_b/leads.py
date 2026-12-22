@@ -938,6 +938,12 @@ def advance(
         _record_trace_history(lead, cleaned_ref, at=stamp)
     if cleaned_ref:
         lead["refs"].update(cleaned_ref)
+    if lead["transitions"][-1].get("research_change"):
+        # 後續 annotate 仍可補來源。這次結論只引用當時讀的版本，不借用事後換上的舊日期文件。
+        from .early_research import public_research
+        from .lead_state import research_version
+        lead["transitions"][-1]["research_public"] = public_research(lead.get("refs") or {})
+        lead["transitions"][-1]["research_evidence_version"] = research_version(lead)
 
     # [321] 入口端：park 成追源等待的當下就建 Event Watch，讓它有到期日。
     # 沒有這一步，遷移只修好存量，新 park 的立刻變回沒人管的等待（L13）。
@@ -965,7 +971,7 @@ def advance(
             revision = dict(public_query=public_access(refs) and public_text(question, for_search=True))
             if register is ew.ensure_trace_watch:
                 revision["previous_query_hint"] = previous_query
-            register(
+            registered = register(
                 lead_id,
                 **revision,
                 kind=plan[0],
@@ -979,6 +985,9 @@ def advance(
                 # 觸發條件每次停放都重算（明示的照用）：沿用的 watch 跟著改，相同就不動。
                 retarget=True,
             )
+            if review.get("early"):
+                from .lead_state import research_wait_version
+                lead["transitions"][-1]["research_wait_version"] = research_wait_version(registered)
     return lead
 
 

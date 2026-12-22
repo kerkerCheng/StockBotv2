@@ -62,7 +62,9 @@ def delivery_case(monkeypatch):
     row.update(group=None, side="gate_blocked", gate_blocked_at="舊卡點文字", reason_story="舊判斷文字")
     board["side_groups"] = {"gate_blocked": [row]}
     store = leads.empty_store()
-    store["leads"]["new"] = dict(company_id="co:old", source="mops:OLD", status="parked", refs={},
+    store["leads"]["new"] = dict(company_id="co:old", source="mops:OLD", status="parked", lead_id="new",
+                                 first_seen=now.isoformat(), url="https://example.org/mops",
+                                 refs=dict(trace_requires_user="false", research_change="新公告"),
                                  transitions=[dict(to="parked", at=now.isoformat(), research_change="新公告")])
     codes = {delivery.CID: "ZZZZ", "co:old": "OLD"}
     reg = SimpleNamespace(research_ticker=codes.get, company_id_for_ticker={t: c for c, t in codes.items()}.get)
@@ -302,7 +304,8 @@ def test_weekly_delivery_check_requires_same_version_and_verified_market(deliver
 def test_layer_handoff_only_identified_public_subject_and_recheck_old_reason():
     board = delivery.review_board()
     lead = dict(company_id="co:old", source="theme_scan:early", status="parked",
-                refs=dict(trace_requires_user="false"),
+                lead_id="lid", url="https://example.org/layer", first_seen=delivery.NOW.isoformat(),
+                refs=dict(trace_requires_user="false", research_change="客戶公告"),
                 transitions=[dict(to="parked", at=delivery.NOW.isoformat(), research_change="客戶公告")])
     records = {"lid": lead}
     assert "原客戶沒有承諾" in delivery.review(board, records)

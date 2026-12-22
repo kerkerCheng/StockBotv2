@@ -3854,7 +3854,7 @@ function dailyThinCards(batch, company = false) {
       add(c.kind === 'missing' ? '原本缺什麼' : '原研究與卡點', c.kind === 'missing' && c.change.length > 76 ? c.change : c.context);
       add('原敘事確認條件', c.conditions);
       add(c.kind === 'early' ? '接著查' : '起始門尚缺', c.next);
-      add('原等待回查', c.date);
+      add(c.date_label || '原等待日期', c.date);
       const refs = el('div', 'thin-links');
       for (const [label, url] of [[c.source || '原件', c.url], ['追查來源', c.evidence]]) {
         if (url && /^https:\/\//i.test(url)) {
@@ -3874,7 +3874,56 @@ function dailyThinCards(batch, company = false) {
 }
 
 // 直達同一頁已有的段落。只接唯一的小標，舊格式和重複標題仍完整印出。
-function dailyReading(sec, thin) {
+function dailyResearch(checked) {
+  let more = null, sources = null;
+  if (checked.sources && checked.sources.length) {
+    const links = el('div', 'thin-links');
+    for (const item of checked.sources) {
+      if (!/^https:\/\//i.test(item.url)) continue;
+      const a = el('a', null, item.title + (item.published ? ' · ' + item.published : '') + ' ↗');
+      a.href = item.url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      links.appendChild(a);
+    }
+    if (links.childElementCount) {
+      sources = el('section', 'panel');
+      sources.appendChild(el('h2', null, '同批來源'));
+      sources.appendChild(links);
+    }
+  }
+  if (checked.research) {
+    more = el('section', 'panel');
+    more.appendChild(el('h2', null, '本輪查核 · 短版以外'));
+    for (const group of checked.research) {
+      const rest = group.filter((item) => !item.shown);
+      if (!rest.length) continue;
+      if (group.length > 1) more.appendChild(el('h3', null, '同一份申報，分題核對'));
+      for (const item of rest) {
+        const card = el('article', 'thin-card');
+        card.appendChild(el('p', null, (item.supplement ? '補查｜' : '') + item.note));
+        const refs = el('div', 'thin-links');
+        const original = item.link || item.original ? `原件 ${item.original || '日期未核'} · ` : '';
+        refs.appendChild(el('span', null, `原訊 ${item.published || '發布日未核'} · ${original}收件 ${item.received} · 查核 ${item.checked}`));
+        for (const [url, label] of new Map([[item.source, '原訊'], [item.link, '追查原件']])) {
+          if (!url || !/^https:\/\//i.test(url)) continue;
+          const a = el('a', null, label + ' ↗');
+          a.href = url;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          refs.appendChild(a);
+        }
+        card.appendChild(refs);
+        more.appendChild(card);
+      }
+    }
+    if (more.childElementCount <= 1) more = null;
+  }
+  return {more, sources};
+}
+
+function dailyReading(sec, thin, checked = {}) {
+  const {more, sources} = dailyResearch(checked);
   const headings = [...sec.querySelectorAll('h4')];
   const unique = (pattern) => {
     const hits = headings.filter(node => pattern.test(node.textContent.trim()));
@@ -3903,11 +3952,15 @@ function dailyReading(sec, thin) {
   };
   const actions = [['待你決定', decisions], ['下一次研究', next]];
   if (thin && !cards) app.appendChild(thin);  // 薄卡讀不到時，警示仍在最前面。
-  jumps('每日直達', [...actions, ['A 軌薄卡', cards]]);
+  if (checked.research_error) app.appendChild(el('p', 'warn', checked.research_error));
+  const extras = [['查核明細', more && more.querySelector('h2')], ['同批來源', sources && sources.querySelector('h2')]];
+  jumps('每日直達', [...actions, ['A 軌薄卡', cards], ...extras]);
   app.appendChild(sec);
-  if (cards) {
-    app.appendChild(thin);
-    jumps('薄卡讀完後', [['回到頁首', app.querySelector('h1')], ...actions]);
+  if (cards) app.appendChild(thin);
+  if (more) app.appendChild(more);
+  if (sources) app.appendChild(sources);
+  if (cards || more || sources) {
+    jumps('延伸閱讀後', [['回到頁首', app.querySelector('h1')], ...actions]);
   }
 }
 
@@ -3936,7 +3989,7 @@ async function renderDaily() {
   const sec = el('section', 'panel daily-brief');
   if (brief.markdown) sec.appendChild(plainText(brief.markdown));
   else sec.appendChild(el('p', 'warn', `▲ ${(brief.absence || {}).reason || '短版今天沒寫出來'}`));
-  dailyReading(sec, thin);
+  dailyReading(sec, thin, payload.early_cards || {});
   app.appendChild(renderTouched(payload.touched));
   app.appendChild(renderMissingLayers(payload.missing_layers));
 

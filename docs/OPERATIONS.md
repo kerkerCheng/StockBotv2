@@ -136,8 +136,8 @@ Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json    # 每步 st
 2026-12-16 使用 `codex-cli 0.178.0-alpha.5` 做了兩個分開的實驗。
 
 1. 空白 CODEX_HOME、本機假模型、`thread/start` 與 `turn/start` 均指定 `environments=[]`。
-   回報唯讀、網路關閉、無 MCP 或指令檔，模型請求仍宣告協作工具。此為工具宣告，未測試執行權限。
-2. ChatGPT 登入的暫時工作階段會繼承 MCP 設定。空表無法清除，逐項停用後，狀態仍列出登記，
+   回報唯讀、網路關閉、無外部工具連接或指令檔，模型請求仍宣告協作工具。此為工具宣告，未測試執行權限。
+2. ChatGPT 登入的暫時工作階段會繼承外部工具連接設定。空表無法清除，逐項停用後，狀態仍列出登記，
    但未列出工具或資源，hook 與指令檔皆空。暫時工作階段的 `thread/read` 回讀失敗，
    改在另一回合即時觀察 `item/completed`。公開 Python 官網查詢的 `webSearch` 項目含 18 筆 results，
    其中有 python.org。未驗證逐筆網址、標題及查詢對應，不可直接當成正式雷達或輪詢的搜尋證據。
@@ -243,6 +243,12 @@ Get-Content library\private\heartbeat\daily_task.log -Tail 30
 5. 真實互動命令原文與兩份本機 Codex 回傳格式唯讀重播，排程身分與收尾用合成輸出。12/22 早上失敗的原命令不可回復，當日收據保留。次輪查 `drain_run_<日期>.json` 的第一條已核命令、工作與等待、鎖釋放、短版和 APP，實際排程通過前不算交付已驗。要回退只還原本變更，不覆寫任何當日紀錄。
 
 **12/21 晨間交接與自動維護的 sandbox impact review 五步**
+
+**12/22 同批原訊與查核回看（計畫 §2.21）**　固定對話的 `scripts.phase10_daily.render(folder, day)` 與 `scripts.phase10_daily.delivery(folder, day)` 共用投遞核對。後者回傳實寄原文及同批閱讀資料。以其中的 `run_id` 對原始檔的執行批次，對不上或缺批次時不可引用現存同日檔補明細。消息的標題和連結只用 `sources`，查核只用 `research`。發布日、追查原件日期、收件和本次查核分開，缺日期不推算。舊件缺封存就只交可核的部分，明列不足。
+
+研究晚於照寄收尾時，原 `crons.brief_send.after_drain` 在更新 APP 前把已對過實寄收據的短版及配套檔保留在私人心跳目錄下的 `sent/`。只有完整且同日同指紋的收據能讓重放讀到那兩份，APP 仍讀更新版。若尚在寄送就不覆寫，留存失敗見收尾的 `problem` 及寄送收據的 `refreshed`。仍不重寄，回退不刪私人檔。測試用 `python -m pytest -q tests/test_phase10_brief_research.py tests/test_brief_send.py tests/test_phase10_daily.py tests/test_focus.py`。不可為了試看而補寄。
+
+**12/22 同批影響區與早期等待**　有「本輪查核」的短版，APP 只用同批配套檔中的影響、雷達和摘要統計。缺檔、版次不符時標示未核，舊版沿用原顯示。晚收尾更新只重組 APP。查核有效性與是否續查分開，已解答的公開研究仍能顯示，等待本身不再送查。短版只露部分內容不算整題已列。查 `python -B -m pytest -q tests/test_phase10_brief_research.py tests/test_research_delivery.py tests/test_phase10_thin.py tests/test_daily_page_layers_9c5.py tests/test_webapp_request_path.py`，包含同日覆寫、原件異動、公開資格、到日、缺檔和同一題在各入口的實際文字。
 
 12/21 逐檔送達補驗仍走原短版、薄卡封存及寄送流程。先核 `brief_send` 及內層收據當日已寄、分段全送、實寄短版和封存檔指紋相符，再逐檔比對 `focus_delivery` 與實際印出的行。另對昨日 drain_run 的日期、逐檔回報與收尾版次指紋。原回報遺失或改寫不合併。兩個入口直接讀同一份事件摘要、比較與下一查。實寄新事件的完整行也必須對得上，才可合併該事件。檔案不存在、舊版缺欄、單檔缺行、投遞不完整均不合併。寄出不代表使用者已讀。沒有新目錄、外發欄位、排程或寫入權限。查 `python -m pytest -q tests/test_focus.py tests/test_brief_send.py tests/test_phase10_maintenance.py`。
 

@@ -281,13 +281,24 @@ def after_drain(day: date, *, out_dir: Path = OUT_DIR, runner: Runner = _default
     if result["status"] != "already":
         return {**result, "note": waited_note} if waited_note else result
     # 已寄（照寄那一則先走了）：等它寄完再重組，免得兩邊同時寫同一份短版
-    _wait_until(lambda: (load(day, out_dir)[0] or {}).get("status") != "sending", sleep=sleep)
+    if not _wait_until(lambda: (load(day, out_dir)[0] or {}).get("status") != "sending", sleep=sleep):
+        return {**result, "problem": "短版仍在寄送，未覆寫原文。APP 尚未更新研究收尾。"}
+    prior, _ = load(day, out_dir)
+    replay_problem = None
+    if prior and prior.get("status") == "sent":
+        from crons.early_cards import preserve_sent
+        try:
+            preserve_sent(out_dir, day, prior)
+        except (OSError, ValueError):
+            replay_problem = "原寄件未能完整留存，收尾更新後可能無法回看。"
     steps = [recompose(day, snapshot=False, out_dir=out_dir, runner=runner), materialize_daily(runner=runner)]
     existing, problem = load(day, out_dir)
     if existing is not None:
-        existing.setdefault("refreshed", []).append({"at": clock().isoformat(), "by": "drain_end", "steps": steps})
+        existing.setdefault("refreshed", []).append({"at": clock().isoformat(), "by": "drain_end", "steps": steps,
+                                                      "replay_problem": replay_problem})
         _save(record_path(day, out_dir), existing)
-    return {"status": "app_refreshed", "sent_by": (existing or {}).get("by"), "steps": steps, "problem": problem}
+    return {"status": "app_refreshed", "sent_by": (existing or {}).get("by"), "steps": steps,
+            "problem": problem or replay_problem}
 
 
 def deadline_entry(day: date, *, out_dir: Path = OUT_DIR, runner: Runner = _default_runner,

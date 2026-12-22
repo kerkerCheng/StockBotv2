@@ -36,7 +36,8 @@ def test_delivery_requires_current_page_card_and_changes(monkeypatch):
     b, s = board(), leads.empty_store()
     a = additions.Additions(NOW - timedelta(days=1), NOW, rewrites=[("ZZZZ", 2)], moves=[("ZZZZ", "missing", "open")],
                             path_versions={"ZZZZ": "ib"})
-    s["leads"]["l"] = dict(status="parked", source="x:a", refs=dict(research_change="客戶沒列分單"),
+    s["leads"]["l"] = dict(status="parked", source="x:a", lead_id="l", first_seen=NOW.isoformat(),
+                           url="https://example.org/terms", refs=dict(research_change="客戶沒列分單", trace_requires_user="false"),
                            transitions=[dict(to="parked", at=NOW.isoformat(), research_change="客戶沒列分單")])
     s["leads"]["older"] = dict(status="parked", refs=dict(research_change="過期摘要"),
                                 transitions=[dict(to="parked", at=a.since.isoformat())])
@@ -84,10 +85,13 @@ def review(b, records, *, full=False, watches=(), excluded=(), add=None):
 
 def test_revisit_uses_new_evidence_without_granting_deep_or_reusing_old_note():
     b = review_board()
-    record = dict(company_id="co:old", status="parked", refs=dict(research_change="過期摘要"),
+    record = dict(company_id="co:old", status="parked", lead_id="l", first_seen=NOW.isoformat(),
+                  url="https://example.org/order", refs=dict(research_change="過期摘要", trace_requires_user="false"),
                   transitions=[dict(to="parked", at=NOW.isoformat())])
     assert review(b, {"l": record}) == ""
     record["transitions"][0]["research_change"] = "客戶已簽約，查保量。"
+    assert review(b, {"l": record}) == ""  # 未對版，不能把新舊結論互接。
+    record["refs"]["research_change"] = record["transitions"][0]["research_change"]
     text = review(b, {"l": record})
     assert "客戶已簽約" in text and "原客戶沒有承諾" in text and "。。" not in text
     assert "過期摘要" not in text and "OLD" not in auto.eligible(b, {}, set())
@@ -183,7 +187,9 @@ def test_review_reaches_brief_without_writing_or_starting_automatic_research(mon
 
     b = review_board()
     s = leads.empty_store()
-    s["leads"]["evidence"] = dict(company_id="co:old", source="mops:OLD", status="parked", refs={},
+    s["leads"]["evidence"] = dict(company_id="co:old", source="mops:OLD", status="parked", lead_id="evidence",
+                                  url="https://example.org/mops", first_seen=NOW.isoformat(),
+                                  refs=dict(trace_requires_user="false", research_change="擴產新證據"),
                                   transitions=[dict(to="parked", at=NOW.isoformat(), research_change="擴產新證據")])
     codes = {CID: "ZZZZ", "co:old": "OLD"}
     reg = SimpleNamespace(research_ticker=codes.get, company_id_for_ticker={t: k for k, t in codes.items()}.get)

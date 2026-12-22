@@ -2,13 +2,11 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 from datetime import date
 from html import escape
 import json
 from pathlib import Path
 import re
-from urllib.parse import urlsplit
 
 
 def h(value):
@@ -64,49 +62,38 @@ def grouped_reviews(lines):
     )
 
 
-def source(lid, rows, urls):
-    row = rows.get(lid)
-    if not row:
-        return f'<p class="warn">原始線索未對上 · {h(lid)}</p>'
-    url = urls.get(lid)
-    link = ""
-    try:
-        parts = urlsplit(url) if isinstance(url, str) else None
-        if parts and parts.scheme == "https" and parts.hostname and not parts.username:
-            link = f' · <a href="{h(url)}" rel="noreferrer">當日來源</a>'
-    except ValueError:
-        pass
-    return (f'<p>{h(row.get("title") or "未提供標題")}{link}<br><small>'
-            f'{h(row.get("source") or "當日雷達")} · {h(row.get("published_at") or "發布時間未明")}'
-            f' · {h(lid)}</small></p>')
+def source_html(batch):
+    """僅使用已綁定短版的公開標題及連結。沒有封存時，保留原文而不反查磁碟現值。"""
+    if "sources" not in batch:
+        return '<p class="warn">沒有可核對的來源封存，僅列原短版，不補用其他批次。</p>'
+    if not batch["sources"]:
+        return '<p class="note">這批沒有可公開並對回原訊的標題與連結。</p>'
+    return '<h3>同批來源</h3>' + "".join(
+        f'<p><a href="{h(item["url"])}" rel="noreferrer">{h(item["title"])}</a>'
+        f' · <small>{h(item["published"] or "原訊發布日未核")}</small></p>'
+        for item in batch["sources"])
 
 
-def digest_cards(folder, day, brief, run):
-    data, batch, radar = [read(folder, key, day) for key in ("digest", "digest_batch", "radar")]
-    rid = run.get("run_id")
-    if (not rid or any(d.get("run_id") != rid for d in (data, batch))
-            or run.get("date") != day or data.get("date") != day or batch.get("run_date") != day):
-        return '<p class="warn">查不到同批摘要，請讀原短版。</p>'
-    rows = {x["lead_id"]: x for req in batch["requests"] for kind in ("radar", "leads")
-            for x in req.get(kind, []) if x.get("lead_id")}
-    urls = {}
-    if radar.get("run_id") == rid and radar.get("date") == day:
-        urls = {x["lead_id"]: x.get("url") for x in radar.get("accepted", []) if x.get("lead_id")}
-    cards, supplement = [], []
-    for key in ("leads", "events"):
-        for item in data.get(key, []):
-            text = item["text"]
-            ids = item["lead_ids"]
-            refs = "".join(source(lid, rows, urls) for lid in ids)
-            if not text or not ids or any(lid not in rows for lid in ids):
-                cards.append('<p class="warn">一則摘要缺同批出處，請查原短版。</p>')
-                continue
-            dest = cards if text in brief else supplement
-            dest.append(f'<details><summary>{h(text)}</summary>{refs}</details>')
-    if supplement:
-        cards.append('<h2>同批補讀</h2><p class="note">以下完整句未出現在實寄短版。相同事件可能印過片段。</p>')
-        cards.extend(supplement)
-    return "".join(cards) or '<p class="warn">沒有可核對的摘要，請查短版。</p>'
+def research_html(batch):
+    if batch.get("research_error"):
+        return f'<p class="warn">{h(batch["research_error"])}</p>'
+    if not batch.get("research"):
+        return ""
+    out = ['<section><h2>這輪查核改變了什麼</h2><p class="note">按問題核對影響與下一查。只在證據足夠時改判。'
+           '原訊、追查原件與查核分開，補查舊件不算今天的新公告。</p>']
+    for group in batch["research"]:
+        if len(group) > 1:
+            out.append("<h3>同一份申報，分題核對</h3>")
+        for item in group:
+            label = "補查" if item["supplement"] else "早期" if item["thin"] else "查核"
+            where = "短版已列" if item["shown"] else "同批明細"
+            links = "".join(f' · <a href="{h(url)}" rel="noreferrer">{title}</a>'
+                            for url, title in {item["source"]: "原訊", item["link"]: "追查原件"}.items() if url)
+            original = f'原件 {h(item["original"] or "日期未核")} · ' if item["link"] or item["original"] else ""
+            out.append(f'<p><b>{label}</b> {h(item["note"])}<br><small>{where} · '
+                       f'原訊 {h(item["published"] or "發布日未核")} · {original}收件 {h(item["received"])} · '
+                       f'查核 {h(item["checked"])}{links}</small></p>')
+    return "".join(out) + "</section>"
 
 
 def thin_html(batch):
@@ -130,11 +117,12 @@ def thin_html(batch):
                          f'<span class="label">{h(c["question"] if c["name"] != c["question"] else "")}</span></summary>')
             for k, title in (("change", "補回的證據"), ("checked", "主動追查"), ("confirm", "值得做深"),
                              ("disproof", "推翻假設"), ("context", "原研究與卡點"), ("conditions", "原敘事確認條件"),
-                             ("next", "接著查" if c["kind"] == "early" else "起始門尚缺"), ("date", "原等待回查")):
+                             ("next", "接著查" if c["kind"] == "early" else "起始門尚缺"),
+                             ("date", c.get("date_label", "原等待日期"))):
                 if c[k]:
                     if k == "change" and c["kind"] == "missing":
                         title = "原本缺什麼"
-                    parts.append(f'<p><b>{title}</b>　{h(c[k])}</p>')
+                    parts.append(f'<p><b>{h(title)}</b>　{h(c[k])}</p>')
             for k, name in (("url", c["source"] or "原件"), ("evidence", "追查來源")):
                 if c[k]:
                     parts.append(f'<a rel="noreferrer noopener" target="_blank" href="{h(c[k])}">{h(name)} ↗</a>　')
@@ -144,16 +132,16 @@ def thin_html(batch):
     return "".join(parts) + "</section>"
 
 
-def render(folder: Path, day: str):
-    text = (folder / f"brief_{day}.md").read_text(encoding="utf-8-sig")
+def delivery(folder: Path, day: str):
+    """固定對話以此核對寄出的批次。其他當日檔案只供同批對帳，不能用來補來源。"""
+    from crons.early_cards import read as read_cards, sent_text
     send = read(folder, "brief_send", day)
-    receipt = send.get("receipt") or {}
-    if (not text.strip() or send.get("date") != day or send.get("status") != "sent"
-            or receipt.get("status") != "sent" or not receipt.get("total_parts")
-            or receipt["total_parts"] != receipt.get("sent_parts")
-            or hashlib.sha256(text.encode()).hexdigest() != receipt.get("brief_digest")):
-        raise ValueError("短版與完整投遞收據未對上，拒絕標為實寄版")
-    run = read(folder, "daily_run", day)
+    text = sent_text(folder, day, send)
+    return text, read_cards(folder, day, text, send=send)
+
+
+def render(folder: Path, day: str):
+    text, batch = delivery(folder, day)
     lines = text.splitlines()
     head = lines[0].removeprefix("## ")
     marked = re.split(r"(?m)^### (?=[①②③④⑤])", text)
@@ -161,12 +149,11 @@ def render(folder: Path, day: str):
     stop = next((s for s in lines if s.startswith("排程 drain")), "未辨識研究收尾，請查原短版")
     body = '<nav><a href="#market">市場</a><a href="#impact">影響與回看</a><a href="#ask">決定與健康</a><a href="#raw">完整原文</a></nav>'
     body += f'<div class="warn">{h(stop.replace("**", ""))}</div>'
-    from crons.early_cards import read as read_cards
-    body += thin_html(read_cards(folder, day, text, send=send))
-    try:
-        cards = digest_cards(folder, day, text, run)
-    except (KeyError, TypeError, AttributeError, ValueError):
-        cards = '<p class="warn">同批來源資料格式不完整，請讀原短版。</p>'
+    body += research_html(batch) + thin_html(batch)
+    if ok:
+        cards = f'<pre>{h(marked[1])}\n{h(marked[2])}</pre>' + source_html(batch)
+    else:
+        cards = '<p class="warn">市場與查核請見完整原文。</p>' + source_html(batch)
     focus = []
     for line in marked[0].splitlines():
         if line.startswith(("**研究回看**", "**追查紀錄**")):
@@ -175,7 +162,7 @@ def render(folder: Path, day: str):
             label, _, detail = line[2:].partition("**") if line.startswith("**") else ("", "", line)
             focus.append(f'<p><span class="label">{h(label)}</span>{h(detail)}</p>')
     body += ('<div class="cols"><section id="market"><h2>市場發生什麼變化</h2>'
-             '<p class="note">展開核對同批來源。原文中的推估與轉述仍待查核。</p>' + cards +
+             '<p class="note">連結只取自寄出時留存的來源。原文中的推估與轉述仍待查核。</p>' + cards +
              '</section><section id="impact"><h2>影響與回看</h2>' + "".join(focus) +
              grouped_reviews(lines) + '</section></div><section id="ask"><h2>決定與健康</h2>')
     if ok:
