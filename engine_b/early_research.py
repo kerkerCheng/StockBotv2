@@ -27,11 +27,16 @@ def has_credential(value):
     return bool(_CREDENTIAL.search(unicodedata.normalize("NFKC", unquote(value))))
 
 
-def _enclosed_address(raw, prefix):
-    """外層成對符號先劃出整條網址，內層同形符號仍在檔名內。"""
-    if prefix.endswith("'"):
+def _enclosed_address(match, prefix):
+    """外框可能只含網址，也可能包住整段引文。先取得完整範圍，內層同形符號仍是檔名。"""
+    # 雙引號及角括號不在 _INLINE_URL 內。單引號可以是網址本身的字元。
+    raw = match[0]
+    opening = prefix[-1:]
+    if opening in {'"', "<"} and match.string[match.end():match.end() + 1] == _OUTER_PAIRS[opening]:
+        return raw
+    if opening == "'":
         end = raw.rfind("'")
-        if end > 0 and (end == len(raw) - 1 or not raw[end + 1].isalnum()):
+        if end > 0 and not re.match(r"[a-zA-Z0-9]", raw[end + 1:]):
             return raw[:end]
     # 「（公告見 https://…）仍待驗收」的左括號不一定緊鄰網址。
     length = len(raw)
@@ -71,6 +76,9 @@ def _without_page_note(text, start, bound, floor):
     for mark in _PAGE_MARK.finditer(text, start + floor):
         if mark.start() >= end:
             break
+        # 參數與片段可有逗號、冒號及分號清單。不能把值的一部分當作頁碼公開。
+        if mark[0][0] in ",;:" and ("?" in text[start:mark.start()] or "#" in text[start:mark.start()]):
+            continue
         marks.append(mark)
     # 從句末逐段移除完整的頁碼說明，可同時保留「p.3，…；p.4：…」。
     # 獨立的 (P3) 留給原件，不能因為後面有其他說明而切斷檔名。
@@ -85,12 +93,16 @@ def _inline_address(match, originals):
     """取一次原串範圍。獨立欄位只保護原件本身，不能把另一條連結截成它的前綴。"""
     text, start, raw = match.string, match.start(), match[0]
     prefix = text[:start]
-    # 外框界定範圍上限。框內可以有來源說明、網址和頁碼，檔名內也可以有同樣的符號。
-    closed = _enclosed_address(raw, prefix)
+    closed = _enclosed_address(match, prefix)
     bound = closed or raw
+    if closed and _OUTER_PAIRS.get(prefix[-1:]) == text[start + len(bound):start + len(bound) + 1]:
+        # 頁碼另列於框外或整段都是 ASCII 網址時，框內照原樣使用，不能用相似前綴裁切。
+        # 「網址，p.3，尚未驗收」則是含有附註的引文，必須繼續分開。
+        if bound.isascii() or _PAGE_MARK.match(text, start + len(bound) + 1):
+            return bound
     floor = max((len(u) for u in originals if u and bound.startswith(u)), default=0)
     bound = _without_page_note(text, start, bound, floor)
-    framed = len(bound) < len(raw) or _OUTER_PAIRS.get(prefix[-1:]) == text[match.end():match.end() + 1]
+    framed = closed is not None or len(bound) < len(raw)
     # 英文逗號、分號、括號都可以是路徑或查詢的一部分。只去掉沒有被界定的句尾標點。
     url = bound if framed else bound[:floor] + bound[floor:].rstrip(",;，。；：？！、｜|")
     # 只分開已核網址緊接的獨立中文附註。不拆括號後還有路徑、參數或副檔名的另一份文件。

@@ -1189,12 +1189,14 @@ def test_unwrapped_or_closed_with_two_different_sources_and_a_caveat(bounds):
     "法說［{url}］，p.3尚未取得客戶驗收。",
     "法說「{url}，p.3尚未取得客戶驗收」",
     "法說「{url}」，p.3尚未取得客戶驗收。",
+    '法說原件 "{url}"，p.3，尚未取得客戶驗收。',
     "法說（{url}）附註（p.3尚未取得客戶驗收）",
     "法說 {url} (p.3尚未取得客戶驗收)",
 ])
 @pytest.mark.parametrize("leaf", ["ir.pdf", "簡報（第二版）.pdf", "ir?stocks=台灣，韓國",
                                   "ir?ids=ABC,DEF&lang=en", "ir(P3).pdf", "ir(P3)-v2.pdf",
-                                  "ir(P3)-Q4/view", "ir?ids=ABC(P3)-DEF&lang=en"])
+                                  "ir(P3)-Q4/view", "ir?ids=ABC(P3)-DEF&lang=en",
+                                  "ir?ids=ABC,P3-4", "ir?ids=ABC,P3,高力"])
 def test_reader_can_see_a_qualification_inside_or_after_citation(
         pattern, leaf, tmp_path, delivery_case, monkeypatch):
     from html.parser import HTMLParser
@@ -1220,7 +1222,7 @@ def test_reader_can_see_a_qualification_inside_or_after_citation(
     watches[0].update(until="2026-12-29", expires="2027-01-27")
     end = row["transitions"][-1]
     end["at"] = (NOW - timedelta(hours=1)).isoformat()
-    original = url.partition(",DEF")[0].partition("(P3)")[0]
+    original = url.partition(",DEF")[0].partition("(P3)")[0].partition(",P3")[0]
     row["refs"].update(trace_status="original_obtained", trace_original_date="2026-12-19", trace_original_url=original)
     row["refs"]["early_source"] = end["early"]["early_source"] = pattern.format(url=url)
     end["research_evidence_version"] = lead_state.research_version(row)
@@ -1292,16 +1294,20 @@ def test_a_prefix_of_a_url_is_not_a_second_boundary(registered, extra):
 
 @pytest.mark.parametrize("url", ["http://example.org/ir.pdf", "https://example.org/ir.pdf?token=NEVER",
                                  "https://example.org/ir(P3).pdf?token=NEVER",
-                                 "https://example.org/ir(P3)-v2.pdf?token=NEVER"])
+                                 "https://example.org/ir(P3)-v2.pdf?token=NEVER",
+                                 "https://example.org/ir?token=NEVER,P3-4"])
 @pytest.mark.parametrize("pattern", [
     "已出貨（原件：{}，p.3尚未取得客戶驗收）。", "已出貨（{}，p.3尚未取得客戶驗收）。",
     "已出貨 {}（p.3尚未取得客戶驗收）。", "已出貨（{}），p.3尚未取得客戶驗收。",
     "已出貨 {}，p.3尚未取得客戶驗收。", "已出貨（{}，尚未取得客戶驗收）。",
     "已出貨「{}」，p.3尚未取得客戶驗收。",
     "已出貨（原件：{}，p.3，尚未取得客戶驗收）",
+    '已出貨原件 "{}"，p.3，尚未取得客戶驗收。',
 ])
 def test_hide_the_link_only_and_keep_the_qualification_in_the_market_report(
         url, pattern, tmp_path, delivery_case, monkeypatch):
+    from html.parser import HTMLParser
+
     from webapp.materialize import materialize_daily
     from webapp.store import StateArtifactStore
 
@@ -1317,7 +1323,17 @@ def test_hide_the_link_only_and_keep_the_qualification_in_the_market_report(
     sent(tmp_path, text, bundle)
     _, ready = materialize_daily(store=StateArtifactStore(tmp_path / "state"), day=NOW.date(), heartbeat_dir=tmp_path,
                                  leads=store["leads"], decisions_path=tmp_path / "decisions", pool_path=tmp_path / "pool")
-    for out in (text, ready["brief"]["markdown"], phase10_daily.render(tmp_path, DAY)):
+    # HTML 會跳脫引號。對照實際文字，並另外核 HTML 原始碼沒有受限參數。
+    words = []
+
+    class ReadText(HTMLParser):
+        def handle_data(self, data):
+            words.append(data)
+
+    rendered = phase10_daily.render(tmp_path, DAY)
+    assert url not in rendered and "NEVER" not in rendered
+    ReadText().feed(rendered)
+    for out in (text, ready["brief"]["markdown"], "".join(words)):
         assert url not in out and "NEVER" not in out
         assert message.replace(url, "〔連結未核〕") in out
     assert message.replace(url, "〔原文連結〕") == br._headline(message)
@@ -1387,6 +1403,37 @@ def test_the_qualification_may_include_business_terms_or_another_page(note):
     label, link = early_cards.source(text)
     assert note in label and link == url
     assert br.public_message(text.replace(url, url + "?token=NEVER")) == text.replace(url, "〔連結未核〕")
+
+
+@pytest.mark.parametrize("wrapper", ['"{}"', "'{}'", "<{}>"])
+def test_explicit_quoted_address_and_credential_are_one_literal(wrapper):
+    from engine_b import early_research as er
+
+    base = "https://example.org/ir?ids=ABC"
+    for extra in ("P3", "P3-4", "P3,高力", "P3，甲", "第3頁", "P.3", "p.3,高力", "P3;Q4", "pp.2–4"):
+        for sep in (",", ";", ":", "，", "｜", "；"):
+            url = base + sep + extra
+            pattern = "法說原件 " + wrapper + "，p.3，尚未取得客戶驗收。"
+            text = pattern.format(url)
+            for cols in ([], [base], [url]):
+                assert list(er.inline_links(text, originals=cols)) == [(text.index(url), url)]
+                assert early_cards.source(text, originals=cols) == ("法說原件 · p.3，尚未取得客戶驗收", url)
+            for protected in (url.replace("ids=", "token="), url.replace("https:", "http:")):
+                assert br.public_message(pattern.format(protected)) == pattern.format("〔連結未核〕")
+
+
+@pytest.mark.parametrize("pair", ['""', "''", "<>", "「」", "〈〉", "【】", "（）"])
+@pytest.mark.parametrize("url", ["https://example.org/ir.pdf", "https://example.org/ir?ids=ABC,P3-4"])
+def test_complete_citation_can_be_in_a_frame_with_the_document(pair, url):
+    first, last = pair
+    for cue in ("，p.3，尚未取得客戶驗收", "，p.3尚未取得客戶驗收", "，尚未取得客戶驗收"):
+        for pattern in (first + "{}" + cue + last, first + "{}" + last + cue,
+                        first + "{}" + last + "仍未取得客戶驗收"):
+            for registered in ([], [url], [url.split(",")[0]]):
+                title, link = early_cards.source(pattern.format(url), originals=registered)
+                assert "未取得客戶驗收" in title and link == url
+            secret = url + ("&" if "?" in url else "?") + "token=NEVER"
+            assert br.public_message(pattern.format(secret)) == pattern.format("〔連結未核〕")
 
 
 def test_clean_display_cannot_join_another_title():
