@@ -51,21 +51,9 @@ def register_wait(lid, **fields):
     if not w:
         raise ValueError("未能登記追源等待")
     if old_kind == w["kind"] and old_entities == sorted(w["entities"]):
-        query = fields["query_hint"]
-        future = [d for d in ew.condition_dates(query) if d > today] if old_kind == "date" else []
-        # 只有明示新日期才移動同一個日期等待。純文字更新不自動續滿 TTL。
-        until = min(future).isoformat() if future else w.get("until")
-        if until == w.get("until") and query[:200] == hint:
+        if not ew.revise_trace_query(w, fields["query_hint"], today=today,
+                                     public_query=fields.get("public_query", False)):
             return w
-        w.setdefault("retargets", []).append({
-            "at": ew._now(), "from_kind": old_kind, "to_kind": old_kind,
-            "from_entities": old_entities, "to_entities": old_entities,
-            "from_until": w.get("until"), "to_until": until, "from_expires": w.get("expires"),
-            "from_query_hint": hint, "from_created_at": w.get("created_at")})
-        if future and until != w.get("until"):
-            w["until"] = until
-            w["expires"] = (min(future) + timedelta(days=ew.TRACE_DATE_GRACE_DAYS)).isoformat()
-        w.setdefault("poll", {})["query_hint"] = query[:200]
     elif active:
         w["retargets"][-1].update(from_query_hint=hint, to_until=w.get("until"))
     ew.save_watches(data)

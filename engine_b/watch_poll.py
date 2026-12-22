@@ -14,6 +14,7 @@
   收集器、逐次寫進 `search_calls`；預設每條一次呼叫——2026-10-06 R2 條件 1：整輪共用時 B 照抄 A 的查詢詞與網址也會過）：
   ①回答出自那次呼叫；②回報的查詢詞至少一個是那次呼叫真的送出的，否則這條**不算查過**、明天再查；③網址必須在那次呼叫的
   搜尋結果裡；④同一條等待已掛過的網址不重複；⑤每條每輪最多 `poll_hits_per_watch` 則。沒有逐次紀錄的結果檔不套用。
+  出題時鎖定原題及實際送出的欄位。已知舊題不算查過。分得出搜尋事件時，僅收同一次查詢的網址。
   查過的記 `poll.last_checked`；命中只追加進 `poll.hits`——
   **不改 status、不叫醒、不寫 lead**（判定只在互動，同預篩的「只標旗不判定」，G7）。
 - **judge**（互動）：觸及＝叫醒那條等待（`woken_by.kind=poll_hit`），之後照它的喚醒目標走既有的路；無關＝只記判定。
@@ -31,6 +32,10 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
+from . import lead_state, research_handoff as handoff
+from .early_research import public_text, public_url
+from .research_handoff import query_key as _query_key
+
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "library" / "private" / "heartbeat"
 BATCH_SCHEMA = "watch-poll-batch-v1"
@@ -41,6 +46,8 @@ REJECT_REASONS: Mapping[str, str] = {
     "not_in_batch": "watch_id 不在本輪批次",
     "duplicate_answer": "同一條等待回了不只一次（全部不收）",
     "not_active": "等待在套用前已不是 active",
+    "question_changed": "出題批次與目前等待、題文或原件無法對版，保留待查",
+    "previous_question": "只能確認查了先前的題目，或無法分開新舊查詢",
     "wrong_call": "回答不是出自負責這條等待的那一次呼叫",
     "not_searched": "回報的查詢詞沒有一個是負責這條的那次呼叫真的送出的——這條不算查過，明天再查",
     "url_not_in_search": "網址不在負責這條的那次呼叫的搜尋結果裡",
@@ -96,9 +103,30 @@ def _allowed_urls(record: Mapping[str, Any], leads_mod: Any) -> tuple[dict[str, 
     return allowed, titles
 
 
-def _query_key(text: Any) -> str:
-    """查詢詞比對只忽略大小寫與空白差異——模型照抄時多一個空格不該讓「真的查過」變成「沒查」。"""
-    return " ".join(str(text or "").split()).casefold()
+def _request_version(run_id, today, item, question):
+    # 留在本機批次外層，絕不把原件識別、查詢史或驗證資料送給模型。
+    return lead_state.digest([run_id, str(today), item, question])
+
+
+def _search_events(call, reported, previous):
+    """一次搜尋合併新舊詞時不能拆結果。只有在同一個可核對的事件裡才認連結。"""
+    issued = {_query_key(q) for q in call.get("queries") or () if isinstance(q, str) and q.strip()}
+    current = {q for q in issued if not handoff.previous_query(q, previous)}
+    names, keys, checked = {}, {}, False
+    if type(call.get("searches")) is not int or call["searches"] <= 0:
+        return False, {}, {}
+    for event in call.get("events", [call]) or ():
+        if not isinstance(event, Mapping):
+            continue
+        queries = {_query_key(q) for q in event.get("queries") or ()}
+        if not queries <= current or not queries.intersection(reported):
+            continue
+        checked = True
+        for url in event.get("urls") or ():
+            if url in (call.get("urls") or ()):
+                names.setdefault(url, (event.get("titles") or {}).get(url, ""))
+                keys.setdefault(url, sorted(lead_state.digest(q) for q in queries))
+    return checked, {"urls": sorted(names), "titles": names}, keys
 
 
 # ---------------------------------------------------------------------------
@@ -106,28 +134,50 @@ def _query_key(text: Any) -> str:
 # ---------------------------------------------------------------------------
 
 def build_items(data: Mapping[str, Any], *, registry: Any, leads_store: Mapping[str, Any], today: date,
-                max_items: int) -> list[dict[str, Any]]:
+                max_items: int, withheld=None) -> list[dict[str, Any]]:
     """LLM 要的那一份資料：每條到期該查的等待一筆。**沒有任何持股、部位、私人路徑的欄位**。"""
     from engine_b import event_watch as ew
 
-    items = []
-    for watch in ew.sweep_due(data, today=today):
+    withheld = withheld if withheld is not None else {}
+
+    def offer(watch):
         poll = watch.get("poll") or {}
-        lead = leads_store.get(str(watch.get("wake_lead") or "")) or {}
-        items.append({
+        wid, origin = str(watch["watch_id"]), watch.get("wake_lead")
+        lead = leads_store.get(str(origin)) or {}
+        refs = lead.get("refs") or {}
+        trigger = refs.get("trace_next_trigger")
+        if origin and (not lead or lead.get("lead_id", origin) != origin or not handoff.public_question(lead)):
+            withheld[wid] = "原題或公開資格未核"
+            return None
+        if origin and watch["kind"] in ew.TRACE_WATCH_KINDS and (
+                handoff.prior_query(lead, watch) or not handoff.same_target(lead, watch)
+                or not handoff.same_date(lead, watch)):
+            withheld[wid] = "等待與原題不符"
+            return None
+        title = " ".join(str(lead.get("title") or "").split())
+        item = {
             "watch_id": str(watch["watch_id"]),
             "waiting_for": ew.watch_detail(watch),
             "query_hint": str(poll.get("query_hint") or ""),
             "fact": str(watch.get("fact") or ""),
             "entities": [_entity_label(registry, e) for e in watch.get("entities") or ()],
-            "tracing_lead_title": " ".join(str(lead.get("title") or "").split())[:LEAD_TITLE_MAX],
+            "tracing_lead_title": (title[:LEAD_TITLE_MAX] if public_url(lead.get("url"))
+                                   and public_text(title, for_search=True) else ""),
             "watching_since": str(watch.get("created_at") or "")[:10],
             "last_checked": poll.get("last_checked"),
             "already_seen_urls": [str(h["url"]) for h in poll.get("hits") or ()
-                                  if isinstance(h, Mapping) and h.get("url")],
+                                  if isinstance(h, Mapping) and public_url(h.get("url"))],
             "max_items": int(max_items),
-        })
-    return items
+        }
+        if trigger and watch["kind"] in ew.TRACE_WATCH_KINDS:
+            item["question"] = trigger
+        if any(value and not public_text(value, for_search=True)
+               for value in (item["waiting_for"], item["query_hint"], item["fact"], *item["entities"])):
+            withheld[wid] = "搜尋文字不宜外送"
+            return None
+        return item
+
+    return ew.sweep_due(data, today=today, project=offer)
 
 
 def prepare(run_id: str, out: Path, *, today: date | None = None, data: Mapping[str, Any] | None = None,
@@ -145,14 +195,19 @@ def prepare(run_id: str, out: Path, *, today: date | None = None, data: Mapping[
 
         try:
             leads_store = leads.load()["leads"]
-        except Exception as exc:  # noqa: BLE001 — 線索讀不到只少一格脈絡，照實記，不擋輪詢
-            leads_store, lead_note = {}, f"{type(exc).__name__}: {exc}"
+        except Exception as exc:  # noqa: BLE001 — 只暫緩需要原題的，其他等待照查。
+            leads_store, lead_note = {}, type(exc).__name__
+    withheld = {}
     items = build_items(data, registry=registry or get_registry(), leads_store=leads_store, today=today,
-                        max_items=int(cfg["poll_hits_per_watch"]))
+                        max_items=int(cfg["poll_hits_per_watch"]), withheld=withheld)
+    by_id = {str(w["watch_id"]): w for w in data["watches"]}
+    versions = {i["watch_id"]: _request_version(
+        run_id, today, i, handoff.poll_question(by_id[i["watch_id"]], leads_store)) for i in items}
     status = ew.t2_status(data, today=today)
     counts = {"enabled": status["enabled"], "eligible": status["eligible"], "due": status["due"],
               "selected": len(items), "not_in_batch": max(0, status["due"] - len(items)),
               "budget": status["budget"], "hits_per_watch": int(cfg["poll_hits_per_watch"])}
+    counts["withheld"] = len(withheld)
     if live and status["enabled"]:
         from . import company_sweep as cs
         try:
@@ -166,6 +221,7 @@ def prepare(run_id: str, out: Path, *, today: date | None = None, data: Mapping[
     if lead_note:
         counts["leads_unreadable"] = lead_note
     envelope = {"schema": BATCH_SCHEMA, "run_id": run_id, "run_date": today.isoformat(),
+                "questions": versions, "withheld": withheld,
                 "hits_per_watch": int(cfg["poll_hits_per_watch"]), "items": items, "counts": counts}
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(envelope, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -198,15 +254,13 @@ def apply(result_path: Path, batch_path: Path, run_id: str, *, watches_path: Pat
     calls = result.get("search_calls")
     if not isinstance(calls, list):
         raise ValueError("結果檔沒有逐次呼叫的搜尋紀錄（search_calls）——驗不出哪一筆是為了哪一條等待搜的，不套用")
-    scopes: dict[str, dict[str, Any]] = {}
+    scopes = {}
+    sessions = Counter(c.get("session_id") for c in calls if isinstance(c, Mapping))
     for call in calls:
         if not isinstance(call, Mapping):
             continue
-        allowed, titles = _allowed_urls(call, leads)
-        scope = {"issued": {_query_key(q) for q in call.get("queries") or ()}, "allowed": allowed,
-                 "titles": titles, "session_id": call.get("session_id")}
         for watch_id in call.get("items") or ():
-            scopes[str(watch_id)] = scope
+            scopes.setdefault(str(watch_id), []).append(call)
     from . import company_sweep as cs
     company_ids = {k for k in in_batch if k.startswith(cs.PREFIX)}
     issuer_receipt = None
@@ -223,7 +277,7 @@ def apply(result_path: Path, batch_path: Path, run_id: str, *, watches_path: Pat
     if leads_store is None:
         try:
             leads_store = leads.load()["leads"]
-        except Exception:  # noqa: BLE001 — 讀不到就不擋（只是少一道「已取得」的過濾），照實計數
+        except Exception:  # noqa: BLE001 — 缺原題時出題版本核不過，其他等待照查。
             leads_store = {}
 
     answers = [a for a in result.get("results") or ()
@@ -260,17 +314,35 @@ def apply(result_path: Path, batch_path: Path, run_id: str, *, watches_path: Pat
         if watch is None or watch.get("status") != "active":
             reject("not_active", watch_id)
             continue
-        scope = scopes.get(watch_id)
-        if scope is None:                    # 批次裡有它、卻沒有任何一次呼叫負責它——沒有東西可以證明它被查過
+        own = scopes.get(watch_id, [])
+        if not own:
             reject("not_searched", watch_id)
             continue
-        if scope["session_id"] and answer.get("session_id") and answer.get("session_id") != scope["session_id"]:
+        session = answer.get("session_id")
+        if (len(own) != 1 or own[0]["items"] != [watch_id] or not session or sessions[session] != 1
+                or session != own[0].get("session_id")):
             reject("wrong_call", watch_id)
             continue
-        queries = [q for q in answer.get("queries") or () if isinstance(q, str) and q.strip()]
-        if not any(_query_key(q) in scope["issued"] for q in queries):
+        question = handoff.poll_question(watch, leads_store)
+        expected = _request_version(run_id, today, in_batch[watch_id], question)
+        if (batch.get("run_date") != str(today) or (batch.get("questions") or {}).get(watch_id) != expected
+                or not (watch.get("poll") or {}).get("eligible")):
+            reject("question_changed", watch_id)
+            continue
+        call, = own
+        reported = {_query_key(q) for q in answer.get("queries") or () if isinstance(q, str) and q.strip()}
+        issued = {_query_key(q) for q in call.get("queries") or () if isinstance(q, str) and q.strip()}
+        if not reported.intersection(issued):
             reject("not_searched", watch_id)
             continue
+        lead = leads_store.get(watch.get("wake_lead")) or {}
+        previous = handoff.previous_queries(lead, watch)
+        verified, record, keys = _search_events(call, reported, previous)
+        if not verified:
+            stale = any(handoff.previous_query(q, previous) for q in issued)
+            reject("previous_question" if stale else "not_searched", watch_id)
+            continue
+        allowed, titles = _allowed_urls(record, leads)
         ew.mark_checked(data, watch_id, today=today)
         checked.append(watch_id)
         counts["checked"] += 1
@@ -294,7 +366,7 @@ def apply(result_path: Path, batch_path: Path, run_id: str, *, watches_path: Pat
             except ValueError:
                 reject("invalid", watch_id, url)
                 continue
-            if key not in scope["allowed"]:
+            if key not in allowed:
                 reject("url_not_in_search", watch_id, url)
                 continue
             if key in seen:
@@ -308,22 +380,24 @@ def apply(result_path: Path, batch_path: Path, run_id: str, *, watches_path: Pat
                 continue
             claimed, unparsed = claimed_date(item.get("published_at"), today=today)
             counts["published_unparsed"] += int(unparsed)
-            title = scope["titles"].get(key)
-            ew.record_poll_hit(data, watch_id, url=scope["allowed"][key],
-                               title=title or str(item.get("title") or "").strip(),
-                               summary=summary, why=str(item.get("why") or "").strip(),
-                               claimed_published_at=claimed, run_id=run_id,
-                               session_id=answer.get("session_id"))
+            title = titles.get(key)
+            entry = ew.record_poll_hit(data, watch_id, url=allowed[key],
+                                       title=title or str(item.get("title") or "").strip(),
+                                       summary=summary, why=str(item.get("why") or "").strip(),
+                                       claimed_published_at=claimed, run_id=run_id, session_id=session)
+            entry["query_refs"] = keys[allowed[key]]
+            entry["query_proof"] = handoff.poll_proof(question, entry, entry["query_refs"])
             seen.add(key)
             new_here += 1
             counts["hits_new"] += 1
-            written.append({"watch_id": watch_id, "url": scope["allowed"][key], "title": title or None,
+            written.append({"watch_id": watch_id, "url": allowed[key], "title": title or None,
                             "claimed_published_at": claimed})
         counts["watches_with_new_hits"] += int(bool(new_here))
     counts["unanswered"] = len(set(in_batch) - answered)
     if checked:
         ew.save_watches(data, path)
-    summary = {"batch": len(in_batch), **counts, "rejected": len(rejected), "searches": search.get("searches"),
+    summary = {"batch": len(in_batch), "withheld": len(batch.get("withheld") or {}),
+               **counts, "rejected": len(rejected), "searches": search.get("searches"),
                "search_urls": len(search.get("urls") or ()), "hits_per_watch": cap, "calls": len(calls),
                # 一次呼叫負責幾條（>1 時同一次呼叫裡的照抄驗不出來；預設 1，見 config/daily_routine.json）
                "max_watches_per_call": max((len(c.get("items") or ()) for c in calls if isinstance(c, Mapping)),
@@ -372,8 +446,13 @@ def queue_lines(data: Mapping[str, Any], leads_store: Mapping[str, Any]) -> list
             lines.append(f"  要對照的事實：{watch['fact']}")
         lead = leads_store.get(str(watch.get("wake_lead") or "")) or {}
         if lead:
+            prompt = (lead.get("refs") or {}).get("trace_next_trigger")
+            if prompt and handoff.public_question(lead) and _query_key(prompt) != _query_key(hint):
+                lines.append(f"  本次待核問題：{prompt}")
             lines.append(f"  原本在追：{lead.get('title') or watch.get('wake_lead')}｜{lead.get('url') or '—'}")
         for hit in hits:
+            if watch.get("wake_lead") and (not lead or not handoff.hit_matches_question(watch, hit, lead)):
+                lines.append("  此筆與現題未核對，僅留作原件線索，請重新核查。")
             lines.append(f"  命中 {str(hit.get('at') or '')[:10]}｜{hit.get('title') or '（搜尋結果沒有標題）'}")
             lines.append(f"    {hit.get('url')}")
             dated = (f"｜文件日期（模型說的）：{hit['claimed_published_at']}"
@@ -431,7 +510,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     today=_day(args.today))
         print(json.dumps(out, ensure_ascii=False))
         s = out["summary"]
-        print(f"T2 輪詢 {s['batch']}｜查過 {s['checked']}｜新命中 {s['hits_new']}（{s['watches_with_new_hits']} 條）"
+        print(f"T2 輪詢 {s['batch']}｜出題前暫緩 {s['withheld']}｜查過 {s['checked']}｜新命中 {s['hits_new']}（{s['watches_with_new_hits']} 條）"
+              f"｜原題變動 {s['question_changed']}、舊題或混題 {s['previous_question']}"
               f"｜拒收 {s['rejected']}（沒真的查 {s['not_searched']}、網址不在搜尋結果 {s['url_not_in_search']}、"
               f"重複 {s['duplicate_hit']}、超過上限 {s['over_cap']}）｜沒回 {s['unanswered']}", file=sys.stderr)
         return 0
