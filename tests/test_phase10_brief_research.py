@@ -1566,6 +1566,19 @@ def test_message_cannot_turn_the_first_condition_into_a_query_value(leaf):
         assert br.public_message(raw.replace(address, address + "&token=NEVER")) == raw.replace(address, "〔連結未核〕")
 
 
+def test_separate_source_respects_every_existing_citation_boundary():
+    from engine_b import early_research as er
+
+    url = "https://example.org/report.pdf"
+    for opening, closing in er._OUTER_PAIRS.items():
+        source = "法說" + opening + "原件 " + url + closing + "尚未取得客戶驗收"
+        assert er._separate_source(source, [url]) is None
+        if opening != closing:
+            label, link = early_cards.source(source, originals=[url])
+            assert "尚未取得客戶驗收" in label and link == url
+            assert br.public_message(source.replace(url, url + "?token=NEVER")) == source.replace(url, "〔連結未核〕")
+
+
 def test_clean_display_cannot_join_another_title():
     title = "設備完工\n但是沒有客戶公告。@public https://example.org/news/1"
     raw = dict(lead("r"), title=title)

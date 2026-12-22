@@ -152,7 +152,9 @@ def _separate_source(text, originals):
     # 原件必須整條相同。舊文可能把別的網址接在標題後，不能拿另一份文件頂替。
     if url in originals:
         return len(label) + 1, url
-    if re.search(r"[,;，。；：？！、｜|()\[\]（）【】「」《》『』〈〉'’”]", url):
+    # 快速入口只取沒有外框或附註分隔符的獨立詞，不複製混寫讀取的外框清單。
+    # 其餘寫法交回同一個引文讀取入口，不因為原件前有一格空白就改變邊界。
+    if not re.fullmatch(r"[\w:/?#&=%+~.@-]+", url):
         return None
     return len(label) + 1, url
 
