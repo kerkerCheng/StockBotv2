@@ -1,0 +1,57 @@
+SOURCE: 奇鋐科技（Asia Vital Components）法人說明會英文簡報「AVC Company Financials」2026/11/10（2026Q3）
+URL: https://mopsov.twse.com.tw/nas/STR/301720261110E002.pdf
+PUBLISHED: 2026-11-10（簡報首頁印「2026/11/10」，MOPS 檔名日期同）
+RETRIEVED: 2026-12-21（Windows curl.exe 下載；p.3–4、13、15–19 pypdf 抽字；p.7、8、10、11 為圖片，用 Read 工具逐頁讀圖轉錄數字）
+NOTE: 發行人簡報（自述，法定申報附件）。前一輪只讀中文版（只到 Q3'25 起五季），本次補：p.7 年度毛利率 2018–2025、p.8 季營收與 EPS 1Q21–3Q26（缺貨期 vs 常態拆分的主要輸入）、p.13 應用別、p.19 現金流。全份**沒有**液冷、冷板、CDU、分歧管的分項或客戶名。屬「以前就公開（2026-11-10）、我們漏讀的英文版」，非本次新公告。
+
+【p.3 2026 Q3 Briefing Statements of Comprehensive Income（pypdf 抽字）】
+Items 2026.Q3 2026.Q2 2025.Q3
+Sales Revenue 59,089     49,121     9,968        20.29% 38,937     20,152     51.76%
+Gross Margin % 33.86% 32.57% 1.29% 3.96% 26.12% 7.74% 29.63%
+Operating Income % 28.53% 27.44% 1.09% 3.97% 20.77% 7.76% 37.36%
+Net Income % 19.57% 19.48% 0.09% 0.46% 13.71% 5.86% 42.74%
+
+【p.4 Q1~Q3'2026 vs Q1~Q3'2025】
+Sales Revenue 157,248          91,864            65,384     71.17%
+Gross Margin % 32.18% 25.50% 6.68% 26.20%
+Operating Income % 26.93% 19.09% 7.84% 41.07%
+Net Income-Parent Compay 29,047            12,550            16,497     131.45%
+
+【p.7 AVC Annual Gross MarginCAGR（圖片，讀圖轉錄柱狀標籤，單位 %）】
+2018 11.9 / 2019 11.8 / 2020 15.7 / 2021 17.7 / 2022 19.4 / 2023 20.9 / 2024 23.5 / 2025 25.8
+[圖上文字：Gross Margin CAGR 12%]
+
+【p.8 AVC Quarterly Revenue and EPS（圖片，讀圖轉錄底部表格；營收單位 NT$Hundred Million，EPS 單位 NT$）】
+季別: 1Q21 2Q21 3Q21 4Q21 1Q22 2Q22 3Q22 4Q22 1Q23 2Q23 3Q23 4Q23 1Q24 2Q24 3Q24 4Q24 1Q25 2Q25 3Q25 4Q25 1Q26 2Q26 3Q26
+Revenue: 106 127 118 122 126 138 149 148 118 149 158 167 153 165 191 209 233 296 389 478 490 491 591
+EPS: 1.53 2.25 2.42 2.01 2.11 3.10 3.51 3.06 2.85 3.18 3.72 4.36 4.08 5.08 6.02 6.03 8.28 10.30 13.67 16.92 20.17 24.37 29.32
+
+【p.10 Revenue Breakdown(By Product)（圖片表格，NTD in Million）】
+散熱產品Thermal Q1~Q3'26 102,291 65.05% / Q1~Q3'25 56,056 61.02% / YoY 82.48%
+機箱產品Chassis 30,179 19.19% / 15,041 16.37% / 100.64%
+系統及周邊產品 System Assembly and Peripheral Products 12,352 7.86% / 12,329 13.42% / 0.19%
+富世達(轉軸) Fositek(Hinge) 12,426 7.90% / 8,438 9.19% / 47.26%
+
+【p.11 Quarterly Revenue Breakdown (By Product)（圖片表格，NT$ Million）】
+Thermal: Q1'25 13,789 / Q2'25 17,711 / Q3'25 24,557 / Q4'25 24,153 / Q1'26 31,191 / Q2'26 30,629 / Q3'26 40,471
+Chassis: 3,629 / 4,960 / 6,452 / 9,943 / 9,913 / 10,149 / 10,117
+
+【p.13 AVC Quarterly Revenue Breakdown(By Application)（pypdf 抽字）】
+Server 38.8       65% 21.0       54% 17.7 84%
+TMG Total 50.6       85% 31.0       80% 19.6 63%
+*figures in NTD bn
+
+【p.17 Consolidated B/S】
+Cash and Cash in Bank 80,031         77,715         2,316       2.98% 43,789         36,242    82.77%
+Inventory 75,265         57,874         17,391    30.05% 49,040         26,225    53.48%
+Short-Term Loans 27,423         19,007         8,416       44.28% 16,128         11,295    70.03%
+Accounts Payable 72,600         53,027         19,573    36.91% 45,081         27,519    61.04%
+Long-Term Loans 8,440            7,735            705          9.11% 5,558            2,882       51.85%
+
+【p.18 Financial Ratio】
+Inventory turnover days 160            145            15           10.34% 165            (5) -3.03%
+
+【p.19 2026 Q3 Briefing Cash Flows】
+Cash flows from (used in) operating activities (A) 36,966               23,159               13,807      59.62%
+Capital Expenditures (B) (12,004) (5,524) (6,480) 117.31%
+Free cash Flow(A)-(B) 24,962               17,635               7,327        41.55%

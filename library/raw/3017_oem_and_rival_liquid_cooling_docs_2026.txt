@@ -1,0 +1,28 @@
+SOURCE: 買方（伺服器 OEM）與對手一手新聞稿：ASUS 2026-02-23 液冷合作框架；Supermicro 2026-01-05 Vera Rubin 支援與液冷產能；Vertiv 2026-03-30 Ironton 擴廠、2026-07-21 Tognana 擴廠；雙鴻董事長談泰國擴廠（自由時報 2026-09-01）
+URL: https://press.asus.com/news/press-releases/asus-liquid-cooling-solutions-ai-hpc/ ； https://ir.supermicro.com/news/news-details/2026/Supermicro-Announces-Support-for-Upcoming-NVIDIA-Vera-Rubin-NVL72-HGX-Rubin-NVL8-and-Expanded-Rack-Scale-Manufacturing-Capacity-for-Liquid-Cooled-AI-Solutions/default.aspx ； https://investors.vertiv.com/news/news-details/2026/Vertiv-to-Expand-Ohio-Manufacturing-to-Boost-U-S--Production-of-Critical-Thermal-Management-Technologies-for-AI-Data-Centers/default.aspx ； https://investors.vertiv.com/news/news-details/2026/Vertiv-Expands-Global-Manufacturing-Capacity-for-AI-Ready-Data-Center-Cooling-Solutions/ ； https://ec.ltn.com.tw/article/breakingnews/5559605
+PUBLISHED: ASUS 2026-02-23；Supermicro 2026-01-05；Vertiv 2026-03-30、2026-07-21；自由時報 2026-09-01 17:17（記者歐宇祥）
+RETRIEVED: 2026-12-21（WebFetch 逐字轉錄片段；Vertiv 官網 Malaysia 稿 403 未讀）
+STORAGE: 經抓取工具轉錄、本機未核原檔
+NOTE: ASUS 稿是買方端點名液冷零件夥伴的一手，點名雙鴻（Auras）與 Cooler Master，**沒有點名奇鋐**（推一步：一家 OEM 的框架不代表其他 OEM；只是「整櫃／CDU 層客戶端文件點名奇鋐」這條仍找不到）。Supermicro 稿顯示 OEM 自己做 in-row CDU 與 DLC（客戶自製的對手力量）。Vertiv 兩稿是 CDU／液冷系統的對手產能時鐘（只給 Ohio 約 45%、2027Q2）。雙鴻句是對手冷板／分歧管產能時鐘（媒體轉述董事長）。
+
+【ASUS 2026-02-23（逐字片段，工具截斷長句）】
+including Schneider and Vertiv, alongside precision components from Auras Technology, Cooler Master
+Direct-to-chip, in-row CDU, and hybrid designs for ultra-dense AI racks
+
+【Supermicro 2026-01-05（逐字片段）】
+with Supermicro US Based In-House Design/Manufacturing
+with in-row Coolant Distribution Units (CDUs).
+featuring Supermicro's industry-leading advanced Direct Liquid Cooling (DLC) technology.
+
+【Vertiv 2026-03-30 Ironton, Ohio（逐字片段）】
+COLUMBUS, Ohio, March 30, 2026 /PRNewswire/ --
+total capacity at the facility is expected to increase by ~45% for these systems
+expected to be operational in the second quarter of 2027
+[these systems＝「liquid cooling and chilled water systems」；稿中未提 CDU]
+
+【Vertiv 2026-07-21 Tognana, Italy（逐字片段）】
+double chiller production capacity in the region by the end of 2026
+[冰水機，非冷板／CDU，低相關]
+
+【自由時報 2026-09-01 雙鴻（逐字）】
+林育申也指出，雙鴻持續擴廠，泰國二期9月量產，其廠區規模為一期的3倍，主要生產分歧管、水冷板等產品，也預留電源水冷產能，二期產能開出後各產品產能將翻倍；泰國三期則在第四季動工、明年下半年量產，另規劃四期在2028年啟動，挹注未來成長動能。

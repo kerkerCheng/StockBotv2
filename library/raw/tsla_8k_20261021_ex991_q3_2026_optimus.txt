@@ -1,0 +1,14 @@
+SOURCE: Tesla, Inc. Form 8-K Exhibit 99.1「Q3 2026 Update」
+URL: https://www.sec.gov/Archives/edgar/data/1318605/000162828026066738/exhibit9914.htm
+PUBLISHED: 2026-10-21（EDGAR full-text search file_date；文件內標示財報網路說明會日期 October 21, 2026）
+RETRIEVED: 2026-12-21（WebFetch 逐字照抄指定句子。STORAGE: 經抓取工具轉錄、本機未核原檔）
+NOTE: 買方端一手（Tesla 自述）。**以前就公開（早於原敘事 2026-11-13）、漏讀**；round 1 讀的是 2026-01-28 的 Q4 2025 Update。用途：Optimus 量產時點（已在 Fremont 開始生產）。全文沒有 humanoid、actuator 字樣，**沒有任何零件供應商名**。
+
+【Slide 6 Manufacturing & Hardware】
+Optimus production began in Fremont on our high-volume lines.
+we have proven that the current manufacturing process for Optimus is suitable for a commercial product.
+[表格：「Optimus - Early Ramp」（California）、「Optimus - Construction」（Texas）]
+
+【Slide 9 Outlook】
+Production has begun for Tesla Semi in Nevada and Optimus in Fremont.
+– including further vertical integration – and other expenses.

@@ -234,6 +234,14 @@ Get-Content library\private\heartbeat\daily_task.log -Tail 30
 
 ### 排程 drain（`crons/scheduled_drain.py`）——第二個 Windows 工作，B 試跑（2026-12-06 使用者同意）
 
+**12/22 排程開工辨識與失敗原因的 sandbox impact review 五步**
+
+1. 沿用 Windows 原工作、原時間、模型、工作目錄、寫入鎖與執行器。第一步仍是獨立的 `& '.venv/Scripts/python.exe' scripts/writer_guard.py check`。指示先核身分才讀作業說明。兩處指向同一支本機 Python，沒有新工具、外發、自動重啟、憑據或權限。
+2. 只在原辨識器中處理已知 PowerShell 雙引號參數內的雙反斜線，還原一層後完整比對。絕不執行回傳字串。首個實質操作若無法辨認為獨立檢查，起始或完成事件都中止。通過仍要看完成狀態、結束碼、原始 JSON 的 safe、排程身分和本輪鎖。若 CLI 帶有外層工具事件，必須是同一個 exec 包住這次獨立檢查，內外均核完才可續行。若有起始命令，參數與結束時必須相符，起始不能夾帶執行結果。後續研究若有另一組完整工具事件，其失敗不改寫開工。同時核對事件和內容的錯誤與整數結束碼。已核的識別碼不能再用，沒有開始事件的外層完成通知不能補認。兩層 JSON 有重名欄位、原生明拒、不明結果、檢查重疊或身分不符都終止。只在原生 CLI 已有的同輪內，獨立檢查報 failed、結束碼 2 且為 Python 指定腳本不存在的完整 Errno 2 訊息時，允許接續核下一次檢查。未通過前別的工作仍會被擋，不自行發起重試。研究完成另核工作和結帳。
+3. 既有 `.codex/rules` 固定入口增量 0。異常只存固定原因，分開未認得的檢查格式、核身分前的其他操作或讀不出檢查結果。拒絕或逾時與更新收據同鎖，首次中止後不採信緩衝中的工作、回覆或用量，保留開工原因及後到的串流錯誤類型，中止只發一次，後到斷線與逾時不覆寫首因，不能確認行程終止仍須隔離。不把命令、輸出或借用憑據帶到短版。沒有手動重觸發或重寄。
+4. 驗 `python -m pytest -q tests/test_codex_drain_executor.py tests/test_scheduled_drain.py tests/test_codex_daily_acceptance.py tests/test_daily_task.py tests/test_codex_daily_permissions.py`。舊格式、新格式、錯鎖、錯身分、明拒、管線、複合操作及同鎖模擬收尾分開驗。
+5. 真實互動命令原文與兩份本機 Codex 回傳格式唯讀重播，排程身分與收尾用合成輸出。12/22 早上失敗的原命令不可回復，當日收據保留。次輪查 `drain_run_<日期>.json` 的第一條已核命令、工作與等待、鎖釋放、短版和 APP，實際排程通過前不算交付已驗。要回退只還原本變更，不覆寫任何當日紀錄。
+
 **12/21 晨間交接與自動維護的 sandbox impact review 五步**
 
 **12/22 同批原訊與查核回看（計畫 §2.21）**　固定對話的 `scripts.phase10_daily.render(folder, day)` 與 `scripts.phase10_daily.delivery(folder, day)` 共用投遞核對。後者回傳實寄原文及同批閱讀資料。以其中的 `run_id` 對原始檔的執行批次，對不上或缺批次時不可引用現存同日檔補明細。消息的標題和連結只用 `sources`，查核只用 `research`。發布日、追查原件日期、收件和本次查核分開，缺日期不推算。舊件缺封存就只交可核的部分，明列不足。
@@ -1398,6 +1406,14 @@ summary 多 `prices_quote_check`）——同一條命令、同一個請求、同
 | **3 最窄 rule** | `.codex/rules` 仍是 0 條。新的 LLM 步驟用零工具那一組 argv（沒有 WebSearch、沒有檔案工具）；雷達的放行沒變。回滾：`llm.executor=none`（LLM 步驟一起停；短版照發，①② 退回程式組的內容）；只停摘要：`max_llm_calls.digest` 調 0；只停市場層：`radar.market_topics` 清空。 |
 | **4 contract test** | `tests/test_daily_task.py`（逐項相等：⑪b–⑪e、⑱／⑲ argv、⑱b；LLM 步驟五個、加總 ≤ 時限）；`tests/test_daily_digest.py`（只送外部來源、隱私哨兵、指不回去整句丟、超長／超量照數、空批次不呼叫、短版五塊各自降級、④ 每天印且每行各自降級、未 triage／未檢 0 也印、額度重置印排程時區）；`tests/test_radar.py`（scope、市場層上限、未知 scope 照數）；`tests/test_webapp_request_path.py`（daily 路由）；`tests/test_lead_ref_registry.py`（raw 引用寫入端；變異：拿掉檢查 → 2 紅）；`tests/test_engine_b_leads.py`（pq2 指回來算有機制、待辦池讀不到多報不少報）。 |
 | **5 端到端 smoke** | 2026-10-07 `scripts/trial_daily_brief.py` 三輪（真資料、真 `claude -p`；只寫 `--out` 暫存目錄與 registry 副本）：第一輪摘要把我們自己的研究題也摘進去、加了原文沒有的評價 → 只送外部來源、prompt 禁加評價；第二輪出現簡體 → prompt 第 0 條＋簡體計數；第三輪 7 句全收（簡體疑似 0、拒收 0），市場層 1 則（台積電產能）、主題 4 則（測試瓶頸、台灣 AI 需求…）。心跳以真資料產短版：④ 每一格都印出來（候選各格、watch 今日醒 2、反證在盯 107、無到期的等待、新點名）。同日修掉兩個實跑暴露的問題：備份 fail closed（一筆 lead 的 `trace_attempts_ref` 寫成路徑＋散文；改正後補跑 `backup_private.py run`＋`verify-restore` 通過）、「無到期的等待 3」其實是 pq2 [716][720][722] 在等你給文件（計數器補對稱面後 0）。⚠ 端到端驗收是 10-08 05:30 真正的排程觸發（L13-1）。 |
+
+#### 公司公告補查的查詢核對與權限（2026-12-22）
+
+1. Daily 的 T2 輪詢沿用每家公司單獨呼叫及同一搜尋工具。每條查詢帶完整公司名或含後綴的股票代號。可搭配當地語言，不送內部識別。個別等待照舊。
+2. 只改 `crons/poll_prompt.md`。收件仍按 `engine_b.company_sweep.validate` 核單次搜尋。同一回合的另一筆搜尋、不在該次結果的頁內連結均不能補證。資料欄位、模型、次數和時窗不變。
+3. 原命令、唯讀能力、環境與固定放行不變，不增加任何命令或寫入。拿掉本次提示變更即可回退，舊收據不重寫。
+4. 回歸用 `python -m pytest -q tests/test_phase10_rotation.py tests/test_watch_poll.py tests/test_daily_task.py tests/test_codex_daily_permissions.py`。特別驗證後續查詢短代號、另一家公司或頁內連結仍拒絕。
+5. 用 12/20–22 三批資料逐條重組提示，15 次公司補查與 22 條一般等待的輸入均可原樣讀回。自然輪讀取 `company_sweep.recent` 的 batch、result 與 issuers，逐個網址核對同次搜尋和次日收件。公司有回覆仍可有其他文件被拒。試驗分組照舊，分析新舊樣本須標記提示切換日。
 
 ### Sandbox impact review 結論（2026-10-06：daily ⑩d–⑩g T2 輪詢；總時限 240 → 360；LLM 步驟每次呼叫重算 deadline、加總照實算）
 

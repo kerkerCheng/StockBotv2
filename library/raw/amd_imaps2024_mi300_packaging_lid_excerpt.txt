@@ -1,0 +1,33 @@
+SOURCE: AMD（Advanced Micro Devices）簡報〈MI300: 3.5D Packaging for Heterogeneous Integration〉，IMAPS 20th Device Packaging Conference（2024-03-18～21, Fountain Hills, Arizona）
+URL: https://imapsource.org/article/128388.pdf
+PUBLISHED: 2024-03（研討會 2024-03-18～21；PDF metadata CreationDate 2024-03-22、ModDate 2024-04-04；以研討會日期為發布日）
+RETRIEVED: 2026-12-21（curl 下載 PDF；p.18、p.20 pypdf 抽字，p.17–19 以 Read 工具逐頁讀圖轉錄）
+NOTE: 晶片設計方（AMD）自己的封裝簡報，買方端一手。和題目有關：(1) 誰指定——AMD 以自己的名義寫「Nickel-plated copper lid design」與 TIM1 選銦、和 OSAT 共同開發，表示晶片設計方參與指定上蓋材料／鍍層與 TIM；(2) 名詞——AMD 圖上 Lid（直接蓋在晶片上、經 TIM1）與 IHS（再經 TIM2，AMD 寫成 Integrated Heat Sink）是兩件不同的東西；(3) 驗收——熱阻拆成 BLT/kTIM＋c1＋c2 接觸阻抗，上蓋鍍層影響 c2。沒有點名任何上蓋供應商（不含健策）。推一步：銦 TIM 一般需要金屬化表面，AMD 寫的是鎳鍍銅蓋；文件沒寫鍍金。
+
+【p.18 Fundamentals of Thermal Management（讀圖轉錄）】
+Heat transfer out of MI300A/X package and Integrated Heat Sink (IHS) occurs in multiple stages
+Requirements for low package-level thermal resistance:
+High thermal conductivity and low Bond Line Thickness (BLT) of TIM1 material
+Low contact impedance at interfaces c1 and c2
+[圖：剖面由下而上 SUBSTRATE → Silicon Interposer → HBM／XCD／IOD／CCD → BSM/TIM1 → LID → TIM2 → IHS → 散熱鰭片；右側放大：Silicon / BSM / TIM1 / Lid，c1 在 BSM 與矽之間，c2 在 TIM1 與 Lid 之間]
+【p.18 pypdf 抽字】
+BLT  = Bond Line Thickness of Thermal Interface Material (TIM)
+KTIM = Bulk Thermal Conductivity of TIM
+θc1 = Contact Impedance at C1 interface
+
+【p.19 Back Side Metal (BSM) and Indium TIM Technology（讀圖轉錄）】
+MI300A is a large-footprint, high-power >550W device with 8 HBM die + 4 IOD chiplets + 6 XCD chiplets and 3 CCD chiplets
+Thermal coupling needs to be enhanced over large footprint (3.6x reticle interposer)
+Back Side Metallization on a molded CoWoS-S module enables low θc1
+Nickel-plated copper lid design enables low θc2, enhances heat spreading effect and package warpage management
+Indium TIM solution is not a fundamentally new technology, but co-development with OSATs enabled implementation on the large molded module
+Indium has high kTIM1 (bulk thermal conductivity) for low thermal resistance and efficient heat flux
+Low melting temperature and good flow stress enables manufacturability
+
+【p.20 pypdf 抽字】
+LID
+ILLUSTRATION PURPOSE ONLY
+Large module on
+substrate
+Unique Thermal Architecture
+to support >550W TDP

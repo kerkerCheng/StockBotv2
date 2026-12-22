@@ -4,6 +4,7 @@ import io
 import json
 import runpy
 import subprocess
+import threading
 from datetime import datetime
 from pathlib import Path
 
@@ -89,6 +90,69 @@ def test_windows_wrapper_accepts_only_guard():
     assert not ce._guard_only(shell[:-1] + '; python -m engine_b.cli counts"')
 
 
+# 由 12/22 本機 Codex 命令收據縮寫路徑，保留 -Command 的引號與反斜線。
+PWSH = r'"C:\\Program Files\\WindowsApps\\Codex\\native\\powershell\\pwsh.exe" -Command '
+OLD_CHECK = r"& '.venv\\Scripts\\python.exe' scripts/writer_guard.py check"
+NEW_CHECK = "& '.venv/Scripts/python.exe' scripts/writer_guard.py check"
+
+
+def test_guard_before_skill_read_and_same_plain_and_wrapped_command():
+    assert sd.PROMPT.index(NEW_CHECK) < sd.PROMPT.index("skills/research-drain")
+    assert ce._guard_only(NEW_CHECK) and ce._guard_only(PWSH + '"' + NEW_CHECK + '"')
+
+
+@pytest.mark.parametrize("command", [OLD_CHECK, NEW_CHECK, OLD_CHECK.replace("scripts/", r"scripts\\")])
+@pytest.mark.parametrize("case", ["ok", "wrong_owner", "wrong_lease", "skip"])
+def test_windows_codex_guard_receipt_and_matching_lock(command, case):
+    receipt = ce.Receipt("test")
+    for event in stream(case, "other" if case == "wrong_lease" else "test"):
+        item = event.get("item", {})
+        if "writer_guard.py" in item.get("command", ""):
+            item.update(id="guard", command=PWSH + '"' + command + '"')
+            receipt.observe({"type": "item.started",
+                             "item": {"id": "guard", "type": item["type"], "command": item["command"]}})
+            assert not receipt.refused and not receipt.guard_seen
+        receipt.observe(event)
+        if receipt.refused:
+            break
+    result = receipt.finish(0, token="never")
+    assert result["result"]["is_error"] == (case != "ok")
+    assert receipt.guard_seen == (case == "ok")
+    assert receipt.refused == (case != "ok")
+    if case != "ok":
+        assert result["result"]["result"] == {"wrong_owner": "wrong_writer_owner",
+                                               "wrong_lease": "wrong_writer_lease",
+                                               "skip": "writer_check_refused"}[case]
+
+
+@pytest.mark.parametrize("body", [
+    OLD_CHECK + "; Get-Date", OLD_CHECK + " | Out-String", OLD_CHECK + " --help",
+    "Get-Date; " + OLD_CHECK, OLD_CHECK + "\nGet-Date", OLD_CHECK + '" "Get-Date',
+    OLD_CHECK.replace(".venv", r".venv\\..\\other"), OLD_CHECK.replace(".venv", "$path"),
+    OLD_CHECK.replace("check", "release"), OLD_CHECK.replace("check", "check --minutes 0"),
+    OLD_CHECK.replace(r"\\Scripts", r"\\\\Scripts"), OLD_CHECK + " && echo private-data",
+])
+def test_unknown_or_combined_wrapped_command_stops_without_storing_it(body):
+    receipt = ce.Receipt("test")
+    receipt.observe({"type": "item.started", "item": {"type": "command_execution", "id": "first",
+                                                       "command": PWSH + '"' + body + '"'}})
+    assert receipt.refused and not receipt.guard_seen
+    result = receipt.finish(1, token="never")
+    assert result["result"]["result"] == "missing_writer_check"
+    verdict = sd.classify(result, timeout_minutes=1)
+    assert verdict["status"] == "failed" and "獨立檢查" in verdict["reason"]
+    assert "private-data" not in json.dumps([result, verdict]) and not result["commands"]
+
+
+def test_other_work_is_distinct_from_unrecognized_guard_syntax():
+    receipt = ce.Receipt("test")
+    receipt.observe({"type": "item.started", "item": {"type": "command_execution", "id": "first",
+                                                       "command": "Get-Content skills/research-drain/SKILL.md"}})
+    result = receipt.finish(1, token="never")
+    assert "其他操作" in sd.classify(result, timeout_minutes=1)["reason"]
+    assert "SKILL" not in json.dumps(result)
+
+
 def test_first_project_start_is_already_too_late_for_guard():
     receipt = ce.Receipt("test")
     receipt.observe({"type": "item.started", "item": {"type": "command_execution",
@@ -114,23 +178,153 @@ def test_failure_keeps_unpublished_observations_and_distinct_dispatch():
     assert "未派" in sd.supplement_summary([dict(state="待新件")])
 
 
+@pytest.mark.parametrize("wrapped", [OLD_CHECK, NEW_CHECK])
+@pytest.mark.parametrize("failure", ["declined", "denied_path", "failed", "invalid_code", "invalid_status",
+                                     "invalid_safe", "missing_exit", "untrusted", "unknown", "status_only"])
+def test_unconfirmed_guard_is_terminal_even_if_followed_by_success(wrapped, failure):
+    receipt = ce.Receipt("test")
+    events = list(stream("ok"))
+    step = next(e for e in events if "writer_guard" in e.get("item", {}).get("command", ""))
+    for event in events[:events.index(step)]:
+        receipt.observe(event)
+    command = PWSH + '"' + wrapped + '"'
+    item = dict(step["item"], command=command)
+    item.update({
+        "declined": dict(status="declined", exit_code=None, aggregated_output=""),
+        "denied_path": dict(status="failed", exit_code=2,
+                            aggregated_output="python: can't open file 'scripts/writer_guard.py': [Errno 13] Permission denied"),
+        "failed": dict(status="failed", exit_code=1, aggregated_output=""),
+        "invalid_code": dict(exit_code=False),
+        "invalid_status": dict(status="failed"),
+        "invalid_safe": dict(aggregated_output='{"safe":1}'),
+        "missing_exit": dict(exit_code=None),
+        "untrusted": dict(status="failed", exit_code=2,
+                          aggregated_output="rejected, can't open file 'writer_guard.py'"),
+        "unknown": dict(status="in_progress", exit_code=None, aggregated_output=""),
+        "status_only": dict(status="declined"),
+    }[failure])
+    receipt.observe(dict(step, item=item))
+    assert receipt.refused and not receipt.guard_seen
+    initial = receipt.finish(1, token="private-data")
+    assert initial["result"]["is_error"] and not initial["commands"][0]["safe"]
+    for event in events[events.index(step):] + [{"type": "error"}, {"type": "turn.failed"}]:
+        receipt.observe(event)
+    result = receipt.finish(0, token="private-data")
+    assert result["result"] == initial["result"]
+    assert len(result["commands"]) == 1 and not receipt.guard_seen
+    assert not receipt.completed and result["searches"] == 0 and not result["usage"]
+    assert "private-data" not in json.dumps(result)
+
+
+@pytest.mark.parametrize("case", ["parallel", "other_id", "no_id", "stream", "declined"])
+def test_interleaved_writer_checks_cannot_approve_another_attempt(case):
+    receipt = ce.Receipt("test")
+    for event in stream("ok"):
+        item = event.get("item", {})
+        if "writer_guard.py" in item.get("command", ""):
+            start = {"type": "item.started", "item": {"type": "command_execution",
+                     "command": item["command"], "id": "first"}}
+            if case == "no_id":
+                start["item"].pop("id")
+            if case == "declined":
+                start["item"]["status"] = "declined"
+            receipt.observe(start)
+            if case == "other_id":
+                item["id"] = "another"
+            if case == "parallel":
+                receipt.observe(start)
+            if case == "stream":
+                receipt.stream_error("invalid_json")
+        receipt.observe(event)
+    assert receipt.refused and not receipt.guard_seen and not receipt.commands
+    verdict = sd.classify(receipt.finish(0, token="never"), timeout_minutes=1)
+    assert verdict["status"] == "failed"
+    if case == "stream":
+        assert "紀錄中斷" in verdict["reason"]
+
+
+def test_started_mixed_guard_cannot_be_recorded_as_success():
+    receipt = ce.Receipt("test")
+    for event in stream("ok"):
+        item = event.get("item", {})
+        if "writer_guard" in item.get("command", ""):
+            item["command"] = PWSH + '"' + OLD_CHECK + '; Get-Date"'
+            receipt.observe({"type": "item.started", "item": item})
+        receipt.observe(event)
+    assert receipt.refused and not receipt.commands and not receipt.guard_seen
+    assert not receipt.searches and not receipt.answer and not receipt.completed
+
+
 def stream(case, lease="test"):
     yield {"type": "thread.started", "thread_id": "trial"}
     yield {"type": "turn.started"}
     yield {"type": "item.completed", "item": {"type": "agent_message", "phase": "commentary", "text": "尚未完成"}}
-    yield {"type": "item.started", "item": {"type": "tool_call", "tool": "exec"}}
-    if case in ("sandbox_retry", "refused_retry", "open_failed"):
+    if case.startswith("outer_"):
+        wrapper = {"id": "rejected", "type": "tool_call", "tool": "exec"}
+        if case == "outer_other":
+            wrapper["tool"] = "read_file"
+        if case == "outer_unknown":
+            wrapper["type"] = "new_tool"
+        yield {"type": "item.started", "item": wrapper}
+        done = {**wrapper, "status": "completed"}
+        if case == "outer_declined":
+            done["status"] = "declined"
+        if case == "outer_error":
+            done["is_error"] = True
+        if case == "outer_failed":
+            done["status"] = "failed"
+        if case == "outer_mismatched":
+            done["id"] = "other"
+        yield {"type": "item.completed", "item": done}
+    wrapper = {"type": "tool_call", "tool": "exec", "id": "wrapper"}
+    if case not in ("missing_guard", "direct"):
+        yield {"type": "item.started", "item": wrapper}
+    if case in ("deny_no_command", "deny_pipe", "deny_timeout", "stuck_after_deny"):
+        item = dict(type="command_execution", status="declined", id="denied", exit_code=None)
+        if case != "deny_no_command":
+            item["command"] = NEW_CHECK
+        yield {"type": "item.completed", "item": item}
+    if case in ("sandbox_retry", "refused_retry", "open_failed", "open_wrong_lease"):
+        missing = r"C:\Python\python.exe: can't open file 'C:\scratch\scripts\writer_guard.py': [Errno 2] No such file or directory"
         yield {"type": "item.completed", "item": {"type": "command_execution", "status": "failed",
-               "aggregated_output": "python: can't open file 'writer_guard.py'" if case == "open_failed" else "",
+               "aggregated_output": missing if case.startswith("open_") else "",
                "command": "python scripts/writer_guard.py check", "exit_code": 1 if case == "sandbox_retry" else 2}}
+        if case == "open_wrong_lease":
+            lease = "wrong"
+    if case.startswith("late_"):
+        item = {"type": "command_execution", "command": PWSH + '"' + OLD_CHECK + '"',
+                "status": "declined", "exit_code": None, "aggregated_output": "", "id": "blocked"}
+        if case == "late_mixed":
+            item["command"] = item["command"][:-1] + '; Get-Date"'
+        if case == "late_read":
+            item["command"] = "Get-Content skills/research-drain/SKILL.md"
+        if case == "late_output":
+            item.update(status="completed", exit_code=0, aggregated_output="not json")
+        yield {"type": "item.started", "item": {**item, "status": "in_progress"}}
+        yield {"type": "item.completed", "item": item}
+        yield {"type": "turn.failed", "error": {"message": "private-data"}}
+        yield {"type": "error"}
+        yield ["bad event"]
     if case not in ("empty", "missing_guard"):
+        command = r"& '.venv\Scripts\python.exe' scripts\writer_guard.py check --minutes 80"
+        if case in ("wrapped", "mixed_first"):
+            command = PWSH + '"' + OLD_CHECK + ('; Get-Date' if case == "mixed_first" else '') + '"'
+            yield {"type": "item.started", "item": {"id": "first", "type": "command_execution", "command": command}}
+            if case == "mixed_first":
+                return
+        output = json.dumps({"safe": not case.startswith("skip"),
+                             "owner": "interactive" if case == "wrong_owner" else wl.DRAIN_OWNER,
+                             "writer_lock": {"owner": wl.DRAIN_OWNER, "lease_id": lease}})
+        if case in ("duplicate_safe", "duplicate_owner", "duplicate_lease_id"):
+            key = case.removeprefix("duplicate_")
+            output = output.replace(f'"{key}":', f'"{key}":false,"{key}":', 1)
         yield {"type": "item.completed", "item": {"type": "command_execution",
                "status": "failed" if case.startswith("skip") else "completed",
-               "command": r"& '.venv\Scripts\python.exe' scripts\writer_guard.py check --minutes 80",
-               "aggregated_output": json.dumps({"safe": not case.startswith("skip"),
-                                                "owner": "interactive" if case == "wrong_owner" else wl.DRAIN_OWNER,
-                                                "writer_lock": {"owner": wl.DRAIN_OWNER, "lease_id": lease}}),
+               "id": "first", "command": command, "aggregated_output": output,
                "exit_code": 2 if case.startswith("skip") else 0}}
+    if case not in ("open_wrapper", "missing_guard", "direct"):
+        yield {"type": "item.completed", "item": {**wrapper, "status": (
+            "declined" if case == "close_declined" else "completed")}}
     if case in ("skip", "skip_uncertain"):
         return  # 父程序現在就終止 CLI，沒有正常收尾事件
     if case != "empty":
@@ -152,7 +346,6 @@ def stream(case, lease="test"):
                "command": "python scripts/writer_guard.py check", "exit_code": 2,
                "aggregated_output": json.dumps({"safe": False, "owner": wl.DRAIN_OWNER})}}
         return
-    yield {"type": "item.completed", "item": {"type": "tool_call", "tool": "exec"}}
     yield {"type": "item.completed", "item": {"type": "web_search", "query": "private-data"}}
     yield {"type": "item.completed", "item": {"type": "agent_message", "phase": "final_answer",
                                             "text": "做完了" if case == "bad_summary" else DONE}}
@@ -163,9 +356,79 @@ def stream(case, lease="test"):
     yield {"type": "turn.completed", "usage": {"input_tokens": 91}}
 
 
-@pytest.mark.parametrize("case", ["ok", "preview", "skip", "missing_guard", "failed_work", "sandbox_retry",
+# 兩層事件有時成對，有時只有直接命令。用同一份開工、工作和結帳測試各種抵達順序。
+def opening_events(case, lease):
+    direct = case.startswith(("orphan_", "direct_", "rejected_direct"))
+    for event in stream("direct" if direct else case, lease):
+        item = event.get("item", {})
+        key = item.get("id")
+        if case == "false_work" and "counts" in item.get("command", ""):
+            item["exit_code"] = False
+        if event["type"] != "item.completed" or key not in ("first", "wrapper"):
+            yield event
+            continue
+        if key == "first" and case.startswith(("direct_", "exec_")):
+            step = {"id": key, "type": item["type"], "command": item["command"],
+                    "status": "in_progress", "exit_code": None, "aggregated_output": ""}
+            step.update({
+                "boolean": {"exit_code": False}, "nonzero": {"exit_code": 2},
+                "output": {"aggregated_output": '{"safe":false}'},
+                "minutes": {"command": item["command"].replace("80", "99")},
+                "equivalent": {"command": item["command"].replace(chr(92), "/")},
+            }[case.split("_")[1]])
+            yield {"type": "item.started", "item": step}
+        if case == f"event_error_{key}":
+            event["error"] = {"message": "private-data"}
+        if case == f"event_flag_{key}":
+            event["is_error"] = True
+        if case == f"event_refused_{key}":
+            event["status"] = "declined"
+        if case == "false_code" and key == "wrapper":
+            item["exit_code"] = False
+        yield event
+        if key == "wrapper" or direct:
+            tool = {"id": "later", "type": "tool_call", "tool": "exec"}
+            if case in LATER_WORK:
+                yield {"type": "item.started", "item": tool}
+                yield {"type": "item.completed", "item": dict(type="command_execution", id="aux",
+                       status="failed", command="Get-Content unavailable", exit_code=1)}
+                extra = {"work_failed": {"status": "failed"}, "work_error": {"is_error": True},
+                         "work_declined": {"status": "declined"}, "work_code": {"exit_code": 1}}.get(case, {})
+                yield {"type": "item.completed", "item": dict(tool, status="failed"), **extra}
+            if case.startswith("rejected_"):
+                if not direct:
+                    tool["id"] = "wrapper"
+                extra = {"status": "declined"} if case.endswith("status") else {"is_error": True}
+                yield {"type": "item.completed", "item": dict(tool, status="declined"), **extra}
+            if case.startswith("orphan_"):
+                yield {"type": "item.completed", "item": dict(tool, status=case.removeprefix("orphan_"))}
+            if case.startswith("repeat_"):
+                tool["id"] = case.removeprefix("repeat_")
+                yield {"type": "item.completed", "item": dict(tool, status="declined")}
+            if case == "changed_command":
+                yield {"type": "item.completed", "item": dict(type="command_execution", id="first",
+                       status="completed", command="python -m engine_b.cli counts", exit_code=0)}
+
+
+LATER_WORK = ["other_work", "work_failed", "work_error", "work_declined", "work_code"]
+CONFLICTS = [f"{path}_{case}" for path in ("direct", "exec")
+             for case in ("boolean", "nonzero", "output", "minutes")]
+CONFLICTS += ["rejected_direct_status", "rejected_direct_error", "rejected_exec_status", "rejected_exec_error",
+              "orphan_declined", "orphan_failed", "orphan_completed", "repeat_wrapper", "repeat_first",
+             "event_error_first", "event_error_wrapper", "event_flag_first", "event_flag_wrapper",
+             "event_refused_first", "event_refused_wrapper", "false_code", "changed_command"]
+
+
+@pytest.mark.parametrize("case", [*CONFLICTS, *LATER_WORK, "stuck_after_deny", "buffer_exit_stuck", "false_work",
+                                  "direct_equivalent", "exec_equivalent",
+                                  "buffer_exit0", "buffer_exit1", "ok", "preview", "skip", "missing_guard", "failed_work", "sandbox_retry",
                                   "help", "stdlib", "skip_uncertain", "refused_retry", "not_started",
-                                  "wrong_owner", "open_failed", "midrun",
+                                  "wrong_owner", "open_failed", "open_wrong_lease", "midrun", "wrapped", "mixed_first",
+                                  "late_declined", "late_mixed", "late_read", "late_output", "late_uncertain",
+                                  "outer_other", "outer_declined", "outer_unknown", "outer_mismatched", "direct",
+                                  "outer_empty", "outer_failed", "outer_error", "open_wrapper", "close_declined",
+                                  "duplicate_safe", "duplicate_owner", "duplicate_lease_id", "duplicate_event",
+                                  "deny_pipe", "deny_timeout", "deny_no_command",
                                   "timeout", "missing_kill", "kill_timeout",
                                   "unknown", "noexit", "nonzero", "bad_summary", "interrupted", "error", "empty"])
 def test_scheduled_native_cli(tmp_path, monkeypatch, case):
@@ -180,7 +443,17 @@ def test_scheduled_native_cli(tmp_path, monkeypatch, case):
     monkeypatch.setattr(sd, "claude_argv", lambda *a: pytest.fail("禁止回退"))
     monkeypatch.setattr(ce.cli, "app_binary", lambda: "fixture")
     sent = []
-    uncertain = {"missing_kill", "kill_timeout", "unknown", "noexit", "skip_uncertain"}
+    visible = []
+    stopped = threading.Event()
+    uncertain = {"missing_kill", "kill_timeout", "unknown", "noexit", "skip_uncertain", "late_uncertain"}
+    if case in ("stuck_after_deny", "buffer_exit_stuck"):
+        uncertain.add(case)
+        # 在讀取完成前回到主程序，核對隔離的檔案也有第一個拒絕原因。
+        class Unconfirmed(threading.Thread):
+            def is_alive(self):
+                return True
+
+        monkeypatch.setattr(sd.threading, "Thread", Unconfirmed)
     killed = []
     prompts = []
 
@@ -193,11 +466,25 @@ def test_scheduled_native_cli(tmp_path, monkeypatch, case):
     def kill(pid):
         assert pid == 123
         killed.append(pid)
+        stopped.set()
         if case == "missing_kill":
             raise FileNotFoundError("taskkill.exe")
         if case == "kill_timeout":
             raise subprocess.TimeoutExpired("taskkill", 1)
-        return case not in ("unknown", "skip_uncertain")
+        return case not in ("unknown", "skip_uncertain", "late_uncertain")
+
+    def read_lines(lease):
+        if case.startswith("buffer_exit"):
+            assert stopped.wait(3)
+        for event in opening_events(case, lease):
+            if case.startswith("buffer_exit") and event.get("item", {}).get("phase") == "final_answer":
+                event["item"]["text"] = "關注批次｜private-data｜4\n" + DONE
+            line = json.dumps(event)
+            if case == "duplicate_event":
+                line = line.replace('"status": "completed"', '"status": "declined", "status": "completed"')
+            yield (line + "\n").encode()
+            if case == "deny_pipe" and event.get("item", {}).get("status") == "declined":
+                raise BrokenPipeError("private-data")
 
     class Fake:
         pid = 123
@@ -212,14 +499,17 @@ def test_scheduled_native_cli(tmp_path, monkeypatch, case):
             assert wl.holder(lock)["delegate"] == hashlib.sha256(env[wl.BORROW_ENV].encode()).hexdigest()
             assert env[wl.OWNER_ENV] == wl.DRAIN_OWNER
             self.stdin = Input()
-            self.stdout = io.BytesIO(b"".join((json.dumps(event) + "\n").encode()
-                                             for event in stream(case, wl.holder(lock)["lease_id"])))
+            self.stdout = read_lines(wl.holder(lock)["lease_id"])
 
         def wait(self, timeout):
             self.waits += 1
-            if case == "noexit" or self.waits == 1 and case in (uncertain - {"skip_uncertain"}) | {"timeout"}:
+            if case.startswith("buffer_exit") and self.waits == 1:
                 raise subprocess.TimeoutExpired("fixture", timeout)
-            return 1 if case == "nonzero" else 0
+            if case == "deny_timeout" and self.waits == 1 and stopped.wait(1):
+                raise subprocess.TimeoutExpired("fixture", timeout)
+            if case == "noexit" or self.waits == 1 and case in (uncertain - {"skip_uncertain", "late_uncertain", "stuck_after_deny"}) | {"timeout"}:
+                raise subprocess.TimeoutExpired("fixture", timeout)
+            return 1 if case in ("nonzero", "buffer_exit1") else 0
 
         def kill(self):
             pass
@@ -227,17 +517,82 @@ def test_scheduled_native_cli(tmp_path, monkeypatch, case):
     monkeypatch.setattr(sd, "_kill_tree", kill)
     monkeypatch.setattr(sd.subprocess, "Popen", Fake)
     run = runpy.run_path(sd.__file__)["run"] if case == "not_started" else sd.run
+    def send(day):
+        sent.append(day)
+        visible.append(sd.describe_day(day, out_dir=tmp_path))
+        return {"status": "sent"}
+
     result = run(now=lambda: at, load=routine_config.load_drain, out_dir=tmp_path, lock_path=lock,
                  root=tmp_path, guard=lambda *a: {"safe": True}, git=lambda *a: "",
-                 send_brief=lambda day: sent.append(day) or {"status": "sent"})
+                 send_brief=send)
     assert result["executor"] == "codex" and sent == [at.date()]
-    expected = {"ok": "ok", "sandbox_retry": "ok", "open_failed": "ok", "skip": "skipped", "timeout": "timeout"}
+    expected = {**dict.fromkeys(LATER_WORK, "ok"), "direct_equivalent": "ok", "exec_equivalent": "ok",
+                "buffer_exit0": "timeout", "buffer_exit1": "timeout",
+                "ok": "ok", "wrapped": "ok", "direct": "ok", "open_failed": "ok",
+                "skip": "skipped", "timeout": "timeout"}
     assert result["status"] == expected.get(case, "failed"), result.get("reason")
+    if case in LATER_WORK:
+        assert not killed and result["commands"][0]["safe"] and not result.get("guard_issue")
+    if case.startswith("rejected_"):
+        assert "原生審核拒絕" in visible[0]
+    if case in CONFLICTS or case.startswith("buffer_exit") or case == "stuck_after_deny":
+        saved = json.loads(sd.record_path("run", at.date(), tmp_path).read_text(encoding="utf-8"))
+        assert killed == [123] and "已收尾" not in visible[0]
+        assert not any(c.get("safe") for c in saved.get("commands") or [])
+        assert not saved["searches"] and not saved["stream_turns"] and not saved.get("usage")
+        assert not saved.get("focus") and not saved.get("unverified_focus")
+        assert "drain 完成" not in (saved.get("result_tail") or "")
+        if case == "stuck_after_deny":
+            assert saved["guard_issue"] == "declined" and "無法確定子程序已結束" in visible[0]
+        elif case.startswith("buffer_exit"):
+            assert not saved["commands"] and not saved["events"] and saved["timed_out"]
+            if case == "buffer_exit_stuck":
+                assert "無法確定子程序已結束" in visible[0]
+        else:
+            assert saved["guard_issue"] in ("wrapper", "declined", "output")
+    if case.startswith(("outer_", "duplicate_", "deny_")) or case in ("open_wrapper", "close_declined"):
+        assert killed == [123]
+        assert "跑完" not in visible[0]
+        if case == "deny_pipe":
+            assert result["stream_issue"] == "read_after_abort"
+        if case == "deny_timeout":
+            assert result["wait_after_abort"]
+        if case not in ("open_wrapper", "close_declined"):
+            assert not any(c.get("safe") for c in result["commands"])
+        if case.startswith("deny_") or case in ("outer_declined", "close_declined"):
+            assert "原生審核拒絕" in result["reason"] and "原生審核拒絕" in visible[0]
+    if case.startswith("late_"):
+        assert killed == [123] and not result["searches"] and not result["stream_turns"]
+        assert len(result["commands"]) == (0 if case in ("late_read", "late_mixed", "late_output") else 1)
+        label, issue = {
+            "late_mixed": ("獨立檢查", "format"), "late_read": ("其他操作", "other"),
+            "late_output": ("無法核對", "output"), "late_declined": ("原生審核拒絕", "declined"),
+            "late_uncertain": ("無法確認子行程已終止", "declined"),
+        }[case]
+        saved = json.loads(sd.record_path("run", at.date(), tmp_path).read_text(encoding="utf-8"))
+        assert saved["guard_issue"] == issue
+        assert saved["stream_issue"] == "turn.failed"
+        assert label in saved["reason"] and label in sd.describe_day(at.date(), out_dir=tmp_path)
+    if case in ("open_wrong_lease", "sandbox_retry"):
+        assert killed == [123]
+        expected_reason = "wrong_writer_lease" if case == "open_wrong_lease" else "無法核對"
+        assert expected_reason in result["reason"]
+    if case == "open_failed":
+        assert not killed and [c["safe"] for c in result["commands"][:2]] == [False, True]
+    if case == "wrapped":
+        assert not killed and result["commands"][0]["safe"] is True
+    if case == "mixed_first":
+        assert killed == [123] and not result["commands"] and "獨立檢查" in result["reason"]
+        assert "Get-Date" not in json.dumps(result)
+    if case == "missing_guard":
+        assert killed == [123] and "其他操作" in result["reason"]
     if case in ("skip", "skip_uncertain", "refused_retry", "midrun", "wrong_owner"):
         assert killed == [123]
     if case == "midrun":
         assert "writer_check_interrupted" in result["reason"]
     assert "private-data" not in json.dumps(result)
+    if case == "false_work":
+        assert not killed and "no_research_command" in result["reason"]
     if case == "ok":
         # 驗送到原生 CLI 的任務全文，不能只在 skill 或 --help 說明。
         prompt, = prompts

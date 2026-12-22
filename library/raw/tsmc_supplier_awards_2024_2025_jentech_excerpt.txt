@@ -1,0 +1,16 @@
+SOURCE: 台積電英文新聞稿兩份：〈TSMC 2025 Supply Chain Management Forum Presents Awards to Outstanding Suppliers〉、〈TSMC 2024 Supply Chain Management Forum Presents Awards to Outstanding Suppliers〉
+URL: https://pr.tsmc.com/english/news/3274 ；https://pr.tsmc.com/english/news/3192
+PUBLISHED: 2025-11-28（3274 頁面日期欄「2025/11/28」，內文日期 Nov. 26, 2025）；2024-12-02（3192 頁面日期欄「2024/12/02」）
+RETRIEVED: 2026-12-21（curl＋通用 UA 下載 HTML、本機去標籤後 grep）
+NOTE: 買方（台積電）一手。健策在 2025 年名單首次出現（Excellent Production Support），2024 年名單沒有健策（全文 grep「JENTECH」「健策」0 筆）；2026 年再度得獎見 repo library/raw/tsmc_pr_20261117_supplier_awards_list_excerpt.txt:27。推一步：台積電是健策的直接採購方之一（得獎對象是台積電供應商），與「CoWoS 的上蓋由封裝端（台積電）採購」相容；但新聞稿沒寫產品，不能證明得獎產品是上蓋。
+
+【3274（2025）頁面日期與首段】
+2025/11/28
+HSINCHU, Taiwan, R.O.C . – Nov . 26 , 202 5 - TSMC (TWSE: 2330, NYSE: TSM) held its 2025 Supply Chain Management Forum on November 25, recognizing supplier partners for their many contributions over the past year.
+【3274（2025）得獎名單節錄】
+JENTECH PRECISION INDUSTRIAL CO., LTD - Excellent Production Support
+
+【3192（2024）頁面日期與首段】
+2024/12/02
+HSINCHU, Taiwan, R.O.C, Dec. 2 , 202 4 - TSMC (TWSE: 2330, NYSE: TSM) today held its 2024 Supply Chain Management Forum and presented awards to outstanding supplier partners in gratitude for their remarkable contributions over the past year.
+[2024 名單 grep「JENTECH」「健策」：0 筆]

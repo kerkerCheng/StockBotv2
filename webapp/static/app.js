@@ -363,6 +363,40 @@ function researchUpdate(update, decision, detail = false) {
   return box;
 }
 
+// 只把同頁已算好的文字排在一起。相關等待可能同時涉及多家，不能加到這家敘事的筆數。
+function researchWork(rewrite, labels, hasStory, kinds) {
+  const words = [];
+  if (rewrite) {
+    if (Array.isArray(labels)) {
+      for (const s of labels) {
+        if (typeof s === 'string' && s.trim()) words.push(s.replace('條件醒了', '條件待核'));
+      }
+    }
+    if (!words.length) words.push('敘事待核對');
+  }
+  if (hasStory) {
+    const events = new Set(Array.isArray(kinds) ? kinds : []);
+    if (events.has('wait_touched')) words.push('相關條件已觸及');
+    if (events.has('new_primary')) words.push('新原件入庫');
+    if (events.has('brief_changed')) words.push('故事待對版');
+    if (events.has('wait_woken') && !words.some(w => w.startsWith('條件待核'))) words.push('相關問題待核');
+    if (!words.length) words.push('故事有後續');
+  }
+  return words.join('、');
+}
+
+function pageResearchWork(payload) {
+  const card = payload.overview?.card;
+  const items = payload.story_page?.since?.items;
+  return researchWork(card?.rewrite > 0, card?.rewrite_words, payload.overview?.story?.lines?.length,
+    Array.isArray(items) ? items.map(i => i?.kind) : []);
+}
+
+// 這一項還驗等待的處置與來源是否仍在盯。換成項目名，通過與否照抄原門。
+function gateLabel(label) {
+  return (label || '').replace('反證寫了', '反證查核');
+}
+
 function listRow(r) {
   const row = el(r.has_page ? 'a' : 'div', 'list-row' + (r.has_page ? '' : ' no-page'));
   if (r.has_page) row.href = '#/' + encodeURIComponent(r.ticker);
@@ -373,8 +407,13 @@ function listRow(r) {
   row.appendChild(head);
   const tail = el('span', 'list-tail');
   // 沒做深的那一組，組名就是燈的字——列上只印差什麼；其餘照印燈的字（可開・軌別、缺什麼、卡在哪、已持有）
-  if (r.light !== 'not_done') tail.appendChild(el('span', 'list-label', r.label || ''));
-  (r.lamps || []).forEach((t) => {
+  if (r.light !== 'not_done') tail.appendChild(el('span', 'list-label', r.light === 'blocked' ? gateLabel(r.label) : r.label || ''));
+  // 同一份補查可能同時點亮敘事和故事。合併顯示，保留獨立的個人提示和已核變化。
+  const lamps = r.lamps || [];
+  const work = researchWork(lamps.includes('該重寫'), r.rewrite_words, lamps.includes('有新事'), r.story_kinds);
+  if (work) tail.appendChild(el('span', 'list-work', '研究｜' + work));
+  lamps.forEach((t) => {
+    if (t === '該重寫' || t === '有新事') return;
     const text = t === '本版待確認' ? (r.personal_decision?.expired ? '等待到期，可重看' : '未核對個人選擇')
       : t === '還沒選' ? '尚無選擇' : t;
     tail.appendChild(el('span', 'list-lamp', text));
@@ -844,7 +883,7 @@ function candidateHeading(view) {
   if (row) {
     // 軌別接在狀態後（修訂 A11：「可開・B 軌」）；門沒過的不接——軌別沒驗過，印了像是背書
     const trackSuffix = !gateBlocked && row.track_label ? `・${row.track_label}` : '';
-    head.appendChild(el('strong', null, gateBlocked ? `不可開：卡在 ${row.gate_blocked_at || '起始門'}`
+    head.appendChild(el('strong', null, gateBlocked ? `不可開：卡在 ${gateLabel(row.gate_blocked_at) || '起始門'}`
       : (row.derived_label || row.derived || '—') + trackSuffix));
     if (row.declared_retired) {
       // 當時寫的是退役的宣告值（11-03 前的等回落）：印當時的字，不印讀法（2026-11-04 R2；INV-6）
@@ -891,7 +930,7 @@ function candidateLine(view) {
     // 敘事該重寫：一行、每個原因兩到四個字（`alpha.candidates.rewrite_words`；2026-10-29 使用者：「該重寫為啥沒寫…一目了然」）；
     // 原句放 title。舊 artifact 沒帶 `rewrite_words` 就照舊逐句印。
     if ((row.rewrite_words || []).length) {
-      const why = el('div', 'warn', '敘事該重寫：' + row.rewrite_words.join('、'));
+      const why = el('div', 'note', '敘事維護原因　' + row.rewrite_words.join('、'));
       why.title = (row.rewrite || []).join('\n');
       node.appendChild(why);
     } else {
@@ -1020,14 +1059,14 @@ async function renderDetail(ticker) {
   if (change) app.appendChild(change);
   const thin = companyEarly(payload.early_cards, false, payload.early_pending);
   if (thin) app.appendChild(thin);
-  const recap = researchRecap(view, checks);
+  const recap = researchRecap(view, checks, pageResearchWork(payload));
   if (recap) app.appendChild(recap);
   app.append(priceTopBlock(payload), status, body);
   window.scrollTo(0, 0);
 }
 
 /** 研究者的最新結論。只有正式登記的條件才印追蹤狀態，不能把研究建議當成使用者的選擇。 */
-function researchRecap(view, checks) {
+function researchRecap(view, checks, work) {
   const row = candidateStateRow(view);
   if (!row) return null;
   const panel = el('section', 'research-recap');
@@ -1053,7 +1092,9 @@ function researchRecap(view, checks) {
       panel.appendChild(el('p', 'note', row.research_note === '' ? '這一版未另留研究備註' : '本頁尚未載入這一版的研究備註'));
     }
   }
-  if (row.rewrite?.length || row.rewrite_words?.length) panel.appendChild(el('p', 'warn', '有變化待重讀，以上為前次判斷。'));
+  if (work || row.rewrite?.length || row.rewrite_words?.length) {
+    panel.appendChild(el('p', 'note', '研究｜' + (work || '敘事待核對') + '。由研究端跟進，個人決定另列。'));
+  }
   panel.appendChild(checks);
   return panel;
 }
@@ -1145,13 +1186,13 @@ function gateBlock(gate) {
   const line = el('div', 'gate-row');
   line.appendChild(el('span', 'gate-title', '起始門'));
   (gate.items || []).forEach((item) => {
-    line.appendChild(el('span', item.ok ? 'gate-ok' : 'gate-no', `${item.label} ${item.ok ? '✓' : '✗'}`));
+    line.appendChild(el('span', item.ok ? 'gate-ok' : 'gate-no', `${gateLabel(item.label)} ${item.ok ? '✓' : '✗'}`));
   });
   out.push(line);
   (gate.items || []).filter((item) => !item.ok).forEach((item) => {
     // 失效理由多半自己就以那一項開頭（「會死嗎是紅…」）：開頭已是項名就不再前綴，同一個詞不印兩次
     (item.failed || []).forEach((text) => out.push(el('p', 'gate-why',
-      String(text).startsWith(item.label) ? text : `${item.label}：${text}`)));
+      String(text).startsWith(item.label) ? text : `${gateLabel(item.label)}：${text}`)));
   });
   return out;
 }
@@ -1257,12 +1298,16 @@ function shortPage(payload, view, firstCard) {
   const row = candidateStateRow(view);
   const out = [];
   const story = el('div', 'shallow-block');
-  story.appendChild(el('div', 'group-title', '短故事'));
   const bets = betLines(row);
+  // 同版故事可以沒有賭注句。是否欠寫由原判讀提供，空白不代表故事不存在。
+  const rule = bets.length ? null : noNarrativeRule(view);
+  const bet = row?.bet_line;
+  const seatsOnly = !rule && row?.story_id && bet?.owed === false && Array.isArray(bet.lines)
+    && !bet.lines.length && (bet.state === 'stale' || bet.state === 'not_written');
+  story.appendChild(el('div', 'group-title', seatsOnly ? '供應鏈位置' : '短故事'));
   if (bets.length) bets.forEach((n) => story.appendChild(n));
   else {
-    // 沒有敘事時，它坐在哪幾層照印（層名中文、可點；2026-10-28 使用者：非邊緣是規定不寫，不是還沒寫）
-    story.appendChild(el('p', 'note', noNarrativeRule(view) || '還沒寫短故事（押什麼、翻倍要什麼、認錯看什麼）'));
+    if (!seatsOnly) story.appendChild(el('p', 'note', rule || '這版的賭注摘要未核對'));
     story.appendChild(seatsSentence(payload, view));
   }
   out.push(story);
@@ -3787,7 +3832,8 @@ function dailyThinCards(batch, company = false) {
     shelf.appendChild(el('summary', null, name + '　' + group.length));
     for (const c of group) {
       const card = el('details', 'thin-entry');
-      card.open = company;
+      // 展開一組後可直接往下讀，個別卡片仍能手動收合。
+      card.open = true;
       const head = el('summary');
       head.append(el('strong', null, c.name), el('span', 'thin-state', c.status));
       if (c.question && c.question !== c.name) head.appendChild(el('span', 'thin-question', c.question));
@@ -3827,38 +3873,11 @@ function dailyThinCards(batch, company = false) {
   return panel;
 }
 
-async function renderDaily() {
-  markNav('daily');
-  let payload;
-  try {
-    payload = await getJSON(`${API}/daily`);
-  } catch (err) {
-    renderStateError(err, '讀不到每日');
-    return;
-  }
-  app.textContent = '';
-  footerWarning.textContent = payload.correlation_warning || '';
-  const head = el('div', 'detail-head');
-  head.appendChild(el('h1', null, payload.title));
-  const badges = el('div', 'badges');
-  if (payload.freshness && payload.freshness.state === 'stale') {
-    const b = el('span', 'badge badge-stale', 'stale'); b.title = payload.freshness.rule; badges.appendChild(b);
-  }
-  head.appendChild(badges);
-  app.appendChild(head);
-
-  const brief = payload.brief || {};
-  const thin = dailyThinCards(payload.early_cards);
-  if (thin) app.appendChild(thin);
-  const sec = el('section', 'panel daily-brief');
-  if (brief.markdown) sec.appendChild(plainText(brief.markdown));
-  else sec.appendChild(el('p', 'warn', `▲ ${(brief.absence || {}).reason || '短版今天沒寫出來'}`));
-  app.appendChild(sec);
-  const checked = payload.early_cards || {};
-  if (checked.research_error) app.appendChild(el('p', 'warn', checked.research_error));
+// 直達同一頁已有的段落。只接唯一的小標，舊格式和重複標題仍完整印出。
+function dailyResearch(checked) {
+  let more = null, sources = null;
   if (checked.sources && checked.sources.length) {
     const links = el('div', 'thin-links');
-    links.appendChild(el('b', null, '同批來源'));
     for (const item of checked.sources) {
       if (!/^https:\/\//i.test(item.url)) continue;
       const a = el('a', null, item.title + (item.published ? ' · ' + item.published : '') + ' ↗');
@@ -3867,14 +3886,14 @@ async function renderDaily() {
       a.rel = 'noopener noreferrer';
       links.appendChild(a);
     }
-    if (links.childElementCount > 1) {
-      const sources = el('section', 'panel');
+    if (links.childElementCount) {
+      sources = el('section', 'panel');
+      sources.appendChild(el('h2', null, '同批來源'));
       sources.appendChild(links);
-      app.appendChild(sources);
     }
   }
   if (checked.research) {
-    const more = el('section', 'panel');
+    more = el('section', 'panel');
     more.appendChild(el('h2', null, '本輪查核 · 短版以外'));
     for (const group of checked.research) {
       const rest = group.filter((item) => !item.shown);
@@ -3898,8 +3917,79 @@ async function renderDaily() {
         more.appendChild(card);
       }
     }
-    if (more.childElementCount > 1) sec.after(more);
+    if (more.childElementCount <= 1) more = null;
   }
+  return {more, sources};
+}
+
+function dailyReading(sec, thin, checked = {}) {
+  const {more, sources} = dailyResearch(checked);
+  const headings = [...sec.querySelectorAll('h4')];
+  const unique = (pattern) => {
+    const hits = headings.filter(node => pattern.test(node.textContent.trim()));
+    return hits.length === 1 ? hits[0] : null;
+  };
+  const decisions = unique(/^③\s+待你決定(?:（.*）)?$/);
+  const next = unique(/^⑤\s+下一次研究$/);
+  const cards = thin && thin.querySelector('h2');
+  const jumps = (label, entries) => {
+    const nav = el('nav', 'daily-jumps');
+    nav.setAttribute('aria-label', label);
+    for (const [text, target] of entries) {
+      if (!target) continue;
+      const jump = el('button', null, text);
+      jump.type = 'button';
+      jump.addEventListener('click', () => {
+        // hash 留給換頁。直達後鍵盤也從新位置接續，避開會依螢幕寬度換行的頂欄。
+        target.tabIndex = -1;
+        target.focus({preventScroll: true});
+        const top = document.querySelector('.topbar').getBoundingClientRect().height;
+        window.scrollBy(0, target.getBoundingClientRect().top - top - 12);
+      });
+      nav.appendChild(jump);
+    }
+    if (nav.childElementCount) app.appendChild(nav);
+  };
+  const actions = [['待你決定', decisions], ['下一次研究', next]];
+  if (thin && !cards) app.appendChild(thin);  // 薄卡讀不到時，警示仍在最前面。
+  if (checked.research_error) app.appendChild(el('p', 'warn', checked.research_error));
+  const extras = [['查核明細', more && more.querySelector('h2')], ['同批來源', sources && sources.querySelector('h2')]];
+  jumps('每日直達', [...actions, ['A 軌薄卡', cards], ...extras]);
+  app.appendChild(sec);
+  if (cards) app.appendChild(thin);
+  if (more) app.appendChild(more);
+  if (sources) app.appendChild(sources);
+  if (cards || more || sources) {
+    jumps('延伸閱讀後', [['回到頁首', app.querySelector('h1')], ...actions]);
+  }
+}
+
+async function renderDaily() {
+  markNav('daily');
+  let payload;
+  try {
+    payload = await getJSON(`${API}/daily`);
+  } catch (err) {
+    renderStateError(err, '讀不到每日');
+    return;
+  }
+  app.textContent = '';
+  footerWarning.textContent = payload.correlation_warning || '';
+  const head = el('div', 'detail-head');
+  head.appendChild(el('h1', null, payload.title));
+  const badges = el('div', 'badges');
+  if (payload.freshness && payload.freshness.state === 'stale') {
+    const b = el('span', 'badge badge-stale', 'stale'); b.title = payload.freshness.rule; badges.appendChild(b);
+  }
+  head.appendChild(badges);
+  app.appendChild(head);
+
+  const brief = payload.brief || {};
+  const thin = dailyThinCards(payload.early_cards);
+  const sec = el('section', 'panel daily-brief');
+  if (brief.markdown) sec.appendChild(plainText(brief.markdown));
+  else sec.appendChild(el('p', 'warn', `▲ ${(brief.absence || {}).reason || '短版今天沒寫出來'}`));
+  dailyReading(sec, thin, payload.early_cards || {});
   app.appendChild(renderTouched(payload.touched));
   app.appendChild(renderMissingLayers(payload.missing_layers));
 

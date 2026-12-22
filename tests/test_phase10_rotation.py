@@ -85,6 +85,37 @@ def test_issuer_proof(fault):
     assert summary["rejected"] and not summary["checked"] and not summary["hits"]
 
 
+def test_issuer_prompt_scopes_each_query_to_one_company():
+    batch, _ = case()
+    instructions = llm_step.compose_poll_prompt(batch["items"]).split(llm_step.DATA_START)[0]
+    assert "至少一條查詢" not in instructions
+    assert "每條查詢" in instructions and "完整股票代號" in instructions
+    assert "該次查詢結果直接列出的網址" in instructions
+
+
+@pytest.mark.parametrize("second,expected", [
+    (["小工具 1234 法說"], False),
+    (["小工具 1234.TW 法說"], True),
+    (["Widget Co 子公司 訂單"], True),
+    (["小工具 1234.TW 法說", "他社公告"], False),
+])
+def test_issuer_followup_url_needs_its_own_company_search(second, expected):
+    batch, result = case()
+    batch["items"][0]["entities"] = ["Widget Co 1234.TW"]
+    call = result["search_calls"][0]
+    first = ["Widget Co 1234.TW 訂單"]
+    call.update(searches=2, queries=first + second,
+                events=[dict(queries=first, urls=[]), dict(queries=second, urls=[URL])])
+    reply = result["results"][0]
+    reply["queries"] = call["queries"]
+    proof = cs.validate(batch, result, DAY)
+    assert bool(proof["checked"]) is expected and bool(proof["hits"]) is expected
+    # 內文的連結沒有出現在任何一次搜尋結果中，不能拿先前的查詢替它作證。
+    reply["items"][0]["url"] = "https://widget.example/linked-video"
+    proof = cs.validate(batch, result, DAY)
+    assert not proof["checked"] and not proof["hits"] and proof["rejected"]
+
+
 def test_prepare_apply_receive(tmp_path, monkeypatch):
     monkeypatch.setattr(cs, "BOARD", put(tmp_path/"names", board()))
     path = tmp_path/"watches"

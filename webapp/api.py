@@ -211,6 +211,16 @@ def _row_lamps(page: Mapping[str, Any] | None, *, done: bool) -> list[str]:
     return lamps
 
 
+def _story_kinds(payload: Mapping[str, Any]) -> list[str]:
+    """清單只帶詳頁故事的事件類型。原題、文件識別與原句留在原頁。"""
+    since = (payload.get("story_page") or {}).get("since") or {}
+    items = since.get("items") if isinstance(since, Mapping) else None
+    if not isinstance(items, list):
+        return []
+    return sorted({i["kind"] for i in items if isinstance(i, Mapping)
+                   and i.get("kind") in ("wait_touched", "wait_woken", "new_primary", "brief_changed")})
+
+
 def _personal_decision(board: Mapping[str, Any], company_id: str | None, brief_id: str | None) -> dict[str, Any]:
     """只選本公司可呈現的欄位。沒有紀錄與整份紀錄未載入分開回報。"""
     decisions = board.get("personal_decisions")
@@ -358,6 +368,8 @@ def _home_list(request: Request, items: Sequence[Mapping[str, Any]], *,
             # 「還沒選」（9C.4）：候選板可開那一列的 `choice`（物化時與心跳「可開待你選」同一支判的），名單才與短版 ③
             # 一一對上（§0 第 5 條）；2026-12-10 讀②修正 A 起只問做完的——沒做完的 `choice.pending` 為 False、不亮
             "lamps": _row_lamps(page, done=done) + ([reminder] if pending else []),
+            "rewrite_words": card.get("rewrite_words") or [],
+            "story_kinds": (page or {}).get("story_kinds") or [],
             "move": card.get("move") if page is not None else None,
         })
     groups = []
@@ -466,7 +478,7 @@ async def stocks(request: Request) -> Response:
         page_states[ticker.upper()] = _page_candidate(payload)
         # ⚠ 2026-12-12（Phase 9D Step 9D.7）：每列原本另加的 `freshness`、`generated_at`、`research_context_digest`、
         # `closure_label` 與重看日的「已過／印法」隨回傳的 `stocks` 拆掉——只有那一份清單印它們（日曆自己判已過）。
-        items.append(dict(payload["overview"]))
+        items.append(dict(payload["overview"], story_kinds=_story_kinds(payload)))
     # 分組＝候選狀態（2026-10-07 使用者指示；候選板同一個推導，materialize 端已照抄進 overview）——日曆同一天的順序與
     # 「依層」的攤開／收合讀它。組序是**閱讀順序，不是名次**：順序與中文只有 `.meta.json` 那一份
     # （`alpha.candidates.LIST_GROUPS`），這裡不另抄（L16）。`AGENTS.md`：不得輸出跨檔全序或首選，

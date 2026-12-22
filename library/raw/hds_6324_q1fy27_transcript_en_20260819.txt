@@ -1,0 +1,41 @@
+SOURCE: Harmonic Drive Systems Inc.（6324）"The transcript of Presentation on Business Results for the 1st-quarter of Fiscal Year Ending March 31, 2027"（公司官方英文逐字稿）
+URL: https://contents.xj-storage.jp/xcontents/AS06879/650154e1/d736/41e6/bc19/663b2212cc4d/20260819134629701s.pdf
+PUBLISHED: 2026-08-19（xj-storage 清單 publishDate；日文書き起こし 2026-08-17）
+RETRIEVED: 2026-12-21（urllib 下載 PDF，pypdf 抽字，逐行照抄）
+NOTE: issuer 一手（自述＋賣方分析師提問）。**以前就公開、原敘事（2026-11-13）漏讀的舊資料**。發言人 Kamijo＝代表取締役 專務 上條和俊（經營會計・財務）。用途：北美 AI 機器人客戶 12 億日圓大單、只有一家量產客戶、價格壓力、美國子公司擴產 50%、有明工廠空地。提問人說法不是事實。
+
+【p.7 受注説明】
+With regard to the products for AI robots, following the previous quarter, we received a substantial order
+worth JPY1.2 billion from a North American customer. At this time, we have only one major customer in the
+AI robotics sector that is currently engaged in mass production on a significant scale.
+
+【p.14 主要グループ会社】
+capacity due to strong demand for products for AI robots, medical devices, and semiconductor manufacturing
+equipment; therefore, we will be implementing an investment to expand production capacity by 50% from
+the end of this year through the beginning of next year.
+
+【Q&A：Kamijo 答交期】
+Since the delivery times specified by our customers have generally been around three to four months, which
+is what we would call a "normal" situation, we expect to be able to continue increasing production in line with
+this for the time being.
+
+【Q&A：Kamijo 答大單】
+In addition, while there are cases where a certain robot manufacturer has taken an order for a large -scale
+project and placed a bulk order with us all at once, such cases are relatively limited.
+
+【Q&A：Isayama（Goldman Sachs）問 AI 機器人產能；Kamijo 答價格】
+for by the gearboxes becomes significantly higher.
+I do think that, especially if sales volumes increase in the future, we'll have to offer these at competitive prices;
+otherwise, the customers' robots themselves probably won't sell. Although the current conditions aren't that
+bad, I think this will likely fall into the slightly more challenging price range going forward.
+
+【Q&A：Morota（Okasan）問產能；Kamijo 答】
+Kamijo [A]: At the Ariake factory in Azumino City, Nagano Prefecture, about a quarter of the space inside the
+factory building is still empty, with no machinery installed. Therefore, when it comes to future capital
+investments, we intend to prioritize making full use of this production line to increase output.
+
+【Q&A：Morota 問第二家量產客戶；Kamijo 答】
+Kamijo [A]: While the definition of "mass production" depends on the scale, I believe there is a very good
+chance that, over the next one to two years, we'll see one or two more customers emerge who, once their
+specifications are largely finalized, will be producing not just three or five units, as part of a pilot program, but
+on a scale of 10 or 100 units.

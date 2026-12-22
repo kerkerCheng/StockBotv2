@@ -1,6 +1,13 @@
 /* StockBot Web App — responsive private research reader.
    桌機 Chrome/Edge 與 iPhone Safari 共用同一份；沒有外部字型、沒有外部資源（CSP 只允許 self）。 */
 
+.daily-jumps { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; margin: 2px 0 10px; }
+.daily-jumps button {
+  padding: 0 2px; min-height: 44px; border: 0; border-radius: 4px; background: none;
+  font: inherit; font-size: 14px; font-weight: 600; color: var(--accent); cursor: pointer;
+}
+.daily-jumps button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.daily-jumps button:focus-visible { outline: 2px solid var(--accent); }
 .thin-cards { overflow-wrap: anywhere; }
 .list-row > .thin-cards { flex: 1 1 100%; min-width: 0; margin: 8px 0; }
 .thin-cards h2 { margin: 0; }
@@ -128,6 +135,7 @@ a.list-row:hover .list-name { color: var(--accent); }
 .list-tail { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: 12px; }
 .list-label { padding: 0 7px; border-radius: 999px; border: 1px solid var(--border); font-size: 11px; font-weight: 600; }
 .list-lamp { color: var(--flags); font-weight: 600; }
+.list-work { color: var(--muted); overflow-wrap: anywhere; }
 .list-gaps { color: var(--dim); }
 .list-move { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .group-counts { margin-top: 14px; }
