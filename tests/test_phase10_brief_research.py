@@ -1180,6 +1180,91 @@ def test_unwrapped_or_closed_with_two_different_sources_and_a_caveat(bounds):
             assert address == url and "p.3尚未取得客戶驗收" in label
 
 
+@pytest.mark.parametrize("pattern", [
+    "法說（{url}，p.3尚未取得客戶驗收）",
+    "法說（原件：{url}，p.3尚未取得客戶驗收）",
+    "法說 {url}（p.3尚未取得客戶驗收）",
+    "法說【原件：{url}】，p.3尚未取得客戶驗收。",
+    "法說［{url}］，p.3尚未取得客戶驗收。",
+    "法說「{url}，p.3尚未取得客戶驗收」",
+    "法說（{url}）附註（p.3尚未取得客戶驗收）",
+    "法說 {url} (p.3尚未取得客戶驗收)",
+])
+@pytest.mark.parametrize("leaf", ["ir.pdf", "簡報（第二版）.pdf", "ir?stocks=台灣，韓國"])
+def test_reader_can_see_a_qualification_inside_or_after_citation(
+        pattern, leaf, tmp_path, delivery_case, monkeypatch):
+    from html.parser import HTMLParser
+
+    from crons import research_delivery
+    from engine_b import event_watch, lead_state
+    from webapp.materialize import materialize_daily
+    from webapp.store import StateArtifactStore
+
+    class Reading(HTMLParser):
+        def handle_data(self, data):
+            words.append(data)
+
+        def handle_starttag(self, tag, attrs):
+            if tag == "a":
+                links.append(dict(attrs).get("href"))
+
+    url = "https://example.org/" + leaf
+    board, store, _ = delivery_case
+    board["today"] = DAY
+    example, row, watches, _ = thin_case()
+    row.update(first_seen=(NOW - timedelta(hours=2)).isoformat(), source="directed:user", url="directed://X/note")
+    watches[0].update(until="2026-12-29", expires="2027-01-27")
+    end = row["transitions"][-1]
+    end["at"] = (NOW - timedelta(hours=1)).isoformat()
+    row["refs"].update(trace_status="original_obtained", trace_original_date="2026-12-19", trace_original_url=url)
+    row["refs"]["early_source"] = end["early"]["early_source"] = pattern.format(url=url)
+    end["research_evidence_version"] = lead_state.research_version(row)
+    store["leads"] = example["leads"]
+    delta = additions.Additions(START, NOW, candidate_board=board)
+    monkeypatch.setattr(event_watch, "load_watches", lambda: {"watches": watches})
+    monkeypatch.setattr(additions, "collect", lambda **_: delta)
+    monkeypatch.setattr(heartbeat, "watch_today_counts", lambda **_: {})
+    bundle = {}
+    text = daily_brief.compose_brief(now=NOW, summary="Daily", snapshot={}, heartbeat_dir=tmp_path,
+                                     run_record_path=None, early_out=bundle)
+    sent(tmp_path, text, bundle)
+    _, ready = materialize_daily(store=StateArtifactStore(tmp_path / "state"), day=NOW.date(), heartbeat_dir=tmp_path,
+                                 leads=store["leads"], decisions_path=tmp_path / "decisions", pool_path=tmp_path / "pool")
+    note = "p.3尚未取得客戶驗收"
+    words, links = [], []
+    Reading().feed(phase10_daily.render(tmp_path, DAY))
+    assert note in "".join(words) and url in links
+    assert not any(note in (link or "") for link in links)
+    [card] = ready["early_cards"]["cards"]
+    assert note in card["source"] and card["url"] == url
+    assert note in "\n".join(research_delivery.collect(delta, full=True))
+
+
+@pytest.mark.parametrize("outer", ["（原件：{}）", "（公告見 {}）", "【文件：{}】", "「原件：{}」", "(PDF {})"])
+def test_distinct_query_in_citation_with_a_label(outer):
+    short = "https://example.org/ir?stocks=台灣"
+    longer = short + "，韓國"
+    label, link = early_cards.source("法說" + outer.format(longer) + "，p.3尚未取得客戶驗收。", originals=[short])
+    assert link == longer and "p.3尚未取得客戶驗收" in label
+
+
+@pytest.mark.parametrize("locator", ["p.3", "第3頁", "第 3 頁", "P.23"])
+@pytest.mark.parametrize("original", ["short", "long", "none"])
+def test_page_inside_label_still_belongs_to_text_before_resolving_similar_queries(locator, original):
+    short = "https://example.org/ir?stocks=台灣"
+    longer = short + "，韓國"
+    urls = {"short": [short], "long": [longer], "none": []}
+    label, link = early_cards.source(f"法說（原件：{longer}，{locator}尚未取得客戶驗收）", originals=urls[original])
+    assert link == longer and locator + "尚未取得客戶驗收" in label
+
+
+@pytest.mark.parametrize("leaf", ["會議（第二版）.pdf", "會議，p.3.pdf", "ir?ids=ABC,+DEF"])
+def test_verified_filename_can_itself_include_a_location(leaf):
+    url = "https://example.org/" + leaf
+    label, link = early_cards.source(f"法說（{url}，p.3尚未取得客戶驗收）", originals=[url])
+    assert link == url and "p.3尚未取得客戶驗收" in label
+
+
 def test_clean_display_cannot_join_another_title():
     title = "設備完工\n但是沒有客戶公告。@public https://example.org/news/1"
     raw = dict(lead("r"), title=title)

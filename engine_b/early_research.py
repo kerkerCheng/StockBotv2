@@ -17,8 +17,9 @@ _LOCAL_SUFFIXES = frozenset({"localhost", "local", "internal", "lan", "home", "a
 _INLINE_URL = re.compile(
     r"""https?://(?:(?![^\w\s/]https?://)[^\s"<>])+""", re.I)
 _OUTER_PAIRS = {"'": "'", '"': '"', "<": ">", "(": ")", "[": "]", "（": "）", "【": "】",
-                "「": "」", "『": "』", "《": "》", "〈": "〉", "“": "”", "‘": "’", "〔": "〕"}
+                "「": "」", "『": "』", "《": "》", "〈": "〉", "“": "”", "‘": "’", "〔": "〕", "［": "］"}
 _CREDENTIAL = re.compile(r"(?:token|secret|password|signature|credential|auth|sig|api[_-]?key)\s*=", re.I)
+_PAGE_MARK = re.compile(r"[,，;；：:【\[（(｜|](?:pp?\.?\s*\d+(?![\d.a-z])|第\s*\d+\s*頁)", re.I)
 
 
 def has_credential(value):
@@ -48,19 +49,40 @@ def _enclosed_address(raw, prefix):
     return raw if len(raw) < length else None
 
 
-def _inline_address(raw, prefix):
+def _query_series(head, tail):
+    # 查詢值可以是未編碼的中文並列，例如 ?stocks=台灣，韓國。
+    return (re.search(r"[?&][^?&=]+=[\u3400-\u9fff]+$", head)
+            and re.fullmatch(r"(?:[，、][\u3400-\u9fff]+)+", tail) and not has_credential(head + tail))
+
+
+def _inline_address(raw, prefix, *, originals=(), terminated=False):
+    """括號限制搜尋範圍。裡面可以同時有來源說明、原件、頁碼和研究限制。"""
     closed = _enclosed_address(raw, prefix)
-    if closed:
-        return closed
+    candidate = closed or raw
+    for url in sorted(filter(None, originals), key=len, reverse=True):
+        if not candidate.startswith(url):
+            continue
+        tail = candidate[len(url):]
+        if not tail:
+            return url
+        # 明確標出的另一份文件不能被較短的欄位截斷。沒有網址語法的附註仍是可見文字。
+        if (closed or terminated) and _query_series(url, tail):
+            return candidate
+        if tail[0] in _OUTER_PAIRS or tail[0] in "，。；：？！、｜|,;":
+            if re.search(r"\.[A-Za-z]{2,}(?:$|[?&#/])", tail) or re.match(r"[,;][+%a-zA-Z0-9_-]+$", tail):
+                break
+            return url
+        if tail in (".", "!", "?"):
+            return url
+    if closed or terminated:
+        return candidate
 
     # 無包圍時，檔名和查詢內可能出現中文標點。只切最後一段沒有網址語法的句子。
     url = raw.rstrip(",;，。；：？！、｜|")
     sentence = re.search(r"[，。；：？！、｜|](?:[^./?#&=<>]|(?<=\d)[./](?=\d))*$", url)
     if sentence:
         head, tail = url[:sentence.start()], sentence[0]
-        # 查詢值可以是未編碼的中文並列，例如 ?stocks=台灣，韓國。
-        if not (re.search(r"[?&][^?&=]+=([\u3400-\u9fff]+)$", head)
-                and re.fullmatch(r"[，、][\u3400-\u9fff]+", tail) and not has_credential(url)):
+        if not _query_series(head, tail):
             return head
     return url
 
@@ -72,25 +94,6 @@ def inline_links(text):
         yield start, _inline_address(match[0], text[:start])
 
 
-def _citation_address(match, prefix, originals):
-    """完整引文有明示界線時不猜範圍。沒有界線才用同版欄位，最後才從未標記的文字推斷。"""
-    end = _OUTER_PAIRS.get(prefix[-1:])
-    if end:
-        if match.string[match.end():match.end() + 1] == end:
-            return match[0]
-        closed = _enclosed_address(match[0], prefix[-1:])
-        if closed:
-            return closed
-    for url in sorted(filter(None, originals), key=len, reverse=True):
-        if not match.string.startswith(url, match.start()):
-            continue
-        tail = match.string[match.start() + len(url):]
-        if (not tail or tail[0].isspace() or tail[0] in "，。；：？！、｜|<>”\""
-                or re.match(r"[,;.!?](?:\s|$)", tail)):
-            return url
-    return _inline_address(match[0], prefix)
-
-
 def document_source(raw, *, originals=()):
     """只替換原件本身，同一句的頁碼和研究限制一起交給閱讀端。"""
     match = _INLINE_URL.search(raw)
@@ -98,13 +101,21 @@ def document_source(raw, *, originals=()):
         return raw, "", ""
     start = match.start()
     prefix = raw[:start]
-    url = _citation_address(match, prefix, originals)
+    # 頁碼在引文內外都屬於文字。只在比對過的完整欄位之後找頁碼，不能拆到檔名本身。
+    known = [u for u in originals if u and match[0].startswith(u)]
+    mark = _PAGE_MARK.search(raw, start + max(map(len, known), default=0))
+    stop = min(match.end(), mark.start()) if mark else match.end()
+    terminated = stop < match.end() or _OUTER_PAIRS.get(prefix[-1:]) == raw[stop:stop + 1]
+    url = _inline_address(raw[start:stop], prefix, originals=known, terminated=terminated)
     after = raw[start + len(url):]
     if _INLINE_URL.search(after):
         # 多個超連結不能任意選一個作答。仍保留原有文字。
         return replace_links(raw, lambda _: "〔連結〕"), "", ""
-    if after and _OUTER_PAIRS.get(prefix[-1:]) == after[0]:
+    boundary = _OUTER_PAIRS.get(prefix[-1:])
+    if after and boundary == after[0]:
         prefix, after = prefix[:-1], after[1:]
+    elif after and boundary == after[-1] and after[0] in "，。；：？！、｜|,;":
+        prefix, after = prefix[:-1], after[:-1]
     return prefix, url, after.strip(" ，。；：？！、｜|,;")
 
 
