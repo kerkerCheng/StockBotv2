@@ -73,9 +73,6 @@ def _framed_query_only(bound):
 # 說明內的日期、小數、頁碼及 B/B、R&D 這類縮寫仍算內文。缺少界線就保留原件。
 _PROSE = r"(?:[^./?#&=<>]|(?<=\d)[./](?=\d)|(?<=[Pp])\.(?=\d)|(?<=[A-Z])[/&](?=[A-Z]))*"
 _SENTENCE = re.compile(r"[，。；：？！、｜|]" + _PROSE + r"\Z")
-# 舊引文有未編碼的並列值，例如 ?stocks=台灣，韓國。只有成組短碼可跨越中文逗號。
-# 句點前的詞仍屬句子。其他長度的原件由獨立網址欄保護，不從說明猜補。
-_QUERY_CODES = re.compile(r"(?:[，、][\u3400-\u9fff]{2}(?=[，、（(【\[]|,?\Z))+")
 _PAGE_PROSE = re.compile(
     r"(?=[\u3400-\u9fff，。；：？！、｜|]|[A-Z]+[/&][A-Z]+|[,;:](?:.*[\u3400-\u9fff]|\Z))" + _PROSE + r"\Z")
 
@@ -100,6 +97,24 @@ def _without_page_note(text, start, bound, floor):
     return text[start:end]
 
 
+def _query_address(head, citation, url, floor):
+    """只用於未分欄的舊引文。"""
+    field = re.search(r"[?&][^?&=，。；：？！、｜|]+=([\u3400-\u9fff]+)$", head)
+    if not field or has_credential(url):
+        return head
+    # 舊引文無空白。保留同形並列值，遇到不同形或句界即停；給過原件就不從句子抽詞延長。
+    end = len(head)
+    for part in _PARALLEL_VALUE.finditer(citation, end):
+        if part.start() != end or len(part[1]) != len(field[1]) or part.end() > len(url):
+            break
+        end = part.end()
+    return head if floor == len(head) and end != len(url) else url[:end]
+
+
+_PARALLEL_VALUE = re.compile(r"[，、]([\u3400-\u9fff]+)(?=[，、（(【\[]|,?\Z)")
+_LIST_QUERY = re.compile(r"[?&][^?&=，。；：？！、｜|]+=[\w%+-]+(?:[，、][\w%+-]+)+\Z")
+
+
 def _inline_address(match, originals):
     """取一次原串範圍。獨立欄位只保護原件本身，不能把另一條連結截成它的前綴。"""
     text, start, raw = match.string, match.start(), match[0]
@@ -112,6 +127,13 @@ def _inline_address(match, originals):
     floor = max((len(u) for u in originals if u and bound.startswith(u)), default=0)
     citation = bound
     bound = _without_page_note(text, start, citation, floor)
+    # 明確分欄的並列查詢直接用完整網址，與另一欄的原件、參數字數、語言都無關。
+    # 先取出引文的頁碼與附註，避免把「第3頁」視為清單成員。
+    if _LIST_QUERY.search(bound):
+        left = prefix[:-1] if closed and prefix[-1:] in _OUTER_PAIRS else prefix
+        end = start + len(citation) + int(closed is not None)
+        if left[-1:].isspace() or text[end:end + 1].isspace() or (not left and not has_credential(bound)):
+            return bound
     framed = closed is not None or len(bound) < len(raw)
     # 英文逗號、分號、括號都可以是路徑或查詢的一部分。只去掉沒有被界定的句尾標點。
     url = bound if framed else bound[:floor] + bound[floor:].rstrip(",;，。；：？！、｜|")
@@ -123,14 +145,7 @@ def _inline_address(match, originals):
     sentence = _SENTENCE.search(tail)
     if sentence:
         head = url[:floor + sentence.start()]
-        if (not has_credential(url) and re.search(r"[?&][^?&=]+=[\u3400-\u9fff]{2}$", head)
-                and (codes := _QUERY_CODES.match(citation, len(head))) and codes.end() <= len(url)):
-            # 有獨立原件且後面另有說明時，不能把第一個短詞（如「未驗，已進廠」）
-            # 擅自補進已核網址。整個尾段都是並列值時才接受另一條明示查詢。
-            if floor == len(head) and codes.end() != len(url):
-                return head
-            return url[:codes.end()]
-        return head
+        return _query_address(head, citation, url, floor)
     return url
 
 

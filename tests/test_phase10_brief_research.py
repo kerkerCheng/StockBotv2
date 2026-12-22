@@ -1194,13 +1194,14 @@ def test_unwrapped_or_closed_with_two_different_sources_and_a_caveat(bounds):
     '法說原件 "{url}，p.3，尚未取得客戶驗收"，第4頁，設備已進廠。',
     "法說（{url}，尚未取得客戶驗收。設備已進廠。）",
     "法說（{url}，尚未取得客戶驗收，設備已進廠。）",
+    '法說原件 "{url}" p.3，尚未取得客戶驗收。p.4，設備已進廠。',
     "法說（{url}）附註（p.3尚未取得客戶驗收）",
     "法說 {url} (p.3尚未取得客戶驗收)",
 ])
 @pytest.mark.parametrize("leaf", ["ir.pdf", "簡報（第二版）.pdf", "ir?stocks=台灣，韓國", "ir?lang=中文",
                                   "ir?ids=ABC,DEF&lang=en", "ir(P3).pdf", "ir(P3)-v2.pdf",
                                   "ir(P3)-Q4/view", "ir?ids=ABC(P3)-DEF&lang=en",
-                                  "ir?ids=ABC,P3-4", "ir?ids=ABC,P3,高力"])
+                                  "ir?ids=ABC,P3-4", "ir?ids=ABC,P3,高力", "ir?stocks=台積電，聯發科"])
 def test_reader_can_see_a_qualification_inside_or_after_citation(
         pattern, leaf, tmp_path, delivery_case, monkeypatch):
     from html.parser import HTMLParser
@@ -1227,6 +1228,8 @@ def test_reader_can_see_a_qualification_inside_or_after_citation(
     end = row["transitions"][-1]
     end["at"] = (NOW - timedelta(hours=1)).isoformat()
     original = url.partition(",DEF")[0].partition("(P3)")[0].partition(",P3")[0]
+    if "台積電" in leaf:
+        original = "https://example.org/report.pdf"
     row["refs"].update(trace_status="original_obtained", trace_original_date="2026-12-19", trace_original_url=original)
     row["refs"]["early_source"] = end["early"]["early_source"] = pattern.format(url=url)
     end["research_evidence_version"] = lead_state.research_version(row)
@@ -1303,6 +1306,7 @@ def test_a_prefix_of_a_url_is_not_a_second_boundary(registered, extra):
 @pytest.mark.parametrize("url", ["http://example.org/ir.pdf", "https://example.org/ir.pdf?token=NEVER",
                                  "https://example.org/ir(P3).pdf?token=NEVER",
                                  "https://example.org/ir(P3)-v2.pdf?token=NEVER",
+                                 "http://example.org/ir?stocks=台積電，聯發科",
                                  "https://example.org/ir?token=NEVER,P3-4"])
 @pytest.mark.parametrize("pattern", [
     "已出貨（原件：{}，p.3尚未取得客戶驗收）。", "已出貨（{}，p.3尚未取得客戶驗收）。",
@@ -1313,6 +1317,7 @@ def test_a_prefix_of_a_url_is_not_a_second_boundary(registered, extra):
     '已出貨原件 "{}"，p.3，尚未取得客戶驗收。',
     "法說（{}，p.3，尚未取得客戶驗收），p.4，設備已進廠。",
     '法說原件 "{}，p.3，尚未取得客戶驗收"，第4頁，設備已進廠。',
+    '法說原件 "{}" p.3，尚未取得客戶驗收。p.4，設備已進廠。',
 ])
 def test_hide_the_link_only_and_keep_the_qualification_in_the_market_report(
         url, pattern, tmp_path, delivery_case, monkeypatch):
@@ -1487,6 +1492,28 @@ def test_chinese_query_does_not_eat_the_first_condition(citation):
             assert url == address and "尚未驗收" in label
             label, url = early_cards.source(f"法說 ({address}, p.3尚未取得客戶驗收)", originals=known)
             assert url == address and "尚未取得客戶驗收" in label
+
+
+@pytest.mark.parametrize("frame", ['"{}"', "'{}'", "<{}>", "「{}」", "（{}）", "【{}】", "({})", "{}"])
+def test_isolated_query_is_a_single_token_even_with_unequal_company_names(frame):
+    from engine_b import early_research as er
+
+    for names in ("台積電，聯發科", "廣達，台積電", "台灣，韓國，日本", "台灣、馬來西亞、新加坡",
+                  "台積電，廣達，創意", "TSMC，聯發科", "台積電，MediaTek", "台積電部門甲，乙"):
+        address = "https://example.org/ir?stocks=" + names
+        for suffix in ("", " p.3，尚未取得客戶驗收。p.4，設備已進廠。", " ，p.3，尚未取得客戶驗收。"):
+            pattern = "法說原件 " + frame + suffix
+            raw = pattern.format(address)
+            for originals in ([], [address], ["https://example.org/report.pdf"], [address.split("，")[0]]):
+                assert list(er.inline_links(raw, originals=originals)) == [(raw.index(address), address)]
+                label, href = early_cards.source(raw, originals=originals)
+                assert href == address and suffix.strip().strip("，。") in label
+            for private in (address.replace("https:", "http:"), address.replace("stocks=", "token=")):
+                assert br.public_message(pattern.format(private)) == pattern.format("〔連結未核〕")
+            if suffix:
+                together = "法說原件" + frame + suffix
+                assert early_cards.source(together.format(address))[1] == address
+                assert br.public_message(together.format(address.replace("https:", "http:"))) == together.format("〔連結未核〕")
 
 
 def test_clean_display_cannot_join_another_title():
