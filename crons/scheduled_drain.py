@@ -73,11 +73,12 @@ EXPECTED_PERMISSION_MODE = "auto"
 
 PROMPT = (
     "排程喚醒（B 試跑：daily 收工後由 Windows 工作 StockBotv2-Drain 無人值守觸發）。"
-    "請使用本專案的 research-drain skill，完整讀取 skills/research-drain/SKILL.md，照「排程喚醒」段跑一輪。"
+    "讀檔或做任何其他操作前，第一個命令必須是 Step 0，逐字單獨執行 & '.venv/Scripts/python.exe' scripts/writer_guard.py check 。"
+    "這次工具呼叫只做這一步，等檢查和整次工具呼叫都成功後再做其他操作。"
+    "保留完整 JSON，不用變數、不接管線。必須見 safe=true、owner=scheduled_drain 及本輪持鎖才可工作。拒絕即停止、不重試。"
+    "通過後才完整讀取 skills/research-drain/SKILL.md，照「排程喚醒」段跑一輪。"
     "以原生 shell 直接執行既有命令，使用 .venv 的 Python。維持 scheduled_drain 身分，不顯示憑據。"
     "父程序已持鎖並負責放鎖、結帳和寄送，不自行操作排程或釋放鎖。需要連線或提交時，只可對該次必要命令走原生自動審核，不新增永久規則，拒絕就記下未完成原因。"
-    "第一個命令必須是 Step 0，逐字單獨執行 & '.venv\\Scripts\\python.exe' scripts/writer_guard.py check 。"
-    "保留完整 JSON，不用變數、不接管線。必須見 safe=true、owner=scheduled_drain 及本輪持鎖才可工作。拒絕即停止、不重試。"
     "檢查成功才繼續。先查反證、到期與前輪未完，再完成當日新聞與線索追源。"
     "使用者指定的例行研究範圍包含依證據更新 A3 研究敘事。對帳上待重寫的公司，依 skill 核對現行版本、讀圖與一手來源後，"
     "以 python -m alpha brief <T> --add spec.json 追加新版，標明 author=scheduled_drain，保留舊版。範圍含賭注、反證、驗證條件、候選狀態的實質修訂，"
@@ -303,61 +304,96 @@ def _stream_cli(argv, *, prompt, env, stderr_path, timeout_minutes, cwd, kill, c
         except OSError as exc:
             raise RunnerNotStarted(str(exc)) from exc
 
-        def stop() -> None:
+        # 停止和收據更新共用一個臨界區。終止程序在區外執行，避免等候端和讀取端互等。
+        stop_lock = threading.Lock()
+        stopping = False
+
+        def mark_stop(*, guard=False, timeout=False, violation=None) -> bool:
+            nonlocal stopping
+            if stopping:
+                return False
+            stopping = True
+            seen.update(guard_abort=guard, timed_out=timeout, violation=violation)
+            if codex is not None:
+                seen.update(guard_issue=codex.guard_issue, stream_issue=codex.stream_issue)
+            return True
+
+        def terminate() -> None:
             try:
                 stopped = kill(proc.pid)
             except (OSError, subprocess.SubprocessError) as exc:
                 seen["tree_kill_error"] = str(exc)
                 stopped = False
             if not stopped:
-                # Windows 沙盒可能拒絕 taskkill。至少終止自己的 CLI，不能宣稱已清掉子行程。
                 seen["tree_kill_failed"] = True
                 proc.kill()
+
+        def stop(**reason) -> None:
+            with stop_lock:
+                first = mark_stop(**reason)
+            if first:
+                terminate()
+
+        def accept(event, issue) -> bool:
+            # 首次停止後仍讀到管線結束，只留失敗類型，不收取工作、回覆或用量。
+            if stopping:
+                if codex is not None and codex.refused:
+                    failure = issue or event.get("type")
+                    if issue or failure in ("turn.failed", "error"):
+                        codex.stream_error(failure)
+                        seen["stream_issue"] = codex.stream_issue
+                return False
+            if not issue:
+                seen["events"] += 1
+            if codex is not None:
+                try:
+                    if issue:
+                        codex.stream_error(issue)
+                    else:
+                        codex.observe(event)
+                except (TypeError, ValueError, KeyError, AttributeError):
+                    codex.stream_error("invalid_event")
+                return codex.refused and mark_stop(guard=True)
+            if issue:
+                return False
+            if event.get("type") == "system" and event.get("subtype") == "init" and seen["init"] is None:
+                seen["init"] = {k: event.get(k) for k in ("session_id", "model", "permissionMode", "cwd")}
+                if event.get("permissionMode") != EXPECTED_PERMISSION_MODE:
+                    return mark_stop(violation=(f"init 的 permissionMode 是 {event.get('permissionMode')!r}、"
+                                                f"不是 {EXPECTED_PERMISSION_MODE!r}"))
+            elif event.get("type") == "result":
+                seen["result"] = event
+            elif event.get("type") == "assistant":
+                message = event.get("message") if isinstance(event.get("message"), Mapping) else {}
+                turns.add(str(message.get("id") or f"event-{seen['events']}"))
+                for n, block in enumerate(message.get("content") or ()):
+                    if isinstance(block, Mapping) and block.get("type") == "tool_use":
+                        tools.add(str(block.get("id") or f"event-{seen['events']}-{n}"))
+            return False
 
         def read_events() -> None:
             assert proc.stdout is not None
             for raw in proc.stdout:
                 try:
-                    event = json.loads(raw.decode("utf-8", errors="replace"))
+                    event = (codex.decode(raw.decode("utf-8")) if codex is not None
+                             else json.loads(raw.decode("utf-8", errors="replace")))
                 except ValueError:
-                    if codex is not None:
-                        codex.error = "invalid_json"
-                    continue
-                if not isinstance(event, dict):
-                    if codex is not None:
-                        codex.error = "invalid_event"
-                    continue
-                seen["events"] += 1
-                if codex is not None:
-                    try:
-                        codex.observe(event)
-                        if codex.refused and not seen.get("guard_abort"):
-                            seen["guard_abort"] = True
-                            stop()
-                    except (TypeError, ValueError, KeyError, AttributeError):
-                        codex.error = "invalid_event"
-                    continue
-                if event.get("type") == "system" and event.get("subtype") == "init" and seen["init"] is None:
-                    seen["init"] = {k: event.get(k) for k in ("session_id", "model", "permissionMode", "cwd")}
-                    if event.get("permissionMode") != EXPECTED_PERMISSION_MODE:
-                        seen["violation"] = (f"init 的 permissionMode 是 {event.get('permissionMode')!r}、"
-                                             f"不是 {EXPECTED_PERMISSION_MODE!r}")
-                        stop()
-                elif event.get("type") == "result":
-                    seen["result"] = event
-                elif event.get("type") == "assistant":
-                    message = event.get("message") if isinstance(event.get("message"), Mapping) else {}
-                    turns.add(str(message.get("id") or f"event-{seen['events']}"))
-                    for n, block in enumerate(message.get("content") or ()):
-                        if isinstance(block, Mapping) and block.get("type") == "tool_use":
-                            tools.add(str(block.get("id") or f"event-{seen['events']}-{n}"))
+                    event = None
+                    issue = "invalid_json"
+                else:
+                    issue = "invalid_event" if not isinstance(event, dict) else None
+                with stop_lock:
+                    first = accept(event, issue)
+                if first:
+                    terminate()
 
         def pump() -> None:
             try:
                 read_events()
             except Exception as exc:
-                seen["violation"] = "讀取 CLI 收據失敗 " + type(exc).__name__
-                stop()
+                if codex is not None and codex.refused:
+                    codex.stream_error("read_after_abort")
+                stop(violation="讀取 CLI 收據失敗 " + type(exc).__name__)
 
         reader = threading.Thread(target=pump, daemon=True)
         reader.start()
@@ -367,22 +403,24 @@ def _stream_cli(argv, *, prompt, env, stderr_path, timeout_minutes, cwd, kill, c
             proc.stdin.close()
         except OSError:
             pass  # 行程一開就死（例如登入過期）——exit code 與 stderr 會說
-        timed_out = False
         try:
             code: int | None = proc.wait(timeout=timeout_minutes * 60)
         except subprocess.TimeoutExpired:
-            timed_out = True
-            stop()
+            stop(timeout=True)
+            if seen.get("guard_abort"):
+                seen["wait_after_abort"] = True
             try:
                 code = proc.wait(timeout=60)
             except subprocess.TimeoutExpired:
                 code = None
         reader.join(timeout=60)
+    stream_open = reader.is_alive()
     seen.update(stream_turns=len(turns), tool_calls=len(tools))
-    if codex is not None and not reader.is_alive():
+    if codex is not None and not stream_open:
         from engine_b.writer_lock import BORROW_ENV
         seen.update(codex.finish(code, token=env[BORROW_ENV]))
-    return {"exit": code, "timed_out": timed_out, "stream_open": reader.is_alive(), **seen}
+    seen.setdefault("timed_out", False)
+    return {"exit": code, "stream_open": stream_open, **seen}
 
 
 def _marked_line(text: str, prefix: str) -> str | None:
@@ -413,6 +451,16 @@ def classify(outcome: Mapping[str, Any], *, timeout_minutes: float) -> dict[str,
     text = str(result.get("result") or "")
     if outcome.get("guard_abort") and text == "writer_check_refused":
         return {"status": "skipped", "reason": "Step 0 writer_guard check 拒絕，已停止本輪"}
+    if result.get("is_error") and text == "writer_check_declined":
+        return {"status": "failed", "reason": "原生審核拒絕開工檢查，已停止本輪"}
+    if result.get("is_error") and outcome.get("guard_issue") == "stream":
+        return {"status": "failed", "reason": "開工前執行紀錄中斷或無法核對"}
+    if result.get("is_error") and text == "missing_writer_check":
+        reason = {"format": "命令含開工檢查檔名，無法確認是獨立檢查",
+                  "wrapper": "開工工具未完整回報同一次檢查",
+                  "other": "開工檢查通過前收到其他操作",
+                  "output": "開工檢查結果無法核對"}.get(outcome.get("guard_issue"), "沒有可核對的開工檢查")
+        return {"status": "failed", "reason": reason}
     if result.get("is_error") or result.get("subtype") != "success":
         last = next((line.strip() for line in reversed(text.splitlines()) if line.strip()), "")
         return {"status": "failed", "reason": f"{result.get('subtype')}：{last[:200]}"}
@@ -661,6 +709,9 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
                                       stderr_path=Path(record["stderr_log"]), kill=_kill_tree,
                                       timeout_minutes=float(cfg["timeout_minutes"]))
                 record.update(commands=outcome.get("commands"), searches=outcome.get("searches"),
+                              timed_out=outcome.get("timed_out", False),
+                              guard_issue=outcome.get("guard_issue"), stream_issue=outcome.get("stream_issue"),
+                              wait_after_abort=outcome.get("wait_after_abort", False),
                               supplements=outcome.get("supplements", []),
                               unverified_focus=outcome.get("unverified_focus", []),
                               activity=outcome.get("activity"),

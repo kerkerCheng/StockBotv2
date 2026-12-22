@@ -41,19 +41,44 @@ def _label(command: str) -> str:
     return "scripts.writer_guard check" if path == "scripts/writer_guard.py" and script[2] == "check" else path
 
 
-def _guard_only(command: str) -> bool:
+def _guard_signature(command: str) -> str | None:
     """只驗獨立檢查，不從任意 PowerShell 片段推測第一件工作或預覽範圍。"""
+    if not isinstance(command, str):
+        return None
     cmd = command.strip()
     shell = re.fullmatch(
         r'''(?:"(?:[A-Z]:[\\/\w .()-]+[\\/])?(?:powershell|pwsh)(?:\.exe)?"|(?:powershell|pwsh)(?:\.exe)?)'''
         r'''(?:\s+-NoProfile)?\s+-Command\s+"([^"\r\n]+)"''', cmd, re.I)
     if shell:
-        cmd = shell[1].strip()
+        # Codex 將 PowerShell 的雙引號參數顯示為雙反斜線。只還原這一層，
+        # 不解其他跳脫、不執行字串，整條仍須是下方的獨立 Step 0。
+        cmd = shell[1].strip().replace("\\\\", "\\")
     normalized = cmd.replace("/", "\\")
-    return bool(re.fullmatch(
+    if not re.fullmatch(
         r"""(?:&[ \t]+)?(?P<q>['"]?)(?:(?:\.\\)?\.venv\\Scripts\\)?python(?:\.exe)?(?P=q)"""
         r"""(?:[ \t]+(?:-B|-u|-X[ \t]*utf8))*[ \t]+(?P<s>['"]?)(?:\.\\)?scripts\\writer_guard\.py(?P=s)"""
-        r"""[ \t]+check(?:[ \t]+--minutes[ \t]+[1-9][0-9]*)?""", normalized, re.I))
+        r"""[ \t]+check(?:[ \t]+--minutes[ \t]+[1-9][0-9]*)?""", normalized, re.I):
+        return None
+    # 只有顯示方式不同的路徑可配成同一對，參數和執行程式必須相同。
+    return re.sub(r"[ \t]+", " ", normalized)
+
+
+def _guard_only(command: str) -> bool:
+    return _guard_signature(command) is not None
+
+
+def _zero(value):
+    return type(value) is int and value == 0
+
+
+def _reported_error(row):
+    return ((row.get("is_error") is not None and row["is_error"] is not False)
+            or row.get("error") is not None)
+
+
+def _failed(row):
+    return (_reported_error(row) or row.get("status") in ("failed", "declined")
+            or (row.get("exit_code") is not None and not _zero(row["exit_code"])))
 
 
 def _preview(command: str) -> bool:
@@ -133,22 +158,175 @@ class Receipt:
         self.refused = False
         self.lease_id = lease_id
         self.guard_seen = False
+        self.guard_issue = self.stream_issue = self.pending_guard = None
+        self.open_exec = self.verified_entry = None
+        self.checked_ids = set()
+        self.work_exec = set()
         self.supplements = []
         self.commands = []
         self.searches = self.calls = self.messages = 0
 
-    def observe(self, event):
-        self.activity.observe(event)
+    def _reject(self, reason, issue):
+        # 這一輪的第一個開工問題是終止原因。後到的事件不能改寫，也不能補驗。
+        self.error, self.guard_issue, self.refused = reason, issue, True
+
+    def stream_error(self, reason):
+        self.stream_issue = self.stream_issue or reason
+        if not self.refused:
+            self.error = self.error or reason
+            if not self.guard_seen:
+                self._reject(self.error, "stream")
+
+    @staticmethod
+    def decode(raw):
+        # 外層事件和內層命令輸出都必須只有一種解讀。
+        return json.loads(raw, object_pairs_hook=cli._unique)
+
+    def _check_writer(self, entry, output):
+        """只認獨立檢查完整成功。僅 Python 明確未開到腳本，才繼續等同鎖的下一次原生檢查。"""
+        entry["safe"] = False
+        status, code = entry["status"], entry["exit"]
+        if status == "declined":
+            return self._reject("writer_check_declined", "declined")
+        if not isinstance(output, str) or not self.started or self.completed or entry["preview"]:
+            return self._reject("missing_writer_check", "output")
+        if (not self.guard_seen and status == "failed" and type(code) is int and code == 2
+                and re.fullmatch(
+                    r"(?:[a-z]:[\\/][^:\r\n]*[\\/])?python(?:\.exe)?: can't open file "
+                    r"'(?:[a-z]:[\\/][^:'\r\n]*[\\/])?scripts[\\/]+writer_guard\.py': "
+                    r"\[Errno 2\] No such file or directory", output.strip(), re.I)):
+            return
+        try:
+            check = self.decode(output)
+        except ValueError:
+            check = None
+        safe = check.get("safe") if isinstance(check, dict) else None
+        if safe is False:
+            reason = "writer_check_interrupted" if self.guard_seen else "writer_check_refused"
+            return self._reject(reason, "refused")
+        if safe is not True or status != "completed" or not _zero(code):
+            return self._reject("missing_writer_check", "output")
+        if check.get("owner") != wl.DRAIN_OWNER:
+            return self._reject("wrong_writer_owner", "owner")
+        lock = check.get("writer_lock")
+        if (not self.lease_id or not isinstance(lock, dict) or lock.get("lease_id") != self.lease_id
+                or lock.get("owner") != wl.DRAIN_OWNER):
+            return self._reject("wrong_writer_lease", "lease")
+        if self.open_exec:
+            self.verified_entry = entry
+        else:
+            self.guard_seen = entry["safe"] = True
+
+    def _opening(self, event, item):
+        """開工前只接獨立命令，可選的外層 exec 也必須與它一同結束。"""
+        starting = event["type"] == "item.started"
+        category, key, status = item.get("type"), item.get("id"), item.get("status")
+        command = category == "command_execution"
+        if "declined" in (event.get("status"), status):
+            if not starting and command and status == "declined" and _guard_only(item.get("command")):
+                return  # 由完整命令留下拒絕收據。
+            return self._reject("writer_check_declined", "declined")
+        if command:
+            signature = _guard_signature(item.get("command"))
+            if not signature:
+                issue = "format" if "writer_guard.py" in str(item.get("command")).lower() else "other"
+                return self._reject("missing_writer_check", issue)
+        # 只有命令完成事件的內層能帶執行結果。它的退出碼及未啟動例外在 _check_writer 逐一核。
+        if _failed(event) or _reported_error(item) or ((starting or not command) and _failed(item)):
+            return self._reject("missing_writer_check", "output")
+        if starting:
+            if (status not in (None, "in_progress") or event.get("status") not in (None, "in_progress")
+                    or any(r.get("exit_code") is not None or r.get("aggregated_output") not in (None, "")
+                           for r in (event, item))):
+                return self._reject("missing_writer_check", "output")
+        elif event.get("status") not in (None, "completed"):
+            return self._reject("missing_writer_check", "output")
+        if category in ("agent_message", "reasoning"):
+            return
+        if not self.started or self.completed:
+            return self._reject("missing_writer_check", "output")
+        if command:
+            if self.verified_entry is not None:
+                return self._reject("missing_writer_check", "wrapper")
+            if starting:
+                if self.pending_guard is not None or not isinstance(key, str) or not key:
+                    return self._reject("missing_writer_check", "output")
+                self.pending_guard = key, signature
+            elif self.pending_guard is not None and self.pending_guard != (key, signature):
+                return self._reject("missing_writer_check", "output")
+            return
+        if category != "tool_call" or item.get("tool") != "exec":
+            return self._reject("missing_writer_check", "other")
+        if self.pending_guard is not None or not isinstance(key, str) or not key:
+            return self._reject("missing_writer_check", "wrapper")
+        if starting:
+            if self.open_exec:
+                return self._reject("missing_writer_check", "wrapper")
+            self.open_exec = key, len(self.commands)
+        else:
+            if (not self.open_exec or self.open_exec[0] != key or status not in (None, "completed")
+                    or self.open_exec[1] == len(self.commands)):
+                return self._reject("missing_writer_check", "wrapper")
+            self.open_exec = None
+            if self.verified_entry is not None:
+                self.guard_seen = self.verified_entry["safe"] = True
+                self.verified_entry = None
+
+    def _conflict(self, event, item):
+        """重用已核身分或孤立的外層回覆，不能證明這筆開工仍有效。"""
+        self.guard_seen = False
+        for entry in self.commands:
+            if entry.get("safe"):
+                entry["safe"] = False
+        if "declined" in (item.get("status"), event.get("status")):
+            return self._reject("writer_check_declined", "declined")
+        self._reject("missing_writer_check", "wrapper")
+
+    def _sequence(self, event):
+        """先對事件歸屬，再驗其結果。已配對的研究工作即使失敗也不改寫開工。"""
         kind = event.get("type")
-        if self.refused and kind in ("item.started", "item.completed") and event["item"]["type"] in (
-                "command_execution", "web_search", "file_change", "collab_tool_call", "mcp_tool_call"):
-            self.error = self.error or "work_after_refusal"
-        if not self.guard_seen and not self.refused and kind in ("item.started", "item.completed"):
-            item = event["item"]
-            if (item.get("type") in ("web_search", "file_change", "collab_tool_call", "mcp_tool_call")
-                    or (item.get("type") == "command_execution" and not _guard_only(item.get("command") or ""))):
-                self.error, self.refused = "missing_writer_check", True
-                return
+        if kind not in ("item.started", "item.completed"):
+            if self.open_exec and kind == "turn.completed":
+                return self._reject("missing_writer_check", "wrapper")
+            if kind == "turn.completed" and self.work_exec:
+                return self.stream_error("incomplete_work")
+            if _failed(event):
+                return self.stream_error("invalid_event")
+            if not self.guard_seen and kind not in ("thread.started", "turn.started", "turn.completed"):
+                return self._reject("missing_writer_check", "other")
+            return
+        item = event["item"]
+        key = item.get("id")
+        if key in self.checked_ids:
+            return self._conflict(event, item)
+        if not self.guard_seen:
+            self._opening(event, item)
+            if (kind == "item.completed" and item.get("type") in ("tool_call", "command_execution")
+                    and isinstance(key, str) and key):
+                self.checked_ids.add(key)
+            return
+        if item.get("type") == "tool_call" and item.get("tool") == "exec":
+            if not isinstance(key, str) or not key:
+                return self._conflict(event, item)
+            if kind == "item.started" and key not in self.work_exec:
+                self.work_exec.add(key)
+            elif kind == "item.completed" and key in self.work_exec:
+                self.work_exec.remove(key)
+            else:
+                return self._conflict(event, item)
+        elif item.get("type") == "agent_message" and (_failed(event) or _failed(item)):
+            self.stream_error("invalid_message")
+
+    def observe(self, event):
+        kind = event.get("type")
+        if kind in ("turn.failed", "error"):
+            return self.stream_error(kind)
+        if self.refused:
+            return
+        self._sequence(event)
+        if self.refused:
+            return
+        self.activity.observe(event)
         if kind == "thread.started":
             if self.session or not event.get("thread_id"):
                 raise ValueError("thread")
@@ -162,8 +340,6 @@ class Receipt:
                 raise ValueError("incomplete")
             self.completed = True
             self.usage = event.get("usage")
-        elif kind in ("turn.failed", "error"):
-            self.error = kind
         elif kind == "item.completed":
             if not self.started or self.completed:
                 raise ValueError("out_of_turn")
@@ -175,33 +351,21 @@ class Receipt:
                     self.answer = item["text"]
             elif category == "command_execution":
                 command = item["command"]
-                label = "scripts.writer_guard check" if _guard_only(command) else _label(command)
+                guard_only = _guard_only(command)
+                label = "scripts.writer_guard check" if guard_only else _label(command)
                 preview = _preview(command)
                 entry = {"command": label, "exit": item.get("exit_code"),
                          "preview": preview, "status": item.get("status")}
+                if entry["status"] == "completed" and (_failed(event) or _failed(item)):
+                    entry["status"] = "failed"
                 if label == "scripts.writer_guard check":
-                    # Windows 上 Python 在開不了腳本時也會回 2。以 guard 自己的 JSON 區分拒絕和未啟動。
-                    output = item.get("aggregated_output") or ""
-                    try:
-                        check = json.loads(output)
-                    except ValueError:
-                        check = None
-                    safe = check.get("safe") if isinstance(check, dict) else None
-                    lock = check.get("writer_lock") if isinstance(check, dict) else None
-                    owner_ok = safe is True and check.get("owner") == wl.DRAIN_OWNER
-                    entry["safe"] = bool(owner_ok and self.lease_id and isinstance(lock, dict)
-                                         and lock.get("lease_id") == self.lease_id and lock.get("owner") == wl.DRAIN_OWNER)
-                    if safe is True and not entry["safe"]:
-                        self.error = "wrong_writer_lease" if owner_ok else "wrong_writer_owner"
-                        self.refused = True
-                    if entry["safe"] and entry["exit"] == 0 and entry["status"] == "completed" and not preview:
-                        self.guard_seen = True
-                    elif safe is None and entry["exit"] == 0 and not preview:
-                        self.error, self.refused = "missing_writer_check", True
-                    launch_failed = "can't open file" in output and "writer_guard.py" in output
-                    if safe is False or (entry["exit"] == 2 and not launch_failed):
-                        self.refused = True
-                elif (label == "engine_b.cli drain" and not preview and entry["exit"] == 0
+                    self.pending_guard = None
+                    if not guard_only:
+                        self._reject("missing_writer_check", "format")
+                        entry["safe"] = False
+                    else:
+                        self._check_writer(entry, item.get("aggregated_output"))
+                elif (label == "engine_b.cli drain" and not preview and _zero(entry["exit"])
                       and entry["status"] == "completed" and "--supplements" in command):
                     matched = re.findall(r"^補查盤點 (待新件|可接手) (\d+) (\d+) (\d+) (\d+)\s*$",
                                          item.get("aggregated_output") or "", re.MULTILINE)
@@ -219,9 +383,9 @@ class Receipt:
     def finish(self, code, *, token):
         # 只驗 skill 的開工與工作證據。這裡不授予命令權限，也不推定個別研究完成。
         def succeeded(c):
-            return c["status"] == "completed" and c["exit"] == 0 and not c["preview"]
+            return c["status"] == "completed" and _zero(c["exit"]) and not c["preview"]
 
-        # 同一命令可能先有沙盒啟動失敗，再有原生審核後執行成功。明確拒絕已由父程序即時中止。
+        # 只有本輪獨立檢查通過才有 safe。失敗後的事件不再加入收據。
         guard = next((n for n, c in enumerate(self.commands)
                       if c.get("safe") and succeeded(c)), None)
 
@@ -243,6 +407,6 @@ class Receipt:
                 "commands": self.commands, "searches": self.searches,
                 "activity": self.activity.report(),
                 "usage": self.usage, "tool_calls": self.calls + self.searches, "stream_turns": int(self.completed),
-                "agent_messages": self.messages,
+                "agent_messages": self.messages, "guard_issue": self.guard_issue, "stream_issue": self.stream_issue,
                 "result": {"subtype": "codex_error" if error else "success", "is_error": bool(error),
                            "result": error or self.answer.replace(token, "[redacted]"), "num_turns": int(self.started)}}
