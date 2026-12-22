@@ -1156,6 +1156,10 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
         radar_checks, digest_checks = brief_research.match(
             load_store(), checks, today, record, receipt, digest,
             _read_json(heartbeat_dir / f"digest_batch_{today.isoformat()}.json"), until=now)
+        for lid, ticker in handoff.get("focus_repeats", {}).items():
+            for bound in (radar_checks, digest_checks):
+                if lid in bound:
+                    bound[lid]["in_focus"] = ticker
     except Exception as exc:
         radar_checks, digest_checks = {}, {}
         blocks[0].append(f"⚠ 消息與查核未能對版（{type(exc).__name__}）")

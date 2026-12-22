@@ -90,7 +90,8 @@ def research_html(batch):
             links = "".join(f' · <a href="{h(url)}" rel="noreferrer">{title}</a>'
                             for url, title in {item["source"]: "原訊", item["link"]: "追查原件"}.items() if url)
             original = f'原件 {h(item["original"] or "日期未核")} · ' if item["link"] or item["original"] else ""
-            out.append(f'<p><b>{label}</b> {h(item["note"])}<br><small>{where} · '
+            note = f'{item["in_focus"]} · 見下方逐檔影響' if item.get("in_focus") else item["note"]
+            out.append(f'<p><b>{label}</b> {h(note)}<br><small>{where} · '
                        f'原訊 {h(item["published"] or "發布日未核")} · {original}收件 {h(item["received"])} · '
                        f'查核 {h(item["checked"])}{links}</small></p>')
     return "".join(out) + "</section>"

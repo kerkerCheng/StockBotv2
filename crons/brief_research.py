@@ -169,6 +169,27 @@ def project(store, since, until, *, watches=(), verified=None):
             "since": since.isoformat(), "until": until.isoformat()}
 
 
+def focus_repeats(store, rows, facts, lines):
+    """只省掉在逐檔段逐字讀得到的一句。沒有當日編號的會後原件也保留各自來源。"""
+    by_fact = defaultdict(list)
+    for lid, item in rows.items():
+        lead = store["leads"][lid]
+        cid = lead.get("company_id")
+        if (cid and given(lead) == [cid] and not item["thin"]
+                and lead["transitions"][-1]["research_change"] == item["note"]):
+            by_fact[cid, item["note"]].append(lid)
+    repeats = {}
+    for ticker, (cid, ids, sentences, line) in facts.items():
+        if line not in lines:
+            continue
+        matches = [lid for fact in sentences if fact in line for lid in by_fact.get((cid, fact), ())]
+        if ids != "-":
+            matches = [key for key in matches if key in ids.split(",")]
+        if len(matches) == 1:
+            repeats[matches[0]] = ticker
+    return repeats
+
+
 def initial(rows, claimed, groups):
     """短版另給兩組沒在市場段回答的追查。完整結果留給同一批的閱讀端。"""
     lines, included = [], set()
@@ -191,7 +212,8 @@ def annotated(text, ids, rows):
     """原訊仍可查，逐筆保留未核範圍。多主體摘要不可一筆代答整句。"""
     text = public_message(text)
     keys = list(dict.fromkeys(ids or ()))
-    notes = [rows[key]["note"] for key in keys if key in rows and rows[key].get("note")]
+    notes = [f"見 {rows[key]['in_focus']} 逐檔影響" if rows[key].get("in_focus") else rows[key]["note"]
+             for key in keys if key in rows and rows[key].get("note")]
     if not notes:
         return f"原訊待核｜{text}"
     if len(keys) == 1:
@@ -378,6 +400,9 @@ def reading(data, day, text, send):
     rows, shown = data["rows"], set(data["shown"])
     if not shown.issubset(rows):
         raise ValueError
+    repeated = data.get("focus_repeats", {})
+    if not isinstance(repeated, dict) or not shown.issuperset(repeated):
+        raise ValueError
     groups = data["groups"]
     bundled = {key for group in groups for key in group}
     if len(bundled) != sum(map(len, groups)) or not bundled.issubset(rows):
@@ -401,5 +426,7 @@ def reading(data, day, text, send):
                                 received=received.astimezone(early_research.TPE).strftime("%m/%d %H:%M"),
                                 checked=checked.astimezone(early_research.TPE).strftime("%m/%d %H:%M"),
                                 shown=key in shown, supplement=row["supplement"], thin=row["thin"]))
+            if key in repeated and re.fullmatch(r"[A-Za-z0-9._-]{1,36}", repeated[key]):
+                entries[-1]["in_focus"] = repeated[key]
         output.append(entries)
     return output

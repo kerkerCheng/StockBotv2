@@ -174,6 +174,44 @@ def context(data):
     return {t: focus._binding(r) for t, r in focus.targets(data).items()}
 
 
+def test_checked_meeting_shared_with_brief_and_old_chapters(inputs):
+    from crons import brief_research as br
+    from webapp.research_updates import build
+    data = board()
+    text = REPORT.replace("維持｜L1", "偏正面｜-").replace("對手重申計畫", "量測機已確認量提高")
+    text += "\n故事待核｜P｜sp_0123456789abcdef｜q4" * 2
+    text += "\n故事待核｜P｜tl_0123456789abcdef｜q8\n故事待核｜P｜任意文字｜q1"
+    text += "\n故事待核｜H｜sp_0123456789abcdef｜q4"
+
+    def load(report):
+        save(inputs, "drain_run", status="ok", focus=delivered(inputs, data, report), focus_context=context(data))
+        facts = {}
+        lines = focus.lines(data, DAY, folder=inputs, raw=inputs, facts=facts)
+        rows = build(data, DAY, inputs, raw=inputs)["rows"]
+        return facts, lines, rows
+
+    facts, lines, rows = load(text)
+    assert set(facts) == {"P"}
+    assert rows["P"]["check"]["passages"] == [
+        {"edition": "sp_0123456789abcdef", "section": "q4"},
+        {"edition": "tl_0123456789abcdef", "section": "q8"}]
+    assert "passages" not in rows["H"]["check"]
+    note = "量測機已確認量提高。供應時點未變。接著看下季稼動率"
+    store = {"leads": {"pdf": dict(company_id="co:P", transitions=[dict(research_change=note)])}}
+    checked = {"pdf": dict(note=note, thin=False)}
+    assert br.focus_repeats(store, checked, facts, lines) == {"pdf": "P"}
+    for printed in ["量測機已確認量提高", "量測機已確認量提高。"]:
+        store["leads"]["pdf"]["transitions"][0]["research_change"] = checked["pdf"]["note"] = printed
+        assert br.focus_repeats(store, checked, facts, lines) == {"pdf": "P"}
+    store["leads"]["pdf"]["transitions"][0]["research_change"] = checked["pdf"]["note"] = note
+    assert br.focus_repeats(store, checked, facts, []) == {}
+    assert br.focus_repeats(store, checked, *load(text.replace("偏正面｜-", "偏正面｜L1"))[:2]) == {}
+    for invalid in [text.replace("jx.txt:2", "jx.txt:3"), text.replace("偏正面", "未完成"),
+                    text.replace("關注批次｜run", "關注批次｜old")]:
+        ignored, _, updates = load(invalid)
+        assert not ignored and not updates.get("P", {}).get("check", {}).get("passages")
+
+
 def render(folder, report=REPORT, status="ok"):
     save(folder, "drain_run", status=status, focus=delivered(folder, board(), report), focus_context=context(board()))
     return "\n".join(focus.lines(board(), DAY, folder=folder, raw=folder))

@@ -12,6 +12,7 @@ def test_daily_shortcuts_keep_the_original_and_use_real_headings():
     js = (Path(__file__).parents[1] / "webapp/static/app.js").read_text(encoding="utf-8")
     helpers = js[js.index("function dailyThinCards("):js.index("async function renderDaily(")]
     helpers += js[js.index("function plainText("):js.index("function inlineWithCites(")]
+    helpers += js[js.index("function markEarlierPassages("):js.index("function foldChapters(")]
     script = r"""
 const eq = require('node:assert/strict').deepEqual;
 let focus, distance;
@@ -84,9 +85,31 @@ eq(app.textContent.includes('短版已有'),false);
 eq(app.textContent.split('新題尚待確認').length,2);
 eq(app.textContent.includes('同一份申報，分題核對'),true);
 eq(view('',null,{research:[[brief]], sources:sources.slice(1)}),[]);
+eq(view('',null,{research:[[{...brief,in_focus:'3167.TW'}]]}),['查核明細']);
+eq(app.textContent.includes('3167.TW · 逐檔查核來源'),true);
+eq(app.textContent.includes('短版已有'),false);
+eq(app.querySelectorAll('a').map(n=>n.href),[report.source,report.link]);
+eq(view('',null,{research:[[{...brief,in_focus:'3167.TW',supplement:true}]]}),['查核明細']);
+eq(app.textContent.includes('補查｜3167.TW · 逐檔查核來源'),true);
 eq(view('',null,{research:[[report]]}),['查核明細']);
 eq(view('',null,{sources}),['同批來源']);
 eq(view('',null,{research_error:'當天查核資料待核'}),[]);
 eq(app.parts[1].textContent,'當天查核資料待核');
+// 晨查只指出當時讀過的兩個位置，兩種版本可分開更新。
+for (const [page_id, card_id, stale, expected] of [
+  ['sp_a','tl_b',false,['故事','卡']], ['sp_c','tl_b',false,['卡']],
+  ['sp_a','tl_d',false,['故事']], ['sp_c','tl_d',false,[]], ['sp_a','tl_b',true,['卡']]
+]) {
+  const marks = [], long = el('section');
+  const title = el('h2');
+  title.after = node=>marks.push('故事');
+  const article = {querySelector:key=>key==='#sp-q4'?{querySelector:()=>title}:null};
+  const pieces = {'card:q8':[{before:node=>marks.push('卡')}]};
+  const passages = [{edition:'sp_a',section:'q4'},{edition:'tl_b',section:'q8'}];
+  markEarlierPassages({research_update:{check:{passages}},story_page:{page_id,stale},
+    three_lines:{card:{card_id}}},article,pieces,long);
+  eq(marks,expected);
+  eq(long.textContent.includes('未對上'),expected.length!==2);
+}
 """
     subprocess.run(["node", "-"], input=helpers + script, encoding="utf-8", check=True, timeout=10)

@@ -165,7 +165,7 @@ def replay(board, day, days, *, folder=digest.OUT_DIR):
 def capture(answer):
     """只收結尾協定，早報另外驗原文與當日身分，不把整段自由文字當作通知。"""
     return [s for s in str(answer or "").splitlines()
-            if s.startswith(("關注批次｜", "關注版本｜", "關注｜", "觀察已檢｜", "累積影響｜")) and len(s) <= 650][:300]
+            if s.startswith(("關注批次｜", "關注版本｜", "關注｜", "觀察已檢｜", "累積影響｜", "故事待核｜")) and len(s) <= 650][:300]
 
 
 def board_issues(board, day):
@@ -416,8 +416,14 @@ def review(board, day, *, folder=digest.OUT_DIR, raw=RAW, lookup=None, notices=N
     observed = set(selected) - set(core)
     reviewed = {t for s in report if s.startswith("觀察已檢｜") for t in s.split("｜", 1)[1].split(",")}
     reviewed -= changed
-    items, totals = {}, {}
+    items, totals, passages = {}, {}, {}
     for s in report:
+        if s.startswith("故事待核｜"):
+            parts = s.split("｜")
+            if (len(parts) == 4 and parts[1] in selected
+                    and re.fullmatch(r"(?:sp|tl)_[0-9a-f]{16}", parts[2])
+                    and re.fullmatch(r"q[1-9][0-9]?", parts[3])):
+                passages.setdefault(parts[1], []).append((parts[2], parts[3]))
         if s.startswith(("關注｜", "累積影響｜")):
             parts = s.split("｜")
             if parts[1] in selected:
@@ -455,13 +461,16 @@ def review(board, day, *, folder=digest.OUT_DIR, raw=RAW, lookup=None, notices=N
             missing.append(title)
             unresolved.add(t)
             continue
-        _, _, direction, _, ref, _, fact, impact, follow = results[0]
+        _, _, direction, ids, ref, _, fact, impact, follow = results[0]
         if direction == "維持" and (gaps or problems):
             missing.append(title)
             unresolved.add(t)
             continue
         check = _check(direction, fact, impact, follow)
-        checked_items[t] = dict(title=title, check=check, ref=ref)
+        checked_items[t] = dict(title=title, check=check, ref=ref, ids=ids, company_id=r["company_id"])
+        # 只交接研究者點出的舊版位置，取用時另核實際長頁或卡的版本。沒有自由文字。
+        if t in passages and direction != "未完成" and not check["quiet"]:
+            check["passages"] = [dict(edition=k, section=q) for k, q in dict.fromkeys(passages[t])]
         if direction == "未完成":
             incomplete.append(title)
             unresolved.add(t)
@@ -500,7 +509,7 @@ def assessments(board, day, *, folder=digest.OUT_DIR, raw=RAW):
     return result["coverage"], {t: {**row, **row["check"]} for t, row in result["items"].items()}
 
 
-def lines(board, day, *, folder=digest.OUT_DIR, raw=RAW, full=False, notices=None):
+def lines(board, day, *, folder=digest.OUT_DIR, raw=RAW, full=False, notices=None, facts=None):
     pending = {}
     result = review(board, day, folder=folder, raw=raw, notices=pending)
     out, items = result["coverage"], result["items"]
@@ -521,8 +530,13 @@ def lines(board, day, *, folder=digest.OUT_DIR, raw=RAW, full=False, notices=Non
             continue
         source = f"（{item['ref']}）" if full and check["direction"] != "未完成" else ""
         personal = f"{comparison['label']}｜{comparison['summary']}" if comparison else ""
-        line = f"**{title}｜{check['direction']}** {check['summary']}{personal}{check['next_step']}{source}"
+        conclusion = check["summary"] + check["next_step"]
+        separator = "。" if personal and not conclusion.endswith("。") else ""
+        line = f"**{title}｜{check['direction']}** {conclusion}{separator}{personal}{source}"
         out.append(line)
+        if facts is not None and not full and check["direction"] != "未完成" and not check["quiet"]:
+            first = _sentence(check["fact"])
+            facts[ticket] = (item["company_id"], item["ids"], (first, first + "。", conclusion), line)
         bind(ticket, line)
     if unchanged:
         out.append("核過無新增｜" + "、".join(unchanged))

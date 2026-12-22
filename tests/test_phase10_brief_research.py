@@ -182,6 +182,126 @@ def test_one_snapshot_reaches_canonical_app_and_mobile(delivery_case, tmp_path, 
     assert "12/21 06:20" in html and "12/21 07:20" in html and "2026-12-19" in html
 
 
+@pytest.mark.parametrize("variant", ["shared", "other", "more", "multi", "ambiguous", "indirect", "incomplete"])
+def test_one_checked_fact_is_not_two_headlines(delivery_case, tmp_path, monkeypatch, variant):
+    from crons import focus
+    board, store, _ = delivery_case
+    board["today"] = DAY
+    fact = "大量量測機確認量提高"
+    note = fact + "。外包還沒有實績。接著看第二家外包交付"
+    line = "**大量 3167.TW｜偏正面** " + note
+    def lines(*a, facts, **kw):
+        facts["3167.TW"] = ("co:a", "-", (fact, note), line)
+        return [] if variant == "incomplete" else [line]
+    monkeypatch.setattr(focus, "lines", lines)
+    monkeypatch.setattr(additions, "collect", lambda **_: additions.Additions(START, NOW, candidate_board=board))
+    monkeypatch.setattr(heartbeat, "watch_today_counts", lambda **_: {})
+    ls = store["leads"]
+    ls.clear()
+    ls["a"] = lead("a", note + ("，尚未通過測試" if variant == "more" else ""))
+    ls["b"] = dict(lead("b", "同份簡報另一題，成型機仍未分列"), company_id="co:a")
+    if variant == "other":
+        ls["a"]["company_id"] = "co:different"
+    if variant == "indirect":
+        ls["a"].pop("company_id")
+    if variant == "multi":
+        ls["a"]["entities"] = {"company_ids": ["co:b"]}
+    if variant == "ambiguous":
+        ls["c"] = dict(lead("c", note), company_id="co:a")
+    bundle = {}
+    text = daily_brief.compose_brief(now=NOW, summary="Daily", snapshot={}, heartbeat_dir=tmp_path,
+                                     run_record_path=None, early_out=bundle)
+    assert "成型機仍未分列" in text
+    if variant != "shared":
+        assert not bundle["research"].get("focus_repeats")
+        assert ls["a"]["refs"]["research_change"] in text
+        return
+    assert text.count(fact) == 1
+    assert "短版逐題列 2 則" in text
+    assert br.annotated("待核的原訊", ["a"], {"a": dict(note=note, in_focus="3167.TW")}) == (
+        "查核｜見 3167.TW 逐檔影響\n  原訊（以查核為準）｜待核的原訊")
+    sent(tmp_path, text, bundle)
+    app = early_cards.read(tmp_path, DAY, text)
+    repeat, = [r for group in app["research"] for r in group if r.get("in_focus")]
+    assert repeat["shown"] and repeat["note"] == note and repeat["source"] == URL
+    preview = phase10_daily.render(tmp_path, DAY)
+    assert "見下方逐檔影響" in preview and URL in preview
+    assert preview.split('id="raw"')[0].count(fact) == 1
+
+
+@pytest.mark.parametrize("case", ["layer", "gap", "supplement", "before_review", "on_close", "detail_only"])
+def test_focus_retains_recheck_and_origin_once(delivery_case, tmp_path, monkeypatch, case):
+    from crons import focus
+    board, store, row = delivery_case
+    board["today"] = DAY
+    row.update(page_gaps=["card"] if case == "gap" else [])
+    fact = "量產時程有改變。"
+    line = "**OLD｜偏負面** " + fact + "交貨推遲。接著看下季"
+
+    def lines(*a, facts, **kw):
+        facts["OLD"] = ("co:old", "L2", (fact, line), line)
+        return [line]
+
+    monkeypatch.setattr(focus, "lines", lines)
+    monkeypatch.setattr(additions, "collect", lambda **_: additions.Additions(START, NOW, candidate_board=board))
+    monkeypatch.setattr(heartbeat, "watch_today_counts", lambda **_: {})
+    item = dict(lead("L2", fact), company_id="co:old")
+    if case == "layer":
+        item["triage"] = dict(layer_question="供應層")
+    if case == "supplement":
+        item["search_origin"] = "search"
+    store["leads"] = {"L2": item}
+    fault = case in {"before_review", "on_close", "detail_only"}
+    if fault:
+        from alpha.providers import edge, three_lines
+        from types import SimpleNamespace
+
+        def fail():
+            raise FileNotFoundError
+
+        if case != "on_close":
+            monkeypatch.setattr(edge, "load_edge_thresholds", fail)
+        else:
+            monkeypatch.setattr(three_lines, "open_readonly", lambda: SimpleNamespace(close=fail))
+    run = dict(date=DAY, run_id="run", steps=[])
+    radar = dict(run, accepted=[dict(lead_id="L2", fact=FACT, url=URL)])
+    if case == "detail_only":
+        radar["accepted"].clear()
+        for key in ("A", "B"):
+            extra = lead(key, key + " 客戶採購未核")
+            extra["url"] = URL + "/" + key
+            store["leads"][key] = extra
+    for name, obj in {"daily_run": run, "radar": radar}.items():
+        (tmp_path / f"{name}_{DAY}.json").write_text(json.dumps(obj), encoding="utf8")
+    bundle = {}
+    text = daily_brief.compose_brief(now=NOW, summary="Daily", snapshot={}, heartbeat_dir=tmp_path,
+                                     run_record_path=tmp_path / f"daily_run_{DAY}.json", early_out=bundle)
+    if fault:
+        assert "研究摘要未讀到" in text and "見 OLD 逐檔影響" not in text
+        assert not bundle["research"].get("focus_repeats")
+        if case == "detail_only":
+            assert fact not in text and "短版逐題列 2 則" in text
+            sent(tmp_path, text, bundle)
+            data = early_cards.read(tmp_path, DAY, text)
+            assert any(r["note"] == fact and not r["shown"] for g in data["research"] for r in g)
+            return
+        assert text.count(fact) == 1 and "短版逐題列 1 則" in text
+        sent(tmp_path, text, bundle)
+        assert early_cards.read(tmp_path, DAY, text)["research"][0][0]["note"] == fact
+        return
+    assert bundle["research"]["focus_repeats"] == {"L2": "OLD"}
+    assert text.count(fact) == 1
+    if case == "supplement":
+        assert "補查" in next(s for s in text.splitlines() if "補查" in s and "OLD" in s)
+    else:
+        assert any("研究回看" in s and "舊卡點文字" in s and "逐檔" in s for s in text.splitlines())
+    sent(tmp_path, text, bundle)
+    preview = phase10_daily.render(tmp_path, DAY).split('id="raw"')[0]
+    assert preview.count(fact) == 1 and URL in preview
+    if case == "supplement":
+        assert "補查" in preview
+
+
 @pytest.mark.parametrize("change", ["same_day", "note", "partial", "time", "missing", "swapped"])
 def test_receipt_failure_cannot_invent_a_research_detail(tmp_path, change):
     data = project(lead("x"))

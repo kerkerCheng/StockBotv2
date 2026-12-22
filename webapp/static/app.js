@@ -1056,7 +1056,11 @@ async function renderDetail(ticker) {
   const { body, checks } = stockPage(payload, view);
   app.appendChild(personalDecision(payload.personal_decision, true));
   const change = researchUpdate(payload.research_update, payload.personal_decision, true);
-  if (change) app.appendChild(change);
+  if (change) {
+    change.id = 'today-research';
+    change.tabIndex = -1;
+    app.appendChild(change);
+  }
   const thin = companyEarly(payload.early_cards, false, payload.early_pending);
   if (thin) app.appendChild(thin);
   const recap = researchRecap(view, checks, pageResearchWork(payload));
@@ -1233,6 +1237,7 @@ function stockPage(payload, view) {
   if (article) {
     long.appendChild(storyPageHead(sp));
     placeInStory(article, pieces);
+    markEarlierPassages(payload, article, pieces, long);
     // 「和系統對不上的」那一節不上頁（2026-12-09 讀①：「這一段想表達什麼」）——那是研究要補的洞，留在故事頁的帳與待做清單
     const gap = article.querySelector('#sp-system-gap');
     if (gap) gap.remove();
@@ -1257,6 +1262,42 @@ function stockPage(payload, view) {
   }
   box.appendChild(long);
   return { body: box, checks };
+}
+
+// 晨查只指出當天仍須重核的位置。保留當時原文，不從內文猜改動，也不把舊註記貼到新版。
+function markEarlierPassages(payload, article, pieces, long) {
+  const check = payload.research_update?.check;
+  if (!check?.passages?.length) return;
+  const story = payload.story_page;
+  const card = payload.three_lines?.card;
+  let unmatched = false;
+  for (const {edition, section} of check.passages) {
+    const isStory = edition === story.page_id && !story.stale;
+    const isCard = edition === card?.card_id;
+    const host = article.querySelector('#sp-' + section);
+    const target = isStory ? host : isCard && pieces['card:' + section]?.[0];
+    if (!target) {
+      unmatched = true;
+      continue;
+    }
+    const title = host?.querySelector(':scope > h2');
+    if (title && !title.querySelector('.review-marker')) {
+      title.appendChild(el('span', 'review-marker', '今日有更新'));
+    }
+    const warning = el('div', 'review-passage');
+    warning.appendChild(el('span', '', isStory ? '本段仍是原判斷，部分內容待核。' : '這張卡仍是原估計，部分依據待核。'));
+    const link = el('button', 'ask-btn', '對照今日查核 ↑');
+    link.type = 'button';
+    link.addEventListener('click', () => {
+      const current = document.getElementById('today-research');
+      current?.focus({preventScroll: true});
+      current?.scrollIntoView({block: 'center'});
+    });
+    warning.appendChild(link);
+    if (isStory && title) title.after(warning);
+    else target.before(warning);
+  }
+  if (unmatched) long.appendChild(el('div', 'note', '晨查指出的舊段落與目前頁面未對上，請先看頁首查核。'));
 }
 
 // 沿用原來的標題與節點，保留表格、等待與來源。舊片段若沒有標題就原樣顯示。
@@ -3896,12 +3937,13 @@ function dailyResearch(checked) {
     more = el('section', 'panel');
     more.appendChild(el('h2', null, '本輪查核 · 短版以外'));
     for (const group of checked.research) {
-      const rest = group.filter((item) => !item.shown);
+      const rest = group.filter((item) => !item.shown || item.in_focus);
       if (!rest.length) continue;
       if (group.length > 1) more.appendChild(el('h3', null, '同一份申報，分題核對'));
       for (const item of rest) {
         const card = el('article', 'thin-card');
-        card.appendChild(el('p', null, (item.supplement ? '補查｜' : '') + item.note));
+        const label = item.in_focus ? item.in_focus + ' · 逐檔查核來源' : item.note;
+        card.appendChild(el('p', null, (item.supplement ? '補查｜' : '') + label));
         const refs = el('div', 'thin-links');
         const original = item.link || item.original ? `原件 ${item.original || '日期未核'} · ` : '';
         refs.appendChild(el('span', null, `原訊 ${item.published || '發布日未核'} · ${original}收件 ${item.received} · 查核 ${item.checked}`));

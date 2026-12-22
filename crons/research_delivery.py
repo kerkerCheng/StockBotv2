@@ -177,7 +177,8 @@ def _weekly_questions(add, rows):
     return result
 
 
-def _review_lines(add, board, store, excluded, *, full, watches, registry, visible=None, verified=None, printed=None):
+def _review_lines(add, board, store, excluded, *, full, watches, registry, visible=None, verified=None,
+                  printed=None, repeats=None):
     """研究回看只提問。短版用有本期收據的資料，完整研究輪另看待核的多公司關聯。"""
     from alpha.candidates import page_done
     from webapp.contracts import board_rows
@@ -274,6 +275,8 @@ def _review_lines(add, board, store, excluded, *, full, watches, registry, visib
         # 只用本輪有明文記錄的研究改變，避免把轉載或舊停放理由當新證據。
         if not lead["transitions"][-1].get("research_change"):
             continue
+        if not full and lid in (repeats or {}):
+            note = "見逐檔影響"
         if _layer_result(lead):
             # 只問明示的單一主體，避免把相關買方或同篇另一家公司當作受益者。
             cid = lead.get("company_id")
@@ -442,6 +445,14 @@ def render(add, *, board, store, pages, cards, excluded, conn=None, full=False, 
     changes = {r["ticker"]: r for r in board_rows(board) if r.get("ticker")}
     if full:
         lines.extend(maintenance_questions(changes, pages))
+        from webapp.contracts import focus_rows
+
+        for r in focus_rows(board):
+            cid = r.get("company_id")
+            page, card = pages.get(cid) or {}, cards.get(cid) or {}
+            if (cid and page.get("page_id") and page.get("ticker") == r["ticker"]
+                    and page.get("brief_id") and page["brief_id"] == r.get("brief_id")):
+                lines.append(f"故事對照｜{r['ticker']}｜長版 {page['page_id']}｜三條線 {card.get('card_id') or '未核'}")
     weekly = auto_deep.weekly(store, today)
     pending_markets = set()
     for item in weekly:
@@ -607,7 +618,7 @@ def collect(add, *, full=False, early_out=None, store=None, handoff=None):
 
     day = add.until.astimezone(auto_deep.TPE).date()
     out = coverage(day)
-    notices = {}
+    notices, facts = {}, {}
     board = add.candidate_board if add.candidate_board is not None else additions._candidate_board(day)
     if not board or board.get("today") != day.isoformat():
         out.append("⚠ 今日候選板未就緒，增量偵探未核對，暫不列個股頁與做深問題")
@@ -615,7 +626,7 @@ def collect(add, *, full=False, early_out=None, store=None, handoff=None):
     else:
         try:
             from crons import focus
-            out.extend(focus.lines(board, day, full=full, notices=notices))
+            out.extend(focus.lines(board, day, full=full, notices=notices, facts=facts))
         except Exception as exc:
             out.append(f"⚠ 增量偵探未完成（{type(exc).__name__}）")
     pages, ep = story_pages.current_pages()
@@ -640,9 +651,15 @@ def collect(add, *, full=False, early_out=None, store=None, handoff=None):
             verified = brief_research.verify_early(store, watches, add.until)
         except Exception as exc:
             out.append(f"⚠ 研究回看未完成｜等待未核（{type(exc).__name__}），只列可核的查證")
+        repeats = {}
         if handoff is not None:
             handoff.update(brief_research.project(store, add.since, add.until, verified=verified))
             visible = handoff["rows"]
+            repeats = brief_research.focus_repeats(store, visible, facts, out)
+            if repeats:
+                supplements = [t for lid, t in repeats.items() if visible[lid]["supplement"]]
+                if supplements:
+                    out.append("**補查** " + "、".join(supplements) + "｜查核結果見上方逐檔影響")
         try:
             batch = early_cards.project(store, watches, board, add, verified=verified, mentions=mentions)
             out.extend(early_cards.brief(batch, _short, mentions=mentions, printed=printed))
@@ -654,8 +671,6 @@ def collect(add, *, full=False, early_out=None, store=None, handoff=None):
                                    "context", "conditions", "next", "date_label", "date", "source", "url", "evidence") if card[k]))
             if early_out is not None:
                 early_out.update(batch)
-                if notices and not full:
-                    early_out["focus_delivery"] = notices
         except Exception as exc:
             out.append(f"⚠ 早期問題未核對，薄卡暫缺（{type(exc).__name__}）")
         out.extend(coverage_lines(store, day))
@@ -666,16 +681,22 @@ def collect(add, *, full=False, early_out=None, store=None, handoff=None):
 
                 out.extend(_review_lines(add, board, store, excluded, full=full,
                                          watches=watches, registry=get_registry(),
-                                         visible=visible, verified=verified, printed=printed))
+                                         visible=visible, verified=verified, printed=printed, repeats=repeats))
             except Exception as exc:
                 out.append(f"⚠ 研究回看未完成（{type(exc).__name__}）")
         out.extend(render(add, board=board, store=store, pages=pages, cards=cards, conn=conn, full=full,
                           excluded=excluded, thin=True, visible=visible, verified=verified))
-        if handoff is not None:
-            handoff["shown"] = [lid for lid, line in printed.items() if lid in visible and line in out]
     finally:
         if conn is not None:
             conn.close()
+    # 整段能交出去才宣告「已列」。中斷時市場段仍可使用已查證的原句與來源。
+    if handoff is not None:
+        shown = {lid for lid, line in printed.items() if lid in visible and line in out}
+        handoff["shown"] = sorted(shown | repeats.keys())
+        if repeats:
+            handoff["focus_repeats"] = repeats
+    if early_out is not None and notices and not full:
+        early_out["focus_delivery"] = notices
     return out
 
 
