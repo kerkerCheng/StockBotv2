@@ -3854,6 +3854,52 @@ async function renderDaily() {
   if (brief.markdown) sec.appendChild(plainText(brief.markdown));
   else sec.appendChild(el('p', 'warn', `▲ ${(brief.absence || {}).reason || '短版今天沒寫出來'}`));
   app.appendChild(sec);
+  const checked = payload.early_cards || {};
+  if (checked.research_error) app.appendChild(el('p', 'warn', checked.research_error));
+  if (checked.sources && checked.sources.length) {
+    const links = el('div', 'thin-links');
+    links.appendChild(el('b', null, '同批來源'));
+    for (const item of checked.sources) {
+      if (!/^https:\/\//i.test(item.url)) continue;
+      const a = el('a', null, item.title + (item.published ? ' · ' + item.published : '') + ' ↗');
+      a.href = item.url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      links.appendChild(a);
+    }
+    if (links.childElementCount > 1) {
+      const sources = el('section', 'panel');
+      sources.appendChild(links);
+      app.appendChild(sources);
+    }
+  }
+  if (checked.research) {
+    const more = el('section', 'panel');
+    more.appendChild(el('h2', null, '本輪查核 · 短版以外'));
+    for (const group of checked.research) {
+      const rest = group.filter((item) => !item.shown);
+      if (!rest.length) continue;
+      if (group.length > 1) more.appendChild(el('h3', null, '同一份申報，分題核對'));
+      for (const item of rest) {
+        const card = el('article', 'thin-card');
+        card.appendChild(el('p', null, (item.supplement ? '補查｜' : '') + item.note));
+        const refs = el('div', 'thin-links');
+        const original = item.link || item.original ? `原件 ${item.original || '日期未核'} · ` : '';
+        refs.appendChild(el('span', null, `原訊 ${item.published || '發布日未核'} · ${original}收件 ${item.received} · 查核 ${item.checked}`));
+        for (const [url, label] of new Map([[item.source, '原訊'], [item.link, '追查原件']])) {
+          if (!url || !/^https:\/\//i.test(url)) continue;
+          const a = el('a', null, label + ' ↗');
+          a.href = url;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          refs.appendChild(a);
+        }
+        card.appendChild(refs);
+        more.appendChild(card);
+      }
+    }
+    if (more.childElementCount > 1) sec.after(more);
+  }
   app.appendChild(renderTouched(payload.touched));
   app.appendChild(renderMissingLayers(payload.missing_layers));
 

@@ -3729,14 +3729,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             early_out.clear()
             brief = (f"{beat.summary}\n\n（Discord 短版組不出來：{type(exc).__name__}——完整心跳照樣寫在 heartbeat 目錄，"
                      "互動 session 說「daily brief」就讀得到）\n")
-        args.brief_out.write_text(brief, encoding="utf-8")
         if early_out:
             try:
                 from crons.early_cards import freeze
                 from engine_b.early_research import TPE
                 freeze(args.brief_out, now.astimezone(TPE).date(), brief, early_out)
             except Exception as exc:
+                # 即使重組後短版剛好同文，也不能把上一批明細再綁到本輪。
+                brief = "⚠ 本次薄卡及查核明細未封存，請只讀短版。\n" + brief
                 print(f"薄卡落檔失敗，短版照寄（{type(exc).__name__}）", file=sys.stderr)
+        args.brief_out.write_text(brief, encoding="utf-8")
         print(f"短版已寫入 {args.brief_out}（{len(brief.encode('utf-8'))} bytes）", file=sys.stderr)
     # **永遠 0**：心跳的失敗模式是「印出降級行」，不是「不發」。
     return 0

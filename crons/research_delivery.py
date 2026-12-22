@@ -7,13 +7,13 @@ from datetime import datetime, timedelta
 
 from crons import additions
 from engine_b import auto_deep, history_review, leads, todo_ledger as tl
-from engine_b.early_research import public_access
+from engine_b.early_research import public_access, public_research
 from engine_b.intake_review import given
 
 
 def _short(text, limit):
     # 不把外部文字變成通知標記或自動預覽。
-    value = re.sub(r"https?://\S+", "〔連結見原帳〕", str(text)).replace("@", "＠")
+    value = re.sub(r"(?:https?|directed)://\S+", "〔連結見原帳〕", str(text), flags=re.I).replace("@", "＠")
     value = re.sub(r"\bew_\d+(?:_\d{4}-\d\d-\d\d)?(?:[、,，/\s]+(?:ew_)?\d+(?:_\d{4}-\d\d-\d\d)?)*[：:]*", "", value)
     value = " ".join(value.split())
     if len(value) > limit and value.rfind("。", 0, limit) >= 36:
@@ -47,8 +47,10 @@ def _layer_result(row):
             or (row.get("transitions") or [{}])[-1].get("early"))
 
 
-def _recent(store, add, *, withheld=None):
+def _recent(store, add, *, withheld=None, visible=None, verified=None):
     """只認本期實際轉移到終局的查核，不印原始社群貼文與猜測。"""
+    from crons.brief_research import reference
+
     for lid, r in store["leads"].items():
         if r.get("source") == tl.DEEP_DIVE_SOURCE or r.get("status") not in {"parked", "applied", "action_prepared"}:
             continue
@@ -56,12 +58,23 @@ def _recent(store, add, *, withheld=None):
         if end.get("to") != r["status"] or not additions._inside(end.get("at"), add.since, add.until):
             continue
         refs = r.get("refs") or {}
-        if _layer_result(r) and not public_access(refs):
+        if _layer_result(r) and not public_research(refs):
             if withheld is not None:
                 withheld.append(lid)
             continue
         note = end.get("research_change")
-        if not note and not refs.get("research_change") and refs.get("trace_status") not in (None, "not_pursued"):
+        if visible is not None:
+            if lid not in visible:
+                continue
+            note = visible[lid]["note"]
+        elif note:
+            result, problem = reference(lid, r, end, verified=verified)
+            if problem:
+                if withheld is not None:
+                    withheld.append(lid)
+                continue
+            note = result["note"]
+        elif not refs.get("research_change") and refs.get("trace_status") not in (None, "not_pursued"):
             note = refs.get("parked_reason")
         if not note:
             continue
@@ -162,7 +175,7 @@ def _weekly_questions(add, rows):
     return result
 
 
-def _review_lines(add, board, store, excluded, *, full, watches, registry):
+def _review_lines(add, board, store, excluded, *, full, watches, registry, visible=None, verified=None, printed=None):
     """研究回看只提問。短版用有本期收據的資料，完整研究輪另看待核的多公司關聯。"""
     from alpha.candidates import page_done
     from webapp.contracts import board_rows
@@ -197,9 +210,12 @@ def _review_lines(add, board, store, excluded, *, full, watches, registry):
         title = f"{names.get(t, '')} {t}".strip()
         location = f"（{ref}）" if full else ""
         prefix = "中國 A 股另列｜" if row["attention"]["separate"] else ""
-        why = _short(why, 190 if full else 82).rstrip("。")
+        why = _short(why, len(why) if visible is not None and ref in visible else (190 if full else 82)).rstrip("。")
         question = _short(question or _review_question(row), 118 if full else 62)
-        cases.append((t, f"**研究回看** {prefix}{title}｜{why}。{question}{location}"))
+        line = f"**研究回看** {prefix}{title}｜{why}。{question}{location}"
+        cases.append((t, line))
+        if printed is not None and ref in (visible or {}) and visible[ref]["note"] in line:
+            printed.setdefault(ref, line)
 
     # 一個條件可能已成立一半。把原判讀交給研究者看，不自動宣布「部分成立」。
     for t, w, j in _watch_checks(add, rows, watches):
@@ -251,7 +267,8 @@ def _review_lines(add, board, store, excluded, *, full, watches, registry):
             names[t] = registry.company(cid).display_name or ""
             record(t, f"{at.astimezone(auto_deep.TPE):%m/%d} 拆層已套用，候選板未列", lid)
 
-    for lid, lead, ids, note in sorted(_recent(store, add), key=lambda item: str(item[1].get("first_seen"))):
+    recent = _recent(store, add, visible=visible, verified=verified)
+    for lid, lead, ids, note in sorted(recent, key=lambda item: str(item[1].get("first_seen"))):
         # 只用本輪有明文記錄的研究改變，避免把轉載或舊停放理由當新證據。
         if not lead["transitions"][-1].get("research_change"):
             continue
@@ -402,7 +419,7 @@ def maintenance_questions(rows, pages):
             yield f"故事維護｜{t} 檢查短故事、長頁與等待的差異，按 story-page gaps 逐項處理"
 
 
-def render(add, *, board, store, pages, cards, excluded, conn=None, full=False, thin=False):
+def render(add, *, board, store, pages, cards, excluded, conn=None, full=False, thin=False, visible=None, verified=None):
     from alpha.candidates import page_done
     from webapp.contracts import board_rows
 
@@ -473,12 +490,15 @@ def render(add, *, board, store, pages, cards, excluded, conn=None, full=False, 
     for _, lid, text in sorted(recalls)[:None if full else 1]:
         lines.append("**舊案待核原件** " + _short(text, 95) + (f" · {lid}" if full else ""))
     withheld = []
-    recent = list(_recent(store, add, withheld=withheld))
+    recent = list(_recent(store, add, withheld=withheld, visible=visible, verified=verified))
     if withheld:
-        lines.append(f"供應層另有 {len(withheld)} 則已結案或公開條件待核，不沿用舊問題"
+        lines.append(f"另有 {len(withheld)} 則已結案、版本或公開條件待核，不沿用舊問題"
                      + ("｜" + "、".join(withheld) if full else ""))
     for _, _, ids, _ in recent:
         events.update(ids)
+    # 實寄短版在同批交接集中列出。其餘入口保留原本的本機研究摘要。
+    if visible is not None:
+        recent = []
     recent.sort(key=lambda x: (not x[1]["refs"].get("research_change"),
                                not x[1]["refs"].get("trace_trigger_watch_ref"),
                                str(x[1].get("first_seen"))))
@@ -488,15 +508,15 @@ def render(add, *, board, store, pages, cards, excluded, conn=None, full=False, 
             continue
         refs = lead["refs"]
         origin = refs.get("origin_event") or refs.get("trace_original_url") or lead.get("url") or lid
-        if str(origin) in seen and not full:
-            continue
-        seen.add(str(origin))
+        if str(lead.get("source")).startswith("directed:"):
+            origin = refs.get("trace_original_url") or "點名研究"
+        seen.add(lid)
         label = {"parked": "追查紀錄", "action_prepared": "待核准", "applied": "已套用"}[lead["status"]]
         ref = f"（{lid}，{refs.get('source_doc') or origin}）" if full else ""
         lines.append(f"**{label}** {_short(note, 280 if full else 108)}{ref}")
         if not full and len(seen) == 2:
             break
-    if not recent:
+    if not recent and visible is None:
         lines.append("這段期間沒有可摘要的線索查核結論，未據此判定已查完。")
 
     def headline(t):
@@ -574,7 +594,7 @@ def coverage(day, folder=tl.ROUND_DIR):
     return ["⚠ Daily 未確認完成｜" + "、".join(gaps)] if gaps else []
 
 
-def collect(add, *, full=False, early_out=None):
+def collect(add, *, full=False, early_out=None, store=None, handoff=None):
     from alpha.providers import edge, story_pages, three_lines
 
     day = add.until.astimezone(auto_deep.TPE).date()
@@ -600,12 +620,24 @@ def collect(add, *, full=False, early_out=None):
     except Exception:
         conn = None
     try:
-        store = leads.load()
+        if store is None:
+            store = leads.load()
+        from crons import brief_research, early_cards
+        from engine_b import event_watch
+        from collections import Counter
+        visible, printed, mentions = None, {}, []
+        watches, verified = [], ({}, Counter())
         try:
-            from crons import early_cards
-            from engine_b import event_watch
-            batch = early_cards.project(store, event_watch.load_watches()["watches"], board, add)
-            out.extend(early_cards.brief(batch, _short))
+            watches = event_watch.load_watches()["watches"]
+            verified = brief_research.verify_early(store, watches, add.until)
+        except Exception as exc:
+            out.append(f"⚠ 研究回看未完成｜等待未核（{type(exc).__name__}），只列可核的查證")
+        if handoff is not None:
+            handoff.update(brief_research.project(store, add.since, add.until, verified=verified))
+            visible = handoff["rows"]
+        try:
+            batch = early_cards.project(store, watches, board, add, verified=verified, mentions=mentions)
+            out.extend(early_cards.brief(batch, _short, mentions=mentions, printed=printed))
             if full:
                 for card in batch["cards"]:
                     if card["kind"] == "early":
@@ -622,15 +654,17 @@ def collect(add, *, full=False, early_out=None):
         excluded = edge.load_edge_thresholds()["excluded_mega_anchors"]
         if board.get("today"):
             try:
-                from engine_b import event_watch
                 from identity.registry import get_registry
 
                 out.extend(_review_lines(add, board, store, excluded, full=full,
-                                         watches=event_watch.load_watches()["watches"], registry=get_registry()))
+                                         watches=watches, registry=get_registry(),
+                                         visible=visible, verified=verified, printed=printed))
             except Exception as exc:
                 out.append(f"⚠ 研究回看未完成（{type(exc).__name__}）")
         out.extend(render(add, board=board, store=store, pages=pages, cards=cards, conn=conn, full=full,
-                          excluded=excluded, thin=True))
+                          excluded=excluded, thin=True, visible=visible, verified=verified))
+        if handoff is not None:
+            handoff["shown"] = [lid for lid, line in printed.items() if lid in visible and line in out]
     finally:
         if conn is not None:
             conn.close()

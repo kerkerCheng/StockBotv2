@@ -162,7 +162,8 @@ def brief_header(summary: str) -> list[str]:
     return lines
 
 
-def drain_head_line(*, today: date, now: datetime, send_dir: Path | None = None, early_out=None) -> list[str]:
+def drain_head_line(*, today: date, now: datetime, send_dir: Path | None = None, early_out=None,
+                    load_store=None, handoff=None) -> list[str]:
     """短版頂端的 drain 那一行（2026-12-10 讀②修正；使用者：「我要怎麼知道 drain 完沒？」）：短版改在 drain 收尾或照寄時刻
     才組、才寄，這一行講**今天**這一輪跑完幾點到幾點、還在跑或沒觸發（`crons.scheduled_drain.status_line`）。原本在 ④、講昨天。
     關閉時不印；組不出來就說組不出來，不讓整則消失。
@@ -182,7 +183,10 @@ def drain_head_line(*, today: date, now: datetime, send_dir: Path | None = None,
                                   **({"send_dir": send_dir} if send_dir is not None else {}))
         try:
             from crons import research_delivery
-            head += research_delivery.collect(delta, **({"early_out": early_out} if early_out is not None else {}))
+            options = {"early_out": early_out} if early_out is not None else {}
+            if handoff is not None:
+                options.update(store=load_store(), handoff=handoff)
+            head += research_delivery.collect(delta, **options)
         except Exception as exc:
             head.append(f"⚠ 研究摘要未讀到（{type(exc).__name__}）")
         # 分區與起始門由上方研究摘要核對，這裡不再繞過分區重印一次名單。
@@ -289,12 +293,14 @@ def impact_total_line(impact: Mapping[str, Any] | None, digest: Mapping[str, Any
 
 
 def leads_block(*, digest: Mapping[str, Any] | None, todays: Sequence[Mapping[str, Any]], since: datetime,
-                digest_problem: str | None, processing: Sequence[str] | None = None) -> list[str]:
+                digest_problem: str | None, processing: Sequence[str] | None = None,
+                checked=None, radar_ids=(), mentions=None) -> list[str]:
     """① lead 抓了什麼。小字那一行永遠是程式數的（外面新進幾則、哪些來源；前幾天進來、這輪才分類的另計；
     我們自己登記的研究題另計、不摘要）；「今天的重點」是 LLM 的 TL;DR，沒有就退回分流 go 的標題。
 
     `todays` 是 `select_leads` 的窗（窗內首見 ∪ 窗內剛分類）；`since` 是窗的起點。2026-10-16：10-13 標題寫「新進 125」，
     其中 82 則是 10-10～10-12 積下來、那天才分類的——一個數字裝兩種意思（L12），所以首見在窗前的拆出來印。"""
+    from crons.brief_research import annotated, public_message
     from engine_b.digest import is_external
 
     external = [lead for lead in todays if is_external(lead)]
@@ -313,15 +319,27 @@ def leads_block(*, digest: Mapping[str, Any] | None, todays: Sequence[Mapping[st
     lines = ["### ① Lead 抓了什麼", sub, *(processing or ()), "", "**今天的重點**"]
     bullets = [b for b in (digest or {}).get("leads") or () if not withheld.intersection(b.get("lead_ids") or ())]
     if bullets:
-        lines.extend(f"- {b['text']}" for b in bullets)
-        lines.append("-# 重點是 LLM 寫的摘要，每句指得回當天的 lead；判定只在互動 session")
+        shared = 0
+        for b in bullets:
+            ids = b.get("lead_ids") or []
+            if len(ids) == 1 and ids[0] in radar_ids:
+                shared += 1
+                continue
+            text = public_message(b["text"]) if checked is None else annotated(b["text"], ids, checked)
+            lines.append(f"- {text}")
+            if mentions is not None:
+                mentions.update(dict.fromkeys(ids, text))
+        if shared:
+            lines.append(f"- {shared} 則與雷達同一線索，原訊及查核一起列在②。")
+        lines.append("-# 原訊取自當天線索，查核只列本輪研究明文。未核不代表沒有影響。"
+                     if checked is not None else "-# 重點是 LLM 寫的摘要，每句指得回當天的 lead；判定只在互動 session")
         return lines
     went = [lead for lead in external if lead.get("status") == "triaged_go"]
     reason = digest_problem or "LLM 摘要今天沒產生"
     if not external:
         lines.append("- 這一輪外面沒有新進的 lead")
     elif went:
-        lines.extend(f"- {_short(lead.get('title'))}" for lead in went[:3])
+        lines.extend(f"- {_short(public_message(lead.get('title')))}" for lead in went[:3])
         lines.append(f"-# {reason}——改列分流判 go 的 {len(went)} 則" + ("（前 3 則）" if len(went) > 3 else ""))
     else:
         lines.append(f"- （{reason}；分流判 go 的 0 則）")
@@ -437,7 +455,7 @@ def events_block(*, digest: Mapping[str, Any] | None, receipt: Mapping[str, Any]
                  lead_titles: Mapping[str, str] | None = None,
                  impact: Mapping[str, Any] | None = None,
                  lead_states: Mapping[str, str] | None = None,
-                 baseline: tuple[int, int] | None = None) -> list[str]:
+                 baseline: tuple[int, int] | None = None, checked=None, mentions=None) -> list[str]:
     """② 市場大事：**今天雷達收下的每一則都列**（完整事實 → 現在的處置，下一行小字是 LLM 看過的結果），沒收的附理由，
     跟前幾天收過的標題很像的標「可能是同一件事」。
 
@@ -446,11 +464,17 @@ def events_block(*, digest: Mapping[str, Any] | None, receipt: Mapping[str, Any]
     收據不在（雷達沒跑）才退回 LLM 摘要。2026-10-22 使用者：「可不可以短一點 讓我知道你有在做事就好 我怕的是撈進來然後
     什麼也沒發生」——「碰到」的逐項、LLM 原句、篩掉理由在完整心跳段 3。"""
     head = "### ② 市場大事"
+    from crons.brief_research import annotated, public_message
     if receipt is None:
         lines = [head, f"-# ⚠ 外部雷達今天沒有收據：{radar_problem or '沒跑'}"]
         bullets = list((digest or {}).get("events") or ())
         if bullets:
-            lines.extend(f"- {b['text']}" for b in bullets)
+            for b in bullets:
+                ids = b.get("lead_ids") or []
+                text = public_message(b["text"]) if checked is None else annotated(b["text"], ids, checked)
+                lines.append(f"- {text}")
+                if mentions is not None:
+                    mentions.update(dict.fromkeys(ids, text))
             lines.append("-# 改列 LLM 摘要的市場大事——取材是過去 26 小時的 lead，可能含前一天收的")
         else:
             lines.append("- 今天沒有收下任何一則")
@@ -494,7 +518,13 @@ def events_block(*, digest: Mapping[str, Any] | None, receipt: Mapping[str, Any]
         status = (lead_states or {}).get(lead_id)
         tail, _verdicts = radar_item_tail(rows.get(lead_id), proposals.get(lead_id, ()), impact_ran=impact_ran)
         # 雷達已經寫成一則事實。分段交給發送層，避免漏掉後半句或第二個量化條件。
-        fact = " ".join(str(item.get("fact") or item.get("title") or item.get("url") or "").split())
+        fact = public_message(item.get("fact") or item.get("title") or item.get("url"))
+        if checked is not None:
+            fact = annotated(fact, [lead_id], checked)
+            if mentions is not None:
+                mentions[lead_id] = fact
+            if (checked.get(lead_id) or {}).get("note"):
+                tail = "研究前的比對｜" + ("未連到既有問題" if tail == "沒碰到我們" else tail)
         line = f"- {fact} → {SHORT_STATE_WORDS.get(str(status), str(status or 'lead 不在'))}"
         repeat = _possible_repeat(item, recent_accepted)
         if repeat is not None:
@@ -506,7 +536,7 @@ def events_block(*, digest: Mapping[str, Any] | None, receipt: Mapping[str, Any]
         why = RADAR_REJECT_WORDS.get(str(item.get("reason")), str(item.get("reason") or "?"))
         # 「已經有這個網址」那種：印那則既有 lead 的標題（收據只帶網址與 lead id）；讀不到就退回網址
         known = (lead_titles or {}).get(str(item.get("lead_id") or "")) or ""
-        lines.append(f"-# 沒收：{_short(known or item.get('title') or item.get('url'), 80)}——{why}")
+        lines.append(f"-# 沒收：{_short(public_message(known or item.get('title') or item.get('url')), 80)}——{why}")
     return lines
 
 
@@ -1074,9 +1104,21 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
     from engine_b import digest as digest_mod
 
     del diff_lines  # 2026-10-28 起短版不印較昨變動（一行塞 47 項、手機上讀不完）；完整心跳段 2 照印
-    today: date = now.astimezone().date()
+    from functools import cache
+    from crons import brief_research
+    from engine_b.early_research import TPE
+
+    today: date = now.astimezone(TPE).date()
+
+    @cache
+    def load_store() -> Mapping[str, Any]:
+        from engine_b import leads as leads_mod
+        return leads_mod.load(leads_path) if leads_path else leads_mod.load()
+
+    handoff, market_mentions, lead_mentions = {}, {}, {}
     blocks: list[list[str]] = [brief_header(summary) + drain_head_line(
-        today=today, now=now, send_dir=heartbeat_dir, **({"early_out": early_out} if early_out is not None else {}))]
+        today=today, now=now, send_dir=heartbeat_dir, load_store=load_store, handoff=handoff,
+        early_out=early_out)]
     digest = digest_mod.load_digest(today, out_dir=heartbeat_dir)
     impact = digest_mod.load_impact(today, out_dir=heartbeat_dir)
     record, record_problem = hb._load_run_record(run_record_path, now=now)
@@ -1091,6 +1133,14 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
                        and rows[k].get("status") != "ok"), None)
     radar_problem = None if radar_step is None else (
         f"{radar_step.get('key')} {radar_step.get('status')}：{_short(radar_step.get('error') or radar_step.get('reason'), 60)}")
+    if (record or {}).get("run_id"):
+        if receipt and not brief_research.same_run(receipt, record, today):
+            receipt, radar_problem = None, "雷達與今日執行批次不符"
+        if digest and not brief_research.same_run(digest, record, today):
+            digest, digest_problem = None, "摘要與今日執行批次不符"
+        if impact and not brief_research.same_run(impact, record, today):
+            impact = None
+            blocks[0].append("⚠ 影響對照與今日執行批次不符")
 
     def guarded(title: str, build: Any) -> list[str]:
         try:
@@ -1098,10 +1148,15 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
         except Exception as exc:  # noqa: BLE001 — 一塊組不出來不帶走整則
             return [f"### {title}", f"- 這一塊組不出來：{type(exc).__name__}: {_short(exc, 80)}"]
 
-    def load_store() -> Mapping[str, Any]:
-        from engine_b import leads as leads_mod
-
-        return leads_mod.load(leads_path) if leads_path else leads_mod.load()
+    checks = handoff.get("rows", {})
+    try:
+        radar_checks, digest_checks = brief_research.match(
+            load_store(), checks, today, record, receipt, digest,
+            _read_json(heartbeat_dir / f"digest_batch_{today.isoformat()}.json"), until=now)
+    except Exception as exc:
+        radar_checks, digest_checks = {}, {}
+        blocks[0].append(f"⚠ 消息與查核未能對版（{type(exc).__name__}）")
+    radar_ids = set()
 
     def leads_part() -> list[str]:
         store = load_store()
@@ -1112,7 +1167,8 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
         except Exception as exc:  # noqa: BLE001 — 這幾行算不出來就說，不帶走整塊
             processing = [f"- 處理：算不出來（{type(exc).__name__}）"]
         return leads_block(digest=digest, todays=digest_mod.select_leads(store, now=now, since=since),
-                           digest_problem=digest_problem, since=since, processing=processing)
+                           digest_problem=digest_problem, since=since, processing=processing,
+                           checked=digest_checks, radar_ids=radar_ids, mentions=lead_mentions)
 
     def lead_field(ids: set[str], field: str) -> dict[str, str]:
         try:
@@ -1127,7 +1183,8 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
         return events_block(digest=digest, receipt=receipt, digest_problem=digest_problem, radar_problem=radar_problem,
                             recent_accepted=recent_radar_accepted(heartbeat_dir, today),
                             lead_titles=lead_field(rejected, "title"), impact=impact,
-                            lead_states=lead_field(accepted, "status"), baseline=radar_baseline(heartbeat_dir, today))
+                            lead_states=lead_field(accepted, "status"), baseline=radar_baseline(heartbeat_dir, today),
+                            checked=radar_checks if receipt is not None else digest_checks, mentions=market_mentions)
 
     batch: list[str | None] = [None]
 
@@ -1273,8 +1330,35 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
             nxt, focus = f"組不出來（{type(exc).__name__}）——看下面哪一格不是 0", None
         return todo_block(snapshot, ledger, nxt, focus=focus)
 
-    blocks.append(guarded("① Lead 抓了什麼", leads_part))
-    blocks.append(guarded("② 市場大事", events_part))
+    # 先確認②真的印得出來，才讓①省去同一則。任一區塊組裝失敗不冒報已列。
+    market = guarded("② 市場大事", events_part)
+    published = brief_research.listed(market_mentions, radar_checks if receipt is not None else digest_checks, market)
+    radar_ids.update(published.keys() & radar_checks.keys() & digest_checks.keys() & checks.keys())
+    summary_lines = guarded("① Lead 抓了什麼", leads_part)
+    blocks.extend([summary_lines, market])
+    if handoff:
+        published.update(brief_research.listed(lead_mentions, digest_checks, summary_lines))
+        shown = (published.keys() & checks.keys()) | set(handoff.get("shown", ()))
+        extra, included = brief_research.initial(checks, shown, handoff["groups"])
+        blocks[0].extend(extra)
+        skipped = "、".join(f"{k} {v}" for k, v in handoff["skipped"].items())
+        blocks[0].append(f"**本輪查核** 截至 {now.astimezone(TPE):%H:%M:%S}，可列 {len(checks)} 則，短版逐題列 {len(shown | included)} 則"
+                         + (f"｜{skipped}" if skipped else "")
+                         + (f"｜{handoff['unversioned']} 則舊件未留原件版號，無法確認事後異動" if handoff.get("unversioned") else ""))
+        if early_out is not None and "cards" in early_out:
+            handoff["shown"] = sorted(shown | included)
+            handoff["sources"] = brief_research.source_list(published)
+            if record and record.get("date") == today.isoformat() and record.get("run_id"):
+                handoff["run_id"] = record["run_id"]
+                try:
+                    handoff["market"] = brief_research.market_snapshot(
+                        today, record, receipt, digest, impact, {**digest_checks, **radar_checks},
+                        store=load_store(), until=now)
+                except (KeyError, TypeError, AttributeError, ValueError, OSError):
+                    blocks[0].append("⚠ 影響對照未能封存，查核明細仍可讀")
+            early_out["research"] = handoff
+        elif early_out is not None:
+            blocks[0].append("⚠ 查核明細未封存，短版未列的題目仍待對照")
     blocks.append(guarded("③ 待你決定", decisions_part))
     blocks.append(guarded("④ 狀態與健康度", status_part))
     blocks.append(guarded("⑤ 下一次研究", todo_part))

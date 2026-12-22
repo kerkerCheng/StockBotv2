@@ -1,0 +1,784 @@
+"""實際短版、APP 的資料及固定對話的輸入須講同一件事。"""
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+import json
+
+import pytest
+
+from crons import additions, brief_research as br, daily_brief, early_cards, heartbeat
+from engine_b import digest
+from scripts import phase10_daily
+from tests.test_phase10_maintenance import delivery_case  # noqa: F401
+
+NOW = datetime.fromisoformat("2026-12-21T07:20:00+08:00")
+DAY = NOW.date().isoformat()
+START = NOW - timedelta(days=1)
+URL = "https://example.org/filings"
+FACT = "報導聲稱高力拿到認證"
+NOTE = "高力只核到用途，認證與出貨尚未核到。"
+
+
+def lead(key, note=NOTE, **refs):
+    return dict(lead_id=key, status="parked", source="web_radar:new", title=f"消息 {key}",
+                source_class="secondary", url=URL, first_seen=(NOW - timedelta(hours=1)).isoformat(),
+                published_at="2026-12-19", company_id="co:" + key,
+                refs=dict(dict(research_change=note, trace_requires_user="false", radar_fact=FACT), **refs),
+                transitions=[dict(at=NOW.isoformat(), to="parked", research_change=note)])
+
+
+def project(*rows):
+    return br.project({"leads": {r["lead_id"]: r for r in rows}}, START, NOW)
+
+
+def sent(folder, text, bundle):
+    file = folder / f"brief_{DAY}.md"
+    file.write_text(text, encoding="utf8")
+    early_cards.freeze(file, DAY, text, bundle)
+    send = dict(date=DAY, status="sent", finished_at=(NOW + timedelta(minutes=1)).isoformat(),
+                early_cards_digest=early_cards.file_digest(folder, DAY),
+                receipt=dict(status="sent", total_parts=2, sent_parts=2, brief_digest=early_cards._digest(text)))
+    (folder / f"brief_send_{DAY}.json").write_text(json.dumps(send), encoding="utf8")
+    return send
+
+
+@pytest.mark.parametrize("change", ["late", "replaced", "missing", "bad", "naive", "future", "status", "access",
+                                    "private", "old", "mismatch", "url", "body", "unknown", "gap", "rid"])
+def test_never_attach_stale_or_unshareable_notes(change):
+    row = lead("x")
+    end, refs = row["transitions"][0], row["refs"]
+    if change == "late":
+        end["at"] = (NOW + timedelta(seconds=1)).isoformat()
+    elif change == "replaced":
+        row["content_updated_at"] = (NOW + timedelta(minutes=1)).isoformat()
+    elif change == "missing":
+        del row["first_seen"]
+    elif change == "bad":
+        end["at"] = "昨天"
+    elif change == "naive":
+        end["at"] = "2026-12-21T01:00"
+    elif change == "future":
+        row["published_at"] = "2026-12-22"
+    elif change == "status":
+        row["status"] = "triaged_go"
+    elif change == "access":
+        refs["trace_requires_user"] = "true"
+    elif change == "private":
+        refs["trace_storage_permission"] = "local_only"
+    elif change == "old":
+        end["at"] = START.isoformat()
+    elif change == "mismatch":
+        refs["research_change"] = "另一版"
+    elif change == "unknown":
+        del refs["trace_requires_user"]
+    elif change == "url":
+        refs["trace_original_url"] = URL + "?token=1"
+    elif change == "body":
+        end["research_change"] = refs["research_change"] = "library/private/notes"
+    elif change == "gap":
+        refs["trace_gap"] = "restricted"
+    elif change == "rid":
+        row["lead_id"] = "y"
+    data = br.project({"leads": {"x": row}}, START, NOW)
+    assert not data["rows"] and NOTE not in str(data)
+    assert sum(data["skipped"].values()) == (0 if change in {"late", "old"} else 1)
+
+
+def test_same_url_different_issuers_and_partial_coverage():
+    a, b = lead("a", "南亞科為預算上限"), lead("b", "緯創含設備和廠房")
+    rows = project(a, b)["rows"]
+    assert len(rows) == 2
+    text = br.annotated("兩公司擴產", ["a", "b", "c"], rows)
+    assert "2/3" in text and "南亞科" in text and "緯創" in text
+    for r in (a, b):
+        r["refs"]["trace_storage_permission"] = "local_only"
+    data = project(a, b)
+    assert data["skipped"] == {"公開條件未核": 2}
+    assert br.annotated("南亞科、緯創", ["a", "b"], data["rows"]) == "原訊待核｜南亞科、緯創"
+
+
+def test_group_by_filing_and_entity_never_drop_distinct_questions():
+    def row(key, note):
+        r = lead(key, note, trace_attempts_ref="SEC 0001437749-26-035282 10-Q", trace_trigger_watch_ref="w")
+        return r
+
+    a, b, other = row("a", "AAOI 已售第三輪"), row("b", "AAOI 增股待表決"), row("c", "同件另一公司")
+    b["company_id"] = a["company_id"]
+    data = project(a, b, other)
+    assert data["groups"] == [["a", "b"]]
+    lines, added = br.initial(data["rows"], set(), data["groups"])
+    assert added == {"a", "b", "c"} and "已售" in lines[0] and "待表決" in lines[0]
+    assert lines[0].count("另一公司") == 0
+
+
+@pytest.mark.parametrize("change", ["day", "run", "radar", "digest", "batch", "duplicate", "title"])
+def test_never_attach_to_a_different_batch_or_copy(change):
+    raw = lead("a")
+    rows = project(raw)["rows"]
+    run = dict(run_id="r", date=DAY)
+    accepted = dict(lead_id="a", fact=FACT, url=URL)
+    radar = dict(run, accepted=[accepted])
+    request = digest._lead_row(raw)
+    batch = dict(run_id="r", run_date=DAY, requests=[{"leads": [request]}])
+    dg = run.copy()
+    if change == "day":
+        run["date"] = "2026-12-20"
+    elif change == "run":
+        run["run_id"] = "new"
+    elif change == "radar":
+        accepted["fact"] = "新版本"
+    elif change == "digest":
+        request["excerpt"] = "新摘錄"
+    elif change == "batch":
+        batch["run_id"] = "new"
+    elif change == "duplicate":
+        radar["accepted"].append(accepted)
+    elif change == "title":
+        raw["search_origin"] = "search"
+        rows = project(raw)["rows"]
+        assert rows["a"]["supplement"]
+    rc, dc = br.match({"leads": {"a": raw}}, rows, DAY, run, radar, dg, batch)
+    assert ("a" in rc) == (change in {"digest", "batch"})
+    assert ("a" in dc) == (change in {"radar", "duplicate"})
+
+
+def test_one_snapshot_reaches_canonical_app_and_mobile(delivery_case, tmp_path, monkeypatch):
+    board, store, _ = delivery_case
+    board["today"] = DAY
+    ls = store["leads"]
+    ls.clear()
+    ls.update({k: lead(k, text) for k, text in
+               [("a", NOTE), ("b", "Inspec 新接單削弱轉單假設"), ("c", "另案一"), ("d", "另案二"),
+                ("e", "華碩未證舊單補齊，保留終端風險"), ("f", "不應公開的結論")]})
+    ls["b"]["refs"]["radar_fact"] = "十月下滑"
+    ls["f"]["refs"]["trace_storage_permission"] = "local_only"
+    run = dict(date=DAY, run_id="run", steps=[])
+    monkeypatch.setattr(additions, "collect", lambda **_: additions.Additions(START, NOW, candidate_board=board))
+    monkeypatch.setattr(heartbeat, "watch_today_counts", lambda **_: {})
+    for name, obj in {
+        "daily_run": run,
+        "radar": dict(run, accepted=[dict(lead_id=k, fact=ls[k]["refs"]["radar_fact"], url=URL) for k in "ab"]),
+        "digest": dict(run, schema=digest.DIGEST_SCHEMA, leads=[dict(lead_ids=["a"], text="初版摘要認證已定案")]),
+        "digest_batch": dict(run_id="run", run_date=DAY, requests=[dict(leads=[digest._lead_row(ls["a"])])]),
+    }.items():
+        (tmp_path / f"{name}_{DAY}.json").write_text(json.dumps(obj), encoding="utf8")
+    bundle = {}
+    text = daily_brief.compose_brief(now=NOW, summary="Daily", snapshot={}, heartbeat_dir=tmp_path,
+                                     run_record_path=tmp_path / f"daily_run_{DAY}.json", early_out=bundle)
+    assert text.count(NOTE) == 1 and text.index(NOTE) < text.index(FACT)
+    assert "初版摘要認證已定案" not in text and "Inspec" in text
+    assert "華碩" not in text and "不應公開" not in text + str(bundle)
+    assert "短版逐題列 4 則" in text and "公開條件未核 1" in text
+    send = sent(tmp_path, text, bundle)
+    ls["e"]["refs"]["research_change"] = "後來才知道"
+    app = early_cards.read(tmp_path, DAY, text)
+    assert dict(app, run_id="run") == early_cards.read(tmp_path, DAY, text, send=send)
+    more = [c for group in app["research"] for c in group if not c["shown"]]
+    assert len(more) == 1 and "華碩" in more[0]["note"]
+    html = phase10_daily.render(tmp_path, DAY)
+    assert "華碩" in html and "Inspec" in html and "不應公開" not in html
+    assert "初版摘要認證已定案" not in html and "後來才知道" not in html
+    assert html.index(NOTE) < html.index(FACT)
+    assert "12/21 06:20" in html and "12/21 07:20" in html and "2026-12-19" in html
+
+
+@pytest.mark.parametrize("change", ["same_day", "note", "partial", "time", "missing", "swapped"])
+def test_receipt_failure_cannot_invent_a_research_detail(tmp_path, change):
+    data = project(lead("x"))
+    data["shown"] = []
+    bundle = dict(cards=[], research=data)
+    text = "**本輪查核**"
+    send = sent(tmp_path, text, bundle)
+    path = tmp_path / f"early_cards_{DAY}.json"
+    if change == "same_day":
+        data["rows"]["x"]["note"] = "重組"
+        early_cards.freeze(tmp_path / "brief.md", DAY, text, bundle)
+    elif change == "note":
+        path.write_text(path.read_text(encoding="utf8").replace(NOTE, "竄改"), encoding="utf8")
+    elif change == "partial":
+        send["receipt"]["sent_parts"] = 1
+    elif change == "time":
+        send["finished_at"] = START.isoformat()
+    elif change == "swapped":
+        text += "另一輪"
+    elif change == "missing":
+        path.unlink()
+    batch = early_cards.read(tmp_path, DAY, text, send=send)
+    assert "research" not in batch and (batch.get("error") or batch.get("research_error"))
+
+
+def test_failed_freeze_cannot_reuse_an_older_identical_brief(tmp_path, monkeypatch):
+    text = "## Daily\n**本輪查核**\n"
+    day = datetime.now(br.early_research.TPE).date().isoformat()
+    out = tmp_path / f"brief_{day}.md"
+    early_cards.freeze(out, day, text, dict(cards=[]))
+
+    def unavailable(*args):
+        raise OSError
+
+    def compose(**kwargs):
+        kwargs["early_out"].update(cards=[])
+        return text
+
+    monkeypatch.setattr(daily_brief, "compose_brief", compose)
+    monkeypatch.setattr(early_cards, "freeze", unavailable)
+    assert heartbeat.main(["--out", str(tmp_path / "hb.md"), "--brief-out", str(out)]) == 0
+    actual = out.read_text(encoding="utf8")
+    assert "明細未封存" in actual and early_cards.read(tmp_path, day, actual).get("error")
+
+
+@pytest.mark.parametrize("date_field", ["published_at", "trace_original_date"])
+@pytest.mark.parametrize("when, allowed", [
+    ("2026-12-21", True), ("2026-12-22", False),
+    ("2026-12-20T23:20:00Z", True), ("2026-12-20T23:20:01Z", False),
+    ("2026-12-21T07:20:01+08:00", False), ("2026-12-21T07:10:00", False),
+    ("2026-12-35", False), ("非日期", False), (None, True),
+])
+def test_no_future_publication_or_ambiguous_timestamp(date_field, when, allowed):
+    row = lead("x", trace_original_url=URL + "/filing")
+    where = row if date_field == "published_at" else row["refs"]
+    where[date_field] = when
+    actual = project(row)
+    assert ("x" in actual["rows"]) == allowed
+    if not allowed:
+        assert actual["skipped"] == {"版本或時間未核": 1}
+
+
+def test_later_annotation_cannot_change_what_an_earlier_result_used(monkeypatch):
+    from engine_b import leads
+    monkeypatch.setattr(leads, "_now", lambda: NOW.isoformat())
+    raw = lead("x")
+    raw.update(status="researching", transitions=[], refs={})
+    store = {"leads": {"x": raw}}
+    leads.advance(store, "x", "parked", ref=dict(research_change=NOTE, trace_requires_user="false",
+                                                 trace_original_url=URL + "/v1", trace_original_date="2026-12-20"))
+    assert project(raw)["rows"]["x"]["link"].endswith("v1")
+    leads.annotate_refs(store, "x", refs={"trace_original_date": "2026-12-22", "trace_original_url": URL + "/future"})
+    assert not project(raw)["rows"]
+    # 回填一個早日期也不能改掛另一份原件。
+    leads.annotate_refs(store, "x", refs={"trace_original_date": "2026-12-19", "trace_original_url": URL + "/v2"})
+    assert not project(raw)["rows"]
+
+
+def news_copy(delivery_case, folder, monkeypatch, *, url=URL, fill=0, trace_date=None):
+    board, store, _ = delivery_case
+    board["today"] = DAY
+    monkeypatch.setattr(additions, "collect", lambda **_: additions.Additions(START, NOW, candidate_board=board))
+    monkeypatch.setattr(heartbeat, "watch_today_counts", lambda **_: {})
+    rows = store["leads"]
+    rows.clear()
+    for i in range(fill):
+        key = f"l{i}"
+        rows[key] = dict(lead(key), status="triaged_go", transitions=[], refs={})
+    item = dict(lead_id="r", fact=FACT, title="本輪公開標題", url=url, publisher="公告", scope="theme")
+    row = rows["r"] = dict(lead("r"), title=item["title"], url=url)
+    row["refs"].update(radar_run="one", trace_original_date=trace_date, trace_original_url=URL + "/original")
+    request = digest.build_request(list(rows.values()), {"accepted": [item]}, today=NOW.date())
+    run = dict(date=DAY, run_id="one", steps=[])
+    files = dict(daily_run=run, radar=dict(run, accepted=[item]),
+                 digest=dict(run, schema=digest.DIGEST_SCHEMA, leads=[dict(lead_ids=["r"], text=FACT)]),
+                 digest_batch=dict(run_id="one", run_date=DAY, requests=[request]))
+    for k, obj in files.items():
+        (folder / f"{k}_{DAY}.json").write_text(json.dumps(obj), encoding="utf8")
+    bundle = {}
+    text = daily_brief.compose_brief(now=NOW, summary="Daily", snapshot={}, heartbeat_dir=folder,
+                                     run_record_path=folder / f"daily_run_{DAY}.json", early_out=bundle)
+    send = sent(folder, text, bundle)
+    return text, send, files
+
+
+def test_replay_does_not_rejoin_a_second_run_even_when_message_is_identical(delivery_case, tmp_path, monkeypatch):
+    text, send, files = news_copy(delivery_case, tmp_path, monkeypatch)
+    before = phase10_daily.render(tmp_path, DAY)
+    assert "本輪公開標題" in before
+    app = early_cards.read(tmp_path, DAY, text)
+    assert "本輪公開標題" in str(app) and dict(app, run_id="one") == early_cards.read(tmp_path, DAY, text, send=send)
+    for k, obj in files.items():
+        obj["run_id"] = "two"
+        new = json.dumps(obj, ensure_ascii=False).replace("本輪公開標題", "另一輪標題").replace(URL, URL + "/swapped")
+        (tmp_path / f"{k}_{DAY}.json").write_text(new, encoding="utf8")
+    assert phase10_daily.render(tmp_path, DAY) == before
+    assert phase10_daily.delivery(tmp_path, DAY) == (text, dict(app, run_id="one"))
+    for k in files:
+        (tmp_path / f"{k}_{DAY}.json").unlink()
+    assert phase10_daily.render(tmp_path, DAY) == before
+    (tmp_path / f"early_cards_{DAY}.json").unlink()
+    html = phase10_daily.render(tmp_path, DAY)
+    assert NOTE in html and "本輪公開標題" not in html and "未對上" in html
+
+
+@pytest.mark.parametrize("url", [URL + "?token=DEMO", "http://example.org/a", "https://user@example.org/a",
+                                 URL + "?api_key=DEMO", "https://example.org/a?%74oken=DEMO"])
+def test_same_public_check_for_source_links_everywhere(delivery_case, tmp_path, monkeypatch, url):
+    text, _, _ = news_copy(delivery_case, tmp_path, monkeypatch, url=url)
+    assert "公開條件未核 1" in text and FACT in text and NOTE not in text
+    html = phase10_daily.render(tmp_path, DAY)
+    assert url not in html and "DEMO" not in html and "本輪公開標題" not in html
+    assert url not in str(early_cards.read(tmp_path, DAY, text))
+
+
+def test_same_day_original_published_after_check_not_linked(delivery_case, tmp_path, monkeypatch):
+    text, _, _ = news_copy(delivery_case, tmp_path, monkeypatch, trace_date="2026-12-21T07:21:00+08:00")
+    assert "版本或時間未核 1" in text and "原訊待核" in text and NOTE not in text
+    assert URL + "/original" not in phase10_daily.render(tmp_path, DAY)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("url", URL + "?token=DEMO"), ("title", "原訊 https://example.org/?api_key=DEMO"),
+    ("published", "2026-12-21T07:20:01+08:00"), ("published", "2026-12-22"),
+])
+def test_recheck_each_sealed_source_even_when_file_and_receipt_agree(tmp_path, field, value):
+    data = project(lead("r"))
+    item = dict(title="不該公開的來源", url=URL, published="2026-12-20")
+    item[field] = value
+    data.update(shown=[], sources=[item])
+    text = "**本輪查核**"
+    sent(tmp_path, text, dict(cards=[], research=data))
+    assert "research_error" in early_cards.read(tmp_path, DAY, text)
+    out = phase10_daily.render(tmp_path, DAY)
+    assert "不該公開的來源" not in out and "DEMO" not in out and "查核明細未核對" in out
+
+
+def test_radar_only_151st_input_joins_without_using_a_stale_digest(delivery_case, tmp_path, monkeypatch):
+    text, _, files = news_copy(delivery_case, tmp_path, monkeypatch, fill=digest.MAX_LEADS)
+    batch = files["digest_batch"]["requests"][0]
+    assert all(r["lead_id"] != "r" for r in batch["leads"])
+    assert batch["radar"][0]["lead_id"] == "r"
+    assert text.count(FACT) == text.count(NOTE) == 1 and "原訊待核" not in text
+    assert "一起列在②" in text and "本輪公開標題" in phase10_daily.render(tmp_path, DAY)
+
+
+@pytest.mark.parametrize("change", ["title", "fact", "duplicate", "version", "wrong_day"])
+def test_do_not_use_radar_only_row_as_a_bypass(change):
+    raw = lead("a")
+    rows = project(raw)["rows"]
+    run = dict(run_id="r", date=DAY)
+    accepted = dict(lead_id="a", title=raw["title"], fact=FACT, url=URL)
+    radar = dict(run, accepted=[accepted])
+    req = digest.build_request([], radar, today=NOW.date())
+    if change == "duplicate":
+        req["radar"] *= 2
+    elif change == "version":
+        req["leads"] = [dict(digest._lead_row(raw), excerpt="另一版")]
+    elif change == "wrong_day":
+        req["today"] = "2026-12-20"
+    else:
+        req["radar"][0][change] = "另一份"
+    batch = dict(run_id="r", run_date=DAY, requests=[req])
+    _, dc = br.match({"leads": {"a": raw}}, rows, DAY, run, radar, run, batch)
+    assert "a" not in dc
+
+
+@pytest.mark.parametrize("field,before,after", [
+    ("trace_original_date", "2026-12-22", "2026-12-19"),
+    ("trace_original_date", "2026-12-16", "2026-12-19"),
+    ("trace_attempts_ref", "SEC 0001437749-26-035282", "SEC 0001437749-26-035283"),
+    ("radar_fact", "客戶還沒確認", "買方已確認"),
+    ("radar_company_ids", ["co:x"], ["co:y"]),
+    ("trace_origin_entity", "co:x", "co:y"),
+])
+def test_new_conclusion_keeps_evidence_even_without_original_url(monkeypatch, field, before, after):
+    from engine_b import leads, lead_state
+    raw = lead("x")
+    raw.update(status="researching", transitions=[], refs={field: before})
+    store = {"leads": {"x": raw}}
+    monkeypatch.setattr(leads, "_now", lambda: NOW.isoformat())
+    leads.advance(store, "x", "parked", ref=dict(research_change=NOTE, trace_requires_user="false"))
+    assert bool(project(raw)["rows"]) == (before != "2026-12-22")
+    other = lead_state.evidence_version(raw)
+    monkeypatch.setattr(leads, "_now", lambda: (NOW + timedelta(minutes=5)).isoformat())
+    if field in {"trace_original_date", "trace_attempts_ref", "radar_fact"}:
+        leads.annotate_refs(store, "x", refs={field: after})
+    else:
+        raw["refs"][field] = after
+    assert lead_state.evidence_version(raw) == other  # 既有轉述核對不跟著失效
+    out = br.project(store, START, NOW + timedelta(minutes=6))
+    assert out["rows"] == {} and out["skipped"] == {"版本或時間未核": 1}
+
+
+def thin_case():
+    from types import SimpleNamespace
+    from engine_b import leads
+    from tests.test_phase10_thin import NOW as at, subject
+    store = leads.empty_store()
+    lid, watch = subject(store)
+    period = SimpleNamespace(since=at - timedelta(days=1), until=at)
+    row = store["leads"][lid]
+    row["first_seen"] = (at - timedelta(hours=4)).isoformat()
+    return store, row, [watch], period
+
+
+@pytest.mark.parametrize("issue", ["seen", "changed", "published", "original", "original_link", "lead_link",
+                                    "new_text", "new_company", "new_source", "only_question", "directive_without_proof"])
+def test_same_verdict_across_thin_detail_app_and_mobile(tmp_path, issue):
+    from engine_b import lead_state
+    store, raw, watches, period = thin_case()
+    end = raw["transitions"][-1]
+    later = (period.until - timedelta(minutes=2)).isoformat()
+    if issue == "seen":
+        raw["first_seen"] = later
+    elif issue == "changed":
+        raw["content_updated_at"] = later
+    elif issue == "published":
+        raw["published_at"] = later
+    elif issue == "original":
+        raw["refs"]["trace_original_date"] = later
+    elif issue == "original_link":
+        raw["refs"]["trace_original_url"] = URL + "?token=DEMO"
+    elif issue == "lead_link":
+        raw["url"] = URL + "?token=DEMO"
+    elif issue == "directive_without_proof":
+        raw.update(source="directed:user", url="directed://XYZ/note")
+        raw["refs"]["early_source"] = end["early"]["early_source"] = "內部備忘"
+    end["research_evidence_version"] = lead_state.research_version(raw)
+    if issue == "new_text":
+        raw["raw_text"] = "換版，不能倒填"
+    elif issue == "new_company":
+        raw["company_id"] = "co:other"
+    elif issue == "new_source":
+        raw["refs"]["trace_attempts_ref"] = "SEC 0001437749-26-035283"
+    elif issue == "only_question":
+        raw["refs"]["research_change"] = "新判斷未核"
+    data = br.project(store, period.since, period.until, watches=watches)
+    assert not data["rows"] and sum(data["skipped"].values()) == 1
+    from crons import research_delivery
+    assert not list(research_delivery._recent(store, period))
+    bundle = early_cards.project(store, watches, {}, period)
+    [card] = bundle["cards"]
+    assert card["question"] == end["early"]["early_question"] and card["date"] == watches[0]["until"]
+    assert "待核" in card["status"] and not card.get("owner")
+    assert not any(card[k] for k in ("source", "url", "change", "checked", "evidence", "context"))
+    text = "\n".join(early_cards.brief(bundle, lambda s, n: s[:n]))
+    day = period.until.date()
+    early_cards.freeze(tmp_path / "brief.md", day, text, bundle)
+    app = early_cards.read(tmp_path, day, text)
+    mobile = phase10_daily.thin_html(app)
+    for v in (text, str(app), mobile):
+        assert "買方點名模組廠" not in v and "DEMO" not in v and "新判斷未核" not in v
+        assert card["question"] in v and card["date"] in v
+
+
+@pytest.mark.parametrize("scheme", ["directed", "https"])
+def test_research_with_a_public_document_and_existing_wait_survives_next_day(scheme):
+    from engine_b import lead_state
+    store, row, watches, period = thin_case()
+    if scheme == "directed":
+        row.update(source="directed:user", url="directed://XYZ/note")
+    row["transitions"][-1]["research_evidence_version"] = lead_state.research_version(row)
+    packet = br.project(store, period.since, period.until, watches=watches)
+    [result] = packet["rows"].values()
+    assert result["source"].startswith("https://") and "directed://" not in str(packet)
+    assert "買方點名模組廠" in result["note"]
+    period.since += timedelta(days=1)
+    period.until += timedelta(days=1)
+    assert not br.project(store, period.since, period.until, watches=watches)["rows"]
+    [card] = early_cards.project(store, watches, {}, period)["cards"]
+    assert not card["fresh"] and card["change"] == "買方點名模組廠" and card["url"].startswith("https://")
+
+
+def test_legacy_receipt_warns_without_inventing_a_new_version():
+    store, _, watches, period = thin_case()
+    bundle = early_cards.project(store, watches, {}, period)
+    assert "原件版號" in " ".join(early_cards.brief(bundle, lambda s, n: s[:n]))
+    assert "原件版號" in phase10_daily.thin_html(bundle)
+    data = br.project(store, period.since, period.until, watches=watches)
+    assert data["unversioned"] == 1
+
+
+@pytest.mark.parametrize("issue", ["late_receipt", "token", "new_date", "new_subject", "safe_directed", "private"])
+def test_compose_and_replay_never_resurrect_a_withdrawn_result(delivery_case, tmp_path, monkeypatch, issue):
+    from crons import research_delivery
+    from engine_b import event_watch, lead_state
+
+    board, store, _ = delivery_case
+    board["today"] = DAY
+    test, row, watches, _ = thin_case()
+    row["first_seen"] = (NOW - timedelta(hours=2)).isoformat()
+    end = row["transitions"][-1]
+    end["at"] = (NOW - timedelta(hours=1)).isoformat()
+    watches[0].update(until="2026-12-29", expires="2027-01-27")
+    if issue == "late_receipt":
+        row["first_seen"] = NOW.isoformat()
+    if issue == "token":
+        row["refs"]["trace_original_url"] = URL + "?token=DEMO"
+    if issue == "safe_directed":
+        row.update(source="directed:user", url="directed://XYZ/note")
+    end["research_evidence_version"] = lead_state.research_version(row)
+    if issue == "new_date":
+        row["refs"]["trace_original_date"] = "2026-12-16"
+    if issue == "new_subject":
+        row["entities"] = {"company_ids": ["co:old"]}
+    if issue == "private":
+        row["refs"]["trace_storage_permission"] = "local_only"
+    store["leads"] = test["leads"]
+    monkeypatch.setattr(event_watch, "load_watches", lambda: {"watches": watches})
+    delta = additions.Additions(START, NOW, candidate_board=board)
+    monkeypatch.setattr(additions, "collect", lambda **_: delta)
+    monkeypatch.setattr(heartbeat, "watch_today_counts", lambda **_: {})
+    bundle = {}
+    text = daily_brief.compose_brief(now=NOW, summary="Daily", snapshot={}, heartbeat_dir=tmp_path,
+                                     run_record_path=None, early_out=bundle)
+    sent(tmp_path, text, bundle)
+    outcomes = [text, str(early_cards.read(tmp_path, DAY, text)), phase10_daily.render(tmp_path, DAY),
+                "\n".join(research_delivery.collect(delta, full=True))]
+    for value in outcomes:
+        assert ("買方點名模組廠" in value) == (issue == "safe_directed")
+        assert (end["early"]["early_question"] in value) == (issue not in {"private", "safe_directed"} or
+                                                              (issue == "safe_directed" and value != text))
+        assert "DEMO" not in value and "directed://" not in value
+    assert ("可列 1 則" in text) == (issue == "safe_directed")
+    assert ("原件待核" in text) == (issue not in {"safe_directed", "private"})
+
+
+@pytest.mark.parametrize("field,value", [
+    ("trace_user_document", "private"), ("trace_storage_permission", "local_only"),
+    ("storage_permission", "restricted"), ("trace_access_method", "user_document"),
+    ("trace_requires_user", "true"), ("trace_requires_user", None),
+])
+def test_relaxing_restrictions_does_not_publish_an_earlier_result(monkeypatch, field, value):
+    from engine_b import leads
+
+    row = dict(lead("locked"), status="researching", transitions=[], refs={})
+    store = {"leads": {"locked": row}}
+    monkeypatch.setattr(leads, "_now", lambda: NOW.isoformat())
+    if value is not None:
+        row["refs"][field] = value
+    change = dict(research_change=NOTE)
+    if field != "trace_requires_user":
+        change["trace_requires_user"] = "false"
+    leads.advance(store, "locked", "parked", ref=change)
+    assert row["transitions"][-1]["research_public"] is False
+    row["refs"].pop(field, None)
+    row["refs"]["trace_requires_user"] = "false"
+    assert not project(row)["rows"]
+
+
+@pytest.mark.parametrize("state", ["resolved", "private", "now_private", "new", "old_private"])
+def test_answered_questions_are_readable_without_new_work(monkeypatch, state):
+    from types import SimpleNamespace
+    from engine_b import early_research, leads, lead_state
+    from crons import research_delivery
+
+    row = dict(lead("answered"), status="researching", transitions=[], refs={})
+    store = {"leads": {"answered": row}}
+    monkeypatch.setattr(leads, "_now", lambda: NOW.isoformat())
+    change = dict(research_change=NOTE, trace_requires_user="false", trace_gap="resolved",
+                  trace_status="original_obtained")
+    if state in ("private", "old_private"):
+        change["trace_storage_permission"] = "local_only"
+    leads.advance(store, "answered", "parked", ref=change)
+    if state == "new":
+        row["title"] += "更正"
+    if state == "now_private":
+        row["refs"]["trace_storage_permission"] = "local_only"
+    if state == "old_private":
+        row["refs"].pop("trace_storage_permission")
+    assert lead_state.public_original(row) == (state not in {"private", "now_private"})
+    assert not early_research.public_access(row["refs"])
+    assert not early_research.active(store, [], NOW)[0]
+    visible = state == "resolved"
+    assert bool(project(row)["rows"]) == visible
+    period = SimpleNamespace(since=START, until=NOW)
+    assert bool(list(research_delivery._recent(store, period))) == visible
+
+
+def test_directed_only_with_the_public_original_it_used(monkeypatch):
+    from engine_b import leads
+    row = dict(lead("named"), status="researching", transitions=[], refs={},
+               source="directed:user", url="directed://named/idea")
+    monkeypatch.setattr(leads, "_now", lambda: NOW.isoformat())
+    store = {"leads": {"named": row}}
+    leads.advance(store, "named", "parked", ref=dict(
+        research_change=NOTE, trace_requires_user="false", trace_status="original_obtained",
+        trace_original_url=URL, trace_original_date="2026-12-18"))
+    sealed = project(row)
+    assert sealed["rows"]["named"]["source"] == sealed["rows"]["named"]["link"] == URL
+    assert "directed://" not in str(sealed)
+    row["refs"]["trace_original_url"] = URL + "/changed"
+    assert not project(row)["rows"]
+
+
+@pytest.mark.parametrize("case", ["fired", "expired", "duplicate", "rekey", "new_day", "right_then_private",
+                                  "private_then_open", "moved", "hint", "error", "review_ok"])
+def test_one_read_for_questions_detail_and_summary(delivery_case, tmp_path, monkeypatch, case):
+    from engine_b import event_watch, lead_state
+    from crons import research_delivery
+    board, store, _ = delivery_case
+    board["today"] = DAY
+    sample, row, watches, _ = thin_case()
+    store["leads"] = sample["leads"]
+    row["first_seen"] = (NOW - timedelta(hours=4)).isoformat()
+    end, w = row["transitions"][-1], watches[0]
+    end["at"] = (NOW - timedelta(hours=1)).isoformat()
+    w.update(until="2026-12-25", expires="2027-01-23")
+    end["research_public"] = case != "private_then_open"
+    end["research_evidence_version"] = lead_state.research_version(row)
+    end["research_wait_version"] = lead_state.research_wait_version(w)
+    if case == "fired":
+        w["status"] = "fired"
+    if case == "expired":
+        w["until"] = DAY
+    if case == "duplicate":
+        watches.append(dict(w, wake_lead="other"))
+    if case == "rekey":
+        w["watch_id"] = "ew_new"
+    if case == "new_day":
+        w["until"] = "2026-12-27"
+    if case == "right_then_private":
+        row["refs"]["trace_storage_permission"] = "private"
+    if case == "moved":
+        w["entities"] = ["co:other"]
+    if case == "hint":
+        w["poll"]["query_hint"] = "另一題"
+    delta = additions.Additions(START, NOW, candidate_board=board)
+    monkeypatch.setattr(additions, "collect", lambda **_: delta)
+    monkeypatch.setattr(heartbeat, "watch_today_counts", lambda **_: {})
+    reads = []
+
+    def load():
+        reads.append(True)
+        if case == "error":
+            raise OSError
+        return {"watches": watches}
+
+    monkeypatch.setattr(event_watch, "load_watches", load)
+    handoff = {}
+    summary = "\n".join(research_delivery.collect(delta, store=store, handoff=handoff))
+    assert len(reads) == 1
+    bundle = {}
+    text = daily_brief.compose_brief(now=NOW, summary="Daily", snapshot={}, heartbeat_dir=tmp_path,
+                                     run_record_path=None, early_out=bundle)
+    sent(tmp_path, text, bundle)
+    valid = case == "review_ok"
+    assert ("短版逐題列 1 則" in text) == valid
+    assert bool(handoff["rows"]) == valid
+    assert len(handoff["shown"]) == int(valid)
+    for part in (summary, text, str(early_cards.read(tmp_path, DAY, text)), phase10_daily.render(tmp_path, DAY),
+                 "\n".join(research_delivery.collect(delta, full=True))):
+        assert ("買方點名模組廠" in part) == valid
+        if case in {"new_day", "rekey"}:
+            assert "待驗問題" in part and w["until"] in part
+        elif not valid:
+            assert end["early"]["early_question"] not in part
+    if case == "error":
+        assert "研究回看未完成" in text
+
+
+def test_only_whole_notes_really_printed_are_counted(delivery_case, tmp_path, monkeypatch):
+    from tests.test_phase10_thin import subject
+    from engine_b import event_watch
+    board, store, _ = delivery_case
+    board["today"] = DAY
+    store["leads"].clear()
+    watches, ids = [], []
+    for i, note in enumerate(["機櫃｜只確認廠務", "付款｜" + "金額待確認" * 48, "水冷｜買方未公開"]):
+        lid, w = subject(store, i)
+        w.update(until="2026-12-23", expires="2027-01-21")
+        watches.append(w)
+        ids.append(lid)
+        row = store["leads"][lid]
+        row["first_seen"] = (NOW - timedelta(hours=4)).isoformat()
+        row["transitions"][-1]["at"] = (NOW - timedelta(hours=1, minutes=3-i)).isoformat()
+        row["transitions"][-1]["research_change"] = row["refs"]["research_change"] = note
+    monkeypatch.setattr(additions, "collect", lambda **_: additions.Additions(START, NOW, candidate_board=board))
+    monkeypatch.setattr(event_watch, "load_watches", lambda: {"watches": watches})
+    monkeypatch.setattr(heartbeat, "watch_today_counts", lambda **_: {})
+    bundle = {}
+    text = daily_brief.compose_brief(now=NOW, summary="Daily", snapshot={}, heartbeat_dir=tmp_path,
+                                     run_record_path=None, early_out=bundle)
+    assert "可列 3 則，短版逐題列 1 則" in text and "水冷" not in text
+    assert bundle["research"]["shown"] == ids[:1] and not any(lid in str(bundle["cards"]) for lid in ids)
+    sent(tmp_path, text, bundle)
+    checked = early_cards.read(tmp_path, DAY, text)["research"]
+    assert [r["shown"] for group in checked for r in group] == [True, False, False]
+    assert "水冷" in phase10_daily.render(tmp_path, DAY)
+
+
+@pytest.mark.parametrize("case", ["same", "second", "swapped", "removed", "broken", "wrong_date", "other_run",
+                                  "two_sentences", "old_impact", "changed_rights"])
+def test_app_impact_uses_only_the_frozen_batch(delivery_case, tmp_path, monkeypatch, case):
+    from webapp.materialize import materialize_daily
+    from webapp.store import StateArtifactStore
+
+    _, store, _ = delivery_case
+    _, _, files = news_copy(delivery_case, tmp_path, monkeypatch)
+    impact = dict(schema=digest.IMPACT_SCHEMA, date="2026-12-20" if case == "wrong_date" else DAY,
+                  run_id="bad" if case == "other_run" else "one",
+                  rows=[dict(lead_id="r", title="本輪公開標題", readings={"tech:chip": ["文章"]})])
+    files.update(impact=impact)
+    if case == "two_sentences":
+        note = "高力只核到用途。未確認訂單，不能據此提高出貨預期。"
+        row = store["leads"]["r"]
+        row["refs"]["research_change"] = row["transitions"][-1]["research_change"] = note
+    if case == "old_impact":
+        impact["rows"][0]["title"] += "\n"
+    if case == "changed_rights":
+        store["leads"]["r"]["refs"]["trace_user_document"] = "private"
+    files["radar"]["summary"] = {"new": 1}
+    files["digest"]["summary"] = {"kept": 1}
+    for stem, doc in files.items():
+        (tmp_path / f"{stem}_{DAY}.json").write_text(json.dumps(doc), encoding="utf8")
+    bundle = {}
+    text = daily_brief.compose_brief(now=NOW, summary="Daily", snapshot={}, heartbeat_dir=tmp_path,
+                                     run_record_path=tmp_path / f"daily_run_{DAY}.json", early_out=bundle)
+    sent(tmp_path, text, bundle)
+    store["leads"]["r"]["refs"]["radar_fact"] = "不該從現帳借來的新說法"
+    for stem, doc in files.items():
+        path = tmp_path / f"{stem}_{DAY}.json"
+        if case == "removed":
+            path.unlink()
+        elif case in {"second", "swapped"}:
+            doc["summary"] = {"new": 99, "kept": 99}
+            if case == "second":
+                doc["run_id"] = "two"
+            path.write_text(json.dumps(doc).replace("tech:chip", "tech:other"), encoding="utf8")
+    if case == "broken":
+        (tmp_path / f"early_cards_{DAY}.json").unlink()
+    _, ready = materialize_daily(store=StateArtifactStore(tmp_path / "state"), day=NOW.date(), heartbeat_dir=tmp_path,
+                                 leads=store["leads"], decisions_path=tmp_path / "decisions", pool_path=tmp_path / "pool")
+    shown = ready["touched"]
+    assert "不該從現帳" not in str(shown) and "tech:other" not in str(shown)
+    if case in {"wrong_date", "other_run", "broken"}:
+        assert shown["absence"] and not shown["groups"]
+    elif case in {"changed_rights", "old_impact"}:
+        assert "標題未核" in str(shown) and "只核到用途" not in str(shown)
+    elif case == "two_sentences":
+        assert note in text and note in str(shown)
+    else:
+        assert shown["groups"][0]["node"] == "tech:chip" and "只核到用途" in str(shown)
+    if case != "broken":
+        assert ready["radar"]["new"] == ready["digest"]["summary"]["kept"] == 1
+    else:
+        assert not ready["radar"] and not ready["digest"]["present"]
+
+
+@pytest.mark.parametrize("token", ["DIRECTED://named/NEVER", "deep-dive://named/NEVER"])
+def test_local_reference_is_never_a_readable_note_or_question(token):
+    assert "NEVER" not in br.public_message("外部報導 " + token + "，待查")
+    assert not project(lead("x", note="消息 " + token))["rows"]
+    store, row, watches, period = thin_case()
+    end = row["transitions"][-1]
+    end["early"]["early_question"] = row["refs"]["early_question"] = token
+    assert not br.project(store, period.since, period.until, watches=watches)["rows"]
+    assert not early_cards.project(store, watches, {}, period)["cards"]
+
+
+def test_clean_display_cannot_join_another_title():
+    title = "設備完工\n但是沒有客戶公告。@public https://example.org/news/1"
+    raw = dict(lead("r"), title=title)
+    store = {"leads": {"r": raw}}
+    run = dict(date=DAY, run_id="one")
+    other = title.replace("/1", "/2")
+    assert br._headline(title) == br._headline(other) and "沒有客戶公告" in br._headline(title)
+    for text in (title, other):
+        impact = dict(run, rows=[dict(lead_id="r", title=text, nodes_named=["tech:chip"])])
+        for bound in ({}, project(raw)["rows"]):
+            view = br.market_snapshot(DAY, run, None, None, impact, bound, store=store, until=NOW)
+            frozen = br.read_market(dict(market=view, run_id="one"), DAY)["impact"]["rows"][0]["title"]
+            if text != title:
+                assert "標題未核" in frozen
+            elif bound:
+                assert NOTE in frozen
+            else:
+                assert "原訊待核" in frozen and "沒有客戶公告" in frozen
+            assert "https://" not in frozen and "@public" not in frozen

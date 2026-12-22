@@ -2863,8 +2863,6 @@ def materialize_daily(*, store: StateArtifactStore | None = None, day: date | No
             leads = leads_mod.load().get("leads") or {}
         except Exception:  # noqa: BLE001 — 讀不到：「碰到哪一層」只少了一句的事實欄，「圖上還沒有的層」整塊缺席
             leads = None
-    touched = touched_block(load_impact(day, out_dir=folder), day=day, leads=leads or {},
-                            layer_names=layer_names, layer_order=layer_order)
     # 不拆的紀錄（讀②修正 C；唯讀 `engine_b.missing_layers` 的帳）：讀不到就全部照列並說一句，不當成「沒有人說過不拆」
     from engine_b import missing_layers as ml
 
@@ -2899,14 +2897,27 @@ def materialize_daily(*, store: StateArtifactStore | None = None, day: date | No
         except OSError:
             return None
 
-    receipt_text = text(f"radar_{day.isoformat()}.json")
-    try:
-        radar_summary = (json.loads(receipt_text) or {}).get("summary") if receipt_text else None
-    except ValueError:
-        radar_summary = None
     # private 路徑在組 artifact **之前**遮（digest 算的是遮過的內容；遮在後面會讓讀取端的 digest 對不上）
     brief_md = text(f"brief_{day.isoformat()}.md")
     from crons.early_cards import read as read_cards
+    market = {}
+    frozen = read_cards(folder, day, brief_md, market=market)
+    sealed = "**本輪查核**" in (brief_md or "")
+    if sealed:
+        # 有同批交付的短版只讀組稿時留下的對照。當日重跑不得把另一輪消息貼到舊短版。
+        impact = market.get("impact") or {"error": "同批影響對照未核"}
+        digest, radar_summary = market.get("digest"), market.get("radar")
+        impact_leads = {}
+    else:
+        receipt_text = text(f"radar_{day.isoformat()}.json")
+        try:
+            radar_summary = (json.loads(receipt_text) or {}).get("summary") if receipt_text else None
+        except ValueError:
+            radar_summary = None
+        impact, digest = load_impact(day, out_dir=folder), load_digest(day, out_dir=folder)
+        impact_leads = leads or {}
+    touched = touched_block(impact, day=day, leads=impact_leads, layer_names=layer_names, layer_order=layer_order,
+                            sealed=sealed)
     from .research_updates import build as research_updates
     try:
         board, fresh = target.read("candidates")
@@ -2916,8 +2927,8 @@ def materialize_daily(*, store: StateArtifactStore | None = None, day: date | No
         updates = {"absence": f"個股變化未核（{type(exc).__name__}）"}
     payload = build_daily_artifact(day=day, brief_md=redact_private_paths(brief_md) if brief_md else None,
                                    research_updates=redact_private_paths(updates),
-                                   early_cards=redact_private_paths(read_cards(folder, day, brief_md)),
-                                   digest=load_digest(day, out_dir=folder), radar_summary=radar_summary,
+                                   early_cards=redact_private_paths(frozen),
+                                   digest=digest, radar_summary=radar_summary,
                                    touched=touched, missing_layers=missing, generated_at=generated_at)
     return target.write(payload), payload
 

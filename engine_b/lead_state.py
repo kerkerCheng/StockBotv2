@@ -4,8 +4,9 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from datetime import date, datetime
 
-from .early_research import public_access, public_url
+from .early_research import TPE, public_research, public_url
 
 
 def digest(obj):
@@ -75,8 +76,7 @@ def public_original(row):
         return False
     # 尚未追源的公開收件只有來源，可能沒有 trace_requires_user。已追源的沿用當下限制。
     if any(k.startswith("trace_") for k in refs):
-        # 原題已解只終止早期追查。核對其他題目時仍要驗公開權限。
-        return public_access({**refs, "trace_gap": None} if refs.get("trace_gap") == "resolved" else refs)
+        return public_research(refs)
     return not refs.get("storage_permission")
 
 
@@ -136,6 +136,43 @@ def evidence_version(other):
     if "trace_original_url" in refs:
         identity.append([refs.get(k) for k in ("trace_original_url", "trace_original_date", "trace_origin_entity")])
     return digest(identity)
+
+
+def published_by(value, checked):
+    """缺發布日仍為未知。日級資料只比日期，精確時間必須能換到同一時區。"""
+    if value is None or value == "":
+        return True
+    if not isinstance(value, str) or checked.utcoffset() is None:
+        return False
+    try:
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+            return date.fromisoformat(value) <= checked.astimezone(TPE).date()
+        stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return stamp.utcoffset() is not None and stamp <= checked
+    except (ValueError, OverflowError):
+        return False
+
+
+def research_version(row):
+    """一份結論依賴的原件、主體與引文。與初篩承接不同，沒有網址的原件也要綁日期。"""
+    refs = row.get("refs") or {}
+    end = (row.get("transitions") or [{}])[-1]
+    evidence = {k: row.get(k) for k in (
+        "lead_id", "source", "url", "title", "raw_text", "media", "first_seen", "published_at",
+        "content_updated_at", "source_class", "form_type", "company_id", "entities")}
+    citations = {k: v for k, v in refs.items() if k.startswith(("radar_", "trace_original_", "early_"))
+                 or k in {"trace_origin_entity", "trace_attempts_ref", "trace_trigger_entities", "source_doc",
+                          "trace_trigger_kind", "trace_next_trigger", "trace_requires_user", "trace_user_document",
+                          "trace_access_method", "trace_storage_permission", "storage_permission",
+                          "origin_event", "trace_status", "trace_gap", "research_change"}}
+    return digest([evidence, citations, {k: end.get(k) for k in ("at", "to", "research_change", "early")}])
+
+
+def research_wait_version(watch):
+    """題目與期限相同才沿用查核。日常輪詢紀錄及上次查詢時間不改變問題。"""
+    return digest([(watch.get("poll") or {}).get("query_hint"),
+                   *(watch.get(k) for k in ("watch_id", "wake_lead", "created_at", "kind",
+                                            "entities", "until", "expires", "retargets"))])
 
 
 def reviewed(row, store, kind):

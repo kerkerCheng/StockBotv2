@@ -14,7 +14,9 @@ URL = "https://example.org/report"
 
 
 def subject(store, i=0, gap="not_disclosed"):
-    lid, _ = leads.register(store, source="x:test", url=f"{URL}/{i}")
+    # 這張舊卡的查核在三小時前，收件必須更早。晚於查核的反例見本輪交付測試。
+    lid, _ = leads.register(store, source="x:test", url=f"{URL}/{i}",
+                            seen_at=(NOW - timedelta(hours=4)).isoformat())
     q = dict(early_question="哪家公司能接到外購的量？", early_confirm="買方點名且有重複採購",
              early_source="買方公告第二段 " + URL, early_disproof="買方自製", next="看採購公告")
     stamp = (NOW - timedelta(hours=3, minutes=-i)).isoformat()

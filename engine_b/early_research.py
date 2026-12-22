@@ -19,25 +19,50 @@ def public_url(value):
         u = urlsplit(value)
         return bool(u.scheme == "https" and not u.username and not u.password and not u.port
                     and re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z]{2,}", u.netloc.lower())
-                    and u.netloc.split(".")[-1].lower() not in {"localhost", "local", "internal", "lan"}
+                    and u.netloc.split(".")[-1].lower() not in {
+                        "localhost", "local", "internal", "lan", "home", "arpa", "localdomain", "corp", "onion"}
                     and not re.search(r"(?:token|password|secret|signature|credential|auth|sig|api[_-]?key)=|@|[\x00-\x1f]",
                                       unquote(value), re.I))
     except ValueError:
         return False
 
 
-def public_text(value):
-    return isinstance(value, str) and bool(value.strip()) and not re.search(
-        r"[\r\n@]|[A-Za-z]:[\\/](?!/)|library[/\\]|(?:/Users|/home)/|file:|(?:token|secret|password|api[_-]?key)\s*=",
-        value, re.I)
+def public_text(value, *, for_search=False):
+    """搜尋提示與公開摘要共用。先辨識公開網址，其他文字不得帶位置或憑證。"""
+    if not isinstance(value, str) or not value.strip():
+        return False
+    text = unquote(value)
+    if re.search(r"[\x00-\x1f\\@]|(?:token|secret|password|signature|credential|auth|sig|api[_-]?key)\s*=",
+                 text, re.I):
+        return False
+    # 只有通過同一公開直連核對的網址可以有協定與目錄。保留日期與 B/B、DC/DC 等常用寫法。
+    plain = re.sub(r"https?://[^\s，。！？、））》]+",
+                   lambda m: " " if public_url(m[0]) else m[0], text, flags=re.I)
+    plain = re.sub(r"</[a-zA-Z][\w-]*>", " ", plain)  # 引文中的結尾標籤留給畫面跳脫。
+    if re.search(
+        r"(?:file|directed|deep-dive):|library/|[.:~/]/|(?<![\w-])(?:\.[\w-]+)?/[\w.-]"
+        r"|/[\w. -]*\.[a-z_]|/\.{1,2}(?:/|$)|%(?:25|2f|5c)", plain, re.I):
+        return False
+    if for_search and "/" in plain:
+        # 送查時只許可辨識的日期、比值、縮寫與並列用法。無法區分相對路徑就留在本機。
+        plain = re.sub(r"(?<=\d)/(?=\d)|(?<=\s)/(?=\s)|(?<=[\u3400-\u9fff])/(?=[\u3400-\u9fff])", " ", plain)
+        plain = re.sub(r"(?<![a-zA-Z0-9_.-])[A-Z0-9-]+(?:/[A-Z0-9-]+)+(?![a-zA-Z0-9_.-])", " ", plain)
+        if "/" in plain:
+            return False
+    return True
 
 
-def public_access(refs):
-    """追查、回醒和每日投影一律重讀目前權限，缺明示時不沿用歷史判斷。"""
-    return (explicitly_public(refs) and refs.get("trace_gap") not in {"restricted", "resolved"}
+def public_research(refs):
+    """研究完成仍可交付。是否可以公開，取決於原件和當時與現在的權限。"""
+    return (explicitly_public(refs) and refs.get("trace_gap") != "restricted"
             and not refs.get("trace_user_document") and not refs.get("storage_permission")
             and refs.get("trace_access_method") in {None, "official_public_download"}
             and refs.get("trace_storage_permission") in {None, "repo_excerpt"})
+
+
+def public_access(refs):
+    """已解答的題目不再派查或回醒。"""
+    return refs.get("trace_gap") != "resolved" and public_research(refs)
 
 
 def wait_date(watch):
@@ -53,13 +78,14 @@ def wait_date(watch):
     return due
 
 
-def active(store, watches, now):
-    """由最新原件及單一有效等待決定能否續查。讀取與記錄用同一條件。"""
+def active(store, watches, now, *, include_questions=False):
+    """研究仍須原結論一致。交付可另保留未改、仍公開且有有效等待的問題。"""
     from . import event_watch, leads
 
     day = now.astimezone(TPE).date()
-    by_lead = defaultdict(list)
+    by_lead, counts = defaultdict(list), Counter()
     for w in watches:
+        counts[w.get("watch_id")] += 1
         if w.get("wake_lead") and w.get("status") in {"active", "fired"}:
             by_lead[w["wake_lead"]].append(w)
     rows, skipped = [], Counter()
@@ -69,10 +95,11 @@ def active(store, watches, now):
         if not q or row.get("status") != "parked" or end.get("to") != "parked":
             continue
         refs = row.get("refs") or {}
-        if (row.get("lead_id") != lid or not public_access(refs)
+        changed = refs.get("research_change") != end.get("research_change")
+        if (row.get("lead_id") != lid or end.get("research_public", True) is not True or not public_access(refs)
                 or refs.get("trace_gap") not in {"not_disclosed", "future_event"}
                 or refs["trace_gap"] != end.get("trace_gap")
-                or not public_text(end.get("research_change")) or refs.get("research_change") != end["research_change"]
+                or not public_text(end.get("research_change")) or (changed and not include_questions)
                 or refs.get("trace_status") not in {"partial", "original_obtained", "isolated_tier_3",
                                                     "tier_1_2_honest_passthrough", "awaiting_named_disclosure"}
                 or any(not public_text(q.get(f)) or q[f] != refs.get(f) for f in EARLY)
@@ -89,7 +116,7 @@ def active(store, watches, now):
             continue
         watch = matches[0]
         hint = (watch.get("poll") or {}).get("query_hint")
-        if (not watch.get("watch_id") or hint != q["next"][:200]
+        if (not watch.get("watch_id") or counts[watch["watch_id"]] != 1 or hint != q["next"][:200]
                 or watch.get("kind") not in event_watch.TRACE_WATCH_KINDS
                 or leads.trace_wait_plan(row) != (watch["kind"], sorted(watch.get("entities") or []))):
             skipped["等待條件異動"] += 1
@@ -123,7 +150,7 @@ def active(store, watches, now):
             continue
         todo = (last["action"] != "等事件" and previous.astimezone(TPE).date() < day
                 if last else refs["trace_gap"] == "not_disclosed")
-        rows.append(dict(lid=lid, question=q, end=end, due=due.isoformat(), last=last, todo=todo,
+        rows.append(dict(lid=lid, question=q, end=end, watch=watch, due=due.isoformat(), last=last, todo=todo and not changed,
                          version=version, token=f"{version[:24]}-{len(checks)}", order=previous))
     return sorted(rows, key=lambda x: (x["order"], x["lid"])), skipped
 

@@ -20,7 +20,7 @@ FIELDS = ("name", "status", "change", "question", "confirm", "disproof", "date",
 
 def clean(value):
     text = " ".join(str(value or "").split())
-    if re.search(r"(?i)(library[/\\]|[a-z]:[/\\](?!/)|(?:/Users|/home)/|@|file:|https?://)", text):
+    if not early.public_text(text) or re.search(r"(?i)(?:https?|directed)://", text):
         return ""
     text = re.sub(r"\b(?:ew_\d+(?:-\d+)*|lead_[a-f0-9]+|co:[a-z0-9_]+)\b", "", text)
     return " ".join(text.strip("｜、 ").split())
@@ -91,9 +91,12 @@ def _bind(card, row, day):
     card["context"] = "｜".join(filter(None, [why, reason]))
 
 
-def project(store, watches, board, add):
+def project(store, watches, board, add, *, verified=None, mentions=None):
+    from crons.brief_research import verify_early
+
     watches = list(watches)
-    cases, skipped = early.active(store, watches, add.until)
+    cases, omitted = verified or verify_early(store, watches, add.until)
+    skipped = omitted.copy()
     cards, used = [], set()
     missing = {}
     day = add.until.astimezone(early.TPE).date()
@@ -129,11 +132,25 @@ def project(store, watches, board, add):
             continue
         missing[r["company_id"]] = r
     subjects = _subjects(board, day, add, missing, skipped)
-    for x in cases:
+    for x, (result, problem) in cases.values():
         row = store["leads"][x["lid"]]
         q, end, last = x["question"], x["end"], x["last"]
-        headline, _, change = (end.get("research_change") or "").partition("｜")
+        if problem:
+            # 只保留已核過使用權、原問句及期限的等待。不帶回舊答案、網址或猜測的公司。
+            question = clean(q["early_question"])
+            if not question:
+                skipped["文字未核"] += 1
+                continue
+            blank = dict.fromkeys(FIELDS, "")
+            blank.update(name="待驗問題", question=question, status=f"原件待核 · {problem} · {x['due']}",
+                         date=x["due"], next="重核本次查核用的原件與版本", kind="early",
+                         fresh=additions._inside(end["at"], add.since, add.until))
+            cards.append(blank)
+            continue
+        headline, _, change = result["note"].partition("｜")
         label, url = source(q["early_source"])
+        if str(row.get("source")).startswith("directed:") and result["link"] == result["source"]:
+            label, url = "公開原件", result["source"]
         # 先核整篇涉及的公司，不能只剩一家公司在缺 X 就把新聞歸給它。
         declared = given(row)
         explicit = row.get("company_id") or (row.get("refs") or {}).get("radar_company_ids")
@@ -145,7 +162,12 @@ def project(store, watches, board, add):
         if owner:
             status = f"{owner['ticker']} · {_missing_label(owner)}"
             wait = owner["watch"]
-            status += " · 主等待 " + str(wait.get("until") or wait.get("expires") or "待核")
+            status += (" · 主等待 " + wait["until"] if wait.get("until")
+                       else " · 主等待到期 " + str(wait.get("expires") or "待核"))
+        if x["watch"]["kind"] != "date":
+            status += " · 等新文件，日期為到期日"
+        if "research_evidence_version" not in end:
+            status += " · 舊件未留原件版號"
         stamp = (last or end)["at"]
         changed = additions._inside(stamp, add.since, add.until)
         action = last["action"] if last else ("待主動追查" if x["todo"] else "等事件")
@@ -164,6 +186,9 @@ def project(store, watches, board, add):
         if subject:
             _bind(card, subject, day)
         cards.append(card)
+        if mentions is not None and not last:
+            # 只在本次組稿傳遞原卡、原題與全文，不在交付資料放內部識別。
+            mentions.append((card, x["lid"], result["note"]))
         if owner:
             used.add(owner["company_id"])
     # 缺 X 只列原研究，不自行賦予 A 假設。當日舊案與公司合讀時保留另一個期限。
@@ -175,21 +200,29 @@ def project(store, watches, board, add):
         if not why:
             skipped["缺 X 敘事待核"] += 1
             continue
-        cards.append(dict(name=clean(row["ticker"]), status=_missing_label(row),
+        status = _missing_label(row) + ("" if w.get("until") else " · 等新文件，日期為到期日")
+        cards.append(dict(name=clean(row["ticker"]), status=status,
                           change=why, question="", confirm="", disproof="", date=str(w.get("until") or w.get("expires") or ""),
                           next=clean(row.get("gate_blocked_at")), source="當日候選板 · 原敘事", url="",
                           checked="", evidence="", conditions=_conditions(row), context="", fresh=False, kind="missing"))
     cards.sort(key=lambda c: not c["fresh"])
-    return dict(cards=cards, skipped=dict(skipped), pending=sum(x["todo"] for x in cases))
+    return dict(cards=cards, skipped=dict(skipped), pending=sum(x["todo"] for x, _ in cases.values()))
 
 
-def brief(bundle, short):
+def brief(bundle, short, *, mentions=(), printed=None):
     active = [c for c in bundle["cards"] if c["kind"] == "early"]
     fresh = [c for c in active if c["fresh"]]
     lines = []
     if active:
         lines.append(f"**A 軌薄卡** 新增或更新 {len(fresh)}｜待主動查 {bundle['pending']}｜APP「每日」展開")
         for c in fresh[:2]:
+            ref = next(((lid, note) for card, lid, note in mentions if card is c), None)
+            if ref and short(ref[1], 118) == ref[1]:
+                line = f"**A 軌待驗** {ref[1]}｜{short(c['status'], 52)}"
+                if printed is not None:
+                    printed[ref[0]] = line
+                lines.append(line)
+                continue
             lines.append(f"**{short(c['name'], 32)}** {short(c['checked'] or c['change'] or c['question'], 86)}"
                          f"｜{short(c['status'], 52)}")
         if len(fresh) > 2:
@@ -214,6 +247,8 @@ def file_digest(folder, day):
 def freeze(path: Path, day, text, bundle):
     data = dict(day=str(day), brief_digest=_digest(text), **bundle)
     data["cards_digest"] = _digest(json.dumps(data["cards"], sort_keys=True))
+    if "research" in data:
+        data["research_digest"] = _digest(json.dumps(data["research"], sort_keys=True))
     with NamedTemporaryFile(mode="w", dir=path.parent, encoding="utf8", delete=False) as f:
         json.dump(data, f, ensure_ascii=False)
     tmp = Path(f.name)
@@ -223,11 +258,72 @@ def freeze(path: Path, day, text, bundle):
         tmp.unlink(missing_ok=True)
 
 
-def _frozen(folder, day, text, send):
-    path = folder / f"early_cards_{day}.json"
-    raw = path.read_bytes()
-    if send is not None and send.get("early_cards_digest") != hashlib.sha256(raw).hexdigest():
+def delivered(day, text, send):
+    """APP 可以晚於寄送更新。只有完整收據能證明哪份文字真的送過。"""
+    if not isinstance(send, dict) or send.get("date") != str(day) or send.get("status") != "sent":
+        return False
+    receipt = send.get("receipt")
+    if not isinstance(receipt, dict) or receipt.get("status") != "sent":
+        return False
+    total, sent = receipt.get("total_parts"), receipt.get("sent_parts")
+    return (type(total) is int and total > 0 and type(sent) is int and total == sent
+            and bool(text.strip()) and receipt.get("brief_digest") == _digest(text))
+
+
+def sent_text(folder, day, send):
+    if date.fromisoformat(str(day)).isoformat() != str(day):
+        raise ValueError("日期格式不符")
+    for base in (folder, folder / "sent"):
+        try:
+            text = (base / f"brief_{day}.md").read_text(encoding="utf-8-sig")
+        except (OSError, UnicodeError):
+            continue
+        if delivered(day, text, send):
+            return text
+    raise ValueError("短版與完整投遞收據未對上，拒絕標為實寄版")
+
+
+def _preserve(path, body):
+    with NamedTemporaryFile(mode="wb", dir=path.parent, delete=False) as f:
+        tmp = Path(f.name)
+        f.write(body)
+    try:
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def preserve_sent(folder, day, record):
+    """只有收尾需更新 APP 才保留原件。不能拿備份當新收據。"""
+    dest = folder / "sent"
+    text = (folder / f"brief_{day}.md").read_text(encoding="utf-8-sig")
+    if not delivered(day, text, record):
         raise ValueError
+    dest.mkdir(exist_ok=True)
+    _preserve(dest / f"brief_{day}.md", text.encode("utf8"))
+    if record.get("early_cards_digest"):
+        raw = (folder / f"early_cards_{day}.json").read_bytes()
+        if hashlib.sha256(raw).hexdigest() != record["early_cards_digest"]:
+            raise ValueError
+        _preserve(dest / f"early_cards_{day}.json", raw)
+
+
+def _frozen(folder, day, text, send):
+    name = f"early_cards_{day}.json"
+    if send is None:
+        raw = (folder / name).read_bytes()
+    else:
+        # 單純比對當前薄卡只要檔案指紋。要回到收尾之前的原件須有完整投遞證明。
+        bases = (folder, folder / "sent") if delivered(day, text, send) else (folder,)
+        for base in bases:
+            try:
+                raw = (base / name).read_bytes()
+            except OSError:
+                continue
+            if send.get("early_cards_digest") == hashlib.sha256(raw).hexdigest():
+                break
+        else:
+            raise ValueError
     value = json.loads(raw.decode("utf8"))
     if (value["day"] != str(day) or value["brief_digest"] != _digest(text)
             or value["cards_digest"] != _digest(json.dumps(value["cards"], sort_keys=True))):
@@ -237,17 +333,8 @@ def _frozen(folder, day, text, send):
 
 def sent_focus(folder, day, send):
     """同批封存的逐檔提醒要在完整實寄版裡找得到。舊格式和缺件一律不去重。"""
-    receipt = send.get("receipt")
-    if send.get("date") != str(day) or send.get("status") != "sent" or not isinstance(receipt, dict):
-        return {}
-    total, sent = receipt.get("total_parts"), receipt.get("sent_parts")
-    if (receipt.get("status") != "sent" or type(total) is not int or total < 1
-            or type(sent) is not int or total != sent):
-        return {}
     try:
-        text = (folder / f"brief_{day}.md").read_text(encoding="utf-8-sig")
-        if not text.strip() or receipt.get("brief_digest") != _digest(text):
-            return {}
+        text = sent_text(folder, day, send)
         notices = _frozen(folder, day, text, send).get("focus_delivery")
         if not isinstance(notices, dict):
             return {}
@@ -258,7 +345,7 @@ def sent_focus(folder, day, send):
         return {}
 
 
-def read(folder, day, text, *, send=None):
+def read(folder, day, text, *, send=None, market=None):
     if not text:
         return {}
     try:
@@ -283,10 +370,30 @@ def read(folder, day, text, *, send=None):
                     raise ValueError
                 item[key] = c[key]
             cards.append(item)
-        return {"cards": cards}
+        result = {"cards": cards}
+        if "**本輪查核**" in text:
+            from crons.brief_research import reading, read_sources
+            try:
+                if value["research_digest"] != _digest(json.dumps(value["research"], sort_keys=True)):
+                    raise ValueError
+                result.update(research=reading(value["research"], day, text, send),
+                              sources=read_sources(value["research"]))
+                if send is not None and value["research"].get("run_id"):
+                    result["run_id"] = value["research"]["run_id"]
+                if market is not None:
+                    from crons.brief_research import read_market
+                    try:
+                        market.update(read_market(value["research"], day))
+                    except (ValueError, TypeError, KeyError, AttributeError):
+                        pass  # APP 為缺少的影響對照另列未核，保留已核的明細。
+            except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
+                result["research_error"] = "同批查核明細未核對，請以短版已列內容為準。"
+        return result
     except FileNotFoundError:
-        if "**A 軌薄卡**" not in text:
+        if "**A 軌薄卡**" not in text and "**本輪查核**" not in text:
             return {}
-    except (ValueError, TypeError, KeyError, OSError):
+    except (ValueError, TypeError, KeyError, OSError, AttributeError):
         pass
+    if "**本輪查核**" in text:
+        return {"error": "當日薄卡與查核明細未對上短版，請讀短版原文。"}
     return {"error": "當日薄卡與短版未核對，請讀短版原文。"}
