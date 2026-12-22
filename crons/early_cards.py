@@ -26,8 +26,8 @@ def clean(value):
     return " ".join(text.strip("｜、 ").split())
 
 
-def source(raw, *, original=None):
-    prefix, url, suffix = early.document_source(raw, original=original)
+def source(raw, *, originals=()):
+    prefix, url, suffix = early.document_source(raw, originals=originals)
     label = " · ".join(filter(None, (clean(prefix), clean(suffix))))
     return label, url if early.public_url(url) else ""
 

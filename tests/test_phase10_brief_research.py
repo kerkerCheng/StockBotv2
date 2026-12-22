@@ -1101,7 +1101,7 @@ def test_same_directed_source_keeps_its_caveat_in_all_reading_modes(
 @pytest.mark.parametrize("suffix", ["ABC,+DEF", "台灣，韓國"])
 def test_same_prefix_does_not_merge_two_separate_queries(suffix):
     link = URL + "?ids=" + suffix
-    assert early_cards.source("第3頁 " + link, original=link[:len(URL) + 6]) == ("第3頁", link)
+    assert early_cards.source("第3頁 " + link, originals=[link[:len(URL) + 6]]) == ("第3頁", link)
 
 
 def test_directed_source_label_without_embedded_url_does_not_disappear():
@@ -1116,6 +1116,32 @@ def test_directed_source_label_without_embedded_url_does_not_disappear():
     end["research_evidence_version"] = lead_state.research_version(row)
     [card] = early_cards.project(store, watches, {}, period)["cards"]
     assert card["url"] == URL and "第3頁，客戶尚未驗收" in card["source"]
+
+
+@pytest.mark.parametrize("field", ["trace_original_url", "primary_url"])
+@pytest.mark.parametrize("url", [
+    URL + "/ir.pdf", URL + "/ir?stocks=台灣", URL + "/ir?stocks=台灣，韓國", URL + "/ir?ids=ABC,+DEF",
+])
+@pytest.mark.parametrize("suffix", ["，p.3尚未取得客戶驗收。", "，尚未取得客戶驗收。", "。詳見第3頁，尚未取得客戶驗收。"])
+def test_structured_document_guides_reading_before_word_boundaries(field, url, suffix):
+    from engine_b import lead_state
+
+    store, row, watches, period = thin_case()
+    row.update(source="directed:user", url="directed://X/NEVER")
+    end = row["transitions"][-1]
+    primary = "https://example.org/ir?stocks=台灣"
+    row["refs"].update(trace_original_url=primary, primary_url=URL + "/other.pdf",
+                       trace_status="original_obtained", trace_original_date="2026-12-19")
+    row["refs"][field] = url
+    row["refs"]["early_source"] = end["early"]["early_source"] = "法說 " + url + suffix
+    end["research_evidence_version"] = lead_state.research_version(row)
+    verified = br.verify_early(store, watches, period.until)
+    packet = br.project(store, period.since, period.until, verified=verified)
+    assert packet["rows"][row["lead_id"]]["source"] == url
+    assert packet["rows"][row["lead_id"]]["link"] == row["refs"]["trace_original_url"]
+    [card] = early_cards.project(store, watches, {}, period, verified=verified)["cards"]
+    assert card["url"] == url and "尚未取得客戶驗收" in card["source"]
+    assert "NEVER" not in str(packet) + str(card)
 
 
 def test_clean_display_cannot_join_another_title():

@@ -98,13 +98,15 @@ def _verify(lid, row, end, *, early=None):
     link = refs.get("trace_original_url")
     if not link and "research_evidence_version" in end:
         link = refs.get("primary_url")
+    addresses = [refs[k] for k in ("trace_original_url", "primary_url", "canonical_url", "audio_url") if refs.get(k)]
     if (end.get("research_public", True) is not True or not early_research.public_research(refs)
-            or any(refs.get(k) and not _public_link(refs[k])
-                   for k in ("trace_original_url", "primary_url", "canonical_url", "audio_url"))
-            or not (text := _text(note))):
+            or not all(_public_link(url) for url in addresses) or not (text := _text(note))):
         return None, "公開條件未核"
-    # 只有核過當時和現在的題文、期限、公開權限才可用早期引文。薄卡不再重讀網址。
-    label, document = early_cards.source(early["question"]["early_source"], original=link) if early else ("", "")
+    label = document = ""
+    if early is not None:
+        # 只認當時已綁定的網址。原件欄與早期引文有各自的用途，薄卡直接讀這次核好的結果。
+        bound = addresses + [_public_link(row.get("url"))] if "research_evidence_version" in end else [link]
+        label, document = early_cards.source(early["question"]["early_source"], originals=bound)
     source = _source(row, end, refs, link, document)
     if not source:
         return None, "公開條件未核"
