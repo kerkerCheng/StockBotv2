@@ -55,10 +55,18 @@ def _enclosed_address(match, prefix):
     return raw if len(raw) < length else None
 
 
-def _query_series(head, tail):
-    # 查詢值可以是未編碼的中文並列，例如 ?stocks=台灣，韓國。
-    return (re.search(r"[?&][^?&=]+=[\u3400-\u9fff]+$", head)
-            and re.fullmatch(r"(?:[，、][\u3400-\u9fff]+)+", tail) and not has_credential(head + tail))
+def _framed_query_only(bound):
+    """只讀框內。參數中的單獨頁碼或代碼清單不能因框外又有頁碼而變短。"""
+    # 只認緊接值的單一代碼或清單。已進入引文後再見頁碼不能拿它回推網址。
+    field = re.search(r"(?:[?&][^?&=，。；：？！、｜|]+?=|#)[\w%+-]+(?=[^?&#=]*\Z)", bound)
+    if not field:
+        return False
+    mark = _PAGE_MARK.match(bound, field.end())
+    if not mark or mark[0][0] not in ",;:，；：｜|":
+        return False
+    # 如 P3，甲 或 p.3,高力。更長或有標點的說明繼續核對引文。
+    return bool(re.fullmatch(r"(?:,[\u3400-\u9fff]{1,2}|，[\u3400-\u9fff]|[,;:][a-zA-Z0-9_-]+)?",
+                             bound[mark.end():]))
 
 
 # 先看完整的右邊界。頁碼只在連著句末附註時切開，檔名中間的 (P3) 並非邊界。
@@ -95,11 +103,9 @@ def _inline_address(match, originals):
     prefix = text[:start]
     closed = _enclosed_address(match, prefix)
     bound = closed or raw
-    if closed and _OUTER_PAIRS.get(prefix[-1:]) == text[start + len(bound):start + len(bound) + 1]:
-        # 頁碼另列於框外或整段都是 ASCII 網址時，框內照原樣使用，不能用相似前綴裁切。
-        # 「網址，p.3，尚未驗收」則是含有附註的引文，必須繼續分開。
-        if bound.isascii() or _PAGE_MARK.match(text, start + len(bound) + 1):
-            return bound
+    # 先分出引文範圍，再在引文內取原件。框外任何文字都不參與判斷。
+    if closed and (bound.isascii() or _framed_query_only(bound)):
+        return bound
     floor = max((len(u) for u in originals if u and bound.startswith(u)), default=0)
     bound = _without_page_note(text, start, bound, floor)
     framed = closed is not None or len(bound) < len(raw)
@@ -113,9 +119,13 @@ def _inline_address(match, originals):
     sentence = _SENTENCE.search(tail)
     if sentence:
         head = url[:floor + sentence.start()]
-        # 明示界線或未附原件時，保留 ?stocks=台灣，韓國 這類未編碼的查詢值。
-        if (not framed and bound != url and floor == len(head)) or not _query_series(head, sentence[0]):
-            return head
+        # 未編碼的並列查詢如 ?stocks=台灣，韓國。第二個名字之後的獨立說明照樣要交付。
+        if (framed or bound == url or floor != len(head)) and not has_credential(url):
+            if re.search(r"[?&][^?&=]+=[\u3400-\u9fff]+$", head):
+                member = re.match(r"[，、][\u3400-\u9fff]+(?=[，。；：？！、｜|]|\Z)", sentence[0])
+                if member:
+                    return head + member[0]
+        return head
     return url
 
 
@@ -139,7 +149,7 @@ def document_source(raw, *, originals=()):
     boundary = _OUTER_PAIRS.get(prefix[-1:])
     if after and boundary == after[0]:
         prefix, after = prefix[:-1], after[1:]
-    elif after and boundary == after[-1] and after[0] in "，。；：？！、｜|,;":
+    elif after and boundary == after[-1] and boundary not in after[:-1] and after[0] in "，。；：？！、｜|,;":
         prefix, after = prefix[:-1], after[:-1]
     return prefix, url, after.strip(" ，。；：？！、｜|,;")
 

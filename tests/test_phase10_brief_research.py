@@ -1190,6 +1190,8 @@ def test_unwrapped_or_closed_with_two_different_sources_and_a_caveat(bounds):
     "法說「{url}，p.3尚未取得客戶驗收」",
     "法說「{url}」，p.3尚未取得客戶驗收。",
     '法說原件 "{url}"，p.3，尚未取得客戶驗收。',
+    "法說（{url}，p.3，尚未取得客戶驗收），p.4，設備已進廠。",
+    '法說原件 "{url}，p.3，尚未取得客戶驗收"，第4頁，設備已進廠。',
     "法說（{url}）附註（p.3尚未取得客戶驗收）",
     "法說 {url} (p.3尚未取得客戶驗收)",
 ])
@@ -1245,6 +1247,9 @@ def test_reader_can_see_a_qualification_inside_or_after_citation(
     [card] = ready["early_cards"]["cards"]
     assert note in card["source"] and card["url"] == url
     assert note in "\n".join(research_delivery.collect(delta, full=True))
+    if "設備已進廠" in pattern:
+        assert "設備已進廠" in card["source"] and "設備已進廠" in "".join(words)
+        assert "設備已進廠" in "\n".join(research_delivery.collect(delta, full=True))
 
 
 @pytest.mark.parametrize("outer", ["（原件：{}）", "（公告見 {}）", "【文件：{}】", "「原件：{}」", "(PDF {})"])
@@ -1303,6 +1308,8 @@ def test_a_prefix_of_a_url_is_not_a_second_boundary(registered, extra):
     "已出貨「{}」，p.3尚未取得客戶驗收。",
     "已出貨（原件：{}，p.3，尚未取得客戶驗收）",
     '已出貨原件 "{}"，p.3，尚未取得客戶驗收。',
+    "法說（{}，p.3，尚未取得客戶驗收），p.4，設備已進廠。",
+    '法說原件 "{}，p.3，尚未取得客戶驗收"，第4頁，設備已進廠。',
 ])
 def test_hide_the_link_only_and_keep_the_qualification_in_the_market_report(
         url, pattern, tmp_path, delivery_case, monkeypatch):
@@ -1434,6 +1441,27 @@ def test_complete_citation_can_be_in_a_frame_with_the_document(pair, url):
                 assert "未取得客戶驗收" in title and link == url
             secret = url + ("&" if "?" in url else "?") + "token=NEVER"
             assert br.public_message(pattern.format(secret)) == pattern.format("〔連結未核〕")
+
+
+@pytest.mark.parametrize("pair", ['""', "''", "<>", "「」", "（）", "【】", "《》", "()", "[]"])
+def test_notes_after_citation_cannot_change_its_contents(pair):
+    from engine_b import early_research as er
+
+    prefix = "https://example.org/"
+    for leaf in ("ir.pdf", "ir(P3)-v2.pdf", "ir?ids=ABC,P3-4", "ir?stocks=台灣，韓國"):
+        address = prefix + leaf
+        restricted = address + ("&" if "?" in address else "?") + "token=NEVER,P3-4"
+        for note in ("，p.3，尚未取得客戶驗收", "，第3頁尚未取得客戶驗收", "，客戶尚未驗收", ""):
+            citation = "法說" + pair[0] + "{}" + note + pair[1]
+            for outside in ("", "，p.4，設備已進廠。", "，第4頁設備已進廠。", "仍待確認。"):
+                pattern = citation + outside
+                raw = pattern.format(address)
+                for known in ([address], [prefix + "ir"], []):
+                    title, link = early_cards.source(raw, originals=known)
+                    assert link == address and note.lstrip("，") in title
+                    assert outside.strip("，。") in title
+                    assert list(er.inline_links(raw, originals=known)) == [(raw.index(address), address)]
+                assert br.public_message(pattern.format(restricted)) == pattern.format("〔連結未核〕")
 
 
 def test_clean_display_cannot_join_another_title():
