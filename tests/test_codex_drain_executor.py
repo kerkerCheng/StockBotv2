@@ -21,6 +21,36 @@ def test_command_receipt_excludes_git_message():
     assert ce._label(r"& '.venv\Scripts\python.exe' -X utf8 -m engine_b.cli counts") == "engine_b.cli counts"
 
 
+@pytest.mark.parametrize("event, expected", [
+    ({"type": "error", "message": "You've hit your usage limit. private-data"}, "quota"),
+    ({"type": "turn.failed", "error": {"code": "usage_limit_reached", "message": "private-data"}}, "quota"),
+    ({"type": "error", "message": "rate limit exceeded: private-data"}, "error"),
+    ({"type": "error", "message": "429 private-data"}, "error"),
+    ({"type": "error", "message": "private-data: quota, no usage limit reached"}, "error"),
+    ({"type": "error", "message": {"code": "usage_limit_reached"}}, "error"),
+])
+def test_codex_error_evidence(event, expected):
+    receipt = ce.Receipt("test")
+    receipt.observe(event)
+    # 先拒收後的緩衝事件不能改寫第一個原因。
+    receipt.observe({"type": "turn.failed", "error": {"code": "usage_limit_reached"}})
+    packet = receipt.finish(1, token="never")
+    verdict = sd.classify(packet, timeout_minutes=1)
+    assert verdict["status"] == "failed"
+    assert "private-data" not in str((packet, verdict))
+    assert sd.stop_reason("failed", verdict["reason"], finished=datetime.now(), cfg={}) == expected
+
+
+def test_failed_drain_shows_unfinished_files_without_paths(tmp_path):
+    at = datetime(2026, 12, 23, 6, 14, tzinfo=sd._tz())
+    path = sd.record_path("run", at.date(), tmp_path)
+    path.write_text(json.dumps(dict(status="failed", started_at=at.isoformat(),
+                                   reason="codex_error：error", dirty_after=["?? private-data"])), encoding="utf8")
+    shown = sd.describe_day(at.date(), out_dir=tmp_path)
+    assert "原因未明" in shown and "收尾時" in shown and "1 個檔" in shown
+    assert "private-data" not in shown and "用量已達上限" not in shown
+
+
 def test_executor_uses_native_approval_and_no_tool_proxy(monkeypatch, tmp_path):
     monkeypatch.setattr(ce.cli, "app_binary", lambda: "fixture")
     env = sd.child_env({"USERPROFILE": "C:/test", "SECRET": "private", wl.FINALIZE_ENV: "final"})
@@ -351,6 +381,13 @@ def stream(case, lease="test"):
                                             "text": "做完了" if case == "bad_summary" else DONE}}
     if case == "interrupted":
         return
+    if case in ("quota", "throttle", "disconnect"):
+        message = {"quota": "You've hit your usage limit. private-data",
+                   "throttle": "Rate limit exceeded: private-data",
+                   "disconnect": "stream disconnected before completion: private-data"}[case]
+        yield {"type": "error", "message": message}
+        yield {"type": "turn.failed", "error": {"message": "private-data"}}
+        return
     if case == "error":
         yield {"type": "turn.failed", "error": {"message": "private-data"}}
     yield {"type": "turn.completed", "usage": {"input_tokens": 91}}
@@ -435,7 +472,8 @@ CONFLICTS += ["rejected_direct_status", "rejected_direct_error", "rejected_exec_
                                   "duplicate_safe", "duplicate_owner", "duplicate_lease_id", "duplicate_event",
                                   "deny_pipe", "deny_timeout", "deny_no_command",
                                   "timeout", "missing_kill", "kill_timeout",
-                                  "unknown", "noexit", "nonzero", "bad_summary", "interrupted", "error", "empty"])
+                                  "unknown", "noexit", "nonzero", "bad_summary", "interrupted", "error", "empty",
+                                  "quota", "throttle", "disconnect"])
 def test_scheduled_native_cli(tmp_path, monkeypatch, case):
     from engine_b import todo_ledger as tl
 
@@ -536,6 +574,11 @@ def test_scheduled_native_cli(tmp_path, monkeypatch, case):
                 "ok": "ok", "wrapped": "ok", "direct": "ok", "open_failed": "ok",
                 "skip": "skipped", "timeout": "timeout"}
     assert result["status"] == expected.get(case, "failed"), result.get("reason")
+    if case in ("quota", "throttle", "disconnect", "error"):
+        expected_text = {"quota": "用量已達上限", "throttle": "請求頻率受限",
+                         "disconnect": "連線中斷", "error": "原因未明"}[case]
+        assert expected_text in visible[0] and "private-data" not in visible[0]
+        assert result["stopped_why"] == ("quota" if case == "quota" else "error")
     if case in LATER_WORK:
         assert not killed and result["commands"][0]["safe"] and not result.get("guard_issue")
     if case.startswith("rejected_"):

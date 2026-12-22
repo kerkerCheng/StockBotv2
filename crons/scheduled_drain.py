@@ -438,6 +438,12 @@ def _marked_line(text: str, prefix: str) -> str | None:
     return found
 
 
+_USAGE_LIMIT = "Codex 用量已達上限"
+_UNKNOWN_STREAM = "Codex 執行中斷，原因未明"
+_CODEX_FAILURES = {"usage_limit_reached": _USAGE_LIMIT, "rate_limit_exceeded": "Codex 請求頻率受限",
+                   "stream_disconnected": "Codex 連線中斷"}
+
+
 def classify(outcome: Mapping[str, Any], *, timeout_minutes: float) -> dict[str, Any]:
     """一次執行的結果 → status（ok／skipped／failed／timeout／capability_violation）＋理由＋收尾那一行。"""
     stopped = "無法確認子行程已終止" if outcome.get("tree_kill_failed") else "已終止整個行程樹"
@@ -453,8 +459,12 @@ def classify(outcome: Mapping[str, Any], *, timeout_minutes: float) -> dict[str,
         return {"status": "skipped", "reason": "Step 0 writer_guard check 拒絕，已停止本輪"}
     if result.get("is_error") and text == "writer_check_declined":
         return {"status": "failed", "reason": "原生審核拒絕開工檢查，已停止本輪"}
+    if result.get("is_error") and result.get("subtype") == "codex_error" and text in _CODEX_FAILURES:
+        return {"status": "failed", "reason": _CODEX_FAILURES[text]}
     if result.get("is_error") and outcome.get("guard_issue") == "stream":
         return {"status": "failed", "reason": "開工前執行紀錄中斷或無法核對"}
+    if result.get("is_error") and result.get("subtype") == "codex_error" and text in ("error", "turn.failed"):
+        return {"status": "failed", "reason": _UNKNOWN_STREAM}
     if result.get("is_error") and text == "missing_writer_check":
         reason = {"format": "命令含開工檢查檔名，無法確認是獨立檢查",
                   "wrapper": "開工工具未完整回報同一次檢查",
@@ -552,7 +562,8 @@ def stop_reason(status: str, reason: str | None, *, finished: datetime, cfg: Map
         return "time"
     if status in ("failed", "capability_violation"):
         text = str(reason or "").lower()
-        return "quota" if status == "failed" and any(word in text for word in _QUOTA_WORDS) else "error"
+        limited = reason == _USAGE_LIMIT or any(word in text for word in _QUOTA_WORDS)
+        return "quota" if status == "failed" and limited else "error"
     wrap = (cfg or {}).get("wrap_up")
     local = finished.astimezone(_tz())
     reached = None if not wrap else (local.hour, local.minute) >= (int(wrap[0]), int(wrap[1]))
@@ -945,7 +956,13 @@ def describe_day(day: date, *, out_dir: Path = OUT_DIR, now: datetime | None = N
             if since is not None and timeout_minutes is not None and since < timeout_minutes + LOCK_SLACK_MINUTES:
                 return f"{start} 開跑、**還在跑**（跑完 APP 每日頁會更新；Discord 不再寄第二則）"
             return f"**沒收尾**（{start} 開跑後沒有結束紀錄——行程被終止或關機？）"
-        return f"**{_FAILED_WORDS.get(str(status), status)}**（{start} 開跑）：{run_rec.get('reason')}"
+        reason = run_rec.get("reason")
+        if reason in ("codex_error：error", "codex_error：turn.failed"):
+            reason = _UNKNOWN_STREAM
+        text = f"**{_FAILED_WORDS.get(str(status), status)}**（{start} 開跑）：{reason}"
+        if run_rec.get("dirty_after"):
+            text += f"｜收尾時有 {len(run_rec['dirty_after'])} 個檔案未處理，可能影響下次研究"
+        return text
     trig, trig_problem = _load(record_path("trigger", day, out_dir))
     if trig_problem:
         return f"**觸發紀錄讀不到**（{trig_problem}）"

@@ -282,6 +282,14 @@ Get-Content library\private\heartbeat\daily_task.log -Tail 30
 4. 驗 `python -m pytest -q tests/test_codex_drain_executor.py tests/test_scheduled_drain.py tests/test_codex_daily_acceptance.py tests/test_daily_task.py tests/test_codex_daily_permissions.py`。舊格式、新格式、錯鎖、錯身分、明拒、管線、複合操作及同鎖模擬收尾分開驗。
 5. 真實互動命令原文與兩份本機 Codex 回傳格式唯讀重播，排程身分與收尾用合成輸出。12/22 早上失敗的原命令不可回復，當日收據保留。次輪查 `drain_run_<日期>.json` 的第一條已核命令、工作與等待、鎖釋放、短版和 APP，實際排程通過前不算交付已驗。要回退只還原本變更，不覆寫任何當日紀錄。
 
+**12/23 研究中斷**　依序核對以下五點，包含無人值守執行影響。
+
+1. `python -m scripts.codex_daily_acceptance --date YYYY-MM-DD` 分開查看收件、同輪補判、排程研究與短版送達。讀取 `drain_run` 的首個檢查、結束碼、錯誤類別及釋放結果，同日的 `brief_send` 核對實寄。沒有補判收據就留缺口。
+2. 只讀既有原生錯誤事件。用量上限需明確回報，短時頻率限制、連線中斷、一般錯誤或單獨的 429 不推論為用量用盡。只保留固定代碼，不帶原始錯誤文字。已拒絕、逾時與開工條件照舊。
+3. 沿用原命令、排程身分、鎖、截止時間及收據，權限規則增量 0。沒有新增連線、自動重試、檔案清除或重寄。
+4. 當日就能執行 `python -B -m pytest -q @tests/daily_smoke.txt`（PowerShell 把 @ 參數加單引號），另驗 `python -B -m pytest -q tests/test_codex_drain_executor.py tests/test_scheduled_drain.py tests/test_codex_daily_acceptance.py tests/test_research_delivery.py`。
+5. 收尾殘檔提示只描述當時。查 `python scripts/writer_guard.py check` 看當下狀態。保留來源，不能將暫存內容直接蓋到正式帳，不能用事後查核補寫當日收據。回退只還原本次失敗分類和提示。
+
 **12/21 晨間交接與自動維護的 sandbox impact review 五步**
 
 **12/22 同批原訊與查核回看（計畫 §2.21）**　固定對話的 `scripts.phase10_daily.render(folder, day)` 與 `scripts.phase10_daily.delivery(folder, day)` 共用投遞核對。後者回傳實寄原文及同批閱讀資料。以其中的 `run_id` 對原始檔的執行批次，對不上或缺批次時不可引用現存同日檔補明細。消息的標題和連結只用 `sources`，查核只用 `research`。發布日、追查原件日期、收件和本次查核分開，缺日期不推算。舊件缺封存就只交可核的部分，明列不足。

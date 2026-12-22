@@ -147,6 +147,26 @@ class Activity:
                 "elapsed": round(self.last - self.begin, 3)}
 
 
+def _failure_code(event):
+    """只讀原生失敗事件。原訊息可能有私人文字，收據只能保留固定代碼。"""
+    error = event.get("error") if event["type"] == "turn.failed" else event
+    if not isinstance(error, dict):
+        return event["type"]
+    code = error.get("code")
+    if code is not None:
+        return code if code in ("usage_limit_reached", "rate_limit_exceeded") else event["type"]
+    message = error.get("message")
+    if isinstance(message, str):
+        first = message.strip().lower()
+        if re.match(r"^(?:you've hit your usage limit|usage limit reached)(?:[.:!]|$)", first):
+            return "usage_limit_reached"
+        if re.match(r"^rate limit exceeded(?:[.:!]|$)", first):
+            return "rate_limit_exceeded"
+        if first.startswith("stream disconnected before completion:"):
+            return "stream_disconnected"
+    return event["type"]
+
+
 class Receipt:
     """原生工具照常執行。只讀取串流事件，失敗或殘缺的回合不能當成研究成功。"""
 
@@ -170,10 +190,10 @@ class Receipt:
         # 這一輪的第一個開工問題是終止原因。後到的事件不能改寫，也不能補驗。
         self.error, self.guard_issue, self.refused = reason, issue, True
 
-    def stream_error(self, reason):
+    def stream_error(self, reason, *, code=None):
         self.stream_issue = self.stream_issue or reason
         if not self.refused:
-            self.error = self.error or reason
+            self.error = self.error or code or reason
             if not self.guard_seen:
                 self._reject(self.error, "stream")
 
@@ -320,7 +340,7 @@ class Receipt:
     def observe(self, event):
         kind = event.get("type")
         if kind in ("turn.failed", "error"):
-            return self.stream_error(kind)
+            return self.stream_error(kind, code=_failure_code(event))
         if self.refused:
             return
         self._sequence(event)

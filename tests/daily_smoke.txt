@@ -8,6 +8,11 @@ tests/test_codex_daily_acceptance.py::test_failed_round_keeps_exact_handoff_with
 tests/test_codex_daily_acceptance.py::test_only_same_drain_decisions_resolve_07b
 tests/test_codex_daily_probe.py
 tests/test_codex_drain_executor.py::test_guard_before_skill_read_and_same_plain_and_wrapped_command
+tests/test_codex_drain_executor.py::test_codex_error_evidence
+tests/test_codex_drain_executor.py::test_failed_drain_shows_unfinished_files_without_paths
+tests/test_codex_drain_executor.py::test_scheduled_native_cli[quota]
+tests/test_codex_drain_executor.py::test_scheduled_native_cli[throttle]
+tests/test_codex_drain_executor.py::test_scheduled_native_cli[disconnect]
 tests/test_codex_drain_executor.py::test_scheduled_native_cli[false_work]
 tests/test_codex_drain_executor.py::test_scheduled_native_cli[late_declined]
 tests/test_codex_drain_executor.py::test_scheduled_native_cli[missing_guard]
