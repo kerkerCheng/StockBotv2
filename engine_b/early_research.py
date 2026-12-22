@@ -16,7 +16,8 @@ _LOCAL_SUFFIXES = frozenset({"localhost", "local", "internal", "lan", "home", "a
 # 先取得整個連續詞。全形標點和括號也能是檔名的一部分，不能用看到的前綴代替原件。
 _INLINE_URL = re.compile(
     r"""https?://(?:(?![^\w\s/]https?://)[^\s"<>])+""", re.I)
-_OUTER_PAIRS = {"'": "'", "(": ")", "（": "）", "【": "】", "「": "」", "《": "》", "〈": "〉"}
+_OUTER_PAIRS = {"'": "'", '"': '"', "<": ">", "(": ")", "[": "]", "（": "）", "【": "】",
+                "「": "」", "『": "』", "《": "》", "〈": "〉", "“": "”", "‘": "’", "〔": "〕"}
 _CREDENTIAL = re.compile(r"(?:token|secret|password|signature|credential|auth|sig|api[_-]?key)\s*=", re.I)
 
 
@@ -24,7 +25,7 @@ def has_credential(value):
     return bool(_CREDENTIAL.search(unicodedata.normalize("NFKC", unquote(value))))
 
 
-def _inline_address(raw, prefix):
+def _enclosed_address(raw, prefix):
     """外層成對符號先劃出整條網址，內層同形符號仍在檔名內。"""
     if prefix.endswith("'"):
         end = raw.rfind("'")
@@ -33,7 +34,7 @@ def _inline_address(raw, prefix):
     # 「（公告見 https://…）仍待驗收」的左括號不一定緊鄰網址。
     length = len(raw)
     for opening, closing in _OUTER_PAIRS.items():
-        if opening == "'" or closing not in raw or prefix.count(opening) <= prefix.count(closing):
+        if opening == closing or closing not in raw or prefix.count(opening) <= prefix.count(closing):
             continue
         depth = 0
         for index, char in enumerate(raw):
@@ -44,8 +45,13 @@ def _inline_address(raw, prefix):
                     raw = raw[:index]
                     break
                 depth -= 1
-    if len(raw) < length:
-        return raw
+    return raw if len(raw) < length else None
+
+
+def _inline_address(raw, prefix):
+    closed = _enclosed_address(raw, prefix)
+    if closed:
+        return closed
 
     # 無包圍時，檔名和查詢內可能出現中文標點。只切最後一段沒有網址語法的句子。
     url = raw.rstrip(",;，。；：？！、｜|")
@@ -66,24 +72,33 @@ def inline_links(text):
         yield start, _inline_address(match[0], text[:start])
 
 
+def _citation_address(match, prefix, originals):
+    """完整引文有明示界線時不猜範圍。沒有界線才用同版欄位，最後才從未標記的文字推斷。"""
+    end = _OUTER_PAIRS.get(prefix[-1:])
+    if end:
+        if match.string[match.end():match.end() + 1] == end:
+            return match[0]
+        closed = _enclosed_address(match[0], prefix[-1:])
+        if closed:
+            return closed
+    for url in sorted(filter(None, originals), key=len, reverse=True):
+        if not match.string.startswith(url, match.start()):
+            continue
+        tail = match.string[match.start() + len(url):]
+        if (not tail or tail[0].isspace() or tail[0] in "，。；：？！、｜|<>”\""
+                or re.match(r"[,;.!?](?:\s|$)", tail)):
+            return url
+    return _inline_address(match[0], prefix)
+
+
 def document_source(raw, *, originals=()):
-    """只在已核的獨立欄位都不相符時，才從自由內文推斷網址範圍。"""
+    """只替換原件本身，同一句的頁碼和研究限制一起交給閱讀端。"""
     match = _INLINE_URL.search(raw)
     if not match:
         return raw, "", ""
     start = match.start()
     prefix = raw[:start]
-    # 同一端點可以有兩份原件。完整吻合者取最長，不能用較短的網址切開另一份文件。
-    for url in sorted(filter(None, originals), key=len, reverse=True):
-        if not raw.startswith(url, start):
-            continue
-        tail = raw[start + len(url):]
-        if (not tail or tail[0].isspace() or tail[0] in "，。；：？！、｜|<>”\""
-                or tail[0] == _OUTER_PAIRS.get(prefix[-1:])
-                or re.match(r"[,;.!?](?:\s|$)", tail)):
-            break
-    else:
-        url = _inline_address(match[0], prefix)
+    url = _citation_address(match, prefix, originals)
     after = raw[start + len(url):]
     if _INLINE_URL.search(after):
         # 多個超連結不能任意選一個作答。仍保留原有文字。

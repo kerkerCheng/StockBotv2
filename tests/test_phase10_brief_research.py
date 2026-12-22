@@ -1144,6 +1144,42 @@ def test_structured_document_guides_reading_before_word_boundaries(field, url, s
     assert "NEVER" not in str(packet) + str(card)
 
 
+@pytest.mark.parametrize("bounds", ["（）", "()", "【】", "「」", "《》", "〈〉", "''", '""', "<>", "“”", "『』", "[]"])
+@pytest.mark.parametrize("where", ["trace_original_url", "primary_url", "canonical_url", "audio_url", "url"])
+def test_closed_citation_preserves_entire_distinct_document(bounds, where):
+    from engine_b import lead_state
+
+    short = "https://example.org/ir?stocks=台灣"
+    full = short + "，韓國"
+    raw = f"法說{bounds[0]}{full}{bounds[1]}，p.3尚未取得客戶驗收。"
+    store, row, watches, period = thin_case()
+    end = row["transitions"][-1]
+    if where == "url":
+        row["url"] = short
+    else:
+        row.update(source="directed:user", url="directed://X/NEVER")
+        row["refs"][where] = short
+    row["refs"]["early_source"] = end["early"]["early_source"] = raw
+    end["research_evidence_version"] = lead_state.research_version(row)
+    verified = br.verify_early(store, watches, period.until)
+    [card] = early_cards.project(store, watches, {}, period, verified=verified)["cards"]
+    assert card["url"] == full
+    assert card["source"] == "法說 · p.3尚未取得客戶驗收"
+    [record] = br.project(store, period.since, period.until, verified=verified)["rows"].values()
+    assert record["source"] == (short if where == "url" else full)
+    assert record["link"] == (short if where in {"trace_original_url", "primary_url"} else "")
+
+
+@pytest.mark.parametrize("bounds", ["（）", "()", "【】", "「」", "《》", "〈〉", "''", '""', "<>"])
+def test_unwrapped_or_closed_with_two_different_sources_and_a_caveat(bounds):
+    short = "https://example.org/ir?stocks=台灣"
+    long = short + "，韓國"
+    for url in (short, long):
+        for source in (url, bounds[0] + url + bounds[1]):
+            label, address = early_cards.source(f"法說{source}，p.3尚未取得客戶驗收。", originals=[short, long])
+            assert address == url and "p.3尚未取得客戶驗收" in label
+
+
 def test_clean_display_cannot_join_another_title():
     title = "設備完工\n但是沒有客戶公告。@public https://example.org/news/1"
     raw = dict(lead("r"), title=title)
