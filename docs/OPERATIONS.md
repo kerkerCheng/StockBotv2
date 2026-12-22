@@ -234,6 +234,14 @@ Get-Content library\private\heartbeat\daily_task.log -Tail 30
 
 ### 排程 drain（`crons/scheduled_drain.py`）——第二個 Windows 工作，B 試跑（2026-12-06 使用者同意）
 
+**12/22 排程開工辨識與失敗原因的 sandbox impact review 五步**
+
+1. 沿用 Windows 原工作、原時間、模型、工作目錄、寫入鎖與執行器。第一步仍是獨立的 `& '.venv/Scripts/python.exe' scripts/writer_guard.py check`。指示先核身分才讀作業說明。兩處指向同一支本機 Python，沒有新工具、外發、自動重啟、憑據或權限。
+2. 只在原辨識器中處理已知 PowerShell 雙引號參數內的雙反斜線，還原一層後完整比對。絕不執行回傳字串。首個實質操作若無法辨認為獨立檢查，起始或完成事件都中止。通過仍要看完成狀態、結束碼、原始 JSON 的 safe、排程身分和本輪鎖。若 CLI 帶有外層工具事件，必須是同一個 exec 包住這次獨立檢查，內外均核完才可續行。若有起始命令，參數與結束時必須相符，起始不能夾帶執行結果。後續研究若有另一組完整工具事件，其失敗不改寫開工。同時核對事件和內容的錯誤與整數結束碼。已核的識別碼不能再用，沒有開始事件的外層完成通知不能補認。兩層 JSON 有重名欄位、原生明拒、不明結果、檢查重疊或身分不符都終止。只在原生 CLI 已有的同輪內，獨立檢查報 failed、結束碼 2 且為 Python 指定腳本不存在的完整 Errno 2 訊息時，允許接續核下一次檢查。未通過前別的工作仍會被擋，不自行發起重試。研究完成另核工作和結帳。
+3. 既有 `.codex/rules` 固定入口增量 0。異常只存固定原因，分開未認得的檢查格式、核身分前的其他操作或讀不出檢查結果。拒絕或逾時與更新收據同鎖，首次中止後不採信緩衝中的工作、回覆或用量，保留開工原因及後到的串流錯誤類型，中止只發一次，後到斷線與逾時不覆寫首因，不能確認行程終止仍須隔離。不把命令、輸出或借用憑據帶到短版。沒有手動重觸發或重寄。
+4. 驗 `python -m pytest -q tests/test_codex_drain_executor.py tests/test_scheduled_drain.py tests/test_codex_daily_acceptance.py tests/test_daily_task.py tests/test_codex_daily_permissions.py`。舊格式、新格式、錯鎖、錯身分、明拒、管線、複合操作及同鎖模擬收尾分開驗。
+5. 真實互動命令原文與兩份本機 Codex 回傳格式唯讀重播，排程身分與收尾用合成輸出。12/22 早上失敗的原命令不可回復，當日收據保留。次輪查 `drain_run_<日期>.json` 的第一條已核命令、工作與等待、鎖釋放、短版和 APP，實際排程通過前不算交付已驗。要回退只還原本變更，不覆寫任何當日紀錄。
+
 **12/21 晨間交接與自動維護的 sandbox impact review 五步**
 
 12/21 逐檔送達補驗仍走原短版、薄卡封存及寄送流程。先核 `brief_send` 及內層收據當日已寄、分段全送、實寄短版和封存檔指紋相符，再逐檔比對 `focus_delivery` 與實際印出的行。另對昨日 drain_run 的日期、逐檔回報與收尾版次指紋。原回報遺失或改寫不合併。兩個入口直接讀同一份事件摘要、比較與下一查。實寄新事件的完整行也必須對得上，才可合併該事件。檔案不存在、舊版缺欄、單檔缺行、投遞不完整均不合併。寄出不代表使用者已讀。沒有新目錄、外發欄位、排程或寫入權限。查 `python -m pytest -q tests/test_focus.py tests/test_brief_send.py tests/test_phase10_maintenance.py`。
