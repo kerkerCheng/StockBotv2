@@ -40,7 +40,9 @@ def public_message(value):
     """原訊本身也可能帶網址。沒有通過公開檢查的連結不出現在短版或回看。"""
     text = " ".join(str(value or "").split())
     text = re.sub(r"(?:directed|deep-dive)://[^\s，。、）〉》]+", "〔內部點名〕", text, flags=re.I)
-    return early_research.replace_links(text, lambda url: _public_link(url) or "〔連結未核〕")
+    safe = early_research.replace_links(text, lambda url: _public_link(url) or "〔連結未核〕")
+    # 原訊內有斷行或不完整的網址時，連結之外也不能留下憑證。
+    return "〔連結未核〕" if early_research.has_credential(safe) else safe
 
 
 def radar_caption(title, url, *, limit):

@@ -47,7 +47,7 @@ def _layer_result(row):
             or (row.get("transitions") or [{}])[-1].get("early"))
 
 
-def _recent(store, add, *, withheld=None, visible=None, verified=None):
+def _recent(store, add, *, withheld=None, visible=None, verified=None, details=None):
     """只認本期實際轉移到終局的查核，不印原始社群貼文與猜測。"""
     from crons.brief_research import reference
 
@@ -73,6 +73,8 @@ def _recent(store, add, *, withheld=None, visible=None, verified=None):
                 if withheld is not None:
                     withheld.append(lid)
                 continue
+            if details is not None:
+                details[lid] = result
             note = result["note"]
         elif not refs.get("research_change") and refs.get("trace_status") not in (None, "not_pursued"):
             note = refs.get("parked_reason")
@@ -490,7 +492,8 @@ def render(add, *, board, store, pages, cards, excluded, conn=None, full=False, 
     for _, lid, text in sorted(recalls)[:None if full else 1]:
         lines.append("**舊案待核原件** " + _short(text, 95) + (f" · {lid}" if full else ""))
     withheld = []
-    recent = list(_recent(store, add, withheld=withheld, visible=visible, verified=verified))
+    details = {}
+    recent = list(_recent(store, add, withheld=withheld, visible=visible, verified=verified, details=details))
     if withheld:
         lines.append(f"另有 {len(withheld)} 則已結案、版本或公開條件待核，不沿用舊問題"
                      + ("｜" + "、".join(withheld) if full else ""))
@@ -512,8 +515,17 @@ def render(add, *, board, store, pages, cards, excluded, conn=None, full=False, 
             origin = refs.get("trace_original_url") or "點名研究"
         seen.add(lid)
         label = {"parked": "追查紀錄", "action_prepared": "待核准", "applied": "已套用"}[lead["status"]]
-        ref = f"（{lid}，{refs.get('source_doc') or origin}）" if full else ""
-        lines.append(f"**{label}** {_short(note, 280 if full else 108)}{ref}")
+        if full:
+            result = details.get(lid)
+            if result:
+                origin = result["link"] or result["source"]
+                if "research_evidence_version" not in lead["transitions"][-1]:
+                    label += " · 舊件未留原件版號，無法確認事後異動"
+            else:
+                origin = refs.get("source_doc") or origin
+            lines.append(f"**{label}** {note}（{lid}，{origin}）")
+        else:
+            lines.append(f"**{label}** {_short(note, 108)}")
         if not full and len(seen) == 2:
             break
     if not recent and visible is None:
@@ -643,7 +655,7 @@ def collect(add, *, full=False, early_out=None, store=None, handoff=None):
                     if card["kind"] == "early":
                         out.append("｜".join(str(card[k]) for k in
                                   ("name", "status", "question", "change", "checked", "confirm", "disproof",
-                                   "context", "conditions", "next", "date", "source", "url", "evidence") if card[k]))
+                                   "context", "conditions", "next", "date_label", "date", "source", "url", "evidence") if card[k]))
             if early_out is not None:
                 early_out.update(batch)
                 if notices and not full:

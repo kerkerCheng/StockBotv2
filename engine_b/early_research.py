@@ -13,19 +13,25 @@ from .discovery import EARLY, TPE, explicitly_public
 
 
 _LOCAL_SUFFIXES = frozenset({"localhost", "local", "internal", "lan", "home", "arpa", "localdomain", "corp", "onion"})
-# 原件欄位一律整條驗。內文才先找網址範圍，避免單引號、括號、逗號及分號截斷合法路徑或參數。
+# 先取得整個連續詞。全形標點和括號也能是檔名的一部分，不能用看到的前綴代替原件。
 _INLINE_URL = re.compile(
-    r"""https?://(?:(?![,;]https?://)[^\s，。；：？！、（）《》〈〉「」【】｜|"<>])+""", re.I)
+    r"""https?://(?:(?![^\w\s/]https?://)[^\s"<>])+""", re.I)
+_OUTER_PAIRS = {"'": "'", "(": ")", "（": "）", "【": "】", "「": "」", "《": "》", "〈": "〉"}
+_CREDENTIAL = re.compile(r"(?:token|secret|password|signature|credential|auth|sig|api[_-]?key)\s*=", re.I)
+
+
+def has_credential(value):
+    return bool(_CREDENTIAL.search(unicodedata.normalize("NFKC", unquote(value))))
 
 
 def inline_links(text):
     """依序提供原文位置與完整候選。只去掉外層引號、括號與句尾分隔。"""
     for match in _INLINE_URL.finditer(text):
         start = match.start()
-        url = match[0].rstrip(",;")
-        if start and text[start - 1] == "'" and url.endswith("'"):
-            url = url[:-1]
-        if start and text[start - 1] == "(" and url.endswith(")") and url.count(")") > url.count("("):
+        url = match[0].rstrip(",;，。；：？！、｜|")
+        opening = text[start - 1] if start else ""
+        closing = _OUTER_PAIRS.get(opening)
+        if closing and url.endswith(closing) and (opening == closing or url.count(closing) > url.count(opening)):
             url = url[:-1]
         yield start, url
 
@@ -47,8 +53,7 @@ def public_url(value):
         return bool(u.scheme == "https" and not u.username and not u.password and not u.port
                     and re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z]{2,}", u.netloc.lower())
                     and u.netloc.split(".")[-1].lower() not in _LOCAL_SUFFIXES
-                    and not re.search(r"(?:token|password|secret|signature|credential|auth|sig|api[_-]?key)=|@|[\x00-\x1f]",
-                                      unquote(value), re.I))
+                    and not has_credential(value) and not re.search(r"@|[\x00-\x1f]", unquote(value)))
     except ValueError:
         return False
 
@@ -58,8 +63,7 @@ def public_text(value, *, for_search=False):
     if not isinstance(value, str) or not value.strip():
         return False
     text = unquote(value)
-    if re.search(r"[\x00-\x1f\\@]|(?:token|secret|password|signature|credential|auth|sig|api[_-]?key)\s*=",
-                 unicodedata.normalize("NFKC", text) if for_search else text, re.I):
+    if has_credential(value) or re.search(r"[\x00-\x1f\\@]", unicodedata.normalize("NFKC", text) if for_search else text):
         return False
 
     # 先在原句逐條辨識連結，最後才正規化其餘文字。全形標點可能正好是兩段之間唯一的分隔。
@@ -69,7 +73,10 @@ def public_text(value, *, for_search=False):
         return url
 
     # 檢查位置時採較嚴格的分界，避免把分號或括號後的本機路徑也當成網址的一部分。
-    plain = replace_links(re.sub(r"[,;()']", " ", text), link)
+    def split_for_check(match):
+        return re.sub(r"[,;()'，。；：？！、（）《》〈〉「」【】｜|]", " ", match[0])
+
+    plain = replace_links(_INLINE_URL.sub(split_for_check, text), link)
     if for_search:
         plain = "／".join(unicodedata.normalize("NFKC", part) for part in plain.split("／"))
     # 只辨識獨立日期，不影響目錄中的日期、檔名、或實際送查及顯示的原文。

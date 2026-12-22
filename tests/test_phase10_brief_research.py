@@ -870,7 +870,8 @@ def test_local_reference_is_never_a_readable_note_or_question(token):
 
 
 @pytest.mark.parametrize("url", ["https://example.org/Investor's_Day.pdf", "https://example.org/ir?ids=ABC,+DEF",
-                                 "https://example.org/ir?stocks=華碩,緯創", "https://example.org/ir/Plan_(1).pdf"])
+                                 "https://example.org/ir?stocks=華碩,緯創", "https://example.org/ir/Plan_(1).pdf",
+                                 "https://example.org/投資人說明會（下午）.pdf"])
 def test_full_document_address_in_directed_thin_and_frozen_reading(tmp_path, url):
     from engine_b import lead_state
     from html import unescape
@@ -942,6 +943,72 @@ def test_same_date_label_in_delivery_and_rendering(tmp_path, event, changed):
     early_cards.freeze(tmp_path / "brief.md", day, text, packet)
     previous = phase10_daily.thin_html(early_cards.read(tmp_path, day, text))
     assert "原等待日期" in previous and "原等待回查" not in previous
+
+
+@pytest.mark.parametrize("filename", ["投資人說明會（下午）.pdf", "投資人會議【東京】.pdf",
+                                      "數字、展望(1).pdf", "次期；公開說明.pdf",
+                                      "IR?stocks=台灣，韓國", "申報資料。初版.pdf", "Broker's_Day.pdf"])
+def test_whole_inline_document_and_credentials_consistent(filename):
+    from engine_b import early_research
+    url = "https://example.org/ir/" + filename
+    assert early_research.public_url(url)
+    assert early_cards.source("法說 " + url) == ("法說", url)
+    assert br.public_message("法說 " + url) == "法說 " + url
+    assert br.public_message("法說 " + url + "?token=NEVER") == "法說 〔連結未核〕"
+    assert br.public_message("法說 " + url + "?%74oken=NEVER") == "法說 〔連結未核〕"
+    assert br.public_message("法說 " + url + "，https://nas.home.arpa/rejected?auth=NEVER") == "法說 " + url + "，〔連結未核〕"
+    assert not early_research.public_text("核 " + url + "，NAS.home.arpa 內網", for_search=True)
+    assert not early_research.public_text(url + "，收件/明細（更新）.pdf", for_search=True)
+
+
+def test_public_search_does_not_bury_another_location_in_a_utf8_filename():
+    from engine_b import early_research
+    for url in ("https://example.org/公開（附表）.pdf", "https://example.org/公開，2026.pdf"):
+        assert early_research.public_text("查詢 " + url, for_search=True)
+        assert not early_research.public_text(url + "，參考 https://nas.home.arpa/a", for_search=True)
+        assert not early_research.public_text(url + "，參考資料/昨天.xlsx", for_search=True)
+
+
+@pytest.mark.parametrize("field", ["fact", "title", "url"])
+def test_complete_radar_address_with_credential_never_reaches_readers(field, tmp_path, delivery_case, monkeypatch):
+    run = dict(date=DAY, run_id="one", steps=[])
+    address = "https://example.org/投資人說明會（下午）.pdf?token=NEVER"
+    item = {"lead_id": "ad", "url": URL, field: address}
+    receipt = dict(run, accepted=[item], rejected=[{"url": address}])
+    if field == "url":
+        item["url"] = address
+    board, store, _ = delivery_case
+    board["today"] = DAY
+    store["leads"].clear()
+    monkeypatch.setattr(additions, "collect", lambda **_: additions.Additions(START, NOW, candidate_board=board))
+    monkeypatch.setattr(heartbeat, "watch_today_counts", lambda **_: {})
+    for key, data in (("daily_run", run), ("radar", receipt)):
+        (tmp_path / f"{key}_{DAY}.json").write_text(json.dumps(data), encoding="utf8")
+    bundle = {}
+    text = daily_brief.compose_brief(now=NOW, summary="Daily", snapshot={}, heartbeat_dir=tmp_path,
+                                     run_record_path=tmp_path / f"daily_run_{DAY}.json", early_out=bundle)
+    sent(tmp_path, text, bundle)
+    assert "〔連結未核〕" in text and "NEVER" not in text
+    assert "NEVER" not in str(early_cards.read(tmp_path, DAY, text))
+    assert "NEVER" not in phase10_daily.render(tmp_path, DAY)
+
+
+@pytest.mark.parametrize("sealed", [False, True])
+def test_full_manual_reading_prints_the_final_limit_and_version_status(delivery_case, sealed):
+    from crons import research_delivery
+    from engine_b import lead_state
+    board, store, _ = delivery_case
+    msg = "設備已進廠" * 59 + "，但未取得客戶驗收，不能視為收入。"
+    url = URL + "/source-v1.pdf"
+    row = lead("a", msg, primary_url=url, trace_status="partial")
+    if sealed:
+        row["transitions"][-1]["research_evidence_version"] = lead_state.research_version(row)
+    store["leads"] = {"a": row}
+    delta = additions.Additions(START, NOW, candidate_board=board)
+    manual = "\n".join(research_delivery.collect(delta, store=store, full=True))
+    assert msg in manual
+    assert ("舊件未留原件版號" in manual) == (not sealed)
+    assert (url in manual) == sealed
 
 
 def test_clean_display_cannot_join_another_title():
