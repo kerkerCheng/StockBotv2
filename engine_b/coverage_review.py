@@ -5,7 +5,7 @@ from collections import Counter
 from datetime import date, datetime, timedelta
 import re
 
-from . import history_review, lead_state
+from . import history_review, issuer_review, lead_state
 from .discovery import TPE
 from .early_research import public_text, public_url
 from .lead_state import reviewed
@@ -55,7 +55,7 @@ def _kind(row, store):
     return None
 
 
-def _task(row, store, now, counts):
+def _task(row, store, now, counts, *, watches=None):
     meeting = None
     if ((row.get("source") or "").startswith("mops:")
             and row.get("status") in {"triaged_no_go", "parked", "applied"}):
@@ -66,6 +66,16 @@ def _task(row, store, now, counts):
         except ValueError:
             counts["meeting_unverified"] += 1
     kind = "會後" if meeting else _kind(row, store)
+    filing = None
+    if row.get("status") in {"parked", "applied"}:
+        filing = issuer_review.review(row, store, now, watches)
+        if filing:
+            counts["issuer_withheld"] += filing.get("withheld", 0)
+            if filing.get("unverified"):
+                counts["issuer_unverified"] += 1
+                filing = None
+            elif filing["watch_ids"]:
+                kind = "跨題"
     if not kind:
         return None
     counts["input"] += 1
@@ -81,8 +91,9 @@ def _task(row, store, now, counts):
         return None
     if meeting:
         day = max(day, meeting)
-    if day < START or not lead_state.public_original(row):
-        counts["outside" if day < START else "restricted"] += 1
+    outside = day < START and not (filing and filing.get("historical"))
+    if outside or not lead_state.public_original(row):
+        counts["outside" if outside else "restricted"] += 1
         if kind == "標題":
             counts["title_withheld"] += 1
         return None
@@ -93,21 +104,29 @@ def _task(row, store, now, counts):
         if not lead_state.meeting_issuer(row):
             counts["meeting_unverified"] += 1
             return None
-    if reviewed(row, store, kind):
+    checks = row.get("coverage_checks") or []
+    last = (checks or [{}])[-1]
+    basis = lead_state.digest(filing) if filing else None
+    same = last.get("filing_basis") == basis
+    if filing and last:
+        try:
+            checked = datetime.fromisoformat(last["at"])
+            same = same and seen <= checked <= now and issuer_review.review(row, store, checked, watches) == filing
+        except (KeyError, TypeError, ValueError, OverflowError):
+            same = False
+    if same and reviewed(row, store, kind):
         if kind == "標題":
             counts["title_to_classify"] += 1
         counts["reviewed"] += 1
         return None
     version = lead_state.version(row, kind)
-    checks = row.get("coverage_checks") or []
-    last = (checks or [{}])[-1]
-    if (last.get("version") == version and last.get("result") == "受阻"
+    if (same and last.get("version") == version and last.get("result") == "受阻"
             and now.astimezone(TPE).date().isoformat() < last["retry"]):
         counts["retry"] += 1
         if kind == "標題":
             counts["title_retry"] += 1
         return None
-    token = history_review.digest([version, checks])
+    token = history_review.digest([version, checks, basis] if filing else [version, checks])
     counts[kind] += 1
     if meeting:
         issuer = row["source"].split(":", 1)[1]
@@ -116,14 +135,15 @@ def _task(row, store, now, counts):
                     url=row["url"], question=f"{issuer} 會期至 {meeting}。查更正及會後簡報、問答，"
                     "和前版逐頁對照，核對原題及反證。相同簡報沿用原件，列未答與下次查核。")
     return dict(lead_id=row["lead_id"], topic=kind, token=token, date=day.isoformat(),
-                last_checked=last.get("at") if last.get("version") == version else None,
-                url=row["url"], question=QUESTIONS[kind])
+                last_checked=last.get("at") if same and last.get("version") == version else None,
+                url=row["url"], question=QUESTIONS[kind],
+                **({"filing_review": filing} if filing else {}))
 
 
-def tasks(store, now):
+def tasks(store, now, *, watches=None):
     counts, groups = Counter(), {kind: [] for kind in QUESTIONS}
     for row in store["leads"].values():
-        task = _task(row, store, now, counts)
+        task = _task(row, store, now, counts, watches=watches)
         if task:
             groups[task["topic"]].append(task)
     for rows in groups.values():
@@ -218,6 +238,8 @@ def record(store, lid, value, *, now):
             raise ValueError("無新增須對回本份文件網址與頁段")
     receipt = dict(at=now.isoformat(), kind=kind, version=lead_state.version(row, kind), token=token,
                    result=result, source=url, location=location, finding=finding, owner=owner, owner_version=owner_version)
+    if task.get("filing_review"):
+        receipt["filing_basis"] = lead_state.digest(task["filing_review"])
     if result == "受阻":
         receipt["retry"] = (now.astimezone(TPE).date() + timedelta(days=1)).isoformat()
     row.setdefault("coverage_checks", []).append(receipt)

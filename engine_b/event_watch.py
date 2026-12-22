@@ -1923,7 +1923,7 @@ def judge(data: dict[str, Any], watch_id: str, *, touches: bool, note: str,
 
 def semantic_queue_groups(pending: Iterable[Mapping[str, Any]],
                           leads_store: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """語意佇列的判定區塊（批次二 E2，#63）：重訊叫醒的照（公司、主旨類別）分組、一組判一次；其他每條自成一組。
+    """語意佇列的判定區塊（批次二 E2，#63）：重訊叫醒的照（原件、公司、主旨類別）分組、一組判一次；其他每條自成一組。
     類別優先用醒來時附上的（`woken_by.announcement`），舊的醒法沒有就從觸發 lead 的主旨當場判（同一支函式）。
     組的順序＝組內最早醒來的時間（照醒來時間，不是排序權）。"""
     from engine_b.announcement_category import lead_category
@@ -1934,7 +1934,7 @@ def semantic_queue_groups(pending: Iterable[Mapping[str, Any]],
         lead = current_lead(watch)          # 9E.4：叫醒它的那一則判完後輪到同一刻比中的下一份，類別照那一份的主旨
         announcement = ((woken.get("announcement") if lead == woken.get("lead_id") else None)
                         or lead_category(leads_store.get(str(lead)) or {}))
-        key = (("announcement", announcement["ticker"], announcement["category"]) if announcement
+        key = (("announcement", lead, announcement["ticker"], announcement["category"]) if announcement
                else ("single", watch["watch_id"]))
         group = groups.setdefault(key, {"announcement": announcement, "watches": []})
         group["watches"].append(watch)
@@ -2553,24 +2553,25 @@ def main(argv: list[str] | None = None) -> int:
     rw.add_argument("--as-of", default="", help="重放那一天（YYYY-MM-DD）：當天登記在案、還沒收掉的等待")
     rw.add_argument("--all", action="store_true", help="有一手 producer 的那一家也列（心跳只抓重訊與申報，年報電子書、法說簡報它看不到）")
     rw.add_argument("--format", choices=("text", "json"), default="text")
-    jud = sub.add_parser("judge", help="互動 session 判定：觸及（consume＋judgment）或無關（reactivate）；"
+    judgment_usage = "%(prog)s watch_id [watch_id ...] --lead LEAD_ID --touches {yes,no} --note NOTE [--quote QUOTE]"
+    jud = sub.add_parser("judge", usage=judgment_usage, help="互動 session 判定：觸及（consume＋judgment）或無關（reactivate）；"
                                        "可一次給一組（同一則重訊叫醒的同一類，佇列已分好組）")
     jud.add_argument("watch_id", nargs="+")
     jud.add_argument("--touches", required=True, choices=("yes", "no"))
     jud.add_argument("--note", required=True)
     jud.add_argument("--quote", default="", help="文件逐字（--touches yes 時必填）")
-    jud.add_argument("--lead", default="", help="判哪一份文件（佇列列的 lead_id；沒給＝現在輪到的那一份）")
+    jud.add_argument("--lead", dest="documents", metavar="LEAD_ID", action="append", help="必填，指定一份讀過的文件")
     wq = sub.add_parser("wake-queue",
                         help="列擋下待確認的追源／讀圖叫醒（#96），照觸發文件分組（一份文件判一次）；預設不印預篩結論（9E.5）")
     wq.add_argument("--show-prescreen", action="store_true",
                     help="印預篩結論——印過的那幾對之後的判定記成「看過預篩」、不計入量測")
-    wjud = sub.add_parser("wake-judge", help="互動判定擋下的叫醒：觸及（放行給原 consumer）或無關（回 active 續等）；"
+    wjud = sub.add_parser("wake-judge", usage=judgment_usage, help="互動判定擋下的叫醒：觸及（放行給原 consumer）或無關（回 active 續等）；"
                                              "可一次給一組（同一份文件叫醒的）")
     wjud.add_argument("watch_id", nargs="+")
     wjud.add_argument("--touches", required=True, choices=("yes", "no"))
     wjud.add_argument("--note", required=True)
     wjud.add_argument("--quote", default="", help="文件逐字（--touches yes 時必填）")
-    wjud.add_argument("--lead", default="", help="判哪一份文件（佇列列的 lead_id；沒給＝現在輪到的那一份）")
+    wjud.add_argument("--lead", dest="documents", metavar="LEAD_ID", action="append", help="必填，指定一份讀過的文件")
     flg = sub.add_parser("flag", help="預篩標旗（只寫 semantic_flag、不改狀態；由 prescreen-apply 呼叫）")
     flg.add_argument("watch_id")
     flg.add_argument("--lead", required=True)
@@ -2620,6 +2621,16 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     data = load_watches()
+    if args.cmd in ("judge", "wake-judge"):
+        requested = set(args.watch_id)
+        if len(requested) != len(args.watch_id):
+            print("✗ 等待編號重複，整組不寫", file=sys.stderr)
+            return 2
+        # 不能由當前佇列猜讀過哪一份。已顯示的後到文件可能尚未併進本次喚醒。
+        if len(args.documents or []) != 1 or not args.documents[0].strip():
+            print("✗ 請依讀過的原件分組，每次只指定一個 --lead <lead_id>，整組不寫", file=sys.stderr)
+            return 2
+        args.lead = args.documents[0]
     if args.cmd == "list":
         for watch in data["watches"]:
             print(_render_watch(watch))
@@ -2718,20 +2729,20 @@ def main(argv: list[str] | None = None) -> int:
                     mine.append(str(current_lead(watch)))
                 _print_other_docs(watch, leads_store, "wake-judge", mine)
             ids = " ".join(str(w["watch_id"]) for w in members)
-            print(f"  {'一組判定' if len(members) > 1 else '判定'}：python -m engine_b.event_watch wake-judge {ids} "
+            print(f"  {'一組判定' if len(members) > 1 else '判定'}：python -m engine_b.event_watch wake-judge {ids} --lead {trigger_id} "
                   f"--touches yes|no --note \"…\" [--quote \"文件逐字\"]（照全文判；預篩結論不印——判定要獨立才算數）"
                   + ("（有一條觸及就拆開單獨判）" if len(members) > 1 else ""))
         _save_shown(data, shown)
         return 0
     if args.cmd == "wake-judge":
         # 一組一次判：先全部驗過再寫——一筆不合法就整組不寫（同 judge）
-        leads_for_lead = _leads_store() if args.lead else None
+        leads_for_lead = _leads_store()
         for watch_id in args.watch_id:
             target = next((w for w in data["watches"] if w["watch_id"] == watch_id), None)
             if target is None or wake_screen(target) not in WAKE_HELD_STATES:
                 print(f"✗ {watch_id} 不是擋下待確認的叫醒——整組不寫", file=sys.stderr)
                 return 2
-            problem = judge_target_error(target, args.lead or None, leads_for_lead)
+            problem = judge_target_error(target, args.lead, leads_for_lead)
             if problem:
                 print(f"✗ {problem}——整組不寫", file=sys.stderr)
                 return 2
@@ -2740,7 +2751,7 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         for watch_id in args.watch_id:
             judgment = judge_wake(data, watch_id, touches=args.touches == "yes", note=args.note,
-                                  quote=args.quote or None, lead_id=args.lead or None, leads=leads_for_lead)
+                                  quote=args.quote or None, lead_id=args.lead, leads=leads_for_lead)
             watch = next(w for w in data["watches"] if w["watch_id"] == watch_id)
             print(f"✓ {watch_id} " + ("判定觸及，放行（追源由 consume-fired 排回 pq1；讀圖列進該重讀）"
                                       if args.touches == "yes" else
@@ -2811,7 +2822,7 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"  全文：{text_path}")
                 _print_other_docs(watch, leads_store, "judge", mine)
             ids = " ".join(w["watch_id"] for w in group["watches"])
-            print(f"  {'一組判定' if len(group['watches']) > 1 else '判定'}：python -m engine_b.event_watch judge {ids} "
+            print(f"  {'一組判定' if len(group['watches']) > 1 else '判定'}：python -m engine_b.event_watch judge {ids} --lead {current_lead(group['watches'][0])} "
                   f"--touches yes|no --note \"…\" [--quote \"文件逐字\"]（照全文判；預篩結論不印——判定要獨立才算數）"
                   + ("（有一條觸及就拆開單獨判）" if len(group["watches"]) > 1 else ""))
         _save_shown(data, shown)
@@ -2824,7 +2835,7 @@ def main(argv: list[str] | None = None) -> int:
             if target is None or target.get("kind") != SEMANTIC_KIND or target.get("status") != "fired":
                 print(f"✗ {watch_id} 不是 fired 的語意 watch——整組不寫", file=sys.stderr)
                 return 2
-            problem = judge_target_error(target, args.lead or None, leads_for_lead)
+            problem = judge_target_error(target, args.lead, leads_for_lead)
             if problem:
                 print(f"✗ {problem}——整組不寫", file=sys.stderr)
                 return 2
@@ -2833,7 +2844,7 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         for watch_id in args.watch_id:
             judgment = judge(data, watch_id, touches=args.touches == "yes", note=args.note, quote=args.quote or None,
-                             lead_id=args.lead or None, leads=leads_for_lead)
+                             lead_id=args.lead, leads=leads_for_lead)
             watch = next(w for w in data["watches"] if w["watch_id"] == watch_id)
             if args.touches == "yes":
                 print(f"✓ {watch_id} 判定觸及（{judgment['at']}）｜下一步：L7 48 小時動作＝{watch.get('action_48h')}")

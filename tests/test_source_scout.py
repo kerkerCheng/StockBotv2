@@ -9,7 +9,7 @@ import ast
 import hashlib
 import json
 import urllib.error
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -217,10 +217,9 @@ def test_monthly_bucket_is_separate_and_resets_by_month(tmp_path: Path) -> None:
     seed_runs(tmp_path, {"at": NOW.isoformat(), "bucket": "monthly", "cost_usd": 14.99 - ss.spent(runs(tmp_path), "monthly", now=NOW),
                          "result": "ok"})
     state = json.loads((tmp_path / "scout" / "state.json").read_text(encoding="utf-8"))
-    state.pop("last_weekly")
-    (tmp_path / "scout" / "state.json").write_text(json.dumps(state), encoding="utf-8")
+    session.now = lambda: NOW + timedelta(days=7)
     client.calls.clear()
-    code, lines = ss.weekly(session, today=TODAY)
+    code, lines = ss.weekly(session, today=TODAY + timedelta(days=7))
     assert code == 0 and client.calls == []
     assert any(line.startswith("⚠ 已達上限、停下等你") for line in lines)
     assert "⚠" in ss.heartbeat_line(scout_dir=tmp_path / "scout", config_path=tmp_path / "harvest_config.json", now=NOW)
@@ -556,7 +555,8 @@ def test_shadow_timeline_paginates_resumes_and_holds_since_id_while_truncated(tm
     monkeypatch.setattr(ss, "SHADOW_MAX_PAGES", 2)
     pages = [{"posts": [{"id": "300"}, {"id": "299"}], "next_token": "t1"},
              {"posts": [{"id": "298"}], "next_token": "t2"},
-             {"posts": [{"id": "297"}], "next_token": None}]
+             {"posts": [{"id": "297"}], "next_token": None},
+             {"posts": [{"id": "301"}], "next_token": None}]
     client = FakeClient(pages=pages)
     session = make_session(tmp_path, client, shadow_accounts=["shadowguy"])
     code, lines = ss.weekly(session, today=TODAY)
@@ -568,18 +568,188 @@ def test_shadow_timeline_paginates_resumes_and_holds_since_id_while_truncated(tm
     timeline = [r for r in runs(tmp_path) if r["endpoint"] == "user_posts" and r["result"] == "ok"]
     assert [r["returned"]["next_token"] for r in timeline] == [True, True]                # 帳上看得出還有下一頁
     # 下一次：從斷點接（同一個起點、帶 token），翻完才把 since_id 推到最新那則
-    state.pop("last_weekly")
-    (tmp_path / "scout" / "state.json").write_text(json.dumps(state), encoding="utf-8")
+    session.now = lambda: NOW + timedelta(days=7)
     client.calls.clear()
-    code, lines = ss.weekly(session, today=TODAY)
-    assert lines == ["影子試用 shadowguy：新貼文 1 則"]
+    code, lines = ss.weekly(session, today=TODAY + timedelta(days=7))
+    assert lines == ["影子試用 shadowguy：新貼文 2 則"]
     sent = [c[1] for c in client.calls if c[0] == "get_user_posts_page"]
     assert [(s["pagination_token"], s["start_time"], s["since_id"]) for s in sent] == [
-        ("t2", "2026-12-07T00:00:00Z", None)]
-    state = json.loads((tmp_path / "scout" / "state.json").read_text(encoding="utf-8"))
-    assert state["since_ids"] == {"shadowguy": "300"} and state["shadow_resume"] == {}
-    shadow, _bad = ss.read_shadow_posts(tmp_path / "scout")
-    assert [p["post_id"] for p in shadow] == ["300", "299", "298", "297"]
+        ("t2", "2026-12-07T00:00:00Z", None), (None, None, "300")]
+    state = ss._load_state(session.scout_dir)
+    assert state["since_ids"] == {"shadowguy": "301"} and state["shadow_resume"] == {}
+    assert [p["post_id"] for p in ss.read_shadow_posts(session.scout_dir)[0]] == ["300", "299", "298", "297", "301"]
+
+
+def test_shadow_borrows_only_after_everyone_and_never_skips_page_6(tmp_path):
+    # 高力在第 108 則。兩個帳號同時超出，先跑完第三個帳號再輪流分。
+    def page(n, more):
+        posts = [{"id":str(n-i)} for i in range(20)]
+        return {"posts":posts,"next_token":str(n-20) if more else None}
+    pages = ([page(500-20*i,True) for i in range(5)] + [page(1000-20*i,True) for i in range(5)]
+             + [page(2000,False), page(400,True), page(900,True), page(380,False), page(880,True)])
+    s = make_session(tmp_path, FakeClient(pages=pages),shadow_accounts=["a","b","c"])
+    _, lines = ss.weekly(s,today=TODAY)
+    sent = [r["handle"] for r in runs(tmp_path) if r["result"]=="reserved" and r["endpoint"]=="user_posts"]
+    assert "".join(sent) == "aaaaabbbbbcabab"
+    assert any(r["handle"]=="a" and r["post_id"]=="393" for r in ss.read_shadow_posts(s.scout_dir)[0])
+    state = ss._load_state(s.scout_dir)
+    assert state["since_ids"] == {"a":"500","c":"2000"}
+    assert state["shadow_resume"]["b"]["pagination_token"]=="860" and "沒抓完" in lines[1]
+    state.pop("last_weekly")
+    ss._save_state(s.scout_dir,state)
+    s.client.calls.clear()
+    assert ss.weekly(s,today=TODAY)[1] == lines
+    assert not s.client.calls
+
+
+def test_locked_weekly_limit_explains_the_stop_without_sending(tmp_path, monkeypatch):
+    s = make_session(tmp_path, FakeClient(), shadow_accounts=["a"])
+    ss._save_state(s.scout_dir, {"user_ids": {"a": "11"}})
+    # 進鎖才看到預扣額度已滿。
+    monkeypatch.setattr(s, "rows", lambda: [])
+    for i in range(5):
+        ss._append(s.runs_path, dict(at=NOW.isoformat(), route="weekly", endpoint="user_posts",
+                                     result="reserved", bucket="monthly", handle="a", call_id=str(i), cost_usd=.1))
+    _, lines = ss.weekly(s, today=TODAY)
+    assert not s.client.calls and "本週影子試收頁數已用完" in lines[-1] and "單價" not in lines[-1]
+
+
+def test_reserved_and_failed_pages_count_across_same_week_retry(tmp_path,monkeypatch):
+    monkeypatch.setattr(ss,"SHADOW_MAX_PAGES",2)
+    s=make_session(tmp_path, FakeClient(error="http_503"),shadow_accounts=["a"])
+    ss._save_state(s.scout_dir,{"user_ids":{"a":"11"}})
+    seed_runs(tmp_path,dict(at=NOW.isoformat(),result="reserved",call_id="crash",route="weekly",
+                            endpoint="user_posts",bucket="monthly",handle="a",cost_usd=.1))
+    with pytest.raises(XApiError):
+        ss.weekly(s,today=TODAY)
+    s.client.calls.clear()
+    assert "尚未查新" in ss.weekly(s,today=TODAY)[1][0]
+    assert not s.client.calls
+    assert ss.spent(runs(tmp_path),"monthly",now=NOW)==pytest.approx(.2)
+
+
+def test_no_cursor_failed_token_preserves_first_window(tmp_path):
+    s=make_session(tmp_path,FakeClient(error="http_400"),shadow_accounts=["a"])
+    base="2026-11-30T00:00:00Z"
+    ss._save_state(s.scout_dir,{"user_ids":{"a":"11"},"shadow_resume":{"a":{
+        "since_id":None,"newest_id":"80","pagination_token":"old","start_time":base}}})
+    with pytest.raises(XApiError):
+        ss.weekly(s,today=TODAY)
+    s.client=FakeClient(pages=[{"posts":[{"id":"90"}]}, {"posts":[]}])
+    ss.weekly(s,today=TODAY)
+    assert s.client.calls[0][1]["start_time"]==base
+    assert s.client.calls[0][1]["pagination_token"] is None
+    assert s.client.calls[1][1]["since_id"]=="90"
+
+
+def test_finish_backlog_without_extra_page_reports_fresh_unknown(tmp_path,monkeypatch):
+    monkeypatch.setattr(ss,"SHADOW_MAX_PAGES",1)
+    s=make_session(tmp_path,FakeClient(timeline=[{"id":"80"}]),shadow_accounts=["a"])
+    ss._save_state(s.scout_dir,{"user_ids":{"a":"11"},"shadow_resume":{"a":{
+        "since_id":"30","newest_id":"90","pagination_token":"old","start_time":None}}})
+    assert "尚未查新" in ss.weekly(s,today=TODAY)[1][0]
+    assert ss._load_state(s.scout_dir)["since_ids"]=={"a":"90"}
+    assert len(s.client.calls)==1
+    assert "1 戶尚未查新、0 戶未翻完" in ss.heartbeat_line(
+        scout_dir=s.scout_dir, config_path=tmp_path / "harvest_config.json", now=NOW)
+
+
+def test_stuck_token_preserves_position_and_leaves_pages_for_others(tmp_path):
+    pages = [{"posts": [], "next_token": "x"}, {"posts": [], "next_token": "x"},
+             {"posts": [{"id": "8"}]}]
+    s = make_session(tmp_path, FakeClient(pages=pages), shadow_accounts=["a", "b"])
+    _, lines = ss.weekly(s, today=TODAY)
+    assert "分頁未前進" in lines[0] and "新貼文 1 則" in lines[1]
+    state = ss._load_state(s.scout_dir)
+    assert state["shadow_resume"]["a"]["pagination_token"] == "x"
+    assert state["since_ids"] == {"b": "8"}
+
+
+def test_last_page_after_503_goes_to_unfinished_read(tmp_path):
+    class Client(FakeClient):
+        def get_user_posts_page(self, user_id, **kwargs):
+            self.calls.append((user_id, kwargs["since_id"]))
+            n = len(self.calls)
+            if n == 24:
+                raise XApiError("http_503")
+            return {"posts": [{"id": "1200" if n == 25 else str(1000 - n)}],
+                    "next_token": None if n in {5, 10, 15, 19, 23, 25} else str(n)}
+
+    handles = list("abcde")
+    s = make_session(tmp_path, Client(), shadow_accounts=handles)
+    ss._save_state(s.scout_dir, {"user_ids": {h: h for h in handles}, "since_ids": dict.fromkeys(handles, "1"),
+        "shadow_resume": {"a": dict(since_id="1", start_time=None, pagination_token="old", newest_id="1050")}})
+    with pytest.raises(XApiError):
+        ss.weekly(s, today=TODAY)
+    assert "last_weekly" not in ss._load_state(s.scout_dir)
+    _, lines = ss.weekly(s, today=TODAY)
+    assert s.client.calls[-2:] == [("a", "1050"), ("a", "1050")]
+    assert len(s.client.calls) == 25 and not any("尚未查新" in line for line in lines)
+    assert ss._load_state(s.scout_dir)["since_ids"]["a"] == "1200"
+
+
+def test_shared_page_503_rotates_even_when_first_account_has_not_advanced(tmp_path):
+    class Client(FakeClient):
+        def get_user_posts_page(self, user_id, **kwargs):
+            self.calls.append((user_id, kwargs["since_id"]))
+            n = len(self.calls)
+            if n == 24:
+                raise XApiError("http_503")
+            return {"posts": [{"id": str(1100 + n)}], "next_token": None if n in (10, 15, 19, 23, 25) else str(n)}
+
+    handles = list("abcde")
+    s = make_session(tmp_path, Client(), shadow_accounts=handles)
+    ss._save_state(s.scout_dir, {"user_ids": {h: h for h in handles}, "since_ids": dict.fromkeys(handles, "1"),
+        "shadow_resume": {"b": dict(since_id="1", start_time=None, pagination_token="old", newest_id="1050")}})
+    with pytest.raises(XApiError):
+        ss.weekly(s, today=TODAY)
+    ss.weekly(s, today=TODAY)
+    assert len(s.client.calls) == 25 and s.client.calls[-2:] == [("a", "1"), ("b", "1110")]
+    state = ss._load_state(s.scout_dir)
+    assert state["shadow_resume"]["a"]["pagination_token"] == "5"
+    assert state["since_ids"]["b"] == "1125"
+
+
+def test_first_503_same_week_does_not_charge_another_fresh_read(tmp_path):
+    handles = list("abcde")
+    s = make_session(tmp_path, FakeClient(error="http_503"), shadow_accounts=handles)
+    ss._save_state(s.scout_dir, {"user_ids": {h: h for h in handles}})
+    with pytest.raises(XApiError):
+        ss.weekly(s, today=TODAY)
+    s.client = FakeClient(pages=[{"posts": [], "next_token": None if i in {1, 11, 16, 21, 24} else str(i)}
+                                 for i in range(1, 25)])
+    _, lines = ss.weekly(s, today=TODAY)
+    assert "".join(args["user_id"] for _, args in s.client.calls) == "abbbbbcccccdddddeeeeebbb"
+    assert not any("⚠" in line for line in lines)
+
+
+def test_no_successful_page_still_reports_all_unread_after_retries(tmp_path):
+    handles = list("abcde")
+    config = tmp_path / "harvest_config.json"
+    s = make_session(tmp_path, FakeClient(error="http_503"), shadow_accounts=handles)
+    ss._save_state(s.scout_dir, {"user_ids": {h: h for h in handles}, "last_weekly": "2026-12-07",
+                                 "shadow_run": {"date": "2026-12-07", "accounts": {}}})
+    for _ in range(25):
+        with pytest.raises(XApiError):
+            ss.weekly(s, today=TODAY)
+        assert "5 戶尚未查新" in ss.heartbeat_line(scout_dir=s.scout_dir, config_path=config, now=NOW)
+    for _ in range(2):
+        assert sum("尚未查新" in line for line in ss.weekly(s, today=TODAY)[1]) == 5
+        assert "5 戶尚未查新" in ss.heartbeat_line(scout_dir=s.scout_dir, config_path=config, now=NOW)
+    assert len(s.client.calls) == 25
+
+
+def test_transient_error_keeps_resume_token_and_first_start(tmp_path):
+    s = make_session(tmp_path, FakeClient(error="http_503"), shadow_accounts=["a"])
+    ss._save_state(s.scout_dir, {"user_ids": {"a": "1"}})
+    with pytest.raises(XApiError):
+        ss.weekly(s, today=TODAY)
+    assert ss._load_state(s.scout_dir)["shadow_resume"]["a"]["start_time"] == "2026-12-07T00:00:00Z"
+    resume = dict(since_id="1", start_time=None, pagination_token="old", newest_id="9")
+    ss._save_state(s.scout_dir, {"user_ids": {"a": "1"}, "since_ids": {"a": "1"}, "shadow_resume": {"a": resume}})
+    with pytest.raises(XApiError):
+        ss.weekly(s, today=TODAY)
+    assert ss._load_state(s.scout_dir)["shadow_resume"]["a"] == resume
 
 
 def test_shadow_refetch_does_not_rewrite_posts_already_kept(tmp_path: Path) -> None:
@@ -1104,3 +1274,29 @@ def test_only_daily_can_run_weekly_unattended(tmp_path, monkeypatch, owner):
     _, lines = ss.weekly(s, today=TODAY)
     assert owner in "".join(lines)
     assert not client.calls and not s.runs_path.exists()
+    assert ss._load_state(s.scout_dir) == {}
+    monkeypatch.setenv(ss.OWNER_ENV, "interactive")
+    monkeypatch.setattr(ss, "SHADOW_MAX_PAGES", 1)
+    ss._save_state(s.scout_dir, {"user_ids": {"shadowguy": "42"}})
+    client.raise_exc = KeyboardInterrupt()
+    with pytest.raises(KeyboardInterrupt):
+        ss.weekly(s, today=TODAY)
+    monkeypatch.setenv(ss.OWNER_ENV, owner)
+    before = ss._load_state(s.scout_dir)
+    assert "last_weekly" not in before
+    assert owner in "".join(ss.weekly(s, today=TODAY)[1])
+    assert ss._load_state(s.scout_dir) == before
+
+
+def test_first_page_abort_preserves_first_window_for_every_account_next_week(tmp_path):
+    handles = list("abcde")
+    s = make_session(tmp_path, FakeClient(raise_exc=KeyboardInterrupt()), shadow_accounts=handles)
+    ss._save_state(s.scout_dir, {"user_ids": {h: h for h in handles}})
+    with pytest.raises(KeyboardInterrupt):
+        ss.weekly(s, today=TODAY)
+    s.now = lambda: NOW + timedelta(days=7)
+    s.client = FakeClient(timeline=[{"id": "210"}])
+    ss.weekly(s, today=TODAY + timedelta(days=7))
+    starts = [(args["user_id"], args["start_time"]) for _, args in s.client.calls if args["start_time"]]
+    assert starts == [(h, "2026-12-07T00:00:00Z") for h in handles]
+    assert len(ss.read_shadow_posts(s.scout_dir)[0]) == 5

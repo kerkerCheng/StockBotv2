@@ -110,8 +110,9 @@ PACE_SECONDS = 1.1
 #: 帳鎖：等多久就放棄（不送）、鎖檔多舊算持有的行程已經死了。鎖只包住「查上限＋記一列」，正常只有幾毫秒。
 LOCK_WAIT_SECONDS = 10.0
 LOCK_STALE_SECONDS = 60.0
-#: 影子試用每個帳號每週最多翻幾頁（每頁 `max_posts_per_query` 則）；翻到上限還有下一頁就記截斷、下週從同一處接（R2 F3）。
+#: 每個帳號首輪頁數。其餘頁數逐帳輪流用，全週最多 25 頁。
 SHADOW_MAX_PAGES = 5
+SHADOW_WEEKLY_LIMIT = 25
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 _HANDLE = re.compile(r"^[A-Za-z0-9_]{1,15}$")
 _CHECKABLE = re.compile(
@@ -133,6 +134,10 @@ class BudgetExhausted(ScoutStop):
 
 class PricesUnverified(ScoutStop):
     pass
+
+
+class WeeklyPagesExhausted(ScoutStop):
+    """當週可讀頁數已用完，和月費餘額分開。"""
 
 
 class LedgerUnreadable(ScoutStop):
@@ -165,6 +170,15 @@ def unattended_owner() -> str | None:
 
 
 # ---------------------------------------------------------------- 設定
+
+
+def _check_route_owner(route: str) -> None:
+    from engine_b.writer_lock import SCHEDULED_OWNER
+
+    owner = unattended_owner()
+    if owner and (owner != SCHEDULED_OWNER or route not in UNATTENDED_ROUTES):
+        raise UnattendedRefused(f"寫入身分是 {owner!r}：無人值守的排程不得送 {route} 這條付費的路——"
+                                "只有 Daily 可跑每週那一步（沒有送、沒有記帳）")
 
 
 def load_config(path: Path | str | None = None) -> dict[str, Any]:
@@ -414,12 +428,7 @@ class Session:
            否則先記一列 `reserved`（最壞花費）。
         3. 送。結果（成功的實際花費／出錯照最壞）記一列，同一個 `call_id`；任何例外（含 Ctrl-C）都照最壞記了再丟出去；
            行程在送出後被砍就只剩預扣那一列——照最壞算（R2 F1）。"""
-        from engine_b.writer_lock import SCHEDULED_OWNER
-
-        owner = unattended_owner()
-        if owner and (owner != SCHEDULED_OWNER or route not in UNATTENDED_ROUTES):
-            raise UnattendedRefused(f"寫入身分是 {owner!r}：無人值守的排程不得送 {route} 這條付費的路——"
-                                    "只有 Daily 可跑每週那一步（沒有送、沒有記帳）")
+        _check_route_owner(route)
         if not self.cfg["unit_prices_verified"] and not self.confirm_unverified:
             raise PricesUnverified("單價還沒用電表核過（x_scout.unit_prices_verified=false）——要送請帶 --confirm-unverified-prices")
         bucket = ROUTE_BUCKET[route]
@@ -431,6 +440,9 @@ class Session:
             rows, bad = _read_jsonl(self.runs_path)
             if bad:
                 raise LedgerUnreadable(f"花費帳有 {bad} 行讀不懂——上限算不準，不送（照 OPERATIONS「找帳號怎麼跑」修好帳再跑）")
+            if route == "weekly" and endpoint == "user_posts":
+                if len(_weekly_reservations(rows, self.now())) >= _weekly_limit(self.cfg):
+                    raise WeeklyPagesExhausted("本週影子試收頁數已用完，保留續讀位置")
             used = spent(rows, bucket, now=self.now())
             if used + worst > cap + _EPS:
                 _append(self.runs_path, {**base, "result": "budget_exhausted", "cost_usd": 0.0,
@@ -863,7 +875,7 @@ def trail(session: Session, handle: str, *, max_posts: int | None = None, own: s
 def _stop_reason(exc: ScoutStop) -> str:
     if isinstance(exc, UnattendedRefused):
         return "無人值守的身分不得做這件事"
-    if isinstance(exc, BudgetExhausted):
+    if isinstance(exc, (BudgetExhausted, WeeklyPagesExhausted)):
         return "已達上限"
     if isinstance(exc, LedgerUnreadable):
         return "花費帳有讀不懂的行"
@@ -874,15 +886,62 @@ def _stop_reason(exc: ScoutStop) -> str:
     return "單價還沒用電表核過"
 
 
+def _weekly_limit(cfg):
+    return min(SHADOW_WEEKLY_LIMIT, len(set(cfg["shadow_accounts"])) * SHADOW_MAX_PAGES)
+
+
+def _weekly_reservations(rows, now):
+    """一次預扣就是一次讀頁機會。當週重跑、失敗和只有預扣的請求均佔用頁數。"""
+    local = timezone(timedelta(hours=8))
+    week = now.astimezone(local).isocalendar()[:2]
+    used = []
+    for row in rows:
+        if row.get("route") != "weekly" or row.get("endpoint") != "user_posts" or row.get("result") != "reserved":
+            continue
+        try:
+            stamp = datetime.fromisoformat(row["at"])
+            if not stamp.tzinfo:
+                raise ValueError
+            if stamp.astimezone(local).isocalendar()[:2] == week:
+                used.append(row["handle"])
+        except (KeyError, ValueError, TypeError, OverflowError) as exc:
+            raise LedgerUnreadable("試收預扣的週次或帳號未核，不再送請求") from exc
+    return used
+
+
+@dataclass
+class _ShadowRead:
+    handle: str
+    catching_up: bool
+    pending: str
+    got: int = 0
+    repeat: int = 0
+    tokens: set[str] = field(default_factory=set)
+    stalled: bool = False
+
+    def checkpoint(self):
+        return dict(catching_up=self.catching_up, pending=self.pending, got=self.got,
+                    repeat=self.repeat, stalled=self.stalled)
+
+    def line(self):
+        label = f"影子試用 {self.handle}：新貼文 {self.got} 則"
+        if self.stalled:
+            label = f"⚠ {label}，分頁未前進，保留進度" + ("，本週尚未查新" if self.catching_up else "")
+        elif self.pending == "續讀":
+            label = f"⚠ {label}，還有更早的沒抓完，保留進度" + ("，本週尚未查新" if self.catching_up else "")
+        elif self.pending:
+            label = f"⚠ 影子試用 {self.handle}：本週尚未查新，已補讀 {self.got} 則"
+        return label + (f"（之前抓過的 {self.repeat} 則不重寫）" if self.repeat else "")
+
+
 def _newest_id(ids: Iterable[str | None]) -> str | None:
     real = [str(x) for x in ids if x]
     return max(real, key=lambda x: (len(x), x)) if real else None
 
 
-def _shadow_pull(session: Session, handle: str, *, today: date) -> str:
-    """影子試用一個帳號：從 since_id（或上次的斷點）往回翻頁，最多 SHADOW_MAX_PAGES 頁。
-    翻完才把 since_id 推到最新那則；沒翻完就把斷點（since_id、起點、pagination_token、目前最新）存進狀態檔，
-    下次從斷點接著抓——**截斷不推進 since_id**，否則中間那一段永遠讀不到（R2 F3）。"""
+def _shadow_page(session: Session, progress: _ShadowRead, have: set, *, today: date) -> None:
+    """一頁只推進一次。換週續讀到尾頁後，另用新游標查新，不把續讀完成視為查新。"""
+    handle = progress.handle
     from fetchers.x_api import SCOUT_USER_AGENT, XApiError
 
     user_id = _user_id(session, handle, route="weekly")
@@ -896,52 +955,58 @@ def _shadow_pull(session: Session, handle: str, *, today: date) -> str:
         since_id = (state.get("since_ids") or {}).get(handle)
         start = None if since_id else f"{(today - timedelta(days=7)).isoformat()}T00:00:00Z"
         token, newest = None, None
-    # 同一則只寫一次（斷點作廢後從 since_id 重翻，前一次寫過的會再回來；R2 覆核 N1）——讀端也去重，這裡是兩道
-    have = {(str(p.get("handle")), str(p.get("post_id"))) for p in read_shadow_posts(session.scout_dir)[0]}
-    got = repeat = 0
-    for _ in range(SHADOW_MAX_PAGES):
-        try:
-            page = session.call(
-                route="weekly", endpoint="user_posts", worst=size * session.price("post_read"),
-                send=lambda t=token: session.api().get_user_posts_page(
-                    user_id, since_id=since_id, start_time=start, pagination_token=t,
-                    max_results=size, user_agent=SCOUT_USER_AGENT),
-                cost=lambda r: len(r.get("posts") or ()) * session.price("post_read"),
-                returned=lambda r: {"posts": len(r.get("posts") or ()), "next_token": bool(r.get("next_token"))},
-                meta={"handle": handle, "resumed": bool(token)})
-        except XApiError:
-            if token:                                  # 斷點作廢（token 過期之類）：下次從 since_id 重新翻，不卡死在同一個斷點
-                state = _load_state(session.scout_dir)
-                (state.get("shadow_resume") or {}).pop(handle, None)
-                _save_state(session.scout_dir, state)
-            raise
-        posts = list(page.get("posts") or ())
-        fetched_at = session.now().astimezone(timezone.utc).isoformat()
-        for post in posts:
-            key = (handle, str(post.get("id")))
-            if key in have:
-                repeat += 1
-                continue
-            have.add(key)
-            _append(session.scout_dir / "shadow_posts.jsonl", {
-                "handle": handle, "post_id": post.get("id"), "published_at": post.get("created_at"),
-                "text": post.get("text"), "fetched_at": fetched_at})
-            got += 1
-        newest = _newest_id([newest, *(p.get("id") for p in posts)])
-        token = page.get("next_token")
-        state = _load_state(session.scout_dir)
-        if token:
-            state.setdefault("shadow_resume", {})[handle] = {
-                "since_id": since_id, "start_time": start, "pagination_token": token, "newest_id": newest}
+    try:
+        page = session.call(
+            route="weekly", endpoint="user_posts", worst=size * session.price("post_read"),
+            send=lambda t=token: session.api().get_user_posts_page(
+                user_id, since_id=since_id, start_time=start, pagination_token=t,
+                max_results=size, user_agent=SCOUT_USER_AGENT),
+            cost=lambda r: len(r.get("posts") or ()) * session.price("post_read"),
+            returned=lambda r: {"posts": len(r.get("posts") or ()), "next_token": bool(r.get("next_token"))},
+            meta={"handle": handle, "resumed": bool(token)})
+    except XApiError as exc:
+        # 暫時故障保留斷點。只有分頁參數遭拒才放棄 token，仍從原 since_id 或首次起點補。
+        if token and str(exc) == "http_400":
+            state = _load_state(session.scout_dir)
+            if since_id:
+                state["shadow_resume"].pop(handle, None)
+            else:
+                state.setdefault("shadow_resume", {})[handle] = dict(
+                    since_id=None, start_time=start, pagination_token=None, newest_id=None)
             _save_state(session.scout_dir, state)
+        raise
+    posts = list(page.get("posts") or ())
+    fetched_at = session.now().astimezone(timezone.utc).isoformat()
+    for post in posts:
+        key = (handle, str(post.get("id")))
+        if key in have:
+            progress.repeat += 1
             continue
+        have.add(key)
+        _append(session.scout_dir / "shadow_posts.jsonl", {
+            "handle": handle, "post_id": post.get("id"), "published_at": post.get("created_at"),
+            "text": post.get("text"), "fetched_at": fetched_at})
+        progress.got += 1
+    newest = _newest_id([newest, *(p.get("id") for p in posts)])
+    if token:
+        progress.tokens.add(token)
+    token = page.get("next_token")
+    state = _load_state(session.scout_dir)
+    if token:
+        state.setdefault("shadow_resume", {})[handle] = {
+            "since_id": since_id, "start_time": start, "pagination_token": token, "newest_id": newest}
+        progress.stalled = token in progress.tokens
+        progress.pending = "" if progress.stalled else "續讀"
+    else:
         (state.get("shadow_resume") or {}).pop(handle, None)
         if newest:
             state.setdefault("since_ids", {})[handle] = newest
-        _save_state(session.scout_dir, state)
-        return f"影子試用 {handle}：新貼文 {got} 則" + (f"（之前抓過的 {repeat} 則不重寫）" if repeat else "")
-    return (f"⚠ 影子試用 {handle}：新貼文 {got} 則，還有更早的沒抓完（一次最多 {SHADOW_MAX_PAGES} 頁）"
-            "——since_id 沒有推進，下次從斷點接著抓" + (f"（之前抓過的 {repeat} 則不重寫）" if repeat else ""))
+        progress.pending = "查新" if progress.catching_up else ""
+        progress.catching_up = False
+        progress.tokens.clear()
+    # 同一份狀態原子換版，斷點和查新進度不分開記。預算仍只認預扣帳。
+    state["shadow_run"]["accounts"][handle] = progress.checkpoint()
+    _save_state(session.scout_dir, state)
 
 
 def weekly(session: Session, *, today: date) -> tuple[int, list[str]]:
@@ -957,16 +1022,55 @@ def weekly(session: Session, *, today: date) -> tuple[int, list[str]]:
         return 0, [f"找帳號每週那一步：今天不是設定的那一天（ISO 星期 {cfg['weekly_weekday']}）——沒有送任何請求"]
     if not cfg["unit_prices_verified"]:
         return 0, ["找帳號每週那一步：單價還沒用電表核過（9D.10）——無人值守不送"]
-    state = _load_state(session.scout_dir)
-    if state.get("last_weekly") == today.isoformat():
-        return 0, [f"找帳號每週那一步：今天（{today.isoformat()}）已經跑過"]
-    lines: list[str] = []
     try:
-        for handle in cfg["shadow_accounts"]:
-            lines.append(_shadow_pull(session, handle, today=today))
+        _check_route_owner("weekly")
+    except UnattendedRefused as exc:
+        return 0, [f"⚠ {exc}"]
+    state = _load_state(session.scout_dir)
+    resumes = state.get("shadow_resume") or {}
+    run = state.get("shadow_run") or {}
+    prior = run["accounts"] if run.get("date") == today.isoformat() else {}
+    accounts = [_ShadowRead(h, **prior[h]) if h in prior else
+                _ShadowRead(h, h in resumes, "續讀" if h in resumes else "查新")
+                for h in dict.fromkeys(cfg["shadow_accounts"])]
+    if state.get("last_weekly") == today.isoformat():
+        unfinished = [a.line() for a in accounts if a.pending or a.stalled] if prior else []
+        return 0, [f"找帳號每週那一步：今天（{today.isoformat()}）已經跑過", *unfinished]
+    # 尚未有成功頁也記得這週從哪裡開始。失敗後保留的首次起點不等於上週沒翻完。
+    if accounts:
+        # 先為全部首次試收戶保留最早起點。第一戶中斷也不能讓後面各戶整週消失。
+        for acc in accounts:
+            if acc.handle not in resumes and not (state.get("since_ids") or {}).get(acc.handle):
+                state.setdefault("shadow_resume", {})[acc.handle] = dict(
+                    since_id=None, start_time=f"{(today - timedelta(days=7)).isoformat()}T00:00:00Z",
+                    pagination_token=None, newest_id=None)
+        state["shadow_run"] = dict(date=today.isoformat(), accounts={a.handle: a.checkpoint() for a in accounts})
+        _save_state(session.scout_dir, state)
+    try:
+        reservations = _weekly_reservations(session.rows(), session.now())
+        used = Counter(reservations)
+        left = _weekly_limit(cfg) - len(reservations)
+        have = {(str(p.get("handle")), str(p.get("post_id"))) for p in read_shadow_posts(session.scout_dir)[0]}
+        # 失敗也用掉一次輪次。排序、限額均取自相同預扣，不用「最後成功」猜。
+        last = reservations[-1] if reservations else None
+        # 首輪保留各帳原有額度。再分配時一帳一頁，每次只續讀還沒讀完或尚未查新的帳號。
+        for acc in accounts:
+            for _ in range(min(left, SHADOW_MAX_PAGES - used[acc.handle])):
+                if not acc.pending:
+                    break
+                _shadow_page(session, acc, have, today=today)
+                left -= 1
+                last = acc.handle
+        start = next((i + 1 for i, acc in enumerate(accounts) if acc.handle == last), 0)
+        rotation = accounts[start:] + accounts[:start]
+        while left > 0 and any(acc.pending for acc in accounts):
+            for acc in rotation:
+                if left and acc.pending:
+                    _shadow_page(session, acc, have, today=today)
+                    left -= 1
     except ScoutStop as exc:
-        lines.append(f"⚠ {_stop_reason(exc)}、停下等你：{exc}")
-        return 0, lines                               # 不記 last_weekly：下次從各帳號的 since_id 或斷點接著抓
+        return 0, [acc.line() for acc in accounts if acc.got or acc.repeat] + [f"⚠ {_stop_reason(exc)}、停下等你：{exc}"]
+    lines = [acc.line() for acc in accounts]
     state = _load_state(session.scout_dir)
     state["last_weekly"] = today.isoformat()
     _save_state(session.scout_dir, state)
@@ -1100,11 +1204,19 @@ def heartbeat_line(*, scout_dir: Path | None = None, config_path: Path | None = 
     except (OSError, ValueError) as exc:
         return f"找帳號：**設定讀不到**（{exc}）——不會送任何請求"
     rows, bad = _read_jsonl(scout_dir / "runs.jsonl")
-    last_weekly = _load_state(scout_dir).get("last_weekly")
+    state = _load_state(scout_dir)
+    last_weekly = state.get("last_weekly")
     text = (f"找帳號：本月 ${spent(rows, 'monthly', now=now):.2f}／{float(cfg['monthly_cap_usd']):g}"
             f"｜一次性回推 ${spent(rows, 'one_time', now=now):.2f}／{float(cfg['one_time_cap_usd']):g}"
             f"｜影子試用 {len(cfg['shadow_accounts'])} 個帳號"
             f"｜上次每週那一步 {str(last_weekly)[5:10] if last_weekly else '還沒跑過'}")
+    run = state.get("shadow_run") or {}
+    if run.get("date"):
+        accounts = [run["accounts"].get(h, {}) for h in dict.fromkeys(cfg["shadow_accounts"])]
+        late = sum(not a or a.get("pending") == "查新" or bool(a.get("catching_up")) for a in accounts)
+        more = sum(bool(a.get("stalled") or a.get("pending") == "續讀") for a in accounts)
+        if late or more:
+            text += f"｜{run['date'][5:10]} 試收 {late} 戶尚未查新、{more} 戶未翻完"
     if not cfg["enabled"]:
         text += "（每週那一步關著）"
     if not cfg["unit_prices_verified"]:

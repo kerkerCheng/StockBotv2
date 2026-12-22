@@ -262,6 +262,8 @@ Get-Content library\private\heartbeat\daily_task.log -Tail 30
 
 ### 排程 drain（`crons/scheduled_drain.py`）——第二個 Windows 工作，B 試跑（2026-12-06 使用者同意）
 
+**逐份判讀。** 從 `python -m engine_b.event_watch semantic-queue` 或 `wake-queue` 取判讀指令。`judge`、`wake-judge` 均須且只可帶一個 `--lead <lead_id>`，用自己剛讀的原件。先查原題、來源、限制和版本，逐題確認。同份、同一理由的無關題可一次送出，觸及者單獨附逐字引文。重送用原識別。已判過就查原帳，有別的文件仍須另讀，不能直接把上一份的判斷帶過去。舊指令缺文件時整組不寫，回佇列核對再處理。
+
 **12/22 逐檔查核與故事段落的 sandbox impact review 五步**
 
 1. 排程身分、開工檢查、借用同一寫入權與結帳方式不變。沿用原研究回覆，不增加執行命令或檔案存取範圍。
@@ -591,7 +593,7 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json            # b
 - 「花費帳被另一個行程鎖著」＝兩個行程同時要記帳，後來的那一個不送；鎖檔超過 60 秒算持有的行程死了、自動拿掉。
 - 同一件事（查詢字 × 時間窗）計數 0（而且沒有翻頁截斷）或讀過一頁就不再送；要重搜得換查詢字。缺口那一條的窗口取整天，同一天重跑不再付錢。
 - 影子試用帳號寫進 `shadow_accounts`、`enabled` 改 true 的那一刻起，每週那一步（`weekly_weekday`，ISO 星期）開始記每月那一桶。
-  一個帳號一次最多翻 5 頁；還有下一頁就印「⚠ …還有更早的沒抓完」、since_id 不推進、下次從斷點接（斷點作廢就從 since_id 重翻）。
+  各帳首輪最多 5 頁，餘額每戶輪借 1 頁，整週不超過帳號數乘 5 與 25 的較小值。讀頁先預扣，失敗或中斷也用掉該次輪次，月費仍依花費帳及設定。只在成功讀完後推進 `since_id`，換週先續讀，翻完有剩頁再查新。`python -m engine_b.source_scout spend` 會顯示尚未查新與未翻完戶數，兩者可能重疊。查新不代表已進研究。
 - **第一輪跑完的狀態（2026-12-13）**：一次性那一桶帳記 9.81／10、**已到上限**——倒著找回推與順藤摸瓜現在都會被擋（印「one_time 那一桶已花…> 上限」），要再跑得由使用者加上限。
   `gap_queries` 的 18 組全部跑完：前 6 組記一次性那一桶，使用者選 A 之後剩下 12 組記每月那一桶（2.74 美元）。
   每週那一步不跑缺口字。判讀怎麼判、三條路的問句各是什麼：`docs/reports/2026-12-13-phase9d-discovery-first-read.md` §2。
@@ -672,6 +674,16 @@ Get-Content library\private\heartbeat\drain_run_<YYYY-MM-DD>.json            # b
 | **3 最窄 rule** | 不新增 `.codex/rules`、不改 `.claude/settings*.json`、不加任何放行；Windows 工作不用重登 |
 | **4 permission contract test** | `tests/test_source_scout.py`：真設定那一條改成斷言「開著、就是這三個帳號、五個週一的最壞花費在每月上限裡」；多一條 `page_summary`（只計數、缺口那條路的 yes 不算早、設定讀不到＝absence）。9D.4 原有的不動：影子貼文碰不到 registry 寫入端、上限 fail closed、憑證不在不送、帳讀不懂不送 |
 | **5 端到端 smoke** | 12-13（週日）真資料：`weekly` 印「今天不是設定的那一天（ISO 星期 1）——沒有送任何請求」；`spend` 印「影子試用 3 個帳號｜上次每週那一步 還沒跑過」；發現地圖重物化、APP 重啟，成績單頁印出影子試用那一句。⚠ **L13 真驗收等 12-14 05:1x 真排程**：①a 那一步 ok、三個帳號各一行「影子試用 <帳號>：新貼文 N 則」、每月那一桶 > 0、`shadow_posts.jsonl` 有列、lead registry 列數不因它變 |
+
+#### Sandbox impact review 五步（2026-12-22，10F 交割後合讀與候選帳號試收）
+
+| 核對 | 結果 |
+|---|---|
+| 1　操作及副作用 | 沿用 Daily 的 SEC 收件及 `source_scout weekly`。收件僅對指定申報保留同期 SEC 索引，重收核對修訂。每週試收開始時先留各戶起點，只用原有費用帳、貼文檔、狀態檔。月限不動，週內可能較早花掉原有額度。 |
+| 2　研究交接 | 手動與排程共用研究指示。`drain` 列新件及跨題時遇到 `filing_review` 要回看交割原件、當期及舊題。限本機題文不外送，不改喚醒規則。 |
+| 3　權限 | 無新增命令、排程、憑證或放行規則。沿用啟動與每次請求的身分檢查、鎖及預扣。排程研究不得替每週試收寫進度，即使沒有餘額也一樣。 |
+| 4　離線回歸 | `python -m pytest -q tests/test_phase10_issuer_review.py tests/test_form4_purchase.py tests/test_source_scout.py`。涵蓋原申報人、交割前後、重收更正、同日重試、跨週續讀、無權限、預扣與中斷。 |
+| 5　端到端 | `python -m pytest -q @tests/daily_smoke.txt`。另用 12/22 既收文件與兩週已存頁面在副本重播。自然輪核對同份原件、接到的問題、研究實答與讀者可見變化。每週試收核對帳上預扣及未完提示，不額外發付費請求。 |
 
 #### Sandbox impact review 五步（2026-12-12：Phase 9D Step 9D.3「成績單接上發現地圖、最早提到它的管道、心跳段 5 一行與兩個到期提醒；拆舊帳號計分表殘骸」）
 

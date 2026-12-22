@@ -79,7 +79,7 @@ def test_dispatch_does_not_prime_a_blind_answer(tmp_path, monkeypatch, capsys):
     assert queue() == baseline
     assert baseline[0] == [{"kind": "fired_watch_pending", "target": target, "watch": {"watch_id": w["watch_id"]}}
                            for target, w in zip(("disproof", "narrative"), data["watches"])]
-    assert ew.main(["judge", data["watches"][0]["watch_id"], "--touches", "no", "--note", "尚未具名"]) == 0
+    assert ew.main(["judge", data["watches"][0]["watch_id"], "--lead", lid, "--touches", "no", "--note", "尚未具名"]) == 0
     saved = ew.load_watches()
     first, second = saved["watches"]
     assert first["judgments"][0]["saw_prescreen"] is False

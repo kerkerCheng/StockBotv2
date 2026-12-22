@@ -799,6 +799,10 @@ def harvest_edgar(config: dict, store: dict, *, seen_at: str | None = None) -> N
                             auto_no_go_forms=auto_no_go, errors=errors,
                             provenance={"source_class": "primary", "company_id": company_id},
                             insider_codes=fetch_form4_transaction_codes, insider_report=insider_report)
+        if ticker in watch.get("operating_reviews", {}) and ticker in watch.get("submission_ciks", {}):
+            from engine_b import issuer_review
+            issuer_review.refresh_periods(data, store, source, observed=seen_at or leads._now(),
+                                          effective=watch["operating_reviews"][ticker]["effective"])
         leads.record_run(store, source=source, result="ok", new=new, run_at=seen_at,
                          provenance_errors=len(errors), filter_report=insider_report or None)
         print(f"[harvest] {source} ok: {new} new / {len(items)} filings")

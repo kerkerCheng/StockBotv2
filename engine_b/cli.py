@@ -461,9 +461,10 @@ def _cmd_drain(args: argparse.Namespace) -> int:
         entries, overdue = {}, []
     # 新件佔滿就不送舊案；補分類還沒完成時也要先處理新件。
     from datetime import datetime, timezone
-    from . import coverage_review, lead_state
+    from . import coverage_review, issuer_review, lead_state
     current = datetime.now(timezone.utc)
-    groups, checks = coverage_review.tasks(store, current)
+    same_registry = watches if is_default_store and not fired.get("unknown") else ()
+    groups, checks = coverage_review.tasks(store, current, watches=same_registry)
     deferred_titles = checks.get("title_retry", 0) + checks.get("title_withheld", 0)
     actionable = pending_count - deferred_titles
     waiting = any(fired.values())
@@ -487,7 +488,8 @@ def _cmd_drain(args: argparse.Namespace) -> int:
         print("補查盤點", "待新件" if blocked else "可接手", len(probe_batch),
               sum(r["topic"] == "轉述" for r in check_batch), sum(r["topic"] == "跨題" for r in check_batch),
               len(review_batch), file=sys.stderr if args.json else sys.stdout)
-    if checks.get("input"):
+    issuer_gaps = checks.get("issuer_unverified", 0)
+    if checks.get("input") or issuer_gaps or checks.get("issuer_withheld"):
         print(f"漏件核對 {checks}，本批另派 {len(check_batch)}，搜尋標題在段 0 補分", file=sys.stderr)
     subjects = [lead["lead_id"] for _, lead in lead_batch]
     subjects.extend(row["lead_id"] for row in review_batch
@@ -495,7 +497,17 @@ def _cmd_drain(args: argparse.Namespace) -> int:
     context = _parked_context(store, entries, subjects)
 
     from .research_handoff import requeued_files
-    same_registry = watches if is_default_store and not fired.get("unknown") else ()
+    filings = {row["lead_id"]: issuer_review.review(row, store, current, same_registry)
+               for _, row in lead_batch}
+
+    def show_filing(review):
+        if review:
+            print(f"           {review['question']}")
+            if review.get("proof"):
+                print(f"           交割原件 {review['proof']}")
+            if review.get("watch_ids"):
+                print("           舊題 " + "、".join(review["watch_ids"]))
+
     files = {row["lead_id"]: requeued_files(row, same_registry, store["leads"]) for _, row in lead_batch}
 
     def show_context(k):
@@ -525,12 +537,16 @@ def _cmd_drain(args: argparse.Namespace) -> int:
         ]
         for item in rows:
             k = (item.get("lead") or {}).get("lead_id")
+            if item["kind"] == "lead" and filings.get(k):
+                item["filing_review"] = filings[k]
             if item["kind"] == "lead" and files.get(k) is not None:
                 item["requeued_files"] = files[k]
             if matches := context.get(k):
                 item["deferred_context"] = dict(count=len(matches), latest=matches[0])
         print(json.dumps(rows, ensure_ascii=False, indent=2))
         return 0
+    if issuer_gaps:
+        print(f"申報舊題有 {issuer_gaps} 份待核主體、期間或題目，未計為已讀")
     _print_held_pending({k: r for k, r in store["leads"].items() if not lead_state.title_only(r)})
     if checks.get("title_withheld"):
         print(f"搜尋標題 {checks['title_withheld']} 則因限制或日期待核，先處理其餘可辦件")
@@ -559,7 +575,7 @@ def _cmd_drain(args: argparse.Namespace) -> int:
             print(f"（研究層已關閉：`drain_limit_per_run=0`（D12：daily 不做研究）。"
                   f"**這不是「沒有東西」**——待研究 lead 實際有 {waiting} 條。"
                   f"互動 session 要做研究請用 `--limit <N>` 覆寫。）")
-        else:
+        elif not issuer_gaps:
             print("（pq1 佇列已空——無可研究 lead）")
         return 0
     if lead_batch:
@@ -571,6 +587,7 @@ def _cmd_drain(args: argparse.Namespace) -> int:
             print("           公開取件補查：換原站、公告索引或解析方式，記本次入口和未答條件")
         if question := (l.get("triage") or {}).get("layer_question"):
             print(f"           供應層待驗 {question}")
+        show_filing(filings.get(l["lead_id"]))
         show_context(l["lead_id"])
         previous = _previous_conclusion(l, files[l["lead_id"]])
         if previous:
@@ -584,6 +601,7 @@ def _cmd_drain(args: argparse.Namespace) -> int:
     for task in check_batch:
         print(f"漏件補查 {task['topic']} {task['lead_id']} {task['date']} {task['url']}")
         print(f"  {task['question']}｜回覆版本 {task['token']}")
+        show_filing(task.get("filing_review"))
     if overdue:
         print(f"歷史回閱另有 {len(overdue)} 則待對原件，先處理當日收件")
         for row in review_batch:

@@ -86,9 +86,9 @@ def test_one_judgment_for_a_group_records_the_category_and_a_bad_id_writes_nothi
     monkeypatch.setattr(ew, "WATCHES_PATH", path)
     ew.save_watches(data)
     ids = [w["watch_id"] for w in data["watches"]]
-    assert ew.main(["judge", *ids[:2], "ew_9999", "--touches", "no", "--note", "例行澄清，與替代路徑無關"]) == 2
+    assert ew.main(["judge", *ids[:2], "ew_9999", "--lead", "l_clarify", "--touches", "no", "--note", "例行澄清，與替代路徑無關"]) == 2
     assert all(w["status"] == "fired" for w in ew.load_watches()["watches"])          # 整組不寫
-    assert ew.main(["judge", *ids, "--touches", "no", "--note", "例行澄清，與替代路徑無關"]) == 0
+    assert ew.main(["judge", *ids, "--lead", "l_clarify", "--touches", "no", "--note", "例行澄清，與替代路徑無關"]) == 0
     saved = ew.load_watches()["watches"]
     assert all(w["status"] == "active" for w in saved)
     assert all(w["judgments"][-1]["announcement_category"] == "insider_or_clarification" for w in saved)
