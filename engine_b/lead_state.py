@@ -52,11 +52,14 @@ def content_key(row):
     return text, tuple(given(row)), row.get("url") if not row.get("raw_text") else None
 
 
-def _public_reference(row):
-    """共用的來源下限。原件缺權限時，原始公開線索可能仍能回閱。"""
+def _standard_source(row):
+    return (row.get("source") or "").split(":")[0] in {"x", "web_radar", "edgar", "mops", "mfn", "official"}
+
+
+def _reference_limits(row):
+    """各來源共用的限制。不代表屬於可用來源，仍須依各自用途核對。"""
     refs = row.get("refs") or {}
-    return (public_url(row.get("url")) and (row.get("source") or "").split(":")[0]
-            in {"x", "web_radar", "edgar", "mops", "mfn", "official"}
+    return (public_url(row.get("url"))
             and ("trace_original_url" not in refs or public_url(refs["trace_original_url"]))
             and str(refs.get("trace_requires_user")).strip().lower() not in {"true", "1", "yes"}
             and refs.get("trace_gap") != "restricted" and not refs.get("trace_user_document")
@@ -66,18 +69,18 @@ def _public_reference(row):
 def history_local_only(row):
     """歷史批次只重讀原線索白名單，不送追回的原文、附件或追源欄。"""
     refs = row.get("refs") or {}
-    return (not _public_reference(row) or row["source"].split(":")[0] == "official"
+    return (not _standard_source(row) or not _reference_limits(row) or row["source"].split(":")[0] == "official"
             or bool(refs.get("trace_storage_permission") or refs.get("trace_access_method")))
 
 
-def public_original(row):
+def original_limits_ok(row):
+    """只核原件限制。尚未追源的公開收件可能沒有 trace_requires_user。"""
     refs = row.get("refs") or {}
-    if not _public_reference(row):
-        return False
-    # 尚未追源的公開收件只有來源，可能沒有 trace_requires_user。已追源的沿用當下限制。
-    if any(k.startswith("trace_") for k in refs):
-        return public_research(refs)
-    return not refs.get("storage_permission")
+    return _reference_limits(row) and (not any(k.startswith("trace_") for k in refs) or public_research(refs))
+
+
+def public_original(row):
+    return _standard_source(row) and original_limits_ok(row)
 
 
 def covered(row, other, receipt=None):
@@ -138,19 +141,53 @@ def evidence_version(other):
     return digest(identity)
 
 
+def publication(value):
+    """給交付用的原發布日或完整時刻。RFC 只讀來源提供的明確時區，不猜本機時間。"""
+    if not isinstance(value, str):
+        return None
+    try:
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+            return date.fromisoformat(value)
+        if re.fullmatch(r"[A-Z][a-z]{2}, \d{1,2} [A-Z][a-z]{2} \d{4} [0-2]\d:[0-5]\d:[0-5]\d "
+                        r"(?:GMT|[+-](?:[01]\d|2[0-3])[0-5]\d)", value):
+            from email.utils import parsedate_to_datetime
+
+            stamp = parsedate_to_datetime(value)
+            if value[:3] != ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")[stamp.weekday()]:
+                return None
+        else:
+            stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return stamp if stamp.utcoffset() is not None else None
+    except (ValueError, TypeError, OverflowError, IndexError):
+        return None
+
+
 def published_by(value, checked):
     """缺發布日仍為未知。日級資料只比日期，精確時間必須能換到同一時區。"""
     if value is None or value == "":
         return True
-    if not isinstance(value, str) or checked.utcoffset() is None:
+    stamp = publication(value)
+    if stamp is None or checked.utcoffset() is None:
         return False
     try:
-        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
-            return date.fromisoformat(value) <= checked.astimezone(TPE).date()
-        stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
-        return stamp.utcoffset() is not None and stamp <= checked
+        return stamp <= (checked if isinstance(stamp, datetime) else checked.astimezone(TPE).date())
     except (ValueError, OverflowError):
         return False
+
+
+def verified_first_seen(row, checked):
+    """原件與回報共用收件時序。查核當時須已收件，並已看到這版內容。"""
+    try:
+        seen = datetime.fromisoformat(row["first_seen"])
+        value = row.get("content_updated_at")
+        updated = seen if value is None or value == "" else datetime.fromisoformat(value)
+        original = (row.get("refs") or {}).get("trace_original_date")
+        if (seen <= updated <= checked and published_by(row.get("published_at"), checked)
+                and published_by(original, checked)):
+            return seen
+    except (KeyError, TypeError, ValueError, OverflowError):
+        pass
+    return None
 
 
 def research_version(row):

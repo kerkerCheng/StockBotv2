@@ -43,11 +43,41 @@ def _question(watch, condition, leads, *, source_version=2):
             "entities", "expires", "until", "node", "quote_locator", "check_frequency", "action_48h"))])
 
 
+def _document(row, feeds, at, *, source_version=2, captured=None):
+    """只給本機合讀的觸發文件。原問題、回撈、轉述與外送不由此放行。"""
+    from urllib.parse import urlsplit
+
+    from engine_b.early_research import public_url
+
+    original = _source(row, source_version=source_version)
+    if lead_state.public_original(row):
+        return original, True
+    feed = feeds.get(row.get("source"))
+    if (not feed or captured == original or row.get("source_class") != "primary" or not feed["company_id"]
+            or row.get("company_id") != feed["company_id"] or not public_url(feed["url"])
+            or not lead_state.original_limits_ok(row) or urlsplit(row["url"]).netloc != feed["host"]):
+        return original, False
+    try:
+        from identity.registry import get_registry
+
+        if (not lead_state.verified_first_seen(row, at)
+                or not get_registry().has_company(feed["company_id"])):
+            return original, False
+    except (OSError, ValueError, TypeError, KeyError, OverflowError):
+        return original, False
+    # 只有取文前也核過同一登記的批次能相符。舊批及原題指紋照舊，不補簽。
+    return lead_state.digest(["primary_page", original, feed]), True
+
+
 def snapshot(pairs, leads):
     """取文前先列出分母，沒有取文方法也留逐筆鍵。只放原批次，不另寫帳。"""
+    from engine_b import semantic_prescreen as sp
+
+    feeds = sp.primary_page_feeds()
     keys = [[p["watch"]["watch_id"], p["lead_id"], _question(p["watch"], p["condition"], leads)] for p in pairs]
-    return {"at": datetime.now(timezone.utc).isoformat(), "pairs": keys, "source_version": 2,
-            "sources": {k: _source(leads.get(k) or {}) for k in {r[1] for r in keys}}}
+    at = datetime.now(timezone.utc)
+    return {"at": at.isoformat(), "pairs": keys, "source_version": 2,
+            "sources": {k: _document(leads.get(k) or {}, feeds, at)[0] for k in {r[1] for r in keys}}}
 
 
 def _receipt(watch, key, start, end):
@@ -354,6 +384,9 @@ def reconcile(batch, watches, leads, *, directory, now):
     if type(size) is not int or type(overlap) is not int or not 0 <= overlap < size:
         raise ValueError("分段設定錯誤")
     bodies, details, receipts = {}, defaultdict(dict), Counter()
+    feeds = sp.primary_page_feeds()
+    documents = {k: _document(leads.get(k) or {}, feeds, start, source_version=source_version,
+                              captured=book["sources"].get(k)) for k in {k for _, k in keys}}
     for (wid, key), version in keys.items():
         doc = details[key]
         rows, w, lead = groups.get((wid, key)), registry.get(wid), leads.get(key)
@@ -363,7 +396,8 @@ def reconcile(batch, watches, leads, *, directory, now):
         if not rows:
             doc[wid] = "未取文"
             continue
-        if not w or not lead or not lead_state.public_original(lead):
+        fingerprint, readable = documents[key]
+        if not w or not lead or not readable:
             doc[wid] = "限制或原件待核"
             continue
         if w.get("wake_lead") and not lead_state.public_original(leads.get(w["wake_lead"]) or {}):
@@ -371,13 +405,17 @@ def reconcile(batch, watches, leads, *, directory, now):
             continue
         condition = w.get("condition") if w.get("kind") == ew.SEMANTIC_KIND else sp.wake_condition(w, leads)
         if (not condition or version != _question(w, condition, leads, source_version=source_version)
-                or lead["lead_id"] != key or book["sources"][key] != _source(lead, source_version=source_version)
+                or lead["lead_id"] != key or book["sources"][key] != fingerprint
                 or any(r["condition"] != condition for r in rows)):
             doc[wid] = "題文或來源已變"
             continue
         digest = rows[0]["text_sha256"]
         if key not in bodies:
-            bodies[key] = digest, sp.verified_body(directory, key, lead, digest)
+            page = None if lead_state.public_original(lead) else fingerprint
+            # 官網原文必須使用這一批當時取得的那一份。相同文字在後一批出現也不能補簽。
+            proof = book.get("pages", {}).get(key) if page else None
+            bodies[key] = digest, sp.verified_body(directory, key, lead, digest, page_source=page,
+                                                  page_receipt=proof)
         original, text = bodies[key]
         if not text or original != digest or any(r["text_sha256"] != digest for r in rows):
             doc[wid] = "原文版本未核"
