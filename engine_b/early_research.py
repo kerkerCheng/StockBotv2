@@ -6,9 +6,13 @@ from datetime import date, datetime
 import hashlib
 import json
 import re
+import unicodedata
 from urllib.parse import unquote, urlsplit
 
 from .discovery import EARLY, TPE, explicitly_public
+
+
+_LOCAL_SUFFIXES = frozenset({"localhost", "local", "internal", "lan", "home", "arpa", "localdomain", "corp", "onion"})
 
 
 def public_url(value):
@@ -19,8 +23,7 @@ def public_url(value):
         u = urlsplit(value)
         return bool(u.scheme == "https" and not u.username and not u.password and not u.port
                     and re.fullmatch(r"(?:[a-z0-9-]+\.)+[a-z]{2,}", u.netloc.lower())
-                    and u.netloc.split(".")[-1].lower() not in {
-                        "localhost", "local", "internal", "lan", "home", "arpa", "localdomain", "corp", "onion"}
+                    and u.netloc.split(".")[-1].lower() not in _LOCAL_SUFFIXES
                     and not re.search(r"(?:token|password|secret|signature|credential|auth|sig|api[_-]?key)=|@|[\x00-\x1f]",
                                       unquote(value), re.I))
     except ValueError:
@@ -33,17 +36,42 @@ def public_text(value, *, for_search=False):
         return False
     text = unquote(value)
     if re.search(r"[\x00-\x1f\\@]|(?:token|secret|password|signature|credential|auth|sig|api[_-]?key)\s*=",
-                 text, re.I):
+                 unicodedata.normalize("NFKC", text) if for_search else text, re.I):
         return False
-    # 只有通過同一公開直連核對的網址可以有協定與目錄。保留日期與 B/B、DC/DC 等常用寫法。
-    plain = re.sub(r"https?://[^\s，。！？、））》]+",
-                   lambda m: " " if public_url(m[0]) else m[0], text, flags=re.I)
+
+    # 先在原句逐條辨識連結，最後才正規化其餘文字。全形標點可能正好是兩段之間唯一的分隔。
+    def link(match):
+        url = match.group()
+        if public_url(url) and "://" not in url[len("https://"):]:
+            return " "
+        return url
+
+    plain = re.sub(r"""https?://[^\s,;，。；：？！、()（）《》「」【】｜|'"<>]+""", link, text, flags=re.I)
+    if for_search:
+        plain = "／".join(unicodedata.normalize("NFKC", part) for part in plain.split("／"))
     plain = re.sub(r"</[a-zA-Z][\w-]*>", " ", plain)  # 引文中的結尾標籤留給畫面跳脫。
     if re.search(
         r"(?:file|directed|deep-dive):|library/|[.:~/]/|(?<![\w-])(?:\.[\w-]+)?/[\w.-]"
         r"|/[\w. -]*\.[a-z_]|/\.{1,2}(?:/|$)|%(?:25|2f|5c)", plain, re.I):
         return False
-    if for_search and "/" in plain:
+    if not for_search:
+        return True
+    # 先辨識裸寫主機與網站限定，不能只查帶協定的網址。
+    for host in re.findall(r"(?:[a-z0-9_-]+\.)+[a-z0-9_-]+|localhost\b", plain, re.I):
+        if host.lower().rsplit(".", 1)[-1] in _LOCAL_SUFFIXES or re.fullmatch(r"(?:\d+\.){3}\d+", host):
+            return False
+    for host in re.findall(r"(?:site|domain):\s*([^\s/),，」]+)", plain, re.I):
+        if not public_url("https://" + host.rstrip(".")):
+            return False
+    if "／" in plain:
+        # 中文並列號並非目錄分隔。辨識清楚的路徑時限同一片語，不能把下句股票代碼當作副檔名。
+        if re.search(r"(?:library|[.:~/／])／|／(?:[\w. -]|\([^()]*\))*\.[a-z]", plain, re.I):
+            return False
+    if "/" in plain:
+        # 檔名可能有括號、空格和中文。先辨識副檔名，再容許中文並列詞。
+        if re.search(r"/[^/。!?！？\n]*\.[a-z_]",
+                     re.sub(r"(?:site|domain):\s*[\w.-]+", " ", plain, flags=re.I), re.I):
+            return False
         # 送查時只許可辨識的日期、比值、縮寫與並列用法。無法區分相對路徑就留在本機。
         plain = re.sub(r"(?<=\d)/(?=\d)|(?<=\s)/(?=\s)|(?<=[\u3400-\u9fff])/(?=[\u3400-\u9fff])", " ", plain)
         plain = re.sub(r"(?<![a-zA-Z0-9_.-])[A-Z0-9-]+(?:/[A-Z0-9-]+)+(?![a-zA-Z0-9_.-])", " ", plain)

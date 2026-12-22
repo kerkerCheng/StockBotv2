@@ -843,7 +843,7 @@ class DailyRun:
                 target.write_text(json.dumps(envelope, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
                 row["capture"] = str(target)
                 row.pop("stdout_tail", None)
-        if step.kind == "apply" and completed is not None:
+        if (step.kind == "apply" or step.key == "10d_poll_prepare") and completed is not None:
             try:
                 applied = json.loads(completed.stdout.strip().splitlines()[0])
             except (ValueError, IndexError):

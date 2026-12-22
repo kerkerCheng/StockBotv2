@@ -6,25 +6,37 @@ from collections import Counter, defaultdict
 from datetime import date, datetime, timezone
 import json
 from pathlib import Path
+import re
+import unicodedata
 
 from engine_b import event_watch as ew, lead_state
 from engine_b.discovery import TPE
 
 HEARTBEAT = Path(__file__).resolve().parents[1] / "library/private/heartbeat"
+_QUEUE_FIELDS = frozenset({"trace_requeued_at", "trace_requeue_trigger",
+                           "trace_trigger_event_ref", "trace_trigger_watch_ref"})
 
 
-def _source(row):
-    # 只綁原件、識別和存取條件。補記研究處置或排隊狀態不應讓無關問題失效。
+def _source(row, *, source_version=2):
+    # 第一版把排回追源也算成換原件。保留舊批的核法，新批只排除四個排隊欄。
     refs = row.get("refs") or {}
     return lead_state.digest([lead_state.evidence_version(row), lead_state.public_original(row),
         lead_state.given(row), row.get("entities"), row.get("source_class"), row.get("form_type"),
         row.get("first_seen"), {k: v for k, v in refs.items()
-                                if k.startswith("trace_") or k == "storage_permission"}])
+                                if (k.startswith("trace_") or k == "storage_permission")
+                                and (source_version == 1 or k not in _QUEUE_FIELDS)}])
 
 
-def _question(watch, condition, leads):
+def changed_source(lead, updates):
+    """覆寫前用交接本身的原件定義比對。變更只留舊版指紋，不複製原件內容。"""
+    before = _source(lead)
+    after = _source(dict(lead, refs={**(lead.get("refs") or {}), **updates}))
+    return before if before != after else None
+
+
+def _question(watch, condition, leads, *, source_version=2):
     origin = watch.get("wake_lead")
-    return lead_state.digest([condition, _source(leads.get(origin) or {}) if origin else None,
+    return lead_state.digest([condition, _source(leads.get(origin) or {}, source_version=source_version) if origin else None,
         *(watch.get(k) for k in (
             "watch_id", "kind", "created_at", "source_ref", "condition_role", "wake_lead", "wake_reading",
             "wake_pq2", "wake_brief", "disproof_ref", "hypothesis_ref", "fact", "fact_check_ref",
@@ -34,7 +46,7 @@ def _question(watch, condition, leads):
 def snapshot(pairs, leads):
     """取文前先列出分母，沒有取文方法也留逐筆鍵。只放原批次，不另寫帳。"""
     keys = [[p["watch"]["watch_id"], p["lead_id"], _question(p["watch"], p["condition"], leads)] for p in pairs]
-    return {"at": datetime.now(timezone.utc).isoformat(), "pairs": keys,
+    return {"at": datetime.now(timezone.utc).isoformat(), "pairs": keys, "source_version": 2,
             "sources": {k: _source(leads.get(k) or {}) for k in {r[1] for r in keys}}}
 
 
@@ -53,6 +65,264 @@ def _receipt(watch, key, start, end):
     return len(stamps)
 
 
+def _requeued_wake(watch, stamp):
+    """已消化的日期等待保有原喚醒。會再啟用的等待，取包住重排時刻的唯一一次。"""
+    if watch["kind"] == "date":
+        return watch["woken_by"] if watch["status"] == "consumed" else None
+    event, = (r for r in watch["reactivations"]
+              if datetime.fromisoformat(r["at"]) >= stamp >= datetime.fromisoformat(r["woken_by"]["at"]))
+    if datetime.fromisoformat(event["at"]) > datetime.now(timezone.utc):
+        return None
+    return event["woken_by"]
+
+
+def same_target(lead, watch):
+    """有明示追源目標時，沿用原本停放的種類、別名和目標規則。舊收據缺欄時不猜新公司。"""
+    from engine_b.leads import trace_wait_plan
+
+    refs = lead.get("refs") or {}
+    if not {"trace_trigger_kind", "trace_trigger_entities"}.intersection(refs):
+        return True
+    plan = trace_wait_plan(lead)
+    if not plan:
+        return False
+    kind, targets = plan
+    if kind == "primary_source_signal":
+        kind = "entity_filing_signal"
+    return kind == watch["kind"] and targets == sorted(watch.get("entities") or [])
+
+
+def same_date(lead, watch):
+    """比對明示的回查日，不把重新停放以前提及的舊公告日期當作這次的到日。"""
+    if watch.get("kind") != "date":
+        return True
+    trigger = (lead.get("refs") or {}).get("trace_next_trigger") or ""
+    if not ew.condition_dates(trigger):
+        return True
+    try:
+        dates = [watch["created_at"], *(r["at"] for r in watch.get("retargets", ())),
+                 *(t["at"] for t in lead.get("transitions", ()) if t.get("to") == "parked")]
+        stamps = [datetime.fromisoformat(t) for t in dates]
+        if any(t.tzinfo is None for t in stamps):
+            return False
+        registered = max(stamps).astimezone(TPE).date()
+        expected = ew.next_declared_date(trigger, today=registered)
+        due = date.fromisoformat(watch["until"])
+        return due == expected if expected else due > registered
+    except (TypeError, KeyError, ValueError):
+        return False
+
+
+def query_key(text):
+    return " ".join(str(text or "").split()).casefold()
+
+
+def _query_parts(text):
+    """只拆出可逐字核對的條件。不用這個結果把模型改寫的語意判成正確。"""
+    raw = unicodedata.normalize("NFKC", query_key(text))
+    raw = re.sub(r"""["'「」“”()\[\]{}|+,;，；]""", " ", raw)
+    scope = set()
+
+    def collect(match):
+        op, value = match.groups()
+        scope.add((op, value))
+        return " "
+
+    raw = re.sub(r"(?<!\S)(-?(?:site|filetype|ext|after|before|source|domain|inurl|intitle|intext)):\s*(\S+)", collect, raw)
+    topic = " ".join(word for word in raw.split() if word not in {"or", "and", "not"})
+    return topic, frozenset(scope)
+
+
+def public_question(lead):
+    """內部點名能有明示公開的問題。若明列原件卻不是公開網址，暫緩整題。"""
+    from engine_b.early_research import public_access, public_text, public_url
+
+    refs = lead.get("refs") or {}
+    trigger = refs.get("trace_next_trigger")
+    return (public_access(refs) and (not trigger or public_text(trigger, for_search=True))
+            and ("trace_original_url" not in refs or public_url(refs["trace_original_url"])))
+
+
+def previous_queries(lead, watch):
+    """記錄舊題與現題間實際改了哪些限定，額外的搜尋修飾不能掩蓋這個差異。"""
+    trigger = str((lead.get("refs") or {}).get("trace_next_trigger") or "").strip()
+    hint = _query_parts((watch.get("poll") or {}).get("query_hint"))
+    now = [_query_parts(trigger[:200]), _query_parts(trigger)]
+    old = set()
+    for row in lead.get("trace_history", ()):
+        text = str(row.get("trace_next_trigger") or "").strip()
+        old.update((_query_parts(text), _query_parts(text[:200])))
+    for row in watch.get("retargets", ()):
+        prior = _query_parts(row.get("from_query_hint"))
+        if prior != hint:
+            old.add(prior)
+    # 原題與自動提示可能共用主詞。優先核完整問題，避免截短提示的部分條件取代完整範圍。
+    scopes = dict(now)
+    return {(topic, limits, scopes.get(topic)) for topic, limits in old.difference(now) if topic or limits}
+
+
+def previous_query(text, previous, *, hint=False):
+    if not previous:
+        return False
+    topic, limits = _query_parts(text)
+    for old_topic, before, after in previous:
+        if topic != old_topic:
+            continue
+        if after is None or limits == before or limits & (before - after):
+            return True
+        # 提示可只提公司。實際以同一題文搜尋，必須能認出換過的條件，混用也不收。
+        if not hint and not (after - before) <= limits:
+            return True
+    return False
+
+
+def prior_query(lead, watch):
+    query = (watch.get("poll") or {}).get("query_hint")
+    return previous_query(query, previous_queries(lead, watch), hint=True)
+
+
+def poll_question(watch, leads):
+    """出題、收件及交接共用同一版等待與原件。排回的四個欄不改題。"""
+    poll = watch.get("poll") or {}
+    origin = leads.get(watch.get("wake_lead")) or {}
+    return _question(watch, [poll.get("query_hint"), poll.get("eligible"),
+                             watch.get("retargets"), origin.get("trace_history")], leads)
+
+
+def poll_proof(question, hit, queries):
+    """只帶實查詞的指紋。連結、當次查詢及原題缺一不可，舊紀錄不補簽。"""
+    return lead_state.digest([question, hit["run_id"], hit["session_id"], hit["at"], hit["url"], queries])
+
+
+def _same_question(lead, watch, since):
+    """等待識別可能沿用。自最早的命中起，不能有換題、改標的或改查核來源的紀錄。"""
+    def changed(entry):
+        return any((k.startswith("trace_") and k not in _QUEUE_FIELDS)
+                   or k in ("early_question", "early_source") for k in entry)
+
+    return (("content_updated_at" not in lead or datetime.fromisoformat(lead["content_updated_at"]) <= since)
+            and all(datetime.fromisoformat(r["at"]) < since for r in watch.get("retargets", []))
+            and all(datetime.fromisoformat(r["at"]) < since or not changed(r)
+                    for r in lead.get("trace_history", [])))
+
+
+def hit_matches_question(watch, hit, lead):
+    """判讀清單與研究交接共用。未附當時查詢的舊批只採可查證的沿革。"""
+    try:
+        found = datetime.fromisoformat(hit["at"])
+        if not (public_question(lead) and same_target(lead, watch) and same_date(lead, watch)
+                and not prior_query(lead, watch) and _same_question(lead, watch, found)
+                and datetime.fromisoformat(watch["created_at"]) <= found):
+            return False
+        if "query_proof" not in hit and "query_refs" not in hit:
+            return True
+        queries = hit["query_refs"]
+        version = poll_question(watch, {lead["lead_id"]: lead})
+        return bool(queries and hit["query_proof"] == poll_proof(version, hit, queries))
+    except (TypeError, KeyError, ValueError, AttributeError):
+        return False
+
+
+def _poll_reference(watch, wake, lead):
+    """公開輪詢網址須同時對回同筆命中及叫醒它的這次判讀。只交來源，不轉送任何引文、預篩或筆記。"""
+    from engine_b.early_research import public_url
+
+    wid, url = watch["watch_id"], wake.get("url")
+    unknown = {"matched": False, "kind": "poll_hit", "watch_id": wid}
+    if not public_url(url):
+        return unknown
+    hits = [hit for hit in watch["poll"]["hits"] if hit.get("url") == url]
+    if len(hits) != 1:
+        return unknown
+    hit, = hits
+    judgment = hit.get("judged") or {}
+    found_at = datetime.fromisoformat(hit["at"])
+    if (judgment.get("touches") != "yes" or judgment.get("at") != wake["at"]
+            or not hit_matches_question(watch, hit, lead)
+            or found_at > datetime.fromisoformat(wake["at"])):
+        return unknown
+    return {"matched": True, "kind": "poll_hit", "watch_id": wid, "at": wake["at"], "url": url}
+
+
+def requeued_files(lead, watches, sources):
+    """只交本次核對過的文件識別、公開命中或到日回查。逐件紀錄不能證明已核現版。"""
+    refs = lead.get("refs") or {}
+    trigger = str(refs.get("trace_requeue_trigger") or "")
+    unknown = {"matched": False}
+    if not trigger.startswith("event_watch:"):
+        last = lead.get("requeued")
+        if isinstance(last, list) and last and isinstance(last[-1], dict):
+            if last[-1].get("watch_id") or str(last[-1].get("trigger")).startswith("event_watch:"):
+                return unknown
+        return None
+    try:
+        wid = trigger.removeprefix("event_watch:")
+        latest = lead["requeued"][-1]
+        if (not wid or latest["trigger"] != trigger or latest["watch_id"] != wid or latest["from_status"] != "parked"
+                or refs["trace_trigger_watch_ref"] != wid or latest["at"] != refs["trace_requeued_at"]):
+            return unknown
+        watch, = (w for w in watches if w["watch_id"] == wid)
+        if (watch["wake_lead"] != lead["lead_id"] or sources.get(lead["lead_id"]) != lead
+                or watch["kind"] not in ew.TRACE_WATCH_KINDS or not same_target(lead, watch)):
+            return unknown
+        ref = refs["trace_trigger_event_ref"]
+        stamp = datetime.fromisoformat(latest["at"])
+        if stamp > datetime.now(timezone.utc):
+            return unknown
+        wake = _requeued_wake(watch, stamp)
+        if not wake:
+            return unknown
+        start = datetime.fromisoformat(wake["at"])
+        created = datetime.fromisoformat(watch["created_at"])
+        day = start.astimezone(TPE).date()
+        if (not datetime.fromisoformat(lead["first_seen"]) <= created <= start <= stamp
+                or day > date.fromisoformat(watch["expires"])
+                or (wake["kind"] != "poll_hit" and not _same_question(lead, watch, start))):
+            return unknown
+        if wake["kind"] in ("date", "poll_hit"):
+            if prior_query(lead, watch) or not same_date(lead, watch):
+                return unknown
+            if ref != f"watch:{wid}" or wake.get("lead_id") or wake.get("matched"):
+                return unknown
+            if wake["kind"] == "poll_hit":
+                if wake["wake_lead"] != lead["lead_id"]:
+                    return unknown
+                return _poll_reference(watch, wake, lead)
+            if (watch["kind"] != "date" or date.fromisoformat(watch["until"]) > day
+                    or wake.get("wake_lead", lead["lead_id"]) != lead["lead_id"]):
+                return unknown
+            return {"matched": True, "kind": "date", "watch_id": wid, "until": watch["until"]}
+        if (wake["wake_lead"] != lead["lead_id"] or wake["kind"] != watch["kind"]
+                or wake["kind"] not in ew.SCREENED_WAKE_KINDS or ref != "lead:" + wake["lead_id"]):
+            return unknown
+        episode = dict(watch, woken_by=wake)
+        keys = ew.episode_leads(episode)
+        if not keys or ("matched" in wake and keys != wake["matched"]):
+            return unknown
+        pending = ew.pending_leads(episode)
+        recorded = [k for k in keys if k not in pending]
+        for k in keys:
+            if not re.fullmatch(r"lead_[0-9a-f]{32}", k) or sources[k]["lead_id"] != k:
+                return unknown
+            doc = sources[k]
+            seen = datetime.fromisoformat(doc["first_seen"])
+            # 同次可以陸續到件。收件前的判讀不屬於這份文件。舊線索若在等待後才初篩也能叫醒。
+            cutoff = start if k == keys[0] else stamp
+            if seen > cutoff:
+                return unknown
+            if seen < created:
+                triaged = datetime.fromisoformat((doc.get("triage") or {})["decided_at"])
+                if not created <= triaged <= cutoff:
+                    return unknown
+            if _receipt(watch, k, max(start, seen), stamp) != int(k in recorded):
+                return unknown
+        if "matched" not in wake:  # 舊版只記第一份，不推論當時只有一份。
+            return {"matched": False, "first": keys[0]}
+        return {"matched": True, "first": keys[0], "pending": pending, "recorded": recorded}
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError, OverflowError):
+        return unknown
+
+
 def reconcile(batch, watches, leads, *, directory, now):
     """只讀輸入，不讀分流答案或預篩結果。任一題查不到絕不以同批其他件代答。"""
     from engine_b import semantic_prescreen as sp
@@ -61,6 +331,9 @@ def reconcile(batch, watches, leads, *, directory, now):
     captured = book.pop("input_digest")
     if not batch["run_id"] or captured != lead_state.digest([batch["run_id"], batch["counts"], batch["items"], book]):
         raise ValueError("預篩輸入已變")
+    source_version = book.get("source_version", 1)
+    if type(source_version) is not int or source_version not in (1, 2):
+        raise ValueError("原件核對版本不符")
     start = datetime.fromisoformat(book["at"])
     if start.tzinfo is None or start > now or start.astimezone(TPE).date().isoformat() != batch["run_date"]:
         raise ValueError("批次時間不符")
@@ -97,8 +370,9 @@ def reconcile(batch, watches, leads, *, directory, now):
             doc[wid] = "原題限制待核"
             continue
         condition = w.get("condition") if w.get("kind") == ew.SEMANTIC_KIND else sp.wake_condition(w, leads)
-        if (not condition or version != _question(w, condition, leads) or lead["lead_id"] != key
-                or book["sources"][key] != _source(lead) or any(r["condition"] != condition for r in rows)):
+        if (not condition or version != _question(w, condition, leads, source_version=source_version)
+                or lead["lead_id"] != key or book["sources"][key] != _source(lead, source_version=source_version)
+                or any(r["condition"] != condition for r in rows)):
             doc[wid] = "題文或來源已變"
             continue
         digest = rows[0]["text_sha256"]

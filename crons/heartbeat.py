@@ -2574,20 +2574,34 @@ def _t2_run_text(*, now: datetime, record_path: Path | None) -> str:
     apply = rows.get("10g_poll_apply")
     if apply is None and "10d_poll_prepare" not in rows:
         return "本輪：執行紀錄裡沒有 T2 步驟"
+    prepared = (rows.get("10d_poll_prepare") or {}).get("summary")
+    if not isinstance(prepared, Mapping):
+        prepared = {}
     if apply is not None and apply.get("status") == "ok" and isinstance(apply.get("summary"), Mapping):
         s = apply["summary"]
+        withheld = s.get("withheld", prepared.get("withheld"))
+        held = f"｜原題或公開資格待核，另 {withheld} 條未送查" if withheld else ""
         if s.get("batch") == 0:
+            if withheld:
+                return "本輪未送出等待查詢" + held
+            if s.get("calls"):
+                return "本輪沒有等待到期，公司公告另查"
             return "本輪：沒有到期該查的等待（沒有呼叫模型）"
-        return (f"本輪查 {s.get('checked', '?')}／{s.get('batch', '?')} 條｜新命中 {s.get('hits_new', '?')} 則"
+        changed = (s.get("previous_question") or 0) + (s.get("question_changed") or 0)
+        mismatch = f"｜題目不符 {changed} 條未計查過" if changed else ""
+        return (f"本輪查 {s.get('checked', '?')}／{s.get('batch', '?')} 條{held}{mismatch}｜新命中 {s.get('hits_new', '?')} 則"
                 f"｜拒收 {s.get('rejected', '?')}（沒真的查 {s.get('not_searched', '?')}、網址不在搜尋結果 "
                 f"{s.get('url_not_in_search', '?')}、重複 {s.get('duplicate_hit', '?')}、超過上限 {s.get('over_cap', '?')}）"
                 f"｜搜尋 {s.get('searches', '?')} 次")
     propose = rows.get("10e_poll_propose") or {}
     if propose.get("status") == "ok" and propose.get("proposed") == 0 and "批次為空" in str(propose.get("note") or ""):
+        if prepared.get("withheld"):
+            return f"本輪原題或公開資格待核，{prepared['withheld']} 條未送查"
         return "本輪：沒有到期該查的等待（沒有呼叫模型）"
     step = next((rows[k] for k in T2_STEP_KEYS if k in rows and rows[k].get("status") != "ok"), None) or apply or {}
+    held = f"｜原題或公開資格待核，另 {prepared['withheld']} 條未送查" if prepared.get("withheld") else ""
     return (f"本輪沒跑完（{step.get('key') or '?'} {step.get('status')}："
-            f"{step.get('reason') or step.get('error') or '—'}）")
+            f"{step.get('reason') or step.get('error') or '—'}）{held}")
 
 
 def _t2_line(*, now: datetime, record_path: Path | None = None) -> str:
