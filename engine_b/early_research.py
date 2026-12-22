@@ -19,7 +19,8 @@ _INLINE_URL = re.compile(
 _OUTER_PAIRS = {"'": "'", '"': '"', "<": ">", "(": ")", "[": "]", "（": "）", "【": "】",
                 "「": "」", "『": "』", "《": "》", "〈": "〉", "“": "”", "‘": "’", "〔": "〕", "［": "］"}
 _CREDENTIAL = re.compile(r"(?:token|secret|password|signature|credential|auth|sig|api[_-]?key)\s*=", re.I)
-_PAGE_MARK = re.compile(r"[,，;；：:【\[（(｜|](?:pp?\.?\s*\d+(?![\d.a-z])|第\s*\d+\s*頁)", re.I)
+_PAGE_MARK = re.compile(
+    r"""[,，;；：:【\[（(｜|](?:pp?\.?\s*\d+|第\s*\d+\s*頁)(?=$|\s|[^\x00-\x7f]|[)\]>"'])""", re.I)
 
 
 def has_credential(value):
@@ -55,62 +56,51 @@ def _query_series(head, tail):
             and re.fullmatch(r"(?:[，、][\u3400-\u9fff]+)+", tail) and not has_credential(head + tail))
 
 
-def _inline_address(raw, prefix, *, originals=(), terminated=False):
-    """括號限制搜尋範圍。裡面可以同時有來源說明、原件、頁碼和研究限制。"""
+def _inline_address(match, originals):
+    """取一次原串範圍。獨立欄位只保護原件本身，不能把另一條連結截成它的前綴。"""
+    text, start, raw = match.string, match.start(), match[0]
+    prefix = text[:start]
+    # 外框界定範圍上限。框內可以有來源說明、網址和頁碼，檔名內也可以有同樣的符號。
     closed = _enclosed_address(raw, prefix)
-    candidate = closed or raw
-    for url in sorted(filter(None, originals), key=len, reverse=True):
-        if not candidate.startswith(url):
-            continue
-        tail = candidate[len(url):]
-        if not tail:
-            return url
-        # 明確標出的另一份文件不能被較短的欄位截斷。沒有網址語法的附註仍是可見文字。
-        if (closed or terminated) and _query_series(url, tail):
-            return candidate
-        if tail[0] in _OUTER_PAIRS or tail[0] in "，。；：？！、｜|,;":
-            if re.search(r"\.[A-Za-z]{2,}(?:$|[?&#/])", tail) or re.match(r"[,;][+%a-zA-Z0-9_-]+$", tail):
-                break
-            return url
-        if tail in (".", "!", "?"):
-            return url
-    if closed or terminated:
-        return candidate
-
-    # 無包圍時，檔名和查詢內可能出現中文標點。只切最後一段沒有網址語法的句子。
-    url = raw.rstrip(",;，。；：？！、｜|")
-    sentence = re.search(r"[，。；：？！、｜|](?:[^./?#&=<>]|(?<=\d)[./](?=\d))*$", url)
+    bound = closed or raw
+    floor = max((len(u) for u in originals if u and bound.startswith(u)), default=0)
+    mark = _PAGE_MARK.search(text, start + floor)
+    if mark and mark.start() < start + len(bound):
+        bound = text[start:mark.start()]
+    framed = len(bound) < len(raw) or _OUTER_PAIRS.get(prefix[-1:]) == text[match.end():match.end() + 1]
+    # 英文逗號、分號、括號都可以是路徑或查詢的一部分。只去掉沒有被界定的句尾標點。
+    url = bound if framed else bound[:floor] + bound[floor:].rstrip(",;，。；：？！、｜|")
+    # 只分開已核網址緊接的獨立中文附註。不拆括號後還有路徑、參數或副檔名的另一份文件。
+    tail = url[floor:]
+    if (floor and len(tail) >= 2 and _OUTER_PAIRS.get(tail[0]) == tail[-1]
+            and re.search(r"[\u3400-\u9fff]", tail) and not re.search(r"[/#?&=]", tail)):
+        return url[:floor]
+    sentence = re.search(r"[，。；：？！、｜|](?:[^./?#&=<>]|(?<=\d)[./](?=\d))*$", tail)
     if sentence:
-        head, tail = url[:sentence.start()], sentence[0]
-        if not _query_series(head, tail):
+        head = url[:floor + sentence.start()]
+        # 明示界線或未附原件時，保留 ?stocks=台灣，韓國 這類未編碼的查詢值。
+        if (not framed and bound != url and floor == len(head)) or not _query_series(head, sentence[0]):
             return head
     return url
 
 
-def inline_links(text):
-    """提供原文中的起點及網址。顯示替換只消耗網址範圍，其餘文字原樣保留。"""
+def inline_links(text, *, originals=()):
+    """原訊、標題、引文和遮蔽用同一範圍。只替換網址，其餘文字保留。"""
     for match in _INLINE_URL.finditer(text):
-        start = match.start()
-        yield start, _inline_address(match[0], text[:start])
+        yield match.start(), _inline_address(match, originals)
 
 
 def document_source(raw, *, originals=()):
     """只替換原件本身，同一句的頁碼和研究限制一起交給閱讀端。"""
-    match = _INLINE_URL.search(raw)
-    if not match:
+    links = inline_links(raw, originals=originals)
+    first = next(links, None)
+    if first is None:
         return raw, "", ""
-    start = match.start()
-    prefix = raw[:start]
-    # 頁碼在引文內外都屬於文字。只在比對過的完整欄位之後找頁碼，不能拆到檔名本身。
-    known = [u for u in originals if u and match[0].startswith(u)]
-    mark = _PAGE_MARK.search(raw, start + max(map(len, known), default=0))
-    stop = min(match.end(), mark.start()) if mark else match.end()
-    terminated = stop < match.end() or _OUTER_PAIRS.get(prefix[-1:]) == raw[stop:stop + 1]
-    url = _inline_address(raw[start:stop], prefix, originals=known, terminated=terminated)
-    after = raw[start + len(url):]
-    if _INLINE_URL.search(after):
+    if next(links, None) is not None:
         # 多個超連結不能任意選一個作答。仍保留原有文字。
         return replace_links(raw, lambda _: "〔連結〕"), "", ""
+    start, url = first
+    prefix, after = raw[:start], raw[start + len(url):]
     boundary = _OUTER_PAIRS.get(prefix[-1:])
     if after and boundary == after[0]:
         prefix, after = prefix[:-1], after[1:]

@@ -1190,7 +1190,7 @@ def test_unwrapped_or_closed_with_two_different_sources_and_a_caveat(bounds):
     "法說（{url}）附註（p.3尚未取得客戶驗收）",
     "法說 {url} (p.3尚未取得客戶驗收)",
 ])
-@pytest.mark.parametrize("leaf", ["ir.pdf", "簡報（第二版）.pdf", "ir?stocks=台灣，韓國"])
+@pytest.mark.parametrize("leaf", ["ir.pdf", "簡報（第二版）.pdf", "ir?stocks=台灣，韓國", "ir?ids=ABC,DEF&lang=en"])
 def test_reader_can_see_a_qualification_inside_or_after_citation(
         pattern, leaf, tmp_path, delivery_case, monkeypatch):
     from html.parser import HTMLParser
@@ -1216,7 +1216,8 @@ def test_reader_can_see_a_qualification_inside_or_after_citation(
     watches[0].update(until="2026-12-29", expires="2027-01-27")
     end = row["transitions"][-1]
     end["at"] = (NOW - timedelta(hours=1)).isoformat()
-    row["refs"].update(trace_status="original_obtained", trace_original_date="2026-12-19", trace_original_url=url)
+    original = url.partition(",DEF")[0]
+    row["refs"].update(trace_status="original_obtained", trace_original_date="2026-12-19", trace_original_url=original)
     row["refs"]["early_source"] = end["early"]["early_source"] = pattern.format(url=url)
     end["research_evidence_version"] = lead_state.research_version(row)
     store["leads"] = example["leads"]
@@ -1263,6 +1264,54 @@ def test_verified_filename_can_itself_include_a_location(leaf):
     url = "https://example.org/" + leaf
     label, link = early_cards.source(f"法說（{url}，p.3尚未取得客戶驗收）", originals=[url])
     assert link == url and "p.3尚未取得客戶驗收" in label
+
+
+@pytest.mark.parametrize("registered, extra", [
+    ("ir?ids=ABC", ",DEF&lang=en"), ("ir?ids=ABC", ";field=DEF#p.4"),
+    ("ir?ids=ABC", ",DEF%2BGH"), ("ir", "(1)?type=transcript"),
+    ("ir", "（台灣）.pdf?lang=tw"), ("ir", ",extra/file?lang=zh"),
+    ("ir?ids=台灣", "，韓國&lang=en"), ("ir?ids=ABC", ",DEF;lang=en#summary"),
+    ("ir", "[v1]/slide.pdf"), ("ir", ";download"), ("ir", ","),
+    ("ir?ids=ABC", ",p.3&lang=en"), ("ir", ";p.3/other"),
+])
+def test_a_prefix_of_a_url_is_not_a_second_boundary(registered, extra):
+    first = "https://example.org/" + registered
+    actual = first + extra
+    for pattern in ["原件（{}）", "原件（公告：{}）", "原件「{}」", '原件"{}"', "原件<{}>"]:
+        label, link = early_cards.source("p.3尚未取得客戶驗收 " + pattern.format(actual), originals=[first])
+        assert link == actual and "p.3尚未取得客戶驗收" in label
+    if extra != ",":
+        label, link = early_cards.source("p.3尚未取得客戶驗收 " + actual, originals=[first])
+        assert link == actual and "p.3尚未取得客戶驗收" in label
+
+
+@pytest.mark.parametrize("url", ["http://example.org/ir.pdf", "https://example.org/ir.pdf?token=NEVER"])
+@pytest.mark.parametrize("pattern", [
+    "已出貨（原件：{}，p.3尚未取得客戶驗收）。", "已出貨（{}，p.3尚未取得客戶驗收）。",
+    "已出貨 {}（p.3尚未取得客戶驗收）。", "已出貨（{}），p.3尚未取得客戶驗收。",
+    "已出貨 {}，p.3尚未取得客戶驗收。", "已出貨（{}，尚未取得客戶驗收）。",
+])
+def test_hide_the_link_only_and_keep_the_qualification_in_the_market_report(
+        url, pattern, tmp_path, delivery_case, monkeypatch):
+    from webapp.materialize import materialize_daily
+    from webapp.store import StateArtifactStore
+
+    _, store, _ = delivery_case
+    _, _, files = news_copy(delivery_case, tmp_path, monkeypatch)
+    message = pattern.format(url)
+    files["radar"]["accepted"][0]["fact"] = store["leads"]["r"]["refs"]["radar_fact"] = message
+    path = tmp_path / f"radar_{DAY}.json"
+    path.write_text(json.dumps(files["radar"]), encoding="utf8")
+    bundle = {}
+    text = daily_brief.compose_brief(now=NOW, summary="Daily", snapshot={}, heartbeat_dir=tmp_path,
+                                     run_record_path=tmp_path / f"daily_run_{DAY}.json", early_out=bundle)
+    sent(tmp_path, text, bundle)
+    _, ready = materialize_daily(store=StateArtifactStore(tmp_path / "state"), day=NOW.date(), heartbeat_dir=tmp_path,
+                                 leads=store["leads"], decisions_path=tmp_path / "decisions", pool_path=tmp_path / "pool")
+    for out in (text, ready["brief"]["markdown"], phase10_daily.render(tmp_path, DAY)):
+        assert url not in out and "NEVER" not in out
+        assert message.replace(url, "〔連結未核〕") in out
+    assert message.replace(url, "〔原文連結〕") == br._headline(message)
 
 
 def test_clean_display_cannot_join_another_title():
