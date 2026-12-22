@@ -20,7 +20,7 @@ _OUTER_PAIRS = {"'": "'", '"': '"', "<": ">", "(": ")", "[": "]", "（": "）", 
                 "「": "」", "『": "』", "《": "》", "〈": "〉", "“": "”", "‘": "’", "〔": "〕", "［": "］"}
 _CREDENTIAL = re.compile(r"(?:token|secret|password|signature|credential|auth|sig|api[_-]?key)\s*=", re.I)
 _PAGE_MARK = re.compile(
-    r"""[,，;；：:【\[（(｜|](?:pp?\.?\s*\d+|第\s*\d+\s*頁)(?=$|\s|[^\x00-\x7f]|[)\]>"'])""", re.I)
+    r"[,，;；：:【\[（(｜|](?:pp?\.?\s*\d+(?:[-–—~～]\d+)?|第\s*\d+\s*頁)(?!\d)", re.I)
 
 
 def has_credential(value):
@@ -57,10 +57,11 @@ def _query_series(head, tail):
 
 
 # 先看完整的右邊界。頁碼只在連著句末附註時切開，檔名中間的 (P3) 並非邊界。
-# 說明內的日期、比率及小數仍算內文。沒有明確附註就保留整條原件。
-_PROSE = r"(?:[^./?#&=<>]|(?<=\d)[./](?=\d))*"
+# 說明內的日期、小數、頁碼及 B/B、R&D 這類縮寫仍算內文。缺少界線就保留原件。
+_PROSE = r"(?:[^./?#&=<>]|(?<=\d)[./](?=\d)|(?<=[Pp])\.(?=\d)|(?<=[A-Z])[/&](?=[A-Z]))*"
 _SENTENCE = re.compile(r"[，。；：？！、｜|]" + _PROSE + r"\Z")
-_PAGE_PROSE = re.compile(r"[\u3400-\u9fff]" + _PROSE + r"\Z")
+_PAGE_PROSE = re.compile(
+    r"(?=[\u3400-\u9fff，。；：？！、｜|]|[A-Z]+[/&][A-Z]+|[,;:](?:.*[\u3400-\u9fff]|\Z))" + _PROSE + r"\Z")
 
 
 def _without_page_note(text, start, bound, floor):
@@ -71,11 +72,13 @@ def _without_page_note(text, start, bound, floor):
         if mark.start() >= end:
             break
         marks.append(mark)
+    # 從句末逐段移除完整的頁碼說明，可同時保留「p.3，…；p.4：…」。
+    # 獨立的 (P3) 留給原件，不能因為後面有其他說明而切斷檔名。
     for mark in reversed(marks):
         tail = text[mark.end():end]
-        if not tail or _PAGE_PROSE.fullmatch(tail.lstrip(")]）】］")):
-            return text[start:mark.start()]
-    return bound
+        if not tail or _PAGE_PROSE.fullmatch(tail):
+            end = mark.start()
+    return text[start:end]
 
 
 def _inline_address(match, originals):

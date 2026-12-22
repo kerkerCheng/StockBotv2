@@ -1181,6 +1181,7 @@ def test_unwrapped_or_closed_with_two_different_sources_and_a_caveat(bounds):
 
 
 @pytest.mark.parametrize("pattern", [
+    "法說（原件：{url}，p.3，尚未取得客戶驗收）",
     "法說（{url}，p.3尚未取得客戶驗收）",
     "法說（原件：{url}，p.3尚未取得客戶驗收）",
     "法說 {url}（p.3尚未取得客戶驗收）",
@@ -1234,7 +1235,7 @@ def test_reader_can_see_a_qualification_inside_or_after_citation(
     sent(tmp_path, text, bundle)
     _, ready = materialize_daily(store=StateArtifactStore(tmp_path / "state"), day=NOW.date(), heartbeat_dir=tmp_path,
                                  leads=store["leads"], decisions_path=tmp_path / "decisions", pool_path=tmp_path / "pool")
-    note = "p.3尚未取得客戶驗收"
+    note = "p.3，尚未取得客戶驗收" if "p.3，" in pattern else "p.3尚未取得客戶驗收"
     words, links = [], []
     Reading().feed(phase10_daily.render(tmp_path, DAY))
     assert note in "".join(words) and url in links
@@ -1297,6 +1298,7 @@ def test_a_prefix_of_a_url_is_not_a_second_boundary(registered, extra):
     "已出貨 {}（p.3尚未取得客戶驗收）。", "已出貨（{}），p.3尚未取得客戶驗收。",
     "已出貨 {}，p.3尚未取得客戶驗收。", "已出貨（{}，尚未取得客戶驗收）。",
     "已出貨「{}」，p.3尚未取得客戶驗收。",
+    "已出貨（原件：{}，p.3，尚未取得客戶驗收）",
 ])
 def test_hide_the_link_only_and_keep_the_qualification_in_the_market_report(
         url, pattern, tmp_path, delivery_case, monkeypatch):
@@ -1328,6 +1330,7 @@ def test_hide_the_link_only_and_keep_the_qualification_in_the_market_report(
     "ir(P3)-v2.pdf", "ir(P3)-Q4/view", "ir?ids=ABC(P3)-DEF&lang=en",
     "ir(P3)_2版-3.pdf", "ir(P3)暫定-2.pdf", "ir(P3)-Q4", "ir(P3)_Q4",
     "ir（第3頁）-備份/說明", "ir(P3)(P4)-v2.pdf", "ir?ids=ABC(P3)-DEF",
+    "ir?ids=ABC,P3,DEF", "ir?ids=ABC,P3;DEF",
 ])
 def test_page_like_filename_is_protected_independently_of_original_column(leaf):
     from engine_b import early_research as er
@@ -1354,6 +1357,36 @@ def test_outer_delimiter_keeps_terminal_parentheses_in_the_filename(wrapper):
     for raw in (note + wrapper.format(full), wrapper.format(full) + "，p.3" + note):
         label, link = early_cards.source(raw, originals=[first])
         assert note in label and link == full
+
+
+@pytest.mark.parametrize("leaf", ["ir.pdf", "ir(P3)-v2.pdf", "ir(P3)-Q4/view",
+                                  "ir?ids=ABC(P3)-DEF&lang=en", "ir?stocks=台灣，韓國"])
+def test_citation_boundaries_cover_the_whole_reference_and_all_notes(leaf):
+    from engine_b import early_research as er
+
+    url = "https://example.org/" + leaf
+    secret = url + ("&" if "?" in url else "?") + "token=NEVER"
+    for page in ("p.3", "P.23", "第3頁", "第 3 頁", "pp.3–4"):
+        for punctuation in ("", "，", "：", "。", "、", "；", ",", ":", ";", "｜", " ", "， "):
+            note = page + punctuation + "尚未取得客戶驗收"
+            for frame in ("（原件：{}，%s）", "「{}，%s」", " {}（%s）", " {}，%s。"):
+                pattern = "法說" + frame % note
+                raw = pattern.format(url)
+                for registered in ([], [url], ["https://example.org/ir"]):
+                    label, link = early_cards.source(raw, originals=registered)
+                    assert link == url and note in label, (raw, label, link)
+                assert list(er.inline_links(raw)) == [(raw.index(url), url)]
+                assert br.public_message(pattern.format(secret)) == pattern.format("〔連結未核〕")
+
+
+@pytest.mark.parametrize("note", ["p.3，尚未確認B/B", "p.3：R&D費用", "p.3R&D費用未定", "第3頁，缺Q&A",
+                                  "p.3，尚未驗收，詳見p.4。", "p.3，進廠；p.4：仍未驗收"])
+def test_the_qualification_may_include_business_terms_or_another_page(note):
+    url = "https://example.org/ir(P3)-v2.pdf"
+    text = "法說（原件：" + url + "，" + note + "）"
+    label, link = early_cards.source(text)
+    assert note in label and link == url
+    assert br.public_message(text.replace(url, url + "?token=NEVER")) == text.replace(url, "〔連結未核〕")
 
 
 def test_clean_display_cannot_join_another_title():
