@@ -306,6 +306,23 @@ python -m pytest -q tests/test_phase10_rotation.py tests/test_phase10_discovery.
 | Non-blocking debt | 只驗換版結果，無法由現況保證兩次寫入間從未短暫缺頁。薄卡把事件到期與固定日都印成原等待回查，待核閱讀明細的共用來源。跨日整體交付未結案 |
 | Suggested next Step | 續核新文件觸發、實際逐檔回報及手機畫面。保留 10D 與原 9E 觀察窗 |
 
+#### 2.11 續驗　12/22 事件等待到期時研究能否收尾
+
+**INTAKE**　使用者授權沿既有 Phase 10C／F 排除研究中斷。12/22 逐筆重播時兩筆明示 4/30 查核的題目在 4/20 就到期。無新公告副本在 4/21 跑 `consume-fired --dry-run`，兩筆都拋出「更改早期問題或觸發條件須重新停放」而無法結束一批工作。另有一筆最早會在 2/20 遇到。這些日期均為 2027 年假設情境，和 12/22 研究未開工無關。
+
+**HUMAN SUMMARY**　補登不能關掉早期問題，期限已過的收尾則必須記下到期。只在既有到期入口，確認已過期、原題仍停放、沒有後一輪有效等待，再沿原規則留存舊值及處置。如果已有最終結論保留它，未定的才記為等待到期。一般補登仍不能改等待，無須新增開工、外連、授權或排程。回退限此次到期處置與測試，舊收據不用改。
+
+| STEP_RESULT | 已過期的追源等待 |
+|---|---|
+| Current Phase | Phase 10 Daily 第一眼與 Alpha 早期發現 |
+| Current Step | §2.11、§2.18 同一批研究收尾 |
+| Zoom / Review | Z1／R1。只處理 pq1 既有到期動作，不改觸發時機、名額、人工決定與研究方法 |
+| Verdict | GO，限到期處置。明示日期與事件條件並存另議 |
+| Acceptance status | `python -B -m pytest -q tests/test_watch_expiry.py tests/test_engine_b_leads.py tests/test_phase10_discovery.py tests/test_trace_wait_plan.py` 納入隔離 16 檔 1,059 項。六組回歸先失敗再通過。模擬批次另核同時有新等待、他題喚醒、試跑不落帳、重跑不重排。在 12/22 心跳後用 702 筆仍停放且等待有效的原題逐筆複製，假設沒有新公告。按期執行，315 筆日期排回都能核交接，原先 33 筆到期中斷降至 0，199 筆未定而到期、188 筆保留原結論。若整段期間都未執行，拖到逾期才處理，原先 84 筆中斷降至 0 |
+| Blocking findings | 這項作業已可正常收尾。不以回查日期等同到期日，不以收尾證明問題已回答 |
+| Non-blocking debt | 69 筆文字明示的樣本，46 筆同日可排、1 筆早一天、19 筆仍等事件、3 筆已到期。改何時叫醒須另決定。未寫回現有等待 |
+| Suggested next Step | 對照實際研究開工和交付。獨立保留會期、承諾回查及期限衝突的案例 |
+
 ### 2.12　12/20 短版、回撈與部署交叉驗收
 
 第一輪 R2 判 NO_GO。模擬同日重跑超收且覆寫正式件、原題已解導致跨題被當受限、受阻佔滿、未核標題進摘要、直接切換狀態逃過核查。使用者明示一起修並再獨立覆核。修正以同日收據與原收件共同核額，核對版本、實際查核時間和公開範圍。正式事件和搜尋標題分開，標題只進補查計數。驗收用 `python -m pytest tests/test_phase10_coverage.py tests/test_daily_digest.py tests/test_engine_b_cli.py tests/test_radar.py tests/test_webapp_code_freshness.py`；手動與排程研究共用 `python -m engine_b.cli drain --limit 12`。不以排到件數宣稱已研究或盲測命中。APP 換版僅在正式 master 部署，沒有變更七日試跑。

@@ -1030,9 +1030,14 @@ def annotate_refs(
         if len(cleaned) != 1:
             raise LeadStateError("歷史回閱必須獨立記錄")
         manual(lead, cleaned["recall_outcome"], stamp)
-    _record_trace_history(lead, cleaned, at=stamp)  # 前次結論不被同名 ref 蓋掉（failure log #2）
-    lead["refs"].update(cleaned)
+    _apply_ref_updates(lead, cleaned, at=stamp)
     return lead
+
+
+def _apply_ref_updates(lead: dict[str, Any], updates: Mapping[str, Any], *, at: str) -> None:
+    """只接收各入口已核准的變更，先保留原結論再更新。"""
+    _record_trace_history(lead, updates, at=at)
+    lead.setdefault("refs", {}).update(updates)
 
 
 def tag_campaign(
@@ -1801,15 +1806,17 @@ def close_expired_trace_watches(store: dict[str, Any], watch_data: dict[str, Any
             kind = "superseded_by_newer_watch"
         elif lead is None:
             kind = "lead_missing"
-        elif lead.get("status") == "parked" and trace_status and registry.is_terminal(trace_status):
-            # 已是終局（original_obtained／contradicts／not_pursued…）→ 不覆寫：`watch_expired` 的定義是
-            # 「等待結束不是主張為假」，蓋掉 `contradicts` 等於丟失「原主張被推翻」（R2-b NB-2；L17 覆蓋還是聯集）
-            # 這一輪等待結束＝不再等（2026-10-08 起終局寫了觸發條件也算在等，不落這一格會被當成黑洞、被對齊命令重建）
-            annotate_refs(store, lead_id, refs={"trace_trigger_kind": TRACE_NO_WAIT})
-            kind = "lead_already_terminal"
         elif lead.get("status") == "parked":
-            annotate_refs(store, lead_id, refs={"trace_status": "watch_expired", "trace_trigger_kind": TRACE_NO_WAIT})
-            kind = "trace_closed"
+            # 本輪已到期且無新等待。一般補登不得改早期問題的觸發條件，
+            # 到期處置則只能關閉這一次等待，保留已查得的終局（包括反證）。
+            updates = {"trace_trigger_kind": TRACE_NO_WAIT}
+            if trace_status and registry.is_terminal(trace_status):
+                kind = "lead_already_terminal"
+            else:
+                updates["trace_status"] = "watch_expired"
+                kind = "trace_closed"
+            _require_dive_classification(lead_id, {**lead, "refs": {**(lead.get("refs") or {}), **updates}})
+            _apply_ref_updates(lead, validate_ref_updates(updates), at=_now())
         elif lead.get("status") in ("applied", "triaged_no_go"):
             kind = "lead_closed"
         else:

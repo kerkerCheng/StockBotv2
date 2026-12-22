@@ -701,6 +701,95 @@ def test_trace_watch_expiry_closes_the_lead_and_is_counted() -> None:
     assert all(row.get("lead_id") != lead_id for row in leads.trace_backlog(store)), "終局不再留在 backlog"
 
 
+@pytest.mark.parametrize("terminal", [False, True])
+@pytest.mark.parametrize("gap", ["future_event", "not_disclosed", None])
+def test_trace_expiry_keeps_the_question_and_does_not_loosen_annotation(terminal, gap):
+    """到期只能結束這次等待。一般補登仍不能改早期問題或把等待關掉。"""
+    store = leads.empty_store()
+    lid, _ = leads.register(store, source="x:old", url="https://example.org/original",
+                            title="下一次驗收")
+    leads.triage(store, lid, go=True, tier=4, reason="核對設備交付")
+    status = "original_obtained" if terminal else "partial"
+    refs = dict(trace_status=status, trace_next_trigger="下一份驗收公告",
+                trace_requires_user="false", parked_reason="設備交付未揭露",
+                trace_trigger_kind="entity_filing_signal", trace_trigger_entities=[SIVERS],
+                research_change="原文只說已安裝，未證實驗收")
+    if gap:
+        refs["trace_gap"] = gap
+    else:
+        refs.update(early_question="何時驗收", early_disproof="設備退回",
+                    early_source="供應商 https://example.org/original")
+    lead = leads.advance(store, lid, "parked", ref=refs)
+    data = ew.load_watches()
+    watch = _trace_watch(data, lid)
+    end = dict(lead["transitions"][-1])
+    with pytest.raises(leads.LeadStateError, match="重新停放"):
+        leads.annotate_refs(store, lid, refs={"trace_trigger_kind": "none"})
+    assert not leads.close_expired_trace_watches(store, data)
+    assert lead["refs"]["trace_trigger_kind"] == "entity_filing_signal"
+    watch["expires"] = PAST
+    ew.mark_expired(data)
+    outcome = "lead_already_terminal" if terminal else "trace_closed"
+    assert leads.close_expired_trace_watches(store, data) == [
+        {"watch_id": watch["watch_id"], "lead_id": lid, "outcome": outcome}]
+    assert watch["expiry_resolution"]["kind"] == outcome
+    assert lead["transitions"][-1] == end
+    assert lead["refs"]["trace_status"] == (status if terminal else "watch_expired")
+    assert lead["refs"]["trace_next_trigger"] == refs["trace_next_trigger"]
+    assert lead["refs"]["trace_trigger_kind"] == "none"
+    assert lead["trace_history"][-1]["trace_trigger_kind"] == "entity_filing_signal"
+    if not terminal:
+        assert lead["trace_history"][-1]["trace_status"] == status
+    assert leads.trace_wait_plan(lead) is None
+    before = json.dumps([lead, data], sort_keys=True)
+    assert not leads.close_expired_trace_watches(store, data)
+    assert json.dumps([lead, data], sort_keys=True) == before
+    with pytest.raises(leads.LeadStateError, match="重新停放"):
+        leads.annotate_refs(store, lid, refs={"trace_trigger_kind": "entity_filing_signal"})
+
+
+def test_consuming_mixed_expiries_preserves_newer_wait_and_other_work(tmp_path, capsys):
+    from engine_b import cli
+
+    path = tmp_path / "pending_leads.json"
+    store = leads.empty_store()
+    lids = []
+    for i in range(3):
+        lid, _ = leads.register(store, source="x:old", url=f"https://example.org/order/{i}", title="設備交付")
+        leads.triage(store, lid, go=True, tier=4, reason="查原件")
+        leads.advance(store, lid, "parked", ref={
+            "trace_status": "partial", "trace_requires_user": "false", "trace_gap": "not_disclosed",
+            "trace_next_trigger": "下一份公告", "parked_reason": "等數量揭露",
+            "trace_trigger_kind": "entity_filing_signal", "trace_trigger_entities": [SIVERS]})
+        lids.append(lid)
+    leads.save(store, path)
+    data = ew.load_watches()
+    for lid in lids[:2]:
+        _trace_watch(data, lid)["expires"] = PAST
+    ew.mark_expired(data)
+    newer = ew.ensure_trace_watch(lids[1], kind="entity_filing_signal", entities=[SIVERS], data=data)
+    other = _trace_watch(data, lids[2])
+    other.update(status="fired", woken_by={"kind": "entity_filing_signal", "at": datetime.now(timezone.utc).isoformat(),
+                                          "screen": "judged", "lead_id": "issuer_filing"})
+    ew.save_watches(data)
+    for args in (["--dry-run"], []):
+        assert cli.main(["--leads", str(path), "consume-fired", *args]) == 0
+        report = json.loads(capsys.readouterr().out)
+        assert report["requeued"] == [lids[2]]
+        assert {r["lead_id"]: r["outcome"] for r in report["trace_expired_closed"]} == {
+            lids[0]: "trace_closed", lids[1]: "superseded_by_newer_watch"}
+        if args:
+            assert leads.load(path) == store and ew.load_watches() == data
+    saved = leads.load(path)["leads"]
+    assert saved[lids[0]]["refs"]["trace_status"] == "watch_expired"
+    assert saved[lids[1]] == store["leads"][lids[1]]
+    assert saved[lids[2]]["status"] == "triaged_go"
+    assert newer in ew.load_watches()["watches"]
+    assert cli.main(["--leads", str(path), "consume-fired"]) == 0
+    again = json.loads(capsys.readouterr().out)
+    assert not again["requeued"] and not again["trace_expired_closed"]
+
+
 def test_trace_expiry_never_overwrites_an_existing_terminal_status() -> None:
     store = leads.empty_store()
     lead_id = _park(store)
