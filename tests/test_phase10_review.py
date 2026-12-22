@@ -13,13 +13,70 @@ def test_wait_can_be_missing_ambiguous_late_or_wrong_owner():
     today = date(2026, 12, 19)
     w = dict(watch_id="w", status="active", until="2027-01-02", expires="2027-03-01")
     r = dict(company_id="co:one", watch=w)
-    one = dict(w, wake_brief="co:one", poll={"eligible": False})
+    one = dict(w, kind="date", wake_brief="co:one", poll={"eligible": False})
     assert check_watch(r, {}, today)[1] is None
     assert check_watch(r, {"w": [one, one]}, today)[1] is None
     assert check_watch(r, {"w": [dict(one, wake_brief="co:two")]}, today)[1] is None
     assert check_watch(r, {"w": [dict(one, status="expired")]}, today)[1] is None
     assert check_watch(r, {"w": [one]}, today)[0] == "已登記"
     assert "到期" in check_watch(r, {"w": [one]}, date(2027, 1, 2))[0]
+
+
+@pytest.mark.parametrize("kind", ["entity_filing_signal", "related_entity_signal"])
+def test_main_wait_can_wake_on_an_event_without_a_calendar_date(kind):
+    today = date(2026, 12, 22)
+    card = dict(watch_id="w", status="active", until=None, expires="2027-06-30")
+    row = dict(company_id="co:one", watch=card)
+    record = dict(card, kind=kind, wake_brief="co:one", entities=["co:buyer"])
+    for day in (today, date(2027, 6, 30)):
+        assert check_watch(row, {"w": [record]}, day) == ("已登記", record)
+    assert "到期" in check_watch(row, {"w": [record]}, date(2027, 7, 1))[0]
+    for bad in ([], [" "], [None], "co:buyer", None):
+        assert "待核" in check_watch(row, {"w": [dict(record, entities=bad)]}, today)[0]
+    for bad in (None, "unknown", "date", "semantic_condition"):
+        assert check_watch(row, {"w": [dict(record, kind=bad)]}, today)[0] != "已登記"
+
+
+@pytest.mark.parametrize("kind,until,expires", [
+    ("date", "2027-02-01", "2027-01-31"), ("date", None, "2027-01-31"),
+    ("entity_filing_signal", None, "2027-02-29"), ("entity_filing_signal", None, None),
+    ("date", "20270131", "2027-02-05"), ("related_entity_signal", None, "20270301"),
+])
+def test_main_wait_rejects_incomplete_or_inconsistent_dates(kind, until, expires):
+    card = dict(watch_id="w", status="active", until=until, expires=expires)
+    rec = dict(card, wake_brief="co:one", kind=kind, entities=["co:buyer"])
+    row = dict(company_id="co:one", watch=card)
+    assert check_watch(row, {"w": [rec]}, date(2026, 12, 22))[0] != "已登記"
+
+
+def test_report_shows_trigger_and_poll_separately_without_counting_main_wait_twice(tmp_path):
+    from scripts.phase10_review import report
+
+    now = datetime(2026, 12, 22, 9, tzinfo=TPE)
+    card = dict(watch_id="w", status="active", until=None, expires="2027-06-30")
+    filing = dict(card, wake_brief="co:one", kind="entity_filing_signal", entities=["co:one"],
+                  poll=dict(eligible=True, last_checked="2026-12-22"))
+    other = dict(filing, watch_id="other", wake_brief="", wake_lead="unrelated")
+    row = dict(ticker="AAA", company_id="co:one", watch=card, reason="還缺買方確認",
+               brief_id="v", start_gate=dict(items=[]))
+    board = dict(today=now.date().isoformat(), generated_at=now.isoformat(), names={"AAA": "甲"},
+                 groups={"missing": [row], "open": [], "pass": []}, side_groups=dict(gate_blocked=[]))
+    inputs = {
+        "config/company_identity.json": dict(version=1, companies=[dict(company_id="co:one", research_ticker="AAA")]),
+        "config/lead_trace_status.json": dict(statuses={}),
+        "library/private/app/state/candidates.json": board,
+        "library/leads/event_watches.json": dict(watches=[filing, other]),
+        "library/leads/pending_leads.json": dict(leads={}),
+    }
+    for rel, value in inputs.items():
+        path = tmp_path / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(value), encoding="utf-8")
+    html = report(tmp_path, now)
+    assert "主等待 ｜ 已登記 1" in html and "主等待定期網搜 ｜ 已啟用 1" in html
+    assert "等一手文件 · 到期 2027-06-30 · 上次網搜 2026-12-22" in html
+    assert "重問 未核" not in html and "日期待查" not in html
+    assert "另有同公司非日期等待 ｜ 一手文件 1" in html
 
 
 def test_counts_once_per_lead_and_never_guesses_identity():

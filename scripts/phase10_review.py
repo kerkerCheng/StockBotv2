@@ -3,15 +3,37 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 
+from engine_b import event_watch
+from engine_b.early_research import wait_date
 from identity.registry import IdentityRegistry
 from scripts.phase10_daily import h, page
 from scripts.phase10_funnel import funnel, receipts, source_link
 
 TPE = timezone(timedelta(hours=8))
+EVENT_NAMES = {
+    "entity_filing_signal": "一手文件", "related_entity_signal": "相關消息",
+    "fact_verification": "事實核對", "semantic_condition": "指定條件",
+}
+
+
+def _trigger(record, allowed, today):
+    """事件等新件，只有日期型才有指定重問日。到期當天仍可收件。"""
+    kind = record["kind"]
+    if kind not in allowed:
+        raise ValueError
+    day = wait_date(record)
+    if kind == "date":
+        return "日期", day <= today
+    subjects = record.get("entities")
+    if not isinstance(subjects, list) or not subjects or not all(
+            isinstance(s, str) and s.strip() for s in subjects):
+        raise ValueError
+    label = {"entity_filing_signal": "新文件或到期", "related_entity_signal": "相關消息或到期"}[kind]
+    return label, event_watch.past_expiry(record, today=today)
 
 
 def check_watch(row, index, today):
@@ -28,11 +50,10 @@ def check_watch(row, index, today):
     if record.get("status") != "active":
         return "確認有無接續研究", record
     try:
-        until = date.fromisoformat(record["until"])
-        expires = date.fromisoformat(record["expires"])
+        _, due = _trigger(record, event_watch.WAKE_BRIEF_KINDS, today)
     except (ValueError, TypeError, KeyError):
-        return "日期待查", record
-    if expires < until or min(expires, until) <= today:
+        return "類型、文件主體或期限待核", record
+    if due:
         return "到期或期限有誤", record
     return "已登記", record
 
@@ -123,19 +144,13 @@ def unassigned_view(items, watches, today):
         reasons = []
         for w in direct[lid]:
             try:
-                expires = date.fromisoformat(w["expires"])
-                if w.get("kind") == "date":
-                    until, mode = date.fromisoformat(w["until"]), "日期"
-                elif w.get("kind") == "entity_filing_signal" and w.get("entities"):
-                    until, mode = expires, "新文件或到期"
-                else:
-                    raise ValueError
+                mode, due = _trigger(w, event_watch.TRACE_WATCH_KINDS, today)
                 poll = {True: "有網搜", False: "未啟用網搜"}.get(
                     (w.get("poll") or {}).get("eligible"), "網搜未知")
-                label = "已到期或期限有誤" if expires < until or until <= today else f"{mode} · {poll}"
+                label = "已到期或期限有誤" if due else f"{mode} · {poll}"
             except (ValueError, TypeError, KeyError):
                 label = "類型、文件主體或期限待核"
-            reasons.append(f'{w["watch_id"]} · {label} · 重問或到期 {w.get("until") or w.get("expires")}')
+            reasons.append(f'{w["watch_id"]} · {label} · {_timing(w)}')
         reason = "、".join(reasons) or "未找到直接連回此線索的有效等待，須核對其他承接方式"
         links[label if len(reasons) == 1 else ("多筆等待" if reasons else "未直接連結")] += 1
         panels.append(f'<details><summary>{stamp:%m/%d} · {h(row.get("title") or lid)}</summary>'
@@ -147,6 +162,14 @@ def unassigned_view(items, watches, today):
             f'<p>{summary(links)}</p><p class="note">已讀一般欄與雷達欄。只提及公司名稱、代號、產業或機構都可能留在這裡。'
             '這裡只檢查直接連到線索的等待，其他條件或客戶公告仍可能叫醒研究。</p>'
             + "".join(panels) + f'<details><summary>未附公司的所有去向</summary>{summary(states)}</details></section>')
+
+
+def _timing(watch):
+    expires = watch.get("expires") or "未核"
+    if watch.get("kind") == "date":
+        return f'重問 {watch.get("until") or "未核"} · 到期 {expires}'
+    event = EVENT_NAMES.get(str(watch.get("kind")))
+    return f'等{event} · 到期 {expires}' if event else f'條件待核 · 到期 {expires}'
 
 
 def summary(counter):
@@ -240,18 +263,19 @@ def report(root, now):
         linked = leads[row["company_id"]]
         failures = [i["label"] for i in row["start_gate"]["items"] if not i["ok"]]
         alarm = "" if status == "已登記" else f'<p class="warn">{h(status)}</p>'
-        others_active = Counter(i.get("kind") for i in watches["watches"]
+        others_active = Counter(EVENT_NAMES.get(str(i.get("kind")), "類型待核") for i in watches["watches"]
                                 if i.get("status") == "active" and i.get("kind") != "date"
+                                and i.get("watch_id") != (row.get("watch") or {}).get("watch_id")
                                 and row["company_id"] in (i.get("entities") or []))
-        route = {True: "定期網搜", False: "按日重問，未加網搜"}.get(poll.get("eligible"), "網搜設定待查")
+        route = {True: "定期網搜", False: "未啟用定期網搜"}.get(poll.get("eligible"), "網搜設定待查")
         early = early_view(store["leads"], watches["watches"], company_id=row["company_id"])
         label = " · 有 A 軌問題待驗" if early else ""
         cards.append(f'<details><summary>{name(row)}{label} · {h(status)} · {route} · 同公司 {len(linked)} 則</summary>'
                      + early
                      + alarm + f'<p class="label">現行敘事 · {h(row["brief_id"])} · {h(history(row))}</p>'
                      f'<p>{h(row["reason"])}</p><p>機械門未過 ｜ {h("、".join(failures) or "無")}</p>'
-                     f'<p class="label">原問題與重問時間</p><p>{h(w.get("note") or "待查原條件")}</p>'
-                     f'<p>重問 {h(w.get("until") or "未核")} · 到期 {h(w.get("expires") or "未核")}'
+                     f'<p class="label">原問題與回查條件</p><p>{h(w.get("note") or "待查原條件")}</p>'
+                     f'<p>{h(_timing(w))}'
                      f' · 上次網搜 {h(poll.get("last_checked") or "無紀錄")} · {h(w.get("watch_id") or "待核")}</p>'
                      f'<p>另有同公司非日期等待 ｜ {summary(others_active)}。條件可能不同，不保證涵蓋缺口。</p>'
                      f'<p class="label">近七日同公司線索 · 不代表已回答原問題</p>{trail(linked)}</details>')
