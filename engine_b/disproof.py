@@ -732,7 +732,7 @@ def downside_rows(company_id: str | None, ticker: str, *, records: Sequence[Any]
     return {"rows": merged, "notes": notes, "counts": counts, "unread": unread, "empty": empty}
 
 
-def current_briefs() -> list[Any]:
+def current_briefs(*, verified_history: dict[str, list[str]] | None = None) -> list[Any]:
     """每檔現行的 v2 敘事（最新一筆、未撤回）。讀不到 ledger 回空 list——敘事的反證就不算進預期（不猜）。"""
     try:
         from alpha.narrative.contracts import RECORD_VERSION_V2
@@ -747,6 +747,10 @@ def current_briefs() -> list[Any]:
         visible = sorted(records, key=lambda r: (r.created_at, r.brief_id))
         if visible and not visible[-1].retracted and visible[-1].record_version == RECORD_VERSION_V2:
             out.append(visible[-1])
+            # 額外的交接提示只取同一次讀取的完整歷史，不因補提示重讀或改變現行敘事。
+            if (verified_history is not None and not _errors
+                    and all(r.ticker == path.stem and r.company_id == visible[-1].company_id for r in visible)):
+                verified_history[path.stem] = [r.brief_id for r in records]
     return out
 
 

@@ -437,6 +437,11 @@ def current(day, folder=HEARTBEAT, *, document=None):
         result["conditions"] = {r["watch_id"]: r["condition"] for r in batch["items"]
                                 if r["lead_id"] == document and verified[r["watch_id"]] in
                                 ("仍在原等待", "另核下游承接", "重複待核", "同鍵有紀錄")}
+        from engine_b.impact import pending_owners
+
+        result["review_tickers"] = pending_owners(
+            [w for w in watches if w["watch_id"] in result["conditions"]], document=document)
+        result["review_note"] = "僅列這份文件仍待判的語意問題和能核對的現行個股敘事。空列仍須照原題查。"
     return result
 
 

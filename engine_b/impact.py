@@ -65,7 +65,7 @@ class Context:
         self.watch_by_entity = _build_watch_by_entity(self.watches)
         self.slot_mentions = _build_slot_mentions(self.briefs, self.company_matchers)
         self.reading_entities = {node: _reading_entities(r) for node, r in self.readings.items()}
-        self.watch_owner = _watch_owner(self)
+        self.watch_owner = _watch_owner(self.briefs, self.brief_ids, self.watches, self.lifecycle)
         self.hubs = _hubs(self)
 
 
@@ -161,17 +161,49 @@ def _reading_entities(reading: Any) -> dict[str, set[str]]:
     return out
 
 
-def _watch_owner(ctx: Context) -> dict[str, list[str]]:
+def _watch_owner(briefs, brief_ids, watches, lifecycle) -> dict[str, list[str]]:
     """watch_id → 歸屬的敘事 ticker（問 `narrative_watches.attributed_watches`，不自己解析 source_ref）。"""
     from engine_b.narrative_watches import attributed_watches
 
     owner: dict[str, list[str]] = defaultdict(list)
-    for brief in ctx.briefs:
-        ids = ctx.brief_ids.get(brief.ticker) or [brief.brief_id]
-        for watch in attributed_watches(brief.company_id, brief.ticker, watches=ctx.watches, lifecycle=ctx.lifecycle,
+    for brief in briefs:
+        ids = brief_ids.get(brief.ticker) or [brief.brief_id]
+        for watch in attributed_watches(brief.company_id, brief.ticker, watches=watches, lifecycle=lifecycle,
                                         brief_ids=ids, current_brief=brief):
             owner[str(watch.get("watch_id"))].append(brief.ticker)
     return owner
+
+
+def pending_owners(watches, *, document=None) -> dict[str, list[str]]:
+    """研究者手上的未判題目回看哪些現行敘事。沒有核到歸屬的題目也保留。"""
+    from engine_b import event_watch as ew
+
+    pending = []
+    for w in watches:
+        if w.get("kind") != ew.SEMANTIC_KIND or w.get("status") != "fired":
+            continue
+        unseen = ew.pending_leads(w)
+        if unseen and (document is None or document in unseen):
+            pending.append(w)
+    labels = {w["watch_id"]: [] for w in pending}
+    if not labels or len(labels) != len(pending):
+        return labels
+    try:
+        from engine_b.disproof import current_briefs, load_lifecycle
+        from identity.registry import get_registry
+
+        history = {}
+        briefs = current_briefs(verified_history=history)
+        lifecycle = load_lifecycle()
+        if lifecycle is None:
+            return labels
+        registry = get_registry()
+        checked = [b for b in briefs if b.brief_id in history.get(b.ticker, ())
+                   and registry.research_ticker(b.company_id) == b.ticker]
+        labels.update(_watch_owner(checked, history, pending, lifecycle))
+    except Exception:  # 讀不到歸屬不能中斷原本的判讀，空列由入口明示未核。
+        return labels
+    return labels
 
 
 def _hubs(ctx: Context) -> frozenset[str]:
@@ -476,4 +508,4 @@ if __name__ == "__main__":
 
 
 __all__ = ["Context", "DISPOSITION_SINCE", "HUB_SHARE", "HUB_WATCHES", "STRUCT_ANGLES", "impact", "lead_entities", "lead_text",
-           "load_context", "main", "node_mentions", "render", "undisposed"]
+           "load_context", "main", "node_mentions", "pending_owners", "render", "undisposed"]

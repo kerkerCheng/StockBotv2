@@ -2680,6 +2680,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"✓ 已登記 {watch['watch_id']} ← {args.source_ref}")
         return 0
     if args.cmd == "semantic-queue":
+        from engine_b.impact import pending_owners
         from engine_b.leads import load as load_leads
 
         try:
@@ -2690,6 +2691,7 @@ def main(argv: list[str] | None = None) -> int:
         pending.sort(key=lambda w: str((w.get("woken_by") or {}).get("at") or ""))
         if not pending:
             print("（沒有醒來待檢的語意 watch）")
+        owners = pending_owners(pending)
         shown = {} if args.show_prescreen else None
         for group in semantic_queue_groups(pending, leads_store):
             if group["announcement"]:
@@ -2704,6 +2706,8 @@ def main(argv: list[str] | None = None) -> int:
                 lead = leads_store.get(str(now_lead)) or {}
                 print(f"{watch['watch_id']}｜醒於 {woken.get('at')}｜{watch.get('source_ref')}"
                       + ("｜#209 回補排回來的" if str(now_lead) in (woken.get("backfill") or {}) else ""))
+                if watch["watch_id"] in owners:
+                    print("  本題回看敘事｜" + ("、".join(owners[watch["watch_id"]]) or "未核到現行個股敘事，照原題查"))
                 print(f"  條件：{watch.get('condition')}")
                 print(f"  觸發：{lead.get('title') or now_lead}｜{lead.get('url')}"
                       f"｜form {lead.get('form_type') or '—'}｜共用 {','.join(woken.get('shared_entities') or [])}")
