@@ -1192,10 +1192,12 @@ def test_unwrapped_or_closed_with_two_different_sources_and_a_caveat(bounds):
     '法說原件 "{url}"，p.3，尚未取得客戶驗收。',
     "法說（{url}，p.3，尚未取得客戶驗收），p.4，設備已進廠。",
     '法說原件 "{url}，p.3，尚未取得客戶驗收"，第4頁，設備已進廠。',
+    "法說（{url}，尚未取得客戶驗收。設備已進廠。）",
+    "法說（{url}，尚未取得客戶驗收，設備已進廠。）",
     "法說（{url}）附註（p.3尚未取得客戶驗收）",
     "法說 {url} (p.3尚未取得客戶驗收)",
 ])
-@pytest.mark.parametrize("leaf", ["ir.pdf", "簡報（第二版）.pdf", "ir?stocks=台灣，韓國",
+@pytest.mark.parametrize("leaf", ["ir.pdf", "簡報（第二版）.pdf", "ir?stocks=台灣，韓國", "ir?lang=中文",
                                   "ir?ids=ABC,DEF&lang=en", "ir(P3).pdf", "ir(P3)-v2.pdf",
                                   "ir(P3)-Q4/view", "ir?ids=ABC(P3)-DEF&lang=en",
                                   "ir?ids=ABC,P3-4", "ir?ids=ABC,P3,高力"])
@@ -1239,7 +1241,8 @@ def test_reader_can_see_a_qualification_inside_or_after_citation(
     sent(tmp_path, text, bundle)
     _, ready = materialize_daily(store=StateArtifactStore(tmp_path / "state"), day=NOW.date(), heartbeat_dir=tmp_path,
                                  leads=store["leads"], decisions_path=tmp_path / "decisions", pool_path=tmp_path / "pool")
-    note = "p.3，尚未取得客戶驗收" if "p.3，" in pattern else "p.3尚未取得客戶驗收"
+    note = ("p.3，尚未取得客戶驗收" if "p.3，" in pattern else "p.3尚未取得客戶驗收"
+            if "p.3" in pattern else "尚未取得客戶驗收")
     words, links = [], []
     Reading().feed(phase10_daily.render(tmp_path, DAY))
     assert note in "".join(words) and url in links
@@ -1462,6 +1465,28 @@ def test_notes_after_citation_cannot_change_its_contents(pair):
                     assert outside.strip("，。") in title
                     assert list(er.inline_links(raw, originals=known)) == [(raw.index(address), address)]
                 assert br.public_message(pattern.format(restricted)) == pattern.format("〔連結未核〕")
+
+
+@pytest.mark.parametrize("citation", ["{}", "（{}）", "（原件：{}）", '原件"{}"', "【{}】"])
+def test_chinese_query_does_not_eat_the_first_condition(citation):
+    base = "https://example.org/ir?lang=中文"
+    for original in (base, "https://example.org/ir?stocks=台灣，韓國",
+                     "https://example.org/ir?stocks=台灣，韓國，美國", "https://example.org/ir?name=台積電"):
+        for note in ("，尚未取得客戶驗收。設備已進廠。", "，未驗。已到廠。", "，客戶尚未驗收，設備已進廠。",
+                     "，尚未取得客戶驗收", "，尚未驗收；待回覆。", "，仍待驗收。", "，未驗；p.4，進廠。"):
+            raw = "法說" + citation.format(original + note)
+            title, href = early_cards.source(raw, originals=[original])
+            assert href == original and note.strip("，。") in title
+            assert br.public_message(raw.replace("https:", "http:")) == raw.replace(original, "〔連結未核〕")
+        label, link = early_cards.source("法說" + citation.format(original + "，未驗，已進廠。"), originals=[original])
+        assert link == original and "未驗，已進廠" in label
+    for names in ("台灣，韓國", "台灣，韓國，美國", "台灣、韓國、日本"):
+        address = "https://example.org/ir?stocks=" + names
+        for known in ([], [address.split("，")[0]], [address]):
+            label, url = early_cards.source("原件" + citation.format(address) + "，p.3，尚未驗收", originals=known)
+            assert url == address and "尚未驗收" in label
+            label, url = early_cards.source(f"法說 ({address}, p.3尚未取得客戶驗收)", originals=known)
+            assert url == address and "尚未取得客戶驗收" in label
 
 
 def test_clean_display_cannot_join_another_title():

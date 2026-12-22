@@ -73,6 +73,9 @@ def _framed_query_only(bound):
 # 說明內的日期、小數、頁碼及 B/B、R&D 這類縮寫仍算內文。缺少界線就保留原件。
 _PROSE = r"(?:[^./?#&=<>]|(?<=\d)[./](?=\d)|(?<=[Pp])\.(?=\d)|(?<=[A-Z])[/&](?=[A-Z]))*"
 _SENTENCE = re.compile(r"[，。；：？！、｜|]" + _PROSE + r"\Z")
+# 舊引文有未編碼的並列值，例如 ?stocks=台灣，韓國。只有成組短碼可跨越中文逗號。
+# 句點前的詞仍屬句子。其他長度的原件由獨立網址欄保護，不從說明猜補。
+_QUERY_CODES = re.compile(r"(?:[，、][\u3400-\u9fff]{2}(?=[，、（(【\[]|,?\Z))+")
 _PAGE_PROSE = re.compile(
     r"(?=[\u3400-\u9fff，。；：？！、｜|]|[A-Z]+[/&][A-Z]+|[,;:](?:.*[\u3400-\u9fff]|\Z))" + _PROSE + r"\Z")
 
@@ -107,7 +110,8 @@ def _inline_address(match, originals):
     if closed and (bound.isascii() or _framed_query_only(bound)):
         return bound
     floor = max((len(u) for u in originals if u and bound.startswith(u)), default=0)
-    bound = _without_page_note(text, start, bound, floor)
+    citation = bound
+    bound = _without_page_note(text, start, citation, floor)
     framed = closed is not None or len(bound) < len(raw)
     # 英文逗號、分號、括號都可以是路徑或查詢的一部分。只去掉沒有被界定的句尾標點。
     url = bound if framed else bound[:floor] + bound[floor:].rstrip(",;，。；：？！、｜|")
@@ -119,12 +123,13 @@ def _inline_address(match, originals):
     sentence = _SENTENCE.search(tail)
     if sentence:
         head = url[:floor + sentence.start()]
-        # 未編碼的並列查詢如 ?stocks=台灣，韓國。第二個名字之後的獨立說明照樣要交付。
-        if (framed or bound == url or floor != len(head)) and not has_credential(url):
-            if re.search(r"[?&][^?&=]+=[\u3400-\u9fff]+$", head):
-                member = re.match(r"[，、][\u3400-\u9fff]+(?=[，。；：？！、｜|]|\Z)", sentence[0])
-                if member:
-                    return head + member[0]
+        if (not has_credential(url) and re.search(r"[?&][^?&=]+=[\u3400-\u9fff]{2}$", head)
+                and (codes := _QUERY_CODES.match(citation, len(head))) and codes.end() <= len(url)):
+            # 有獨立原件且後面另有說明時，不能把第一個短詞（如「未驗，已進廠」）
+            # 擅自補進已核網址。整個尾段都是並列值時才接受另一條明示查詢。
+            if floor == len(head) and codes.end() != len(url):
+                return head
+            return url[:codes.end()]
         return head
     return url
 
