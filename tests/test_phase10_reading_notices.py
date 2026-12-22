@@ -119,6 +119,43 @@ def test_maintenance_neither_calls_for_action_nor_hides_confirmed_impact():
         assert all(k in line for k in ("買方已延後", "理由動搖", "交付時點已過", "再核交付日"))
 
 
+def test_empty_bet_lines_do_not_claim_the_short_story_is_missing():
+    """同版有故事但不欠賭注句。已寫、應補、無敘事與舊資料仍各自交代。"""
+    source = (Path(__file__).parents[1] / "webapp/static/app.js").read_text(encoding="utf-8")
+    script = """
+function el(tag, cls, text) {
+  return {children:[], text:text || '', appendChild(x){ this.children.push(x); this.text+=x.text }};
+}
+const candidateStateRow = v => v.row, noNarrativeRule = v => v.rule,
+      seatsSentence = () => el('div', '', '所在層'), priceRow = () => el('div'),
+      screenBlock = () => el('div'), confirmBrief = () => [], disproofBrief = () => [],
+      downsideDetail = () => null;
+"""
+    for name in ("betLines", "shortPage"):
+        script += source[source.index(f"function {name}("):].split("\n}", 1)[0] + "\n}\n"
+    script += """
+const story = {story_id:'current', brief_id:'current-brief'};
+const empty = {state:'stale',owed:false,lines:[]};
+const render = (row,rule) => shortPage({}, {row,rule}).blocks[0].text;
+console.log(JSON.stringify([
+  render({...story,bet_line:empty}),
+  render({...story,bet_line:{...empty,state:'not_written'}}),
+  render({...story,bet_line:{state:'written',owed:true,lines:['本版已寫']}}),
+  render({...story,bet_line:{...empty,owed:true,lines:['這版要補']}}),
+  render(null,'依既有規則不寫'),
+  render({...story}), render({...story,bet_line:{...empty,owed:true}}),
+  render({bet_line:empty}), render({...story,bet_line:{...empty,state:'written'}}),
+]));
+"""
+    result = subprocess.run(["node", "-"], input=script, capture_output=True, encoding="utf-8", check=True, timeout=12)
+    stale, optional, normal, required, excluded, *unknown = json.loads(result.stdout)
+    assert stale == optional == "供應鏈位置所在層"
+    assert normal == "短故事本版已寫" and required == "短故事這版要補"
+    assert "依既有規則不寫" in excluded and "所在層" in excluded
+    assert all("未核" in text and "所在層" in text for text in unknown)
+    assert all("還沒寫短故事" not in text for text in [stale, optional, *unknown])
+
+
 def test_gate_text_does_not_change_the_gate():
     source = (Path(__file__).parents[1] / "webapp/static/app.js").read_text(encoding="utf-8")
     script = "function el(tag, cls, t){return {t:t || '', appendChild(x){this.t+=x.t}}}\n"

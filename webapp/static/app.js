@@ -1298,12 +1298,16 @@ function shortPage(payload, view, firstCard) {
   const row = candidateStateRow(view);
   const out = [];
   const story = el('div', 'shallow-block');
-  story.appendChild(el('div', 'group-title', '短故事'));
   const bets = betLines(row);
+  // 同版故事可以沒有賭注句。是否欠寫由原判讀提供，空白不代表故事不存在。
+  const rule = bets.length ? null : noNarrativeRule(view);
+  const bet = row?.bet_line;
+  const seatsOnly = !rule && row?.story_id && bet?.owed === false && Array.isArray(bet.lines)
+    && !bet.lines.length && (bet.state === 'stale' || bet.state === 'not_written');
+  story.appendChild(el('div', 'group-title', seatsOnly ? '供應鏈位置' : '短故事'));
   if (bets.length) bets.forEach((n) => story.appendChild(n));
   else {
-    // 沒有敘事時，它坐在哪幾層照印（層名中文、可點；2026-10-28 使用者：非邊緣是規定不寫，不是還沒寫）
-    story.appendChild(el('p', 'note', noNarrativeRule(view) || '還沒寫短故事（押什麼、翻倍要什麼、認錯看什麼）'));
+    if (!seatsOnly) story.appendChild(el('p', 'note', rule || '這版的賭注摘要未核對'));
     story.appendChild(seatsSentence(payload, view));
   }
   out.push(story);
