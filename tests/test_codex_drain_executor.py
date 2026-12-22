@@ -362,6 +362,11 @@ def opening_events(case, lease):
     for event in stream("direct" if direct else case, lease):
         item = event.get("item", {})
         key = item.get("id")
+        if case == "opening_cut" and key == "first":
+            # 12/22 只知道第一個操作開始後沒有完成收據。用合法的開工指令模擬中斷，不推測原命令。
+            yield {"type": "item.started", "item": {"id": key, "type": item["type"],
+                   "command": NEW_CHECK, "status": "in_progress"}}
+            return
         if case == "false_work" and "counts" in item.get("command", ""):
             item["exit_code"] = False
         if event["type"] != "item.completed" or key not in ("first", "wrapper"):
@@ -420,7 +425,7 @@ CONFLICTS += ["rejected_direct_status", "rejected_direct_error", "rejected_exec_
 
 
 @pytest.mark.parametrize("case", [*CONFLICTS, *LATER_WORK, "stuck_after_deny", "buffer_exit_stuck", "false_work",
-                                  "direct_equivalent", "exec_equivalent",
+                                  "direct_equivalent", "exec_equivalent", "opening_cut",
                                   "buffer_exit0", "buffer_exit1", "ok", "preview", "skip", "missing_guard", "failed_work", "sandbox_retry",
                                   "help", "stdlib", "skip_uncertain", "refused_retry", "not_started",
                                   "wrong_owner", "open_failed", "open_wrong_lease", "midrun", "wrapped", "mixed_first",
@@ -586,6 +591,11 @@ def test_scheduled_native_cli(tmp_path, monkeypatch, case):
         assert "Get-Date" not in json.dumps(result)
     if case == "missing_guard":
         assert killed == [123] and "其他操作" in result["reason"]
+    if case == "opening_cut":
+        saved = json.loads(sd.record_path("run", at.date(), tmp_path).read_text(encoding="utf-8"))
+        assert saved["status"] == "failed" and saved["commands"] == []
+        assert not saved.get("focus") and "已收尾" not in visible[0]
+        assert saved["reason"] and saved["reason"] in visible[0]
     if case in ("skip", "skip_uncertain", "refused_retry", "midrun", "wrong_owner"):
         assert killed == [123]
     if case == "midrun":

@@ -45,6 +45,32 @@ Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json    # 每步 st
 & '.venv\Scripts\python.exe' -c "import json;print(json.load(open('config/daily_routine.json'))['pq1']['drain_limit_per_run'])"   # 0
 ```
 
+<a id="daily-smoke"></a>
+
+### Daily 白天快測
+
+改到 Daily 及其研究、交付路徑時先在專案根目錄執行。測試由 pytest 直接讀[共用清單](../tests/daily_smoke.txt)，使用暫存資料和替身，不啟動 Windows 任務、不送模型或寄件。PowerShell 請保留清單外的單引號。需 pytest 8.2 以上及 Node.js。
+
+```powershell
+& '.venv/Scripts/python.exe' -B -X utf8 -m pytest -q -rs --tb=short '@tests/daily_smoke.txt'
+```
+
+先核提議與初篩、同件多題及公司歸屬，再驗開工、命令中斷、研究失敗仍交短版、防重寄與同批閱讀。檢查跳過項目，未執行的路徑列為未驗。清單內的案例改名時同步更新，測試找不到須排查，不能刪掉案例當作通過。
+
+| 改到哪裡 | 當天追加驗證 | 下次自然輪才驗得到 |
+|---|---|---|
+| 觸發、模型、開工或交接 | 用下方指令核設定、跑相關檔案及失敗對照。開工成功和首個操作沒有完成都要測 | 真排程身分、登入、服務用量與時限，核第一個操作有完成、身分相符及收尾歸還寫入權 |
+| 來源、預篩或派題 | 同份文件兩題、同題兩件、舊版與受限件在副本逐件對回。查交到誰及哪一題已有回答 | 當天實際取到的原件、逐題處置與未完原因 |
+| 短版、APP 或固定對話 | 用正常及失敗樣本對照短版、薄卡、讀者明細。改畫面再用手機寬度實看。換版後不得把新字補到舊批 | 實寄、APP 和固定對話真的同日同文，手機能點開，關注未核與已查無變化能區分 |
+
+```powershell
+& '.venv/Scripts/python.exe' -B -X utf8 -m crons.daily_task --dry-run
+& '.venv/Scripts/python.exe' -B -X utf8 -m pytest -q -rs tests/test_daily_task.py tests/test_codex_daily_permissions.py tests/test_codex_drain_executor.py tests/test_scheduled_drain.py tests/test_codex_daily_acceptance.py tests/test_brief_send.py
+& '.venv/Scripts/python.exe' -B -X utf8 -m scripts.codex_daily_acceptance --date 2026-12-22
+```
+
+最後一行只讀既有收據，換成要驗的日期。12/22 原收據仍在時，預期是已觸發、研究失敗、短版已送，不能誤認為全輪成功。缺收據就標未驗。乾跑只列設定。驗收程式的總狀態也不能單獨當成研究完成，須分看 `drain_run`、未完及逐題回報。不要為驗證覆寫、重跑或補寄原批。
+
 ### Daily 的 Codex CLI 與回復
 
 在專案根目錄執行 `python -m crons.daily_task --dry-run`，看 `llm.executor`、模型、effort 與時限。

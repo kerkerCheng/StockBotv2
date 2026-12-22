@@ -144,6 +144,8 @@ Why local patch is insufficient:
 
 Review Level 由 `INTAKE` 決定，但**實際做了哪一級要寫進 STEP_RESULT**，不是寫當初打算做哪一級。
 
+改到 Daily 收件、排程研究、交接、組稿或閱讀端時，合併前先跑[白天快測](../../docs/OPERATIONS.md#daily-smoke)，再依改到的路徑補驗。回報分開列離線結果與自然輪尚缺的證據。不能只靠排程結束碼或已寄出判定研究完成。
+
 ### R0 — Self-check（預設）
 
 跑必要測試 → 讀一次自己的 diff → 逐條對照 acceptance criteria → 報告。
