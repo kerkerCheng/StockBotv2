@@ -1190,7 +1190,8 @@ def test_unwrapped_or_closed_with_two_different_sources_and_a_caveat(bounds):
     "法說（{url}）附註（p.3尚未取得客戶驗收）",
     "法說 {url} (p.3尚未取得客戶驗收)",
 ])
-@pytest.mark.parametrize("leaf", ["ir.pdf", "簡報（第二版）.pdf", "ir?stocks=台灣，韓國", "ir?ids=ABC,DEF&lang=en"])
+@pytest.mark.parametrize("leaf", ["ir.pdf", "簡報（第二版）.pdf", "ir?stocks=台灣，韓國",
+                                  "ir?ids=ABC,DEF&lang=en", "ir(P3).pdf"])
 def test_reader_can_see_a_qualification_inside_or_after_citation(
         pattern, leaf, tmp_path, delivery_case, monkeypatch):
     from html.parser import HTMLParser
@@ -1216,7 +1217,7 @@ def test_reader_can_see_a_qualification_inside_or_after_citation(
     watches[0].update(until="2026-12-29", expires="2027-01-27")
     end = row["transitions"][-1]
     end["at"] = (NOW - timedelta(hours=1)).isoformat()
-    original = url.partition(",DEF")[0]
+    original = url.partition(",DEF")[0].partition("(P3)")[0]
     row["refs"].update(trace_status="original_obtained", trace_original_date="2026-12-19", trace_original_url=original)
     row["refs"]["early_source"] = end["early"]["early_source"] = pattern.format(url=url)
     end["research_evidence_version"] = lead_state.research_version(row)
@@ -1285,7 +1286,8 @@ def test_a_prefix_of_a_url_is_not_a_second_boundary(registered, extra):
         assert link == actual and "p.3尚未取得客戶驗收" in label
 
 
-@pytest.mark.parametrize("url", ["http://example.org/ir.pdf", "https://example.org/ir.pdf?token=NEVER"])
+@pytest.mark.parametrize("url", ["http://example.org/ir.pdf", "https://example.org/ir.pdf?token=NEVER",
+                                 "https://example.org/ir(P3).pdf?token=NEVER"])
 @pytest.mark.parametrize("pattern", [
     "已出貨（原件：{}，p.3尚未取得客戶驗收）。", "已出貨（{}，p.3尚未取得客戶驗收）。",
     "已出貨 {}（p.3尚未取得客戶驗收）。", "已出貨（{}），p.3尚未取得客戶驗收。",
@@ -1312,6 +1314,28 @@ def test_hide_the_link_only_and_keep_the_qualification_in_the_market_report(
         assert url not in out and "NEVER" not in out
         assert message.replace(url, "〔連結未核〕") in out
     assert message.replace(url, "〔原文連結〕") == br._headline(message)
+
+
+@pytest.mark.parametrize("leaf", [
+    "ir(P3).pdf", "ir（第3頁）.pdf", "ir【p3】.pdf", "ir,P.3.pdf", "ir，第3頁簡報.pdf",
+    "ir[P3]/view", "ir(P3)?lang=en", "ir(P3)#table", "ir(P3);download", "ir(第3頁).xlsx",
+    "ir?ids=ABC,P3&lang=en", "ir?ids=ABC,P3+DEF", "ir?ids=ABC(P3),DEF",
+])
+def test_page_like_filename_is_protected_independently_of_original_column(leaf):
+    from engine_b import early_research as er
+
+    base = "https://example.org/ir"
+    url = "https://example.org/" + leaf
+    note = "p.3客戶尚未驗收"
+    for registered in ([], [url], [base]):
+        for text in (f"2026-12-19 {note} {url}", f"法說（{url}，{note}）",
+                     f"法說（原件：{url}），{note}。", f"法說 {url}（{note}）"):
+            label, link = early_cards.source(text, originals=registered)
+            assert link == url and note in label
+            assert list(er.inline_links(text)) == [(text.index(url), url)]
+    hidden = url + ("&" if "?" in url else "?") + "token=NEVER"
+    message = f"已出貨（原件：{hidden}，{note}）。"
+    assert br.public_message(message) == f"已出貨（原件：〔連結未核〕，{note}）。"
 
 
 def test_clean_display_cannot_join_another_title():

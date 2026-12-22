@@ -64,9 +64,16 @@ def _inline_address(match, originals):
     closed = _enclosed_address(raw, prefix)
     bound = closed or raw
     floor = max((len(u) for u in originals if u and bound.startswith(u)), default=0)
-    mark = _PAGE_MARK.search(text, start + floor)
-    if mark and mark.start() < start + len(bound):
+    # 頁碼要在最後一段路徑、檔名和參數之後才可能是說明。不能在 (P3).pdf 或
+    # ?ids=ABC(P3),DEF 中間切斷，再把原件其餘部分當成公開文字。
+    for mark in _PAGE_MARK.finditer(text, start + floor):
+        if mark.start() >= start + len(bound):
+            break
+        rest = text[mark.end():start + len(bound)].lstrip(")]）】］")
+        if rest and (rest[0] in "./?#&=%+,;:" or re.match(r"\w+\.[A-Za-z]", rest)):
+            continue
         bound = text[start:mark.start()]
+        break
     framed = len(bound) < len(raw) or _OUTER_PAIRS.get(prefix[-1:]) == text[match.end():match.end() + 1]
     # 英文逗號、分號、括號都可以是路徑或查詢的一部分。只去掉沒有被界定的句尾標點。
     url = bound if framed else bound[:floor] + bound[floor:].rstrip(",;，。；：？！、｜|")
