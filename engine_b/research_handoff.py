@@ -60,8 +60,7 @@ def _document(row, feeds, at, *, source_version=2, captured=None):
     try:
         from identity.registry import get_registry
 
-        seen = datetime.fromisoformat(row["first_seen"])
-        if (seen > at or not lead_state.published_by(row.get("published_at"), at)
+        if (not lead_state.verified_first_seen(row, at)
                 or not get_registry().has_company(feed["company_id"])):
             return original, False
     except (OSError, ValueError, TypeError, KeyError, OverflowError):
@@ -412,7 +411,8 @@ def reconcile(batch, watches, leads, *, directory, now):
             continue
         digest = rows[0]["text_sha256"]
         if key not in bodies:
-            bodies[key] = digest, sp.verified_body(directory, key, lead, digest)
+            page = None if lead_state.public_original(lead) else fingerprint
+            bodies[key] = digest, sp.verified_body(directory, key, lead, digest, page_source=page)
         original, text = bodies[key]
         if not text or original != digest or any(r["text_sha256"] != digest for r in rows):
             doc[wid] = "原文版本未核"

@@ -32,9 +32,11 @@ def prepare(monkeypatch, folder, *, row=None, feeds=(FEED,), origin=False):
         rows["old"] = dict(DOC, lead_id="old")
         watches[1]["wake_lead"] = "old"
     calls = []
+    # 合讀的正例一定要走實際官網取文分支。其餘來源以任意替身驗證不可補簽。
+    monkeypatch.setattr(sp, "fetch_page_text", lambda url: calls.append(url) or "一二三四五六七八九十")
     batch = sp.prepare({}, rows, run_id="compare", text_dir=folder,
-                       fetcher=lambda r: lambda: calls.append(r["lead_id"]) or "一二三四五六七八九十")
-    assert calls == [KEY]
+                       fetcher=lambda r: sp.fetcher_for(r) or (lambda: "摘要"))
+    assert len(calls) <= 1
     stamp = datetime.fromisoformat(batch["handoff"]["at"])
     batch["run_date"] = stamp.astimezone(rh.TPE).date().isoformat()
     return batch, watches, rows, stamp, source
@@ -159,6 +161,157 @@ def test_replaying_prior_feed_does_not_claim_a_change_to_original(monkeypatch, t
     b["handoff"]["sources"][KEY] = rh._source(DOC)
     seal(b)
     assert inspect(data, tmp_path) == {"限制或原件待核": 2}
+
+
+def page_batch(monkeypatch, folder, feeds, *, change=None):
+    _, watches, rows, _ = sample(monkeypatch, folder / "base")
+    watches[0].pop("judgments")
+    rows[KEY] = dict(DOC, raw_text="只有摘要，請見完整公告。", **(change or {}))
+    config = folder / "config.json"
+    registry(config, *feeds)
+    monkeypatch.setattr(sp, "HARVEST_CONFIG", config)
+    calls = []
+    monkeypatch.setattr(sp, "fetch_page_text", lambda url: calls.append(url) or "完整公告內文，已撤回認證。")
+
+    def run(name):
+        batch = sp.prepare({}, rows, run_id=name, text_dir=folder)
+        at = datetime.fromisoformat(batch["handoff"]["at"])
+        batch["run_date"] = at.astimezone(rh.TPE).date().isoformat()
+        return batch, watches, rows, at, config
+
+    return run, calls
+
+
+def current_conditions(monkeypatch, folder, data):
+    from engine_b import leads
+
+    batch, watches, rows, at, _ = data
+    day = batch["run_date"]
+    monkeypatch.setattr(rh.ew, "load_watches", lambda **_: {"watches": watches})
+    monkeypatch.setattr(leads, "load", lambda: {"leads": rows})
+    record = dict(date=day, run_id=batch["run_id"], status="completed", started_at=at.isoformat(),
+                  writer_lock={"released_at": at.isoformat()}, finished_at=at.isoformat(),
+                  steps=[{"key": k, "status": "ok"} for k in ("10a_prescreen_prepare",
+                         "10b_integrity_after_prescreen", "17_finalize")])
+    folder.mkdir(exist_ok=True)
+    for key, value in (("prescreen_batch", batch), ("daily_run", record)):
+        (folder / f"{key}_{day}.json").write_text(json.dumps(value), encoding="utf-8")
+    return rh.current(day, folder, document=KEY)["conditions"]
+
+
+@pytest.mark.parametrize("feeds", [(), (FEED, FEED), (dict(FEED, source_class="secondary"),)])
+def test_repaired_registration_cannot_promote_cached_summary(monkeypatch, tmp_path, feeds):
+    directory = tmp_path / "semantic_text"
+    run, calls = page_batch(monkeypatch, directory, feeds)
+    first = run("without_registration")
+    assert not calls and "只有摘要" in sp.read_batch_text(first[0]["items"][0])
+    assert not current_conditions(monkeypatch, tmp_path / "heartbeat", first)
+    registry(first[4], FEED)
+    second = run("registered")
+    assert calls == [DOC["url"]] and second[0]["counts"]["reused_text"] == 0
+    assert "已撤回認證" in sp.read_batch_text(second[0]["items"][0])
+    assert inspect(second, directory) == {"仍在原等待": 2}
+    assert len(current_conditions(monkeypatch, tmp_path / "heartbeat", second)) == 2
+    assert not current_conditions(monkeypatch, tmp_path / "heartbeat", first)
+    third = run("same_document")
+    assert calls == [DOC["url"]] and third[0]["counts"]["reused_text"] == 1
+    assert inspect(third, directory) == {"仍在原等待": 2}
+
+
+@pytest.mark.parametrize("cause", ["unchanged", "url", "feed", "company", "changed", "missing", "old", "restricted"])
+def test_reuse_requires_same_page_and_record(monkeypatch, tmp_path, cause):
+    run, calls = page_batch(monkeypatch, tmp_path, (FEED,))
+    first = run("one")
+    assert inspect(first, tmp_path) == {"仍在原等待": 2}
+    doc = first[2][KEY]
+    meta = tmp_path / f"{KEY}.json"
+    if cause == "url":
+        doc["url"] += "amended/"
+    elif cause == "feed":
+        registry(first[4], dict(FEED, url=FEED["url"] + "&other=1"))
+    elif cause == "company":
+        doc["company_id"] = "co:other"
+    elif cause == "changed":
+        doc["content_updated_at"] = "2025-11-24T03:33:00+00:00"
+    elif cause == "missing":
+        meta.unlink()
+    elif cause == "old":
+        old = json.loads(meta.read_text("utf-8"))
+        old.pop("primary_page", None)
+        meta.write_text(json.dumps(old), encoding="utf-8")
+    elif cause == "restricted":
+        doc["refs"] = {"trace_storage_permission": "local_only"}
+    if cause != "unchanged":
+        assert "仍在原等待" not in inspect(first, tmp_path)
+    second = run("two")
+    assert second[0]["counts"]["reused_text"] == int(cause == "unchanged")
+    assert len(calls) == (1 if cause in {"unchanged", "restricted"} else 2)
+    if cause == "restricted":
+        assert second[0]["counts"]["no_fetcher"] == 2
+    if cause in {"company", "restricted"}:
+        assert "仍在原等待" not in inspect(second, tmp_path)
+    else:
+        assert inspect(second, tmp_path) == {"仍在原等待": 2}
+
+
+@pytest.mark.parametrize("mode", ["failure", "budget"])
+def test_cannot_fall_back_to_summary_when_full_page_is_unavailable(monkeypatch, tmp_path, mode):
+    run, _ = page_batch(monkeypatch, tmp_path, ())
+    first = run("without_registration")
+    registry(first[4], FEED)
+    if mode == "failure":
+        monkeypatch.setattr(sp, "fetch_page_text", lambda url: None)
+    else:
+        monkeypatch.setattr(sp.ew, "load_config", lambda: dict(prescreen_segment_chars=5,
+                            prescreen_segment_overlap_chars=1, prescreen_fetch_minutes=0))
+    second = run("two")
+    assert not second[0]["items"] and second[0]["counts"]["reused_text"] == 0
+    assert second[0]["counts"]["no_text" if mode == "failure" else "fetch_time_limit"] == 2
+    assert inspect(second, tmp_path) == {"未取文": 2}
+
+
+@pytest.mark.parametrize("updated", ["2099-01-01T00:00:00+00:00", "invalid", "2019-01-01T00:00:00Z",
+                                     "2026-01-01T00:00:00", "2026-01-01"])
+def test_cannot_hand_off_unverified_update_time(monkeypatch, tmp_path, updated):
+    run, _ = page_batch(monkeypatch, tmp_path, (FEED,), change={"content_updated_at": updated})
+    assert inspect(run("one"), tmp_path) == {"限制或原件待核": 2}
+
+
+def test_unproven_path_cannot_be_signed_by_later_identical_page(monkeypatch, tmp_path):
+    run, _ = page_batch(monkeypatch, tmp_path, (FEED,))
+    rows = {KEY: dict(DOC, raw_text="只有摘要，請見完整公告。")}
+    unproven = sp.prepare({}, rows, run_id="other", text_dir=tmp_path,
+                          fetcher=lambda _: lambda: "完整公告內文，已撤回認證。")
+    at = datetime.fromisoformat(unproven["handoff"]["at"])
+    unproven["run_date"] = at.astimezone(rh.TPE).date().isoformat()
+    later = run("real")
+    assert inspect(later, tmp_path) == {"仍在原等待": 2}
+    assert unproven["items"][0]["text_sha256"] == later[0]["items"][0]["text_sha256"]
+    assert "仍在原等待" not in inspect((unproven, later[1], rows, at, later[4]), tmp_path)
+
+
+@pytest.mark.parametrize("change", [{"url": DOC["url"] + "?token=NEVER"},
+                                    {"refs": {"trace_storage_permission": "local_only"}},
+                                    {"refs": {"trace_requires_user": "true"}}])
+def test_unverified_old_cache_does_not_expand_requests(monkeypatch, tmp_path, change):
+    run, calls = page_batch(monkeypatch, tmp_path, (FEED,), change=change)
+    batch = run("one")[0]
+    assert not calls and batch["counts"]["no_fetcher"] == 2
+
+
+def test_same_host_redirect_does_not_verify_another_page():
+    class Other:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def geturl(self):
+            return FEED["url"]
+
+    with pytest.raises(ValueError, match="不同原件"):
+        sp.fetch_page_text(DOC["url"], opener=lambda *a, **kw: Other())
 
 
 def test_rss_freeze_and_read_preserve_the_three_times():

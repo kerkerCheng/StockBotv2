@@ -14,7 +14,7 @@ Phase 9E Step 9E.5 起判定佇列**預設不印**預篩結論（判定要獨立
   沒有 fetcher 的計 `no_fetcher`；**沒有份數上限**（每日硬上限改成 ⑩b 的時限 `llm.prescreen_total_minutes`），
   抓全文有時限（`prescreen_fetch_minutes`，到了不再抓新的、計 `fetch_time_limit`）。
   抓不到計數 `no_text`、不進批次、**不拿標題充數**；全文存 `library/private/semantic_text/<lead_id>.txt`，
-  已存在就重用、不重抓；**不再截斷**——超過 `prescreen_segment_chars` 就切成重疊的幾段，一段一筆、各自呼叫，⑩c 照寫死的規則合併。
+  存檔通過原件核對才重用；**不再截斷**——超過 `prescreen_segment_chars` 就切成重疊的幾段，一段一筆、各自呼叫，⑩c 照寫死的規則合併。
 - 全文來源：EDGAR 主文件（`www.sec.gov`，URL 就是主文件；6-K／8-K 另照索引頁 Type 欄抓 EX-99.x 附件、放在前面——
   2026-10-27 failure log #105：主文件只是封面）、MFN 公告頁（`mfn.se`，
   **只取公告頁文字、不抓 `mb.cision.com` 的附件、不寫 `out_dir`**——`fetchers/mfn.py:fetch_release` 會做那些事，
@@ -32,7 +32,7 @@ import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Mapping, NamedTuple
 from urllib.parse import urlsplit
 
 from engine_b import event_watch as ew
@@ -141,9 +141,41 @@ def fetch_page_text(url: str, *, opener: Callable[..., Any] | None = None) -> st
     from fetchers.utils import html_to_text, rate_sleep
 
     with (opener or urlopen)(Request(url, headers={"User-Agent": PAGE_UA}), timeout=30) as resp:
+        if hasattr(resp, "geturl") and resp.geturl() != url:
+            raise ValueError("官網回應已轉往不同原件")
         html = resp.read().decode("utf-8", errors="replace")
     rate_sleep()
     return html_to_text(html)
+
+
+class _PageFetch(NamedTuple):
+    """只有這個取文入口能證明抓的是登記官網，收件摘要不會經過它。"""
+    url: str
+    source: str
+
+    def __call__(self):
+        return fetch_page_text(self.url)
+
+
+def _page_fetch(lead):
+    from engine_b.research_handoff import _document
+
+    url = str(lead.get("url") or "")
+    address = urlsplit(url)
+    if address.scheme != "https" or address.netloc in {"www.sec.gov", "mfn.se"}:
+        return None
+    feeds = primary_page_feeds()
+    feed = feeds.get(lead.get("source"))
+    if not feed or feed["host"] != address.netloc:
+        return None
+    fingerprint, _ = _document(lead, feeds, datetime.now(timezone.utc))
+    return _PageFetch(url, fingerprint)
+
+
+def _page_record(source, meta):
+    from engine_b.lead_state import digest
+
+    return digest(["primary_page", source, meta["lead_id"], meta["source_url"], meta["sha256"], meta["fetched_at"]])
 
 
 def inline_body(lead: Mapping[str, Any]) -> str | None:
@@ -166,7 +198,6 @@ def fetcher_for(lead: Mapping[str, Any]) -> Callable[[], str | None] | None:
 
     順序：MOPS 重訊自帶全文 → EDGAR 主文件 → MFN 公告頁 → harvest 一手 feed 同主機的公司新聞頁 →
     其他自帶 `raw_text` 的（X 貼文本身就是全文；只有 `related_entity_signal` 的追源叫醒會用到——語意 watch 只認一手）。"""
-    source = str(lead.get("source") or "")
     url = str(lead.get("url") or "")
     body = inline_body(lead)
     if body is not None:
@@ -192,10 +223,9 @@ def fetcher_for(lead: Mapping[str, Any]) -> Callable[[], str | None] | None:
         return edgar
     if urlsplit(url).netloc == "mfn.se":
         return lambda: fetch_mfn_text(url)
-    host = primary_feed_hosts().get(source)
-    if host and urlsplit(url).netloc == host and urlsplit(url).scheme == "https":
-        return lambda: fetch_page_text(url)
-    return None
+    from engine_b.lead_state import original_limits_ok
+
+    return _page_fetch(lead) if original_limits_ok(lead) else None
 
 
 def _text_path(lead_id: str, text_dir: Path) -> Path:
@@ -231,6 +261,13 @@ def cached_text(lead_id: str, lead: Mapping[str, Any], *, text_dir: Path = TEXT_
         data = path.read_bytes()
         raw = body.encode("utf-8")
         return body if data in (raw, raw.replace(b"\n", b"\r\n")) else None
+    if page := _page_fetch(lead):
+        # 先核實取得方式再決定是否占用抓取時間。來源不明的舊檔不能替本輪省下一次取文。
+        from engine_b.lead_state import original_limits_ok
+
+        if not original_limits_ok(lead):
+            return None
+        return verified_body(Path(text_dir), lead_id, lead, page_source=page.source)
     return path.read_text(encoding="utf-8")
 
 
@@ -254,6 +291,8 @@ def load_or_fetch_text(lead_id: str, lead: Mapping[str, Any], *, text_dir: Path 
             "sha256": hashlib.sha256(str(text).encode("utf-8")).hexdigest(),
             "chars": len(str(text)), "fetched_at": datetime.now(timezone.utc).isoformat(),
             "exhibits_checked": wants_exhibits(lead)}
+    if isinstance(fetch, _PageFetch) and fetch.url == meta["source_url"]:
+        meta["primary_page"] = _page_record(fetch.source, meta)
     path.with_suffix(".json").write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n",
                                          encoding="utf-8")
     return str(text), False
@@ -275,7 +314,7 @@ def read_batch_text(item):
     return path.read_text(encoding="utf-8")
 
 
-def verified_body(directory, key, lead, expected=None):
+def verified_body(directory, key, lead, expected=None, *, page_source=None):
     """核對存檔、原件與來源。給定指紋時嚴格限該版，否則讀已核的目前版本。"""
 
     if not re.fullmatch(r"lead_[0-9a-f]{32}", key):
@@ -289,6 +328,14 @@ def verified_body(directory, key, lead, expected=None):
         if (info.get("source_url") != lead.get("url") or info.get("lead_id") != key
                 or wants_exhibits(lead) and info.get("exhibits_checked") is not True):
             return None
+        if page_source is not None:
+            from engine_b.lead_state import verified_first_seen
+
+            fetched = datetime.fromisoformat(info["fetched_at"])
+            if (info.get("primary_page") != _page_record(page_source, info)
+                    or expected is not None and expected != info["sha256"]
+                    or fetched > datetime.now(timezone.utc) or not verified_first_seen(lead, fetched)):
+                return None
         data = path.read_bytes()
         # Windows 寫檔可能多轉一次 CRLF。只認還原後完全相同的原批雜湊。
         variants = (data, data.replace(b"\r\n", b"\n"))
@@ -299,7 +346,7 @@ def verified_body(directory, key, lead, expected=None):
                                    or hashlib.sha256(inline.encode("utf-8")).hexdigest() != info.get("sha256")):
             return None
         return batch_text(data, info["sha256"] if expected is None else expected)
-    except (OSError, ValueError, AttributeError):
+    except (OSError, ValueError, AttributeError, KeyError, TypeError, OverflowError):
         pass
     return None
 
@@ -410,7 +457,7 @@ def prepare(data: Mapping[str, Any], leads: Mapping[str, Any], *, run_id: str, t
               **{f"pairs_{kind}": sum(1 for p in pairs if p["pair"] == kind) for kind in PAIR_KINDS}}
     items: list[dict[str, Any]] = []
     texts: dict[str, str | None] = {}
-    from engine_b.research_handoff import snapshot
+    from engine_b.research_handoff import _source, snapshot
     handoff = snapshot(pairs, leads)
     for pair in pairs:
         watch, lead_id = pair["watch"], pair["lead_id"]
@@ -420,6 +467,12 @@ def prepare(data: Mapping[str, Any], leads: Mapping[str, Any], *, run_id: str, t
             counts["no_fetcher"] += 1
             continue
         if lead_id not in texts:
+            # 批次只能保留取文前和實際入口都核對過的官網。其他入口日後即使拿到
+            # 一模一樣的正文，也不能替這一批補成官網取件。
+            captured = handoff["sources"][lead_id]
+            if not isinstance(fetch, _PageFetch) or fetch.source != captured:
+                if captured != _source(lead):
+                    handoff["sources"][lead_id] = None
             if cached_text(lead_id, lead, text_dir=text_dir) is None and now() - started >= budget:
                 counts["fetch_time_limit"] += 1          # 不記進 texts：同一份文件的其他配對也照數
                 continue

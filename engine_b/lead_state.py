@@ -175,6 +175,21 @@ def published_by(value, checked):
         return False
 
 
+def verified_first_seen(row, checked):
+    """原件與回報共用收件時序。查核當時須已收件，並已看到這版內容。"""
+    try:
+        seen = datetime.fromisoformat(row["first_seen"])
+        value = row.get("content_updated_at")
+        updated = seen if value is None or value == "" else datetime.fromisoformat(value)
+        original = (row.get("refs") or {}).get("trace_original_date")
+        if (seen <= updated <= checked and published_by(row.get("published_at"), checked)
+                and published_by(original, checked)):
+            return seen
+    except (KeyError, TypeError, ValueError, OverflowError):
+        pass
+    return None
+
+
 def research_version(row):
     """一份結論依賴的原件、主體與引文。與初篩承接不同，沒有網址的原件也要綁日期。"""
     refs = row.get("refs") or {}
