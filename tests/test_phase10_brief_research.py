@@ -752,6 +752,48 @@ def test_app_impact_uses_only_the_frozen_batch(delivery_case, tmp_path, monkeypa
         assert not ready["radar"] and not ready["digest"]["present"]
 
 
+@pytest.mark.parametrize("ending", ["，", "；", "。", "、", "！", ",", ";"])
+def test_public_text_ends_each_reference_before_the_next_one(ending):
+    from engine_b import early_research as er
+
+    first = "https://example.org/第一份.pdf"
+    second = "https://ir.example.org/第二份.pdf"
+    private = "https://nas.home.arpa/NEVER.pdf"
+    source = "法說 " + first + ending
+    assert early_cards.source(source) == ("法說", first)
+    assert er.public_text(source + second, for_search=True)
+    assert br.public_message(source + second) == source + second
+    assert br.public_message(source + private) == source + "〔連結未核〕"
+    assert not er.public_text(source + private, for_search=True)
+    assert not er.public_text(source + "資料/內部訂單（初版）.pdf.", for_search=True)
+    assert er.public_text("site:sec.gov" + ending + "請查原文", for_search=True)
+    assert not er.public_text("site:nas.home.arpa" + ending + "請查原文", for_search=True)
+
+
+@pytest.mark.parametrize("leaf", ["Q2(1).pdf", "report;rev=3", "download?items=1,2"])
+def test_keep_complete_inline_source_or_withhold_the_whole_link(leaf):
+    from engine_b.early_research import public_text
+
+    url = "https://example.org/" + leaf
+    assert early_cards.source("年報 " + url) == ("年報", url)
+    assert br.public_message("年報 " + url) == "年報 " + url
+    secret = url + ("&" if "?" in leaf else "?") + "token=NEVER"
+    assert br.public_message("年報 " + secret) == "年報 〔連結未核〕"
+    assert not public_text(secret, for_search=True)
+    assert not public_text(url + ",Documents/hidden.pdf", for_search=True)
+    assert not public_text(url + ";shared/hidden.pdf", for_search=True)
+
+
+def test_search_date_followed_by_ticker_does_not_look_like_a_local_file():
+    from engine_b import early_research as er
+
+    for search in (True, False):
+        assert er.public_text("2025/11/01 查 2330.TW", for_search=search)
+        assert not er.public_text("2025/11/01 查 資料/報告.pdf", for_search=search)
+        assert not er.public_text("收件/2025/11/01/私人.pdf", for_search=search)
+        assert not er.public_text("2025/11/01.pdf", for_search=search)
+
+
 @pytest.mark.parametrize("token", ["DIRECTED://named/NEVER", "deep-dive://named/NEVER"])
 def test_local_reference_is_never_a_readable_note_or_question(token):
     assert "NEVER" not in br.public_message("外部報導 " + token + "，待查")

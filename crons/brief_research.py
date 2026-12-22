@@ -27,7 +27,7 @@ def _text(value):
 def _headline(value):
     """顯示時合併換行、隱去外部連結。原件對版一律仍用未改寫的字串。"""
     text = " ".join(str(value or "").split())
-    text = re.sub(r"https?://[^\s，。、）〉》]+", "〔原文連結〕", text, flags=re.I)
+    text = early_research.INLINE_URL.sub("〔原文連結〕", text)
     text = re.sub(r"(?<![\w.])@[\w-]+", "〔帳號〕", text)
     return _text(text)
 
@@ -40,8 +40,7 @@ def public_message(value):
     """原訊本身也可能帶網址。沒有通過公開檢查的連結不出現在短版或回看。"""
     text = " ".join(str(value or "").split())
     text = re.sub(r"(?:directed|deep-dive)://[^\s，。、）〉》]+", "〔內部點名〕", text, flags=re.I)
-    return re.sub(r"https?://[^\s，。、）〉》]+",
-                  lambda m: _public_link(m[0]) or "〔連結未核〕", text, flags=re.I)
+    return early_research.INLINE_URL.sub(lambda m: _public_link(m[0]) or "〔連結未核〕", text)
 
 
 def _date(value):
@@ -69,7 +68,7 @@ def _source(row, end, refs):
     if (not early_research.public_text(document) or document != refs.get("early_source")
             or refs.get("trace_status") not in {"original_obtained", "partial"}):
         return ""
-    urls = re.findall(r'https?://[^\s，。、））》]+', document, re.I)
+    urls = early_research.INLINE_URL.findall(document)
     return urls[0] if len(urls) == 1 and _public_link(urls[0]) else ""
 
 

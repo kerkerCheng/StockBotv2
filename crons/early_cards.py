@@ -27,9 +27,9 @@ def clean(value):
 
 
 def source(raw):
-    found = re.search(r'https://[^\s，。、））》]+', raw)
+    found = early.INLINE_URL.search(raw)
     url = found.group() if found and early.public_url(found.group()) else ""
-    return clean(raw.split("https://")[0]), url
+    return clean(raw[:found.start()] if found else raw), url
 
 
 def _conditions(row):

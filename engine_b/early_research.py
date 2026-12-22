@@ -13,6 +13,11 @@ from .discovery import EARLY, TPE, explicitly_public
 
 
 _LOCAL_SUFFIXES = frozenset({"localhost", "local", "internal", "lan", "home", "arpa", "localdomain", "corp", "onion"})
+# 只用在夾於句中的連結。原件欄位本身仍須完整核對，絕不截短網址來通過驗證。
+# 網址本身可以有括號、查詢清單與參數。不能截成另一份文件，也不能漏掉尾端帶憑證的部分。
+INLINE_URL = re.compile(
+    r"""https?://(?:[^\s,;，。；：？！、()（）《》〈〉「」【】｜|'"<>]"""
+    r"""|\([^\s()/，。；]*\)|[,;](?![a-z-]+://)(?=[a-z0-9_%=-]))+""", re.I)
 
 
 def public_url(value):
@@ -46,9 +51,13 @@ def public_text(value, *, for_search=False):
             return " "
         return url
 
-    plain = re.sub(r"""https?://[^\s,;，。；：？！、()（）《》「」【】｜|'"<>]+""", link, text, flags=re.I)
+    # 檢查位置時採較嚴格的分界，避免把分號或括號後的本機路徑也當成網址的一部分。
+    plain = INLINE_URL.sub(link, re.sub(r"[,;()]", " ", text))
     if for_search:
         plain = "／".join(unicodedata.normalize("NFKC", part) for part in plain.split("／"))
+    # 只辨識獨立日期，不影響目錄中的日期、檔名、或實際送查及顯示的原文。
+    plain = re.sub(r"(?<![a-z0-9_./-])\d{4}/(?:0?[1-9]|1[0-2])/(?:0?[1-9]|[12]\d|3[01])(?![a-z0-9_./-])",
+                   " 日期 ", plain, flags=re.I)
     plain = re.sub(r"</[a-zA-Z][\w-]*>", " ", plain)  # 引文中的結尾標籤留給畫面跳脫。
     if re.search(
         r"(?:file|directed|deep-dive):|library/|[.:~/]/|(?<![\w-])(?:\.[\w-]+)?/[\w.-]"
@@ -60,7 +69,7 @@ def public_text(value, *, for_search=False):
     for host in re.findall(r"(?:[a-z0-9_-]+\.)+[a-z0-9_-]+|localhost\b", plain, re.I):
         if host.lower().rsplit(".", 1)[-1] in _LOCAL_SUFFIXES or re.fullmatch(r"(?:\d+\.){3}\d+", host):
             return False
-    for host in re.findall(r"(?:site|domain):\s*([^\s/),，」]+)", plain, re.I):
+    for host in re.findall(r"""(?:site|domain):\s*([^\s/),;，。；？！、」》!?|'"<>]+)""", plain, re.I):
         if not public_url("https://" + host.rstrip(".")):
             return False
     if "／" in plain:
@@ -131,7 +140,7 @@ def active(store, watches, now, *, include_questions=False):
                 or refs.get("trace_status") not in {"partial", "original_obtained", "isolated_tier_3",
                                                     "tier_1_2_honest_passthrough", "awaiting_named_disclosure"}
                 or any(not public_text(q.get(f)) or q[f] != refs.get(f) for f in EARLY)
-                or any(not public_url(url) for url in re.findall(r'https?://[^\s，。、））》]+', q["early_source"], re.I))
+                or any(not public_url(url) for url in INLINE_URL.findall(q["early_source"]))
                 or any(re.search("https?://", q.get(k, ""), re.I)
                        for k in ("early_question", "early_disproof", "early_confirm", "next"))
                 or ("early_confirm" in q and (not public_text(q["early_confirm"]) or q["early_confirm"] != refs.get("early_confirm")))
