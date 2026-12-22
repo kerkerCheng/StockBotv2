@@ -47,7 +47,7 @@ def _layer_result(row):
             or (row.get("transitions") or [{}])[-1].get("early"))
 
 
-def _recent(store, add, *, withheld=None, visible=None, verified=None, details=None):
+def _recent(store, add, *, withheld=None, visible=None, verified=None, details=None, dispositions=None):
     """只認本期實際轉移到終局的查核，不印原始社群貼文與猜測。"""
     from crons.brief_research import reference
 
@@ -62,25 +62,25 @@ def _recent(store, add, *, withheld=None, visible=None, verified=None, details=N
             if withheld is not None:
                 withheld.append(lid)
             continue
-        note = end.get("research_change")
         if visible is not None:
             if lid not in visible:
                 continue
-            note = visible[lid]["note"]
-        elif note:
+            result = visible[lid]
+        elif end.get("research_change"):
             result, problem = reference(lid, r, end, verified=verified)
             if problem:
                 if withheld is not None:
                     withheld.append(lid)
                 continue
-            if details is not None:
-                details[lid] = result
-            note = result["note"]
-        elif not refs.get("research_change") and refs.get("trace_status") not in (None, "not_pursued"):
-            note = refs.get("parked_reason")
-        if not note:
+        else:
+            # 停放理由是處置說明，沒有當時的研究結論。不可用它補充原文或網址。
+            if (dispositions is not None and not refs.get("research_change") and refs.get("parked_reason")
+                    and refs.get("trace_status") not in (None, "not_pursued")):
+                dispositions.append(lid)
             continue
-        yield lid, r, set(given(r)), note
+        if details is not None:
+            details[lid] = result
+        yield lid, r, set(given(r)), result["note"]
 
 
 def _question(row):
@@ -491,9 +491,12 @@ def render(add, *, board, store, pages, cards, excluded, conn=None, full=False, 
         lines.append(f"另有 {local_count} 則舊案限本機核對")
     for _, lid, text in sorted(recalls)[:None if full else 1]:
         lines.append("**舊案待核原件** " + _short(text, 95) + (f" · {lid}" if full else ""))
-    withheld = []
-    details = {}
-    recent = list(_recent(store, add, withheld=withheld, visible=visible, verified=verified, details=details))
+    withheld, dispositions, details = [], [], {}
+    recent = list(_recent(store, add, withheld=withheld, visible=visible, verified=verified,
+                          details=details, dispositions=dispositions))
+    if dispositions:
+        lines.append(f"另有 {len(dispositions)} 則只有處置紀錄，未列為查核結論"
+                     + ("｜" + "、".join(dispositions) if full else ""))
     if withheld:
         lines.append(f"另有 {len(withheld)} 則已結案、版本或公開條件待核，不沿用舊問題"
                      + ("｜" + "、".join(withheld) if full else ""))
@@ -509,20 +512,13 @@ def render(add, *, board, store, pages, cards, excluded, conn=None, full=False, 
     for lid, lead, _, note in recent:
         if thin and (lead.get("transitions") or [{}])[-1].get("early"):
             continue
-        refs = lead["refs"]
-        origin = refs.get("origin_event") or refs.get("trace_original_url") or lead.get("url") or lid
-        if str(lead.get("source")).startswith("directed:"):
-            origin = refs.get("trace_original_url") or "點名研究"
         seen.add(lid)
         label = {"parked": "追查紀錄", "action_prepared": "待核准", "applied": "已套用"}[lead["status"]]
         if full:
-            result = details.get(lid)
-            if result:
-                origin = result["link"] or result["source"]
-                if "research_evidence_version" not in lead["transitions"][-1]:
-                    label += " · 舊件未留原件版號，無法確認事後異動"
-            else:
-                origin = refs.get("source_doc") or origin
+            result = details[lid]
+            origin = result["link"] or result["source"]
+            if "research_evidence_version" not in lead["transitions"][-1]:
+                label += " · 舊件未留原件版號，無法確認事後異動"
             lines.append(f"**{label}** {note}（{lid}，{origin}）")
         else:
             lines.append(f"**{label}** {_short(note, 108)}")

@@ -24,16 +24,55 @@ def has_credential(value):
     return bool(_CREDENTIAL.search(unicodedata.normalize("NFKC", unquote(value))))
 
 
+def _inline_address(raw, prefix):
+    """外層成對符號先劃出整條網址，內層同形符號仍在檔名內。"""
+    if prefix.endswith("'"):
+        end = raw.rfind("'")
+        if end > 0 and (end == len(raw) - 1 or not raw[end + 1].isalnum()):
+            return raw[:end]
+    # 「（公告見 https://…）仍待驗收」的左括號不一定緊鄰網址。
+    length = len(raw)
+    for opening, closing in _OUTER_PAIRS.items():
+        if opening == "'" or closing not in raw or prefix.count(opening) <= prefix.count(closing):
+            continue
+        depth = 0
+        for index, char in enumerate(raw):
+            if char == opening:
+                depth += 1
+            elif char == closing:
+                if not depth:
+                    raw = raw[:index]
+                    break
+                depth -= 1
+    if len(raw) < length:
+        return raw
+
+    # 無包圍時，檔名和查詢內可能出現中文標點。只切最後一段沒有網址語法的句子。
+    url = raw.rstrip(",;，。；：？！、｜|")
+    sentence = re.search(r"[，。；：？！、｜|](?:[^./?#&=<>]|(?<=\d)[./](?=\d))*$", url)
+    if sentence:
+        head, tail = url[:sentence.start()], sentence[0]
+        # 查詢值可以是未編碼的中文並列，例如 ?stocks=台灣，韓國。
+        if not (re.search(r"[?&][^?&=]+=([\u3400-\u9fff]+)$", head)
+                and re.fullmatch(r"[，、][\u3400-\u9fff]+", tail) and not has_credential(url)):
+            return head
+    return url
+
+
 def inline_links(text):
-    """依序提供原文位置與完整候選。只去掉外層引號、括號與句尾分隔。"""
+    """提供原文中的起點及網址。顯示替換只消耗網址範圍，其餘文字原樣保留。"""
     for match in _INLINE_URL.finditer(text):
         start = match.start()
-        url = match[0].rstrip(",;，。；：？！、｜|")
-        opening = text[start - 1] if start else ""
-        closing = _OUTER_PAIRS.get(opening)
-        if closing and url.endswith(closing) and (opening == closing or url.count(closing) > url.count(opening)):
-            url = url[:-1]
-        yield start, url
+        yield start, _inline_address(match[0], text[:start])
+
+
+def document_source(raw):
+    start, url = next(inline_links(raw), (len(raw), ""))
+    prefix, after = raw[:start], raw[start + len(url):]
+    if prefix and after and _OUTER_PAIRS.get(prefix[-1]) == after[0]:
+        prefix, after = prefix[:-1], after[1:]
+    suffix = after.strip(" ，。；：？！、｜|,;")
+    return prefix, url, suffix
 
 
 def replace_links(text, render):

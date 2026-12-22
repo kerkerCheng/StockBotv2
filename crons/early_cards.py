@@ -27,8 +27,9 @@ def clean(value):
 
 
 def source(raw):
-    start, url = next(early.inline_links(raw), (len(raw), ""))
-    return clean(raw[:start]), url if early.public_url(url) else ""
+    prefix, url, suffix = early.document_source(raw)
+    label = " · ".join(filter(None, (clean(prefix), clean(suffix))))
+    return label, url if early.public_url(url) else ""
 
 
 def _date_label(watch):

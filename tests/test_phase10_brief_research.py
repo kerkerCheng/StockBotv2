@@ -872,19 +872,22 @@ def test_local_reference_is_never_a_readable_note_or_question(token):
 @pytest.mark.parametrize("url", ["https://example.org/Investor's_Day.pdf", "https://example.org/ir?ids=ABC,+DEF",
                                  "https://example.org/ir?stocks=華碩,緯創", "https://example.org/ir/Plan_(1).pdf",
                                  "https://example.org/投資人說明會（下午）.pdf"])
-def test_full_document_address_in_directed_thin_and_frozen_reading(tmp_path, url):
+@pytest.mark.parametrize("wrapper", ["{}", "（{}），詳見第3頁", "{}，詳見第3頁"])
+def test_full_document_address_in_directed_thin_and_frozen_reading(tmp_path, url, wrapper):
     from engine_b import lead_state
     from html import unescape
     store, row, watches, period = thin_case()
     row.update(source="directed:user", url="directed://X/REDACT")
     end = row["transitions"][-1]
     row["refs"]["trace_status"] = "partial"
-    end["early"]["early_source"] = row["refs"]["early_source"] = "法說 " + url
+    end["early"]["early_source"] = row["refs"]["early_source"] = "法說 " + wrapper.format(url)
     end["research_evidence_version"] = lead_state.research_version(row)
     packet = br.project(store, period.since, period.until, watches=watches)
     assert packet["rows"][row["lead_id"]]["source"] == url
     cards = early_cards.project(store, watches, {}, period)
     assert cards["cards"][0]["url"] == url
+    if "詳見" in wrapper:
+        assert "詳見第3頁" in cards["cards"][0]["source"]
     day = period.until.date()
     text = "\n".join(early_cards.brief(cards, lambda s, n: s[:n]))
     early_cards.freeze(tmp_path / "brief.md", day, text, cards)
@@ -973,7 +976,9 @@ def test_public_search_does_not_bury_another_location_in_a_utf8_filename():
 def test_complete_radar_address_with_credential_never_reaches_readers(field, tmp_path, delivery_case, monkeypatch):
     run = dict(date=DAY, run_id="one", steps=[])
     address = "https://example.org/投資人說明會（下午）.pdf?token=NEVER"
-    item = {"lead_id": "ad", "url": URL, field: address}
+    caveat = "，但尚未取得客戶驗收，不能視為收入。"
+    message = f"供應商稱已出貨（{address}）{caveat}"
+    item = {"lead_id": "ad", "url": URL, field: message}
     receipt = dict(run, accepted=[item], rejected=[{"url": address}])
     if field == "url":
         item["url"] = address
@@ -990,7 +995,47 @@ def test_complete_radar_address_with_credential_never_reaches_readers(field, tmp
     sent(tmp_path, text, bundle)
     assert "〔連結未核〕" in text and "NEVER" not in text
     assert "NEVER" not in str(early_cards.read(tmp_path, DAY, text))
-    assert "NEVER" not in phase10_daily.render(tmp_path, DAY)
+    reading = phase10_daily.render(tmp_path, DAY)
+    assert "NEVER" not in reading
+    if field == "fact":
+        assert caveat in text and caveat in reading and caveat in br._headline(message)
+
+
+@pytest.mark.parametrize("restricted", [False, True])
+def test_parking_is_not_a_manual_research_fallback(delivery_case, restricted):
+    from crons import research_delivery
+
+    board, store, _ = delivery_case
+    parked = lead("parked_a", None, trace_status="partial", source_doc="NEVER.pdf",
+                  parked_reason="公告需登入 https://example.org/投資人說明會（下午）.pdf?token=NEVER，暫不引用。")
+    if restricted:
+        parked["refs"].update(trace_requires_user="true", trace_storage_permission="local_only")
+    for item in [parked["refs"], parked["transitions"][-1]]:
+        del item["research_change"]
+    store["leads"] = {"parked_a": parked, "checked": lead("checked")}
+    delta = additions.Additions(START, NOW, candidate_board=board)
+    for full in (False, True):
+        manual = "\n".join(research_delivery.collect(delta, store=store, full=full))
+        assert "NEVER" not in manual and "公告需登入" not in manual
+        assert manual.count("追查紀錄") == 1 and NOTE in manual
+        assert "另有 1 則只有處置紀錄" in manual
+        assert ("parked_a" in manual) == full
+    assert set(project(parked, lead("checked"))["rows"]) == {"checked"}
+
+
+def test_link_boundary_has_no_whitespace_requirement():
+    from engine_b import early_research as er
+    for leaf in ("(1)/日報（早上）.pdf", "表一，表二.pdf", "IR?stocks=台灣，韓國", "IR?ids=A,+B"):
+        url = URL + "/" + leaf
+        text = "資料（" + url + "）仍缺原件。"
+        assert list(er.inline_links(text)) == [(3, url)]
+        assert br.public_message(text.replace("https:", "http:")) == "資料（〔連結未核〕）仍缺原件。"
+    assert br.public_message("看（http://example.org/a.pdf），尚未驗收。") == "看（〔連結未核〕），尚未驗收。"
+    assert br.public_message("（公告見 http://example.org/a.pdf）仍未驗收") == "（公告見 〔連結未核〕）仍未驗收"
+    assert br.public_message("見 http://example.org/a.pdf，僅 1.5%。") == "見 〔連結未核〕，僅 1.5%。"
+    assert br.public_message("見 http://example.org/a.pdf，僅1.5%。") == "見 〔連結未核〕，僅1.5%。"
+    assert br.public_message("看 " + URL + "/a.pdf?token=NEVER，尚未驗收。") == "看 〔連結未核〕，尚未驗收。"
+    assert "NEVER" not in br.public_message("看 " + URL + "/甲，乙.pdf?token=NEVER，尚未驗收。")
 
 
 @pytest.mark.parametrize("sealed", [False, True])
