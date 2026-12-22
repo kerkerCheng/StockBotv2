@@ -97,7 +97,7 @@ def _receipt(watch, key, start, end):
 
 def _requeued_wake(watch, stamp):
     """已消化的日期等待保有原喚醒。會再啟用的等待，取包住重排時刻的唯一一次。"""
-    if watch["kind"] == "date":
+    if watch["kind"] == "date" or (watch.get("woken_by") or {}).get("recheck_on"):
         return watch["woken_by"] if watch["status"] == "consumed" else None
     event, = (r for r in watch["reactivations"]
               if datetime.fromisoformat(r["at"]) >= stamp >= datetime.fromisoformat(r["woken_by"]["at"]))
@@ -124,9 +124,12 @@ def same_target(lead, watch):
 
 def same_date(lead, watch):
     """比對明示的回查日，不把重新停放以前提及的舊公告日期當作這次的到日。"""
-    if watch.get("kind") != "date":
+    if watch.get("kind") != "date" and not watch.get("until"):
         return True
     trigger = (lead.get("refs") or {}).get("trace_next_trigger") or ""
+    if watch.get("kind") in ew.SCREENED_WAKE_KINDS:
+        promised = ew.recheck_date(trigger)
+        return bool(promised and str(promised) == watch["until"])
     if not ew.condition_dates(trigger):
         return True
     try:
@@ -309,6 +312,10 @@ def requeued_files(lead, watches, sources):
                 or day > date.fromisoformat(watch["expires"])
                 or (wake["kind"] != "poll_hit" and not _same_question(lead, watch, start))):
             return unknown
+        recheck = wake.get("recheck_on")
+        if recheck and (not ew.due_with_event(watch, stamp.astimezone(TPE).date())
+                        or recheck != watch["until"] or not same_date(lead, watch)):
+            return unknown
         if wake["kind"] in ("date", "poll_hit"):
             if prior_query(lead, watch) or not same_date(lead, watch):
                 return unknown
@@ -318,7 +325,7 @@ def requeued_files(lead, watches, sources):
                 if wake["wake_lead"] != lead["lead_id"]:
                     return unknown
                 return _poll_reference(watch, wake, lead)
-            if (watch["kind"] != "date" or date.fromisoformat(watch["until"]) > day
+            if ((watch["kind"] != "date" and not recheck) or date.fromisoformat(watch["until"]) > day
                     or wake.get("wake_lead", lead["lead_id"]) != lead["lead_id"]):
                 return unknown
             return {"matched": True, "kind": "date", "watch_id": wid, "until": watch["until"]}
@@ -348,7 +355,8 @@ def requeued_files(lead, watches, sources):
                 return unknown
         if "matched" not in wake:  # 舊版只記第一份，不推論當時只有一份。
             return {"matched": False, "first": keys[0]}
-        return {"matched": True, "first": keys[0], "pending": pending, "recorded": recorded}
+        return {"matched": True, "first": keys[0], "pending": pending, "recorded": recorded,
+                **({"recheck_on": recheck} if recheck else {})}
     except (AttributeError, IndexError, KeyError, TypeError, ValueError, OverflowError):
         return unknown
 

@@ -349,9 +349,34 @@ TRACE_WATCH_KINDS = frozenset({"entity_filing_signal", "related_entity_signal", 
 TRACE_DATE_GRACE_DAYS = 30
 
 
+def recheck_date(text: str) -> date | None:
+    """追源的回查日是題首獨立的 ISO 日期。相容舊題末尾明訂的兜底，正文日期不算約定。"""
+    query = str(text or "").strip()
+    field = query.split(maxsplit=1)[0] if query else ""
+    if not re.fullmatch(r"20\d\d-\d\d-\d\d", field):
+        tail = re.search(r"；(?:到 )?(20\d\d-\d\d-\d\d) (?:未出現就重問|重查|重問)$", query)
+        if not tail:
+            return None
+        field = tail[1]
+    try:
+        return date.fromisoformat(field)
+    except ValueError:
+        return None
+
+
 def next_declared_date(text: str, *, today: date) -> date | None:
     """登記、再停放和交接，都以這次設定條件時的下一個明示日期為準。"""
+    promised = recheck_date(text)
+    if promised and promised > today:
+        return promised
     return min((d for d in condition_dates(text) if d > today), default=None)
+
+
+def _trace_due(kind: str, text: str, today: date) -> date | None:
+    if kind == "date":
+        return next_declared_date(text, today=today)
+    day = recheck_date(text)
+    return day if kind in SCREENED_WAKE_KINDS and day and day > today else None
 
 
 def trace_date_until(query_hint: str, *, today: date, ttl: int) -> date:
@@ -369,8 +394,8 @@ def revise_trace_query(watch: dict[str, Any], query: str, *, today: date, update
     update_hint = update_hint and public_text(query, for_search=bool(poll.get("eligible"))) and (
         not poll.get("eligible") or public_query)
     new_hint = query[:200] if update_hint else hint
-    future = next_declared_date(query, today=today) if kind == "date" else None
-    until = future.isoformat() if future else watch.get("until")
+    future = _trace_due(kind, query, today)
+    until = future.isoformat() if future else (watch.get("until") if kind == "date" else None)
     if until == watch.get("until") and new_hint == hint:
         return False
     entities = sorted(watch.get("entities") or [])
@@ -379,9 +404,10 @@ def revise_trace_query(watch: dict[str, Any], query: str, *, today: date, update
         "from_entities": entities, "to_entities": entities,
         "from_until": watch.get("until"), "to_until": until, "from_expires": watch.get("expires"),
         "from_query_hint": hint, "from_created_at": watch.get("created_at")})
-    if future and until != watch.get("until"):
+    if until != watch.get("until"):
         watch["until"] = until
-        watch["expires"] = (future + timedelta(days=TRACE_DATE_GRACE_DAYS)).isoformat()
+        if future:
+            watch["expires"] = (future + timedelta(days=TRACE_DATE_GRACE_DAYS)).isoformat()
     if update_hint:
         watch.setdefault("poll", {})["query_hint"] = new_hint
     return True
@@ -423,7 +449,8 @@ def ensure_trace_watch(
     data = load_watches() if own else data
     today = today or _today()
     ttl = load_config()["trace_ttl_days"]
-    until = trace_date_until(query_hint, today=today, ttl=ttl) if kind == "date" else None
+    until = (trace_date_until(query_hint, today=today, ttl=ttl) if kind == "date"
+             else _trace_due(kind, query_hint, today))
     for watch in data.get("watches", []):
         # 只沿用還在等的（active／fired）。到期的那一筆代表**上一輪**等待——lead 研究完再 park 是新的一輪，
         # 沿用它會變成沒有到期的等待且不被任何計數器數到（R2-b NB-1）。
@@ -568,7 +595,7 @@ def add_watch(
         raise EventWatchError("expires 必填——無限期等待會腐爛成事實（brainstorm 硬邊界）")
     try:
         expiry = date.fromisoformat(expires)
-        due = date.fromisoformat(until) if kind == "date" else None
+        due = date.fromisoformat(until) if until else None
     except (TypeError, ValueError) as exc:
         raise EventWatchError("等待的到期日與喚醒日必須是有效日期") from exc
     if expiry.isoformat() != expires or (due and (due.isoformat() != until or due > expiry)):
@@ -699,6 +726,47 @@ def _is_primary(lead: Mapping[str, Any]) -> bool:
         return False
 
 
+def due_with_event(watch, today):
+    if (watch.get("kind") not in SCREENED_WAKE_KINDS or not watch.get("wake_lead")
+            or not watch.get("until") or not today):
+        return False
+    try:
+        day = date.fromisoformat(watch["until"])
+        return str(day) == watch["until"] and day <= today <= date.fromisoformat(watch["expires"])
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def align_trace_dates(data, leads, today):
+    """舊版漏記的約定只從同題、同主體、仍在等的原件補入。不按歷史正文猜日期。"""
+    from .leads import trace_wait_plan
+
+    changed = []
+    for w in data["watches"]:
+        if (w.get("status") != "active" or w.get("kind") not in TRACE_WATCH_KINDS
+                or not w.get("wake_lead") or w.get("date_alignment") or not w.get("expires")
+                or w["wake_lead"] not in leads or past_expiry(w, today=today)):
+            continue
+        lead = leads.get(w["wake_lead"]) or {}
+        q = str((lead.get("refs") or {}).get("trace_next_trigger") or "").strip()
+        if (lead.get("status") != "parked" or lead.get("lead_id") != w["wake_lead"]
+                or not q or (w.get("poll") or {}).get("query_hint") != q[:200]):
+            continue
+        day = recheck_date(q)
+        if (not day or day < today or str(day) == w.get("until")
+                or (w["kind"] != "date" and w.get("until"))
+                or trace_wait_plan(lead) != (w["kind"], sorted(w.get("entities") or []))):
+            continue
+        if w["kind"] == "date" and w.get("until") not in {str(d) for d in condition_dates(q)}:
+            continue
+        w["date_alignment"] = {"at": _now(), "from_until": w.get("until"), "to_until": str(day),
+                               "from_expires": w["expires"]}
+        w["until"] = str(day)
+        w["expires"] = max(w["expires"], str(day + timedelta(days=TRACE_DATE_GRACE_DAYS)))
+        changed.append(w["watch_id"])
+    return changed
+
+
 def check_watches(
     data: dict[str, Any],
     *,
@@ -716,6 +784,8 @@ def check_watches(
 
     today = today or _today()
     fired: list[dict[str, Any]] = []
+    if leads:
+        align_trace_dates(data, leads, today)
     mark_expired(data, today=today)
     ownership_excluded = {str(f).strip().upper() for f in load_config()["ownership_forms_excluded"]}
     for watch in data["watches"]:
@@ -749,9 +819,14 @@ def check_watches(
                 watch["woken_by"]["announcement"] = announcement
             _absorb(watch, hit)
             fired.append(dict(watch))
-        elif kind in ENTITY_MATCH_KINDS and leads:
-            matches = _entity_matches(watch, leads, ownership_excluded=ownership_excluded, stats=stats)
+        elif kind in ENTITY_MATCH_KINDS:
+            matches = _entity_matches(watch, leads, ownership_excluded=ownership_excluded, stats=stats) if leads else []
             if not matches:
+                # 單份初篩看不到其他文件，留給整批核對，以免搶先收掉同日的事件。
+                if due_with_event(watch, today) and (not leads or watch["wake_lead"] in leads):
+                    watch["status"] = "fired"
+                    watch["woken_by"] = {"kind": "date", "at": _now(), "wake_lead": watch["wake_lead"]}
+                    fired.append(dict(watch))
                 continue
             lead_id, shared = matches[0]
             watch["status"] = "fired"
@@ -1599,6 +1674,21 @@ def _attach(watch: dict[str, Any], lead_id: str, shared: Iterable[str] | None) -
     woken["matched"] = [*(episode_leads(watch) or []), lead_id]
     watch["woken_by"] = woken
     _absorb(watch, [(lead_id, list(shared or ()))])
+
+
+def collect_recheck_files(watch, leads, stamp):
+    """逐件初篩可能只交來第一份。到日收掉等待前，合併此刻仍可比中的所有一手文件。"""
+    wake = watch["woken_by"]
+    if wake["kind"] not in SCREENED_WAKE_KINDS and wake["kind"] != "date":
+        return
+    matches = fresh_matches(watch, leads)
+    for lid, shared in matches:
+        if lid != watch["wake_lead"] and lid not in episode_leads(watch):
+            _attach(watch, lid, shared)
+            if wake["kind"] == "date":
+                wake = watch["woken_by"]
+                wake.update(kind=watch["kind"], lead_id=lid, shared_entities=shared,
+                            date_at=wake["at"], at=stamp)
 
 
 def flag(data: dict[str, Any], watch_id: str, *, lead_id: str, verdict: str,

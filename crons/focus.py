@@ -67,8 +67,8 @@ def sources(day, *, folder=digest.OUT_DIR):
 
 
 def targets(board):
-    return {r["ticker"]: r for r in board_rows(board)
-            if (r.get("attention") or {}).get("level") in ("core", "observe")}
+    from webapp.contracts import focus_rows
+    return {r["ticker"]: r for r in focus_rows(board)}
 
 
 def hints(row, selected, registry):
@@ -80,9 +80,22 @@ def hints(row, selected, registry):
     return sorted(direct & selected), sorted((direct | linked) & selected)
 
 
-def packet(board, day, *, folder=digest.OUT_DIR, page=None):
+def packet(board, day, *, folder=digest.OUT_DIR, page=None, live_meetings=False):
     batch, rows, issues = sources(day, folder=folder)
     selected = targets(board)
+    meetings = {}
+    if live_meetings and not page:
+        from datetime import datetime
+        from engine_b import coverage_review, leads
+
+        try:
+            now = datetime.now(coverage_review.TPE)
+            if now.date() != day or not leads.DEFAULT_LEADS_PATH.is_file():
+                raise ValueError
+            meetings = coverage_review.meetings_for_focus(
+                leads.load(), now, {r["company_id"] for r in selected.values()})
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            issues.append(f"會後待查未核（{type(exc).__name__}）")
     reg, prefs = get_registry(), attention.load()
     previous = _read(folder, "drain_run", day - timedelta(days=1))
     pages = (len(rows) + PAGE_SIZE - 1) // PAGE_SIZE
@@ -100,6 +113,8 @@ def packet(board, day, *, folder=digest.OUT_DIR, page=None):
             bet = r.get("bet_line") or {}
             decision = (board.get("personal_decisions") or {}).get(r.get("company_id"))
             yield {"公司": t, "關注": r["attention"]["label"], "敘事": r.get("brief_id"),
+                   **({"會後待查": meetings[r["company_id"]]} if r["company_id"] in meetings else {}),
+                   **({"晨查原因": r["attention"]["reason"]} if r["attention"].get("reason") else {}),
                    "累積比較": ({"上次決定日": decision.get("date"), "當時版本": decision.get("brief_id"),
                                  "重看日": decision.get("until"), "查核": f"python -m crons.focus compare {t}"}
                               if decision else None),
@@ -539,7 +554,7 @@ def main():
     elif args.action == "replay":
         data = [replay(board, day, args.days)]
     elif args.action == "packet":
-        data = packet(board, day, page=args.page)
+        data = packet(board, day, page=args.page, live_meetings=True)
     elif args.action == "edges":
         data = edges(board, args.ticker, args.via)
     else:

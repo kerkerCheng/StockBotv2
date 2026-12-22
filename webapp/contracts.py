@@ -340,10 +340,14 @@ def decision_reference(decision):
     return canonical_digest({k: decision.get(k) for k in ("date", "brief_id", "choice", "why", "until", "recorded_at")})
 
 
+def focus_rows(board):
+    return [r for r in board_rows(board) if r.get("ticker") and
+            (r.get("attention") or {}).get("level") in ("core", "observe")]
+
+
 def focus_roster(board):
     return {r["ticker"]: [r.get("company_id"), r.get("brief_id"), r["attention"]["level"]]
-            for r in board_rows(board) if r.get("ticker") and
-            (r.get("attention") or {}).get("level") in ("core", "observe")}
+            for r in focus_rows(board)}
 
 
 def early_owner(row, day):

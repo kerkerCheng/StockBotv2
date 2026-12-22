@@ -1000,6 +1000,19 @@ INTAKE　Z2，沿用 10A、C 的閱讀及交付邊界。R2 限本次跨日與版
 | Non-blocking debt | 開發流程要求執行，未設 Git 攔截。無人執行身分、服務可用性、實際檢索與手機送達仍看自然輪 |
 | Suggested next Step | 用大量會後原件對回既有問題、逐題回答與實際交付。新問題發現、歷史主體銜接及暫離關注的反證需分別驗證 |
 
+#### §2.21　會後、到日和反證回查（2026-12-22）
+
+| STEP_RESULT | 既有問題的回查交接 |
+|---|---|
+| Current Phase | 10 Daily 第一眼與 Alpha 早期發現 |
+| Current Step | 10F 與 10A–C 交接補驗，使用者指定三項 |
+| Zoom / Review | Z2／R2，驗跨日、原件身分與使用者看得到的晨查。排程不加指令、權限、寫入者或執行上限。晨查只讀同一份線索帳，重試和補查仍由既有研究入口處理 |
+| Verdict | GO，限工程與重播。自然交付另驗。 |
+| Acceptance status | 12/22 副本按約定日重播 69 題，原 46 題當天、1 題提早、19 題只等文件、3 題提早到期。修後 69 題當天各交接一次，未代答。11/21–12/21 的 75 場有會期通知在補查可追溯，晨查第 0 頁對得回其中 6 家 12 場的同版問題。高力、英特磊、華星光保留晨查。白天快測 167 項、擴大測試 892 項通過，集合重疊。查證見[操作手冊](../OPERATIONS.md#daily-smoke)與 `tests/test_phase10_meetings.py`、`tests/test_phase10_requeued_files.py`、`tests/test_focus.py` |
+| Blocking findings | 副本逐件初篩漏交其餘兩份、原件公司衝突仍能承接，另一次改用觀測站收件仍能誤接。到日交接前重查同批文件，兩個入口核對公司、來源、原件及版本。獨立覆核離線交叉檢查 256 組，4 組身分一致可接、252 組衝突不結案。已無阻塞。 |
+| Non-blocking debt | 一則通知不能代表讀過會後資料。非晨查公司仍受補查量能影響。歷史主體、社群試收延遲與發掘同文新問題另驗。未改人工 gate、模型、10D 與資本決定 |
+| Suggested next Step | 大量對回原題和會後原件，弘塑兩場同一簡報作重複對照。驗真實收尾、固定 Daily 對話與 APP。跨日與 10.Z 尚未結案 |
+
 ### 3　結案 WORK_REQUEST
 
 由乾淨 context 的唯讀 reviewer 對交付 diff、原件到等待的查證及規則邊界出具 verdict。跑相關 pytest、完整測試、`python -m audit invariants`、[歷史失敗矩陣 §9](../refactor/historical-failure-matrix.md)與 ROADMAP 第九項。查無證據之前不得宣稱跨日成功、沒有漏接或已可寫入。不得代改、提交、授權。NO_GO 停等使用者。結案寫交接後停止，不自開下一 Phase。
