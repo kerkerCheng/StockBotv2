@@ -282,7 +282,7 @@ def wait_date(watch):
     expiry = date.fromisoformat(watch["expires"])
     if expiry.isoformat() != watch["expires"]:
         raise ValueError
-    if watch["kind"] != "date":
+    if watch["kind"] != "date" and not watch.get("until"):
         return expiry
     due = date.fromisoformat(watch["until"])
     if due.isoformat() != watch["until"] or due > expiry:

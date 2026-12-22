@@ -44,6 +44,7 @@ def attach(board: dict, *, today: date, prefs=None, registry=None) -> None:
     counts = dict.fromkeys(LABELS, 0)
     seen = set()
     separate = 0
+    failed = {id(r) for r in (board.get("side_groups") or {}).get("precondition_failed") or ()}
     for row in rows:
         cid, t = row.get("company_id"), row.get("ticker")
         known = bool(t and cid and registry.company_id_for_ticker(t) == cid)
@@ -57,13 +58,18 @@ def attach(board: dict, *, today: date, prefs=None, registry=None) -> None:
         held = row.get("group") == "held" or (row.get("light") or {}).get("key") == "held"
         pref = prefs.get(cid) if known else None
         review = None
+        # 反證待查時，不能因為它自己擋住可開就跳過晨查。只讀四門的結構，不解析理由文字。
+        recheck = (known and not held and not pref and not mainland and id(row) in failed
+                   and row.get("declared") == "open" and page_done(row) is True
+                   and any(i.get("key") == "disproof" and i.get("ok") is False
+                           for i in (row.get("start_gate") or {}).get("items") or ()))
         if held:
             level = "core"
         elif pref:
             level = pref["level"]
             if level == "core":
                 review = (date.fromisoformat(pref["since"]) + timedelta(days=30)).isoformat()
-        elif not mainland and row.get("group") == "open" and page_done(row) is True:
+        elif recheck or (not mainland and row.get("group") == "open" and page_done(row) is True):
             level = "observe"
         else:
             level = "background"
@@ -72,6 +78,8 @@ def attach(board: dict, *, today: date, prefs=None, registry=None) -> None:
         counts[level] += 1
         row["attention"] = {"level": level, "label": LABELS[level], "separate": aside,
                             "review": review, "due": bool(review and review <= today.isoformat())}
+        if recheck:
+            row["attention"]["reason"] = "反證待核"
     for cid in prefs.keys() - seen:
         errors.append(f"{registry.research_ticker(cid) or cid} 關注設定未對到名單")
     board["attention_check"] = {"counts": counts, "total": len(rows), "separate": separate, "errors": errors,

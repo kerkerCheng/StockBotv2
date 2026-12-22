@@ -60,6 +60,27 @@ def test_priority_does_not_change_research_or_personal_choices(monkeypatch):
     assert attention.visible_choices([china]) == [china]
 
 
+def test_recheck_disproof_does_not_change_gate_core_or_explicit_preferences():
+    from webapp.contracts import focus_roster
+    rows = [candidate(t, None, declared="open",
+                      start_gate={"ok": False, "items": [{"key": "disproof", "ok": False}]})
+            for t in ("H", "P", "600001.SS", "?", "gap", "floor", "pass", "keep")]
+    rows[4]["page_gaps"] = ["missing"]
+    rows[5]["start_gate"]["items"][0]["key"] = "priced_in"
+    rows[6]["declared"] = "pass"
+    data = {"groups": {}, "side_groups": {"precondition_failed": rows}}
+    prefs = {"co:H": {"level": "core", "since": str(DAY)}, "co:P": {"level": "background"}}
+    attention.attach(data, today=DAY, prefs=prefs, registry=Registry())
+    assert set(focus.targets(data)) == set(focus_roster(data)) == {"keep", "H"}
+    assert rows[0]["attention"]["level"] == "core"
+    assert rows[-1]["attention"]["reason"] == "反證待核"
+    assert rows[-1]["attention"]["label"] == "持續觀察"
+    assert not rows[-1]["start_gate"]["ok"] and not rows[-1]["group"]
+    rows[-1]["start_gate"]["items"][0]["ok"] = True
+    attention.attach(data, today=DAY, prefs=prefs, registry=Registry())
+    assert set(focus.targets(data)) == {"H"}
+
+
 def test_market_resolution_holds_override_and_unresolved_are_explicit():
     data = {"groups": {"open": [candidate(t) for t in
             ("000001.SZ", "300001.SZ", "900001.SS", "0001.HK", "600002.SS", "920000.BJ", "?")],

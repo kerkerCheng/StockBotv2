@@ -212,11 +212,61 @@ def research_wait_version(watch):
                                             "entities", "until", "expires", "retargets"))])
 
 
+def meeting_issuer(row):
+    from identity.registry import get_registry
+    from urllib.parse import parse_qs, urlsplit
+
+    ticker = (row.get("source") or "").removeprefix("mops:")
+    if (re.fullmatch(r"[0-9]{4,6}\.TWO?", ticker) and row.get("company_id")
+            and get_registry().company_id_for_ticker(ticker) == row["company_id"]):
+        issuer = ticker.split(".")[0]
+        declared = parse_qs(urlsplit(row["url"]).query, keep_blank_values=True).get("co_id")
+        if declared is None or declared == [issuer]:
+            return issuer
+    return None
+
+
+def meeting_version(store, row, owner, url, at):
+    """舊通知不能自證已拿到簡報。收件只證明交接，頁段的判讀仍由研究負責。"""
+    version = owner_version(store, row, owner, url)
+    issuer = meeting_issuer(row)
+    if not version or not issuer or url == row.get("url"):
+        return None
+    doc = store["leads"][owner]
+    refs = doc.get("refs") or {}
+    if (refs.get("trace_status") != "original_obtained" or refs.get("trace_original_url", url) != url
+            or doc.get("lead_id") != owner):
+        return None
+    origin = refs.get("trace_origin_entity")
+    if str(origin).startswith("co:") and origin != row["company_id"]:
+        return None
+    if doc.get("company_id") and doc["company_id"] != row["company_id"]:
+        return None
+    try:
+        if datetime.fromisoformat(doc["first_seen"]) > at:
+            return None
+    except (TypeError, KeyError, ValueError):
+        return None
+    # 觀測站的文件代號可核對公司，日期不能拿來猜會期。官網由登記時的正式代號核回名冊。
+    origin_type, _, ticker = doc["source"].partition(":")
+    if origin_type not in {"official", "mops"} or ticker != row["source"].split(":", 1)[1]:
+        return None
+    if not re.fullmatch(r"https://mopsov\.twse\.com\.tw/nas/STR/" + issuer + r"[0-9]{8}M[0-9]{3}\.pdf", url):
+        if ("twse.com.tw/" in url.lower() or origin_type != "official"
+                or refs.get("trace_original_url") != url):
+            return None
+    return digest([version, issuer, doc.get("company_id"), doc["first_seen"]])
+
+
 def reviewed(row, store, kind):
     last = (row.get("coverage_checks") or [{}])[-1]
     if (not public_original(row) or last.get("version") != version(row, kind)
             or last.get("kind") != kind or not last.get("at")):
         return False
+    if kind == "會後":
+        return (last.get("result") == "承接" and bool(last.get("owner_version"))
+                and last["owner_version"] == meeting_version(
+                    store, row, last.get("owner"), last.get("source"), datetime.fromisoformat(last["at"])))
     return ((last.get("result") in {"無新增", "已核原文"} and kind != "轉述") or (last.get("result") == "承接"
             and bool(last.get("owner_version"))
             and last["owner_version"] == owner_version(store, row, last.get("owner"), last.get("source"))))

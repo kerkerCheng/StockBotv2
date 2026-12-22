@@ -22,6 +22,25 @@ QUESTIONS = {
 }
 
 
+def _meeting(row):
+    """只讀重訊制式會期欄。檔名、公告日與會期沒有必然關係。"""
+    fields = re.findall(r"召開法人說明會之日期[：:][ \t]*([^\r\n]*)", row.get("raw_text") or "")
+    if not fields:
+        return None
+    if len(fields) != 1:
+        raise ValueError
+    dates = []
+    for raw in re.split("[~～]", fields[0]):
+        m = re.fullmatch(r"(\d{3,4})[./-](\d{1,2})[./-](\d{1,2})", raw.strip())
+        if not m:
+            raise ValueError
+        y, month, day = map(int, m.groups())
+        dates.append(date(y + 1911 if y < 1000 else y, month, day))
+    if not 1 <= len(dates) <= 2 or dates[0] > dates[-1]:
+        raise ValueError
+    return dates[-1]
+
+
 def _kind(row, store):
     status = row.get("status")
     if status == "pending" and lead_state.title_only(row):
@@ -37,7 +56,16 @@ def _kind(row, store):
 
 
 def _task(row, store, now, counts):
-    kind = _kind(row, store)
+    meeting = None
+    if ((row.get("source") or "").startswith("mops:")
+            and row.get("status") in {"triaged_no_go", "parked", "applied"}):
+        try:
+            meeting = _meeting(row)
+            if meeting and meeting < START:
+                meeting = None  # 過去名冊依會期劃界，晚補收的舊檔不擴大回查範圍。
+        except ValueError:
+            counts["meeting_unverified"] += 1
+    kind = "會後" if meeting else _kind(row, store)
     if not kind:
         return None
     counts["input"] += 1
@@ -51,11 +79,20 @@ def _task(row, store, now, counts):
         if kind == "標題":
             counts["title_withheld"] += 1
         return None
+    if meeting:
+        day = max(day, meeting)
     if day < START or not lead_state.public_original(row):
         counts["outside" if day < START else "restricted"] += 1
         if kind == "標題":
             counts["title_withheld"] += 1
         return None
+    if meeting:
+        if meeting >= now.astimezone(TPE).date():
+            counts["meeting_upcoming"] += 1
+            return None
+        if not lead_state.meeting_issuer(row):
+            counts["meeting_unverified"] += 1
+            return None
     if reviewed(row, store, kind):
         if kind == "標題":
             counts["title_to_classify"] += 1
@@ -72,6 +109,12 @@ def _task(row, store, now, counts):
         return None
     token = history_review.digest([version, checks])
     counts[kind] += 1
+    if meeting:
+        issuer = row["source"].split(":", 1)[1]
+        return dict(lead_id=row["lead_id"], topic="跨題", token=token, date=day.isoformat(),
+                    meeting=str(meeting), last_checked=last.get("at") if last.get("version") == version else None,
+                    url=row["url"], question=f"{issuer} 會期至 {meeting}。查更正及會後簡報、問答，"
+                    "和前版逐頁對照，核對原題及反證。相同簡報沿用原件，列未答與下次查核。")
     return dict(lead_id=row["lead_id"], topic=kind, token=token, date=day.isoformat(),
                 last_checked=last.get("at") if last.get("version") == version else None,
                 url=row["url"], question=QUESTIONS[kind])
@@ -88,6 +131,18 @@ def tasks(store, now):
     return groups, dict(counts)
 
 
+def meetings_for_focus(store, now, companies):
+    """晨查讀同一個跨題待辦，沒有新佇列、名額或另一種完成紀錄。"""
+    out = {}
+    for item in tasks(store, now)[0]["跨題"]:
+        if not item.get("meeting"):
+            continue
+        company = store["leads"][item["lead_id"]]["company_id"]
+        if company in companies:
+            out.setdefault(company, []).append({k: item[k] for k in ("lead_id", "meeting", "token")})
+    return {key: sorted(rows, key=lambda r: r["meeting"], reverse=True) for key, rows in out.items()}
+
+
 def select(groups, spare, *, history, day, relay_limit=2):
     """新舊各取一則，兩類交錯。名額不足時按日換先後，避免長期只讀單邊。"""
     kinds = ["轉述", "跨題"]
@@ -102,13 +157,19 @@ def select(groups, spare, *, history, day, relay_limit=2):
         for kind in kinds:
             if turn >= 2 and kind != "轉述":
                 continue
-            rows = queues[kind]
+            queue = queues[kind]
+            rows = queue
+            if kind == "跨題":
+                # 同時有兩類就各讀一份，單格時按日輪流。每類內仍交錯新舊。
+                meeting_turn = (day.toordinal() // 4 + turn) % 2 == 0
+                rows = [r for r in queue if bool(r.get("meeting")) == meeting_turn] or queue
             if not rows:
                 continue
             # 從未核對的優先，再按上次實查時間先後。同一批內才選日期的兩端。
             last = rows[0].get("last_checked")
             i = 0 if end == 0 else max(i for i, t in enumerate(rows) if t.get("last_checked") == last)
-            batch.append(rows.pop(i))
+            batch.append(rows[i])
+            queue.remove(rows[i])
     return batch[:max(0, spare - reserve)]
 
 
@@ -123,6 +184,9 @@ def allocate(groups, probes, overdue, *, room, day):
                     relay_limit=max(2, room - 6))
     assigned.update(x["lead_id"] for x in checks)
     history = [x for x in overdue if x["lead_id"] not in assigned][:room - len(early) - len(checks)]
+    assigned.update(x["lead_id"] for x in history)
+    spare = room - len(early) - len(checks) - len(history)
+    checks.extend([r for r in available["跨題"] if r.get("meeting") and r["lead_id"] not in assigned][:spare])
     return early, checks, history
 
 
@@ -136,8 +200,13 @@ def record(store, lid, value, *, now):
             or not all(public_text(p) for p in parts[3:])):
         raise ValueError("核對當前版本與權限，填版本｜承接、已核原文、無新增或受阻｜公開網址｜頁段｜原題外發現或對照｜承接編號或原因")
     token, result, url, location, finding, owner = parts
-    kind = task["topic"]
-    owner_version = lead_state.owner_version(store, row, owner, url) if result == "承接" else None
+    kind = "會後" if task.get("meeting") else task["topic"]
+    if kind == "會後" and result not in {"承接", "受阻"}:
+        raise ValueError("法說通知不能代替會後原件，查無或無法核對時記受阻")
+    owner_version = None
+    if result == "承接":
+        owner_version = (lead_state.meeting_version(store, row, owner, url, now) if kind == "會後"
+                         else lead_state.owner_version(store, row, owner, url))
     if result == "承接" and not owner_version:
         raise ValueError("承接須指向另一筆同網址、可公開核對且未排除的原件")
     if result == "已核原文" and kind != "標題":

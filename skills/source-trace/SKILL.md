@@ -195,7 +195,7 @@ obtained_origin_entity: "真正取得文件的發出者；沒有則 null"
 quote: "必要有限引文；沒有則 null"
 locator: "頁碼／段落／timestamp；沒有則 null"
 storage_permission: "repo_excerpt | local_only | unknown"
-trace_next_trigger: "什麼新事件值得再查"
+trace_next_trigger: "有自訂回查日就用 YYYY-MM-DD 空格開頭，接著寫什麼事件值得再查"
 trace_requires_user: false
 ```
 

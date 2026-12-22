@@ -300,11 +300,10 @@ def test_repark_updates_only_automatic_query_and_explicit_date(tmp_path, monkeyp
     data = ew.load_watches()
     watch, = data["watches"]
     assert watch["watch_id"] == w["watch_id"]
-    if kind == "date":
-        assert watch["until"] == ("2025-12-10" if style == "unchanged" else "2025-12-20")
+    assert watch["until"] == ("2025-12-10" if style == "unchanged" else "2025-12-20")
     expected = {"custom": custom, "unchanged": old, "auto": new}[style]
     assert watch["poll"]["query_hint"] == expected
-    assert len(watch.get("retargets", [])) == int(style == "auto" or (style == "custom" and kind == "date"))
+    assert len(watch.get("retargets", [])) == int(style != "unchanged")
     item, = wp.build_items(data, registry=SimpleNamespace(company=lambda e: None), leads_store=store["leads"],
                            today=date(2025, 12, 6), max_items=3)
     assert item["query_hint"] == expected
@@ -672,6 +671,102 @@ def test_early_hit_only_for_the_registered_date(monkeypatch, wrong):
     receipt = rh.requeued_files(row, [w], store["leads"])
     assert receipt["matched"] == (not wrong)
     assert (HIT in cli._previous_conclusion(row, receipt)) == (not wrong)
+
+
+@pytest.mark.parametrize("mode", ["date_only", "same_day", "earlier_pending", "unrelated", "earlier_related"])
+def test_one_event_or_date_research_handoff(tmp_path, monkeypatch, mode):
+    from datetime import date
+    from engine_b import event_watch as ew
+
+    day = date(2025, 12, 21)
+    store, row, data = _revised_wait(tmp_path, monkeypatch, kind="entity_filing_signal",
+                                     query="2025-12-21 重看，年報期限 2025-12-20")
+    w, = data["watches"]
+    assert w["until"] == str(day)
+    docs = [r for r in store["leads"].values() if r is not row]
+    if mode == "date_only":
+        docs.clear()
+    for doc in docs:
+        doc.update(company_id="co:axt", raw_text="設備公告", first_seen="2025-12-20T11:00:00+08:00",
+                   triage={"tier": 1, "decision": "go", "decided_at": "2025-12-20T12:00:00+08:00"})
+    if mode not in ("same_day", "date_only"):
+        monkeypatch.setattr(ew, "_now", lambda: "2025-12-20T13:00:00+08:00")
+        ew.check_watches(data, leads=store["leads"], today=date(2025, 12, 20))
+        assert w["status"] == "fired"
+        if mode == "unrelated":
+            for doc in docs:
+                ew.judge_wake(data, w["watch_id"], touches=False, note="未回答原題",
+                              lead_id=doc["lead_id"], leads=store["leads"])
+            assert w["status"] == "active" and w["until"] == str(day)
+            docs.clear()
+        if mode == "earlier_related":
+            ew.judge_wake(data, w["watch_id"], touches=True, quote="設備公告", note="觸及",
+                          lead_id=docs[0]["lead_id"], leads=store["leads"])
+            monkeypatch.setattr(ew, "_now", lambda: "2025-12-20T15:00:00+08:00")
+            assert leads.consume_fired_lead_watches(store, data, at="2025-12-20T14:00:00+08:00")["requeued"]
+            assert w["status"] == "active" and w["until"] == str(day)
+            return
+    monkeypatch.setattr(ew, "_now", lambda: BEFORE)
+    ew.check_watches(data, leads={r["lead_id"]: r for r in docs}, today=day)
+    monkeypatch.setattr(ew, "_now", lambda: AFTER)
+    assert leads.consume_fired_lead_watches(store, data, at=MIDDLE)["requeued"] == [row["lead_id"]]
+    assert w["status"] == "consumed"
+    result = rh.requeued_files(row, [w], store["leads"])
+    assert result["matched"]
+    if docs:
+        assert result["recheck_on"] == str(day)
+        assert set(result["pending"]) == {d["lead_id"] for d in docs}
+    else:
+        assert result["kind"] == "date"
+    assert str(day) in cli._previous_conclusion(row, result)
+    assert not ew.check_watches(data, leads=store["leads"], today=day)
+    assert not leads.consume_fired_lead_watches(store, data, at=MIDDLE)["requeued"]
+
+
+@pytest.mark.parametrize("date_first", [False, True])
+def test_sequential_triage_includes_all_files_before_consuming(tmp_path, monkeypatch, date_first):
+    from datetime import date
+    from engine_b import event_watch as ew
+    store, row, data = _revised_wait(tmp_path, monkeypatch, kind="entity_filing_signal",
+                                     query="2025-12-21 重看驗收")
+    day = date(2025, 12, 21)
+    monkeypatch.setattr(ew, "_today", lambda *_: day)
+    monkeypatch.setattr(ew, "_now", lambda: BEFORE)
+    if date_first:
+        ew.check_watches(data, today=day)
+        ew.save_watches(data)
+    ids = []
+    for other in list(store["leads"].values()):
+        if other is row:
+            continue
+        other.update(company_id="co:axt", raw_text="設備公告", first_seen="2025-12-21T12:00:00+08:00")
+        ids.append(other["lead_id"])
+        leads.triage(store, ids[-1], go=True, tier=1, reason="一手設備公告", decided_at=BEFORE,
+                     classification={"content_type": "financial_fact", "decision_impact": "confidence_only"})
+    data = ew.load_watches()
+    w, = data["watches"]
+    assert len(ew.fresh_matches(w, store["leads"])) == (3 if date_first else 2)
+    monkeypatch.setattr(ew, "_now", lambda: AFTER)
+    assert leads.consume_fired_lead_watches(store, data, at=MIDDLE)["requeued"] == [row["lead_id"]]
+    result = rh.requeued_files(row, [w], store["leads"])
+    assert result["matched"] and set(result["pending"]) == set(ids)
+    assert all(k in cli._previous_conclusion(row, result) for k in ids)
+    assert not ew.check_watches(data, leads=store["leads"], today=day)
+
+
+def test_old_wait_alignment_only_for_the_declared_question(tmp_path, monkeypatch):
+    from datetime import date
+    from engine_b import event_watch as ew
+    store, row, data = _revised_wait(tmp_path, monkeypatch, kind="entity_filing_signal",
+                                     query="等買方；到 2026-04-30 未出現就重問")
+    w, = data["watches"]
+    w.update(until=None, expires="2026-02-17")
+    today = date(2025, 12, 10)
+    assert ew.align_trace_dates(data, store["leads"], today) == [w["watch_id"]]
+    assert w["until"] == "2026-04-30" and w["expires"] > w["until"]
+    assert not ew.align_trace_dates(data, store["leads"], today)
+    assert ew.recheck_date("預計財報 2026-04-30（推估）") is None
+    assert ew.next_declared_date("2026-04-01 重看，財報期限 2026-03-31", today=today) == date(2026, 4, 1)
 
 
 def test_repark_after_the_first_mentioned_date_keeps_future_check(tmp_path, monkeypatch):

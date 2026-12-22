@@ -650,6 +650,8 @@ def _previous_conclusion(lead: dict, files: dict | None = None) -> str | None:
                       for label, keys in (("尚無逐件判讀", files["pending"]), ("已有判讀紀錄", files["recorded"]))
                       if keys]
             woken = trigger + "｜" + "｜".join(groups) + "｜紀錄只對當時版本，逐份核原題、原文版本與權限"
+            if files.get("recheck_on"):
+                woken += f"｜同題到日回查 {files['recheck_on']}，文件本身仍須逐份查核"
     elif trigger.startswith("event_watch:") and refs.get("trace_trigger_event_ref") == trigger.removeprefix("event_"):
         woken = refs["trace_trigger_event_ref"]
     return (f"上一輪：{status}｜{reason[:90]}{'…' if len(reason) > 90 else ''}｜這次叫醒：{woken}"

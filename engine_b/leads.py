@@ -1726,7 +1726,7 @@ def _requeue_related_trace_backlog(
             candidate = store["leads"][lead_id]
             # 日期型到期不是這則 lead 叫醒的：留 fired 交 consume-fired（同一輪 daily 的 ⑨；標 watch:<id>、叫醒過即 consume）。
             # 記成 related_triaged_lead 會讓人去讀不相干的觸發 lead（failure log #191：14 筆，共用標的都是空的）。
-            if watch.get("kind") == "date":
+            if watch.get("kind") == "date" or (watch.get("until") and watch.get("kind") in ew.SCREENED_WAKE_KINDS):
                 continue
             if candidate.get("status") != "parked":
                 ew.reactivate(watch_data, watch["watch_id"])
@@ -1888,7 +1888,19 @@ def consume_fired_lead_watches(
             ew.consume_fired(watch_data, watch_id)
             consumed.append({"watch_id": watch_id, "lead_id": lead_id, "reason": "lead 已明示不等（trace_trigger_kind=none）"})
             continue
-        if status == "parked" and not ew.wake_released(watch):
+        # 到日可重問，不能用尚未判完的文件擋住它。合併的是工作，文件本身仍然待判。
+        dated = (watch.get("kind") in ew.SCREENED_WAKE_KINDS and bool(watch.get("until"))
+                 and ew.due_with_event(watch, datetime.fromisoformat(stamp).astimezone(ew._local_timezone()).date()))
+        if status == "parked" and watch.get("kind") in ew.SCREENED_WAKE_KINDS and watch.get("until"):
+            from .research_handoff import same_date, same_target
+            if (not trace_wait_plan(lead) or not same_target(lead, watch) or not same_date(lead, watch)
+                    or (woken.get("kind") == "date" and not dated)):
+                skipped.append({"watch_id": watch_id, "lead_id": lead_id, "reason": "回查日或原題未核"})
+                continue
+            if dated:
+                ew.collect_recheck_files(watch, store["leads"], stamp)
+                woken = watch["woken_by"]
+        if status == "parked" and not dated and not ew.wake_released(watch):
             # 不帶 `wake_screen` 的結論（2026-12-11 R2 B1）：排程 drain 在判叫醒之前先跑 consume-fired、整份結果印出來——
             # 「標無關／還沒預篩」寫在這裡，判的人就先看到了預篩結論。擋著的原因由 `wake-queue` 判定時讀全文自己判。
             held.append({"watch_id": watch_id, "lead_id": lead_id, "trigger_lead": str(woken.get("lead_id") or "")})
@@ -1896,7 +1908,9 @@ def consume_fired_lead_watches(
         if status == "parked":
             shared = ", ".join(woken.get("shared_entities") or []) or "（未記錄）"
             trigger_lead = str(woken.get("lead_id") or "")
-            if woken.get("kind") == "poll_hit":
+            if woken.get("kind") == "date":
+                reason = f"Event Watch {watch_id} 到日 {watch['until']}，排回原題重查"
+            elif woken.get("kind") == "poll_hit":
                 # T2 輪詢命中、互動判定觸及（2026-10-06）：沒有觸發 lead，觸發的是那則網址與判定的理由
                 reason = (f"Event Watch {watch_id} 由 T2 輪詢命中叫醒（{woken.get('url')}；互動判定觸及："
                           f"{woken.get('note')}）；由 consume-fired 排回 pq1 做 bounded 重查")
@@ -1930,10 +1944,12 @@ def consume_fired_lead_watches(
                 "trace_trigger_watch_ref": watch_id,
             })
             # 日期型等的是那一天，叫醒過就完成了（回 active 會每輪再醒）；再停放時建下一輪。
-            (ew.consume_fired if watch.get("kind") == "date" else ew.reactivate)(watch_data, watch_id)
+            if dated:
+                woken["recheck_on"] = watch["until"]
+            (ew.consume_fired if watch.get("kind") == "date" or dated else ew.reactivate)(watch_data, watch_id)
             requeued.append(lead_id)
         elif status in {"pending", "triaged_go", "researching", "action_prepared"}:
-            if watch.get("kind") == "date":
+            if watch.get("kind") == "date" or dated:
                 ew.consume_fired(watch_data, watch_id)
                 consumed.append({"watch_id": watch_id, "lead_id": lead_id, "reason": f"日期到、lead 已在路上：{status}"})
                 continue
