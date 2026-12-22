@@ -160,11 +160,11 @@ def research_version(row):
     evidence = {k: row.get(k) for k in (
         "lead_id", "source", "url", "title", "raw_text", "media", "first_seen", "published_at",
         "content_updated_at", "source_class", "form_type", "company_id", "entities")}
-    citations = {k: v for k, v in refs.items() if k.startswith(("radar_", "trace_original_", "early_"))
-                 or k in {"trace_origin_entity", "trace_attempts_ref", "trace_trigger_entities", "source_doc",
-                          "trace_trigger_kind", "trace_next_trigger", "trace_requires_user", "trace_user_document",
-                          "trace_access_method", "trace_storage_permission", "storage_permission",
-                          "origin_event", "trace_status", "trace_gap", "research_change"}}
+    # 登記的原件、主體、權限、引用方式都屬於這次研究。只排除收據和排隊指標，
+    # 避免換了取得原文的入口就漏核（例如 EDGAR 的 primary_url）。
+    citations = {k: v for k, v in refs.items() if k not in {
+        "trace_requeued_at", "trace_requeue_trigger", "trace_trigger_event_ref", "trace_trigger_watch_ref",
+        "recall_outcome", "intake_commit", "pq2_item", "pq2_ref"}}
     return digest([evidence, citations, {k: end.get(k) for k in ("at", "to", "research_change", "early")}])
 
 

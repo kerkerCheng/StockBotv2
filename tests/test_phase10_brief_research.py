@@ -582,6 +582,39 @@ def test_answered_questions_are_readable_without_new_work(monkeypatch, state):
     assert bool(list(research_delivery._recent(store, period))) == visible
 
 
+@pytest.mark.parametrize("key", ["primary_url", "canonical_url", "audio_url", "trace_original_url"])
+@pytest.mark.parametrize("bad", [False, True])
+def test_keep_original_and_recheck_all_document_addresses(monkeypatch, key, bad):
+    from engine_b import leads
+    from crons import research_delivery
+    from types import SimpleNamespace
+
+    store = leads.empty_store()
+    lid, _ = leads.register(store, source="edgar:XYZ", url=URL, title="公司公告",
+                            seen_at=(NOW - timedelta(hours=3)).isoformat(), source_class="primary")
+    leads.triage(store, lid, go=True, tier=1, reason="核對原公告")
+    monkeypatch.setattr(leads, "_now", lambda: NOW.isoformat())
+    before = "https://www.sec.gov/Archives/edgar/data/1234/000143774926035282/a.htm"
+    after = before.replace("35282", "35283")
+    leads.advance(store, lid, "parked", ref={
+        "research_change": NOTE, "trace_requires_user": "false", "trace_status": "original_obtained",
+        key: before + "?token=NEVER" if bad else before})
+    row = store["leads"][lid]
+    sealed = project(row)
+    assert bool(sealed["rows"]) == (not bad)
+    if not bad and key in {"trace_original_url", "primary_url"}:
+        assert sealed["rows"][lid]["link"] == before
+    if key == "primary_url" and not bad:
+        from engine_b.watch_poll import lead_accessions
+        assert lead_accessions(row)
+        initial = lead_accessions(row)
+    leads.annotate_refs(store, lid, refs={key: after})
+    if key == "primary_url" and not bad:
+        assert initial.isdisjoint(lead_accessions(row))
+    assert not project(row)["rows"]
+    assert not list(research_delivery._recent(store, SimpleNamespace(since=START, until=NOW)))
+
+
 def test_directed_only_with_the_public_original_it_used(monkeypatch):
     from engine_b import leads
     row = dict(lead("named"), status="researching", transitions=[], refs={},
@@ -599,7 +632,8 @@ def test_directed_only_with_the_public_original_it_used(monkeypatch):
 
 
 @pytest.mark.parametrize("case", ["fired", "expired", "duplicate", "rekey", "new_day", "right_then_private",
-                                  "private_then_open", "moved", "hint", "error", "review_ok"])
+                                  "private_then_open", "moved", "hint", "error", "review_ok",
+                                  "primary_url", "canonical_url", "source_doc", "focus_company_id"])
 def test_one_read_for_questions_detail_and_summary(delivery_case, tmp_path, monkeypatch, case):
     from engine_b import event_watch, lead_state
     from crons import research_delivery
@@ -612,8 +646,15 @@ def test_one_read_for_questions_detail_and_summary(delivery_case, tmp_path, monk
     end["at"] = (NOW - timedelta(hours=1)).isoformat()
     w.update(until="2026-12-25", expires="2027-01-23")
     end["research_public"] = case != "private_then_open"
+    row["refs"].update(primary_url="https://www.sec.gov/Archives/edgar/data/1234/000143774926035282/press.htm",
+                       canonical_url=URL, source_doc="document-a", focus_company_id="co:example")
     end["research_evidence_version"] = lead_state.research_version(row)
     end["research_wait_version"] = lead_state.research_wait_version(w)
+    if case in {"primary_url", "canonical_url", "source_doc", "focus_company_id"}:
+        from engine_b import leads
+        changed = dict(primary_url=row["refs"]["primary_url"].replace("35282", "35283"),
+                       canonical_url=URL + "/2", source_doc="document-b", focus_company_id="co:other")
+        leads.annotate_refs(store, row["lead_id"], refs={case: changed[case]})
     if case == "fired":
         w["status"] = "fired"
     if case == "expired":
@@ -656,7 +697,7 @@ def test_one_read_for_questions_detail_and_summary(delivery_case, tmp_path, monk
     for part in (summary, text, str(early_cards.read(tmp_path, DAY, text)), phase10_daily.render(tmp_path, DAY),
                  "\n".join(research_delivery.collect(delta, full=True))):
         assert ("買方點名模組廠" in part) == valid
-        if case in {"new_day", "rekey"}:
+        if case in {"new_day", "rekey", "primary_url", "canonical_url", "source_doc", "focus_company_id"}:
             assert "待驗問題" in part and w["until"] in part
         elif not valid:
             assert end["early"]["early_question"] not in part
@@ -770,7 +811,8 @@ def test_public_text_ends_each_reference_before_the_next_one(ending):
     assert not er.public_text("site:nas.home.arpa" + ending + "請查原文", for_search=True)
 
 
-@pytest.mark.parametrize("leaf", ["Q2(1).pdf", "report;rev=3", "download?items=1,2"])
+@pytest.mark.parametrize("leaf", ["Q2(1).pdf", "report;rev=3", "download?items=1,2",
+                                  "Investor's_Day.pdf", "ir?ids=ABC,+DEF", "ir?stocks=華碩,緯創"])
 def test_keep_complete_inline_source_or_withhold_the_whole_link(leaf):
     from engine_b.early_research import public_text
 
@@ -782,6 +824,28 @@ def test_keep_complete_inline_source_or_withhold_the_whole_link(leaf):
     assert not public_text(secret, for_search=True)
     assert not public_text(url + ",Documents/hidden.pdf", for_search=True)
     assert not public_text(url + ";shared/hidden.pdf", for_search=True)
+
+
+@pytest.mark.parametrize("case", ["empty", "missing", "different", "duplicate", "stale", "wrong_date"])
+def test_absent_search_title_can_only_use_a_verified_same_batch_input(case):
+    raw = lead("a")
+    run = dict(run_id="r", date=DAY)
+    news = dict(lead_id="a", fact=FACT, url=URL, title=None, published_at=raw["published_at"])
+    receipt = dict(run, accepted=[news])
+    item = digest._lead_row(raw)
+    batch = dict(run_id="r", run_date=DAY, requests=[{"leads": [item]}])
+    if case == "missing":
+        batch["requests"] = []
+    if case == "different":
+        news["title"] = "另一篇"
+    if case == "duplicate":
+        batch["requests"][0]["leads"].append(item)
+    if case == "stale":
+        item["title"] = "前一版"
+    if case == "wrong_date":
+        news["published_at"] = "2022-01-10"
+    rc, _ = br.match({"leads": {"a": raw}}, project(raw)["rows"], DAY, run, receipt, run, batch)
+    assert bool(rc) == (case == "empty")
 
 
 def test_search_date_followed_by_ticker_does_not_look_like_a_local_file():
@@ -803,6 +867,81 @@ def test_local_reference_is_never_a_readable_note_or_question(token):
     end["early"]["early_question"] = row["refs"]["early_question"] = token
     assert not br.project(store, period.since, period.until, watches=watches)["rows"]
     assert not early_cards.project(store, watches, {}, period)["cards"]
+
+
+@pytest.mark.parametrize("url", ["https://example.org/Investor's_Day.pdf", "https://example.org/ir?ids=ABC,+DEF",
+                                 "https://example.org/ir?stocks=華碩,緯創", "https://example.org/ir/Plan_(1).pdf"])
+def test_full_document_address_in_directed_thin_and_frozen_reading(tmp_path, url):
+    from engine_b import lead_state
+    from html import unescape
+    store, row, watches, period = thin_case()
+    row.update(source="directed:user", url="directed://X/REDACT")
+    end = row["transitions"][-1]
+    row["refs"]["trace_status"] = "partial"
+    end["early"]["early_source"] = row["refs"]["early_source"] = "法說 " + url
+    end["research_evidence_version"] = lead_state.research_version(row)
+    packet = br.project(store, period.since, period.until, watches=watches)
+    assert packet["rows"][row["lead_id"]]["source"] == url
+    cards = early_cards.project(store, watches, {}, period)
+    assert cards["cards"][0]["url"] == url
+    day = period.until.date()
+    text = "\n".join(early_cards.brief(cards, lambda s, n: s[:n]))
+    early_cards.freeze(tmp_path / "brief.md", day, text, cards)
+    app = early_cards.read(tmp_path, day, text)
+    assert app["cards"][0]["url"] == url
+    assert f'href="{url}"' in unescape(phase10_daily.thin_html(app))
+
+
+@pytest.mark.parametrize("raw", ["Investor's_Day.pdf", "ir?ids=ABC,+DEF", "ir?stocks=華碩,緯創", "投資人說明會（下午）.pdf"])
+def test_rejected_radar_address_is_a_whole_field_not_a_title(raw):
+    url = "https://example.org/" + "archive/" * 10 + raw
+    receipt = {"rejected": [{"url": url}, {"url": url + "?token=NEVER"}]}
+    lines = daily_brief.events_block(digest=None, receipt=receipt, digest_problem=None, radar_problem=None)
+    content = "\n".join(lines)
+    assert url in content and "NEVER" not in content and "〔連結未核〕" in content
+
+
+def test_changing_dispatch_metadata_keeps_evidence_and_old_primary_is_not_retroactive():
+    from engine_b import lead_state
+    raw = lead("named", primary_url="https://example.org/source.pdf")
+    assert not project(raw)["rows"]["named"]["link"]
+    raw["transitions"][-1]["research_evidence_version"] = lead_state.research_version(raw)
+    raw["refs"].update(trace_trigger_event_ref="lead:other", trace_requeued_at=NOW.isoformat(),
+                       trace_trigger_watch_ref="ew_1", trace_requeue_trigger="event_watch:ew_1")
+    assert project(raw)["rows"]["named"]["link"] == raw["refs"]["primary_url"]
+
+
+@pytest.mark.parametrize("event", [False, True])
+@pytest.mark.parametrize("changed", [False, True])
+def test_same_date_label_in_delivery_and_rendering(tmp_path, event, changed):
+    from engine_b import lead_state
+    store, row, watches, period = thin_case()
+    w = watches[0]
+    if event:
+        w.update(kind="entity_filing_signal", entities=["co:widget"], until=None)
+        row["refs"].update(trace_trigger_kind=w["kind"], trace_trigger_entities=w["entities"])
+    end = row["transitions"][-1]
+    end["research_evidence_version"] = lead_state.research_version(row)
+    if changed:
+        row["refs"]["primary_url"] = URL + "/new"
+    packet = early_cards.project(store, watches, {}, period)
+    [card] = packet["cards"]
+    label = "等待到期日" if event else "回查日"
+    assert card["date_label"] == label and card["date"] == (w["expires"] if event else w["until"])
+    text = "\n".join(early_cards.brief(packet, lambda s, n: s[:n]))
+    day = period.until.date()
+    early_cards.freeze(tmp_path / "brief.md", day, text, packet)
+    app = early_cards.read(tmp_path, day, text)
+    assert app["cards"][0]["date_label"] == label
+    html = phase10_daily.thin_html(app)
+    assert label in html and card["date"] in html
+    if event:
+        assert "原等待回查" not in html
+    # 舊批沒記種類，不能從今日名冊或字串猜當時的語意。
+    del card["date_label"]
+    early_cards.freeze(tmp_path / "brief.md", day, text, packet)
+    previous = phase10_daily.thin_html(early_cards.read(tmp_path, day, text))
+    assert "原等待日期" in previous and "原等待回查" not in previous
 
 
 def test_clean_display_cannot_join_another_title():

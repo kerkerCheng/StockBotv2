@@ -339,7 +339,8 @@ def leads_block(*, digest: Mapping[str, Any] | None, todays: Sequence[Mapping[st
     if not external:
         lines.append("- 這一輪外面沒有新進的 lead")
     elif went:
-        lines.extend(f"- {_short(public_message(lead.get('title')))}" for lead in went[:3])
+        from crons.brief_research import radar_caption
+        lines.extend(f"- {radar_caption(lead.get('title'), None, limit=TITLE_CHARS)}" for lead in went[:3])
         lines.append(f"-# {reason}——改列分流判 go 的 {len(went)} 則" + ("（前 3 則）" if len(went) > 3 else ""))
     else:
         lines.append(f"- （{reason}；分流判 go 的 0 則）")
@@ -464,7 +465,7 @@ def events_block(*, digest: Mapping[str, Any] | None, receipt: Mapping[str, Any]
     收據不在（雷達沒跑）才退回 LLM 摘要。2026-10-22 使用者：「可不可以短一點 讓我知道你有在做事就好 我怕的是撈進來然後
     什麼也沒發生」——「碰到」的逐項、LLM 原句、篩掉理由在完整心跳段 3。"""
     head = "### ② 市場大事"
-    from crons.brief_research import annotated, public_message
+    from crons.brief_research import annotated, public_message, radar_caption
     if receipt is None:
         lines = [head, f"-# ⚠ 外部雷達今天沒有收據：{radar_problem or '沒跑'}"]
         bullets = list((digest or {}).get("events") or ())
@@ -518,7 +519,8 @@ def events_block(*, digest: Mapping[str, Any] | None, receipt: Mapping[str, Any]
         status = (lead_states or {}).get(lead_id)
         tail, _verdicts = radar_item_tail(rows.get(lead_id), proposals.get(lead_id, ()), impact_ran=impact_ran)
         # 雷達已經寫成一則事實。分段交給發送層，避免漏掉後半句或第二個量化條件。
-        fact = public_message(item.get("fact") or item.get("title") or item.get("url"))
+        fact = (public_message(item["fact"]) if item.get("fact")
+                else radar_caption(item.get("title"), item.get("url"), limit=TITLE_CHARS))
         if checked is not None:
             fact = annotated(fact, [lead_id], checked)
             if mentions is not None:
@@ -536,7 +538,8 @@ def events_block(*, digest: Mapping[str, Any] | None, receipt: Mapping[str, Any]
         why = RADAR_REJECT_WORDS.get(str(item.get("reason")), str(item.get("reason") or "?"))
         # 「已經有這個網址」那種：印那則既有 lead 的標題（收據只帶網址與 lead id）；讀不到就退回網址
         known = (lead_titles or {}).get(str(item.get("lead_id") or "")) or ""
-        lines.append(f"-# 沒收：{_short(public_message(known or item.get('title') or item.get('url')), 80)}——{why}")
+        label = radar_caption(known or item.get("title"), item.get("url"), limit=80)
+        lines.append(f"-# 沒收：{label}——{why}")
     return lines
 
 

@@ -117,11 +117,12 @@ def thin_html(batch):
                          f'<span class="label">{h(c["question"] if c["name"] != c["question"] else "")}</span></summary>')
             for k, title in (("change", "補回的證據"), ("checked", "主動追查"), ("confirm", "值得做深"),
                              ("disproof", "推翻假設"), ("context", "原研究與卡點"), ("conditions", "原敘事確認條件"),
-                             ("next", "接著查" if c["kind"] == "early" else "起始門尚缺"), ("date", "原等待回查")):
+                             ("next", "接著查" if c["kind"] == "early" else "起始門尚缺"),
+                             ("date", c.get("date_label", "原等待日期"))):
                 if c[k]:
                     if k == "change" and c["kind"] == "missing":
                         title = "原本缺什麼"
-                    parts.append(f'<p><b>{title}</b>　{h(c[k])}</p>')
+                    parts.append(f'<p><b>{h(title)}</b>　{h(c[k])}</p>')
             for k, name in (("url", c["source"] or "原件"), ("evidence", "追查來源")):
                 if c[k]:
                     parts.append(f'<a rel="noreferrer noopener" target="_blank" href="{h(c[k])}">{h(name)} ↗</a>　')

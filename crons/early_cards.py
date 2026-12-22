@@ -27,9 +27,12 @@ def clean(value):
 
 
 def source(raw):
-    found = early.INLINE_URL.search(raw)
-    url = found.group() if found and early.public_url(found.group()) else ""
-    return clean(raw[:found.start()] if found else raw), url
+    start, url = next(early.inline_links(raw), (len(raw), ""))
+    return clean(raw[:start]), url if early.public_url(url) else ""
+
+
+def _date_label(watch):
+    return "回查日" if watch["kind"] == "date" else "等待到期日"
 
 
 def _conditions(row):
@@ -142,7 +145,9 @@ def project(store, watches, board, add, *, verified=None, mentions=None):
                 skipped["文字未核"] += 1
                 continue
             blank = dict.fromkeys(FIELDS, "")
-            blank.update(name="待驗問題", question=question, status=f"原件待核 · {problem} · {x['due']}",
+            label = _date_label(x["watch"])
+            blank.update(name="待驗問題", question=question, status=f"原件待核 · {problem} · {label} {x['due']}",
+                         date_label=label,
                          date=x["due"], next="重核本次查核用的原件與版本", kind="early",
                          fresh=additions._inside(end["at"], add.since, add.until))
             cards.append(blank)
@@ -165,7 +170,7 @@ def project(store, watches, board, add, *, verified=None, mentions=None):
             status += (" · 主等待 " + wait["until"] if wait.get("until")
                        else " · 主等待到期 " + str(wait.get("expires") or "待核"))
         if x["watch"]["kind"] != "date":
-            status += " · 等新文件，日期為到期日"
+            status += " · 等新文件"
         if "research_evidence_version" not in end:
             status += " · 舊件未留原件版號"
         stamp = (last or end)["at"]
@@ -177,7 +182,8 @@ def project(store, watches, board, add, *, verified=None, mentions=None):
                     change=clean(change or headline), question=question, conditions=_conditions(owner),
                     context=clean(owner.get("reason_story") or owner.get("reason")) if owner else "",
                     confirm=clean(early.confirmation(q)), disproof=clean(q["early_disproof"]),
-                    date=x["due"], next=clean(last["next"] if last else q["next"]), source=label, url=url,
+                    date=x["due"], date_label=_date_label(x["watch"]),
+                    next=clean(last["next"] if last else q["next"]), source=label, url=url,
                     checked=clean(last["result"]) if last else "", evidence=last["source"] if last else "",
                     fresh=changed, kind="early")
         if not all(card[k] for k in ("name", "question", "disproof", "next")):
@@ -200,9 +206,11 @@ def project(store, watches, board, add, *, verified=None, mentions=None):
         if not why:
             skipped["缺 X 敘事待核"] += 1
             continue
-        status = _missing_label(row) + ("" if w.get("until") else " · 等新文件，日期為到期日")
+        live, = by_id[w["watch_id"]]
+        status = _missing_label(row) + ("" if live["kind"] == "date" else " · 等新文件")
         cards.append(dict(name=clean(row["ticker"]), status=status,
-                          change=why, question="", confirm="", disproof="", date=str(w.get("until") or w.get("expires") or ""),
+                          change=why, question="", confirm="", disproof="",
+                          date=early.wait_date(live).isoformat(), date_label=_date_label(live),
                           next=clean(row.get("gate_blocked_at")), source="當日候選板 · 原敘事", url="",
                           checked="", evidence="", conditions=_conditions(row), context="", fresh=False, kind="missing"))
     cards.sort(key=lambda c: not c["fresh"])
@@ -363,6 +371,10 @@ def read(folder, day, text, *, send=None, market=None):
                 elif c[key] != clean(c[key]):
                     raise ValueError
             item = {k: c[k] for k in (*FIELDS, "kind", "fresh")}
+            if "date_label" in c:
+                if c["date_label"] not in {"回查日", "等待到期日"}:
+                    raise ValueError
+                item["date_label"] = c["date_label"]
             for key in ("owner", "subject"):
                 if key not in c:
                     continue

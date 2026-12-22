@@ -3854,7 +3854,7 @@ function dailyThinCards(batch, company = false) {
       add(c.kind === 'missing' ? '原本缺什麼' : '原研究與卡點', c.kind === 'missing' && c.change.length > 76 ? c.change : c.context);
       add('原敘事確認條件', c.conditions);
       add(c.kind === 'early' ? '接著查' : '起始門尚缺', c.next);
-      add('原等待回查', c.date);
+      add(c.date_label || '原等待日期', c.date);
       const refs = el('div', 'thin-links');
       for (const [label, url] of [[c.source || '原件', c.url], ['追查來源', c.evidence]]) {
         if (url && /^https:\/\//i.test(url)) {

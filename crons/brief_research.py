@@ -27,7 +27,7 @@ def _text(value):
 def _headline(value):
     """顯示時合併換行、隱去外部連結。原件對版一律仍用未改寫的字串。"""
     text = " ".join(str(value or "").split())
-    text = early_research.INLINE_URL.sub("〔原文連結〕", text)
+    text = early_research.replace_links(text, lambda _: "〔原文連結〕")
     text = re.sub(r"(?<![\w.])@[\w-]+", "〔帳號〕", text)
     return _text(text)
 
@@ -40,7 +40,17 @@ def public_message(value):
     """原訊本身也可能帶網址。沒有通過公開檢查的連結不出現在短版或回看。"""
     text = " ".join(str(value or "").split())
     text = re.sub(r"(?:directed|deep-dive)://[^\s，。、）〉》]+", "〔內部點名〕", text, flags=re.I)
-    return early_research.INLINE_URL.sub(lambda m: _public_link(m[0]) or "〔連結未核〕", text)
+    return early_research.replace_links(text, lambda url: _public_link(url) or "〔連結未核〕")
+
+
+def radar_caption(title, url, *, limit):
+    """只縮短文字。原始網址欄逐字驗證，不從其中截一段當作可看的連結。"""
+    if not title:
+        return _public_link(url) or ("〔連結未核〕" if url else "未附標題")
+    text = public_message(title)
+    if len(text) > limit and "https://" not in text.lower():
+        return text[:limit] + "…"
+    return text
 
 
 def _date(value):
@@ -55,20 +65,20 @@ def _date(value):
         return ""
 
 
-def _source(row, end, refs):
+def _source(row, end, refs, original):
     """點名題的內部地址不是原訊。僅能引用該次問題自帶、仍可公開的文件。"""
     raw = row.get("url")
     if not (str(row.get("source")).startswith("directed:") and str(raw).lower().startswith("directed://")):
         return _public_link(raw)
     if ("research_evidence_version" in end and refs.get("trace_status") == "original_obtained" and refs.get("trace_original_date")
-            and (official := _public_link(refs.get("trace_original_url")))):
-        return official
+            and original):
+        return original
     q = end.get("early") or {}
     document = q.get("early_source")
     if (not early_research.public_text(document) or document != refs.get("early_source")
             or refs.get("trace_status") not in {"original_obtained", "partial"}):
         return ""
-    urls = early_research.INLINE_URL.findall(document)
+    urls = [url for _, url in early_research.inline_links(document)]
     return urls[0] if len(urls) == 1 and _public_link(urls[0]) else ""
 
 
@@ -86,14 +96,19 @@ def _verify(lid, row, end):
             or not note or note != refs.get("research_change")
             or ("trace_gap" in end and end["trace_gap"] != refs.get("trace_gap"))):
         return None, "版本或時間未核"
+    # 只沿用當時有版本核對的一手文件。舊筆不拿事後才有的替代網址補簽。
+    link = refs.get("trace_original_url")
+    if not link and "research_evidence_version" in end:
+        link = refs.get("primary_url")
     if (end.get("research_public", True) is not True or not early_research.public_research(refs)
+            or any(refs.get(k) and not _public_link(refs[k])
+                   for k in ("trace_original_url", "primary_url", "canonical_url", "audio_url"))
             or not (text := _text(note))
-            or not (source := _source(row, end, refs))
-            or (refs.get("trace_original_url") and not _public_link(refs["trace_original_url"]))):
+            or not (source := _source(row, end, refs, link))):
         return None, "公開條件未核"
     return dict(note=text, checked=at.isoformat(), received=seen.isoformat(),
                 published=published or "", original=original or "",
-                link=_public_link(refs.get("trace_original_url")), source=source,
+                link=link or "", source=source,
                 watch=bool(refs.get("trace_trigger_watch_ref")), thin=bool(end.get("early")),
                 supplement=bool(lead_state.title_only(row))), None
 
@@ -231,18 +246,22 @@ def match(store, checks, day, record, receipt, digest, batch, *, until=None):
             continue
         entry = dict(title=_headline(raw.get("title")) or "原訊", url=raw["url"],
                      published=raw.get("published_at") or "", note=(checks.get(key) or {}).get("note"))
+        # 搜尋結果沒標題時，收據刻意留空。只有同批摘要的完整輸入吻合，
+        # 才能證明提議標題和原訊在當時就對得上。不得借這條路忽略異版標題。
+        item = inputs.get(key)
+        current = _lead_row(raw) if item else None
+        same_input = bool(item and all(item.get(k) == current.get(k)
+                                       for k in ("source", "title", "excerpt", "published_at", "radar")))
         news = accepted.get(key)
         if (news and news.get("fact") and news["fact"] == refs.get("radar_fact")
                 and news.get("url") == raw["url"]
-                and all(news[k] == raw.get(k) for k in ("title", "published_at") if k in news)):
+                and ("published_at" not in news or news["published_at"] == raw.get("published_at"))
+                and ("title" not in news or news["title"] == raw.get("title")
+                     or (news["title"] is None and same_input))):
             radar[key] = entry
         # 消息同時受邀走兩路時，兩路都必須吻合。只在雷達的第 151 筆也有原始請求可核。
-        if key in inputs:
-            item = inputs[key]
-            current = _lead_row(raw)
-            if not item or any(item.get(k) != current.get(k)
-                               for k in ("source", "title", "excerpt", "published_at", "radar")):
-                continue
+        if key in inputs and not same_input:
+            continue
         if key in radar_inputs:
             item = radar_inputs[key]
             if (key not in radar or not item

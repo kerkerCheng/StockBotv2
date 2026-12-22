@@ -13,11 +13,29 @@ from .discovery import EARLY, TPE, explicitly_public
 
 
 _LOCAL_SUFFIXES = frozenset({"localhost", "local", "internal", "lan", "home", "arpa", "localdomain", "corp", "onion"})
-# 只用在夾於句中的連結。原件欄位本身仍須完整核對，絕不截短網址來通過驗證。
-# 網址本身可以有括號、查詢清單與參數。不能截成另一份文件，也不能漏掉尾端帶憑證的部分。
-INLINE_URL = re.compile(
-    r"""https?://(?:[^\s,;，。；：？！、()（）《》〈〉「」【】｜|'"<>]"""
-    r"""|\([^\s()/，。；]*\)|[,;](?![a-z-]+://)(?=[a-z0-9_%=-]))+""", re.I)
+# 原件欄位一律整條驗。內文才先找網址範圍，避免單引號、括號、逗號及分號截斷合法路徑或參數。
+_INLINE_URL = re.compile(
+    r"""https?://(?:(?![,;]https?://)[^\s，。；：？！、（）《》〈〉「」【】｜|"<>])+""", re.I)
+
+
+def inline_links(text):
+    """依序提供原文位置與完整候選。只去掉外層引號、括號與句尾分隔。"""
+    for match in _INLINE_URL.finditer(text):
+        start = match.start()
+        url = match[0].rstrip(",;")
+        if start and text[start - 1] == "'" and url.endswith("'"):
+            url = url[:-1]
+        if start and text[start - 1] == "(" and url.endswith(")") and url.count(")") > url.count("("):
+            url = url[:-1]
+        yield start, url
+
+
+def replace_links(text, render):
+    out, last = [], 0
+    for start, url in inline_links(text):
+        out.extend((text[last:start], render(url)))
+        last = start + len(url)
+    return "".join((*out, text[last:]))
 
 
 def public_url(value):
@@ -45,14 +63,13 @@ def public_text(value, *, for_search=False):
         return False
 
     # 先在原句逐條辨識連結，最後才正規化其餘文字。全形標點可能正好是兩段之間唯一的分隔。
-    def link(match):
-        url = match.group()
+    def link(url):
         if public_url(url) and "://" not in url[len("https://"):]:
             return " "
         return url
 
     # 檢查位置時採較嚴格的分界，避免把分號或括號後的本機路徑也當成網址的一部分。
-    plain = INLINE_URL.sub(link, re.sub(r"[,;()]", " ", text))
+    plain = replace_links(re.sub(r"[,;()']", " ", text), link)
     if for_search:
         plain = "／".join(unicodedata.normalize("NFKC", part) for part in plain.split("／"))
     # 只辨識獨立日期，不影響目錄中的日期、檔名、或實際送查及顯示的原文。
@@ -140,7 +157,7 @@ def active(store, watches, now, *, include_questions=False):
                 or refs.get("trace_status") not in {"partial", "original_obtained", "isolated_tier_3",
                                                     "tier_1_2_honest_passthrough", "awaiting_named_disclosure"}
                 or any(not public_text(q.get(f)) or q[f] != refs.get(f) for f in EARLY)
-                or any(not public_url(url) for url in INLINE_URL.findall(q["early_source"]))
+                or any(not public_url(url) for _, url in inline_links(q["early_source"]))
                 or any(re.search("https?://", q.get(k, ""), re.I)
                        for k in ("early_question", "early_disproof", "early_confirm", "next"))
                 or ("early_confirm" in q and (not public_text(q["early_confirm"]) or q["early_confirm"] != refs.get("early_confirm")))
