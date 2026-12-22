@@ -56,6 +56,28 @@ def _query_series(head, tail):
             and re.fullmatch(r"(?:[，、][\u3400-\u9fff]+)+", tail) and not has_credential(head + tail))
 
 
+# 先看完整的右邊界。頁碼只在連著句末附註時切開，檔名中間的 (P3) 並非邊界。
+# 說明內的日期、比率及小數仍算內文。沒有明確附註就保留整條原件。
+_PROSE = r"(?:[^./?#&=<>]|(?<=\d)[./](?=\d))*"
+_SENTENCE = re.compile(r"[，。；：？！、｜|]" + _PROSE + r"\Z")
+_PAGE_PROSE = re.compile(r"[\u3400-\u9fff]" + _PROSE + r"\Z")
+
+
+def _without_page_note(text, start, bound, floor):
+    end = start + len(bound)
+    marks = []
+    # 有空格的「第 3 頁」會跨越網址詞尾。原文只用來讀完這個頁碼。
+    for mark in _PAGE_MARK.finditer(text, start + floor):
+        if mark.start() >= end:
+            break
+        marks.append(mark)
+    for mark in reversed(marks):
+        tail = text[mark.end():end]
+        if not tail or _PAGE_PROSE.fullmatch(tail.lstrip(")]）】］")):
+            return text[start:mark.start()]
+    return bound
+
+
 def _inline_address(match, originals):
     """取一次原串範圍。獨立欄位只保護原件本身，不能把另一條連結截成它的前綴。"""
     text, start, raw = match.string, match.start(), match[0]
@@ -64,25 +86,16 @@ def _inline_address(match, originals):
     closed = _enclosed_address(raw, prefix)
     bound = closed or raw
     floor = max((len(u) for u in originals if u and bound.startswith(u)), default=0)
-    # 頁碼要在最後一段路徑、檔名和參數之後才可能是說明。不能在 (P3).pdf 或
-    # ?ids=ABC(P3),DEF 中間切斷，再把原件其餘部分當成公開文字。
-    for mark in _PAGE_MARK.finditer(text, start + floor):
-        if mark.start() >= start + len(bound):
-            break
-        rest = text[mark.end():start + len(bound)].lstrip(")]）】］")
-        if rest and (rest[0] in "./?#&=%+,;:" or re.match(r"\w+\.[A-Za-z]", rest)):
-            continue
-        bound = text[start:mark.start()]
-        break
+    bound = _without_page_note(text, start, bound, floor)
     framed = len(bound) < len(raw) or _OUTER_PAIRS.get(prefix[-1:]) == text[match.end():match.end() + 1]
     # 英文逗號、分號、括號都可以是路徑或查詢的一部分。只去掉沒有被界定的句尾標點。
     url = bound if framed else bound[:floor] + bound[floor:].rstrip(",;，。；：？！、｜|")
     # 只分開已核網址緊接的獨立中文附註。不拆括號後還有路徑、參數或副檔名的另一份文件。
     tail = url[floor:]
-    if (floor and len(tail) >= 2 and _OUTER_PAIRS.get(tail[0]) == tail[-1]
+    if (not framed and floor and len(tail) >= 2 and _OUTER_PAIRS.get(tail[0]) == tail[-1]
             and re.search(r"[\u3400-\u9fff]", tail) and not re.search(r"[/#?&=]", tail)):
         return url[:floor]
-    sentence = re.search(r"[，。；：？！、｜|](?:[^./?#&=<>]|(?<=\d)[./](?=\d))*$", tail)
+    sentence = _SENTENCE.search(tail)
     if sentence:
         head = url[:floor + sentence.start()]
         # 明示界線或未附原件時，保留 ?stocks=台灣，韓國 這類未編碼的查詢值。
