@@ -1195,6 +1195,8 @@ def test_unwrapped_or_closed_with_two_different_sources_and_a_caveat(bounds):
     "法說（{url}，尚未取得客戶驗收。設備已進廠。）",
     "法說（{url}，尚未取得客戶驗收，設備已進廠。）",
     '法說原件 "{url}" p.3，尚未取得客戶驗收。p.4，設備已進廠。',
+    "法說（{url}，尚未取得客戶驗收） p.4，設備已進廠。",
+    "法說（{url}，尚未取得客戶驗收） ，p.4，設備已進廠。",
     "法說（{url}）附註（p.3尚未取得客戶驗收）",
     "法說 {url} (p.3尚未取得客戶驗收)",
 ])
@@ -1318,6 +1320,7 @@ def test_a_prefix_of_a_url_is_not_a_second_boundary(registered, extra):
     "法說（{}，p.3，尚未取得客戶驗收），p.4，設備已進廠。",
     '法說原件 "{}，p.3，尚未取得客戶驗收"，第4頁，設備已進廠。',
     '法說原件 "{}" p.3，尚未取得客戶驗收。p.4，設備已進廠。',
+    "法說（{}，尚未取得客戶驗收） p.4，設備已進廠。",
 ])
 def test_hide_the_link_only_and_keep_the_qualification_in_the_market_report(
         url, pattern, tmp_path, delivery_case, monkeypatch):
@@ -1461,13 +1464,14 @@ def test_notes_after_citation_cannot_change_its_contents(pair):
         restricted = address + ("&" if "?" in address else "?") + "token=NEVER,P3-4"
         for note in ("，p.3，尚未取得客戶驗收", "，第3頁尚未取得客戶驗收", "，客戶尚未驗收", ""):
             citation = "法說" + pair[0] + "{}" + note + pair[1]
-            for outside in ("", "，p.4，設備已進廠。", "，第4頁設備已進廠。", "仍待確認。"):
+            for outside in ("", "，p.4，設備已進廠。", "，第4頁設備已進廠。", "仍待確認。",
+                            " ，p.4，設備已進廠。", " p.4，設備已進廠。"):
                 pattern = citation + outside
                 raw = pattern.format(address)
                 for known in ([address], [prefix + "ir"], []):
                     title, link = early_cards.source(raw, originals=known)
                     assert link == address and note.lstrip("，") in title
-                    assert outside.strip("，。") in title
+                    assert outside.strip().strip("，。") in title
                     assert list(er.inline_links(raw, originals=known)) == [(raw.index(address), address)]
                 assert br.public_message(pattern.format(restricted)) == pattern.format("〔連結未核〕")
 
@@ -1504,7 +1508,8 @@ def test_isolated_query_is_a_single_token_even_with_unequal_company_names(frame)
         for suffix in ("", " p.3，尚未取得客戶驗收。p.4，設備已進廠。", " ，p.3，尚未取得客戶驗收。"):
             pattern = "法說原件 " + frame + suffix
             raw = pattern.format(address)
-            for originals in ([], [address], ["https://example.org/report.pdf"], [address.split("，")[0]]):
+            for originals in ([], [address], ["https://example.org/report.pdf"], [address.split("，")[0]],
+                              [address.rsplit("，", 1)[0]]):
                 assert list(er.inline_links(raw, originals=originals)) == [(raw.index(address), address)]
                 label, href = early_cards.source(raw, originals=originals)
                 assert href == address and suffix.strip().strip("，。") in label
@@ -1514,6 +1519,51 @@ def test_isolated_query_is_a_single_token_even_with_unequal_company_names(frame)
                 together = "法說原件" + frame + suffix
                 assert early_cards.source(together.format(address))[1] == address
                 assert br.public_message(together.format(address.replace("https:", "http:"))) == together.format("〔連結未核〕")
+
+
+@pytest.mark.parametrize("pair", ['""', "''", "<>", "「」", "（）", "【】", "《》", "()", "[]"])
+def test_only_the_inside_of_a_citation_can_determine_its_fields(pair):
+    from engine_b import early_research as er
+
+    prefix = "https://example.org/ir?"
+    for param in ("lang=中文", "name=台積電", "stocks=廣達，聯發科", "stocks=台積電，廣達，設備"):
+        url = prefix + param
+        for note in ("，尚未取得客戶驗收", "，客戶尚未驗收", "，p.3，尚未取得客戶驗收", ""):
+            for title in ("法說", "法說原件 ", "法說原件"):
+                citation = title + pair[0] + "{}" + note + pair[1]
+                for outside in ("", "，p.4，設備已進廠。", " ，p.4，設備已進廠。", " p.4，設備已進廠。"):
+                    pattern = citation + outside
+                    for known in ([url], [], ["https://example.org/report.pdf"]):
+                        raw = pattern.format(url)
+                        assert list(er.inline_links(raw, originals=known)) == [(raw.index(url), url)]
+                        label, link = early_cards.source(raw, originals=known)
+                        assert link == url and note.lstrip("，") in label
+                    assert br.public_message(pattern.format(url.replace("https:", "http:"))) == pattern.format("〔連結未核〕")
+
+
+def test_structured_source_uses_its_own_two_fields_before_legacy_inline_recovery(monkeypatch):
+    from engine_b import early_research as er
+
+    def mixed(*args, **kwargs):
+        raise AssertionError("已分欄的引文不應由舊文推測網址")
+
+    monkeypatch.setattr(er, "_inline_address", mixed)
+    title = "2026-12-21 p.3，設備進廠，客戶尚未驗收"
+    original = "https://example.org/ir.pdf"
+    for document in (original, "https://example.org/other?q=notes#p2", "https://example.org/另一份文件.pdf"):
+        assert early_cards.source(title + " " + document, originals=[original]) == (title, document)
+    names = "https://example.org/ir?names=台積電，聯發科，東京"
+    assert early_cards.source(title + " " + names, originals=[names]) == (title, names)
+
+
+@pytest.mark.parametrize("leaf", ["ir?notice=123", "ir?stocks=台灣，韓國", "ir?lang=中文"])
+def test_message_cannot_turn_the_first_condition_into_a_query_value(leaf):
+    address = "https://example.org/" + leaf
+    note = "，客戶未簽收，不能視為收入。"
+    for raw in (address + note, "來源 " + address + note, "來源「" + address + note + "」 ，p.4"):
+        text, href = early_cards.source(raw)
+        assert href == address and "客戶未簽收" in text and "不能視為收入" in text
+        assert br.public_message(raw.replace(address, address + "&token=NEVER")) == raw.replace(address, "〔連結未核〕")
 
 
 def test_clean_display_cannot_join_another_title():

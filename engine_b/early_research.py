@@ -97,22 +97,24 @@ def _without_page_note(text, start, bound, floor):
     return text[start:end]
 
 
+# 僅供混寫舊文。只看網址這一段，不從框外的說明、空白、字數或公司名推斷。
+# 有獨立欄位就先保護它。未轉義的中文逗號既能列舉值，也能接限定句。
+_QUERY_VALUE = re.compile(r"[，、]([\w%+-]+)(?=[，、（(【\[]|,?\Z)")
+_CLAUSE = re.compile(r"尚未|仍[待未需須]|還[沒未]|並[無未非]|尚待|有待|未[驗獲經能達取簽]")
+
+
 def _query_address(head, citation, url, floor):
-    """只用於未分欄的舊引文。"""
-    field = re.search(r"[?&][^?&=，。；：？！、｜|]+=([\u3400-\u9fff]+)$", head)
-    if not field or has_credential(url):
+    if not re.search(r"[?&][^?&=，。；：？！、｜|]+=[\w%+-]+(?:[，、][\w%+-]+)*$", head):
         return head
-    # 舊引文無空白。保留同形並列值，遇到不同形或句界即停；給過原件就不從句子抽詞延長。
     end = len(head)
-    for part in _PARALLEL_VALUE.finditer(citation, end):
-        if part.start() != end or len(part[1]) != len(field[1]) or part.end() > len(url):
+    for part in _QUERY_VALUE.finditer(citation, end):
+        if part.start() != end or part.end() > len(url) or _CLAUSE.search(part[1]):
             break
         end = part.end()
-    return head if floor == len(head) and end != len(url) else url[:end]
-
-
-_PARALLEL_VALUE = re.compile(r"[，、]([\u3400-\u9fff]+)(?=[，、（(【\[]|,?\Z)")
-_LIST_QUERY = re.compile(r"[?&][^?&=，。；：？！、｜|]+=[\w%+-]+(?:[，、][\w%+-]+)+\Z")
+    # 原件後另有內文時，不取其中一個詞去改寫已知的網址。
+    if end != len(url) and (floor == len(head) or has_credential(head) or head.isascii()):
+        return head
+    return url[:end]
 
 
 def _inline_address(match, originals):
@@ -127,13 +129,6 @@ def _inline_address(match, originals):
     floor = max((len(u) for u in originals if u and bound.startswith(u)), default=0)
     citation = bound
     bound = _without_page_note(text, start, citation, floor)
-    # 明確分欄的並列查詢直接用完整網址，與另一欄的原件、參數字數、語言都無關。
-    # 先取出引文的頁碼與附註，避免把「第3頁」視為清單成員。
-    if _LIST_QUERY.search(bound):
-        left = prefix[:-1] if closed and prefix[-1:] in _OUTER_PAIRS else prefix
-        end = start + len(citation) + int(closed is not None)
-        if left[-1:].isspace() or text[end:end + 1].isspace() or (not left and not has_credential(bound)):
-            return bound
     framed = closed is not None or len(bound) < len(raw)
     # 英文逗號、分號、括號都可以是路徑或查詢的一部分。只去掉沒有被界定的句尾標點。
     url = bound if framed else bound[:floor] + bound[floor:].rstrip(",;，。；：？！、｜|")
@@ -149,8 +144,24 @@ def _inline_address(match, originals):
     return url
 
 
+def _separate_source(text, originals):
+    """研究入口的既有格式為「日期與頁段 空白 完整網址」。先分欄，純文字才走相容讀取。"""
+    label, space, url = text.rpartition(" ")
+    if not space or "://" in label or not _INLINE_URL.fullmatch(url):
+        return None
+    # 原件必須整條相同。舊文可能把別的網址接在標題後，不能拿另一份文件頂替。
+    if url in originals:
+        return len(label) + 1, url
+    if re.search(r"[,;，。；：？！、｜|()\[\]（）【】「」《》『』〈〉'’”]", url):
+        return None
+    return len(label) + 1, url
+
+
 def inline_links(text, *, originals=()):
     """原訊、標題、引文和遮蔽用同一範圍。只替換網址，其餘文字保留。"""
+    if fields := _separate_source(text, originals):
+        yield fields
+        return
     for match in _INLINE_URL.finditer(text):
         yield match.start(), _inline_address(match, originals)
 
