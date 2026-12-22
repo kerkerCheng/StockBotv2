@@ -412,7 +412,10 @@ def reconcile(batch, watches, leads, *, directory, now):
         digest = rows[0]["text_sha256"]
         if key not in bodies:
             page = None if lead_state.public_original(lead) else fingerprint
-            bodies[key] = digest, sp.verified_body(directory, key, lead, digest, page_source=page)
+            # 官網原文必須使用這一批當時取得的那一份。相同文字在後一批出現也不能補簽。
+            proof = book.get("pages", {}).get(key) if page else None
+            bodies[key] = digest, sp.verified_body(directory, key, lead, digest, page_source=page,
+                                                  page_receipt=proof)
         original, text = bodies[key]
         if not text or original != digest or any(r["text_sha256"] != digest for r in rows):
             doc[wid] = "原文版本未核"

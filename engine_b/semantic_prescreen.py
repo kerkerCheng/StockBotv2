@@ -178,6 +178,20 @@ def _page_record(source, meta):
     return digest(["primary_page", source, meta["lead_id"], meta["source_url"], meta["sha256"], meta["fetched_at"]])
 
 
+def _page_receipt(path, source, text):
+    """把這一批實際用到的取件收據綁進輸入。缺舊收據時不由文字重造。"""
+    try:
+        meta = path.with_suffix(".json")
+        if not meta.is_symlink():
+            info = json.loads(meta.read_text(encoding="utf-8"))
+            if (info["sha256"] == hashlib.sha256(text.encode("utf-8")).hexdigest()
+                    and info["primary_page"] == _page_record(source, info)):
+                return info["primary_page"]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return None
+
+
 def inline_body(lead: Mapping[str, Any]) -> str | None:
     """只有取文路徑本身使用收件全文時才對 raw_text，網頁摘要不能取代申報書。"""
     text = str(lead.get("raw_text") or "")
@@ -314,7 +328,7 @@ def read_batch_text(item):
     return path.read_text(encoding="utf-8")
 
 
-def verified_body(directory, key, lead, expected=None, *, page_source=None):
+def verified_body(directory, key, lead, expected=None, *, page_source=None, page_receipt=None):
     """核對存檔、原件與來源。給定指紋時嚴格限該版，否則讀已核的目前版本。"""
 
     if not re.fullmatch(r"lead_[0-9a-f]{32}", key):
@@ -333,6 +347,7 @@ def verified_body(directory, key, lead, expected=None, *, page_source=None):
 
             fetched = datetime.fromisoformat(info["fetched_at"])
             if (info.get("primary_page") != _page_record(page_source, info)
+                    or expected is not None and page_receipt != info["primary_page"]
                     or expected is not None and expected != info["sha256"]
                     or fetched > datetime.now(timezone.utc) or not verified_first_seen(lead, fetched)):
                 return None
@@ -457,7 +472,7 @@ def prepare(data: Mapping[str, Any], leads: Mapping[str, Any], *, run_id: str, t
               **{f"pairs_{kind}": sum(1 for p in pairs if p["pair"] == kind) for kind in PAIR_KINDS}}
     items: list[dict[str, Any]] = []
     texts: dict[str, str | None] = {}
-    from engine_b.research_handoff import _source, snapshot
+    from engine_b.research_handoff import snapshot
     handoff = snapshot(pairs, leads)
     for pair in pairs:
         watch, lead_id = pair["watch"], pair["lead_id"]
@@ -467,18 +482,16 @@ def prepare(data: Mapping[str, Any], leads: Mapping[str, Any], *, run_id: str, t
             counts["no_fetcher"] += 1
             continue
         if lead_id not in texts:
-            # 批次只能保留取文前和實際入口都核對過的官網。其他入口日後即使拿到
-            # 一模一樣的正文，也不能替這一批補成官網取件。
-            captured = handoff["sources"][lead_id]
-            if not isinstance(fetch, _PageFetch) or fetch.source != captured:
-                if captured != _source(lead):
-                    handoff["sources"][lead_id] = None
             if cached_text(lead_id, lead, text_dir=text_dir) is None and now() - started >= budget:
                 counts["fetch_time_limit"] += 1          # 不記進 texts：同一份文件的其他配對也照數
                 continue
             text, reused = load_or_fetch_text(lead_id, lead, text_dir=text_dir, fetch=fetch)
             texts[lead_id] = text
             if text is not None:
+                # 登記、真正的取文方式和當時使用的原文都一致才留收據，一份只留一次。
+                if isinstance(fetch, _PageFetch) and fetch.source == handoff["sources"][lead_id]:
+                    if proof := _page_receipt(_text_path(lead_id, text_dir), fetch.source, text):
+                        handoff.setdefault("pages", {})[lead_id] = proof
                 counts["reused_text"] += int(reused)
                 counts["segmented"] += int(len(text) > size)
         text = texts[lead_id]

@@ -314,6 +314,51 @@ def test_same_host_redirect_does_not_verify_another_page():
         sp.fetch_page_text(DOC["url"], opener=lambda *a, **kw: Other())
 
 
+@pytest.mark.parametrize("feeds", [(), (FEED, FEED)])
+def test_unstamped_batch_cannot_borrow_new_proof_for_identical_text(monkeypatch, tmp_path, feeds):
+    # 模擬登記恢復後，上一個開發版只有登記核對、卻重用舊摘要的那一批。
+    directory = tmp_path / "semantic_text"
+    run, calls = page_batch(monkeypatch, directory, feeds)
+    initial = run("initial")
+    assert not calls
+    registry(initial[4], FEED)
+    batch, watches, rows, at, _ = initial
+    old = deepcopy(batch)
+    old["run_id"] = "registration_only"
+    source, valid = rh._document(rows[KEY], sp.primary_page_feeds(), at)
+    assert valid and source != old["handoff"]["sources"][KEY]
+    old["handoff"]["sources"][KEY] = source
+    old["handoff"].pop("pages", None)
+    seal(old)
+    data = old, watches, rows, at, initial[4]
+    assert not current_conditions(monkeypatch, tmp_path / "heartbeat", data)
+    fixed = deepcopy(data)
+    monkeypatch.setattr(sp, "fetch_page_text", lambda _: rows[KEY]["raw_text"])
+    newer = run("real")
+    assert newer[0]["items"][0]["text_sha256"] == old["items"][0]["text_sha256"]
+    assert len(current_conditions(monkeypatch, tmp_path / "heartbeat", newer)) == 2
+    for previous in (initial, data):
+        assert not current_conditions(monkeypatch, tmp_path / "heartbeat", previous)
+    assert fixed == data
+
+
+def test_fetch_evidence_is_bound_to_the_batch_not_only_to_its_text(monkeypatch, tmp_path):
+    run, calls = page_batch(monkeypatch, tmp_path, (FEED,))
+    one = run("one")
+    assert inspect(one, tmp_path) == {"仍在原等待": 2}
+    unchanged = run("cache_hit")
+    assert inspect(unchanged, tmp_path) == {"仍在原等待": 2}
+    assert len(calls) == 1
+    # 在同一網址重取，故意讓內容完全相同。新的取得收據不能代替舊的。
+    (tmp_path / f"{KEY}.json").unlink()
+    replaced = run("replaced")
+    assert len(calls) == 2
+    assert inspect(replaced, tmp_path) == {"仍在原等待": 2}
+    assert replaced[0]["items"][0]["text_sha256"] == one[0]["items"][0]["text_sha256"]
+    for earlier in (one, unchanged):
+        assert inspect(earlier, tmp_path) == {"原文版本未核": 2}
+
+
 def test_rss_freeze_and_read_preserve_the_three_times():
     when = "Thu, 20 Aug 2026 05:00:00 +0000"
     row = dict(lead("news"), published_at=when, first_seen="2026-08-20T22:33:00+00:00")
