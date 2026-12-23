@@ -22,6 +22,9 @@
 .thin-line b { color: var(--muted); font-weight: 500; }
 .thin-links { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 10px 0 15px; }
 .thin-links a { color: var(--accent); }
+.daily-dates { display: flex; flex-wrap: wrap; gap: 1px 14px; }
+.daily-brief .thin-links { padding: 5px 0 10px; row-gap: 0; }
+.daily-brief .thin-links a { display: inline-flex; align-items: center; min-height: 40px; }
 @media (max-width: 520px) {
   .thin-line { grid-template-columns: 1fr; gap: 0; }
   .thin-entry .thin-state { display: block; margin-left: 0; }

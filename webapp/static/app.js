@@ -3924,8 +3924,8 @@ function dailyThinCards(batch, company = false) {
   return panel;
 }
 
-// 直達同一頁已有的段落。只接唯一的小標，舊格式和重複標題仍完整印出。
-function dailyResearch(checked) {
+// 只用同批已核的原句安排位置。多題同一行或同句多處出現時，保留逐題明細。
+function dailyResearch(checked, sec) {
   let more = null, sources = null;
   if (checked.sources && checked.sources.length) {
     const links = el('div', 'thin-links');
@@ -3944,19 +3944,30 @@ function dailyResearch(checked) {
     }
   }
   if (checked.research) {
+    const shown = checked.research.flat().filter(item => item.shown && item.note);
+    const targets = new Map();
+    for (const line of sec.querySelectorAll('.pt-line')) {
+      const text = line.textContent;
+      const hits = shown.filter(item => text.includes(item.note));
+      for (const item of hits) {
+        const unique = hits.length === 1 && !targets.has(item) && !item.in_focus;
+        targets.set(item, unique ? line : null);
+      }
+    }
     more = el('section', 'panel');
-    more.appendChild(el('h2', null, '本輪查核 · 短版以外'));
+    more.appendChild(el('h2', null, '查核明細與來源'));
     for (const group of checked.research) {
-      const rest = group.filter((item) => !item.shown || item.in_focus);
-      if (!rest.length) continue;
-      if (group.length > 1) more.appendChild(el('h3', null, '同一份申報，分題核對'));
-      for (const item of rest) {
-        const card = el('article', 'thin-card');
-        const label = item.in_focus ? item.in_focus + ' · 逐檔查核來源' : item.note;
-        card.appendChild(el('p', null, (item.supplement ? '補查｜' : '') + label));
+      if (group.length > 1 && group.some(item => !targets.get(item))) {
+        more.appendChild(el('h3', null, '同一份申報，分題核對'));
+      }
+      for (const item of group) {
         const refs = el('div', 'thin-links');
-        const original = item.link || item.original ? `原件 ${item.original || '日期未核'} · ` : '';
-        refs.appendChild(el('span', null, `原訊 ${item.published || '發布日未核'} · ${original}收件 ${item.received} · 查核 ${item.checked}`));
+        const dates = el('div', 'daily-dates');
+        dates.appendChild(el('span', null, `原訊 ${item.published || '發布日未核'}`));
+        if (item.link || item.original) dates.appendChild(el('span', null, `原件 ${item.original || '日期未核'}`));
+        dates.appendChild(el('span', null, `收件 ${item.received}`));
+        dates.appendChild(el('span', null, `查核 ${item.checked}`));
+        refs.appendChild(dates);
         for (const [url, label] of new Map([[item.source, '原訊'], [item.link, '追查原件']])) {
           if (!url || !/^https:\/\//i.test(url)) continue;
           const a = el('a', null, label + ' ↗');
@@ -3965,6 +3976,14 @@ function dailyResearch(checked) {
           a.rel = 'noopener noreferrer';
           refs.appendChild(a);
         }
+        const line = targets.get(item);
+        if (line) {
+          line.after(refs);
+          continue;
+        }
+        const card = el('article', 'thin-card');
+        const label = item.in_focus ? item.in_focus + ' · 逐檔查核來源' : item.note;
+        card.appendChild(el('p', null, (item.supplement ? '補查｜' : '') + label));
         card.appendChild(refs);
         more.appendChild(card);
       }
@@ -3975,7 +3994,7 @@ function dailyResearch(checked) {
 }
 
 function dailyReading(sec, thin, checked = {}) {
-  const {more, sources} = dailyResearch(checked);
+  const {more, sources} = dailyResearch(checked, sec);
   const headings = [...sec.querySelectorAll('h4')];
   const unique = (pattern) => {
     const hits = headings.filter(node => pattern.test(node.textContent.trim()));

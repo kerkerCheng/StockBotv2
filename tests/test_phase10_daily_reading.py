@@ -22,12 +22,12 @@ function el(tag, cls, value) {
   const parts = [];
   return {tag, cls, parts, get childElementCount(){return parts.length},
     get textContent(){return [value||'',...parts.map(x=>x.textContent)].join('')},
-    appendChild(x){parts.push(x)}, append(...nodes){parts.push(...nodes)},
+    appendChild(x){parts.push(x); x.after=y=>parts.splice(parts.indexOf(x)+1,0,y)}, append(...nodes){parts.push(...nodes)},
     setAttribute(k,v){this[k]=v}, addEventListener(k,fn){this[k]=fn},
     getBoundingClientRect(){return {top:250}},
     focus(){focus=this},
     querySelector(k){return this.querySelectorAll(k)[0]},
-    querySelectorAll(k){return parts.flatMap(n=>[...(n.tag===k?[n]:[]),...n.querySelectorAll(k)])}
+    querySelectorAll(k){return parts.flatMap(n=>[...(n.tag===k||('.'+n.cls===k)?[n]:[]),...n.querySelectorAll(k)])}
   };
 }
 const mdInline = s=>el('span','',s), inlineWithCites = mdInline;
@@ -37,10 +37,10 @@ function view(text, batch, checked) {
   app.appendChild(el('h1',null,'每日'));
   const sec = el('section','daily-brief');
   sec.appendChild(plainText(text));
-  const original = sec.textContent;
+  const original = sec.querySelectorAll('.pt-line').map(n=>n.textContent);
   dailyReading(sec, dailyThinCards(batch), checked);
   eq(app.parts.filter(p=>p===sec).length,1);
-  eq(sec.textContent,original);
+  eq(sec.querySelectorAll('.pt-line').map(n=>n.textContent),original);
   return app.querySelector('nav')?.parts.map(x=>x.textContent) || [];
 }
 const decide = '### ③ 待你決定（含待核）';
@@ -74,17 +74,37 @@ const report = {note:'新題尚待確認', published:'12/20', original:'12/19', 
                 source:'https://example.org/source', link:'https://example.org/report'};
 const brief = {...report, note:'短版已有', shown:true};
 const sources = [{title:'原始公告', url:report.source}, {title:'內部路徑',url:'file:///test'}];
-eq(view(next, batch, {research:[[brief, report],[brief]], sources}), ['下一次研究','A 軌薄卡','查核明細','同批來源']);
-eq(app.querySelectorAll('h2').slice(-2).map(n=>n.textContent), ['本輪查核 · 短版以外','同批來源']);
+eq(view(next+'\n追查紀錄 短版已有', batch, {research:[[brief, report]], sources}), ['下一次研究','A 軌薄卡','查核明細','同批來源']);
+eq(app.querySelectorAll('h2').slice(-2).map(n=>n.textContent), ['查核明細與來源','同批來源']);
 for (const [i, target] of app.querySelectorAll('h2').slice(-2).entries()) {
   app.querySelector('nav').parts[2+i].click();
   eq(focus===target,true);
 }
-eq(app.querySelectorAll('a').slice(3).map(n=>n.href), [report.source,report.link,report.source]);
-eq(app.textContent.includes('短版已有'),false);
+eq(app.querySelectorAll('a').map(n=>n.href),
+   [brief.source,brief.link,sample.url,sample.url,sample.url,report.source,report.link,report.source]);
+eq(app.textContent.split('短版已有').length,2);
 eq(app.textContent.split('新題尚待確認').length,2);
 eq(app.textContent.includes('同一份申報，分題核對'),true);
-eq(view('',null,{research:[[brief]], sources:sources.slice(1)}),[]);
+// 先前寄完才查核的兩筆，短版有原句、當日市場來源為空，仍能逐句開回原件。
+const late = {...brief,note:'第二筆查核',source:'https://example.org/b',link:'https://example.org/c'};
+eq(view(brief.note+'\n'+late.note,null,{research:[[late],[brief]],sources:sources.slice(1)}),[]);
+const rows = app.querySelector('.daily-brief').querySelector('.plain-text').parts;
+eq(rows.map(n=>n.tag),['div','div','div','div']);
+eq(rows[1].querySelectorAll('a').map(a=>a.href),[brief.source,brief.link]);
+eq(rows[3].querySelectorAll('a').map(a=>a.href),[late.source,late.link]);
+eq(app.querySelectorAll('a').every(a=>a.target==='_blank'&&a.rel==='noopener noreferrer'),true);
+eq(rows[1].textContent.includes('查核 12/22'),true);
+eq(app.textContent.split(late.note).length,2);
+// 混合句與重複句無法唯一對位時，分題顯示，不可只取第一題或掛錯行。
+for (const line of [brief.note+' ／ '+late.note, brief.note+'\n'+brief.note+'\n'+late.note+'\n'+late.note]) {
+  eq(view(line,null,{research:[[brief,late]]}),['查核明細']);
+  eq(app.querySelector('.daily-brief').querySelectorAll('a').length,0);
+  eq(app.querySelectorAll('a').map(a=>a.href),[brief.source,brief.link,late.source,late.link]);
+}
+eq(view(brief.note,null,{research:[[{...brief,link:brief.source}]]}),[]);
+eq(app.querySelectorAll('a').map(a=>a.href),[brief.source]);
+eq(view(brief.note,null,{research:[[{...brief,source:'file:///private',link:'javascript:void(0)'}]]}),[]);
+eq(app.querySelectorAll('a').length,0);
 eq(view('',null,{research:[[{...brief,in_focus:'3167.TW'}]]}),['查核明細']);
 eq(app.textContent.includes('3167.TW · 逐檔查核來源'),true);
 eq(app.textContent.includes('短版已有'),false);
