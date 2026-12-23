@@ -397,16 +397,19 @@ def test_market_events_list_every_item_the_radar_took_say_what_it_left_and_flag_
     receipt = {"summary": {"searches": 34, "new": 4, "new_market": 2, "new_theme": 2, "new_watch": 0},
                "accepted": [
                    {"scope": "market", "title": "Google signs 3.6GW deal with Constellation", "fact": "Google 與 Constellation 簽 3.6GW"},
-                   {"scope": "market", "title": "LG Electronics Secures Supply Agreement to Advance AI Data Center Cooling Business",
+                   {"scope": "market", "lead_id": "lg", "title": "LG Electronics Secures Supply Agreement to Advance AI Data Center Cooling Business",
                     "fact": "LG 與 AIR 簽冷水機多年期供應協議"},
                    {"scope": "theme", "title": "奇鋐9月營收首破200億大關 連3月創新高", "fact": "奇鋐 9 月營收 210.18 億元"},
                    {"scope": "theme", "title": "Agility Robotics & Fort Robotics Expand Partnership", "fact": "Agility 與 FORT 擴大合作"}],
                "rejected": [{"url": "https://www.sivers-semiconductors.com/press/notice-egm", "reason": "duplicate"}]}
-    recent = [{"title": "AIR AND LG SUPPLY AGREEMENT AIMS TO ADVANCE AI DATA CENTER COOLING BUSINESS IN NORTH AMERICA",
+    recent = [{"lead_id": "air", "title": "AIR AND LG SUPPLY AGREEMENT AIMS TO ADVANCE AI DATA CENTER COOLING BUSINESS IN NORTH AMERICA",
                "_date": "2026-10-07"},
               {"title": "TSMC hits another record but Nvidia and Apple demand may become its next problem", "_date": "2026-10-07"}]
     digest_saved = {"events": [{"text": "台積電 2 奈米訂單上調", "lead_ids": ["lead_tsmc_yesterday"]}]}
-    lines = events_block(digest=digest_saved, receipt=receipt, digest_problem=None, radar_problem=None, recent_accepted=recent)
+    leads = {"lg": {"refs": {"radar_entities": ["LG Electronics", "AIR Control Concepts"]}},
+             "air": {"refs": {"radar_entities": [" lg electronics "]}}}
+    lines = events_block(digest=digest_saved, receipt=receipt, digest_problem=None, radar_problem=None,
+                         recent_accepted=recent, radar_leads=leads)
     assert "收 4 則" in lines[1] and "沒收 1" in lines[1]
     body = lines[2:]
     assert len([x for x in body if x.startswith("- ") and " → " in x]) == 4          # 收下的每一則都列
@@ -419,6 +422,32 @@ def test_market_events_list_every_item_the_radar_took_say_what_it_left_and_flag_
     titled = events_block(digest=None, receipt=receipt, digest_problem=None, radar_problem=None,
                           lead_titles={"lead_sivers": "Sivers 臨時股東會通知"})
     assert titled[-1] == "-# 沒收：Sivers 臨時股東會通知——lead 裡已經有這個網址"
+
+
+def test_repeat_hint_checks_names_before_comparing_similar_disclosure_headers() -> None:
+    from crons.daily_brief import events_block
+
+    today = {"lead_id": "cooling", "title": "各 位 2026年12月21日 会社名 株式会社アクリート 代表者名 代表取締役社長 株本",
+             "fact": "新潟機房開始運轉", "scope": "market"}
+    receipt = {"summary": {"new": 1}, "accepted": [today]}
+    recent = [{"lead_id": "inp", "_date": "2026-12-22",
+               "title": "各 位 2026年12月15日 会社名 ＪＸ金属株式会社 代表者名 代表取締役社長 林 陽"}]
+    leads = {"cooling": {"refs": {"radar_entities": ["株式会社アクリート", "NVIDIA"]}},
+             "inp": {"refs": {"radar_entities": ["ＪＸ金属株式会社"]}}}
+
+    def render():
+        return "\n".join(events_block(digest=None, receipt=receipt, digest_problem=None, radar_problem=None,
+                                      recent_accepted=recent, radar_leads=leads))
+
+    assert "新潟機房開始運轉" in render() and "可能跟" not in render()
+    recent.append({"lead_id": "partner", "_date": "2026-12-21", "title": today["title"]})
+    for bad in (None, {}, {"refs": {"radar_entities": "NVIDIA"}}, {"refs": {"radar_entities": [" ", None]}}):
+        leads["partner"] = bad
+        assert "可能跟" not in render()
+    leads["partner"] = {"refs": {"radar_entities": ["NVIDIA"]}}
+    assert "可能跟 12-21" in render()
+    recent[-1]["title"] = "採購門市零售設備"
+    assert "可能跟" not in render()
 
 
 def test_health_folds_the_quota_into_one_line_and_names_other_failures() -> None:

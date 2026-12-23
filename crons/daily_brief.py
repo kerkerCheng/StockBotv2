@@ -357,7 +357,7 @@ RADAR_REJECT_WORDS: Mapping[str, str] = {
     "invalid": "欄位不合法", "published_unparsed": "發布日讀不出來", "theme_unknown": "題材對不上",
     "relates_to_unknown": "在盯的條件對不上", "scope_unknown": "層別讀不懂",
 }
-#: 「可能是同一件事」：今天收下的標題與前幾天收下的標題，詞（英文）／兩字組（中日韓）重疊到這個比例就標出來——
+#: 「可能是同一件事」：兩邊雷達有共同具名主體，且標題詞（英文）／兩字組（中日韓）重疊到這個比例才標——
 #: 只標「可能」，不判定、不擋（同一件事換了網址會再被收一次：2026-10-08 LG 冷水機合約 10-07 收 PR Newswire、10-08 收 LG 官網）。
 REPEAT_LOOKBACK_DAYS = 3
 REPEAT_TITLE_OVERLAP = 0.5
@@ -374,10 +374,27 @@ def _title_tokens(title: Any) -> set[str]:
     return words | {cjk[i:i + 2] for i in range(len(cjk) - 1)}
 
 
-def _possible_repeat(item: Mapping[str, Any], recent: Sequence[Mapping[str, Any]]) -> Mapping[str, Any] | None:
+def _radar_names(item: Mapping[str, Any], leads: Mapping[str, Any]) -> set[str]:
+    """按原收件識別取當時列名。公告抬頭、共用題材或公司代號都不能代替具名主體。"""
+    key = item.get("lead_id")
+    lead = leads.get(key) if isinstance(key, str) and key.strip() else None
+    refs = lead.get("refs") if isinstance(lead, Mapping) else None
+    names = refs.get("radar_entities") if isinstance(refs, Mapping) else None
+    if not isinstance(names, list):
+        return set()
+    return {s.strip().casefold() for s in names if isinstance(s, str) and s.strip()}
+
+
+def _possible_repeat(item: Mapping[str, Any], recent: Sequence[Mapping[str, Any]],
+                     leads: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    names = _radar_names(item, leads)
+    if not names:
+        return None
     mine = _title_tokens(item.get("title"))
     best, best_ratio = None, 0.0
     for old in recent:
+        if names.isdisjoint(_radar_names(old, leads)):
+            continue
         theirs = _title_tokens(old.get("title"))
         if not mine or not theirs:
             continue
@@ -453,12 +470,13 @@ def radar_item_tail(row: Mapping[str, Any] | None, proposals: Sequence[Mapping[s
 def events_block(*, digest: Mapping[str, Any] | None, receipt: Mapping[str, Any] | None,
                  digest_problem: str | None, radar_problem: str | None,
                  recent_accepted: Sequence[Mapping[str, Any]] = (),
+                 radar_leads: Mapping[str, Any] | None = None,
                  lead_titles: Mapping[str, str] | None = None,
                  impact: Mapping[str, Any] | None = None,
                  lead_states: Mapping[str, str] | None = None,
                  baseline: tuple[int, int] | None = None, checked=None, mentions=None) -> list[str]:
     """② 市場大事：**今天雷達收下的每一則都列**（完整事實 → 現在的處置，下一行小字是 LLM 看過的結果），沒收的附理由，
-    跟前幾天收過的標題很像的標「可能是同一件事」。
+    與前幾天收過的事件有共同具名主體且標題相似才標「可能是同一件事」。
 
     2026-10-08 使用者：「tldr 只有三則，但你說收四則……還是 tldr 就把收的都包含上去？如果沒收但想讓我知道的就再註明」。
     原本這裡印 LLM 摘要的「市場大事」——最多 3 句、取材是過去 26 小時的所有 lead，所以會漏掉今天收的、又夾進昨天收的。
@@ -528,7 +546,7 @@ def events_block(*, digest: Mapping[str, Any] | None, receipt: Mapping[str, Any]
             if (checked.get(lead_id) or {}).get("note"):
                 tail = "研究前的比對｜" + ("未連到既有問題" if tail == "沒碰到我們" else tail)
         line = f"- {fact} → {SHORT_STATE_WORDS.get(str(status), str(status or 'lead 不在'))}"
-        repeat = _possible_repeat(item, recent_accepted)
+        repeat = _possible_repeat(item, recent_accepted, radar_leads or {})
         if repeat is not None:
             line += f"（⚠ 可能跟 {str(repeat.get('_date', ''))[5:]} 收過的是同一件事）"
         lines.extend([line, f"-# {tail}"])
@@ -1177,18 +1195,21 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
                            digest_problem=digest_problem, since=since, processing=processing,
                            checked=digest_checks, radar_ids=radar_ids, mentions=lead_mentions)
 
-    def lead_field(ids: set[str], field: str) -> dict[str, str]:
+    def events_part() -> list[str]:
         try:
             leads = load_store().get("leads") or {}
-            return {lid: str((leads.get(lid) or {}).get(field) or "") for lid in ids}
+            if not isinstance(leads, Mapping):
+                leads = {}
         except Exception:  # noqa: BLE001 — 讀不到就印網址／「lead 不在」，不帶走整塊
-            return {}
+            leads = {}
 
-    def events_part() -> list[str]:
+        def lead_field(ids: set[str], field: str) -> dict[str, str]:
+            return {lid: str(leads[lid].get(field) or "") for lid in ids if isinstance(leads.get(lid), Mapping)}
+
         accepted = {str(a.get("lead_id")) for a in (receipt or {}).get("accepted") or () if isinstance(a, Mapping)}
         rejected = {str(r.get("lead_id")) for r in (receipt or {}).get("rejected") or () if isinstance(r, Mapping)}
         return events_block(digest=digest, receipt=receipt, digest_problem=digest_problem, radar_problem=radar_problem,
-                            recent_accepted=recent_radar_accepted(heartbeat_dir, today),
+                            recent_accepted=recent_radar_accepted(heartbeat_dir, today), radar_leads=leads,
                             lead_titles=lead_field(rejected, "title"), impact=impact,
                             lead_states=lead_field(accepted, "status"), baseline=radar_baseline(heartbeat_dir, today),
                             checked=radar_checks if receipt is not None else digest_checks, mentions=market_mentions)
