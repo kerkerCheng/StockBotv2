@@ -57,6 +57,8 @@ Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json    # 每步 st
 
 先核提議與初篩、同件多題及公司歸屬，再驗開工、命令中斷、研究失敗仍交短版、防重寄與同批閱讀。另驗會後原件、追源日期碰上逐件初篩、反證待核時的晨查名單。檢查跳過項目，未執行的路徑列為未驗。清單內的案例改名時同步更新，測試找不到須排查，不能刪掉案例當作通過。
 
+查 `python -B -m scripts.codex_daily_acceptance --date YYYY-MM-DD`。先看 `brief_send` 的寄件回報，再看 `delivery.text_verified` 和 `parts` 是否已核實際寄出的文字及段數。研究晚到時用保留的實寄版。薄卡 `cards` 和可讀的同批查核題數 `research` 依封存明細顯示，`null` 表示未提供或未核實，錯誤另看 `errors`。零題不能推論該輪沒做事。另核 `drain_run` 和實際收尾，開固定對話與 APP 核對內容。這個指令不驗手機是否送達。
+
 薄卡用 `python -B -m pytest -q tests/test_phase10_thin.py` 補驗。對同一批的固定對話、APP 每日與有連回的公司列，分別核對「推翻假設」和「原敘事反證條件」。同文只印一次並註明兩種用途。一條直接顯示，多條展開後逐句核。無法證明當時主體與敘事版本不帶入條件，舊晨報不從今天的帳補寫。反證條件只說明哪件事會推翻看法，是否觸及另由研究判讀。
 
 核對真實交接時，在每日候選板更新後讀 `python -m crons.focus packet --page 0`。會後問題與 `python -m engine_b.cli drain --supplements --limit 12 --json` 共用原線索和回覆版本。補查暫無餘額時，晨查仍會帶出自己名單上的問題。比對原文、前版與判斷，核對收尾與 APP 實際顯示。查到一份簡報不代表所有場次都有新結論。

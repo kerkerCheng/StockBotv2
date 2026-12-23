@@ -4,7 +4,7 @@ from datetime import date, datetime, timezone
 
 import pytest
 
-from crons import codex_step, daily_task, llm_step
+from crons import codex_step, daily_task, early_cards, llm_step
 from engine_b import radar, routine_config
 from scripts.codex_daily_acceptance import inspect_day
 
@@ -55,7 +55,20 @@ def _make_run(tmp_path, *urls):
         _save(out / f"{kind}_{daily.date}.json", {"date": daily.date, "status": status, "claimed_at": now.isoformat(),
                                                     "at": now.isoformat(), "started_at": now.isoformat(),
                                                     "finished_at": now.isoformat()})
+    _bind_brief(daily)
     return daily
+
+
+def _bind_brief(daily, text="ok", **bundle):
+    out, day = daily.out_dir, daily.date
+    (out / f"brief_{day}.md").write_text(text, encoding="utf8")
+    early_cards.freeze(out / f"early_cards_{day}.json", day, text, dict(cards=[], **bundle))
+    path = out / f"brief_send_{day}.json"
+    send = json.loads(path.read_bytes())
+    send.update(early_cards_digest=early_cards.file_digest(out, day),
+                receipt=dict(status="sent", sent_parts=2, total_parts=2, brief_digest=early_cards._digest(text)))
+    _save(path, send)
+    return send
 
 
 def _apply_radar(daily, *urls):
@@ -200,6 +213,60 @@ def test_accepts_six_real_proposal_records_with_no_assumed_model(run):
     assert result["status"] == "ok", result
     assert all(t["actual_models"] == [] and t["usage_reported"] == 1 for t in result["tasks"].values())
     assert inspect_day(date(2026, 12, 18), run.out_dir)["status"] == "pending"
+
+
+@pytest.mark.parametrize("damage", ["partial", "missing", "replaced", "cards", "research"])
+def test_sent_requires_readable_delivery(run, damage):
+    send = _bind_brief(run, "**本輪查核**" if damage == "research" else "**A 軌薄卡**")
+    if damage == "partial":
+        send["receipt"]["sent_parts"] = 1
+    elif damage == "missing":
+        send.pop("receipt")
+    elif damage == "replaced":
+        (run.out_dir / f"brief_{run.date}.md").write_text("另一版", encoding="utf8")
+    elif damage == "cards":
+        (run.out_dir / f"early_cards_{run.date}.json").write_text("{}", encoding="utf8")
+    _save(run.out_dir / f"brief_send_{run.date}.json", send)
+    report = check(run)
+    assert report["brief_send"] == "sent" and report["status"] == "failed"
+    assert report["delivery"]["text_verified"] == (damage in ("cards", "research"))
+    assert report["delivery"]["research"] is None
+
+
+def test_delivery_preserves_verified_copy_after_late_refresh(run):
+    send = _bind_brief(run, "**A 軌薄卡** 早上寄出的版本")
+    early_cards.preserve_sent(run.out_dir, run.date, send)
+    (run.out_dir / f"brief_{run.date}.md").write_text("收尾新版", encoding="utf8")
+    (run.out_dir / f"early_cards_{run.date}.json").write_text("{}", encoding="utf8")
+    report = check(run)
+    assert report["status"] == "ok"
+    assert report["delivery"]["text_verified"] and report["delivery"]["parts"] == 2
+    assert report["delivery"]["cards"] == 0 and report["delivery"]["research"] is None
+
+
+@pytest.mark.parametrize("text,expected", [("舊版文字", "ok"), ("**A 軌薄卡**", "failed"),
+                                           ("**本輪查核**", "failed")])
+def test_delivery_legacy_text_does_not_claim_missing_details(run, text, expected):
+    send = _bind_brief(run, text)
+    send.pop("early_cards_digest")
+    _save(run.out_dir / f"brief_send_{run.date}.json", send)
+    report = check(run)
+    assert report["status"] == expected
+    assert report["delivery"] == dict(text_verified=True, parts=2, cards=None, research=None)
+
+
+@pytest.mark.parametrize("same_run", [False, True])
+def test_delivery_requires_current_run_before_counting_research(run, same_run):
+    history = dict(run_id=run.run_id if same_run else "另一輪", rows={}, groups=[], shown=[], sources=[],
+                   since=f"{run.date}T00:00:00+08:00", until=f"{run.date}T06:00:00+08:00")
+    _bind_brief(run, "**本輪查核**", research=history)
+    report = check(run)
+    assert report["delivery"]["text_verified"] and report["delivery"]["cards"] == 0
+    if same_run:
+        assert report["status"] == "ok" and report["delivery"]["research"] == 0
+    else:
+        assert report["status"] == "failed" and report["delivery"]["research"] is None
+        assert "實寄查核明細未對上本輪 Daily" in report["errors"]
 
 
 def test_radar_refusal_keeps_step_evidence_even_without_a_proposal(run):

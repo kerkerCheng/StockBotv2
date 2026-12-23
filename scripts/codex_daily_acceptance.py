@@ -287,6 +287,36 @@ def _task(folder, day, run, rows, index):
     return data
 
 
+def _delivery(folder, stamp, send, run_id, errors):
+    """寄件狀態照錄，另核實際可讀的版本。未封存的明細不能算成零筆。"""
+    from crons import early_cards
+
+    result = dict(text_verified=False, parts=None, cards=None, research=None)
+    try:
+        text = early_cards.sent_text(folder, stamp, send)
+    except ValueError:
+        errors.append("實寄短版與完整分段收據未對上")
+        return result
+    result.update(text_verified=True, parts=send["receipt"]["sent_parts"])
+    # 舊版短報沒有提供薄卡或查核明細，驗收範圍只到實寄文字。
+    if not send.get("early_cards_digest") and "**A 軌薄卡**" not in text and "**本輪查核**" not in text:
+        return result
+    batch = early_cards.read(folder, stamp, text, send=send)
+    if batch.get("error"):
+        errors.append(batch["error"])
+        return result
+    if "cards" in batch:
+        result["cards"] = len(batch["cards"])
+    if batch.get("research_error"):
+        errors.append(batch["research_error"])
+    elif "research" in batch:
+        if batch.get("run_id") != run_id:
+            errors.append("實寄查核明細未對上本輪 Daily")
+        else:
+            result["research"] = sum(len(group) for group in batch["research"])
+    return result
+
+
 def inspect_day(day: date, folder: Path = OUT_DIR, *, leads_path: Path | None = None) -> dict:
     stamp = day.isoformat()
     report = {"date": stamp, "status": "pending", "tasks": {}, "errors": [], "other_steps": {}}
@@ -358,6 +388,8 @@ def inspect_day(day: date, folder: Path = OUT_DIR, *, leads_path: Path | None = 
             report[name] = "pending"
         except (OSError, KeyError, ValueError, TypeError):
             report[name] = "invalid"
+    if report["brief_send"] == "sent":
+        report["delivery"] = _delivery(folder, stamp, receipts["brief_send"], run["run_id"], errors)
     triage = report["tasks"].get("triage", {})
     ids = triage.pop("deferred_ids", [])
     waiting = False

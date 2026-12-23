@@ -1213,6 +1213,21 @@ INTAKE　Z2，沿用 10A、C 的閱讀及交付邊界。R2 限本次跨日與版
 | Non-blocking debt | 韓國原始品項附件和臺灣發行人單筆公告仍有取件限制，未以摘要當一手。讀取對話不證明使用者在手機上已讀 |
 | Suggested next Step | 下一輪核 Nscale 同批查核與來源、科際及遠地的未核界線，併核 §2.28 與 §2.30。既定 9E、10D 及結案要求不變 |
 
+### 2.32　10A.2　白天驗收實寄內容（12/23）
+
+**HUMAN SUMMARY**　原手動驗收只檢查外層的寄件狀態及文字檔非空。副本把兩段減成一段、移掉內層收據或替換文字，仍可能報通過。現在直接用實寄閱讀端的 `sent_text` 和 `read`，分開說明核到的段數、薄卡及研究題數。當下新版與早上內容不同時，仍能核對保留的原版。先前沒有提供明細的晨報只驗文字，不報零題。
+
+| 欄 | STEP_RESULT |
+|---|---|
+| Current Phase | 10 Daily 第一眼與 Alpha 早期發現 |
+| Current Step | 10A.2 手動驗收與每日快測，見 [白天驗證](../OPERATIONS.md#daily-smoke) |
+| Zoom / Review | Z1／R1，限既有手動驗收 CLI 及測試。沿用原投遞與版本判準，不改時間政策、排程、寫入、研究、發送或任何無人執行入口 |
+| Verdict | GO 限手動健檢，無新權限。撤回只需還原該 CLI、測試與文件 |
+| Acceptance status | 七天實寄回讀，12/17–19 未提供明細，12/20–23 分別有 20、23、26、26 張薄卡。12/23 實寄 7 段，研究明細可核 0 題，同輪研究仍報失敗。該日副本少一段、改檔、晚到更新及薄卡不符均分別重驗，另核同一份申報兩題。白天快測 225 項，驗收、Daily、寄送、一致性等五檔 280 項，兩組有重疊。查 `python -m scripts.codex_daily_acceptance --date 2026-12-23` |
+| Blocking findings | 本項無。自動研究未完整跑完，仍待實例驗收 |
+| Non-blocking debt | 手動驗收到可讀版本，不能代替正式對話、APP 或手機實際閱讀 |
+| Suggested next Step | 12/24 比對實寄原件、研究覆蓋、固定對話及 APP，並核候補去處。若未有自然樣本，保留未驗 |
+
 ### 3　結案 WORK_REQUEST
 
 由乾淨 context 的唯讀 reviewer 對交付 diff、原件到等待的查證及規則邊界出具 verdict。跑相關 pytest、完整測試、`python -m audit invariants`、[歷史失敗矩陣 §9](../refactor/historical-failure-matrix.md)與 ROADMAP 第九項。查無證據之前不得宣稱跨日成功、沒有漏接或已可寫入。不得代改、提交、授權。NO_GO 停等使用者。結案寫交接後停止，不自開下一 Phase。
