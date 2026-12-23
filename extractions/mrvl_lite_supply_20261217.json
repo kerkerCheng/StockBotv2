@@ -1,0 +1,90 @@
+{
+  "claims": [
+    {
+      "confidence": 0.5,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "每季核對雙方 10-Q、10-K、合併進度與交易文件。若任一方更正供貨方向、披露供貨終止，或交割後改為內部供應，48 小時內重核原文與生效日，提交供貨關係更正並重讀光模組 DSP 層。",
+      "id": "mrvl_lite_supply_20261217_cl1",
+      "source_ids": [
+        "mrvl_lite_supply_20261217_s1"
+      ],
+      "statement": "Marvell 長期供應 Lumentum 數位訊號處理器、驅動器與跨阻放大器，是主要供應商之一。",
+      "subject_id": "e1"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.5,
+      "dst_id": "co:lumentum",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "mrvl_lite_supply_20261217_s1"
+      ],
+      "src_id": "co:marvell_technology"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "device_chip",
+      "aliases": [
+        "MRVL",
+        "Marvell"
+      ],
+      "attributes": {
+        "ticker": "MRVL"
+      },
+      "confidence": 0.95,
+      "id": "co:marvell_technology",
+      "name": "Marvell Technology",
+      "role": null,
+      "source_ids": [
+        "mrvl_lite_supply_20261217_s1"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "device_chip",
+      "aliases": [
+        "LITE",
+        "Lumentum Holdings",
+        "Lumentum Holdings Inc."
+      ],
+      "attributes": {
+        "concentration_score": null,
+        "ramp_difficulty_intrinsic": 5,
+        "ticker": "LITE"
+      },
+      "confidence": 0.9,
+      "id": "co:lumentum",
+      "name": "Lumentum",
+      "role": "bottleneck_supplier",
+      "source_ids": [
+        "mrvl_lite_supply_20261217_s1"
+      ],
+      "type": "Company"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "mrvl_lite_supply_20261217",
+    "evidence_tier": 1,
+    "origin_entity": "Marvell Technology, Inc.",
+    "permission_basis": "SEC 公開聯合委託書，只取合併背景中足以識別供貨方向與產品的一段。",
+    "published_at": "2026-12-17",
+    "publisher": "SEC EDGAR",
+    "retrieved_at": "2026-12-23",
+    "source_type": "filing",
+    "storage_permission": "repo_excerpt",
+    "title": "Marvell Technology, Inc. Form S-4/A — Background of the Merger",
+    "url": "https://www.sec.gov/Archives/edgar/data/1835632/000110465926138474/tm2630233-6_s4a.htm"
+  },
+  "sources": [
+    {
+      "id": "mrvl_lite_supply_20261217_s1",
+      "locator": "S-4/A 0001104659-26-138474，Background of the Merger 首段。庫內 mrvl_s4a_20261217_lumentum_shares_terms_projections_excerpt.txt 第 65 行。",
+      "quote": "Marvell’s long-standing role as a major supplier to Lumentum of digital signal processors (DSPs), drivers and transimpedance amplifiers (TIAs)"
+    }
+  ]
+}

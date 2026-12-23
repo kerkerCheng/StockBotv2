@@ -1,0 +1,11 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/1835632/000110465926138474/tm2630233-6_s4a.htm
+
+Excerpt:
+SOURCE: Marvell Technology Inc. Form S-4/A
+URL: https://www.sec.gov/Archives/edgar/data/1835632/000110465926138474/tm2630233-6_s4a.htm
+PUBLISHED: 2026-12-17
+RETRIEVED: 2026-12-23
+STORAGE: repo_excerpt
+
+[Background of the Merger]
+Marvell’s long-standing role as a major supplier to Lumentum of digital signal processors (DSPs), drivers and transimpedance amplifiers (TIAs)
