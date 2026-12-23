@@ -1,12 +1,79 @@
+from copy import deepcopy
 from datetime import date, datetime
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from scripts.phase10_funnel import _attachments, _batch_diff, funnel, receipts, source_link
 
-from scripts.phase10_review import check_watch, group_leads, previous_a, unassigned_view, TPE
+from scripts.phase10_review import check_watch, group_leads, previous_a, radar_questions, unassigned_view, TPE
+
+
+@pytest.fixture
+def radar_pair():
+    now = datetime(2026, 12, 23, 11, tzinfo=TPE)
+    registry = SimpleNamespace(has_company=lambda cid: cid in {"co:c", "co:d"},
+                               company=lambda cid: SimpleNamespace(display_name="CoreWeave <測試>"))
+    old = dict(lead_id="old", status="parked", refs=dict(
+        trace_trigger_kind="primary_source_signal", trace_trigger_entities=["co:c"],
+        trace_next_trigger="CoreWeave 下一季 10-Q backlog 揭露", trace_status="partial",
+        trace_requires_user=False))
+    watch = dict(watch_id="ew_0037", kind="entity_filing_signal", status="active",
+                 created_at="2026-10-08T01:33:48+00:00", expires="2026-12-25",
+                 entities=["co:c"], wake_lead="old")
+    new = dict(lead_id="news", source="web_radar:new", status="triaged_no_go",
+               url="https://investors.coreweave.com/results", triage=dict(decision="no_go"),
+               first_seen="2026-11-12T21:39:00+00:00", published_at="2026-11-10",
+               refs=dict(radar_fact="季末 backlog <原文>", radar_company_ids=["co:c"]))
+    return {"old": old, "news": new}, [watch], registry, now
+
+
+def test_radar_follows_existing_questions_without_changing_new_topic_triage(radar_pair):
+    rows, watches, registry, now = radar_pair
+    for lid, expires in (("later", "2026-12-31"), ("today", "2026-12-23"), ("week", "2026-12-30")):
+        rows[lid] = dict(rows["old"], lead_id=lid)
+        watches.append(dict(watches[0], watch_id=lid, wake_lead=lid, expires=expires))
+    rows["news"]["company_id"] = "co:c"  # 同一公司有兩種定位仍只計一次
+    before = deepcopy((rows, watches))
+    html = radar_questions(rows, watches, registry, now)
+    assert (rows, watches) == before
+    assert "1 則收件，對到 4 條等待，共 4 組" in html and "今天至 2026-12-30 到期 · 3 條" in html
+    assert html.index("到期 2026-12-23") < html.index("ew_0037") < html.index("到期 2026-12-30")
+    assert html.index("到期 2026-12-30") < html.index("較晚到期 · 1 條") < html.index("到期 2026-12-31")
+    assert "2026/11/13 收到 · 初篩未過" in html and html.count(rows["news"]["url"]) == 4
+    assert "&lt;測試&gt;" in html and "&lt;原文&gt;" in html and "CoreWeave 下一季" in html
+
+
+@pytest.mark.parametrize("change", [
+    lambda o, n, w: o["refs"].update(trace_requires_user=True),
+    lambda o, n, w: o["refs"].update(trace_gap="resolved"),
+    lambda o, n, w: o.update(transitions=[dict(research_public=False)]),
+    lambda o, n, w: o["refs"].pop("trace_trigger_entities"),
+    lambda o, n, w: n["refs"].update(radar_company_ids=["co:d"]),
+    lambda o, n, w: n["refs"].update(radar_company_ids=["co:c", "co:unknown"]),
+    lambda o, n, w: n["refs"].update(trace_gap="restricted"),
+    lambda o, n, w: n.update(transitions=[dict(research_public=False)]),
+    lambda o, n, w: n.update(first_seen="2026-09-01T00:00:00+00:00"),
+    lambda o, n, w: n.update(published_at="2026-10-07"),
+    lambda o, n, w: n.update(content_updated_at="2026-12-26T00:00:00+00:00"),
+    lambda o, n, w: n.update(published_at=None),
+    lambda o, n, w: w[0].update(consumed_leads=["news"]),
+    lambda o, n, w: w[0].update(created_at="2026-10-08"),
+    lambda o, n, w: w[0].update(expires="2026-12-22"),
+    lambda o, n, w: w[0].update(until="2026-12-24"),
+    lambda o, n, w: w[0].update(entities=["co:c", "co:d"]),
+    lambda o, n, w: w.append(dict(w[0])),
+    lambda o, n, w: w.append(dict(w[0], status="fired", watch_id="other")),
+])
+def test_radar_does_not_show_a_pair_when_unverified(radar_pair, change):
+    rows, watches, registry, now = radar_pair
+    assert "ew_0037" in radar_questions(*radar_pair)
+    change(rows["old"], rows["news"], watches)
+    html = radar_questions(rows, watches, registry, now)
+    assert "0 則收件，對到 0 條等待" in html and "核對範圍" in html
+    assert "CoreWeave" not in html and "原文" not in html and "investors.coreweave.com" not in html
 
 
 def test_wait_can_be_missing_ambiguous_late_or_wrong_owner():

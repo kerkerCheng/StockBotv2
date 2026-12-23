@@ -7,8 +7,8 @@ from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 
-from engine_b import event_watch
-from engine_b.early_research import wait_date
+from engine_b import event_watch, lead_state, research_handoff as handoff
+from engine_b.early_research import public_text, wait_date
 from identity.registry import IdentityRegistry
 from scripts.phase10_daily import h, page
 from scripts.phase10_funnel import funnel, receipts, source_link
@@ -74,16 +74,13 @@ def group_leads(leads, ids, now, *, unassigned=None, recent=None, registry=None)
         if stamp > now or stamp.astimezone(TPE).date() < start:
             counts["區間外"] += 1
             continue
-        companies = set((row.get("entities") or {}).get("company_ids") or [])
-        if row.get("company_id"):
-            companies.add(row["company_id"])
+        companies = set(lead_state.given(row))
         # 與 engine_b.impact 的 given 一致，不能用標題、ticker 或相近名稱猜公司。
         radar = set((row.get("refs") or {}).get("radar_company_ids") or [])
         if registry is not None and any(not registry.has_company(cid) for cid in radar):
             raise ValueError(f"雷達公司的識別已無法對回名冊，請核對 {lid}")
         if recent is not None:
             recent.append((stamp.astimezone(TPE), lid, row))
-        companies.update(radar)
         hits = companies & ids
         if not hits:
             if not companies and unassigned is not None:
@@ -174,6 +171,107 @@ def _timing(watch):
 
 def summary(counter):
     return "　".join(f"{h(k)} {v}" for k, v in counter.items()) or "沒有記錄"
+
+
+def radar_questions(rows, watches, registry, now):
+    """只對照現有雷達與仍在等的追源問題。沒有日期回推、重新分類或喚醒。"""
+    today = now.astimezone(TPE).date()
+    soon = (today + timedelta(days=7)).isoformat()
+
+    def public_receipt(row):
+        end = (row.get("transitions") or [{}])[-1]
+        return end.get("research_public", True) is True
+
+    by_company = defaultdict(dict)
+    sources, questions, exclusions = Counter(), Counter(), Counter()
+    for lid, row in rows.items():
+        if not str(row.get("source") or "").startswith("web_radar:"):
+            continue
+        fact = (row.get("refs") or {}).get("radar_fact")
+        if (not lid or row.get("lead_id") != lid or lead_state.title_only(row)
+                or not public_receipt(row) or not lead_state.public_original(row) or not public_text(fact)):
+            sources["未核內容或公開資格"] += 1
+            continue
+        seen = lead_state.verified_first_seen(row, now)
+        published = lead_state.publication(row.get("published_at"))
+        if not seen or not published:
+            sources["日期待核"] += 1
+            continue
+        companies = lead_state.given(row)
+        if not companies or not all(registry.has_company(c) for c in companies):
+            sources["公司待核"] += 1
+            continue
+        sources["可對照"] += 1
+        for cid in companies:
+            by_company[cid][lid] = (seen, published, row)
+
+    ids = Counter(w.get("watch_id") for w in watches)
+    live = Counter(w.get("wake_lead") for w in watches if w.get("status") in {"active", "fired"})
+    panels, linked = [], set()
+    for w in watches:
+        origin, wid = w.get("wake_lead"), w.get("watch_id")
+        if w.get("kind") != "entity_filing_signal" or w.get("status") != "active" or not origin:
+            continue
+        lead = rows.get(origin) or {}
+        refs = lead.get("refs") or {}
+        text = refs.get("trace_next_trigger")
+        targets = w.get("entities")
+        if (not isinstance(targets, list) or not targets
+                or not all(isinstance(c, str) and registry.has_company(c) for c in targets)):
+            questions["公司待核"] += 1
+            continue
+        if (not wid or ids[wid] != 1 or live[origin] != 1 or lead.get("lead_id") != origin
+                or lead.get("status") != "parked" or not text or not public_receipt(lead)
+                or not handoff.public_question(lead) or not refs.get("trace_trigger_entities")
+                or not handoff.same_target(lead, w) or not handoff.same_date(lead, w)):
+            questions["原題或公開資格待核"] += 1
+            continue
+        try:
+            wait_date(w)
+            created = datetime.fromisoformat(w["created_at"])
+            if created > now or event_watch.past_expiry(w, today=today):
+                raise ValueError
+        except (KeyError, ValueError, TypeError):
+            questions["期限或時間待核"] += 1
+            continue
+        related = {lid: item for cid in targets for lid, item in by_company[cid].items()}
+        matches = []
+        for lid, (seen, published, row) in related.items():
+            if lid == origin or lid in (w.get("consumed_leads") or []):
+                exclusions["原件或已消化"] += 1
+            elif seen <= created or (published < created if isinstance(published, datetime)
+                                    else published < event_watch._created_day(w["created_at"], row)):
+                exclusions["早於等待或收件未晚於建題"] += 1
+            else:
+                matches.append((seen, lid, row))
+        if not matches:
+            questions["未比到可對照收件"] += 1
+            continue
+        questions["有同公司收件"] += 1
+        title = "、".join(registry.company(c).display_name or c for c in targets)
+        timing = f'約定回查 {w["until"]}' if w.get("until") else "未另訂回查日"
+        lines = [f'<details><summary><b>{h(title)}</b> · 到期 {h(w["expires"])} · {len(matches)} 則'
+                 f'<br>{h(text)}</summary><small>{h(timing)} · {h(wid)}</small>']
+        for seen, lid, row in sorted(matches, reverse=True):
+            linked.add(lid)
+            decision = (row.get("triage") or {}).get("decision")
+            label = {"go": "初篩通過", "no_go": "初篩未過"}.get(decision, "未見初篩結論")
+            lines.append(f'<p>{seen.astimezone(TPE):%Y/%m/%d} 收到 · {label} · {source_link(row)}'
+                         f'<br>{h(row["refs"]["radar_fact"])}<br><small>{h(lid)}</small></p>')
+        panels.append((w["expires"], wid, "".join(lines) + "</details>", len(matches)))
+
+    panels.sort()
+    close = [p[2] for p in panels if p[0] <= soon]
+    later = [p[2] for p in panels if p[0] > soon]
+    return ('<section id="radar-questions"><h2>雷達有消息，原題仍在等</h2>'
+            f'<p>{len(linked)} 則收件，對到 {len(panels)} 條等待，共 {sum(p[3] for p in panels)} 組。</p>'
+            '<p class="note">按到期日列出現有追源等待建立後的同公司雷達，含七日以前的收件。'
+            '只供回查原件。初篩處理新題，這裡不判定舊題已答、漏追或應該重開。</p>'
+            f'<h3>今天至 {soon} 到期 · {len(close)} 條</h3>'
+            + "".join(close)
+            + (f'<details><summary>較晚到期 · {len(later)} 條</summary>{"".join(later)}</details>' if later else "")
+            + f'<details><summary>核對範圍</summary><p>一手文件追問 ｜ {summary(questions)}</p>'
+              f'<p>雷達收件 ｜ {summary(sources)}</p><p>同公司未列組合 ｜ {summary(exclusions)}</p></details></section>')
 
 
 def early_view(rows, watches, *, company_id=None):
@@ -281,7 +379,8 @@ def report(root, now):
                      f'<p class="label">近七日同公司線索 · 不代表已回答原問題</p>{trail(linked)}</details>')
 
     body = ('<nav><a href="#funnel">初篩與停放</a><a href="#batches">排程對帳</a>'
-            '<a href="#early">早期問題</a><a href="#missing">缺 X</a><a href="#outside">未對到公司</a><a href="#cycle">週期時間差</a>'
+            '<a href="#radar-questions">雷達與舊題</a><a href="#early">早期問題</a><a href="#missing">缺 X</a>'
+            '<a href="#outside">未對到公司</a><a href="#cycle">週期時間差</a>'
             '<a href="#past">曾評估 A</a><a href="#coverage">查核邊界</a></nav>'
             + '<section id="early"><h2>A 軌問題待驗</h2><p>包含名冊外、缺 X 及先前未採用的線索。僅供追問，不改正式軌別。</p>'
             + (early_view(store["leads"], watches["watches"]) or "<p>目前沒有附來源與反證的早期問題。</p>")
@@ -289,6 +388,7 @@ def report(root, now):
             + gate_view(groups, board["side_groups"]["gate_blocked"])
             + funnel(recent, watches["watches"], root)
             + receipts(base / "private/heartbeat", now.date(), store["leads"])
+            + radar_questions(store["leads"], watches["watches"], registry, now)
             + f'<section id="missing"><h2>缺 X · {len(missing)} 份敘事</h2>'
             f'<p>主等待 ｜ {summary(checks)}<br>主等待定期網搜 ｜ {summary(polls)}</p>'
             '<p class="note">新缺 X 主等待預設加入定期網搜。網搜與原本到期重問並行。'
