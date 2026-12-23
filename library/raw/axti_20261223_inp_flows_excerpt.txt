@@ -1,0 +1,26 @@
+AXTI｜磷化銦合格基板與中國出口｜公開資料摘記，核對日 2026-12-23
+數字與位置供回查。發行人轉引的行業試算、預定建設、已交貨分列。
+
+2026-11-26 株洲科能新材料《審核問詢函回覆》8-1-92 至 95，PDF 93–96。https://static.sse.com.cn/stock/disclosure/announcement/c/202611/002186_20261126_LJTA.pdf
+8-1-92 轉引第三方光模組情境，非廠商實績。2027–30 年，依 800G、1.6T、3.2T 排列，出貨萬隻依次 (5000,4600,1300) (4000,8500,3000) (3000,7500,6000) (2500,6000,8000)，每隻 InP 晶片 12、17、17。良率 % (35,20,13) (35,30,13) (35,35,15) (35,35,17)。二吋消耗萬片分列 263.74/601.54/261.54、210.99/741.03/603.55、158.24/560.44/1046.15、131.87/448.35/1230.77。勿再扣上游長晶良率。
+8-1-93 至 95 彙整估算。通美 2026 年產能約 70 萬片二吋，住友相若。珠海鼎泰 2027 年預估出貨約 20 萬片。JX 2026 年估出貨約 15 萬片，下半年產能計畫 27 萬片。鼎泰和 JX 未列出尺寸，估量時應分開測。
+2026-12-23 雲南鍺業再融資可行性分析 pp.2,5，發行預案 pp.17–18。https://static.cninfo.com.cn/finalpage/2026-12-23/1225739018.PDF
+https://static.cninfo.com.cn/finalpage/2026-12-23/1225739016.PDF
+擬新增磷化銦單晶片 100 萬片六英寸當量每年，湖北黃岡 15 萬，建設期 15 個月，雲南昆明 85 萬，30 個月。建成時間、合格量、海外許可未定。舊案折四吋達 45 萬，見 11-18 調研 https://static.cninfo.com.cn/finalpage/2026-11-18/1225676124.PDF 。2027 AOI 年約 18 萬四吋片 https://disc.static.szse.cn/download/disc/disk03/finalpage/2026-11-04/1b654ea9-9c97-4de2-954c-312fd5a58497.PDF
+2026-12-15 JX 決議，pp.1–2。1,200 億日圓，FY2028 起分批投產。2030 時產能約 FY2025 十倍，含舊案。https://contents.xj-storage.jp/xcontents/AS82809/67be0552/02f7/4560/a05f/8841e8df9284/140120261215597017.pdf
+2025-10-08 JX 前輪增產總計比 2025 約多五成，FY2027 稼動。https://contents.xj-storage.jp/xcontents/AS82809/527b0fea/f5b1/4cf8/9f5b/fdadda4ec5a8/140120251008570164.pdf
+2026-11-12 住友電工說明會 p.11，尺寸標準化、含資料中心以外的用途。2024 到 2026 約 1.8 倍，2026 到 2028 約 1.7 倍，2029 約為 2024 的 4.5 倍。https://sumitomoelectric.com/sites/default/files/2026-11/download_documents/20261112_ceo_data.pdf
+2026-11-12 AXT 10-Q，按交貨地及出口風險段。Q3 中國 40.284、北美 0.679、合計 73.410 百萬美元，歐洲因許可增加。生產集中中國。https://www.sec.gov/Archives/edgar/data/1051627/000143774926036542/axti20261101_10q.htm
+2025-02-04 中國商務部 10 號公告 3C004.a 出口許可制。https://www.mofcom.gov.cn/zcfb/blgg/gg/2025/art/2025/art_3a5e07e8ebf647caa68dedf747f966f3.html
+2026-12-21 美國眾院通過出口管制相關法案。https://foreignaffairs.house.gov/news/press-releases/chairman-mast-applauds-house-passage-of-the-export-controls-modernization-act-of-2026
+2026-12-22 中國商務部回應，提及可能反制，未在該聲明宣布全面停發 InP 許可。https://www.mofcom.gov.cn/syxwfb/art/2026/art_1a7ced8e0f584776bf1a671403cd6df6.html
+2026-12-22 收盤 AXTI 34.58，前收 40.70，高 37.49，低 34.10。COHR、LITE 同日收跌 12.62%、8.12%。行情無法確定單一原因。
+https://stockanalysis.com/stocks/axti/history/
+https://stockanalysis.com/stocks/cohr/history/
+https://stockanalysis.com/stocks/lite/history/
+2026-05-28 黑龍江工信廳，大慶溢泰 24 萬片磷化銦計畫。https://gxt.hlj.gov.cn/gxt/c106966/202605/c00_31942892.shtml
+2026-12-09 與 12-18 TrendForce 兩語報導同一動態。中國客戶已批量收貨為媒體所述，買方未具名。三、四吋一期目標 2027 Q1 年 24 萬，二期擬上半年啟動，達產共 75 萬。六吋仍在開發。
+https://www.ledinside.cn/news/20261209-63236.html
+https://www.trendforce.com/news/2026/12/18/news-daqing-yitai-semiconductor-begins-volume-inp-shipments-targets-750k-wafer-capacity-in-2027/
+2026-12-22 公開新聞轉述供應競爭疑慮，未讀券商原報告。https://www.gurufocus.com/news/9267896/axti-stock-falls-16-on-china-indium-phosphide-threat
+同一份科能問詢回覆 8-1-94 至 95 提到浙江先導衢州案，磷化銦 300 萬片規劃，建設至 2029 年 8 月。折合規格與可交時間未明，另列不併入。
