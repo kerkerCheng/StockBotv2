@@ -119,6 +119,12 @@ library/leads/pending_leads.json
 library/leads/todo_pool.json
 library/leads/event_watches.json
 library/leads/hypotheses.json
+# 原子換檔中斷時副本也含私人資料。只保留四份帳專用的暫存檔名，不排除一般 .tmp 或同名目錄。
+/library/leads/.pending_leads.json.stage-????????.tmp
+/library/leads/.todo_pool.json.stage-????????.tmp
+/library/leads/.event_watches.json.stage-????????.tmp
+/library/leads/.hypotheses.json.stage-????????.tmp
+!/library/leads/.*.stage-????????.tmp/
 # Session-local advisory writer lock（engine_b/writer_lock.py）——機器狀態不是資料。
 library/leads/.writer_lock.json
 library/leads/.writer_lock.json.mutex

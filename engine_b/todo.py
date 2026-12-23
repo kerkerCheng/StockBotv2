@@ -152,7 +152,7 @@ def save(pool: Mapping[str, Any], path: Path | str = DEFAULT_POOL_PATH) -> None:
     p.parent.mkdir(parents=True, exist_ok=True)
     handle = tempfile.NamedTemporaryFile(
         mode="w", encoding="utf-8", dir=p.parent,
-        prefix=f".{p.name}.", suffix=".tmp", delete=False,
+        prefix=f".{p.name}.stage-", suffix=".tmp", delete=False,
     )
     temp_path = Path(handle.name)
     try:

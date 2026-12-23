@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import multiprocessing
+import os
+import subprocess
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 
@@ -77,13 +80,9 @@ def primary(tmp_path, monkeypatch):
 
 
 def test_registry_rejects_stale_snapshots_and_other_checkout(primary, monkeypatch):
-    from engine_b import leads, event_watch, hypotheses, todo
     from engine_b.state_files import STATE_PATHS
     owner = wl.INTERACTIVE_OWNER
-    for relative, (load, save) in zip(STATE_PATHS, (
-            (leads.load, leads.save), (todo.load, todo.save),
-            (event_watch.load_watches, event_watch.save_watches),
-            (hypotheses.load_store, hypotheses.save_store)), strict=True):
+    for relative, (load, save) in zip(STATE_PATHS, _registry_io(), strict=True):
         path = primary / relative
         before = load(path)
         first = wl.acquire(owner)
@@ -108,6 +107,77 @@ def test_registry_rejects_stale_snapshots_and_other_checkout(primary, monkeypatc
                 save(load(path), path)
         assert wl.release(owner)
         assert load(path)["x"] == 2
+
+
+def _registry_io():
+    from engine_b import event_watch, hypotheses, leads, todo
+    return ((leads.load, leads.save), (todo.load, todo.save),
+            (event_watch.load_watches, event_watch.save_watches),
+            (hypotheses.load_store, hypotheses.save_store))
+
+
+def _interrupt_before_replace(root, index):
+    """子程序在寫好副本、正式換檔前中斷，刻意不執行 finally。"""
+    from engine_b import registry_io
+    from engine_b.state_files import STATE_PATHS
+    wl._PRIMARY = wl._ROOT = root
+    wl.LOCK_PATH = root / "library/leads/.writer_lock.json"
+    path = root / STATE_PATHS[index]
+    load, save = _registry_io()[index]
+    data = load(path)
+    data["unfinished"] = True
+    registry_io.replace = lambda *_: os._exit(73)
+    save(data, path)
+
+
+def test_interrupted_registry_never_stages_private_copy_or_blocks_retry(primary, monkeypatch):
+    from engine_b.state_files import STATE_PATHS
+    from scripts import writer_guard
+
+    # 獨立 Git 目錄，保留正式 .gitignore。只忽略測試目錄裡未提交的規則本身。
+    for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"):
+        monkeypatch.delenv(name, raising=False)
+    subprocess.run(["git", "init", "-q", "--template="], cwd=primary, check=True)
+    (primary / ".gitignore").write_bytes((Path(__file__).resolve().parents[1] / ".gitignore").read_bytes())
+    (primary / ".git/info").mkdir(exist_ok=True)
+    (primary / ".git/info/exclude").write_text("/.gitignore\n", encoding="utf-8")
+    monkeypatch.setattr(writer_guard, "ROOT", primary)
+    copies = {}
+    for i, (relative, (load, save)) in enumerate(zip(STATE_PATHS, _registry_io(), strict=True)):
+        path = primary / relative
+        with wl.hold(wl.INTERACTIVE_OWNER):
+            save(load(path), path)
+            original = path.read_bytes()
+            child = multiprocessing.get_context("spawn").Process(
+                target=_interrupt_before_replace, args=(primary, i))
+            child.start()
+            child.join(20)
+            if child.is_alive():
+                child.terminate()
+                child.join()
+            assert child.exitcode == 73
+        assert path.read_bytes() == original
+        [copy] = set(path.parent.glob("*.tmp")) - copies.keys()
+        copies[copy] = copy.read_bytes()
+        assert b'"unfinished": true' in copies[copy]
+        with wl.hold(wl.INTERACTIVE_OWNER):
+            new = load(path)
+            assert "unfinished" not in new
+            new["retry"] = True
+            save(new, path)
+        assert load(path)["retry"]
+    assert {p: p.read_bytes() for p in path.parent.glob("*.tmp")} == copies
+    assert writer_guard._dirty_entries() == []
+    assert not subprocess.run(["git", "add", "--dry-run", "--", "library/leads"],
+                              cwd=primary, capture_output=True, check=True).stdout
+    # 舊匿名殘檔、人工草稿及碰巧同名的目錄仍要擋。
+    names = ["tmpfc48n698.tmp", ".event_watches.json.research.tmp", "work.py",
+             ".event_watches.json.stage-12345678.tmp/inside.md"]
+    for name in names:
+        other = primary / "library/leads" / name
+        other.parent.mkdir(exist_ok=True)
+        other.write_text("pending", encoding="utf-8")
+    assert set(writer_guard._dirty_entries()) == {("??", "library/leads/" + n) for n in names}
 
 
 def test_delegated_child_cannot_drop_or_recreate_outer_lease(primary, monkeypatch):

@@ -47,7 +47,7 @@ def load_store(path: Path = HYPOTHESES_PATH) -> dict[str, Any]:
 
 def save_store(data: Mapping[str, Any], path: Path = HYPOTHESES_PATH) -> None:
     payload = json.dumps(data, ensure_ascii=False, indent=2)
-    fd, tmp = tempfile.mkstemp(dir=str(path.parent), suffix=".tmp")
+    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.name}.stage-", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(payload + "\n")

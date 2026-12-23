@@ -298,6 +298,14 @@ Get-Content library\private\heartbeat\daily_task.log -Tail 30
 4. 當日就能執行 `python -B -m pytest -q @tests/daily_smoke.txt`（PowerShell 把 @ 參數加單引號），另驗 `python -B -m pytest -q tests/test_codex_drain_executor.py tests/test_scheduled_drain.py tests/test_codex_daily_acceptance.py tests/test_research_delivery.py`。
 5. 收尾殘檔提示只描述當時。查 `python scripts/writer_guard.py check` 看當下狀態。保留來源，不能將暫存內容直接蓋到正式帳，不能用事後查核補寫當日收據。回退只還原本次失敗分類和提示。
 
+**12/23 私人帳暫存檔與下輪開工，sandbox impact review 五步**
+
+1. 受影響的是線索、待辦、等待與假設四份本機帳在換檔前的暫存名稱。12/23 研究中斷時留下的等待暫存檔被列為未提交檔，若仍在原處會擋住下輪開工。只有正式檔能代表完成。未提交的判讀由後續研究重新核對。
+2. 照舊在正式檔旁產生隨機暫存檔，正常提交或例外時由原程序收尾。若程序突然中斷，副本留在原地，沒有自動補入、清除或搬移。不要手動把副本蓋回正式檔。依 `python scripts/writer_guard.py check` 核當下的鎖與工作樹，另用 `git ls-files --others --ignored --exclude-standard -- 'library/leads/.*.stage-????????.tmp'` 查本機殘留副本。檔案可能含私人資料。
+3. 只排除四個正式檔名各自的專用暫存樣式。一般草稿、舊版無名暫存檔和同名目錄中的檔案仍受檢查。未調整鎖、核版、備份、排程、命令、模型或權限，放行規則增量 0。收尾的未處理檔案數指 Git 工作樹，與是否完成研究分開判斷。
+4. `python -B -m pytest -q tests/test_writer_sessions.py tests/test_writer_guard.py` 和白天快測都涵蓋寫好副本後、替換前突然終止。用隔離 Git 目錄驗原帳、下一輪重試、副本仍在及一般未提交檔的攔阻。
+5. 回退時先盤點上述副本，保留在本機，不要加入 Git。舊程式仍能讀原本的正式帳。暫存名稱與排除規則要一併核對，不能為了回退而公開既有殘檔。這項處理不會修復導致上一輪中斷的上游錯誤。
+
 **12/21 晨間交接與自動維護的 sandbox impact review 五步**
 
 **12/22 同批原訊與查核回看（計畫 §2.21）**　固定對話的 `scripts.phase10_daily.render(folder, day)` 與 `scripts.phase10_daily.delivery(folder, day)` 共用投遞核對。後者回傳實寄原文及同批閱讀資料。以其中的 `run_id` 對原始檔的執行批次，對不上或缺批次時不可引用現存同日檔補明細。消息的標題和連結只用 `sources`，查核只用 `research`。發布日、追查原件日期、收件和本次查核分開，缺日期不推算。舊件缺封存就只交可核的部分，明列不足。

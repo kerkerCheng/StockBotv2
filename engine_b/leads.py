@@ -238,7 +238,7 @@ def save(store: dict[str, Any], path: Path | str = DEFAULT_LEADS_PATH) -> None:
         mode="w",
         encoding="utf-8",
         dir=p.parent,
-        prefix=f".{p.name}.",
+        prefix=f".{p.name}.stage-",
         suffix=".tmp",
         delete=False,
     )
