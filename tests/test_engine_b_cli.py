@@ -490,6 +490,38 @@ def test_drain_lists_triaged_go_and_researching_by_priority(tmp_path, capsys) ->
     assert set(sources) == {"edgar:COHR", "edgar:AAOI"}
 
 
+def test_drain_preserves_questions_by_lead_across_resume(tmp_path, capsys) -> None:
+    """同標題或順序變更時，主對話仍能核回各自的原句和初篩問題。"""
+    from engine_b import event_watch as ew
+    ew.save_watches({"schema_version": 1, "watches": []})
+    path = tmp_path / "pending_leads.json"
+    store = leads.empty_store()
+    expected = {}
+    for name, raw, question in [
+        ("a", "訂單上修，另提到多通道共用光源。", "共用雷射是否減少每通道用量？"),
+        ("b", "報價調高，另提到分開執行兩段推論。", "前後段能否由不同架構負責？"),
+    ]:
+        key, _ = leads.register(store, source="x:test", url=f"https://example.org/{name}",
+                                title="供應商近況", raw_text=raw)
+        leads.triage(store, key, go=True, tier=1, reason=question, classification=PASS_CLASSIFICATION.copy())
+        expected[key] = raw, question
+    first = next(iter(expected))
+    leads.advance(store, first, "researching")
+    leads.save(store, path)
+    for phase in ("both", "after"):
+        assert cli.main(["--leads", str(path), "drain", "--limit", "12", "--json",
+                         "--routine-config", _routine_with_limit(tmp_path)]) == 0
+        rows = json.loads(capsys.readouterr().out)
+        batch = [r["lead"] for r in rows if r["kind"] == "lead"]
+        assert len(batch) == len(expected)
+        assert {x["lead_id"]: (x["raw_text"], x["triage"]["reason"]) for x in batch} == expected
+        if phase == "both":
+            leads.advance(store, first, "parked", ref={"parked_reason": "模擬已處理的前一題",
+                                                       "trace_status": "partial", "trace_requires_user": "false"})
+            leads.save(store, path)
+            del expected[first]
+
+
 def test_drain_resumes_researching_leads(tmp_path, capsys) -> None:
     path = tmp_path / "pending_leads.json"
     store = leads.empty_store()
