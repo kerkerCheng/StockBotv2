@@ -181,3 +181,15 @@ Daily 短版顯示交接缺口與待續原因。等待和研究紀錄仍在原�
 .venv\Scripts\python.exe -B -X utf8 -m library.private.research_notes.phase10f4-20261220.flow
 .venv\Scripts\python.exe -B -X utf8 -m pytest -q tests/test_daily_task.py tests/test_watch_poll.py tests/test_codex_drain_executor.py tests/test_scheduled_drain.py tests/test_phase10_coverage.py tests/test_phase10_consistency.py tests/test_phase10_capacity.py tests/test_phase_status_hint.py tests/test_semantic_watch.py tests/test_wake_screen.py tests/test_lead_text.py tests/test_settle_shadow.py tests/test_llm_quota.py tests/test_research_eval.py tests/test_codex_daily_permissions.py tests/test_codex_daily_acceptance.py tests/test_event_watch.py tests/test_config_tracking.py tests/test_engine_b_cli.py tests/test_phase10_rotation.py tests/test_phase10_thin.py tests/test_research_review.py tests/test_queue_segments.py tests/test_prescreen_agreement.py tests/test_phase10_daily.py tests/test_phase10_review.py tests/test_phase10_maintenance.py tests/test_phase10_discovery.py tests/test_phase10_blind.py tests/test_daily_brief_skill.py tests/test_codex_drain_probe.py tests/test_phase10_blind_dispatch.py tests/test_shadow_measurement.py --tb=short
 ```
+
+## 10　12/23 研究收尾的額度提示
+
+**範圍與決定**　10F.4，Z1／R1，L17 當下修。12/23 09:16 手動研究自報 `quota`，研究日誌記錄重複推導後降級交接。原提示僅依這個鍵便宣稱「額度用完」。手動與排程的研究指示在這一格都容許兩種原因。共用交接提示改明示此欄無法區分用量限制和研究品質下降，不推論帳戶餘額。當日稍早的排程執行錯誤單獨保留。
+
+**排程執行影響與驗收**
+
+1. 只改 `engine_b.todo_ledger.STOP_REASONS` 的白話、互動命令說明及 `crons.scheduled_drain.reported_stop` 對舊白話的相容。停下原因鍵、收工規則及結帳未完項不變。
+2. 兩個入口共用同樣的提示，排程指令、模型、核身與寄送不變。既有 `quota` 收據原樣保留。
+3. 不新增命令、網路、資料、憑據、委派或放行。無需更動沙盒。
+4. `python -B -m pytest -q tests/test_todo_ledger.py tests/test_scheduled_drain.py tests/test_codex_drain_executor.py tests/test_codex_daily_acceptance.py`。457 項通過。重播截至台北 12/23 的二十日 `recent_rounds`，21 輪中僅上述一次提示有變，另外 20 次相同。
+5. GO 僅限提示。下一自然輪對照實際執行紀錄及研究日誌。無法由單一鍵回復細因。若需回退只還原本次顯示與相容異動，不動歷史紀錄。

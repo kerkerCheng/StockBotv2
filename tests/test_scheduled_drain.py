@@ -309,6 +309,8 @@ def test_stop_reason_comes_from_the_run_status(status, reason, hour, why) -> Non
 @pytest.mark.parametrize("line,parsed", [
     ("停下原因：time", "time"),
     ("**停下原因：`quota`**", "quota"),
+    ("停下原因：額度用完（舊版）", "quota"),
+    ("停下原因：用量限制或研究品質下降，收尾紀錄未區分", "quota"),
     ("停下原因：收工時刻到", "time"),
     ("停下原因：時間到（07:20 到了，七檔重寫留給下一輪）", "time"),   # 12-11 那一輪實際寫的白話
     ("停下原因：清完", "clear"),

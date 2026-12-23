@@ -492,7 +492,8 @@ def reported_stop(text: str) -> str | None:
         return None
     value = line[len(STOP_PREFIX):].lstrip("：:").strip().strip("`").strip()
     # 鍵、白話、與 12-11 那一輪實際寫的「時間到」；後面可以接括號說明（「time（07:20 到）」）
-    words = {**{key: key for key in STOP_REASONS}, **{label: key for key, label in STOP_REASONS.items()}, "時間到": "time"}
+    words = {**{key: key for key in STOP_REASONS}, **{label: key for key, label in STOP_REASONS.items()},
+             "時間到": "time", "額度用完": "quota"}
     for word, key in sorted(words.items(), key=lambda item: -len(item[0])):
         if value == word or (value.startswith(word) and value[len(word):][:1] in ("（", "(", " ", "，", "；", "—")):
             return key

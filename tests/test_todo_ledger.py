@@ -502,6 +502,17 @@ def test_new_inflow_after_a_clean_round_never_asks_you_to_drain() -> None:
     assert "/research-drain" not in text and "要清的" not in text
 
 
+@pytest.mark.parametrize("by", ["interactive", "scheduled"])
+def test_handoff_does_not_infer_account_exhaustion_from_quality_stop(by) -> None:
+    # 12/23 互動輪重複推導後停下。兩個入口都會將品質降級和額度限制記成同一個鍵。
+    rec = {**CLEAN, "by": by, "stopped_why": "quota", "round_left": [
+        {"key": "todo.leads", "label": "待查線索", "count": 77, "oldest_days": 2}]}
+    text = tl.next_prompt(_ledger(leads=(77, 2)), record=rec, yours=NO_ONE)
+    assert "待查線索 77" in text and "額度用完" not in text
+    assert "用量限制或研究品質下降" in text and "未區分" in text
+    assert rec["stopped_why"] == "quota"
+
+
 def test_a_round_that_stopped_early_names_the_cells_and_the_reason() -> None:
     left = [{"key": "todo.semantic", "label": "未檢", "count": 3, "oldest_days": 1}]
     rec = {**CLEAN, "stopped_why": "time", "round_left": left}
