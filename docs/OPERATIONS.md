@@ -59,7 +59,7 @@ Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json    # 每步 st
 
 薄卡用 `python -B -m pytest -q tests/test_phase10_thin.py` 補驗。對同一批的固定對話、APP 每日與有連回的公司列，分別核對「推翻假設」和「原敘事反證條件」。同文只印一次並註明兩種用途。一條直接顯示，多條展開後逐句核。無法證明當時主體與敘事版本不帶入條件，舊晨報不從今天的帳補寫。反證條件只說明哪件事會推翻看法，是否觸及另由研究判讀。
 
-核對真實交接時，在每日候選板更新後讀 `python -m crons.focus packet --page 0`。會後問題與 `python -m engine_b.cli drain --supplements --json` 共用原線索和回覆版本。補查暫無餘額時，晨查仍會帶出自己名單上的問題。比對原文、前版與判斷，核對收尾與 APP 實際顯示。查到一份簡報不代表所有場次都有新結論。
+核對真實交接時，在每日候選板更新後讀 `python -m crons.focus packet --page 0`。會後問題與 `python -m engine_b.cli drain --supplements --limit 12 --json` 共用原線索和回覆版本。補查暫無餘額時，晨查仍會帶出自己名單上的問題。比對原文、前版與判斷，核對收尾與 APP 實際顯示。查到一份簡報不代表所有場次都有新結論。
 
 | 改到哪裡 | 當天追加驗證 | 下次自然輪才驗得到 |
 |---|---|---|
@@ -281,6 +281,14 @@ Get-Content library\private\heartbeat\daily_task.log -Tail 30
 3. 既有 `.codex/rules` 固定入口增量 0。異常只存固定原因，分開未認得的檢查格式、核身分前的其他操作或讀不出檢查結果。拒絕或逾時與更新收據同鎖，首次中止後不採信緩衝中的工作、回覆或用量，保留開工原因及後到的串流錯誤類型，中止只發一次，後到斷線與逾時不覆寫首因，不能確認行程終止仍須隔離。不把命令、輸出或借用憑據帶到短版。沒有手動重觸發或重寄。
 4. 驗 `python -m pytest -q tests/test_codex_drain_executor.py tests/test_scheduled_drain.py tests/test_codex_daily_acceptance.py tests/test_daily_task.py tests/test_codex_daily_permissions.py`。舊格式、新格式、錯鎖、錯身分、明拒、管線、複合操作及同鎖模擬收尾分開驗。
 5. 真實互動命令原文與兩份本機 Codex 回傳格式唯讀重播，排程身分與收尾用合成輸出。12/22 早上失敗的原命令不可回復，當日收據保留。次輪查 `drain_run_<日期>.json` 的第一條已核命令、工作與等待、鎖釋放、短版和 APP，實際排程通過前不算交付已驗。要回退只還原本變更，不覆寫任何當日紀錄。
+
+**12/23 研究開場列件與無人值守執行影響**
+
+1. Daily 繼續用零上限。手動與排程研究在開工檢查及機械段之後讀 `python -m engine_b.cli drain --limit 12`。這是下一批待辦，依技能逐批重讀。即使只看到已醒等待，也要對照 `python -m engine_b.cli counts`，不能說新件清空。
+2. 清完新件與已醒等待、做深前另查 `python -m engine_b.cli drain --supplements --limit 12`，沿用原有每輪補查上限。開場出現的補查不計接手。
+3. 只改既有唯讀列件指示。沿用持倉脈絡檢查、原先的命令、權限、鎖及交接收據，沒有新增網路目的地或常駐規則。命令被拒或資料讀不到就報未核，不自行重排。
+4. 用上方白天快測重播零上限、明列件數與反證順序。正式核對可在上述列件命令最後加 `--json`，分開數 `lead` 與 `fired_watch_pending`。看見工作不算做完。
+5. 收尾對照當輪實際研究及未完，再核對通知與 APP。回退只還原開場指示及相關測試，不改 Daily 設定或回寫研究收據。
 
 **12/23 研究中斷**　依序核對以下五點，包含無人值守執行影響。
 
@@ -2095,7 +2103,7 @@ python scripts/backup_private.py auth            # 一次性 OAuth 瀏覽器授�
 ```powershell
 & '.venv\Scripts\python.exe' crons\harvest_leads.py                 # 零 token；--dry-run 只印不寫
 & '.venv\Scripts\python.exe' -m engine_b.cli consume-fired [--dry-run]  # 佇列段 1：fired 的追源 watch 排回 pq1（機械、零 token；drain 之前先跑）
-& '.venv\Scripts\python.exe' -m engine_b.cli drain                  # pq1 依 priority 的下一批（首行印段 0–1 計數器）
+& '.venv\Scripts\python.exe' -m engine_b.cli drain --limit 12       # pq1 依 priority 的下一批（首行印段 0–1 計數器）
 & '.venv\Scripts\python.exe' -m engine_b.cli triage <lead_id> --go --tier N --reason ... --content-type <type> --decision-impact <impact> [--payment-direction <direction>] [--classified-by interactive:graph_walk|interactive:directed]
 #   --classified-by：互動 session 自己鑄、自己 triage 的 lead——走圖命中起的用 interactive:graph_walk，使用者點名或 plan 指定題目起的用 interactive:directed（不是走圖產出，量測要分得出來）
 & '.venv\Scripts\python.exe' -m engine_b.cli triage <lead_id> --no-go --tier N --reason ...
@@ -2786,7 +2794,7 @@ manifest 住 `loader/manifests/identity-cleanup-20261003.json`（宣告式：每
 & '.venv\Scripts\python.exe' -m engine_b.cli consume-fired             # 段 1
 & '.venv\Scripts\python.exe' -m engine_b.todo sync                     # 段 1 的 pq2 型（順便同步待辦池）
 & '.venv\Scripts\python.exe' -m engine_b.todo standing-go --run        # 段 2b（常規授權；互動限定，daily 採用歸 P5）
-& '.venv\Scripts\python.exe' -m engine_b.cli drain                     # 段 3–4（首行印段 0–1 計數器＋段 5 一行）
+& '.venv\Scripts\python.exe' -m engine_b.cli drain --limit 12          # 段 3–4（首行印段 0–1 計數器＋段 5 一行）
 & '.venv\Scripts\python.exe' -m webapp status                          # 段 5 的完整版：每檔閉環（到終局幾檔、下一檔是誰、為什麼）
 ```
 

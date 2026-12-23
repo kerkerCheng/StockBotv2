@@ -235,7 +235,7 @@ git status --short
 & '.venv\Scripts\python.exe' -m engine_b.todo sync                  # 段 1 的 pq2 型翻醒＋同步待辦池
 & '.venv\Scripts\python.exe' -m engine_b.cli counts
 & '.venv\Scripts\python.exe' -m engine_b.todo list
-& '.venv\Scripts\python.exe' -m engine_b.cli drain                  # 首行是段 0–1 計數器；假設對照的 fired watch 逐筆列在這裡
+& '.venv\Scripts\python.exe' -m engine_b.cli drain --limit 12       # 段 0–1 計數器、已醒等待與首批待研究線索
 ```
 
 機械段不吃研究預算，跑完才知道研究段真正有多少工作（`11_standing_go` 已於 Phase 9A.3 從 daily 退役，保留 CLI 手動相容）。
@@ -440,7 +440,7 @@ verdict、理由與引文——程式會不會照預篩的「無關」讓等待�
      revised／retired 的建議（`todo recommend <n>`），再交使用者——**改 lifecycle 是 thesis mutation，仍是人工 gate、不在 drain 做**。
      文件還沒來就不做；等待期間健康審查「Thesis 到期核查」印黃燈、寫出等什麼到哪天，過期或沒掛編號才紅（2026-11-05 使用者問
      「到期 thesis 核查包含在 research drain 裡面嗎」：axt_inp 10-31 起連紅 6 天、沒有任何人做得了事，failure log #128）。
-2. **`triaged_go` 線索** — 順序**只認 `engine_b.cli drain` 的輸出**。
+2. **`triaged_go` 線索** — 順序只認 Step 0 的 `engine_b.cli drain --limit 12`。補完初篩、處理已醒等待或做完一批後，重讀同一指令，依現況接下一批。12 是一次列件數，不能據此收工。省略 `--limit` 會沿用 Daily 的零上限，即使有等待也看不到待研究線索。
    ⚠ 不得另建排序：`engine_b/priority.py` 是 pq1 排序的唯一權威，
    「我覺得這條比較有趣」正是它要防的東西。
 3. **每檔閉環（段 5，2026-09-09 起；2026-10-07 Phase 7 Step 7.0g 收窄母體）** — 前兩段清空後、走圖之前。工單不是自己列的：

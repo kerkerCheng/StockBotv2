@@ -734,6 +734,35 @@ def test_drain_does_not_call_a_closed_research_layer_an_empty_queue(tmp_path, ca
     assert "--limit" in out, "要告訴互動 session 怎麼覆寫"
 
 
+def test_research_opening_shows_disproof_with_daily_limit_zero(tmp_path, capsys, monkeypatch):
+    """照手動及排程開場指令列件。不能靠補查、改 Daily 或讀實際持倉才看見反證。"""
+    from crons import scheduled_drain
+    from engine_b import event_watch as ew
+
+    monkeypatch.setattr(cli, "_held", lambda **kw: (frozenset(), frozenset()))
+    ew.save_watches({"schema_version": 1, "watches": []})
+    path = tmp_path / "pending_leads.json"
+    store = leads.empty_store()
+    for impact in ("confidence_only", "exit_condition"):
+        lid, _ = leads.register(store, source="edgar:COHR", url=f"https://example.org/{impact}")
+        leads.triage(store, lid, go=True, tier=1, reason="新公告",
+                     classification={"content_type": "structural_fact", "decision_impact": impact})
+    leads.save(store, path)
+    config = _routine_with_limit(tmp_path, limit=0)
+    skill = (Path(__file__).resolve().parents[1] / "skills/research-drain/SKILL.md").read_text(encoding="utf8")
+    opening = next(line.split("#")[0].strip() for line in skill.splitlines()
+                   if line.startswith("& ") and "-m engine_b.cli drain" in line)
+    command = opening.split("-m engine_b.cli ")[1].split()
+    initial, sep, _ = scheduled_drain.PROMPT.partition("drain --supplements")
+    assert command == ["drain", "--limit", "12"]
+    assert sep and " -m engine_b.cli " + " ".join(command) in initial
+    for args, expected in [(["drain"], []), (command, ["exit_condition", "confidence_only"])]:
+        assert cli.main(["--leads", str(path), *args, "--routine-config", config, "--json"]) == 0
+        rows = json.loads(capsys.readouterr().out)
+        assert [r["lead"]["triage"]["classification"]["decision_impact"]
+                for r in rows if r["kind"] == "lead"] == expected
+
+
 def test_drain_still_says_empty_when_the_queue_is_genuinely_empty(tmp_path, capsys) -> None:
     """**這個機制必須會滅**（L14-4）：真的空的時候照舊說空，否則它就變成恆亮的噪音。"""
     from engine_b import event_watch as ew
