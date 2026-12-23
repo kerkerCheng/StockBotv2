@@ -193,3 +193,15 @@ Daily 短版顯示交接缺口與待續原因。等待和研究紀錄仍在原�
 3. 不新增命令、網路、資料、憑據、委派或放行。無需更動沙盒。
 4. `python -B -m pytest -q tests/test_todo_ledger.py tests/test_scheduled_drain.py tests/test_codex_drain_executor.py tests/test_codex_daily_acceptance.py`。457 項通過。重播截至台北 12/23 的二十日 `recent_rounds`，21 輪中僅上述一次提示有變，另外 20 次相同。
 5. GO 僅限提示。下一自然輪對照實際執行紀錄及研究日誌。無法由單一鍵回復細因。若需回退只還原本次顯示與相容異動，不動歷史紀錄。
+
+## 11　12/23 先核上次查過的材料
+
+**範圍**　10F.4，Z1／R1。使用者指定避免反覆尋找同一證據。現行 `drain` 的回流清單只印停放理由開頭與喚醒資訊。12/23 午間仍待查的 77 則中，5 則重排、4 則另有查找欄位。含 Omdia 原始數列仍缺及 Samsung 舊案，再查時需要知道前一次找過哪一份。開發試驗的答卷與連結不寫回正式帳。
+
+**排程執行影響與驗收**
+
+1. `python -m engine_b.cli drain --limit 12` 在有前次結論、同筆 refs 尚有查找欄位時，列出這些欄位名。原清單、排序、`--json`、讀取權限與寫帳入口不變。欄位存在不代表資料可用、已查完整或核過時點。
+2. 手動及排程由同一命令取件。在本機用同批 JSON 的 `kind=lead` 及完整 `lead.lead_id` 確定同一筆，按 `lead.refs` 對照。換批不按列號接。先核來源與當下限制，不能將私人位置或過往查詢直接送出。
+3. 不增加搜尋、外送、檔案、委派、命令放行或排程變更。純文字提示只列已知欄名，和本次新原件的識別分開。找不到原件仍依原追源規則處置。
+4. `python -B -m pytest -q tests/test_engine_b_cli.py tests/test_phase10_requeued_files.py tests/test_phase10_feed_handoff.py tests/test_phase10_blind_dispatch.py tests/test_scheduled_drain.py`。另按重排紀錄逐件對照改前與改後的 `_previous_conclusion`、`_queue_lead`。當時 354 則曾排回的現行列中，295 則帶查找欄位，JSON 和喚醒資訊均相同。這是當下可查範圍，不能還原各輪實際重搜次數。
+5. 正式首批 12 則中 1 則有提示。待自然輪查有沒有用對舊原件、解掉缺口或重做已完成的搜尋。可單獨撤回提示，不改任何研究紀錄。

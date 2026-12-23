@@ -672,7 +672,12 @@ def _previous_conclusion(lead: dict, files: dict | None = None) -> str | None:
                 woken += f"｜同題到日回查 {files['recheck_on']}，文件本身仍須逐份查核"
     elif trigger.startswith("event_watch:") and refs.get("trace_trigger_event_ref") == trigger.removeprefix("event_"):
         woken = refs["trace_trigger_event_ref"]
-    return (f"上一輪：{status}｜{reason[:90]}{'…' if len(reason) > 90 else ''}｜這次叫醒：{woken}"
+    # 只指向當下有值的欄位。原件可能受限或已換版，不複製內容，也不把舊網址當這次的喚醒。
+    paths = [key for key in ("trace_attempts_ref", "trace_original_url", "primary_url")
+             if isinstance(refs.get(key), str) and refs[key].strip()]
+    lookup = (f"｜重搜前先在本機按同一 lead_id 核 --json 的 lead.refs（{'、'.join(paths)}），重驗版本與權限"
+              if paths else "")
+    return (f"上一輪：{status}｜{reason[:90]}{'…' if len(reason) > 90 else ''}{lookup}｜這次叫醒：{woken}"
             "（要改 trace_status 得加 --replace-trace-status）")
 
 

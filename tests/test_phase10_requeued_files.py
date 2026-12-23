@@ -35,6 +35,25 @@ def sample():
     return store, row, watch, files
 
 
+def test_previous_trace_points_to_recorded_fields_only_and_does_not_copy_values():
+    _, row, _, _ = sample()
+    refs = row["refs"]
+    refs.update(trace_requeued_at=AFTER, trace_attempts_ref="local/only.md",
+                primary_url="https://example.org/report", trace_original_url="  ", trace_gap="restricted")
+    previous = deepcopy(row)
+    text = cli._previous_conclusion(row)
+    assert "trace_attempts_ref、primary_url" in text and "同一 lead_id" in text
+    assert "trace_original_url" not in text and "local/only.md" not in text and "example.org" not in text
+    assert row == previous
+    refs.update(trace_attempts_ref=None, primary_url=[], trace_original_url="https://example.org/first")
+    assert "trace_original_url" in cli._previous_conclusion(row)
+    refs.pop("trace_original_url")
+    assert "同一 lead_id" not in cli._previous_conclusion(row)
+    refs.pop("trace_requeued_at")
+    refs.update(trace_attempts_ref="here")
+    assert cli._previous_conclusion(row) is None
+
+
 def test_requeue_uses_same_episode_not_latest_or_a_first_document_shortcut():
     store, row, w, ids = sample()
     later = dict(kind=w["kind"], at="2026-12-22T00:10:00+08:00",
@@ -516,6 +535,8 @@ def test_drain_both_views_share_only_document_references(tmp_path, monkeypatch, 
         row["requeued"].append(dict(trigger="user_document", at=AFTER, reason="主動點名"))
     if case == "unreadable":
         watch["reactivations"].clear()
+    if case == "complete":
+        row["refs"]["trace_attempts_ref"] = "local/prior-trace.md"
     ew.save_watches(dict(schema_version=1, watches=[watch]))
     leads.save(store, path)
     before = path.read_bytes(), ew.WATCHES_PATH.read_bytes()
@@ -528,6 +549,8 @@ def test_drain_both_views_share_only_document_references(tmp_path, monkeypatch, 
     assert SECRET not in raw + plain
     assert "等買方揭露原廠" in plain and "partial" in plain
     if case == "complete":
+        assert "trace_attempts_ref" in plain and "local/prior-trace.md" not in plain
+        assert item["lead"]["refs"]["trace_attempts_ref"] == "local/prior-trace.md"
         info = item["requeued_files"]
         assert info["pending"] == ids[1:] and info["recorded"] == ids[:1]
         assert all(plain.count(k) == 1 for k in ids)
