@@ -273,12 +273,14 @@ Lesson 的事發經過與實作落點住 [`docs/lessons-incidents.md`](docs/less
 - **任何 unattended routine 的 executable surface 變更，都必須在同一個 change 完成 sandbox impact review**；
   **不得用 broad permission 掩蓋整合缺口**——只放行能由既有人工 gate、action type 與 receipt 約束的最窄 command prefix。
 - **subagent 委派預設關閉、每次明確 opt-in**；回傳只是 review packet；不得委派任何寫入、核准、入圖、thesis mutation、資本配置、commit／push。
-  **研究側的常規 opt-in 有三種**（開發側見上面的 R2 條）：①入圖包隨機抽查（2026-11-02 使用者：「隨機抽查 開subagent這件事 其實你就當成我是開綠燈吧」）——
+  **研究側的常規 opt-in 有四種**（開發側見上面的 R2 條）：①入圖包隨機抽查（2026-11-02 使用者：「隨機抽查 開subagent這件事 其實你就當成我是開綠燈吧」）——
   抽中的包交乾淨 context 的唯讀 reviewer 從頭核、回 review packet；抽中與否、核出什麼都不改 gate，入圖仍是人工 `go`。比例與加密規則住 ARCHITECTURE。
   ②偵探（2026-11-18 使用者：「都做吧 做出一版我們再繼續精進」）——互動 session 把一檔的線索包交強模型唯讀子代理，只讀包裡的檔、不看價格、不對外；
   回報只是研究輸入，引文由主 session 核過原文才寫進敘事，不改任何 gate 與候選狀態。流程與成本住 `skills/detective`。
   ③冷讀（2026-11-26 使用者：「冷讀回測可以」，同日同意寫進本檔）——故事頁交稿前，由乾淨 context 的唯讀便宜模型從頭讀一次，
   只讀那一頁的文字、不對外；回報只當寫法的輸入，不是事實來源，不改任何 gate 與候選狀態。流程住 `skills/stock-story`。
+  ④例行研究查證（2026-12-23 使用者授權）——手動及排程研究的主對話按品質、時間與總用量自行決定是否分工。
+  唯讀助手只查公開原件或指定的可分享證據包，主對話核回原件、判讀並獨自寫帳。不包含另開盲測、擴權或轉派。流程住 `skills/research-drain`。
 - **Push 是常規動作**；push 前 `git ls-files library/private` 應為空。
 - **通知不是 authority**；Canonical Brief 只有一份；發送失敗不得阻斷。
 - **不建立與待辦池競爭的第二個狀態源**；daily brief 不留檔；題材掃描報告留檔但不是 current-state truth。

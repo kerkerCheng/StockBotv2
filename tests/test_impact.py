@@ -1,6 +1,7 @@
 """engine_b.impact（雷達精進 C1，2026-10-21）：一則 lead 碰到哪幾份敘事、讀圖、在盯條件——確定性、零 LLM。"""
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace as NS
 
 import pytest
@@ -232,3 +233,70 @@ def test_render_caps_each_list_and_says_how_many_more(monkeypatch) -> None:
     row = im.impact({"lead_id": "L8", "title": "MTAR"}, _ctx(briefs))
     text = "\n".join(im.render(row, limit=3))
     assert "另 2 份" in text and "R0" in text and "R4" not in text
+
+
+def _cli_data(monkeypatch, tmp_path, store):
+    monkeypatch.setattr(im, "HUB_SHARE", 1.1)
+    watches = [{**WATCHES[0], "watch_id": f"ew_{i:04d}", "condition": f"等原件 {i}"} for i in range(1, 6)]
+    ctx = _ctx(BRIEFS, watches=[*watches, WATCHES[1]])
+    calls = []
+    path = tmp_path / "leads.json"
+    path.write_text(json.dumps({"leads": store}), encoding="utf-8")
+    monkeypatch.setattr("engine_b.leads.DEFAULT_LEADS_PATH", path)
+    monkeypatch.setattr(im, "load_context", lambda **kw: calls.append(kw) or ctx)
+    return ctx, calls
+
+
+def test_cli_shares_the_question_not_the_verdict(monkeypatch, capsys, tmp_path):
+    store = {"L1": {"title": "MTAR"}, "L2": {"title": "MTAR and Kaori"}, "L3": {"title": "rain"}}
+    ctx, calls = _cli_data(monkeypatch, tmp_path, store)
+    args = ["--lead", "L1", "--lead", "L2", "--lead", "L3"]
+    assert im.main(args) == 0
+    text = capsys.readouterr().out
+    assert calls == [{"require_watches": True}]
+    assert text.count("等原件 5") == 1 and text.count("ew_0005") == 3
+    assert "ew_2" not in text.split("L2｜")[0] and "高力 PHE 客戶流失" in text
+    assert "L3｜" in text and "沒有點名" in text
+    assert "11 組" in text and "6 條" in text and "另 2 條" not in text
+    assert im.main(args + ["--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == [
+        im.impact(dict(v, lead_id=k), ctx) for k, v in store.items()]
+    assert im.main(args + ["--lead", "missing"]) != 0
+    assert not capsys.readouterr().out
+    assert im.main(["--lead", "L1", "--lead", "L1"]) == 0
+    repeated = capsys.readouterr().out
+    assert "1 則線索，10 組對照，5 條等待" in repeated and "含 1 列重複輸入" in repeated
+
+
+def test_cli_unanswered_groups_use_the_same_pairs_as_closing(monkeypatch, capsys, tmp_path):
+    at = "2026-12-23T04:29:57+00:00"
+    store = {"L1": _parked("L1", at, "ew_0001 不相關"),
+             "L2": _parked("L2", at, "ew_0001/0002/0003/0004 等一手"),
+             "L3": {"status": "triaged_go", "title": "MTAR"}}
+    store["L1"]["trace_history"] = [{"parked_reason": "ew_0004 等一手"}]
+    ctx, _ = _cli_data(monkeypatch, tmp_path, store)
+    assert im.main(["--undisposed"]) == 0
+    text = capsys.readouterr().out
+    assert "2 則" in text and "4 組" in text
+    assert "ew_0001" not in text and "ew_0004" not in text and "L3" not in text
+    assert "L1｜ew_0002、ew_0003、ew_0005" in text and "L2｜ew_0005" in text
+    assert im.main(["--undisposed", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == im.undisposed(store, ctx)
+
+
+def test_cli_cannot_report_empty_on_missing_registry(monkeypatch, capsys, tmp_path):
+    def missing(**kw):
+        raise ValueError("等待名冊缺失或格式錯誤")
+
+    _cli_data(monkeypatch, tmp_path, {"L1": {"title": "MTAR"}})
+    (tmp_path / "leads.json").unlink()
+    assert im.main(["--undisposed"]) != 0
+    assert not capsys.readouterr().out
+    (tmp_path / "leads.json").write_text('{"leads": {}}', encoding="utf-8")
+    assert im.main(["--undisposed", "--json"]) == 0
+    assert capsys.readouterr().out.strip() == "[]"
+    monkeypatch.setattr(im, "load_context", missing)
+    for args in (["--undisposed"], ["--lead", "L1"]):
+        assert im.main(args) != 0
+        reply = capsys.readouterr()
+        assert not reply.out and "未核" in reply.err

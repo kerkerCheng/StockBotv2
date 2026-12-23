@@ -277,6 +277,23 @@ def test_r2_has_exactly_six_auto_triggers() -> None:
     )
 
 
+def test_routine_research_prompts_keep_local_research_out_of_both_jobs() -> None:
+    skill = (ROOT / "skills/research-drain/SKILL.md").read_text(encoding="utf-8")
+    blocks = re.findall(r"^```text\n(你是例行研究的[^\n]*\n.*?)\n```", skill, re.M | re.S)
+    assert len(blocks) == 2
+    public, packet = blocks
+    assert public.count("{{公開查證題}}") == 1 and "{{指定包}}" not in public
+    assert packet.count("{{指定包}}") == 1 and "{{公開查證題}}" not in packet
+    public = public.replace("{{公開查證題}}", "甲公司設備採購，核公告日期與幣別")
+    packet = packet.replace("{{指定包}}", "附件 A 第三頁，核幣別與生效條款")
+    assert "只用內建公開搜尋" in public and "StockBotv2 research (contact via repo owner)" in public
+    assert "不得連網" in packet and "不開連結" in packet
+    for prompt in (public, packet):
+        assert "唯讀" in prompt and "不執行命令" in prompt and "不得寫入" in prompt
+        assert "不讀工作區" in prompt and "不轉派" in prompt
+        assert not any(text in prompt for text in ("alpha lights", "alpha brief", "library/private", "python -m"))
+
+
 def test_no_auto_repair_loop() -> None:
     """NO_GO 之後預設停下來給人看，不進入修復迴圈。"""
     model = WORKFLOW.read_text(encoding="utf-8")

@@ -422,7 +422,7 @@ def _undisposed(store: Mapping[str, Mapping[str, Any]], ctx: Context | None = No
     return out
 
 
-def load_context() -> Context:
+def load_context(*, require_watches: bool = False) -> Context:
     """讀名冊、現行敘事與讀圖、在盯的語意 watch、structure_table artifact 的節點名（讀不到就沒有節點名比對，照常跑）。"""
     from alpha.providers.briefs import read_brief_records
     from engine_b import event_watch as ew
@@ -439,7 +439,8 @@ def load_context() -> Context:
     readings: dict[str, Any] = {}
     for (node, unit), reading in sorted(current_readings().items(), key=lambda kv: kv[0][1] != "layer"):
         readings.setdefault(node, reading)
-    watches = [w for w in ew.load_watches().get("watches") or ()
+    registry_watches = ew.load_watches(require_existing=True) if require_watches else ew.load_watches()
+    watches = [w for w in registry_watches.get("watches") or ()
                if w.get("kind") == ew.SEMANTIC_KIND and w.get("status") in ("active", "fired")]
     try:
         layers = json.loads(STRUCTURE_TABLE.read_text(encoding="utf-8")).get("layers") or ()
@@ -479,15 +480,64 @@ def render(row: Mapping[str, Any], *, limit: int = 3) -> list[str]:
     return lines
 
 
+def research_lines(rows: Sequence[Mapping[str, Any]]) -> list[str]:
+    """研究用。沿用心跳的對照，逐件完整列出識別，同一批只展開一次相同等待。"""
+    lines = []
+    questions = {}
+    pairs = 0
+    for row in rows:
+        limit = max(len(row[k]) for k in ("narratives", "readings", "watches"))
+        lines.extend(render(row, limit=limit))
+        for w in row["watches"]:
+            questions[w["watch_id"]] = w
+            pairs += 1
+    if questions:
+        lines.append("本機原題（僅供比對，每則線索仍須分別核實）")
+        for wid, w in questions.items():
+            owners = "、".join(w["owners"])
+            source = "｜".join(str(s) for s in (w["source_ref"], owners) if s)
+            question = json.dumps(w["condition"], ensure_ascii=False) if w["condition"].strip() else "原題空白，回名冊核對"
+            lines.append(f"{wid}｜{w['role']}｜{source}｜{question}")
+    distinct = len({row["lead_id"] for row in rows})
+    repeated = f"（含 {len(rows) - distinct} 列重複輸入，對照組數含重複）" if distinct != len(rows) else ""
+    lines.append(f"對照結尾｜{distinct} 則線索，{pairs} 組對照，{len(questions)} 條等待{repeated}")
+    return lines
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m engine_b.impact", description="一則 lead 碰到哪些敘事、讀圖、在盯條件（唯讀）")
-    parser.add_argument("--lead", action="append", required=True, help="lead_id（可重複）")
+    target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument("--lead", action="append", help="lead_id（可重複，同批合讀原題）")
+    target.add_argument("--undisposed", action="store_true", help="按線索列出結帳仍缺交代的等待識別")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
-    from engine_b.leads import load as load_leads
+    from engine_b import leads
 
-    store = load_leads()["leads"]
-    ctx = load_context()
+    try:
+        if not leads.DEFAULT_LEADS_PATH.is_file():
+            raise ValueError("線索帳缺失")
+        snapshot = leads.load(leads.DEFAULT_LEADS_PATH)
+        if getattr(snapshot, "revision", True) is None:
+            raise ValueError("線索帳未讀到")
+        store = snapshot["leads"]
+        if not isinstance(store, dict):
+            raise ValueError("線索帳格式錯誤")
+        ctx = load_context(require_watches=True)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        print(f"影響對照未核（{type(exc).__name__}），請查線索帳和等待名冊", file=sys.stderr)
+        return 2
+    if args.undisposed:
+        pairs = undisposed(store, ctx)
+        if args.json:
+            print(json.dumps(pairs, ensure_ascii=False))
+        else:
+            grouped = defaultdict(list)
+            for pair in pairs:
+                grouped[pair["lead_id"]].append(pair["watch_id"])
+            for lid, ids in grouped.items():
+                print(f"{lid}｜{'、'.join(ids)}")
+            print(f"仍缺交代｜{len(grouped)} 則，{len(pairs)} 組")
+        return 0
     rows = []
     for lead_id in args.lead:
         lead = store.get(lead_id)
@@ -498,8 +548,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.json:
         print(json.dumps(rows, ensure_ascii=False, indent=1))
     else:
-        for row in rows:
-            print("\n".join(render(row)))
+        print("\n".join(research_lines(rows)))
     return 0
 
 

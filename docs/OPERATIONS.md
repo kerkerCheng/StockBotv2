@@ -284,6 +284,14 @@ Get-Content library\private\heartbeat\daily_task.log -Tail 30
 4. 驗 `python -m pytest -q tests/test_codex_drain_executor.py tests/test_scheduled_drain.py tests/test_codex_daily_acceptance.py tests/test_daily_task.py tests/test_codex_daily_permissions.py`。舊格式、新格式、錯鎖、錯身分、明拒、管線、複合操作及同鎖模擬收尾分開驗。
 5. 真實互動命令原文與兩份本機 Codex 回傳格式唯讀重播，排程身分與收尾用合成輸出。12/22 早上失敗的原命令不可回復，當日收據保留。次輪查 `drain_run_<日期>.json` 的第一條已核命令、工作與等待、鎖釋放、短版和 APP，實際排程通過前不算交付已驗。要回退只還原本變更，不覆寫任何當日紀錄。
 
+**12/23 手動與排程研究共讀、分工與 sandbox impact review**
+
+1. 兩種入口都以 `skills/research-drain/SKILL.md` ② 統籌。收件的分類與輪詢並行數、補查名額、排程時窗、模型不變。例行查證按當次需要選用原生唯讀助手，取代下方舊紀錄中只准互動試驗的限制。權限以 AGENTS.md 為準，先前擱置的自動換對話沒有啟用。
+2. `python -m engine_b.impact --lead <第一則> --lead <第二則>` 一次核多則，預設文字逐則列出所有對照，共用題文。需要完整欄位仍用 `--json`。結帳有「停放沒交代碰到的等待」時，`python -m engine_b.impact --undisposed` 依原結帳邏輯列出每則缺哪些等待，可加 `--json` 讀配對。兩者只查當下資料，不能證明過去已讀過。顯示被截則拆批讀。程式不送出任何題文、不寫檔、不把查過視作已交代。
+3. 原生沙盒、命令入口、外部查證權限與 writer 維持原狀，沒有放寬工具或新增永久放行。這次擴及例行查證的分工授權由指示約束，沒有為子代理建立另一個作業系統帳戶。必須能隔離對話、限制可讀範圍和核對工具使用才能派，否則由主對話自己查。公開查證不帶本機材料，讀指定包不對外。排程或工具拒絕不得改派，未收結果按原題交接。非原生執行器、付費服務、特殊研究與人工核准照舊。
+4. 跑白天快測及 `python -B -m pytest -q tests/test_impact.py tests/test_phase10_question_owners.py tests/test_codex_drain_executor.py tests/test_scheduled_drain.py tests/test_agent_workflow.py`。核第四條以後的對照、跨件同題、失聯帳冊、先前已交代的等待，以及研究工具、原版短摘要與寫入邊界。
+5. 自然輪核研究日誌、正式判讀、原件版本、仍待追及實際交付。總耗時按起訖，快取及輸入輸出分列。可核對到額外派工才計入其用量，未確定是否已包含時分列未知。回退還原本批指示與影響對照，無須回寫研究帳或重跑收件。
+
 **12/23 研究開場列件與無人值守執行影響**
 
 1. Daily 繼續用零上限。手動與排程研究在開工檢查及機械段之後讀 `python -m engine_b.cli drain --limit 12`。這是下一批待辦，依技能逐批重讀。即使只看到已醒等待，也要對照 `python -m engine_b.cli counts`，不能說新件清空。
