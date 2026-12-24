@@ -1,0 +1,22 @@
+SOURCE: U.S. Department of Energy, Securing the United States Bulk-Power System, proposed 10 CFR Part 964
+PUBLISHED: 2026-12-23（DOE 新聞稿，預刊 PDF 自身的公開日未另推定）
+RETRIEVED: 2026-12-25 Asia/Taipei
+URL: https://www.energy.gov/articles/energy-department-implements-president-trumps-executive-order-protect-americas-electric
+URL: https://www.energy.gov/sites/default/files/2026-12/Securing_the_US_Bulk-Power_System.pdf
+首頁 ACTION
+Notice of proposed rulemaking and request for comment.
+DOE 12 月 23 日新聞稿，說明提案本身的效力
+The proposed rule itself does not prohibit the purchase or use of any specific equipment
+定位筆記（非引文）：首頁擬於 12 月 29 日刊登，以正式刊本為準，徵詢期按刊登後 60 日計。擬議 §964.3(b) 隨設備或單獨取得的關聯品皆有條件，查功能、設備、產地、交易時點與認定。未由此確認華明、分接開關或中國產地本身受禁。
+SOURCE: Hitachi Energy, Delivery times for transformer components, Ludvika, Present Preliminary Delivery Times, TAP-CHANGERS
+URL: https://www.hitachienergy.com/uk-ie/en/products-and-solutions/insulation-and-components/transformer-insulation-components/delivery-times-for-transformer-components
+UPDATED: 2026-12-18（瑞典分表；其他地區頁快照更新時間不同）
+UB  | 8 weeks
+UZ  | 22 weeks
+UCG  | 9 weeks
+對照舊版：2026-07-07 同廠初步表 UB 18、UZ 24、UCG 27 週，未加 BUE。不同區域鏡像不得當作兩家供應商。瑞典出廠交期不能代替美國買方採購交期。
+URL: https://www.hitachienergy.com/me/en/products-and-solutions/insulation-and-components/transformer-insulation-components/delivery-times-for-transformer-components
+SOURCE: 華明，2026-12-03 股東會通知第一節、提案編碼表
+URL: https://static.cninfo.com.cn/finalpage/2026-12-03/1225703287.PDF
+（1）现场会议时间：2027年01月15日 14:30
+关于变更回购公司股份用途的议案

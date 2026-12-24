@@ -1,0 +1,39 @@
+晨間原件節錄　2026-12-25 查閱。台灣公告日期依發言日，英文保留原文，分項各列。
+2449 京元電子 2026-12-24 第 1、5 項
+https://openapi.twse.com.tw/v1/opendata/t187ap04_L?co_id=2449&spoke=2026-12-24T14:27:33&ref=94b3355bb02c
+代子公司KYEC Singapore Pte. Ltd.公告取得廠務設備
+總金額：新台幣NT$2,307,296,959元
+
+3105 穩懋 2026-12-24 第 2、3 項
+https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap04_O?co_id=3105&spoke=2026-12-24T17:57:25&ref=df40fbb3d4b3
+擬於龜山廠興建新棟廠房建物
+預計投資金額:約新台幣41.1億元
+
+3563 牧德 2026-12-24 第 6、8 項，第一句是被澄清的報導，第二句為公司回應
+https://openapi.twse.com.tw/v1/opendata/t187ap04_L?co_id=3563&spoke=2026-12-24T10:09:56&ref=707cfd7576f0
+單月營收可望很快突破5億元
+有關本公司之財務及業務相關資訊，請以公開資訊觀測站之公告為準
+
+3711 日月光投控 2026-12-24 矽品第 1、5、6 項
+https://openapi.twse.com.tw/v1/opendata/t187ap04_L?co_id=3711&spoke=2026-12-24T16:11:24&ref=c7f5bfccf438
+代子公司矽品精密工業(股)公司公告取得廠務工程
+中源機電顧問股份有限公司
+總金額：NTD 504,026,500；
+
+6727 亞泰金屬 2026-12-24 第 1、2 項
+https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap04_O?co_id=6727&spoke=2026-12-24T16:07:46&ref=b4bbd365127f
+1.召開法人說明會之日期：115/12/28
+2.召開法人說明會之時間：14 時 00 分
+
+TSM 6-K 2026-12-23 §4(2)
+https://www.sec.gov/Archives/edgar/data/1046179/000104617926000884/tsm-monthend6kx20261223.htm
+Machinery equipment for advanced packaging, mature and/or specialty technology capacity:
+US$4,626 million.
+
+Coherent 2026 Global Impact Report p.24，陳述 2025 年製程，未以查閱日代發布日
+https://www.coherent.com/resources/file/view/key/2026-coherent-global-impact-report.pdf/#page=24
+six-inch indium phosphide wafer fabrication at our Sherman, Texas, and Järfälla, Sweden, facilities.
+
+AXT 2026 Q3 10-Q 出口許可段
+https://www.sec.gov/Archives/edgar/data/1051627/000143774926036542/axti20261101_10q.htm
+we have a backlog of orders for which we have not yet received permits
