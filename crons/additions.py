@@ -3,7 +3,7 @@
 短版頂端（`crons/daily_brief.py::drain_head_line` 的下一行）與 research-drain 收尾摘要第一段共用這一支
 （`python -m crons.additions`），不各自數（L16）。三個數都由程式從帳上數、零 LLM：
 
-- **入圖包 +N**：這段期間鑄的入圖提案編號（待辦池 `type == ra_admission`、`added_at` 在期間內）。
+- **新建入圖包 N**：這段期間鑄的入圖提案編號（待辦池 `type == ra_admission`、`added_at` 在期間內）。含已結案，待核清單另看「待你決定」。
 - **敘事換版 N**：這段期間**有新依據的**換版檔數——機械分法：期間結束時的現行版引用了期間開始時那一版沒有的來源
   （`InvestorBrief.evidence_refs`，各格 `evidence_refs` 的聯集）。只補格式或補新規則要求的格（新版沒有新來源）另外數、
   不進這一格（12-10 那一輪 48 版補分軌就是這一種）。敘事帳是 append-only 的 contract，**不為這件事加欄位**。
@@ -123,8 +123,18 @@ def version_mismatch(add: Additions, row: Mapping[str, Any]) -> bool:
 
 
 def admissions_in(items: Iterable[Mapping[str, Any]], since: datetime, until: datetime) -> list[tuple[int, str]]:
-    return [(int(i.get("n")), str(i.get("title") or "")) for i in items
-            if i.get("type") == "ra_admission" and i.get("n") is not None and _inside(i.get("added_at"), since, until)]
+    """建包紀錄只標當時已有的結案，不由此推斷已入圖或仍要核准。"""
+    result = []
+    for item in items:
+        if item.get("type") != "ra_admission" or item.get("n") is None:
+            continue
+        added = _stamp(item.get("added_at"))
+        if added is None or not since < added <= until:
+            continue
+        resolved = _stamp(item.get("resolved_at"))
+        label = "已結案 · " if resolved and added <= resolved <= until else ""
+        result.append((int(item["n"]), label + str(item.get("title") or "")))
+    return result
 
 
 def touched_in(watches: Iterable[Mapping[str, Any]], since: datetime, until: datetime) -> list[tuple[str, str]]:
@@ -290,7 +300,7 @@ def lines(add: Additions, *, company_details: bool = True) -> list[str]:
     def cell(name: str, n: int, sign: str = "") -> str:
         return f"{name} 未讀到" if any(u.startswith(name) for u in add.unread) else f"{name} {sign}{n}"
 
-    head_cells = [cell("入圖包", len(add.admissions), "+"), cell("敘事換版", len(add.rewrites)),
+    head_cells = ["新建" + cell("入圖包", len(add.admissions)), cell("敘事換版", len(add.rewrites)),
                   cell("等待觸及", len(add.touched))]
     since_text = add.since.astimezone().strftime("%m-%d %H:%M")
     changed = set(add.paths) | {ticker for ticker, _, _ in add.moves}
@@ -308,7 +318,8 @@ def lines(add: Additions, *, company_details: bool = True) -> list[str]:
                   else f"期間曾改判（含分軌）{len(changed)} 檔｜期末狀態不同 {len(add.moves)} 檔")
     out = [first + "｜" + ("已核部分 " if partial else "") + moves_cell]
     if add.admissions:
-        out.append("-# 入圖包：" + _listing([f"[{n}] {_short(title)}" for n, title in add.admissions]))
+        out.append("-# 建包紀錄（需核准的列在「待你決定」）｜" +
+                   _listing([f"[{n}] {_short(title)}" for n, title in add.admissions]))
     if add.rewrites and company_details:
         out.append("-# 敘事換版：" + _listing([f"{t}（新引 {k} 份）" for t, k in add.rewrites]))
     if add.touched:
