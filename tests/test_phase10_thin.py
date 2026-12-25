@@ -410,6 +410,92 @@ def test_drain_keeps_fresh_work_first_and_persists_receipt_once(tmp_path, monkey
     assert len(leads.load(path)["leads"][lid]["early_checks"]) == 1
 
 
+def split_question(status="partial", action="續查", *, origin="decompose"):
+    from engine_b import lead_state
+
+    store = leads.empty_store()
+    lid, watch = subject(store)
+    row = store["leads"][lid]
+    row.update(source=f"{origin}:test", url=f"{origin}://example/internal")
+    row["refs"]["trace_status"] = status
+    end = row["transitions"][-1]
+    if origin == "directed":
+        row["refs"]["early_source"] = end["early"]["early_source"] = "尚無公開文件"
+    end.update(research_public=True, research_wait_version=lead_state.research_wait_version(watch))
+    end["research_evidence_version"] = lead_state.research_version(row)
+    if action:
+        [task] = er.tasks(store, [watch], NOW)[0]
+        er.record(store, lid, value(task["token"], action), watches=[watch], now=NOW)
+    return store, row, [watch], SimpleNamespace(since=NOW - timedelta(minutes=10), until=NOW)
+
+
+@pytest.mark.parametrize("status,action", [("partial", "續查"), ("awaiting_named_disclosure", "等事件"),
+                                            ("partial", "受阻")])
+def test_decompose_followup_delivery(tmp_path, status, action):
+    from crons import brief_research
+    from scripts.phase10_daily import reading
+    from webapp.materialize import materialize_daily
+    from webapp.store import StateArtifactStore
+
+    s, row, w, period = split_question(status, action)
+    verified = brief_research.verify_early(s, w, NOW)
+    assert not brief_research.project(s, NOW - timedelta(days=1), NOW, watches=w, verified=verified)["rows"]
+    bundle = cards.project(s, w, {}, period, verified=verified)
+    [card] = bundle["cards"]
+    assert card["fresh"] and card["status"].endswith(action)
+    assert card["question"] == row["refs"]["early_question"] and card["date"] == w[0]["until"]
+    assert not any(card[k] for k in ("change", "source", "url", "context", "conditions"))
+    text = "\n".join(cards.brief(bundle, research_delivery._short))
+    assert "第 3 頁" in text and card["question"] in text
+    day = NOW.date()
+    path = tmp_path / f"brief_{day}.md"
+    path.write_text(text, encoding="utf8")
+    cards.freeze(path, day, text, bundle)
+    send = dict(date=str(day), status="sent", early_cards_digest=cards.file_digest(tmp_path, day),
+                receipt=dict(status="sent", total_parts=1, sent_parts=1, brief_digest=cards._digest(text)))
+    (tmp_path / f"brief_send_{day}.json").write_text(json.dumps(send), encoding="utf8")
+    _, payload = materialize_daily(store=StateArtifactStore(tmp_path / "state"), day=day, heartbeat_dir=tmp_path,
+                                   leads={}, decisions_path=tmp_path / "d.jsonl", pool_path=tmp_path / "pool.json")
+    [app] = payload["early_cards"]["cards"]
+    [mobile] = reading(tmp_path, str(day))["early_updates"]
+    for c in (app, mobile):
+        assert c["evidence"] == URL and c["checked"] == "第 3 頁只到模組" and c["next"] == "追公開招標"
+        assert "買方點名模組廠" not in str(c) and "decompose:" not in str(c)
+    later = SimpleNamespace(since=NOW, until=NOW + timedelta(days=1))
+    assert not cards.project(s, w, {}, later)["cards"][0]["fresh"]
+
+
+@pytest.mark.parametrize("issue", ["no_receipt", "directed", "missing_origin", "missing_wait",
+                                    "changed_company", "changed_wait", "private", "unsafe_url",
+                                    "future", "wrong_receipt", "unsafe_root"])
+def test_decompose_followup_stays_hidden_when_unverified(issue):
+    s, row, w, period = split_question(origin="directed" if issue == "directed" else "decompose")
+    end, check = row["transitions"][-1], row["early_checks"][-1]
+    if issue == "no_receipt":
+        row.pop("early_checks")
+    elif issue == "missing_origin":
+        end.pop("research_evidence_version")
+    elif issue == "missing_wait":
+        end.pop("research_wait_version")
+    elif issue == "changed_company":
+        row["company_id"] = "co:other"
+    elif issue == "changed_wait":
+        w[0]["retargets"] = ["changed"]
+    elif issue == "private":
+        row["refs"]["trace_storage_permission"] = "local_only"
+    elif issue == "unsafe_url":
+        check["source"] += "?token=DEMO"
+    elif issue == "future":
+        check["at"] = (NOW + timedelta(hours=1)).isoformat()
+    elif issue == "wrong_receipt":
+        check["version"] = "old"
+    elif issue == "unsafe_root":
+        row["refs"]["primary_url"] = "https://example.org/?token=DEMO"
+    batch = cards.project(s, w, {}, period)
+    assert all(not (c["fresh"] or c["checked"] or c["evidence"] or c["change"]) for c in batch["cards"])
+    assert "DEMO" not in str(batch) and "第 3 頁" not in str(batch)
+
+
 @pytest.mark.parametrize("read", [False, True])
 def test_scheduled_probe_does_not_need_an_open_or_a_headline(tmp_path, monkeypatch, capsys, read):
     """第三題沒有進實寄摘要。完全不讀與讀過，隔日應交給同一條研究路徑。"""

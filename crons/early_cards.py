@@ -160,7 +160,7 @@ def project(store, watches, board, add, *, verified=None, mentions=None):
         row = store["leads"][x["lid"]]
         q, end, last = x["question"], x["end"], x["last"]
         if problem:
-            # 只保留已核過使用權、原問句及期限的等待。不帶回舊答案、網址或猜測的公司。
+            # 不帶回舊答案、網址或猜測的公司。另有同版公開追查時只展示那筆收據。
             question = clean(q["early_question"])
             if not question:
                 skipped["文字未核"] += 1
@@ -171,6 +171,9 @@ def project(store, watches, board, add, *, verified=None, mentions=None):
                          date_label=label,
                          date=x["due"], next="重核本次查核用的原件與版本", kind="early",
                          fresh=additions._inside(end["at"], add.since, add.until))
+            if followup := x.get("followup"):
+                blank.update(followup, name=question, status=f"原提問無公開連結 · 僅列追查 · {last['action']}",
+                             fresh=additions._inside(last["at"], add.since, add.until))
             cards.append(blank)
             continue
         headline, _, change = result["note"].partition("｜")

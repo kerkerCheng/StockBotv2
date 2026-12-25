@@ -316,6 +316,8 @@ Get-Content library\private\heartbeat\daily_task.log -Tail 30
 4. `python -B -m pytest -q tests/test_writer_sessions.py tests/test_writer_guard.py` 和白天快測都涵蓋寫好副本後、替換前突然終止。用隔離 Git 目錄驗原帳、下一輪重試、副本仍在及一般未提交檔的攔阻。
 5. 回退時先盤點上述副本，保留在本機，不要加入 Git。舊程式仍能讀原本的正式帳。暫存名稱與排除規則要一併核對，不能為了回退而公開既有殘檔。這項處理不會修復導致上一輪中斷的上游錯誤。
 
+**12/25 拆解題查核交付的 sandbox impact review 五步**　① 只動原組稿與原薄卡，封存及讀取介面不變。② 沿用當時及目前的資格、版本、期限與來源核對。③ 不新增命令、網路或權限。④ 白天快測含 `python -B -m pytest -q tests/test_phase10_thin.py -k decompose_followup`。⑤ 以實寄版對讀 APP 與固定對話的原問題及追查連結。回退只撤本次呈現邏輯，不動研究與交付收據。
+
 **12/25 固定晨報與主動提醒的 sandbox impact review 五步（計畫 §2.40）**
 
 1. 只更新既有「Daily｜市場與研究」固定對話的指示，先讀 [交付規格](daily-reading.md)。同一對話、同一時間。Windows 照寄、研究輪、APP 與獨立雷達不變。

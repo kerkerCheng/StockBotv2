@@ -103,6 +103,15 @@ def _verify(lid, row, end, *, early=None):
         label, document = early_cards.source(early["question"]["early_source"], originals=bound)
     source = _source(row, end, refs, link, document)
     if not source:
+        # 拆題的內部位置不能替原判斷背書。只在前面各項核對都通過、僅缺原訊
+        # 公開位置時，交付 active 已核對題目、版本、時刻與來源的獨立追查。
+        last = early.get("last") if early else None
+        if (last and str(row.get("source")).startswith("decompose:")
+                and str(row.get("url")).startswith("decompose://")
+                and end.get("research_public") is True
+                and end.get("research_evidence_version") and end.get("research_wait_version")
+                and (checked := _text(last["result"])) and (follow := _text(last["next"]))):
+            early["followup"] = dict(checked=checked, evidence=last["source"], next=follow)
         return None, "公開條件未核"
     if early is not None:
         if not document and str(row.get("source")).startswith("directed:"):
