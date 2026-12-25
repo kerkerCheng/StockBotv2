@@ -316,9 +316,17 @@ Get-Content library\private\heartbeat\daily_task.log -Tail 30
 4. `python -B -m pytest -q tests/test_writer_sessions.py tests/test_writer_guard.py` 和白天快測都涵蓋寫好副本後、替換前突然終止。用隔離 Git 目錄驗原帳、下一輪重試、副本仍在及一般未提交檔的攔阻。
 5. 回退時先盤點上述副本，保留在本機，不要加入 Git。舊程式仍能讀原本的正式帳。暫存名稱與排除規則要一併核對，不能為了回退而公開既有殘檔。這項處理不會修復導致上一輪中斷的上游錯誤。
 
+**12/25 固定晨報與主動提醒的 sandbox impact review 五步（計畫 §2.40）**
+
+1. 只更新既有「Daily｜市場與研究」固定對話的指示，先讀 [交付規格](daily-reading.md)。同一對話、同一時間。Windows 照寄、研究輪、APP 與獨立雷達不變。
+2. 在專案根目錄用 `.venv/Scripts/python.exe -B -X utf8 -m scripts.phase10_daily --date YYYY-MM-DD --reading` 唯讀重放。沿用 `delivery` 與原有本機對帳權限。只在該對話的視覺化目錄製作圖，不外連、不重跑研究或補寄。不加 rules、不放寬寫入。
+3. 檢查原文、批次、來源與完整查核。`early_updates` 和 `questions_only` 加上 `other_card_count` 應等於當日薄卡總數。實寄收據失效時拒讀。配套檔不符時明說缺口，勿以現行帳補回。
+4. 先跑本頁白天快測，再以 12/23–25 重放，確認沒有更新、短版未展開、缺舊原件版本三種情境。驗「完全沒讀」與「讀過」的隔日派題和續查見 `tests/test_phase10_thin.py::test_scheduled_probe_does_not_need_an_open_or_a_headline`。
+5. 改後從 Codex 回讀同一個 07:45 排程的目標、時間、啟用狀態及指示。下一次實寄後先比手機與原文，再查下一輪是否接手、未派原因與有期等待。回退先將原對話切回上一版閱讀指示與 `render`，再撤閱讀入口，不刪實寄記錄。
+
 **12/21 晨間交接與自動維護的 sandbox impact review 五步**
 
-**12/22 同批原訊與查核回看（計畫 §2.21）**　固定對話的 `scripts.phase10_daily.render(folder, day)` 與 `scripts.phase10_daily.delivery(folder, day)` 共用投遞核對。後者回傳實寄原文及同批閱讀資料。以其中的 `run_id` 對原始檔的執行批次，對不上或缺批次時不可引用現存同日檔補明細。消息的標題和連結只用 `sources`，查核只用 `research`。發布日、追查原件日期、收件和本次查核分開，缺日期不推算。舊件缺封存就只交可核的部分，明列不足。
+**12/22 同批原訊與查核回看（計畫 §2.21）**　當時使用的 `scripts.phase10_daily.render(folder, day)` 與 `scripts.phase10_daily.delivery(folder, day)` 共用投遞核對。後者回傳實寄原文及同批閱讀資料。以其中的 `run_id` 對原始檔的執行批次，對不上或缺批次時不可引用現存同日檔補明細。消息的標題和連結只用 `sources`，查核只用 `research`。發布日、追查原件日期、收件和本次查核分開，缺日期不推算。舊件缺封存就只交可核的部分，明列不足。
 
 研究晚於照寄收尾時，原 `crons.brief_send.after_drain` 在更新 APP 前把已對過實寄收據的短版及配套檔保留在私人心跳目錄下的 `sent/`。只有完整且同日同指紋的收據能讓重放讀到那兩份，APP 仍讀更新版。若尚在寄送就不覆寫，留存失敗見收尾的 `problem` 及寄送收據的 `refreshed`。仍不重寄，回退不刪私人檔。測試用 `python -m pytest -q tests/test_phase10_brief_research.py tests/test_brief_send.py tests/test_phase10_daily.py tests/test_focus.py`。不可為了試看而補寄。
 

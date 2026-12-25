@@ -409,6 +409,8 @@ def news_copy(delivery_case, folder, monkeypatch, *, url=URL, fill=0, trace_date
 
 def test_replay_does_not_rejoin_a_second_run_even_when_message_is_identical(delivery_case, tmp_path, monkeypatch):
     text, send, files = news_copy(delivery_case, tmp_path, monkeypatch)
+    packet = phase10_daily.reading(tmp_path, DAY)
+    assert packet["run_id"] == "one" and "本輪公開標題" in str(packet["sources"])
     before = phase10_daily.render(tmp_path, DAY)
     assert "本輪公開標題" in before
     app = early_cards.read(tmp_path, DAY, text)
@@ -419,12 +421,42 @@ def test_replay_does_not_rejoin_a_second_run_even_when_message_is_identical(deli
         (tmp_path / f"{k}_{DAY}.json").write_text(new, encoding="utf8")
     assert phase10_daily.render(tmp_path, DAY) == before
     assert phase10_daily.delivery(tmp_path, DAY) == (text, dict(app, run_id="one"))
+    assert phase10_daily.reading(tmp_path, DAY) == packet
+    assert packet["research"] == app["research"]
     for k in files:
         (tmp_path / f"{k}_{DAY}.json").unlink()
     assert phase10_daily.render(tmp_path, DAY) == before
     (tmp_path / f"early_cards_{DAY}.json").unlink()
     html = phase10_daily.render(tmp_path, DAY)
     assert NOTE in html and "本輪公開標題" not in html and "未對上" in html
+    failed = phase10_daily.reading(tmp_path, DAY)
+    assert failed["error"] and failed["brief"] == text
+    assert not {"early_updates", "research", "sources", "run_id"}.intersection(failed)
+
+
+def test_reading_keeps_questions_without_evidence_out_of_new_findings(tmp_path):
+    question = dict.fromkeys(early_cards.FIELDS, "")
+    question.update(name="待驗問題", question="會自製嗎？", status="原件待核", next="重核本次查核用的原件與版本",
+                    date_label="等待到期日", date="2027-01-02", kind="early", fresh=True)
+    old = dict(question, name="舊件", change="先前猜測", fresh=False)
+    current = dict(question, name="設備商", status="續查", change="只到驗證", checked="仍缺買方證明",
+                   evidence=URL, disproof="買方自製", original_disproof=["取消採購"],
+                   owner="sha256:" + "a"*64, subject="sha256:" + "b"*64)
+    text = "**A 軌薄卡** 新增或更新 2"
+    send = sent(tmp_path, text, {"cards": [old, question, current, dict(old, kind="missing")]})
+    result = phase10_daily.reading(tmp_path, DAY)
+    assert result["brief"] == text and result["other_card_count"] == 2
+    assert result["research_error"] and "先前猜測" not in str(result)
+    [pending] = result["questions_only"]
+    assert pending["question"] == question["question"] and pending["date_label"] == "等待到期日"
+    assert "change" not in pending and "evidence" not in pending
+    [change] = result["early_updates"]
+    assert change["checked"] == current["checked"] and change["evidence"] == URL
+    assert change["original_disproof"] == ["取消採購"] and "owner" not in change
+    send["receipt"]["sent_parts"] = 1
+    (tmp_path / f"brief_send_{DAY}.json").write_text(json.dumps(send), encoding="utf8")
+    with pytest.raises(ValueError, match="實寄版"):
+        phase10_daily.reading(tmp_path, DAY)
 
 
 @pytest.mark.parametrize("url", [URL + "?token=DEMO", "http://example.org/a", "https://user@example.org/a",

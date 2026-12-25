@@ -148,6 +148,36 @@ def delivery(folder: Path, day: str):
     return text, read_cards(folder, day, text, send=send)
 
 
+def reading(folder: Path, day: str):
+    """固定對話的閱讀材料。只調整閱讀順序，不代替研究判讀或派題。"""
+    text, batch = delivery(folder, day)
+    packet = {"day": day, "brief": text}
+    if "cards" not in batch:
+        packet["error"] = batch.get("error") or "此批未附可核的薄卡，僅能對讀實寄短版。"
+        return packet
+
+    # 短版只舉前兩題。沿用組稿時的 fresh，不能從今天的等待、日期或曝光次數重算。
+    updates, questions = [], []
+    for card in batch["cards"]:
+        if card["kind"] != "early" or not card["fresh"]:
+            continue
+        if not card["change"] and not card["checked"]:
+            # 原件異動後只准看問題和期限，不能沿另一題補回舊答案。
+            questions.append({k: card[k] for k in ("question", "status", "date_label", "date", "next")
+                              if k in card})
+            continue
+        updates.append({k: v for k, v in card.items() if v and k not in ("owner", "subject", "kind", "fresh")})
+    packet.update(early_updates=updates, questions_only=questions,
+                  other_card_count=len(batch["cards"]) - len(updates) - len(questions))
+    # 同一份申報的不同問題、限制及原來源要一起交給閱讀者。shown 不代表問題已答完。
+    for key in ("research", "sources", "run_id", "research_error"):
+        if key in batch:
+            packet[key] = batch[key]
+    if "research" not in batch and "research_error" not in batch:
+        packet["research_error"] = "此批未附可核的查核明細，僅能用實寄版及同批已核的卡。"
+    return packet
+
+
 def render(folder: Path, day: str):
     text, batch = delivery(folder, day)
     lines = text.splitlines()
@@ -188,8 +218,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path("."))
     parser.add_argument("--date", required=True, type=date.fromisoformat)
+    parser.add_argument("--reading", action="store_true", help="固定對話用的實寄版與同批更新，輸出 JSON")
     args = parser.parse_args()
-    print(render(args.root / "library/private/heartbeat", args.date.isoformat()))
+    folder, day = args.root / "library/private/heartbeat", args.date.isoformat()
+    if args.reading:
+        print(json.dumps(reading(folder, day), ensure_ascii=False))
+    else:
+        print(render(folder, day))
 
 
 if __name__ == "__main__":

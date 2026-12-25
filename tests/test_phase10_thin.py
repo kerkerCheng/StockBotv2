@@ -410,6 +410,60 @@ def test_drain_keeps_fresh_work_first_and_persists_receipt_once(tmp_path, monkey
     assert len(leads.load(path)["leads"][lid]["early_checks"]) == 1
 
 
+@pytest.mark.parametrize("read", [False, True])
+def test_scheduled_probe_does_not_need_an_open_or_a_headline(tmp_path, monkeypatch, capsys, read):
+    """第三題沒有進實寄摘要。完全不讀與讀過，隔日應交給同一條研究路徑。"""
+    from scripts.phase10_daily import reading
+
+    store = leads.empty_store()
+    _, a = subject(store, 0, gap="future_event")
+    _, b = subject(store, 1, gap="future_event")
+    lid, w = subject(store, 2)
+    watches = [a, b, w]
+    yesterday = NOW - timedelta(days=1)
+    for i, row in enumerate(store["leads"].values()):
+        row["first_seen"] = (yesterday - timedelta(hours=2)).isoformat()
+        end = row["transitions"][-1]
+        end["at"] = (yesterday - timedelta(minutes=30 - i)).isoformat()
+        end["early"]["early_question"] = row["refs"]["early_question"] = f"哪個買方驗收第{i}道工序？"
+        end["research_change"] = row["refs"]["research_change"] = f"工序{i}｜仍缺第{i}道工序的訂單"
+    period = SimpleNamespace(since=yesterday - timedelta(days=1), until=yesterday)
+    bundle = cards.project(store, watches, {}, period)
+    body = "\n".join(cards.brief(bundle, research_delivery._short))
+    assert "第2道工序" not in body and "另有 1 則更新" in body
+    day = yesterday.date().isoformat()
+    brief = tmp_path / f"brief_{day}.md"
+    brief.write_text(body, encoding="utf8")
+    cards.freeze(brief, day, body, bundle)
+    send = dict(date=day, status="sent", early_cards_digest=cards.file_digest(tmp_path, day),
+                receipt=dict(status="sent", total_parts=1, sent_parts=1, brief_digest=cards._digest(body)))
+    (tmp_path / f"brief_send_{day}.json").write_text(json.dumps(send), encoding="utf8")
+    path = tmp_path / "leads.json"
+    monkeypatch.setattr(leads, "DEFAULT_LEADS_PATH", path)
+    monkeypatch.setattr(event_watch, "load_watches", lambda **kw: dict(watches=watches))
+    monkeypatch.setattr(hr, "manifest", lambda: {})
+    monkeypatch.setattr(hr, "outstanding", lambda *_: [])
+    leads.save(store, path)
+    before = {f: f.read_bytes() for f in tmp_path.iterdir() if f.is_file()}
+    if read:
+        packet = reading(tmp_path, day)
+        assert len(packet["early_updates"]) == 3
+        assert packet["early_updates"][2]["question"] == "哪個買方驗收第2道工序？"
+        assert packet["early_updates"][2]["disproof"] == "買方自製"
+        assert packet["early_updates"][2]["date"] == w["until"]
+    assert before == {f: f.read_bytes() for f in tmp_path.iterdir() if f.is_file()}
+    cmd = ["--leads", str(path)]
+    assert cli.main(cmd + ["drain", "--supplements", "--limit", "12", "--json"]) == 0
+    [assigned] = json.loads(capsys.readouterr().out)
+    assert assigned["kind"] == "early_probe" and assigned["lead"]["lead_id"] == lid
+    assert cli.main(cmd + ["annotate", lid, "--ref", "early_check=" + value(assigned["lead"]["token"])]) == 0
+    updated = leads.load(path)
+    assert not er.tasks(updated, watches, datetime.now(er.TPE))[0]
+    [again] = er.tasks(updated, watches, datetime.now(er.TPE) + timedelta(days=1))[0]
+    assert again["lead_id"] == lid and again["next"] == "追公開招標"
+    assert all(x["status"] == "active" for x in watches)
+
+
 def test_daily_reads_only_same_version_and_safely_renders(tmp_path):
     from webapp.materialize import materialize_daily
     from webapp.store import StateArtifactStore
