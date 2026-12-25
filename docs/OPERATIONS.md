@@ -360,6 +360,14 @@ Get-Content library\private\heartbeat\daily_task.log -Tail 30
 
 **12/22 跨題重查及舊件**　手訂提示可以輔助同主體的一般等待。重新指定主體或走原本的公開補查時可能重設提示。內網專用網址及不能區分是檔名還是名詞並列的斜線組合，不交付外部搜尋。只有出題時這樣檢查，與等待到日及文件被動喚醒分開。原 20 條可輪詢等待副本同日可出題，另有 12 筆舊題用斜線連寫英文，沒有一筆啟用輪詢。啟用前要改為無歧義的文字。驗 `python -B -m pytest -q tests/test_phase10_requeued_files.py tests/test_watch_poll.py tests/test_trace_wait_plan.py`。同一原件欄位補充若已換版，舊判讀不得移掛。前次歷史只加舊版識別，不存新的本機位置。
 
+**10F 背景補查離線預覽與 sandbox impact review 五步**
+
+1. `python -B -X utf8 -m engine_b.cli drain --background-preview --limit 12` 只看本機佇列，無須持寫鎖。不連網、不查持股、不發題、不檢查實際開工許可。明確傳入上限，省略時沿用原設定，可能為零。這是互動診斷，未增設無人值守任務或核准命令。
+2. `available` 顯示各用途的可派數，類別間可重疊。`blockers` 是本批讓位的原因，`batch` 是按原分配可派的上界，未確認收據前沒有完成量。`unknown` 非空時對應數量為 null，其他類別只表示已核部分。主名冊缺失或格式錯誤直接拒絕試算。等待未核時整批不派。歷史名冊缺失或有舊件找不到原收件，不能用零宣告已清完。
+3. 正式入口仍是手動和排程共用的 `drain` 與 `annotate`。早期查核只交接已核同版的公開短句、連結與下一問。版本未核時回原題，別用相同關鍵字反覆查同一份未變文件。不得把受阻視作沒有證據。所有寫入沿用原身分、單一寫鎖與原收據，外查限制、人工核准、模型、付費及網路權限均不變。
+4. `python -B -m pytest -q @tests/daily_smoke.txt`（PowerShell 請把 `'@tests/daily_smoke.txt'` 當作一個引數）。另驗 `tests/test_phase10_capacity.py`、`tests/test_phase10_thin.py`、`tests/test_phase10_brief_research.py`、`tests/test_codex_daily_permissions.py`、`tests/test_webapp_request_path.py`。比對預覽、補查、實際回覆、同日再跑與跨日接手，原件換回也不可沿用中間另一版的結論。
+5. 自然輪核對新收到的 `early_checks`、下一次 `drain`、實寄薄卡與 APP。以原件和等待為準，辨別首查、重試與真正結束主動追查。回退時保留原始收據及等待，若暫停沿用答案，仍須使用同版查核，不能退回只看停放版的舊讀法。備份及研究開工順序以 `python -m crons.daily_task --dry-run` 核對。
+
 **10F.4 逐題核對與分工的 sandbox impact review 五步**
 
 1. 在同一個 Daily 和排程研究入口調整。預篩在原私人批次加配對清單，研究輪的 `python -m engine_b.research_handoff` 列當天原件與等待，帶 `--document <lead_id>` 才讀同版可核的題文。完整問題仍依原佇列處理。限本機、題文換版、時窗不符都不可沿用。舊批次無清單就列未核。Daily 完成預篩準備與完整性檢查、正式收尾成功且已釋鎖即可接手，後續心跳送達獨立。主題與原件在取文當時、研究接手時皆要能核來源和存取。預篩送出、逐字核引與交接都驗正文版本，台股重訊等自帶全文改版就重讀。結構化派工只列等待識別及類型，前輪同文待辦看 `also_pending`，回原盲讀入口核。語意標旗和判定各自記錄當輪正文版本，排程收尾只加計數。

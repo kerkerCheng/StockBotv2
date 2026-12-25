@@ -290,9 +290,18 @@ def wait_date(watch):
     return due
 
 
+def _event_basis(row, version, watch):
+    """只改報告存放位置不重啟事件等待。交接答案仍須核對完整版本。"""
+    from . import lead_state
+
+    refs = {k: v for k, v in row["refs"].items() if k != "research_report"}
+    return lead_state.digest([version, lead_state.research_version(dict(row, refs=refs)),
+                              lead_state.research_wait_version(watch)])
+
+
 def active(store, watches, now, *, include_questions=False):
     """研究仍須原結論一致。交付可另保留未改、仍公開且有有效等待的問題。"""
-    from . import event_watch, leads
+    from . import event_watch, lead_state, leads
 
     day = now.astimezone(TPE).date()
     by_lead, counts = defaultdict(list), Counter()
@@ -349,6 +358,10 @@ def active(store, watches, now, *, include_questions=False):
         raw = json.dumps([lid, original, end, watch["watch_id"], watch.get("until"), watch["expires"],
                           watch.get("kind"), watch.get("entities"), hint, scope], sort_keys=True)
         version = hashlib.sha256(raw.encode()).hexdigest()
+        # 舊版的 version 繼續管同一道問題的輪轉。當次派題和回覆另綁定完整原件與等待，
+        # 不能以停放時和今天剛好同版，推論中間查核也是同版。
+        basis = lead_state.digest([version, lead_state.research_version(row),
+                                   lead_state.research_wait_version(watch)])
         checks = [r for r in row.get("early_checks", []) if r["version"] == version]
         last = checks[-1] if checks else None
         try:
@@ -360,10 +373,16 @@ def active(store, watches, now, *, include_questions=False):
         except (TypeError, ValueError, KeyError):
             skipped["追查收據待核"] += 1
             continue
-        todo = (last["action"] != "等事件" and previous.astimezone(TPE).date() < day
-                if last else refs["trace_gap"] == "not_disclosed")
-        rows.append(dict(lid=lid, question=q, end=end, watch=watch, due=due.isoformat(), last=last, todo=todo and not changed,
-                         version=version, token=f"{version[:24]}-{len(checks)}", order=previous))
+        # 舊等待仍由原登記喚醒。新版「等事件」只對查過的原件有效。
+        if last and last["action"] == "等事件":
+            todo = ("event_basis" in last and last["event_basis"] != _event_basis(row, version, watch))
+        else:
+            todo = previous.astimezone(TPE).date() < day if last else refs["trace_gap"] == "not_disclosed"
+        attempt = {k: last[k] for k in ("at", "action")} if last else None
+        bound = last if last and last.get("basis") == basis else None
+        rows.append(dict(lid=lid, question=q, end=end, watch=watch, due=due.isoformat(),
+                         last=bound, attempt=attempt, todo=todo and not changed, version=version, basis=basis,
+                         token=f"{basis[:24]}-{len(checks)}", order=previous))
     return sorted(rows, key=lambda x: (x["order"], x["lid"])), skipped
 
 
@@ -373,12 +392,26 @@ def confirmation(question):
 
 
 def tasks(store, watches, now):
-    rows, skipped = active(store, watches, now)
-    return [dict(lead_id=x["lid"], token=x["token"], question=x["question"]["early_question"],
-                 confirm=confirmation(x["question"]),
-                 source=x["question"]["early_source"], disproof=x["question"]["early_disproof"],
-                 next=x["last"]["next"] if x["last"] else x["question"]["next"], due=x["due"])
-            for x in rows if x["todo"]], skipped
+    from .research_evidence import verify_early
+
+    cases, skipped = verify_early(store, watches, now, include_questions=False)
+    probes = []
+    for x, _ in cases.values():
+        if not x["todo"]:
+            continue
+        q = x["question"]
+        item = dict(lead_id=x["lid"], token=x["token"], question=q["early_question"],
+                    confirm=confirmation(q), source=q["early_source"], disproof=q["early_disproof"],
+                    next=q["next"], due=x["due"])
+        if x["attempt"]:
+            item["previous"] = dict(x["attempt"])
+            if follow := x.get("followup"):
+                item["previous"].update(source=follow["evidence"], result=follow["checked"])
+                item["next"] = follow["next"]
+            else:
+                item["previous"]["unverified"] = True
+        probes.append(item)
+    return probes, skipped
 
 
 def record(store, lid, value, *, watches, now):
@@ -392,9 +425,17 @@ def record(store, lid, value, *, watches, now):
     if any(len(x) > 300 or not public_text(x) or re.search(r"https?:", x, re.I)
            for x in (result, follow)):
         raise ValueError("只留公開短句，不帶路徑、聯絡資訊或其他連結")
-    rows, _ = active(store, watches, now)
-    match = next((x for x in rows if x["lid"] == lid and x["token"] == token and x["todo"]), None)
-    if not match:
+    from .research_evidence import verify_early
+
+    cases, _ = verify_early(store, watches, now, include_questions=False)
+    match, _ = cases.get(lid, (None, None))
+    if not match or match["token"] != token or not match["todo"]:
         raise ValueError("問題已改版、等待或權限異動、已查過或尚未輪到")
-    store["leads"][lid].setdefault("early_checks", []).append(dict(
-        version=match["version"], at=now.isoformat(), action=action, source=source, result=result, next=follow))
+    if action == "等事件" and not match.get("can_follow"):
+        raise ValueError("原件、日期或等待未核，不可停止主動追查")
+    row = store["leads"][lid]
+    receipt = dict(version=match["version"], basis=match["basis"], at=now.isoformat(),
+                   action=action, source=source, result=result, next=follow)
+    if action == "等事件":
+        receipt["event_basis"] = _event_basis(row, match["version"], match["watch"])
+    row.setdefault("early_checks", []).append(receipt)

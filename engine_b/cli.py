@@ -389,22 +389,35 @@ def _cmd_drain(args: argparse.Namespace) -> int:
     ⚠ 2026-09-23（Phase 0 Step 0b.4）：原本會先合併使用者已核准的 Decision work order 與
     assessment-gap 工單（`--decision-work-orders`）；兩者隨 decision_lab 研究側退役。
     """
-    store = leads.load(args.leads)
+    from . import coverage_review, issuer_review, lead_state
+
+    preview = getattr(args, "background_preview", False)
+    is_default_store = Path(args.leads).resolve() == leads.DEFAULT_LEADS_PATH.resolve()
+    if preview and not is_default_store:
+        print("背景試算只支援正式名冊，避免以不同來源拼出工量。", file=sys.stderr)
+        return 2
+    try:
+        store = leads.load(args.leads)
+        # load 允許初次建帳時傳回空骨架，預覽必須確實讀到主名冊。
+        if preview and (not Path(args.leads).is_file() or getattr(store, "revision", True) is None
+                        or not isinstance(store.get("leads"), dict)):
+            raise ValueError("線索名冊缺失或格式錯誤")
+    except (OSError, ValueError, TypeError) as exc:
+        if not preview:
+            raise
+        print(f"線索名冊未核，無法試算 {type(exc).__name__}", file=sys.stderr)
+        return 2
     config = routine_config.load_config(Path(args.routine_config))
     limit = (
         args.limit
         if args.limit is not None
         else int(config["pq1"]["drain_limit_per_run"])
     )
-    tracked = (
+    tracked = frozenset() if preview else (
         _tracked(args.tracked)
         if args.tracked is not None
         else routine_config.discover_tracked_tickers(config)
     )
-    is_default_store = (
-        Path(args.leads).resolve() == leads.DEFAULT_LEADS_PATH.resolve()
-    )
-
     fired, watches = _fired_watch_summary()
     pending_count = sum(
         1 for l in store["leads"].values() if l.get("status") == "pending"
@@ -427,24 +440,24 @@ def _cmd_drain(args: argparse.Namespace) -> int:
         if lead["lead_id"] not in gap_by_id
     ]
     # 回看只讀本機。持股 context 失敗時仍能接手，但後面的線索排名依舊拒絕。
-    if not args.json:
+    if not args.json and not preview:
         _print_segment_counters(pending_count, fired)
         if is_default_store:
             from datetime import date
             from engine_b import research_review
 
             print(research_review.status(date.today()).detail())
-    supplements = getattr(args, "supplements", False)
+    supplements = preview or getattr(args, "supplements", False)
     if supplements:
-        limit = min(12, limit)
+        limit = min(coverage_review.SUPPLEMENT_LIMIT, limit)
     try:
         # 清完新件再盤點補查時，沒有新件要排序，不需要為空清單連線取持股。
-        held_tickers, held_company_ids = ((frozenset(), frozenset()) if supplements and not candidates
+        held_tickers, held_company_ids = ((frozenset(), frozenset()) if preview or (supplements and not candidates)
                                           else _held(strict=is_default_store))
     except PriorityContextError as exc:
         print(f"錯誤：pq1 priority context 無法讀取：{exc}", file=sys.stderr)
         return 2
-    ranked = priority.rank_leads(
+    ranked = [] if preview else priority.rank_leads(
         candidates,
         tracked_tickers=tracked,
         held_tickers=held_tickers,
@@ -453,26 +466,36 @@ def _cmd_drain(args: argparse.Namespace) -> int:
     # ⚠ `limit=0` 就是零件（D12：daily 不做研究），不是無上限。
     lead_batch = ranked[:max(0, limit)]
     from .history_review import manifest, outstanding
+    unknown = []
     try:
         entries = manifest() if is_default_store else {}
+        # 歷史批次有固定、非空的範圍。名冊存在且無未查件才可報零。
+        if preview and not entries:
+            raise ValueError("缺歷史回閱名冊")
         overdue = list(outstanding(store, entries))
+        if preview and entries.keys() - store["leads"].keys():
+            unknown.append("歷史")
+            print("歷史回閱名冊未核，部分舊件無法對回主名冊。", file=sys.stderr)
     except (OSError, KeyError, ValueError) as exc:
-        print(f"歷史回閱名冊未核 {exc}", file=sys.stderr)
+        print(f"歷史回閱名冊未核 {type(exc).__name__ if preview else exc}", file=sys.stderr)
+        unknown.append("歷史")
         entries, overdue = {}, []
     # 新件佔滿就不送舊案；補分類還沒完成時也要先處理新件。
     from datetime import datetime, timezone
-    from . import coverage_review, issuer_review, lead_state
     current = datetime.now(timezone.utc)
     same_registry = watches if is_default_store and not fired.get("unknown") else ()
     groups, checks = coverage_review.tasks(store, current, watches=same_registry)
     deferred_titles = checks.get("title_retry", 0) + checks.get("title_withheld", 0)
     actionable = pending_count - deferred_titles
     waiting = any(fired.values())
-    blocked = bool(actionable or classification_gaps or waiting or (supplements and candidates))
+    blockers = [why for why, present in (("待初篩", actionable), ("補分類", classification_gaps),
+                                        ("已醒或待核", waiting), ("可辦新件", supplements and candidates)) if present]
+    blocked = bool(blockers)
     room = 0 if blocked else max(0, limit - len(lead_batch))
-    probes = []
-    if is_default_store and room:
-        from datetime import datetime, timezone
+    probes, skipped = [], {}
+    if fired.get("unknown"):
+        unknown.extend(("早期", "跨題"))
+    elif is_default_store and (room or preview):
         from . import early_research
         try:
             probes, skipped = early_research.tasks(store, watches, current)
@@ -480,14 +503,20 @@ def _cmd_drain(args: argparse.Namespace) -> int:
                 print(f"早期追查另核 {dict(skipped)}", file=sys.stderr)
         except (OSError, ValueError, KeyError, TypeError) as exc:
             print(f"早期問題待核，暫不派查 {type(exc).__name__}", file=sys.stderr)
+            unknown.append("早期")
     if waiting:
         print("等待待核或敘事仍待處理，補查本批未派，原件仍留原佇列。", file=sys.stderr)
-    probe_batch, check_batch, review_batch = coverage_review.allocate(
-        groups, probes, overdue, room=room, day=current.astimezone(coverage_review.TPE).date())
+    batch = coverage_review.allocate(groups, probes, overdue, room=room,
+                                     day=current.astimezone(coverage_review.TPE).date())
+    if preview:
+        report = coverage_review.preview(groups, probes, overdue, batch, blockers=blockers,
+                                         unknown=unknown, skipped=skipped, checks=checks, limit=limit)
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 0
+    probe_batch, check_batch, review_batch = batch
     if supplements:
-        print("補查盤點", "待新件" if blocked else "可接手", len(probe_batch),
-              sum(r["topic"] == "轉述" for r in check_batch), sum(r["topic"] == "跨題" for r in check_batch),
-              len(review_batch), file=sys.stderr if args.json else sys.stdout)
+        print("補查盤點", "待新件" if blocked else "可接手", *coverage_review.batch_counts(*batch).values(),
+              file=sys.stderr if args.json else sys.stdout)
     issuer_gaps = checks.get("issuer_unverified", 0)
     if checks.get("input") or issuer_gaps or checks.get("issuer_withheld"):
         print(f"漏件核對 {checks}，本批另派 {len(check_batch)}，搜尋標題在段 0 補分", file=sys.stderr)
@@ -595,6 +624,9 @@ def _cmd_drain(args: argparse.Namespace) -> int:
     _print_classification_gaps(classification_gaps)
     for index, p in enumerate(probe_batch, 1):
         print(f"早期主動追查 {index}/{len(probes)}（當日收件先做，優先查買方與供應層） {p['lead_id']}")
+        if prev := p.get("previous"):
+            print(f"  上次{prev['action']} {prev['at']} {prev.get('source', '')}｜"
+                  f"{prev.get('result') or '原件或等待版本未核，須重新核對'}")
         print(f"  {p['question']}｜查核方向 {p['next']}｜原等待 {p['due']}")
         print(f"  轉回公司研究前核對 {p['confirm']}")
         print(f"  原件 {p['source']}｜反證 {p['disproof']}｜回覆版本 {p['token']}")
@@ -1413,7 +1445,10 @@ def build_parser() -> argparse.ArgumentParser:
                          help="逗號分隔的已追蹤 ticker；省略時由 lifecycle/cohort 自動導出")
     p_drain.add_argument("--routine-config", default=str(routine_config.DEFAULT_CONFIG))
     p_drain.add_argument("--json", action="store_true")
-    p_drain.add_argument("--supplements", action="store_true", help="新件清完、做深前重新盤點一次早期、轉述、跨題及歷史回閱")
+    mode = p_drain.add_mutually_exclusive_group()
+    mode.add_argument("--supplements", action="store_true", help="新件清完、做深前重新盤點一次早期、轉述、跨題及歷史回閱")
+    mode.add_argument("--background-preview", action="store_true",
+                      help="只試算佇列可分配量，不取題、不檢查寫鎖、不連線；搭配 --limit 12")
     p_drain.set_defaults(func=_cmd_drain)
 
     cli_vocab = _cli_vocabulary()

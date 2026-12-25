@@ -164,6 +164,276 @@ def test_health_marks_incomplete_separately(tmp_path):
     assert all(s in line for s in ["早於收工", "另核交接 2", "卡在取件", "網搜 2.0 分"])
 
 
+@pytest.mark.parametrize("mode", ["open", "pending", "watch", "missing", "zero", "history_unknown"])
+def test_background_preview_uses_drain_without_issuing_work(tmp_path, monkeypatch, capsys, mode):
+    from engine_b import cli, event_watch, history_review, leads
+    from tests.test_phase10_thin import subject
+
+    path = tmp_path / "leads"
+    store = leads.empty_store()
+    lid, watch = subject(store)
+    if mode == "pending":
+        leads.register(store, source="x:test", url="https://example.org/news",
+                       seen_at=datetime.now(timezone.utc).isoformat())
+    if mode == "watch":
+        watch.update(status="fired")
+    leads.save(store, path)
+    monkeypatch.setattr(leads, "DEFAULT_LEADS_PATH", path)
+    monkeypatch.setattr(cli, "_held", lambda **kwargs: pytest.fail("不應讀取持股"))
+    def registry(**kwargs):
+        if mode == "missing":
+            raise OSError
+        return {"watches": [watch]}
+
+    def roster():
+        if mode == "history_unknown":
+            raise ValueError
+        return {lid: {}}
+
+    monkeypatch.setattr(event_watch, "load_watches", registry)
+    monkeypatch.setattr(history_review, "manifest", roster)
+    monkeypatch.setattr(history_review, "outstanding", lambda *_: [])
+    before = path.read_bytes()
+    args = ["--leads", str(path), "drain", "--limit", "0" if mode == "zero" else "12"]
+    assert cli.main(args + ["--background-preview"]) == 0
+    output = capsys.readouterr()
+    report = json.loads(output.out)
+    assert report["mode"] == "preview"
+    assert lid not in output.out and "token" not in output.out and "補查盤點" not in output.err
+    assert path.read_bytes() == before
+    if mode == "missing":
+        assert report["available"]["早期"] is None and report["available"]["跨題"] is None
+    if mode == "history_unknown":
+        assert report["available"]["歷史"] is None
+    if mode in {"pending", "watch", "missing", "zero"}:
+        assert not any(report["batch"].values())
+        assert report["blockers"] or report["limit"] == 0
+    else:
+        assert report["early"] == report["early_batch"] == {"首查": 1}
+        assert cli.main(args + ["--supplements", "--json", "--tracked", ""]) == 0
+        items = json.loads(capsys.readouterr().out)
+        assert len(items) == sum(report["batch"].values()) == 1
+        assert items[0]["kind"] == "early_probe" and items[0]["lead"]["lead_id"] == lid
+
+
+@pytest.mark.parametrize("mode", ["missing", "invalid", "empty", "history_partial", "history_done"])
+def test_background_preview_requires_actual_registries(tmp_path, monkeypatch, capsys, mode):
+    from engine_b import cli, event_watch, history_review, leads
+
+    path = tmp_path / "leads.json"
+    if mode == "invalid":
+        path.write_text("not JSON")
+    elif mode != "missing":
+        store = leads.empty_store()
+        if mode == "history_done":
+            lid, _ = leads.register(store, source="x:test", url="https://example.org/old")
+            store["leads"][lid]["status"] = "parked"
+        leads.save(store, path)
+    monkeypatch.setattr(leads, "DEFAULT_LEADS_PATH", path)
+    monkeypatch.setattr(event_watch, "load_watches", lambda **kw: {"watches": []})
+    monkeypatch.setattr(cli, "_held", lambda **kw: pytest.fail("不可讀持股"))
+    # 走真正的缺檔讀取路徑。已完成的情形有名冊，但無一題尚待回閱。
+    manifest = history_review.manifest
+    monkeypatch.setattr(history_review, "manifest", lambda: manifest(root=tmp_path))
+    if mode in {"history_done", "history_partial"}:
+        key = lid if mode == "history_done" else "absent"
+        monkeypatch.setattr(history_review, "manifest", lambda: {key: {}})
+        monkeypatch.setattr(history_review, "outstanding", lambda *_: [])
+    result = cli.main(["--leads", str(path), "drain", "--limit", "12", "--background-preview"])
+    output = capsys.readouterr()
+    if mode in {"missing", "invalid"}:
+        assert result == 2 and not output.out and "線索名冊未核" in output.err
+        assert path.exists() == (mode == "invalid")
+        return
+    report = json.loads(output.out)
+    assert result == 0 and report["available"]["早期"] == 0
+    if mode == "history_done":
+        assert report["unknown"] == [] and report["available"]["歷史"] == 0
+    else:
+        assert report["unknown"] == ["歷史"] and report["available"]["歷史"] is None
+        assert report["shared_leads"] is None and "歷史回閱名冊未核" in output.err
+
+
+@pytest.mark.parametrize("case", ["primary", "published", "original", "token", "valid"])
+def test_early_handoff_uses_actual_evidence_and_shared_public_check(tmp_path, monkeypatch, case):
+    from types import SimpleNamespace
+    from engine_b import early_research as er, event_watch, leads
+    from crons import brief_research, early_cards
+
+    monkeypatch.setattr(event_watch, "WATCHES_PATH", tmp_path / "watch.json")
+    s = leads.empty_store()
+    now = datetime.now(er.TPE)
+    future = (now.date() + timedelta(days=3)).isoformat()
+    lid, _ = leads.register(s, source="x:test", url="https://example.org/post", raw_text="公開原文",
+                            published_at=future if case == "published" else None)
+    leads.triage(s, lid, go=True, tier=1, reason="查證公開採購",
+                 classification=dict(content_type="structural_fact", decision_impact="structure_change"))
+    ref = dict(trace_status="partial", trace_requires_user="false", trace_trigger_kind="date",
+               trace_gap="not_disclosed", trace_next_trigger="查買方採購公告", parked_reason="未具名",
+               research_change="模組廠｜尚未點名誰供貨", early_question="外購誰的零件？",
+               early_source="客戶公告第二頁", early_disproof="買方自製", early_confirm="量產採購單",
+               primary_url="https://example.org/first")
+    if case == "original":
+        ref["trace_original_date"] = future
+    if case == "token":
+        ref["trace_original_url"] = "https://example.org/private?token=DEMO"
+    leads.advance(s, lid, "parked", ref=ref)
+    w = event_watch.load_watches()["watches"]
+    now = datetime.now(er.TPE) + timedelta(seconds=2)
+    [first] = er.tasks(s, w, now)[0]
+    token = first["token"]
+    answer = "｜續查｜https://example.org/second-report｜第二份限定結論｜另查第二份附件"
+    if case == "primary":
+        leads.annotate_refs(s, lid, refs={"primary_url": "https://example.org/second"})
+        [second] = er.tasks(s, w, now)[0]
+        assert second["token"] != token
+        with pytest.raises(ValueError):
+            leads.annotate_refs(s, lid, refs={"early_check": token + answer})
+        token = second["token"]
+    if case != "valid":
+        with pytest.raises(ValueError):
+            leads.annotate_refs(s, lid, refs={"early_check": token + answer.replace("續查", "等事件")})
+    leads.annotate_refs(s, lid, refs={"early_check": token + answer})
+    if case == "primary":
+        leads.annotate_refs(s, lid, refs={"primary_url": ref["primary_url"]})
+    later = now + timedelta(days=1)
+    [next_item] = er.tasks(s, w, later)[0]
+    checked, _ = brief_research.verify_early(s, w, later)
+    [card] = early_cards.project(s, w, {}, SimpleNamespace(since=now - timedelta(days=1), until=later))["cards"]
+    if case == "valid":
+        assert next_item["previous"]["result"] == card["checked"] == "第二份限定結論"
+        assert next_item["next"] == card["next"] == "另查第二份附件"
+        return
+    if case != "primary":
+        assert checked[lid][1][1] == ("公開條件未核" if case == "token" else "版本或時間未核")
+    assert next_item["next"] == ref["trace_next_trigger"] and next_item["previous"]["unverified"]
+    assert not card["checked"] and not card["evidence"]
+    for term in ("第二份限定結論", "另查第二份附件", "second-report", "DEMO"):
+        assert term not in str(next_item) and term not in str(card)
+
+
+@pytest.mark.parametrize("action", ["等事件", "續查", "受阻"])
+def test_legacy_attempt_keeps_rotation_without_reusing_answer(action):
+    from engine_b import early_research as er
+    from crons import early_cards
+    from tests.test_phase10_thin import NOW, subject, value
+    from types import SimpleNamespace
+
+    s = {"leads": {}}
+    lid, watch = subject(s)
+    [task] = er.tasks(s, [watch], NOW)[0]
+    er.record(s, lid, value(task["token"], action), watches=[watch], now=NOW)
+    check = s["leads"][lid]["early_checks"][0]
+    check.pop("basis")
+    check.pop("event_basis", None)
+    next_day = NOW + timedelta(days=1)
+    assert not er.tasks(s, [watch], NOW)[0]
+    [card] = early_cards.project(s, [watch], {}, SimpleNamespace(since=NOW, until=next_day))["cards"]
+    assert not card["checked"] and not card["evidence"] and "上次追查待核" in card["status"]
+    batch = er.tasks(s, [watch], next_day)[0]
+    if action == "等事件":
+        assert not batch and "等事件" in card["status"]
+    else:
+        [item] = batch
+        assert item["previous"] == {"at": check["at"], "action": action, "unverified": True}
+        assert item["next"] == task["next"] and check["next"] not in str(item)
+        er.record(s, lid, value(item["token"], "續查"), watches=[watch], now=next_day)
+        assert er.tasks(s, [watch], next_day + timedelta(days=1))[0][0]["previous"]["result"] == check["result"]
+
+
+def test_two_offline_batches_yield_to_new_work_without_manual_help(tmp_path, monkeypatch, capsys):
+    from engine_b import cli, event_watch, history_review, leads
+    from tests.test_phase10_coverage import example
+    from tests.test_phase10_thin import subject, value
+
+    store = leads.empty_store()
+    watches = [subject(store, i)[1] for i in range(4)]
+    for kind, size in (("轉述", 12), ("跨題", 4)):
+        for i in range(size):
+            example(store, kind, f"https://example.org/{size}/{i}")
+    roster = {}
+    for i in range(4):
+        lid, _ = leads.register(store, source="x:history", url=f"https://example.org/history/{i}")
+        store["leads"][lid].update(status="parked", recall=dict(campaign=history_review.CAMPAIGN,
+                                                               follow="查原件"))
+        roster[lid] = dict(version=f"history-{i}")
+    path = tmp_path / "leads.json"
+    monkeypatch.setattr(leads, "DEFAULT_LEADS_PATH", path)
+    monkeypatch.setattr(event_watch, "load_watches", lambda **kw: {"watches": watches})
+    monkeypatch.setattr(history_review, "manifest", lambda: roster)
+    monkeypatch.setattr(cli, "_held", lambda **kw: pytest.fail("不應連線"))
+    cmd = ["--leads", str(path), "drain", "--limit", "12"]
+
+    def batch(blocked=False):
+        leads.save(store, path)
+        before = path.read_bytes()
+        assert cli.main(cmd + ["--background-preview"]) == 0
+        report = json.loads(capsys.readouterr().out)
+        assert cli.main(cmd + ["--supplements", "--json", "--tracked", ""]) == 0
+        items = json.loads(capsys.readouterr().out)
+        assert path.read_bytes() == before and not report["unknown"]
+        if blocked:
+            assert report["blockers"] and sum(report["batch"].values()) == 0 and not items
+        else:
+            assert report["batch"] == {"早期": 2, "轉述": 6, "跨題": 2, "歷史": 2}
+            assert len(items) == len({x["lead"]["lead_id"] for x in items}) == 12
+        return items
+
+    first = batch()
+    assert first == batch()
+    for item in first:
+        lead = item["lead"]
+        if item["kind"] == "early_probe":
+            refs = {"early_check": value(lead["token"])}
+        elif item["kind"] == "recall_review":
+            refs = {"recall_outcome": "模擬原件｜核完｜無新增"}
+        else:
+            refs = {"coverage_check": lead["token"] + "｜受阻｜https://example.org/original｜附件｜限流｜另查公告"}
+        leads.annotate_refs(store, lead["lead_id"], refs=refs)
+    assert not {x["lead"]["lead_id"] for x in first} & {x["lead"]["lead_id"] for x in batch()}
+    leads.register(store, source="x:test", url="https://example.org/new")
+    batch(blocked=True)
+
+
+def test_new_document_reopens_the_question_without_copying_its_old_wait():
+    from engine_b import early_research as er
+    from tests.test_phase10_thin import split_question, NOW
+
+    store, row, watches, _ = split_question(action="等事件")
+    later = NOW + timedelta(days=1)
+    assert not er.tasks(store, watches, later)[0]
+    row["refs"]["primary_url"] = "https://example.org/changed"
+    [item] = er.tasks(store, watches, later)[0]
+    assert item["previous"]["unverified"] and "追公開招標" not in str(item)
+    row["refs"].pop("primary_url")
+    assert not er.tasks(store, watches, later)[0]
+
+
+def test_early_recheck_handoff_keeps_the_last_verified_attempt_only():
+    from engine_b import early_research as er
+    from tests.test_phase10_thin import NOW, split_question
+
+    store, row, watches, _ = split_question()
+    later = NOW + timedelta(days=1)
+    [item] = er.tasks(store, watches, later)[0]
+    assert item["previous"]["result"] == "第 3 頁只到模組"
+    assert item["previous"]["action"] == "續查" and item["next"] == "追公開招標"
+    assert "version" not in item["previous"]
+    er.record(store, item["lead_id"], item["token"] + "｜受阻｜https://example.org/new｜原件無法載入｜走交易所附件",
+              now=later, watches=watches)
+    assert not er.tasks(store, watches, later)[0]
+    tomorrow = later + timedelta(days=1)
+    [item] = er.tasks(store, watches, tomorrow)[0]
+    assert item["previous"]["action"] == "受阻" and "第 3 頁" not in str(item)
+    assert item["previous"]["source"].endswith("/new")
+    watches[0]["retargets"] = ["changed"]
+    [item] = er.tasks(store, watches, tomorrow)[0]
+    assert "result" not in item["previous"] and "source" not in item["previous"]
+    assert "走交易所附件" not in str(item)
+    row["refs"]["trace_storage_permission"] = "local_only"
+    assert not er.tasks(store, watches, tomorrow)[0]
+
+
 @pytest.mark.parametrize("room", range(14))
 def test_capacity_does_not_steal_small_batch_or_duplicate(room):
     day = datetime.now().date()

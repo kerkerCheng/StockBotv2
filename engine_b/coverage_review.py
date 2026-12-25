@@ -12,6 +12,7 @@ from .lead_state import reviewed
 
 # 啟用日往前 30 日（含當日）。不採滑動截止，未查不能隨日期消失。
 START = date(2026, 11, 21)
+SUPPLEMENT_LIMIT = 12
 DOCUMENT = re.compile(r"法說|法说|法人說明|逐字稿|業績會|年報|財報|股東會|"
                       r"earnings[ -]call|transcript|investor[ -](?:day|presentation)|annual[ -]report|"
                       r"決算説明|業績説明", re.I)
@@ -195,7 +196,7 @@ def select(groups, spare, *, history, day, relay_limit=2):
 
 def allocate(groups, probes, overdue, *, room, day):
     """新件以外最多十二格。小批沿用舊分配，大批保留跨題兩格、歷史兩格。"""
-    room = max(0, min(12, room))
+    room = max(0, min(SUPPLEMENT_LIMIT, room))
     early = probes[:min(room, 2 if room >= 7 else 1)]
     assigned = {x["lead_id"] for x in early}
     available = {k: [x for x in groups[k] if x["lead_id"] not in assigned]
@@ -208,6 +209,33 @@ def allocate(groups, probes, overdue, *, room, day):
     spare = room - len(early) - len(checks) - len(history)
     checks.extend([r for r in available["跨題"] if r.get("meeting") and r["lead_id"] not in assigned][:spare])
     return early, checks, history
+
+
+def batch_counts(early, checks, history):
+    return {"早期": len(early), "轉述": sum(r["topic"] == "轉述" for r in checks),
+            "跨題": sum(r["topic"] == "跨題" for r in checks), "歷史": len(history)}
+
+
+def preview(groups, probes, overdue, batch, *, blockers, unknown, skipped, checks, limit):
+    """只講本次可見的工量，不產生第二份名單、原文、識別碼或可用來回覆的版本。"""
+    occupied = Counter(x["lead_id"] for items in (probes, groups["轉述"], groups["跨題"], overdue)
+                       for x in items)
+
+    def stages(items):
+        return dict(Counter("首查" if "previous" not in row else
+                            "換版重核" if row["previous"]["action"] == "等事件" else row["previous"]["action"]
+                            for row in items))
+
+    available = {"早期": len(probes), "轉述": len(groups["轉述"]), "跨題": len(groups["跨題"]),
+                 "歷史": len(overdue)}
+    for name in unknown:
+        available[name] = None
+    return dict(mode="preview", limit=max(0, limit), blockers=blockers, unknown=unknown,
+                available=available, shared_leads=None if unknown else sum(n > 1 for n in occupied.values()),
+                coverage=checks,
+                early=None if "早期" in unknown else stages(probes),
+                early_skipped=None if "早期" in unknown else dict(skipped),
+                batch=batch_counts(*batch), early_batch=stages(batch[0]))
 
 
 def record(store, lid, value, *, now):

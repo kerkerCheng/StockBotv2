@@ -12,24 +12,11 @@ from tempfile import NamedTemporaryFile
 from crons import additions
 from engine_b import early_research as early
 from engine_b import event_watch
+from engine_b.research_evidence import clean, document_source as source
 from engine_b.intake_review import given
 
 FIELDS = ("name", "status", "change", "question", "confirm", "disproof", "date", "next", "source", "url",
           "checked", "evidence", "conditions", "context")
-
-
-def clean(value):
-    text = " ".join(str(value or "").split())
-    if not early.public_text(text) or re.search(r"(?i)(?:https?|directed)://", text):
-        return ""
-    text = re.sub(r"\b(?:ew_\d+(?:-\d+)*|lead_[a-f0-9]+|co:[a-z0-9_]+)\b", "", text)
-    return " ".join(text.strip("｜、 ").split())
-
-
-def source(raw, *, originals=()):
-    prefix, url, suffix = early.document_source(raw, originals=originals)
-    label = " · ".join(filter(None, (clean(prefix), clean(suffix))))
-    return label, url if early.public_url(url) else ""
 
 
 def _date_label(watch):
@@ -158,7 +145,9 @@ def project(store, watches, board, add, *, verified=None, mentions=None):
     subjects = _subjects(board, day, add, missing, skipped)
     for x, (result, problem) in cases.values():
         row = store["leads"][x["lid"]]
-        q, end, last = x["question"], x["end"], x["last"]
+        q, end = x["question"], x["end"]
+        followup = x.get("followup")
+        last = x["last"] if followup else None
         if problem:
             # 不帶回舊答案、網址或猜測的公司。另有同版公開追查時只展示那筆收據。
             question = clean(q["early_question"])
@@ -171,7 +160,7 @@ def project(store, watches, board, add, *, verified=None, mentions=None):
                          date_label=label,
                          date=x["due"], next="重核本次查核用的原件與版本", kind="early",
                          fresh=additions._inside(end["at"], add.since, add.until))
-            if followup := x.get("followup"):
+            if followup:
                 blank.update(followup, name=question, status=f"原提問無公開連結 · 僅列追查 · {last['action']}",
                              fresh=additions._inside(last["at"], add.since, add.until))
             cards.append(blank)
@@ -198,6 +187,8 @@ def project(store, watches, board, add, *, verified=None, mentions=None):
         stamp = (last or end)["at"]
         changed = additions._inside(stamp, add.since, add.until)
         action = last["action"] if last else ("待主動追查" if x["todo"] else "等事件")
+        if x.get("attempt") and not last:
+            action = "上次追查待核 · " + ("待主動追查" if x["todo"] else x["attempt"]["action"])
         name = clean(headline) if change else ""
         question = clean(q["early_question"])
         card = dict(name=name or question, status=clean(status) + " · " + action,
@@ -205,8 +196,8 @@ def project(store, watches, board, add, *, verified=None, mentions=None):
                     context=clean(owner.get("reason_story") or owner.get("reason")) if owner else "",
                     confirm=clean(early.confirmation(q)), disproof=clean(q["early_disproof"]),
                     date=x["due"], date_label=_date_label(x["watch"]),
-                    next=clean(last["next"] if last else q["next"]), source=label, url=url,
-                    checked=clean(last["result"]) if last else "", evidence=last["source"] if last else "",
+                    next=followup["next"] if last else clean(q["next"]), source=label, url=url,
+                    checked=followup["checked"] if last else "", evidence=followup["evidence"] if last else "",
                     fresh=changed, kind="early")
         if not all(card[k] for k in ("name", "question", "disproof", "next")):
             skipped["文字未核"] += 1
