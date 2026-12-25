@@ -1090,12 +1090,74 @@ def round_inputs(*, today: date, now: datetime | None = None, out_dir: Path = OU
     return out
 
 
+def timing_report(day: date, *, out_dir: Path = OUT_DIR) -> str:
+    """只從當日收據讀計時。資料缺段時保留未知，不拿舊的總秒數倒推細項。"""
+    import math
+
+    run, error = _load(record_path("run", day, out_dir))
+    if not run or run.get("date") != day.isoformat():
+        raise ValueError(error or "無同日研究收據")
+    a = run.get("activity") or {}
+    seconds = a.get("seconds") or {}
+    gaps = a.get("gap_seconds")
+
+    def nonnegative(n):
+        return type(n) in (int, float) and math.isfinite(n) and n >= 0
+
+    def matches(parts, total):
+        return (isinstance(parts, dict) and all(nonnegative(n) for n in (*parts.values(), total))
+                and abs(sum(parts.values()) - total) <= .001 * (len(parts) + 1))
+
+    if run.get("stream_issue") or a.get("unmatched") != 0 or not matches(seconds, a.get("elapsed")):
+        raise ValueError("工具計時缺漏或總秒數不符")
+    untracked = seconds.get("unattributed", 0)
+    lines = [f"{day}  工具計時涵蓋 {a['elapsed']:.1f} 秒，未見內層工具 {untracked:.1f} 秒"]
+    if gaps is None:
+        return lines[0] + "。舊收據無分段，無法追溯。"
+    if a.get("outer_unmatched") != 0 or not matches(gaps, untracked):
+        raise ValueError("外層事件缺漏或秒數不符，不能細分")
+    labels = {"startup": "進入回合前", "shutdown": "回合結束後", "exec": "執行器內",
+              "other_tool": "其他外層工具內", "outer_overlap": "外層重疊", "between": "回合內事件間隔"}
+    lines.extend(f"  {labels[key]} {n:.1f} 秒" for key, n in sorted(gaps.items()))
+    if a.get("completion_only"):
+        lines.append(f"另有 {a['completion_only']} 次外層工具只見完成，耗時無法從上述區間拆出")
+    windows = a["between_events"]
+    if not matches({k: r["seconds"] for k, r in windows.items()}, gaps.get("between", 0)):
+        raise ValueError("事件間隔明細不符")
+    operations = a["operations"]
+    for row in (*windows.values(), *operations.values()):
+        if (type(row["count"]) is not int or row["count"] <= 0 or not nonnegative(row["seconds"])
+                or not nonnegative(row.get("max", 0)) or row.get("max", 0) > row["seconds"]):
+            raise ValueError("計時明細異常")
+    for row in operations.values():
+        if any(type(row[k]) is not int or not 0 <= row[k] <= row["count"]
+               for k in ("failed", "repeat_after_failure")):
+            raise ValueError("工具次數不符")
+    if "searches" in run and operations.get("web_search", {}).get("count", 0) != run["searches"]:
+        raise ValueError("網搜次數不符")
+    commands = sum(r["count"] for k, r in operations.items()
+                   if k not in ("web_search", "file_change", "collab_tool_call"))
+    if "commands" in run and commands != len(run["commands"]):
+        raise ValueError("命令次數不符")
+    if sum(r["seconds"] for r in operations.values()) + .001 * (len(operations) + 2) < a["elapsed"] - untracked:
+        raise ValueError("工具明細不足")
+    lines.append("間隔累計最長的五組，僅表示相鄰事件，無法區分模型生成與服務等待")
+    for name, row in sorted(windows.items(), key=lambda kv: -kv[1]["seconds"])[:5]:
+        lines.append(f"  {name}  {row['count']} 次，共 {row['seconds']:.1f} 秒，最長 {row['max']:.1f} 秒")
+    lines.append("工具各自經過時間，平行時重疊，不能加總。重試只計失敗後完全相同的命令")
+    for name, row in sorted(operations.items(), key=lambda kv: -kv[1]["seconds"]):
+        lines.append(f"  {name}  {row['seconds']:.1f} 秒，{row['count']} 次，"
+                     f"失敗 {row['failed']}，重試 {row['repeat_after_failure']}")
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("trigger", help="daily ⑰b：符合條件就 schtasks /Run（不符合也寫理由）")
     sub.add_parser("run", help="Windows 工作的入口：guard → 取鎖 → 選定執行器 → 放鎖、寫紀錄")
-    sub.add_parser("status", help="印心跳短版那一行（唯讀）")
+    status = sub.add_parser("status", help="印心跳短版那一行（唯讀）")
+    status.add_argument("--timing", type=date.fromisoformat, help="指定研究日期，只讀當日工具與間隔計時")
     args = parser.parse_args(argv)
     if args.command in ("trigger", "run"):
         from engine_b.writer_lock import require_primary
@@ -1109,6 +1171,13 @@ def main(argv: list[str] | None = None) -> int:
 
         record = run(send_brief=after_drain)
         return 0 if record["status"] in ("ok", "skipped") else 1
+    if args.timing:
+        try:
+            print(timing_report(args.timing))
+        except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
+            print("指定日研究計時未核，請核對當日收據與事件完整性")
+            return 1
+        return 0
     print(status_line(today=datetime.now(_tz()).date()) or "排程 drain：關閉")
     return 0
 

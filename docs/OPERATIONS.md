@@ -368,10 +368,27 @@ Get-Content library\private\heartbeat\daily_task.log -Tail 30
 4. `python -B -m pytest -q @tests/daily_smoke.txt`（PowerShell 請把 `'@tests/daily_smoke.txt'` 當作一個引數）。另驗 `tests/test_phase10_capacity.py`、`tests/test_phase10_thin.py`、`tests/test_phase10_brief_research.py`、`tests/test_codex_daily_permissions.py`、`tests/test_webapp_request_path.py`。比對預覽、補查、實際回覆、同日再跑與跨日接手，原件換回也不可沿用中間另一版的結論。
 5. 自然輪核對新收到的 `early_checks`、下一次 `drain`、實寄薄卡與 APP。以原件和等待為準，辨別首查、重試與真正結束主動追查。回退時保留原始收據及等待，若暫停沿用答案，仍須使用同版查核，不能退回只看停放版的舊讀法。備份及研究開工順序以 `python -m crons.daily_task --dry-run` 核對。
 
+<a id="timing-10f"></a>
+
+**10F 研究間隔與同版合讀（12/25）**
+
+`python -B -X utf8 -m crons.scheduled_drain status --timing 2026-12-25` 只讀指定日的 `drain_run`。12/25 舊收據只能核工具計時 4,844.4 秒，其中 2,693.6 秒沒有內層工具。新收據另列下列資訊，Daily 不加段落。
+
+- `gap_seconds` 只拆原有 `unattributed`，分開回合前後、外層 exec、其他外層、外層重疊及回合內事件間隔。工具只有完成事件就保留未量次數。工具與時間對不攏、串流異常就報未核。
+- `between_events` 按相鄰事件列次數、總秒數、最久一次，報告列總時間最多的五組。只表示間隔，無從區分模型、服務或其他等待。`operations` 為各工具起迄，平行會交疊。重試限開工時已見相同命令失敗，不能當作重複研究量。
+
+**sandbox impact review 五步**
+
+1. 排程仍是原 Codex 執行器每日早上一輪。新增計時讀取只供操作人查，研究沿用 `python -m engine_b.research_handoff --document <第一件> <第二件>`。可單件、可小批，輸出不全就縮小。原本的 `drain` 在排定工作後才標示晨查及歷史同件。
+2. 工作身分、原始檔案限制、時窗、逐題判定、人工 gate、補查名額照舊。合讀結果按每件的 `questions` 核條件、缺件與限制，逐份確認 `condition_ids`、正文版本及 `also_pending`。`missing_receipts` 列缺同輪逐件收據，與題文改版及原題限制分開看。回原佇列核對處置，不代答。
+3. 沒有新增固定執行入口、外送、付費、權限或規則。`.codex/rules` 的 allow 數仍為零。只在原收據增列計時統計，無命令原文、參數、檔名、題文或重試指紋。
+4. 跑 [Daily 白天快測](#daily-smoke)、`tests/test_codex_daily_permissions.py` 及 `python -m crons.daily_task --dry-run`。主測 `tests/test_phase10_timing.py`、`tests/test_phase10_shared_reading.py`，含平行、殘缺、跨輪、受限及同址換版。
+5. 下次自然輪將回合內間隔、外層與啟停加回原未歸因數。抽同份文件的不同原問，對回原件、逐件判讀、實際等待或重評及交付。回退只還原程式與研究指示，不重寫收據。
+
 **10F.4 逐題核對與分工的 sandbox impact review 五步**
 
 1. 在同一個 Daily 和排程研究入口調整。預篩在原私人批次加配對清單，研究輪的 `python -m engine_b.research_handoff` 列當天原件與等待，帶 `--document <lead_id>` 才讀同版可核的題文。完整問題仍依原佇列處理。限本機、題文換版、時窗不符都不可沿用。舊批次無清單就列未核。Daily 完成預篩準備與完整性檢查、正式收尾成功且已釋鎖即可接手，後續心跳送達獨立。主題與原件在取文當時、研究接手時皆要能核來源和存取。預篩送出、逐字核引與交接都驗正文版本，台股重訊等自帶全文改版就重讀。結構化派工只列等待識別及類型，前輪同文待辦看 `also_pending`，回原盲讀入口核。語意標旗和判定各自記錄當輪正文版本，排程收尾只加計數。
-2. `llm.triage_parallel`、`llm.poll_parallel` 各限 1 或 2。取代下方較早的固定補查上限，規則見 ARCHITECTURE §10F.4。並行只複用既有隔離工作目錄和執行器。每次送出前各自檢查目錄、上層指令、權限、時限、工具及來源。重用前目錄已變或殘留檔案，整步拒收，保留現場與已送批次紀錄。初篩及輪詢的所有已回報回合識別均要唯一，逾時與失敗也算，整步結束後沿原本的檢查與唯一套用入口。Codex 研究計時只存類別秒數，無逐條指令、網址或全文。
+2. `llm.triage_parallel`、`llm.poll_parallel` 各限 1 或 2。取代下方較早的固定補查上限，規則見 ARCHITECTURE §10F.4。並行只複用既有隔離工作目錄和執行器。每次送出前各自檢查目錄、上層指令、權限、時限、工具及來源。重用前目錄已變或殘留檔案，整步拒收，保留現場與已送批次紀錄。初篩及輪詢的所有已回報回合識別均要唯一，逾時與失敗也算，整步結束後沿原本的檢查與唯一套用入口。Codex 研究計時存類別秒數與上方的間隔統計，無逐條指令、網址或全文。
 3. 新增唯讀查詢無網路、無寫入，沒有新增排程、登入、供應者、付費來源、憑據或永久 prefix。原有搜尋、鎖、父子程序身分及人工 gate 不變。沒有允許無人追加模型子代理。新回合只在互動盲測執行。
 4. 執行 `python -B -m pytest -q tests/test_phase10_capacity.py tests/test_daily_task.py tests/test_watch_poll.py tests/test_codex_drain_executor.py tests/test_scheduled_drain.py tests/test_phase10_coverage.py tests/test_semantic_watch.py`。確認反序、重用回合、目錄殘留、單批異常、缺段、同網址補文、權限變動、同日換批及跨日不串。名冊缺失不能派補查，合法空名冊能派。有任一待處理問題時按同一分類阻擋與列件。交接待核在短版另列，9E 的原帳結帳口徑保留。另跑 `python -B -m pytest -q tests/test_phase10_blind_dispatch.py tests/test_settle_shadow.py tests/test_shadow_measurement.py`。確認派工前後無提示，原文換版、無從核版不計獨立判讀，原判定和研究進度保留。
 5. `python -m crons.daily_task --dry-run` 核命令，`python -m engine_b.cli drain --limit 12` 只列派發。下次自然輪查 daily_run 的 parallel、max_in_flight、elapsed_seconds、calls、未送與拒收。drain_run 看 activity、reported_blocker、question_audit、round_left 與放鎖，最後對短版。停用雙路將上述兩設定改為 1。完整回退還原本次程式與 skill，保留所有已寫研究和原始收據。

@@ -1,6 +1,8 @@
 """排程直接呼叫本機 Codex。這裡只處理啟動參數與 JSONL 收據，研究由共用 skill 執行。"""
 from __future__ import annotations
 
+from collections import Counter
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -98,53 +100,159 @@ def _project_command(label: str) -> bool:
     return entry.with_suffix(".py").is_file() or (entry / "__main__.py").is_file()
 
 
+# 僅保留固定名稱。命令、查詢、原件和比對用的摘要不進計時收據。
+def _work_group(item):
+    if item["type"] != "command_execution":
+        return item["type"]
+    label = _label(item.get("command") or "")
+    if label.startswith(("engine_b.event_watch", "engine_b.watch_poll")):
+        return "waiting"
+    if label.startswith("engine_b.cli "):
+        return "leads"
+    if label.startswith(("alpha ", "query.", "sourcing.", "fetchers/")):
+        return "research"
+    return "command"
+
+
+def _operation(item, group):
+    if item["type"] != "command_execution":
+        return group
+    label = _label(item.get("command") or "")
+    if label in {"engine_b.cli advance", "engine_b.cli drain", "engine_b.cli triage",
+                 "engine_b.research_handoff", "engine_b.impact", "crons.focus packet",
+                 "crons.focus edges", "crons.focus compare", "alpha brief", "alpha stories",
+                 "alpha story-page", "crons.research_delivery", "webapp status"}:
+        return label
+    return group
+
+
 class Activity:
-    """以父程序收到事件的單調時間量工具區間。交疊只算一次，空檔不可推為模型思考。"""
+    """父程序單調時間。舊分類保持互斥，只在舊的未歸因區間細分外層及事件間隔。"""
 
     def __init__(self, clock):
         self.clock = clock
         self.begin = self.last = clock()
         self.active = {}
-        self.buckets = {}
-        self.unmatched = 0
+        self.outer = {}
+        self.buckets = Counter()
+        self.gaps = Counter()
+        self.windows = {}
+        self.operations = {}
+        self.failed_commands = set()
+        self.unmatched = self.outer_unmatched = 0
+        self.completion_only = 0
+        self.phase = self.boundary = "startup"
+        self.last_work = None
 
-    def tick(self):
+    def tick(self, following):
         now = self.clock()
-        group = ("overlap" if len(self.active) > 1 else next(iter(self.active.values()), "unattributed"))
-        self.buckets[group] = self.buckets.get(group, 0) + (now - self.last)
+        duration = now - self.last
+        if self.active:
+            group = "overlap" if len(self.active) > 1 else next(iter(self.active.values()))[0]
+        else:
+            group = "unattributed"
+            if self.outer:
+                part = "outer_overlap" if len(self.outer) > 1 else next(iter(self.outer.values()))
+            else:
+                part = self.phase
+                if duration > 0 and part == "between":
+                    pair = f"{self.boundary} → {following}"
+                    row = self.windows.setdefault(pair, {"count": 0, "seconds": 0., "max": 0.})
+                    row["count"] += 1
+                    row["seconds"] += duration
+                    row["max"] = max(row["max"], duration)
+            self.gaps[part] += duration
+        self.buckets[group] += duration
         self.last = now
+        self.boundary = following
 
     def observe(self, event):
         kind, item = event.get("type"), event.get("item") or {}
+        if kind in ("turn.started", "turn.completed"):
+            self.tick(kind)
+            self.phase = "between" if kind == "turn.started" else "shutdown"
+            return
         if kind not in ("item.started", "item.completed") or not isinstance(item, dict):
             return
         category = item.get("type")
-        if category not in ("command_execution", "web_search", "file_change", "collab_tool_call"):
+        if category in ("agent_message", "reasoning"):
+            # 有些版本只給完成事件。僅用於標記邊界，不能倒推此前都在生成。
+            self.tick(category)
             return
         key = item.get("id")
+        starting = kind == "item.started"
+        if category == "tool_call":
+            outer = "exec" if item.get("tool") == "exec" else "other_tool"
+            if outer == "other_tool" and not starting and (
+                    not isinstance(key, str) or key not in self.outer):
+                # 部分非 exec 工具只通知完成。留在間隔內，不算成已量到工具耗時。
+                self.completion_only += 1
+                self.tick("completion_only")
+                return
+            # 包住命令的 exec 常是下一段空檔的邊界，保留最近完成的工具種類。
+            self.tick(outer if starting or not self.last_work else f"{outer}({self.last_work})")
+            if starting and not self.outer:
+                self.last_work = None
+            if not isinstance(key, str) or not key:
+                self.outer_unmatched += 1
+            elif starting:
+                if key in self.outer:
+                    self.outer_unmatched += 1
+                self.outer[key] = outer
+            elif self.outer.pop(key, None) != outer:
+                self.outer_unmatched += 1
+            return
+        if category not in ("command_execution", "web_search", "file_change", "collab_tool_call"):
+            return
         if not isinstance(key, str) or not key:
             self.unmatched += 1
             return
-        self.tick()
-        if kind == "item.started":
+        group = _work_group(item)
+        op = _operation(item, group)
+        self.tick(op)
+        if starting:
             if key in self.active:
                 self.unmatched += 1
-                return
-            if category == "command_execution":
-                label = _label(str(item.get("command") or ""))
-                category = ("waiting" if label.startswith(("engine_b.event_watch", "engine_b.watch_poll")) else
-                            "leads" if label.startswith("engine_b.cli ") else
-                            "research" if label.startswith(("alpha ", "query.", "sourcing.", "fetchers/")) else
-                            "command")
-            self.active[key] = category
-        elif self.active.pop(key, None) is None:
+            command = item.get("command")
+            signature = None
+            if category == "command_execution" and isinstance(command, str) and command:
+                signature = hashlib.sha256(command.encode("utf-8", "surrogatepass")).digest()
+            # 只有開工前已看到相同命令失敗才算重試。並行中的兄弟命令尚未看到結果。
+            self.active[key] = group, op, self.last, category, signature, signature in self.failed_commands
+            return
+        active = self.active.pop(key, None)
+        if active is None or active[3] != category:
             self.unmatched += 1
+            return
+        self.last_work = active[1]
+        # 各指令的完整區間可互相重疊，不能加進互斥總秒數。
+        row = self.operations.setdefault(active[1], {"count": 0, "seconds": 0., "failed": 0,
+                                                      "repeat_after_failure": 0})
+        row["count"] += 1
+        row["seconds"] += self.last - active[2]
+        failed = _failed(item) or _failed(event)
+        row["failed"] += int(failed)
+        signature, retry = active[4:]
+        if signature is not None:
+            row["repeat_after_failure"] += int(retry)
+            if failed:
+                self.failed_commands.add(signature)
+            else:
+                self.failed_commands.discard(signature)
 
     def report(self):
-        self.tick()
-        return {"seconds": {k: round(v, 3) for k, v in self.buckets.items()},
+        self.tick("end")
+        def rounded(rows):
+            return {k: round(v, 3) for k, v in rows.items()}
+
+        return {"seconds": rounded(self.buckets),
                 "unmatched": self.unmatched + len(self.active),
-                "elapsed": round(self.last - self.begin, 3)}
+                "elapsed": round(self.last - self.begin, 3),
+                "gap_seconds": rounded(self.gaps),
+                "outer_unmatched": self.outer_unmatched + len(self.outer),
+                "completion_only": self.completion_only,
+                "between_events": {k: rounded(v) for k, v in self.windows.items()},
+                "operations": {k: rounded(v) for k, v in self.operations.items()}}
 
 
 def _failure_code(event):

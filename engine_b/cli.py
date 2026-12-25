@@ -538,6 +538,16 @@ def _cmd_drain(args: argparse.Namespace) -> int:
                 print("           舊題 " + "、".join(review["watch_ids"]))
 
     files = {row["lead_id"]: requeued_files(row, same_registry, store["leads"]) for _, row in lead_batch}
+    # 排定名額後才比對同一收件。只提示已有的工作，不從另一條路徑借題文或完成狀態。
+    selected = set(files).union(r["lead_id"] for part in batch for r in part)
+    overlap = {}
+    if is_default_store and selected:
+        history_ids = {r["lead_id"] for r in overdue} - {r["lead_id"] for r in review_batch}
+        overlap = _same_intake(selected, history_ids, current.astimezone(coverage_review.TPE).date())
+
+    def show_overlap(k):
+        if k in overlap:
+            print("           同件另核 " + "、".join(overlap[k]) + "（依各自原題與名額）")
 
     def show_context(k):
         if matches := context.get(k):
@@ -566,6 +576,8 @@ def _cmd_drain(args: argparse.Namespace) -> int:
         ]
         for item in rows:
             k = (item.get("lead") or {}).get("lead_id")
+            if k in overlap:
+                item["same_intake"] = overlap[k]
             if item["kind"] == "lead" and filings.get(k):
                 item["filing_review"] = filings[k]
             if item["kind"] == "lead" and files.get(k) is not None:
@@ -611,6 +623,7 @@ def _cmd_drain(args: argparse.Namespace) -> int:
         print(f"pq1 drain：接下來 {len(lead_batch)} 件：")
     for rank, l in lead_batch:
         print(f"  [{rank.label}] {l['lead_id']}  {l['status']:12}  {l['source']}")
+        show_overlap(l["lead_id"])
         print(f"           {l.get('title') or '(無標題)'}  {l.get('url')}")
         if (l.get("refs") or {}).get("trace_requeue_trigger") == "public_document_retry":
             print("           公開取件補查：換原站、公告索引或解析方式，記本次入口和未答條件")
@@ -624,6 +637,7 @@ def _cmd_drain(args: argparse.Namespace) -> int:
     _print_classification_gaps(classification_gaps)
     for index, p in enumerate(probe_batch, 1):
         print(f"早期主動追查 {index}/{len(probes)}（當日收件先做，優先查買方與供應層） {p['lead_id']}")
+        show_overlap(p["lead_id"])
         if prev := p.get("previous"):
             print(f"  上次{prev['action']} {prev['at']} {prev.get('source', '')}｜"
                   f"{prev.get('result') or '原件或等待版本未核，須重新核對'}")
@@ -632,14 +646,31 @@ def _cmd_drain(args: argparse.Namespace) -> int:
         print(f"  原件 {p['source']}｜反證 {p['disproof']}｜回覆版本 {p['token']}")
     for task in check_batch:
         print(f"漏件補查 {task['topic']} {task['lead_id']} {task['date']} {task['url']}")
+        show_overlap(task["lead_id"])
         print(f"  {task['question']}｜回覆版本 {task['token']}")
         show_filing(task.get("filing_review"))
     if overdue:
         print(f"歷史回閱另有 {len(overdue)} 則待對原件，先處理當日收件")
         for row in review_batch:
             print(f"  {row['lead_id']}  {row['source']}  {row['follow']}")
+            show_overlap(row["lead_id"])
             show_context(row["lead_id"])
     return 0
+
+
+def _same_intake(selected, historical, day):
+    """晨查和歷史原問仍各自留在原入口。重疊只表示識別相同，不能證明原件版本。"""
+    from crons import focus
+
+    try:
+        _, morning, issues = focus.sources(day)
+        if issues:
+            raise ValueError
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        print("晨查同件對照未核，仍須讀完整晨查名單", file=sys.stderr)
+        morning = {}
+    return {k: (["晨查"] if k in morning else []) + (["歷史"] if k in historical else [])
+            for k in selected if k in morning or k in historical}
 
 
 def _queue_lead(lead: dict) -> dict:

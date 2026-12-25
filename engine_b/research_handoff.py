@@ -392,6 +392,7 @@ def reconcile(batch, watches, leads, *, directory, now):
     if type(size) is not int or type(overlap) is not int or not 0 <= overlap < size:
         raise ValueError("分段設定錯誤")
     bodies, details, receipts = {}, defaultdict(dict), Counter()
+    missing = defaultdict(list)
     feeds = sp.primary_page_feeds()
     documents = {k: _document(leads.get(k) or {}, feeds, start, source_version=source_version,
                               captured=book["sources"].get(k)) for k in {k for _, k in keys}}
@@ -401,6 +402,8 @@ def reconcile(batch, watches, leads, *, directory, now):
         # 是否有對應處置、今天能否安全共讀是兩個問題。只數鍵，不揭露舊答案。
         count = _receipt(w, key, start, now) if w else 0
         receipts["single" if count == 1 else "multiple" if count else "absent"] += 1
+        if not count:
+            missing[key].append(wid)
         if not rows:
             doc[wid] = "未取文"
             continue
@@ -442,7 +445,39 @@ def reconcile(batch, watches, leads, *, directory, now):
             doc[wid] = "另核下游承接"
     counts = Counter(status for d in details.values() for status in d.values())
     return {"run_id": batch["run_id"], "input_digest": captured, "pairs": len(keys),
-            "counts": dict(counts), "receipts": dict(receipts), "documents": dict(details)}
+            "counts": dict(counts), "receipts": dict(receipts), "documents": dict(details),
+            "missing_receipts": dict(missing)}
+
+
+def _reading(batch, watches, result, requested):
+    """合併載入與相同題文，逐份保留原鍵、可讀範圍、另批待判和歸屬。"""
+    from engine_b.impact import pending_owners
+
+    if not requested or len(set(requested)) != len(requested) or not all(requested):
+        raise ValueError("文件名單空白或重複")
+    docs = {key: result["documents"][key] for key in requested}
+    allowed = ("仍在原等待", "另核下游承接", "重複待核", "同鍵有紀錄")
+    conditions, versions = {}, {}
+    for row in batch["items"]:
+        key, wid = row["lead_id"], row["watch_id"]
+        if key not in docs or docs[key][wid] not in allowed:
+            continue
+        if conditions.setdefault(wid, row["condition"]) != row["condition"]:
+            raise ValueError("同題資料不一致")
+        if versions.setdefault(key, row["text_sha256"]) != row["text_sha256"]:
+            raise ValueError("文件版本不一致")
+    owners = pending_owners([w for w in watches if w["watch_id"] in conditions])
+    unseen = {w["watch_id"]: set(ew.pending_leads(w)) for w in watches if w["watch_id"] in owners}
+    parts = {}
+    for key, questions in docs.items():
+        ids = [wid for wid, status in questions.items() if status in allowed]
+        if any(wid not in conditions for wid in ids):
+            raise ValueError("缺原題")
+        parts[key] = dict(questions=questions, condition_ids=ids, text_sha256=versions.get(key),
+                          also_pending=result["also_pending"].get(key, []),
+                          missing_receipts=result["missing_receipts"].get(key, []),
+                          review_tickers={wid: owners[wid] for wid in ids if key in unseen.get(wid, ())})
+    return parts, conditions
 
 
 def current(day, folder=HEARTBEAT, *, document=None):
@@ -477,17 +512,22 @@ def current(day, folder=HEARTBEAT, *, document=None):
                 if key in result["documents"] and w["watch_id"] not in result["documents"][key]:
                     pending[key].append(w["watch_id"])
     result["also_pending"] = dict(pending)
-    if document:
-        verified = result["documents"][document]
-        result["also_pending"] = pending.get(document, [])
-        result["conditions"] = {r["watch_id"]: r["condition"] for r in batch["items"]
-                                if r["lead_id"] == document and verified[r["watch_id"]] in
-                                ("仍在原等待", "另核下游承接", "重複待核", "同鍵有紀錄")}
-        from engine_b.impact import pending_owners
-
-        result["review_tickers"] = pending_owners(
-            [w for w in watches if w["watch_id"] in result["conditions"]], document=document)
+    if document is not None:
+        keys = [document] if isinstance(document, str) else document
+        parts, conditions = _reading(batch, watches, result, keys)
+        result["conditions"] = conditions
         result["review_note"] = "僅列這份文件仍待判的語意問題和能核對的現行個股敘事。空列仍須照原題查。"
+        if isinstance(document, str):
+            result["also_pending"] = parts[document]["also_pending"]
+            result["review_tickers"] = parts[document]["review_tickers"]
+            result["condition_ids"] = parts[document]["condition_ids"]
+            result["text_sha256"] = parts[document]["text_sha256"]
+        else:
+            # 全輪分母另見概況。這裡只回本次點名的文件，不把其他文件的可讀題文借來。
+            return dict(run_id=result["run_id"], input_digest=result["input_digest"],
+                        conditions=conditions, documents=parts,
+                        note="只按各文件的 condition_ids 取題文。其餘及跨輪題回原入口。空列仍須查。",
+                        requested_pairs=sum(len(p["questions"]) for p in parts.values()))
     return result
 
 
@@ -497,6 +537,7 @@ def summary(day, folder):
         result = current(day, folder)
         result.pop("documents")
         result.pop("also_pending")
+        result.pop("missing_receipts")
         return result
     except Exception as exc:
         return {"problem": type(exc).__name__}
@@ -504,13 +545,18 @@ def summary(day, folder):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--document", help="同一原件的全部等待識別和交接情形")
+    parser.add_argument("--document", nargs="+", action="extend", help="一份或多份原件的逐題交接")
     args = parser.parse_args()
     try:
-        result = current(datetime.now(TPE).date(), document=args.document)
+        keys = args.document or []
+        result = current(datetime.now(TPE).date(), document=keys[0] if len(keys) == 1 else args.document)
+        if len(keys) > 1:
+            print(json.dumps(result, ensure_ascii=False, separators=(",", ":")))
+            return 0
         docs = result.pop("documents")
-        if args.document:
-            result["questions"] = docs[args.document]
+        if keys:
+            result["questions"] = docs[keys[0]]
+            result["missing_receipts"] = result["missing_receipts"].get(keys[0], [])
         else:
             sizes = {k: len(v) + len(result["also_pending"].get(k, [])) for k, v in docs.items()}
             result["multi"] = {k: n for k, n in sizes.items() if n > 1}
