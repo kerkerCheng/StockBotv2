@@ -1493,6 +1493,21 @@ INTAKE　Z2，沿用 10A、C 的閱讀及交付邊界。R2 限本次跨日與版
 | Non-blocking debt | 真實耗時與退出主動追查的速度仍待觀察。尚未啟用背景研究、借用其他類別空位或並行備份 |
 | Suggested next Step | 核自然輪同版交接及最老未查題。先分開量新增、重啟、實際查明、有效轉等待、受阻和手動貢獻，再決定是否試行額外時段 |
 
+### 2.44　10B　12/25 停放後的回查由誰接手
+
+**交付摘要**　[等待重播及查證方式](2026-12-25-phase10b-wait-handoff.md)。12/4 五個補登都因原線索已結束而提早關閉。逐題對讀找到後續接手與已回答的反例。另核回閱後改題的紀錄，京元電同一編號從設備商換成增資定價，三星與 SKC 的日期也未能對回原問。這會影響對自動研究完成度的估計。未重開舊題或更動清理邏輯。
+
+| 欄位 | 結果 |
+|---|---|
+| Current Phase | 10 |
+| Current Step | 10B 停放回查的唯讀重播 |
+| Zoom / Review | Z1／R1，既有流程驗證與文件 |
+| Verdict | GO 僅限唯讀重播 |
+| Acceptance status | 重播舊五筆與四個對照，核 812 則帶未來日期的回閱紀錄，另對讀同號改題、已回答及另有接手的例子。報告附重驗方式 |
+| Blocking findings | AWAITING_HUMAN，依 ROADMAP 先議收尾提示或寫入要求。未認定所有差異都是漏追 |
+| Non-blocking debt | 尚未逐題驗到到期派回。日期命中不能代替查核原問題 |
+| Suggested next Step | 建議由研究者在收尾核未接手的原問。續驗 10F 自然輪交接，未核項不算實際消化 |
+
 ### 3　結案 WORK_REQUEST
 
 由乾淨 context 的唯讀 reviewer 對交付 diff、原件到等待的查證及規則邊界出具 verdict。跑相關 pytest、完整測試、`python -m audit invariants`、[歷史失敗矩陣 §9](../refactor/historical-failure-matrix.md)與 ROADMAP 第九項。查無證據之前不得宣稱跨日成功、沒有漏接或已可寫入。不得代改、提交、授權。NO_GO 停等使用者。結案寫交接後停止，不自開下一 Phase。
