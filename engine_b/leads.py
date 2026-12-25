@@ -245,7 +245,8 @@ def save(store: dict[str, Any], path: Path | str = DEFAULT_LEADS_PATH) -> None:
     temp_path = Path(handle.name)
     try:
         with handle:
-            json.dump(store, handle, ensure_ascii=False, sort_keys=True, indent=2)
+            # 每筆照舊獨立提交。避免整帳每個 JSON 片段各呼叫一次暫存檔的 write。
+            handle.write(json.dumps(store, ensure_ascii=False, sort_keys=True, indent=2))
             handle.write("\n")
             handle.flush()
             os.fsync(handle.fileno())

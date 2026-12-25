@@ -10,6 +10,27 @@ from engine_b import leads
 from crons import harvest_leads
 
 
+def test_formatted_write_preserves_bytes_and_failed_commit(tmp_path, monkeypatch):
+    import os
+    from io import StringIO
+
+    path = tmp_path / "leads.json"
+    data = {"leads": {"乙": ["台灣\n🛰", None, 1.25], "甲": {"a": True}}}
+    previous = StringIO()
+    json.dump(data, previous, ensure_ascii=False, sort_keys=True, indent=2)
+    expected = (previous.getvalue() + "\n").replace("\n", os.linesep).encode("utf-8")
+    leads.save(data, path)
+    assert path.read_bytes() == expected
+
+    def fail(_):
+        raise OSError("磁碟未寫入")
+
+    monkeypatch.setattr(os, "fsync", fail)
+    with pytest.raises(OSError, match="磁碟未寫入"):
+        leads.save({"leads": {}}, path)
+    assert path.read_bytes() == expected and list(tmp_path.iterdir()) == [path]
+
+
 # --- URL 去重 / 註冊冪等 ---------------------------------------------------
 
 def test_register_is_idempotent_by_normalized_url() -> None:

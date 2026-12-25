@@ -115,6 +115,79 @@ def example(store, kind, url=URL):
     return row
 
 
+@pytest.mark.parametrize("host,title,fact,source,wanted", [
+    ("statementdog.com", "雍智估營收成長 - 財報狗", "", "web_radar:a", False),
+    ("www.statementdog.com", "矽格竹科投資案 - 財報狗", "", "web_radar:a", False),
+    ("statementdog.com", "雍智法說會 - 財報狗", "", "web_radar:a", True),
+    ("statementdog.com", "矽格財報公告 - 財報狗", "", "web_radar:a", True),
+    ("statementdog.com", "產能擴充 - 財報狗", "年度財報", "web_radar:a", True),
+    ("statementdog.com", "消息 - 財報狗", "", "x:news", True),
+    ("statementdog.com.example.org", "消息 - 財報狗", "", "web_radar:a", True),
+])
+def test_only_publisher_suffix_is_excluded(host, title, fact, source, wanted):
+    store = leads.empty_store()
+    row = example(store, "跨題", "https://" + host + "/news/123")
+    row.update(title=title, source=source)
+    row["refs"]["radar_fact"] = fact
+    before = deepcopy(row)
+    assert bool(coverage.tasks(store, NOW)[0]["跨題"]) == wanted
+    assert row == before
+    row["form_type"] = "10-Q"
+    assert coverage.tasks(store, NOW)[0]["跨題"]
+
+
+def _recall(monkeypatch, store, row, at, outcome="公司原文｜核查時間｜留原題"):
+    monkeypatch.setattr(history_review, "manifest", lambda: {row["lead_id"]: {"version": "v"}})
+    monkeypatch.setattr(leads, "_now", lambda: at.isoformat())
+    leads.annotate_refs(store, row["lead_id"], refs={"recall_outcome": outcome})
+
+
+def test_recall_keeps_retry_but_not_intervening_or_duplicate_replies(monkeypatch):
+    store = leads.empty_store()
+    row = example(store, "轉述")
+    def reply(task, when):
+        coverage.record(store, row["lead_id"], f"{task['token']}｜受阻｜{URL}｜索引｜限流｜改查官網", now=when)
+    reply(coverage.tasks(store, NOW)[0]["轉述"][0], NOW)
+    _recall(monkeypatch, store, row, NOW + timedelta(minutes=1))
+    assert coverage.tasks(store, NOW + timedelta(hours=1))[1]["retry"] == 1
+    tomorrow = NOW + timedelta(days=1)
+    old, = coverage.tasks(store, tomorrow)[0]["轉述"]
+    assert old["last_checked"] == NOW.isoformat()
+    _recall(monkeypatch, store, row, tomorrow, "原件第二頁｜更正｜留原題")
+    with pytest.raises(ValueError):
+        reply(old, tomorrow)
+    task, = coverage.tasks(store, tomorrow)[0]["轉述"]
+    assert task["last_checked"] == NOW.isoformat()
+    reply(task, tomorrow + timedelta(minutes=1))
+    assert coverage.tasks(store, tomorrow + timedelta(hours=1))[1]["retry"] == 1
+    with pytest.raises(ValueError):
+        reply(task, tomorrow + timedelta(hours=1))
+    assert len(row["coverage_checks"]) == 2
+
+
+@pytest.mark.parametrize("fault", ["observed", "outcome", "campaign", "version", "at", "manifest", "raw", "title", "missing"])
+def test_unverified_recall_or_changed_evidence_cannot_retire_question(monkeypatch, fault):
+    store = leads.empty_store()
+    row = example(store, "跨題")
+    task, = coverage.tasks(store, NOW)[0]["跨題"]
+    coverage.record(store, row["lead_id"], f"{task['token']}｜無新增｜{URL}｜第四頁｜沒有新增｜保留", now=NOW)
+    _recall(monkeypatch, store, row, NOW + timedelta(minutes=1))
+    later = NOW + timedelta(hours=1)
+    assert not coverage.tasks(store, later)[0]["跨題"]
+    if fault == "raw":
+        row["raw_text"] += " corrected"
+    elif fault == "title":
+        row["title"] += "更正"
+    elif fault == "manifest":
+        monkeypatch.setattr(history_review, "manifest", lambda: {})
+    elif fault == "missing":
+        del row["recall_checks"]
+    else:
+        row["recall_checks"][0][fault] = "2030-01-01T00:00:00Z" if fault == "at" else "變更"
+    reopened, = coverage.tasks(store, later)[0]["跨題"]
+    assert reopened["last_checked"] is None
+
+
 def test_relay_cannot_hide_under_opinion_or_manual_no_go():
     store = leads.empty_store()
     row = example(store, "待分")

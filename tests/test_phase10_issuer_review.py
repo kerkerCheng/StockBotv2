@@ -196,6 +196,52 @@ def test_closing_proof_must_agree_and_receipt_cannot_go_back_in_time(monkeypatch
     assert not cv.tasks(store, NOW)[0]["跨題"]
 
 
+def test_recall_of_closing_proof_preserves_distinct_filing_and_waits(monkeypatch):
+    store, close, _, after, w = sample()
+    monkeypatch.setattr(ew, "load_watches", lambda **kw: {"watches": [w]})
+    monkeypatch.setattr(history_review, "manifest", lambda: {close["lead_id"]: {"version": "v"}})
+    later = NOW + timedelta(hours=1)
+    monkeypatch.setattr(leads, "_now", lambda: later.isoformat())
+    def reply(r, task, when):
+        cv.record(store, r["lead_id"], f"{task['token']}｜無新增｜{r['url']}｜第四頁｜未揭露｜未答", now=when)
+    one, two = cv.tasks(store, NOW)[0]["跨題"]
+    reply(close, one, NOW)
+    leads.annotate_refs(store, close["lead_id"], refs={"recall_outcome": "原申報｜無新增｜維持"})
+    snapshot = deepcopy(store)
+    remaining, = cv.tasks(store, later)[0]["跨題"]
+    assert remaining["lead_id"] == after["lead_id"] and store == snapshot
+    with pytest.raises(ValueError):
+        reply(after, two, later)
+    reply(after, remaining, later)
+    assert not cv.tasks(store, later)[0]["跨題"]
+    w["condition"] = "買方交付時程"
+    assert len(cv.tasks(store, later)[0]["跨題"]) == 2
+    w["condition"] = "買方具名"
+    close["raw_text"] = "新版"
+    assert len(cv.tasks(store, later)[0]["跨題"]) == 2
+    close["refs"]["trace_storage_permission"] = "local_only"
+    groups, counts = cv.tasks(store, later)
+    assert not groups["跨題"] and counts["issuer_unverified"] >= 2 and w["status"] == "active"
+
+
+def test_other_filing_does_not_reopen_when_proof_gets_own_later_receipt(monkeypatch):
+    store, close, _, after, w = sample()
+    monkeypatch.setattr(ew, "load_watches", lambda **kw: {"watches": [w]})
+    monkeypatch.setattr(history_review, "manifest", lambda: {close["lead_id"]: {"version": "v"}})
+    monkeypatch.setattr(leads, "_now", lambda: (NOW + timedelta(minutes=1)).isoformat())
+    def answer(row, when):
+        task = next(t for t in cv.tasks(store, when)[0]["跨題"] if t["lead_id"] == row["lead_id"])
+        cv.record(store, row["lead_id"], f"{task['token']}｜無新增｜{row['url']}｜第四頁｜未揭露｜未答", now=when)
+    answer(after, NOW)
+    leads.annotate_refs(store, close["lead_id"], refs={"recall_outcome": "原申報｜無新增｜維持"})
+    later = NOW + timedelta(minutes=2)
+    answer(close, later)
+    assert not cv.tasks(store, later)[0]["跨題"]
+    close["recall_checks"][0]["observed"] = "無法還原"
+    pending, = cv.tasks(store, later)[0]["跨題"]
+    assert pending["lead_id"] == after["lead_id"]
+
+
 def test_current_question_and_proof_at_reply_time(monkeypatch):
     store, close, _, after, w = sample()
     monkeypatch.setattr(ew, "load_watches", lambda **kw: {"watches": [w]})

@@ -42,6 +42,59 @@ def manual(row, outcome, stamp):
         at=stamp, version=entry["version"], observed=observed, campaign=CAMPAIGN, outcome=outcome))
 
 
+def before_annotations(row, checked, now):
+    """僅供比對既有查核。逐次核回 manual 寫入前的整列，任何疑義都保留現版。"""
+    notes = row.get("recall_checks")
+    if not isinstance(notes, list) or not notes:
+        return row
+    try:
+        if datetime.fromisoformat(notes[-1]["at"]) <= checked:
+            return row
+        entry = manifest().get(row["lead_id"])
+        if not entry:
+            return row
+        old = dict(row, refs=dict(row["refs"]))
+        until = now
+        for i in reversed(range(len(notes))):
+            note = notes[i]
+            at = datetime.fromisoformat(note["at"])
+            if at <= checked:
+                break
+            if (at > until or note["campaign"] != CAMPAIGN or note["version"] != entry["version"]
+                    or not note["outcome"] or note["outcome"] != old["refs"]["recall_outcome"]):
+                return row
+            until = at
+            if i:
+                previous = notes[i - 1]["outcome"]
+                if previous != note["outcome"]:
+                    # 更正結論時，annotate_refs 同步追加一筆舊值，不能剝掉其他追源歷史。
+                    history = old["trace_history"]
+                    if history[-1] != {"at": note["at"], "recall_outcome": previous}:
+                        return row
+                    if len(history) == 1:
+                        del old["trace_history"]
+                    else:
+                        old["trace_history"] = history[:-1]
+                old["refs"]["recall_outcome"] = previous
+                old["recall_checks"] = notes[:i]
+            else:
+                del old["refs"]["recall_outcome"], old["recall_checks"]
+            # 同一交割文件可能又被別題查核。只從 observed 比對中排除事後追加的收據。
+            observed = old.copy()
+            checks = old.get("coverage_checks") or []
+            if checks and datetime.fromisoformat(checks[-1]["at"]) > at:
+                earlier = [c for c in checks if datetime.fromisoformat(c["at"]) <= at]
+                if earlier:
+                    observed["coverage_checks"] = earlier
+                else:
+                    del observed["coverage_checks"]
+            if digest(observed) != note["observed"]:
+                return row
+        return old
+    except (KeyError, IndexError, TypeError, ValueError, OverflowError, OSError):
+        return row
+
+
 def state(row, entry):
     if row is None:
         return "missing"

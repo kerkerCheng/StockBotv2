@@ -318,6 +318,14 @@ Get-Content library\private\heartbeat\daily_task.log -Tail 30
 
 **12/25 拆解題查核交付的 sandbox impact review 五步**　① 只動原組稿與原薄卡，封存及讀取介面不變。② 沿用當時及目前的資格、版本、期限與來源核對。③ 不新增命令、網路或權限。④ 白天快測含 `python -B -m pytest -q tests/test_phase10_thin.py -k decompose_followup`。⑤ 以實寄版對讀 APP 與固定對話的原問題及追查連結。回退只撤本次呈現邏輯，不動研究與交付收據。
 
+**12/26 逐筆存檔與補查的 sandbox impact review 五步（計畫 §2.50）**
+
+1. 原研究排程和互動研究共用原 `engine_b` 存檔、派題與回覆路徑。時間、補查名額、執行者和工作目錄照舊。
+2. 暫存檔寫入仍在同目錄，一筆一次。維持 fsync、持鎖、版本核對和替換。回閱名冊唯讀，無法核回就用現版，不改原收據或等待。
+3. 無新命令、外送、網路、寫入位置、模型或權限。`.codex/rules` 固定入口不變。
+4. 跑本頁[白天快測](#daily-smoke)及 `python -m pytest -q tests/test_engine_b_leads.py tests/test_writer_sessions.py tests/test_phase10_coverage.py tests/test_phase10_issuer_review.py tests/test_phase10_rotation.py`。以[隔離重播](plans/2026-12-25-phase10f-offline-check.md)核原檔、權限與新舊文件。
+5. 自然輪核完整交付、續查原題與實際時間。需要回退時撤回該次程式即可，無資料移轉，不重寄。
+
 **12/25 固定晨報與主動提醒的 sandbox impact review 五步（計畫 §2.40）**
 
 1. 只更新既有「Daily｜市場與研究」固定對話的指示，先讀 [交付規格](daily-reading.md)。同一對話、同一時間。Windows 照寄、研究輪、APP 與獨立雷達不變。

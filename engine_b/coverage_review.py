@@ -1,9 +1,10 @@
 """原始事件與同文件補讀。由現有 lead 即時計算，收據只記讀到哪裡。"""
 from __future__ import annotations
 
-from collections import Counter
+from collections import ChainMap, Counter
 from datetime import date, datetime, timedelta
 import re
+from urllib.parse import urlsplit
 
 from . import history_review, issuer_review, lead_state
 from .discovery import TPE
@@ -49,10 +50,48 @@ def _kind(row, store):
     if status == "triaged_no_go" and lead_state.relay_needs_check(row, store):
         return "轉述"
     if status in {"parked", "applied"}:
-        text = " ".join(str(v or "") for v in (row.get("title"), row.get("url"),
+        title = str(row.get("title") or "")
+        if (row.get("source") or "").startswith("web_radar:") and title.rstrip().endswith("財報狗"):
+            try:
+                if urlsplit(row.get("url") or "").hostname in {"statementdog.com", "www.statementdog.com"}:
+                    title = re.sub(r"\s+- 財報狗\s*$", "", title)
+            except ValueError:
+                pass  # 無法核對站名，保留原標題及原有取用檢查。
+        text = " ".join(str(v or "") for v in (title, row.get("url"),
                         (row.get("refs") or {}).get("radar_fact")))
         if row.get("form_type") in {"10-K", "10-Q", "20-F"} or DOCUMENT.search(text):
             return "跨題"
+    return None
+
+
+def _checked_input(row, store, now, seen, kind, filing, watches):
+    """只對回舊收據。新派題、收回覆與存檔一律綁當前原件及當前交割依據。"""
+    last = (row.get("coverage_checks") or [{}])[-1]
+    if last.get("kind") != kind:
+        return None
+    try:
+        checked = datetime.fromisoformat(last["at"])
+        if not seen <= checked <= now:
+            return None
+        prior = row if kind == "標題" else history_review.before_annotations(row, checked, now)
+        if last.get("version") != lead_state.version(prior, kind):
+            return None
+        if not filing:
+            return prior if last.get("filing_basis") is None else None
+
+        # 另一份申報也可能引用該交割原件。只在驗舊收據時還原其回閱註記，不還原等待或限制。
+        from .leads import lead_id_for
+        key = lead_id_for(filing["proof"])
+        proof = store["leads"][key]
+        old = prior if proof is row else history_review.before_annotations(proof, checked, now)
+        if old is not proof:
+            store = dict(store, leads=ChainMap({key: old}, store["leads"]))
+            filing = issuer_review.review(prior, store, now, watches)
+        if (filing and last.get("filing_basis") == lead_state.digest(filing)
+                and issuer_review.review(prior, store, checked, watches) == filing):
+            return prior
+    except (KeyError, TypeError, ValueError, OverflowError):
+        pass
     return None
 
 
@@ -108,20 +147,14 @@ def _task(row, store, now, counts, *, watches=None):
     checks = row.get("coverage_checks") or []
     last = (checks or [{}])[-1]
     basis = lead_state.digest(filing) if filing else None
-    same = last.get("filing_basis") == basis
-    if filing and last:
-        try:
-            checked = datetime.fromisoformat(last["at"])
-            same = same and seen <= checked <= now and issuer_review.review(row, store, checked, watches) == filing
-        except (KeyError, TypeError, ValueError, OverflowError):
-            same = False
-    if same and reviewed(row, store, kind):
+    prior = _checked_input(row, store, now, seen, kind, filing, watches)
+    if prior is not None and reviewed(prior, store, kind):
         if kind == "標題":
             counts["title_to_classify"] += 1
         counts["reviewed"] += 1
         return None
     version = lead_state.version(row, kind)
-    if (same and last.get("version") == version and last.get("result") == "受阻"
+    if (prior is not None and last.get("result") == "受阻"
             and now.astimezone(TPE).date().isoformat() < last["retry"]):
         counts["retry"] += 1
         if kind == "標題":
@@ -132,11 +165,11 @@ def _task(row, store, now, counts, *, watches=None):
     if meeting:
         issuer = row["source"].split(":", 1)[1]
         return dict(lead_id=row["lead_id"], topic="跨題", token=token, date=day.isoformat(),
-                    meeting=str(meeting), last_checked=last.get("at") if last.get("version") == version else None,
+                    meeting=str(meeting), last_checked=last.get("at") if prior is not None else None,
                     url=row["url"], question=f"{issuer} 會期至 {meeting}。查更正及會後簡報、問答，"
                     "和前版逐頁對照，核對原題及反證。相同簡報沿用原件，列未答與下次查核。")
     return dict(lead_id=row["lead_id"], topic=kind, token=token, date=day.isoformat(),
-                last_checked=last.get("at") if same and last.get("version") == version else None,
+                last_checked=last.get("at") if prior is not None else None,
                 url=row["url"], question=QUESTIONS[kind],
                 **({"filing_review": filing} if filing else {}))
 
