@@ -1,0 +1,14 @@
+SOURCE: PSI 22L Natural Gas / Propane，原廠規格表第 1 頁
+URL: https://psiengines.com/wp-content/uploads/2025/08/PSI-PSYSTEMS_22L-Gas_Engine-2.pdf
+PUBLISHED: null
+RETRIEVED: 2026-12-26
+NOTE: 表頭順序 50 Hz、60 Hz。沒有將型錄一律當成 GV22TI 供貨規格。
+50 Hz (1500 RPM) 60 Hz (1800 RPM)
+STANDBY
+NG 350 kWe 397 kWm 450kWe 510 kWm
+NG
+(HIGH OUTPUT) – – 500kWe 570 kWm
+LPG 240 kWe 276 kWm 300kWe 352 kWm
+LTP NG 300 kWe 340 kWm 375kWe 434 kWm
+PRIME
+NG 300 kWe 340 kWm 375kWe 434 kWm

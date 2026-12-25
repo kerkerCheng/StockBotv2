@@ -1,0 +1,7 @@
+SOURCE: Oracle, BorderPlex, and Bloom Energy，Project Jupiter
+URL: https://www.oracle.com/news/announcement/oracle-borderplex-and-bloom-energy-to-power-project-jupiter-with-fuel-cell-technology-2026-04-27/
+PUBLISHED: 2026-04-27
+RETRIEVED: 2026-12-26
+the data center will be supported by up to 2.45 GW of installed Bloom fuel cell capacity.
+This updated power design will replace Project Jupiter’s previously planned gas turbines and diesel generators
+NOTE: 取代原案的燃機與柴油機，未提 PSI。

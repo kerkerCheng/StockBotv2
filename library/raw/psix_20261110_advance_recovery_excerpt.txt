@@ -1,0 +1,6 @@
+SOURCE: Power Solutions International, Inc. 8-K，Item 1.01，第 4 段預付條款，與同日修約節錄同一事件
+URL: https://www.sec.gov/Archives/edgar/data/1137091/000119312526454122/d165124d8k.htm
+PUBLISHED: 2026-11-10
+RETRIEVED: 2026-12-26
+HCE will repay each advance payment through a 10% reduction to its invoices for products shipped during the applicable year.
+NOTE: 有逐月交付表的敘述，這份申報未列每月數量。補充本次 PSIX 故事，未當作實付或下游客戶保證。

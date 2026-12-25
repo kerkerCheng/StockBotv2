@@ -1,0 +1,7 @@
+SOURCE: Liberty Energy，Bergen Engines 公告買方同步發布
+URL: https://libertyenergy.com/bergen-engines-liberty-energy-to-advance-power-services-for-ai-data-centers/
+PUBLISHED: 2026-05-08
+RETRIEVED: 2026-12-26
+Under the agreement, Bergen Engines will supply 45 × B36:45V20 AG1 gas generator sets, each rated at 11.2Mwe, delivering a total installed capacity of over 500MW.
+This flywheel-based architecture continuously absorbs and manages sub-second AI load step variations of up to 30%
+NOTE: 買方引用合作計畫，非完工驗收。

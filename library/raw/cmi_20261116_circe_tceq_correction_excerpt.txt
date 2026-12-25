@@ -1,0 +1,15 @@
+SOURCE: Texas Commission on Environmental Quality，Air Permits Division，Standard Permit Registration 183234，Project 414330
+URL: https://records.tceq.texas.gov/cs/idcplg?IdcService=TCEQ_EXTERNAL_SEARCH_GET_FILE&Rendition=Web&dID=10259074&searchType=External#page=1
+PUBLISHED: 2026-11-16
+RETRIEVED: 2026-12-26
+【更正函首段及 Standard Permit Maximum Emission Rates Table 首列，PDF 文字版】
+Standard Permit Registration Number: 183234 - CORRECTION
+Circe Energy Data Centers E Monahans Campus
+instead of Cummins HSK78G engines that were included in the application
+ENG-1 – ENG-200*  Cummins HSK78G Natural Gas-Fired Engines
+NOTE: 首頁指出 6 月 5 日函的排放表列錯為 Caterpillar G3520K。更正排放機型，非改單、驗收或商轉。許可函稱 E Monahans，審查摘要稱 S. Monahans，未由地名推定與全部設備合約同一範圍。
+【同案設備商，分開日期】
+URL: https://investor.cummins.com/news/detail/697/cummins-natural-gas-generators-to-power-large-scale-data
+PUBLISHED: 2026-06-16
+Circe Energy’s West Texas campus is designed as a modular deployment platform capable of phased energization beginning in 2027.
+NOTE: 業主無日期頁 https://www.circe.energy/hpc-ai-data-centers 列 2026 啟動規劃，未給驗收日。

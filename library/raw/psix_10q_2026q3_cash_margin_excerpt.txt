@@ -1,0 +1,35 @@
+SOURCE: Power Solutions International, Inc. 第三季 Form 10-Q，2026-09-30
+URL: https://www.sec.gov/Archives/edgar/data/1137091/000162828026071065/psix-20260930.htm
+PUBLISHED: 2026-11-05
+RETRIEVED: 2026-12-26
+NOTE: 美元及股數均為千，依表列順序擷取，合併空格。資產負債表與附註對照 2025 年底。損益表為 2026、2025 第三季及兩年前九月。短期合約負債包含於其他應計負債。
+
+【Balance Sheets、Other accrued liabilities、Debt】
+Cash and cash equivalents $ 72,031 $ 41,250
+Restricted cash 4,479 3,698
+Contract assets 22,527 15,965
+Contract liabilities 15,767 3,486
+Noncurrent contract liabilities 1,635 1,699
+Current maturities of long-term debt 15 28
+Other short-term financing 250 —
+Long-term debt, net of current maturities 875 10
+Revolving line of credit, long-term 35,000 95,000
+Finance lease liability, current 414 355
+Finance lease liability, long-term 1,165 1,224
+Total long-term debt and finance leases 37,719
+23,066 and 23,041 shares outstanding at September 30, 2026 and December 31, 2025, respectively
+【Statements of Income、EPS】
+$ 202,074 $ 203,829 $ 483,211 $ 531,182
+Gross profit 59,941 48,711 130,734 143,088
+Total operating expenses 19,047 20,354 54,527 57,615
+Total other expense, net 806 1,617 3,915 4,788
+Income before income taxes 40,088 26,740 72,292 80,685
+Income tax expense (benefit) 10,158 (876) 18,201 (17,225)
+Net income $ 29,930 $ 27,616 $ 54,091 $ 97,910
+Effect of dilutive securities 11 28 17 47
+Diluted 23,075 23,061 23,070 23,062
+【Revenue、Tariff refunds】
+The fair value of noncash consideration of parts provided by customers is recorded in contract liabilities.
+the Company recognized $3.8 million as a reduction of Cost of Sales
+The remaining $18.9 million of tariff refunds was determined to be refundable to customers.
+NOTE: 首列損益表為 Net sales。EPS 的 11 為當季加權增量，非期末未發行股數。

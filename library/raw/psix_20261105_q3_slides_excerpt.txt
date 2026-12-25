@@ -1,0 +1,16 @@
+SOURCE: Power Solutions International Q3 2026 Earnings Presentation
+URL: https://investors.psiengines.com/static-files/8e471b27-b2ba-411e-89dc-1ae8e04a7eab
+PUBLISHED: 2026-11-05
+RETRIEVED: 2026-12-26
+NOTE: 依原始 13 頁 PDF 印刷頁碼。第 5 與第 8 頁不同，10-Q 退款附註支持第 8 頁。
+【p.5】
+a $3.7 million tariff refund (approximately 183 bps of gross margin)
+【p.6】
+In-house fabrication of fuel tanks and enclosure panels for large power generation systems
+No formal full-year guidance given ongoing variability in order timing and market conditions
+【p.8】
+Discrete item: $3.8 million (~188 bps) tariff refund
+【p.11】
+Shipment timing, volume and mix depend on customer scheduling, throughput and current material constraints
+【p.13】
+Net cash (debt) $34.3 $(2.6) $(55.3)

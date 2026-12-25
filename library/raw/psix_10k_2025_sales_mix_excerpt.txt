@@ -1,0 +1,15 @@
+SOURCE: Power Solutions International, Inc. Form 10-K
+URL: https://www.sec.gov/Archives/edgar/data/1137091/000162828026013207/psix-20251231.htm
+PUBLISHED: 2026-03-02
+RETRIEVED: 2026-12-26
+NOTE: 按 2025、2024 全年順序，原文合併空格。已核對最終引用年報及更正後比較數。
+【Sales concentration】
+The following table presents customers individually accounting for more than 10% of the Company’s net sales:
+Customer B 20 % 11 %
+Customer C 10 % 11 %
+Customer E 10 % **
+Customer F 13 % **
+【Item 1、Risk Factors】
+Backlog generally is not considered a significant factor in the Company’s business.
+The Company does not own any material patents
+The Company’s net research, development and engineering expenditures for 2025 and 2024 were $18.2 million and $20.1 million, respectively.
