@@ -1,0 +1,31 @@
+晨間公開文件節錄，查閱日 2026-12-27。PDF 跨行已併合。各文件分開標示公告日或活動日。
+
+Marvell，2024-06-06，Silicon Photonics Comes of Age，八通道設計示例
+https://www.marvell.com/blogs/silicon-photonics-comes-of-age.html
+four channels can share one laser, which means the module only needs two less-expensive CW lasers to run.
+
+羅博特科（300757），2026-12-16 投資人活動紀錄，12-17 揭露，第 1、2 頁
+https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?id=12767184&stockid=300757
+https://file.finance.sina.com.cn/211.154.219.97%3A9494/MRGG/CNSESZ_STOCK/2026/2026-12/2026-12-17/9178ACBFF9-DE8E443485329557378B7A900A231ECD.PDF
+Insertion 2 主要对应双面晶圆测试。
+已完成客户端口的可靠性验证，并已获得量产化订单。
+Insertion 3 主要对应晶粒测试环节
+
+劍橋科技（603083），購買股權資產問詢回覆，公告入口列 2026-12-21，供應商導入段。文字以中財網所載公司答覆核對，非另一份獨立證據。
+https://static.cninfo.com.cn/finalpage/2026-12-21/1225735527.PDF
+https://cfi.cn/p20261220000218.html
+公司CW激光器芯片现有四家供应商
+其中苏州鼎芯占比最高。
+
+源杰科技（688498），2026-12-23，公告 2026-072，第 2 頁
+https://static.cninfo.com.cn/finalpage/2026-12-23/1225739295.PDF
+C 客户关于大功率激光器芯片产品的采购订单，订单金额约为人民币 24.60 亿元（不含税）。
+
+台光電中山子公司，2026-12-22，公告取得供營業用之機器設備，第 5、6、10、11 項
+https://www.emctw.com/zh-TW/investors_news/detail/2026122201/1
+A交易總金額計新台幣1,831,474仟元
+B交易總金額計新台幣1,153,485仟元
+A交易相對人：亞泰金屬工業股份有限公司
+B交易相對人：昆山睿平精密塗佈設備有限公司
+依訂單條件付款
+決定方式：比價及議價

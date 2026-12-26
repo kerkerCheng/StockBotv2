@@ -1,0 +1,21 @@
+聯想 NVIDIA GB300 NVL72，現場維修項目核對。查閱日 2026-12-27。
+使用手冊第二版，2026 年 8 月，頁 13 表 4 及頁 27 表 13。原表多欄空格合併。
+https://pubs.lenovo.com/gb300-nvl72/gb300-nvl72_user_guide.pdf
+7 HPM module (primary)
+9 HPM module (secondary)
+2 Manifold F
+13 Compute tray F
+
+https://pubs.lenovo.com/gb300-nvl72/parts_list
+F: Field replaceable unit (FRU).
+Enter the serial number to view a listing of parts for your rack solution.
+
+https://pubs.lenovo.com/gb300-nvl72/compute_tray_component_replacement
+E1.S hot-swap drive replacement
+M.2 drive replacement (trained technician only)
+Top cover replacement (trained technician only)
+
+https://pubs.lenovo.com/gb300-nvl72/remove_compute_tray
+Drain the coolant from the compute tray.
+
+核對範圍　上視圖 7 與 9 是模組，與搜尋預覽的用詞有別。公開維修清單沒有逐一列出內部冷板供應商，不能推得唯一合格、無法維修或不同廠牌可互換。特定整機序號開出的料號清單未查。
