@@ -52,9 +52,10 @@ python -B -X utf8 -m pytest -q --tb=short tests/test_detective.py tests/test_det
 | 12/13 登記的問題 | 12/26 對照結果 |
 |---|---|
 | 可對回同一事件或原問，12 題 | Tesla Powercore `884c85ea`、Eaton 與 Infineon `3b9966f3`、信驊與矽格測試線 `25a1db1d`、日月光仁武 `dd488ed8`、Teradyne 入股 FormFactor `f5c7445a`、JESD264 `ec0321cc`、佳凌 V 型槽 `294e4ed8`、大立光 FA `de684c42`、欣興設備交期 `4ab81073`、NGK 擴產 `3554af6d`、京瓷投資 `4458bf37`、友達賣廠 `84be318a`。同題不保證獲證，信驊與日月光合約不能證明矽格專線 |
-| 部分重疊，3 題 | AES-KY 問過占比但簡報不拆第三季 BBU 八成，`ew_4367` 等年報。上詮 `bd777945` 確認擴產預算，未限定全投 FAU。牧德 `f001e6de` 轉述整體接單約一年，與特定載板專案三年仍有距離 |
+| 部分重疊，2 題 | AES-KY 問過占比但簡報不拆第三季 BBU 八成，`ew_4367` 等年報。上詮 `bd777945` 確認擴產預算，未限定全投 FAU |
+| 另由原件或卡片對回，2 題 | 12/26 複查更正。穎崴的秒數在公司簡報圖表。牧德部分載板專案三年有法說轉述，APP 也讀得到。證據等級與位置見下節 |
 | 當初的比對不足，後來另取得資料，1 題 | LPKF。三星電機供應商報導 `5b1526c1` 沒把那份意向書對到特定買方。12/19 另收 `8e02b61a`，12/20 取得[公司原件節錄](../../library/raw/lpkf_20261029_20261116_lide_production_excerpt.txt)。第三季亞洲廠意向書與 11/16 的 CPO 設備單分開。交貨和增購有 `ew_4769`、`ew_4775`，仍不能宣稱意向書已轉單 |
-| 未對到同題，6 題 | 順達因電源管理 IC 延後出貨（`429a41ed` 查營收組合）、村田電感調價（`3c37a247` 寫 MLCC 價格與電感缺貨）、TDK 與太陽誘電備忘錄（`ffdc392c` 為廠商清單）、穎崴測試秒數（`765e602b` 查產能與客戶）、Micronics Japan 找地（`9b0366a8` 查漢測合作）、萬潤耦合設備交貨（`ew_4674` 只等矽品採購工序與驗收）。這些都是待驗主張，尚未確認同題承接，沒有重寫舊去向或派入正式研究 |
+| 未對到同題，5 題 | 順達因電源管理 IC 延後出貨（`429a41ed` 查營收組合）、村田電感調價（`3c37a247` 寫 MLCC 價格與電感缺貨）、TDK 與太陽誘電備忘錄（`ffdc392c` 為廠商清單）、Micronics Japan 找地（`9b0366a8` 查漢測合作）、萬潤耦合設備交貨（`ew_4674` 只等矽品採購工序與驗收）。這些都是待驗主張，尚未確認同題承接，沒有重寫舊去向或派入正式研究 |
 
 **交付改動**　預覽只有前 100 字，穎崴兩篇的 400 秒在第 378、190 字，萬潤在第 249 字。依候選編號分批向同一個 `unlanded` 讀原文。已處理、改判或跨路的舊編號明列不可用。研究指示要求對回原主張，判讀仍歸研究者。新入口不能自動辨認同題，也不會讓舊去向重新排隊。
 
@@ -66,3 +67,14 @@ python -B -X utf8 -m pytest -q --tb=short tests/test_detective.py tests/test_det
 python scripts/sync_agent_skills.py --check
 python -B -X utf8 -m pytest -q --tb=short tests/test_source_scout.py tests/test_todo_ledger.py tests/test_research_delivery.py tests/test_codex_daily_permissions.py tests/test_agent_workflow.py tests/test_roadmap_refs.py tests/test_phase_status_hint.py -rs '@tests/daily_smoke.txt'
 ```
+
+### 10B｜12/26 從登記編號追到原件與手機版
+
+**範圍**　Z1／R1。47 則附編號的「已有」含 45 個貼文識別，指向 40 筆線索。38 則轉線索指向 34 筆，兩組共用 3 筆。12/26 12:32 台北時間共核 71 筆，56 筆有歷史回閱，13 筆早於停放回查窗口，2 筆不在名冊。42 筆有直接喚回的有效等待。當時早期、歷史、標題、轉述及跨題可派清單都未列出這 71 筆。以下核有歧義的案例，不能用有編號或有等待推論所有原問已答。
+
+- **穎崴**　查庫表兩則和後來引用 `50c2f8da` 的一則共問相同秒數。`765e602b` 的摘要講產能與客戶，`ew_4365` 等合約負債和營收組成。回讀 [11/26 公司簡報第 43–45 頁節錄](../../library/raw/winway_6515_20261126_investor_conference_capacity_customers_excerpt.txt#L49)，用 FT、sec / Unit 對上 GPU 最終測試 2026 年 400 秒、2028 年 800 秒的預估。另列晶圓測試用分鐘、系統測試用小時。節錄在 12/12 的 `137b138f` 已入庫，先前只核摘要漏掉這張圖。不能用公司估計推論實際測時或訂單。
+- **牧德**　[優分析](../../library/raw/uanalyze_20261001_machvision_conference_capacity_backlog_excerpt.txt#L13)及[富果](../../library/raw/fugle_3563_earnings_call_notes_20260630_20260930_excerpt.txt#L33)在 12/14 的 `a610c1ca` 入庫。兩份都轉述同場法說，整體約一年與部分載板專案三年可同時成立。12/26 本機 APP 牧德頁 `sp_60079974f924cd54` 對應 `ib_48733e66a97b7210`。390 像素寬度，初始畫面沒印三年，點開「臻鼎買了設備，寫出選用理由的只有大股東日月光」能讀到，展開三條線卡另有媒體轉述標示。兩份整理和展開的個股頁都不足以支持另一則貼文 `cand_fca11b0c3e6a` 的 2032 年說法。
+- **Hammond**　`cand_35e88fd86a19` 講第二季，去向引了下一季的 `ea3bb500`。回查[第二季公司新聞稿](../../library/raw/hps_q2_2026_results_pr_2026_07_30.txt#L18)才核到在手訂單年增 96.9%，同段亦有季減 6.9%。只核這一項。
+- **反例**　另五題按原貼文回查公司名及代號，在可讀的本機 `library/raw` 節錄仍未核到相同說法。[萬潤獲台積電表揚](../../library/raw/tsmc_pr_20261117_supplier_awards_list_excerpt.txt#L16)和光引擎耦合設備是否交貨是兩個問題，[電感廠商簡報](../../library/raw/taitech_3357_20261118_investor_conference_ai_power_inductor_excerpt.txt#L15)的同業名單也無法證明兩家簽署備忘錄。未對外取件，無法宣稱公司未曾揭露。
+
+**重驗**　沿用 `engine_b.source_scout.unlanded` 同一讀法，限最新為 yes 且路徑在 LANDING_ROUTES。取 landings 的 lead、have 全部完整編號聯集。用 `history_review.state` 查原回閱，對照 `event_watch.load_watches` 的 active 與 wake_lead，及 `coverage_review.tasks`、`early_research.tasks`、`history_review.outstanding`。由 `story_pages.current_pages`、`read_html` 核全文與 `ArtifactStore.read("3563.TW")` 的版號及 HTML，再開本機 `#/3563.TW` 點選查文字。現況查詢不能還原當日。GO 限查核與文件更正。沒有重開舊件、改研究判斷、授權或排程。
