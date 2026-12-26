@@ -1780,6 +1780,32 @@ python -B -m pytest -q --tb=short tests/test_research_delivery.py tests/test_tod
 | Non-blocking debt | 同一公告的多次轉述會占多格。尚未量到共讀節省的時間，不能從同公司推斷可合併 |
 | Suggested next Step | 續查到期前後的實收或順延原因，與研究開始後的轉述首查及重試分開核 |
 
+### 2.54　10F　分開核晨間與互動查核（12/26）
+
+**INTAKE**　Z1／R1，續驗 §2.52。12/26 晨後重排有兩個未核候選。若只看當晚帳面，會把[下午的互動研究](../reports/phase7/research-log.md)算成早上排程解決。只核各自去向，不補寫原批、不重派。
+
+以台北 13:24:07 取鎖至 13:56 已放鎖的觀察區間為界。讀 `leads.load()["leads"]`，依三種查核陣列的 `at` 分別取本段新增，對照研究紀錄 `e4dde4f3`。12 條不同線索各有一次查核。轉述有 3 則承接、3 則受阻，跨題有 1 則會後承接、1 則無新增，另有早期 2 則續查、歷史 2 則回閱。這些紀錄不能還原早上的派題名單。
+
+- `6f9875ea` 在 13:50 回閱。兩個短鏈指向同一篇文章。原表總產能占比不能直接當作高功率外接光源市占。華為外購名單另由 `ew_5292_2026-12-26` 於 2027-03-31 回看、04-30 到期。歷史回閱完成仍有未決問題。
+- `62989bf5` 在 13:40 留下受阻紀錄。查到研究摘要，未核到 Google 全面轉移資源的數量或日期。12/27 起可再查。這一筆有查核，主張仍未確定。
+
+以 13:56 資料分別傳入當時與次日 06:30，沿用 `coverage_review.tasks`、`early_research.tasks`、`history_review.outstanding` 及 `coverage_review.allocate(room=12)`。固定回閱名冊 3,546 則可對回，待核 20。轉述當下 238 則，次日試算 242 則含 228 則本版首查、11 則先前受阻、3 則原先已有承接需重核。六個轉述名額都給首查。試算假設無新件且補查名額全可用，不能當作次日派工或耗時。重試順序仍待討論，見[離線對照](2026-12-25-phase10f-offline-check.md)。
+
+**驗收環境對照**　第一輪完整測試有 5 項失敗、3 項設置錯誤。入圖測例改用已有的隔離主樹，仍由真正的持鎖檢查拒絕另一個對話，再驗持有者可走完假圖。九月讀圖的等待依案例時刻登記，另在到期當天驗證拒絕。只改點名的測例。APP 的故事待核提示移出與 `CARD_CSS` 同步的範圍，保留兩條原樣式。用 `ZZZZ` 測例與 `markEarlierPassages` 在本機 Edge 離線驗證，390 與 1280 像素、明暗各兩版的改前改後截圖相同。
+
+首輪 APP 私人目錄雜湊不同，前後取樣期間另有研究及資料更新，不能據此歸因給 APP。未改該檢查或排除任何檔案。主線持鎖重跑，前後一致。這項耗時 638.86 秒，是測試讀取全目錄的時間，不列入排程研究工時。
+
+| 欄位 | 結果 |
+|---|---|
+| Current Phase | 10 |
+| Current Step | 10F 補查交接與交付回歸 |
+| Zoom / Review | Z1／R1。原件、期限、APP 讀取邊界、執行權限與排程均未改。逐題核帳的 R2 見 §2.52 |
+| Verdict | GO 限本次回歸，保留跨日驗收 |
+| Acceptance status | `fdfde68a` 在主線執行 `python -B -m pytest -q --tb=short -rs --durations=10 tests`，8,864 通過、3 跳過，無失敗。測例核到讀圖原期限及等待、故事與候選狀態。實帳核 12 筆午後查核及兩條原題的不同去向。`python -B -m audit invariants` 15 項通過、無跳過，涵蓋 34,840 筆。`python -B -m crons.daily_task --dry-run` 與 `python scripts/sync_agent_skills.py --check` 成功 |
+| Blocking findings | 回歸無阻塞。未將下午查核認作晨間成效 |
+| Non-blocking debt | 測試跳過分別因參數集空、原案例已退役及本機缺指定個股產物。另有 Starlette 測試客戶端棄用警告。尚無新版自然派工收據 |
+| Suggested next Step | 下一個自然輪逐題對派工、查核、未核和實際短版。續看版本更換或原件受阻的問題是否取得新入口，不能把日期到達算成已重查 |
+
 ### 3　結案 WORK_REQUEST
 
 由乾淨 context 的唯讀 reviewer 對交付 diff、原件到等待的查證及規則邊界出具 verdict。跑相關 pytest、完整測試、`python -m audit invariants`、[歷史失敗矩陣 §9](../refactor/historical-failure-matrix.md)與 ROADMAP 第九項。查無證據之前不得宣稱跨日成功、沒有漏接或已可寫入。不得代改、提交、授權。NO_GO 停等使用者。結案寫交接後停止，不自開下一 Phase。
