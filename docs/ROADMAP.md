@@ -1,6 +1,6 @@
 # StockBotv2 開發路線
 
-**先看 [Phase 10 主計畫](plans/2026-12-19-001-feat-phase10-daily-alpha-plan.md) 的進度表與 §2.40–51。** 現在核對「系統自己找到的問題，有沒有查到、接下去、在值得看時提醒人」。[晨間研究稽核](plans/2026-12-25-phase10f-workload-audit.md)已完成。[分段計時與同版合讀](OPERATIONS.md#timing-10f)已通過離線對照。維持每天早上一輪，核原題是否逐件接手、重要發現有無漏追，再驗無人手補跑的量能。同步核對 07:45 實際交付與下一輪接手。[執行入口](plans/README.md)只有 10，進度以主計畫為準。查證 `python -c "from crons.phase_status_hint import active_step_text; print(active_step_text())"`。
+**先看 [Phase 10 主計畫](plans/2026-12-19-001-feat-phase10-daily-alpha-plan.md) 的進度表與 §2.40–53。** 現在核對「系統自己找到的問題，有沒有查到、接下去、在值得看時提醒人」。[晨間研究稽核](plans/2026-12-25-phase10f-workload-audit.md)已完成。[分段計時與同版合讀](OPERATIONS.md#timing-10f)已通過離線對照。維持每天早上一輪，核原題是否逐件接手、重要發現有無漏追，再驗無人手補跑的量能。同步核對 07:45 實際交付與下一輪接手。[執行入口](plans/README.md)只有 10，進度以主計畫為準。查證 `python -c "from crons.phase_status_hint import active_step_text; print(active_step_text())"`。
 
 ## North Star
 
