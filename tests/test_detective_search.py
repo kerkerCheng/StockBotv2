@@ -94,6 +94,8 @@ def test_pack_holds_out_comparison_until_after_operating_estimate(pack, monkeypa
         assert detective.make_reader(pack)("COMPARISON.md") is None
         assert "Q1 從單位" in prompts[-1] and "主流程最後核對" in prompts[-1]
         assert "9876.54" not in prompts[-1] and "1234.56" not in prompts[-1]
+        assert ("target_excluded" in prompts[-1]) == (as_of is None)
+        assert (pack / sns_questions.FILE).exists() == (as_of is None)
     assert len(set(prompts)) == 1
 
 
@@ -114,6 +116,7 @@ def test_masked_pack_includes_index_in_residual_check_and_never_reuses_stale_ind
         return {"SEARCH.tsv": {"residual": 1}}
     monkeypatch.setattr(detective_backtest, "leak_check", reject)
     out = detective.build_pack("AXTI", pack, rows=[], as_of=date(2026, 5, 1), doc_dates={}, mask=True)
+    assert not (pack / "SNS_QUESTIONS.json").exists()
     assert not (pack / "COMPARISON.md").exists()
     assert out["leaks"] and not (pack / "PROMPT.md").exists() and not (pack / "SEARCH.tsv").exists()
 

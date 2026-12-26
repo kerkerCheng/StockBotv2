@@ -13,3 +13,30 @@
 4. 以真實快照只讀重播、隔離 fixture 測拒收與成功、獨立複核後整合。正式驗收等下一輪收據與可讀故事，追查來源到結論或等待的路徑。發布失敗先停自動做深、保留一般研究，回退本批程式與文字，不刪帳、不重送。
 
 查核依據為 daily_run、drain_run、brief 與 9E 分段報表。基準與回退細節同上方連結。
+
+## 10B｜2026-12-26 追查 SNS 進到哪裡
+
+**當時交給研究者的內容**　12/17–26 偵探目錄有九份與故事頁宣告相符的正式現況包，排除外勤前副本與獨立檢查包。73 段來自 38 個來源鍵，跨包去重有 63 個主張識別。48 段點名研究公司，另 25 段只點名直接鄰居。每段都能在同包報告找到識別（高力用包內唯一的前八碼）。這只能證明有提及。PSI 包為空，不推論外部無人討論。
+
+**12/26 重新組包的差異**　用當日名冊、圖、正式線索及找帳號資料重播。先去掉重複文字，再沿用每來源 3 段、全包 12 段。下表按段計，同帖可以有多段，跨公司也會重複。不可回填為當初漏讀量。
+
+| 排除原因 | 全部 | 原句點名研究公司 | 只提直接鄰居 |
+|---|---:|---:|---:|
+| 同源上限 | 255 | 10（光環 1、Marvell 9） | 245 |
+| 整包上限 | 782 | 24（奇鋐 5、Marvell 19） | 758 |
+
+34 段合計 19 個來源鍵。其中 14 個可回正式線索、3 個為試讀貼文且同帖其他段仍入包、2 個為找帳號的候選。後兩個中，奇鋐那則以開放機櫃設計登記已有，仍不能證明供應商是否入選。Marvell 那則是沿既有事件回找的貼文，原事件談另一家展示，無法據此確認貼文中的交換器、DSP 或示範規格。`python -m engine_b.source_scout nominate --unlanded` 只數缺口與循線找來且判「是」的候選，當日顯示 0 則未登記，這類回找不在分母內。保留未核，不把同帖、同主題或有線索換算成查完。
+
+**對讀一手、等待與 APP**
+
+- 高力報告當時還缺 11 月營收。[後取的公司月報](../../library/raw/mops_8996_rev_202611_and_ann_202611_12.txt)能核板式產品累計增長，無法拆出資料中心占比。APP 展開「幾種產品」可讀到限制。全年板式收入另有 2027/04/15 確認條件，不能用來回答客戶組成。
+- 奇鋐下一代冷板名單的反證仍在故事正文，等買方一手至 2027/04/30。Marvell 的合併二次審查在「誰看多誰看空」仍標轉述，終止或監管否決的反證追至 2027/12/31。另有 Photonic Fabric 出貨原題回指原線索，等公司文件至 2027/02/24，與交換器展示分開。
+- 用 `story_pages.current_pages` 及 `read_html` 驗九頁內容雜湊，與 `ArtifactStore.read` 的頁面、敘事版本及全文逐一對上。本機 Edge 寬 390 像素逐頁載入，以上三例另核正文或實際展開後文字。未驗實體手機。
+
+**重驗與回退**　Z1／R1，GO 限研究包的範圍說明。按 `alpha.providers.detective.build_pack` 的名冊及直接鄰居取法，以 3017.TW、3081.TWO、3234.TWO、4971.TWO、4979.TWO、8996.TW、AMKR、MRVL、PSIX 逐一呼叫 `alpha.providers.sns_questions.collect`。兩道上限的原總數在 `counts`，各自點名本公司的子集在 `target_excluded`。缺欄的舊包不可當零。與 `12e23a96` 同輸入對讀，除新子集外九份輸出完全一致。下一次自然做深再驗實際收件與未決問題。
+
+排程只在原做深組包處沿用逐句比對，多印兩個數及說明。無新增讀取、命令、權限或自動派題。不擴大引文範圍，不動影子試驗、回溯、遮名包或正式研究帳。回退只撤現況包的計數和提示，舊包不改。含 Daily 快測共 547 項通過。
+
+```powershell
+python -B -X utf8 -m pytest -q --tb=short tests/test_detective.py tests/test_detective_search.py tests/test_detective_backtest.py tests/test_source_scout.py tests/test_story_pages_provider.py tests/test_research_delivery.py tests/test_roadmap_refs.py tests/test_agent_workflow.py tests/test_phase_status_hint.py -rs '@tests/daily_smoke.txt'
+```

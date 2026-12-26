@@ -460,10 +460,36 @@ def test_sns_question_only_no_duplicate_or_quote(tmp_path):
     assert len({r["claim_id"] for r in data["questions"]}) == 2
     assert all(r["published"] is None and r["lead"] == lid for r in data["questions"])
     assert data["counts"]["repeated_text"] == 2 and data["counts"]["missing_or_duplicate"] == 1
+    assert data["target_excluded"] == {"origin_cap": 0, "overflow": 0}
     (tmp_path / sns.FILE).write_text(text, encoding="utf8")
     (tmp_path / "MANIFEST.md").write_text("- " + sns.FILE)
     assert sns.FILE not in detective.listed_files(tmp_path)
     assert detective.make_reader(tmp_path)(sns.FILE) is None
+
+
+def test_sns_caps_count_target_sentences_once_without_expanding_pack(tmp_path):
+    other = "co:pkg_a"
+    companies = {k: stories.REGISTRY.company(k) for k in (CID, other)}
+    # 同帖有本公司、兩者同句及只提鄰居。先套同源上限，再算整包。
+    rows = [
+        dict(post_id="1", text="封裝廠甲正擴充產線。範例精密試產新設備。範例精密增加樣品。"
+             "範例精密與封裝廠甲共同驗收。範例精密新廠已投產。", fetched_at="2026-12-20"),
+        dict(post_id="2", text="範例精密增加樣品。封裝廠甲新增設備。範例精密宣布第四季交貨。", fetched_at="2026-12-19"),
+    ]
+    (tmp_path / "shadow_posts.jsonl").write_text("\n".join(map(json.dumps, rows)))
+
+    def collect(limit):
+        return sns.collect(CID, companies, stories.REGISTRY, store=leads.empty_store(), scout=tmp_path, limit=limit)
+
+    small, full = collect(2), collect(12)
+    assert small["counts"]["repeated_text"] == 1
+    assert small["counts"]["origin_cap"] == 2
+    assert small["counts"]["overflow"] == 3
+    assert small["target_excluded"] == {"origin_cap": 1, "overflow": 2}
+    assert full["target_excluded"] == {"origin_cap": 1, "overflow": 0}
+    assert small["questions"] == full["questions"][:2]
+    assert [q["snippet"] for q in small["questions"]] == ["範例精密試產新設備", "範例精密增加樣品"]
+    assert "新廠已投產" not in json.dumps(small, ensure_ascii=False)
 
 
 def test_weekly_public_only(monkeypatch):

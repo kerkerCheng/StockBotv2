@@ -95,13 +95,18 @@ def collect(target, companies, registry, *, store=None, scout=None, limit=12):
     questions.sort(key=lambda q: str(q["known"] or ""), reverse=True)
     questions.sort(key=lambda q: target not in q["related"])
     kept, per_origin = [], Counter()
+    # 兩道上限各自排除的段落中，有多少直接提及本公司。沿用逐句配對，不重讀貼文。
+    target_excluded = {"origin_cap": 0, "overflow": 0}
     for q in questions:
         origin = str(q["origin"])
         if per_origin[origin] >= 3:
             counts["origin_cap"] += 1
+            if target in q["related"]:
+                target_excluded["origin_cap"] += 1
             continue
         per_origin[origin] += 1
         kept.append(q)
-    questions = kept
-    counts["overflow"] = max(0, len(questions) - limit)
-    return {"counts": dict(counts), "no_name": missing, "questions": questions[:limit]}
+    counts["overflow"] = max(0, len(kept) - limit)
+    target_excluded["overflow"] = sum(target in q["related"] for q in kept[limit:])
+    return {"counts": dict(counts), "target_excluded": target_excluded,
+            "no_name": missing, "questions": kept[:limit]}
