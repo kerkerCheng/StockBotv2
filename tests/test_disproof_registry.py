@@ -86,13 +86,14 @@ def test_two_v2_readings_differing_only_in_disproof_get_different_ids() -> None:
 # 讀圖寫入後的等待登記
 # ---------------------------------------------------------------------------
 
-def test_reading_registration_is_idempotent_and_supersede_or_retract_closes_the_old(tmp_path) -> None:
+def test_reading_registration_is_idempotent_and_supersede_or_retract_closes_the_old(tmp_path, set_watch_time) -> None:
     from alpha.providers.structure_readings import register_reading_watches
 
+    set_watch_time(NOW)
     first = _reading()
-    s1 = register_reading_watches(first)
+    s1 = register_reading_watches(first, directory=tmp_path)
     assert len(s1["registered"]) == 1 and len(s1["reread_registered"]) == 1
-    assert register_reading_watches(first)["registered"] == [], "重跑不得重複登記"
+    assert register_reading_watches(first, directory=tmp_path)["registered"] == [], "重跑不得重複登記"
     data = ew.load_watches()
     semantic = next(w for w in data["watches"] if w["kind"] == ew.SEMANTIC_KIND)
     assert semantic["source_ref"] == f"reading:{first['reading_id']}#1" and semantic["expires"] == LATER.isoformat()
@@ -105,10 +106,11 @@ def test_reading_registration_is_idempotent_and_supersede_or_retract_closes_the_
     ew.save_watches(data)
     second = _reading(supersedes_id=first["reading_id"],
                       disproof=[dict(DISPROOF[0], condition="新讀法的反證：某客戶宣布自製這一層並量產出貨")])
-    s2 = register_reading_watches(second)
+    s2 = register_reading_watches(second, directory=tmp_path)
     assert s2["reread_consumed"] == [reread["watch_id"]] and s2["touched_handled"] == [semantic["watch_id"]]
     third = _reading(supersedes_id=second["reading_id"], retracted=True, disproof=None, created_at=NOW + timedelta(hours=1))
-    s3 = register_reading_watches(third)
+    set_watch_time(NOW + timedelta(hours=1))
+    s3 = register_reading_watches(third, directory=tmp_path)
     assert len(s3["consumed"]) == 1 and s3["registered"] == []
 
 

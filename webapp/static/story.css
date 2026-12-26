@@ -344,6 +344,13 @@
   .sys-live { padding: 9px 10px; }
 }
 
+/* 故事與卡片共用的今日查核提示 */
+.story-page .review-marker { display: inline-block; margin-left: .7em; color: var(--viz-warning);
+  font-size: 13px; font-weight: 600; white-space: nowrap; }
+.story-page .review-passage { display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 6px; margin: 10px 0; padding: 8px 12px; border-left: 3px solid var(--viz-warning);
+  color: var(--text); font-size: 14px; line-height: 1.55; }
+
 /* ---------- 三條線賠率卡（Phase 9C Step 9C.2）：下面這一段照抄 alpha/three_lines_page.py 的 CARD_CSS，一字不差——tests/test_three_lines_page.py 釘著；要改卡的樣式改那一份，再貼回來 ---------- */
 .tl-card { --tl-plane: var(--bg); display: flex; flex-direction: column; gap: 26px; margin: 0; font-size: 15px;
   line-height: 1.6; color: var(--text); }
@@ -393,11 +400,6 @@
 .tl-card details > * + * { margin-top: 8px; }
 .tl-card details li { margin-top: 4px; }
 .tl-card details b { color: var(--text); }
-.story-page .review-marker { display: inline-block; margin-left: .7em; color: var(--viz-warning);
-  font-size: 13px; font-weight: 600; white-space: nowrap; }
-.story-page .review-passage { display: flex; align-items: center; justify-content: space-between;
-  flex-wrap: wrap; gap: 6px; margin: 10px 0; padding: 8px 12px; border-left: 3px solid var(--viz-warning);
-  color: var(--text); font-size: 14px; line-height: 1.55; }
 .tl-card .tl-why { list-style: none; padding: 0; }
 .tl-card .tl-why li { display: flex; flex-direction: column; margin-top: 8px; }
 .tl-card .tw { overflow-x: auto; min-width: 0; }

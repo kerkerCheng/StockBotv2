@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from engine_b import todo
+from engine_b import todo, writer_lock
 from intake import actions as research_actions
 from intake import application
 from intake import provenance as intake
@@ -155,6 +155,7 @@ def _graph_loader(rows: list[dict], quotes: dict, *, action_id: str):
     return load
 
 
+@pytest.mark.usefixtures("isolated_graph_writer")
 def test_a_layer_document_travels_the_whole_pipeline_and_moves_the_counters(tmp_path, monkeypatch, publishers) -> None:
     import identity.registry as registry_module
 
@@ -181,8 +182,19 @@ def test_a_layer_document_travels_the_whole_pipeline_and_moves_the_counters(tmp_
     # 入口在蓋戳記前查圖上的屬性名 token（Phase 5 Step 5.1）——夾具圖不是 Neo4j，換成只記次數的假檢查（不連真圖）。
     token_checks: list[str] = []
     monkeypatch.setattr(entry, "check_property_tokens", lambda **_k: token_checks.append("checked"))
-    assert entry.main(["--pool", str(pool_path), "--root", str(tmp_path), "--pq2", str(item["n"]),
-                       "--digest", record["action_digest"]]) == 0
+    argv = ["--pool", str(pool_path), "--root", str(tmp_path), "--pq2", str(item["n"]),
+            "--digest", record["action_digest"]]
+    # 同一份待核包交給另一個對話，必須在查圖與蓋戳記之前拒絕。
+    before = research_actions.read_action(record["action_id"], root=tmp_path)
+    with monkeypatch.context() as other:
+        other.setenv("CODEX_THREAD_ID", "other-layer-document-session")
+        with pytest.raises(writer_lock.WriterOwnerRefused, match="writer lock"):
+            entry.main(argv)
+    assert token_checks == []
+    assert research_actions.read_action(record["action_id"], root=tmp_path) == before
+    assert _counters(rows, quotes, publishers) == (["mat:x"], [])
+
+    assert entry.main(argv) == 0
     assert token_checks == ["checked"]
     applied = research_actions.read_action(record["action_id"], root=tmp_path)
     assert applied["state"] == "applied"
