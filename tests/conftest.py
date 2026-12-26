@@ -15,6 +15,20 @@ _FALLBACK_TEMPROOT = _REPO_ROOT / ".pytest_tmp" / "temproot"
 
 
 @pytest.fixture
+def set_watch_time(monkeypatch):
+    """只固定指定歷史案例的等待登記時間。明傳的時間仍依排程時區換日。"""
+    from engine_b import event_watch as ew
+
+    local_day = ew._today
+
+    def set_time(moment):
+        monkeypatch.setattr(ew, "_today", lambda now=None: local_day(moment if now is None else now))
+        monkeypatch.setattr(ew, "_now", moment.isoformat)
+
+    return set_time
+
+
+@pytest.fixture
 def isolated_graph_writer(tmp_path_factory, monkeypatch):
     """在獨立主樹持有真正的測試鎖。只容許測試自行提供的圖替身。"""
     from engine_b import writer_lock as wl

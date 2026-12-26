@@ -194,13 +194,14 @@ def test_short_quotes_cannot_identify_a_passage() -> None:
 # A2：寫入端核對（對同一份快照的逐字）
 # ---------------------------------------------------------------------------
 
-def test_a_legal_v3_reading_appends_and_registers_its_watches(tmp_path) -> None:
+def test_a_legal_v3_reading_appends_and_registers_its_watches(tmp_path, set_watch_time) -> None:
     from alpha.providers.structure_readings import append_reading_record, read_reading_records, register_reading_watches
 
     record = _v3()
     append_reading_record(record, directory=tmp_path, quotes=_quotes(SOCKET))
     records, errors = read_reading_records(SOCKET, directory=tmp_path)
     assert not errors and records[0].unit == "socket" and len(records[0].citations) == 2
+    set_watch_time(NOW)
     summary = register_reading_watches(record, directory=tmp_path)   # R2-b N3：不讀真實 ledger
     assert len(summary["registered"]) == 1, "v3 的反證照樣登記成語意 watch（G7）"
 
@@ -329,15 +330,27 @@ def test_disproof_source_must_be_an_existing_reading_of_this_node(tmp_path) -> N
 # 消費端：單位不得讓讀圖安靜消失
 # ---------------------------------------------------------------------------
 
-def test_a_new_socket_reading_does_not_close_the_layer_readings_watches(tmp_path, monkeypatch) -> None:
+def test_reading_cannot_register_a_disproof_on_its_expiry_date(tmp_path, set_watch_time) -> None:
+    from alpha.providers.structure_readings import register_reading_watches
+    from engine_b import event_watch as ew
+
+    set_watch_time(datetime.combine(LATER, NOW.timetz()))
+    with pytest.raises(ew.EventWatchError, match="expires 必須晚於建立日"):
+        register_reading_watches(_v3(), directory=tmp_path)
+    assert not ew.load_watches()["watches"]
+
+
+def test_a_new_socket_reading_does_not_close_the_layer_readings_watches(tmp_path, monkeypatch, set_watch_time) -> None:
     from alpha.providers import structure_readings as sr
     from engine_b import event_watch as ew
 
     monkeypatch.setattr(sr, "STRUCTURE_READING_DIR", tmp_path)
+    set_watch_time(NOW)
     layer = _v3(SOCKET, unit="layer")
     sr.append_reading_record(layer, quotes=_quotes(SOCKET))
     assert len(sr.register_reading_watches(layer)["registered"]) == 1
     socket = _v3(SOCKET, unit="socket", created_at=NOW.replace(hour=4))
+    set_watch_time(NOW.replace(hour=4))
     sr.append_reading_record(socket, quotes=_quotes(SOCKET))
     summary = sr.register_reading_watches(socket)
     assert summary["consumed"] == [], "新的插槽讀圖不得收掉層讀圖還在盯的條件"

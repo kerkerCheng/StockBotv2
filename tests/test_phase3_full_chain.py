@@ -45,7 +45,7 @@ def _record_trade():
 
 
 @pytest.fixture()
-def chain(monkeypatch, tmp_path):
+def chain(monkeypatch, tmp_path, set_watch_time):
     """把整條鏈用正式入口跑一次，回每一段的產出（下一段讀的就是它）。"""
     import alpha.providers.briefs as briefs_mod
     import alpha.providers.candidates as cand
@@ -71,6 +71,7 @@ def chain(monkeypatch, tmp_path):
     # 1. 讀圖：暫存 ledger；它的反證登記到（conftest 隔離的）暫存 watch 檔
     monkeypatch.setattr(sr, "STRUCTURE_READING_DIR", tmp_path / "readings")
     reading = _v3(SOCKET, structure=qs.build_structure(SOCKET, edges).as_dict())
+    set_watch_time(datetime.fromisoformat(reading["created_at"]))
     sr.append_reading_record(reading, quotes=_quotes(SOCKET))
     sr.register_reading_watches(reading)
     out["reading"] = reading
@@ -83,6 +84,8 @@ def chain(monkeypatch, tmp_path):
     out["tq"] = three_questions_for(TICKER, today=TODAY, wipeout=lamps, conn=conn)
 
     # 3. v2 敘事：正式寫入入口；反證寫入即登記、缺 X 在等的 date watch 先登記
+    brief_time = datetime(2026, 9, 30, 1, tzinfo=timezone.utc)
+    set_watch_time(brief_time)
     monkeypatch.setattr(briefs_mod, "BRIEF_DIR", tmp_path / "briefs")
     watches = ew.load_watches()
     wait = ew.add_watch(watches, kind="date", wake_brief=SIVERS, until="2026-11-26", expires="2027-01-31")
@@ -97,12 +100,13 @@ def chain(monkeypatch, tmp_path):
                    "expires": "2027-03-01", "source": "self", "link_source_ref": None}],
         answers={"priced_in": "unmeasurable", "in_numbers": "unmeasurable"},
         candidate_state={"state": "missing", "watch_id": wait["watch_id"], "reason": "等客戶端一手具名"},
-        created_at=datetime(2026, 9, 30, 1, tzinfo=timezone.utc))
+        created_at=brief_time)
     out["write"] = write_brief(record, ctx=ctx, watches_path=ew.WATCHES_PATH)
     out["brief"] = read_brief_records(TICKER)[0][-1]
     out["wait"] = wait
 
     # 4. 候選狀態：整板推導 → artifact（邊緣判定與四盞燈的取數換成夾具；三題就是第 2 段那一份）
+    set_watch_time(GENERATED)
     # 2026-11-01 批次三 A 起 `edge_states_with_prior` 會帶 db_path／thresholds／fx_cache 呼叫它（當下修：夾具沒跟上）
     monkeypatch.setattr(edge_mod, "edge_states", lambda tickers, **_kw: {t: {"state": "edge", "label": "邊緣", "reasons": [],
                                                                      "market_cap_usd": 1e9, "analyst_count": 1}
@@ -150,6 +154,8 @@ def test_the_new_pipeline_hands_each_stage_output_to_the_next(chain, monkeypatch
 
     # 讀圖 → watch registry：讀圖的反證登記成 reading:<id>#1
     reading_watch = next(w for w in registry.values() if w.get("source_ref") == f"reading:{rid}#1")
+    assert reading_watch["created_at"] == chain["reading"]["created_at"]
+    assert reading_watch["expires"] == chain["reading"]["expires"]
     # 三題 → 敘事寫入：稽核行缺席才准答「無法量」（寫入端讀的就是第 2 段那一份）
     tq = chain["tq"]
     assert all(r["absence_kind"] for r in tq["priced_in"] + tq["in_numbers"])
