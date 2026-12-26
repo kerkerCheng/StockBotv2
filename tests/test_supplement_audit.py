@@ -85,6 +85,8 @@ def run(tmp_path, monkeypatch, capsys):
     assert collected(text.out + text.err, command=COMMAND + " --json") == scans
     assert cli.main(cmd + ["--supplements"]) == 0
     plain = capsys.readouterr()
+    cross, = [item["lead"] for item in items if item["lead"].get("topic") == "跨題"]
+    assert "標題第 3 字有「法說」" in cross["question"] and cross["question"] in plain.out
     assert collected(plain.out + plain.err)[0]["dispatch"][1][0][1] == lid
     assert collected(plain.out.replace("\n", "\r\n")) == collected(plain.out)
     assert len(items) == 6 and items[0]["lead"]["lead_id"] == lid

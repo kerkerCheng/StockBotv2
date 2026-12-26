@@ -136,6 +136,30 @@ def test_only_publisher_suffix_is_excluded(host, title, fact, source, wanted):
     assert coverage.tasks(store, NOW)[0]["跨題"]
 
 
+@pytest.mark.parametrize("title,url,fact,hint", [
+    ("甲"*459 + "annual report 引用另份文件", URL, "公報", "標題第 460 字有「annual report」"),
+    ("📄\n需核 Earnings Call", URL, "", "標題第 6 字有「Earnings Call」"),
+    ("消息 - 財報狗", "https://statementdog.com/news", "年度財報", "雷達摘要第 3 字有「財報」"),
+    ("新聞", URL + "/transcript", "年報", f"網址第 {len(URL) + 2} 字有「transcript」"),
+    ("新聞", URL + "/annual", "report", ""),
+])
+def test_cross_question_points_to_original_field_without_reprinting_context(title, url, fact, hint):
+    store = leads.empty_store()
+    row = example(store, "跨題", url)
+    row["title"] = title
+    row["refs"]["radar_fact"] = fact
+    before = deepcopy(row)
+    task, = coverage.tasks(store, NOW)[0]["跨題"]
+    prefix = hint + "，先核所指文件。" if hint else ""
+    assert task["question"] == prefix + coverage.QUESTIONS["跨題"]
+    assert row == before
+    row["form_type"] = "10-Q"
+    direct, = coverage.tasks(store, NOW)[0]["跨題"]
+    assert direct["question"] == coverage.QUESTIONS["跨題"]
+    row["refs"]["trace_requires_user"] = "true"
+    assert not coverage.tasks(store, NOW)[0]["跨題"]
+
+
 def _recall(monkeypatch, store, row, at, outcome="公司原文｜核查時間｜留原題"):
     monkeypatch.setattr(history_review, "manifest", lambda: {row["lead_id"]: {"version": "v"}})
     monkeypatch.setattr(leads, "_now", lambda: at.isoformat())

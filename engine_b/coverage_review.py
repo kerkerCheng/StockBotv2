@@ -44,12 +44,15 @@ def _meeting(row):
 
 
 def _kind(row, store):
+    """文件詞只用來定位。保留原本跨欄搜尋結果，不替研究者認定原件。"""
     status = row.get("status")
     if status == "pending" and lead_state.title_only(row):
-        return "標題"
+        return "標題", ""
     if status == "triaged_no_go" and lead_state.relay_needs_check(row, store):
-        return "轉述"
+        return "轉述", ""
     if status in {"parked", "applied"}:
+        if row.get("form_type") in {"10-K", "10-Q", "20-F"}:
+            return "跨題", ""
         title = str(row.get("title") or "")
         if (row.get("source") or "").startswith("web_radar:") and title.rstrip().endswith("財報狗"):
             try:
@@ -57,11 +60,15 @@ def _kind(row, store):
                     title = re.sub(r"\s+- 財報狗\s*$", "", title)
             except ValueError:
                 pass  # 無法核對站名，保留原標題及原有取用檢查。
-        text = " ".join(str(v or "") for v in (title, row.get("url"),
-                        (row.get("refs") or {}).get("radar_fact")))
-        if row.get("form_type") in {"10-K", "10-Q", "20-F"} or DOCUMENT.search(text):
-            return "跨題"
-    return None
+        fields = (title, str(row.get("url") or ""), str((row.get("refs") or {}).get("radar_fact") or ""))
+        if match := DOCUMENT.search(" ".join(fields)):
+            offset = 0
+            for name, value in zip(("標題", "網址", "雷達摘要"), fields):
+                if offset <= match.start() and match.end() <= offset + len(value):
+                    return "跨題", f"{name}第 {match.start() - offset + 1} 字有「{match[0]}」，先核所指文件。"
+                offset += len(value) + 1
+            return "跨題", ""  # 命中橫跨兩欄，不能把詞歸給單一欄位。
+    return None, ""
 
 
 def _checked_input(row, store, now, seen, kind, filing, watches):
@@ -105,7 +112,7 @@ def _task(row, store, now, counts, *, watches=None):
                 meeting = None  # 過去名冊依會期劃界，晚補收的舊檔不擴大回查範圍。
         except ValueError:
             counts["meeting_unverified"] += 1
-    kind = "會後" if meeting else _kind(row, store)
+    kind, hint = ("會後", "") if meeting else _kind(row, store)
     filing = None
     if row.get("status") in {"parked", "applied"}:
         filing = issuer_review.review(row, store, now, watches)
@@ -170,7 +177,7 @@ def _task(row, store, now, counts, *, watches=None):
                     "和前版逐頁對照，核對原題及反證。相同簡報沿用原件，列未答與下次查核。")
     return dict(lead_id=row["lead_id"], topic=kind, token=token, date=day.isoformat(),
                 last_checked=last.get("at") if prior is not None else None,
-                url=row["url"], question=QUESTIONS[kind],
+                url=row["url"], question=hint + QUESTIONS[kind],
                 **({"filing_review": filing} if filing else {}))
 
 
