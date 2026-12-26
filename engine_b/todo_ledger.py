@@ -947,6 +947,15 @@ def write_round_record(record: Mapping[str, Any], *, day: date, out_dir: Path = 
 _STATUS_STOP: Mapping[str, str | None] = {"ok": None, "timeout": "time", "failed": "error", "capability_violation": "error"}
 
 
+def timed_close_note(rec: Mapping[str, Any]) -> str | None:
+    """正常到時的例行清單只說核到的範圍。補查、逐題交接與整輪完成另外核。"""
+    if (rec.get("status") == "ok" and rec.get("stop_reported") == rec.get("stopped_why") == "time"
+            and rec.get("round_left") == [] and rec.get("finished_at")
+            and not any(rec.get(k) for k in ("timed_out", "round_problem", "guard_issue", "stream_issue", "error"))):
+        return "到時收尾，例行清單未列剩件，補查另計"
+    return None
+
+
 def latest_round(*, today: date, out_dir: Path = ROUND_DIR, lookback: int = 7) -> tuple[dict[str, Any] | None, str | None]:
     """最近一輪（排程的 `drain_run_<日>.json`、互動的 `round_close_<日>.json`，取 `finished_at` 最晚的）。
     回（紀錄, 讀不到的理由）。跳過與還在跑的不算一輪（整輪沒跑由呼叫端另說）。舊格式的排程紀錄 `round_left` 是 None＝沒記。"""
@@ -981,8 +990,10 @@ def recent_rounds(*, today: date, out_dir: Path = ROUND_DIR, lookback: int = 7) 
             if not why and by == "scheduled":
                 why = _STATUS_STOP.get(str(rec.get("status"))) or (
                     rec.get("stop_reported") if rec.get("stop_reported") in STOP_REASONS else None)
+            note = timed_close_note(rec) if by == "scheduled" else None
             found.append({"finished_at": str(rec["finished_at"]), "by": rec.get("by") or by,
-                          "stopped_why": why, "round_left": left, "source": path.name})
+                          "stopped_why": why, "round_left": left, "source": path.name,
+                          **({"timed_close": note} if note else {})})
     if not found:
         return [], ("、".join(problems) if problems else f"近 {lookback} 天沒有任何一輪的收尾紀錄")
     return sorted(found, key=lambda r: _moment(r["finished_at"]), reverse=True), None
@@ -1148,7 +1159,7 @@ def next_prompt(counts: Sequence[LedgerCount] | Mapping[str, int | None] | None,
         worst = max(old, key=lambda r: r.oldest_days or 0)
         alerts.append(f"⚠ {worst.label}最老一件 {worst.oldest_days} 天還沒到終局（是漏、不是待辦）")
     if missed_two_days:
-        alerts.append("⚠ 排程那一輪連兩天沒跑完")
+        alerts.append("⚠ 連兩天未確認整輪完成" if record and record.get("timed_close") else "⚠ 排程那一輪連兩天沒跑完")
     unread = [r.label for r in rows or () if r.key in ROUND_KEYS and r.count is None]
     if unread:
         alerts.append("⚠ 未讀到（不是 0）：" + "、".join(unread))
@@ -1170,7 +1181,9 @@ def next_prompt(counts: Sequence[LedgerCount] | Mapping[str, int | None] | None,
                          + (f"——現在還沒到終局：{_cells_text(pending)}（分不出是收尾前就在、還是之後新進）" if pending else ""))
         elif not left:
             clean = not unread and not record.get("stopped_why")
-            if not clean:
+            if not unread and record.get("timed_close"):
+                parts.append(record["timed_close"] + "，" + follow)
+            elif not clean:
                 parts.append("收尾有異常或未讀項，無法確認研究完成")
             else:
                 parts.append(f"研究面最新到 {_mdhm(record['finished_at'])}（{who}那一輪跑完，流進來的都到終局）")

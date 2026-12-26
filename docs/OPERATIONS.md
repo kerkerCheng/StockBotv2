@@ -318,6 +318,14 @@ Get-Content library\private\heartbeat\daily_task.log -Tail 30
 
 **12/25 拆解題查核交付的 sandbox impact review 五步**　① 只動原組稿與原薄卡，封存及讀取介面不變。② 沿用當時及目前的資格、版本、期限與來源核對。③ 不新增命令、網路或權限。④ 白天快測含 `python -B -m pytest -q tests/test_phase10_thin.py -k decompose_followup`。⑤ 以實寄版對讀 APP 與固定對話的原問題及追查連結。回退只撤本次呈現邏輯，不動研究與交付收據。
 
+**12/26 到時收尾提示的 sandbox impact review 五步（計畫 §2.51）**
+
+1. 原排程短版與開場提示共用收尾讀法，只調整已有收據的用字。
+2. 同時確認正常退出、兩個停因都為時間、已結束及例行清單明確為空。另核補查、未讀與故障。
+3. 沒有新命令、權限、網路或落檔，不改執行入口和兩日警示條件。
+4. 跑[白天快測](#daily-smoke)及 `python -m pytest -q tests/test_research_delivery.py tests/test_todo_ledger.py tests/test_scheduled_drain.py`，對照 12/25 有剩件及 12/26 正常到時。
+5. 回退只撤回顯示修改。原收據、等待、排程和實寄版不動。
+
 **12/26 逐筆存檔與補查的 sandbox impact review 五步（計畫 §2.50）**
 
 1. 原研究排程和互動研究共用原 `engine_b` 存檔、派題與回覆路徑。時間、補查名額、執行者和工作目錄照舊。

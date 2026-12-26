@@ -362,6 +362,39 @@ def test_story_write_requires_assignment(tmp_path, monkeypatch, scheduled):
     assert stories._add(tmp_path, folder)[0]["brief_id"] == stories.BRIEF.brief_id
 
 
+def test_timed_stop_shares_scope_without_marking_done(tmp_path):
+    rec = dict(status="ok", stopped_why="time", stop_reported="time", round_left=[],
+               started_at=NOW.isoformat(), finished_at=NOW.isoformat(),
+               done_line="drain 完成：待你決定 2（本輪新 2）",
+               supplements=[dict(state="可接手", early=2, relay=6, cross=2, history=2)])
+    sd.record_path("run", NOW.date(), tmp_path).write_text(json.dumps(rec))
+    actual = sd.describe_day(NOW.date(), out_dir=tmp_path)
+    current, _ = tl.latest_round(today=NOW.date(), out_dir=tmp_path)
+    line = tl.next_prompt({}, record=current, missed_two_days=True, next_run="明早")
+    assert "到時收尾，例行清單未列剩件，補查另計" in actual
+    assert tl.timed_close_note(rec) in line and "明早" in line
+    assert "補查列件（未計完成）" in actual and "連兩天未確認整輪完成" in line
+    assert "異常" not in line and "跑完" not in actual + line
+    assert not sd._round_done(NOW.date(), tmp_path)
+    unknown = tl.next_prompt([tl.LedgerCount("todo.leads", "待查", None)], record=current)
+    assert "未讀" in unknown and "未列剩件" not in unknown
+
+
+@pytest.mark.parametrize("change", [
+    {"status": "timeout"}, {"status": "failed"}, {"stop_reported": "error"}, {"timed_out": True},
+    {"guard_issue": "權限"}, {"stream_issue": "未讀"}, {"round_left": None},
+    {"round_left": [{"key": "todo.leads", "count": 1, "label": "線索"}]},
+])
+def test_missing_or_failed_close_never_looks_like_normal_deadline(tmp_path, change):
+    rec = dict(status="ok", stopped_why="time", stop_reported="time", round_left=[],
+               started_at=NOW.isoformat(), finished_at=NOW.isoformat())
+    rec.update(change)
+    sd.record_path("run", NOW.date(), tmp_path).write_text(json.dumps(rec))
+    current, _ = tl.latest_round(today=NOW.date(), out_dir=tmp_path)
+    assert "未列剩件" not in sd.describe_day(NOW.date(), out_dir=tmp_path)
+    assert "未列剩件" not in tl.next_prompt({}, record=current)
+
+
 def test_zero_left_does_not_cancel_an_error(tmp_path, monkeypatch):
     monkeypatch.setattr(sd, "collect_round_ledger", lambda now: [tl.LedgerCount(k, k, 0) for k in tl.ROUND_KEYS])
     for status, stop in (("ok", "error"), ("timeout", None), ("ok", "quota")):

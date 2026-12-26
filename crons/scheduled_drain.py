@@ -884,10 +884,14 @@ def describe_day(day: date, *, out_dir: Path = OUT_DIR, now: datetime | None = N
         status = run_rec.get("status")
         start = _hm(run_rec.get("started_at"))
         if status == "ok":
+            from engine_b.todo_ledger import timed_close_note
+
             label = "跑完"
             stop = run_rec.get("stopped_why") or run_rec.get("stop_reported")
             if stop == "error":
                 label = "**研究出錯，未完成**"
+            elif note := timed_close_note(run_rec):
+                label = note
             elif run_rec.get("round_left") or stop not in (None, "clear"):
                 label = "已收尾，尚有未完"
             elif "round_left" in run_rec and run_rec["round_left"] is None:
