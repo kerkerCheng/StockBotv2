@@ -47,7 +47,7 @@
     python -m engine_b.source_scout trail <handle> [--max N] --confirm-unverified-prices
     python -m engine_b.source_scout weekly                                  # daily ①a；關著或不是那一天只印原因、exit 0
     python -m engine_b.source_scout nominate [--mark <candidate_id> yes|partial|no [--by <誰>]]   # 判讀只在互動 session
-    python -m engine_b.source_scout nominate --unlanded                     # 判成「是」還沒有去向的（唯讀）
+    python -m engine_b.source_scout nominate --unlanded [候選編號 ...]      # 目前待核清單，給編號只讀指定的收件原文
     python -m engine_b.source_scout nominate --land <candidate_id> lead|have|skip <依據>
 """
 from __future__ import annotations
@@ -1336,10 +1336,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_trail.add_argument("--confirm-unverified-prices", action="store_true")
     sub.add_parser("weekly", help="daily ①a（關著或不是那一天只印原因）")
     p_nom = sub.add_parser("nominate")
-    p_nom.add_argument("--mark", nargs=2, metavar=("CANDIDATE_ID", "VERDICT"))
-    p_nom.add_argument("--land", nargs=3, metavar=("CANDIDATE_ID", "LANDING", "REF"),
-                       help="記去向：lead <lead id>｜have <哪一筆或怎麼查到的>｜skip <一句理由>")
-    p_nom.add_argument("--unlanded", action="store_true", help="列出判成「是」還沒有去向的候選（唯讀）")
+    action = p_nom.add_mutually_exclusive_group()
+    action.add_argument("--mark", nargs=2, metavar=("CANDIDATE_ID", "VERDICT"))
+    action.add_argument("--land", nargs=3, metavar=("CANDIDATE_ID", "LANDING", "REF"),
+                        help="記去向：lead <lead id>｜have <哪一筆與原文哪句是同一件事>｜skip <一句理由>")
+    action.add_argument("--unlanded", nargs="*", metavar="CANDIDATE_ID",
+                        help="列待核候選預覽。指定編號則只讀仍待核的收件原文（JSON）")
     p_nom.add_argument("--by", default=None, help="誰記的（預設＝寫入身分；沒標就是 interactive）")
     args = parser.parse_args(argv)
 
@@ -1362,11 +1364,24 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return 2
             print(f"✓ 去向 {args.land[0]} → {args.land[1]}（{args.land[2][:60]}）")
             return 0
-        if args.unlanded:
+        if args.unlanded is not None:
             waiting, bad = unlanded(SCOUT_DIR)
+            if args.unlanded:
+                # 與待做清單共用當下名單。不能用舊編號帶回別路、改判或已有去向的貼文。
+                index = {row["candidate_id"]: row for row in waiting}
+                requested = dict.fromkeys(args.unlanded)
+                unavailable = [key for key in requested if key not in index]
+                fields = ("candidate_id", "route", "handle", "post_id", "post_published_at", "found_at", "text")
+                rows = [{k: index[key].get(k) for k in fields} for key in requested if key in index]
+                print(json.dumps({"candidates": rows, "unavailable": unavailable, "unread": bad}, ensure_ascii=False))
+                return 2 if unavailable or bad else 0
             for cand in waiting:
+                text = str(cand.get("text") or "")
+                preview = " ".join(text[:100].splitlines())
+                if len(text) > 100:
+                    preview += f"…〔預覽 100/{len(text)} 字〕"
                 print(f"· {cand.get('candidate_id')}｜@{cand.get('handle')}｜{str(cand.get('post_published_at') or '')[:10]}"
-                      f"｜{cand.get('route')}｜{str(cand.get('text') or '').replace(chr(10), ' ')[:100]}")
+                      f"｜{cand.get('route')}｜{preview}")
             print(f"判成「是」還沒有去向 {len(waiting)} 則" + (f"｜帳有 {bad} 行讀不懂" if bad else ""))
             return 0
         _print_nominations(nominations(_read_jsonl(SCOUT_DIR / "candidates.jsonl")[0],

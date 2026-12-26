@@ -40,3 +40,29 @@
 ```powershell
 python -B -X utf8 -m pytest -q --tb=short tests/test_detective.py tests/test_detective_search.py tests/test_detective_backtest.py tests/test_source_scout.py tests/test_story_pages_provider.py tests/test_research_delivery.py tests/test_roadmap_refs.py tests/test_agent_workflow.py tests/test_phase_status_hint.py -rs '@tests/daily_smoke.txt'
 ```
+
+### 10B｜從聲稱「庫裡已有」追到原問（12/26）
+
+**範圍**　先核上節兩則跨題例子。奇鋐有下一代供應名單的反證，首批名單仍需另核。Marvell 的另一則轉述提過同場 102.4T 交換器（線索前八碼 `35b9e280`），12 月另一場法說的轉錄提過 400G/lane（`cc102c0e`）。兩者都不足以確認 OCP 同場的 Ara DSP 與全部示範。不能把 Wiwynn 的展示當作答案，也不能說庫裡完全沒提過 Marvell 的展示。
+
+**擴查**　用 `engine_b.source_scout` 的讀取函式逐行讀候選、最新判讀及去向，與 `engine_b.leads.load()` 對照。145 則「是」中有 33 則沿已知事件回找，不計未登記。另 112 則中 38 則轉線索、1 則有理由不追、73 則記已有。已有的 47 則附線索編號，本次只核編號可解。餘 26 則都指向 [12/13 查庫表](../reports/2026-12-13-phase9d-discovery-first-read.md) 的 22 題。原報告已註明只有關鍵詞同現，不能證明同題。
+
+逐一核貼文原句與線索本文、查核理由及等待。下列是 12/26 能對回的內容，首見與處置時間分開核。無 12/13 全庫快照，舊收據部分只有轉換時間，不能斷言當時就讀過今天看到的全部理由。以下短碼只供定位，不用來配對。
+
+| 12/13 登記的問題 | 12/26 對照結果 |
+|---|---|
+| 可對回同一事件或原問，12 題 | Tesla Powercore `884c85ea`、Eaton 與 Infineon `3b9966f3`、信驊與矽格測試線 `25a1db1d`、日月光仁武 `dd488ed8`、Teradyne 入股 FormFactor `f5c7445a`、JESD264 `ec0321cc`、佳凌 V 型槽 `294e4ed8`、大立光 FA `de684c42`、欣興設備交期 `4ab81073`、NGK 擴產 `3554af6d`、京瓷投資 `4458bf37`、友達賣廠 `84be318a`。同題不保證獲證，信驊與日月光合約不能證明矽格專線 |
+| 部分重疊，3 題 | AES-KY 問過占比但簡報不拆第三季 BBU 八成，`ew_4367` 等年報。上詮 `bd777945` 確認擴產預算，未限定全投 FAU。牧德 `f001e6de` 轉述整體接單約一年，與特定載板專案三年仍有距離 |
+| 當初的比對不足，後來另取得資料，1 題 | LPKF。三星電機供應商報導 `5b1526c1` 沒把那份意向書對到特定買方。12/19 另收 `8e02b61a`，12/20 取得[公司原件節錄](../../library/raw/lpkf_20261029_20261116_lide_production_excerpt.txt)。第三季亞洲廠意向書與 11/16 的 CPO 設備單分開。交貨和增購有 `ew_4769`、`ew_4775`，仍不能宣稱意向書已轉單 |
+| 未對到同題，6 題 | 順達因電源管理 IC 延後出貨（`429a41ed` 查營收組合）、村田電感調價（`3c37a247` 寫 MLCC 價格與電感缺貨）、TDK 與太陽誘電備忘錄（`ffdc392c` 為廠商清單）、穎崴測試秒數（`765e602b` 查產能與客戶）、Micronics Japan 找地（`9b0366a8` 查漢測合作）、萬潤耦合設備交貨（`ew_4674` 只等矽品採購工序與驗收）。這些都是待驗主張，尚未確認同題承接，沒有重寫舊去向或派入正式研究 |
+
+**交付改動**　預覽只有前 100 字，穎崴兩篇的 400 秒在第 378、190 字，萬潤在第 249 字。依候選編號分批向同一個 `unlanded` 讀原文。已處理、改判或跨路的舊編號明列不可用。研究指示要求對回原主張，判讀仍歸研究者。新入口不能自動辨認同題，也不會讓舊去向重新排隊。
+
+**例行權限與重播**　沿用 `python -m engine_b.source_scout nominate --unlanded`，可接一或多個候選編號。只讀原三本帳，限定當下待核名單，貼文視為外部資料。讀取與寫入選項不能混用。無新主機、憑證、收費、寫入或排程權限，原去向、9E 試驗及四個人工 gate 不變。回退同時還原 CLI 與研究指示。以首筆相關登記前的三本帳按記錄時間截出暫存副本，分批核 26 份收件文字和日期全同。正式名單重讀這 26 則全報不可用，五份原帳雜湊不變。
+
+**STEP_RESULT**　10B，Z1／R1。GO 限唯讀收件與研究指示。含 Daily 快測 544 項通過。歷史缺口未宣告清完，下一次有候選時驗實際使用與同題承接。
+
+```powershell
+python scripts/sync_agent_skills.py --check
+python -B -X utf8 -m pytest -q --tb=short tests/test_source_scout.py tests/test_todo_ledger.py tests/test_research_delivery.py tests/test_codex_daily_permissions.py tests/test_agent_workflow.py tests/test_roadmap_refs.py tests/test_phase_status_hint.py -rs '@tests/daily_smoke.txt'
+```

@@ -938,13 +938,16 @@ def test_landing_rejects_what_would_hide_a_drop(tmp_path: Path, cid: str, landin
     assert [c["candidate_id"] for c in ss.unlanded(scout)[0]] == ["g1"]
 
 
-def test_unreadable_landing_ledger_is_said_not_zeroed(tmp_path: Path) -> None:
+def test_unreadable_landing_ledger_is_said_not_zeroed(tmp_path: Path, monkeypatch, capsys) -> None:
     scout = tmp_path / "scout"
     ss._append(scout / "candidates.jsonl", _cand("g1", "gil", None, None) | {"route": "gap"})  # noqa: SLF001
     ss.mark(scout, "g1", "yes", by="tester", now=NOW)
     (scout / "landings.jsonl").write_text("{broken\n", encoding="utf-8")
     waiting, bad = ss.unlanded(scout)
     assert ([c["candidate_id"] for c in waiting], bad) == (["g1"], 1)      # 壞行數照回；待做清單那一格拿它印「未讀到」
+    monkeypatch.setattr(ss, "SCOUT_DIR", scout)
+    assert ss.main(["nominate", "--unlanded", "g1"]) == 2
+    assert json.loads(capsys.readouterr().out)["unread"] == 1
 
 
 # ---------------------------------------------------------------- 無人值守的身分（2026-12-14 使用者「go A」）
@@ -992,6 +995,40 @@ def test_unattended_identity_cannot_send_any_paid_route_but_weekly(tmp_path: Pat
         root.mkdir()
         send(make_session(root, client, gap_queries=["glass substrate"]))
         assert client.calls, f"{owner!r} 應該送得出去"
+
+
+def test_unlanded_preview_and_selected_originals_share_current_list(tmp_path, monkeypatch, capsys):
+    from engine_b.writer_lock import DRAIN_OWNER
+
+    scout = tmp_path / "scout"
+    monkeypatch.setattr(ss, "SCOUT_DIR", scout)
+    long = "甲" * 100 + "\n乙廠另有設備交付計畫。\u2028僅轉述。"
+    for cid, route, body in [("g1", "gap", long), ("g2", "trail", "丙" * 100),
+                             ("g3", "gap", "已登記的舊件"), ("g4", "backfill", "另案回找")]:
+        ss._append(scout / "candidates.jsonl", dict(candidate_id=cid, text=body, route=route, post_id=cid,
+                                                   handle="source", post_published_at=None, found_at=NOW.isoformat()))
+        ss.mark(scout, cid, "yes", by="tester", now=NOW)
+    ss.land(scout, "g3", "skip", "同一則公告", by="tester", now=NOW)
+    monkeypatch.setenv(ss.OWNER_ENV, DRAIN_OWNER)
+    original = {p: p.read_bytes() for p in scout.iterdir()}
+    cmd = ["nominate", "--unlanded"]
+    assert ss.main(cmd) == 0
+    preview = capsys.readouterr().out
+    assert "乙廠" not in preview and preview.count("預覽") == 1
+    assert ss.main([*cmd, "g2", "g1", "g1"]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["unread"] == 0 and result["unavailable"] == []
+    assert [x["candidate_id"] for x in result["candidates"]] == ["g2", "g1"]
+    row = result["candidates"][1]
+    assert row["text"] == long and row["post_id"] == "g1"
+    assert row["post_published_at"] is None and row["found_at"] == NOW.isoformat()
+    assert ss.main([*cmd, "g1", "g3", "g4", "gone"]) == 2
+    partial = json.loads(capsys.readouterr().out)
+    assert partial["unavailable"] == ["g3", "g4", "gone"]
+    assert [x["candidate_id"] for x in partial["candidates"]] == ["g1"]
+    with pytest.raises(SystemExit):
+        ss.main([*cmd, "g1", "--land", "g1", "skip", "意外混用"])
+    assert original == {p: p.read_bytes() for p in scout.iterdir()}
 
 
 def test_unattended_identity_can_land_but_cannot_change_a_judgment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
