@@ -1067,14 +1067,17 @@ def test_changing_dispatch_metadata_keeps_evidence_and_old_primary_is_not_retroa
     assert project(raw)["rows"]["named"]["link"] == raw["refs"]["primary_url"]
 
 
-@pytest.mark.parametrize("event", [False, True])
+@pytest.mark.parametrize("mode", ["date", "event", "entity_filing_signal", "related_entity_signal"])
 @pytest.mark.parametrize("changed", [False, True])
-def test_same_date_label_in_delivery_and_rendering(tmp_path, event, changed):
-    from engine_b import lead_state
+def test_same_date_label_in_delivery_and_rendering(tmp_path, mode, changed):
+    from copy import deepcopy
+    from engine_b import event_watch, lead_state
     store, row, watches, period = thin_case()
     w = watches[0]
-    if event:
-        w.update(kind="entity_filing_signal", entities=["co:widget"], until=None)
+    if mode != "date":
+        w.update(kind="entity_filing_signal" if mode == "event" else mode, entities=["co:widget"])
+        if mode == "event":
+            w["until"] = None
         row["refs"].update(trace_trigger_kind=w["kind"], trace_trigger_entities=w["entities"])
     end = row["transitions"][-1]
     end["research_evidence_version"] = lead_state.research_version(row)
@@ -1082,8 +1085,21 @@ def test_same_date_label_in_delivery_and_rendering(tmp_path, event, changed):
         row["refs"]["primary_url"] = URL + "/new"
     packet = early_cards.project(store, watches, {}, period)
     [card] = packet["cards"]
-    label = "等待到期日" if event else "回查日"
-    assert card["date_label"] == label and card["date"] == (w["expires"] if event else w["until"])
+    label = "等待到期日" if mode == "event" else "回查日"
+    assert card["date_label"] == label and card["date"] == (w["until"] or w["expires"])
+    if mode in event_watch.SCREENED_WAKE_KINDS:
+        # 同一題可因新文件提前醒來。無新文件時，卡片上的回查日仍會叫醒原題。
+        due = datetime.fromisoformat(card["date"]).date()
+        previous = due - timedelta(days=1)
+        def fired(day, **extra):
+            return event_watch.check_watches({"watches": deepcopy(watches)}, today=day,
+                                             leads={**store["leads"], **extra})
+        assert not fired(previous)
+        [timed] = fired(due)
+        assert timed["woken_by"]["kind"] == "date" and timed["expires"] > card["date"]
+        [early] = fired(previous, doc=dict(company_id="co:widget", first_seen=previous.isoformat(),
+                                          triage={"decision": "go", "tier": 1}))
+        assert early["woken_by"]["lead_id"] == "doc"
     text = "\n".join(early_cards.brief(packet, lambda s, n: s[:n]))
     day = period.until.date()
     early_cards.freeze(tmp_path / "brief.md", day, text, packet)
@@ -1091,7 +1107,7 @@ def test_same_date_label_in_delivery_and_rendering(tmp_path, event, changed):
     assert app["cards"][0]["date_label"] == label
     html = phase10_daily.thin_html(app)
     assert label in html and card["date"] in html
-    if event:
+    if mode == "event":
         assert "原等待回查" not in html
     # 舊批沒記種類，不能從今日名冊或字串猜當時的語意。
     del card["date_label"]

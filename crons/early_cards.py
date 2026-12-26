@@ -20,7 +20,10 @@ FIELDS = ("name", "status", "change", "question", "confirm", "disproof", "date",
 
 
 def _date_label(watch):
-    return "回查日" if watch["kind"] == "date" else "等待到期日"
+    # 用卡片上的日期核實是否會在沒有新文件時叫醒原題，避免把回查日誤標為到期日。
+    if watch["kind"] == "date" or event_watch.due_with_event(watch, early.wait_date(watch)):
+        return "回查日"
+    return "等待到期日"
 
 
 def _conditions(row):

@@ -410,7 +410,7 @@ def test_drain_keeps_fresh_work_first_and_persists_receipt_once(tmp_path, monkey
     assert len(leads.load(path)["leads"][lid]["early_checks"]) == 1
 
 
-def split_question(status="partial", action="續查", *, origin="decompose"):
+def split_question(status="partial", action="續查", *, origin="decompose", dated_event=False):
     from engine_b import lead_state
 
     store = leads.empty_store()
@@ -418,6 +418,9 @@ def split_question(status="partial", action="續查", *, origin="decompose"):
     row = store["leads"][lid]
     row.update(source=f"{origin}:test", url=f"{origin}://example/internal")
     row["refs"]["trace_status"] = status
+    if dated_event:
+        watch.update(kind="entity_filing_signal", entities=["co:widget"])
+        row["refs"].update(trace_trigger_kind=watch["kind"], trace_trigger_entities=watch["entities"])
     end = row["transitions"][-1]
     if origin == "directed":
         row["refs"]["early_source"] = end["early"]["early_source"] = "尚無公開文件"
@@ -429,15 +432,16 @@ def split_question(status="partial", action="續查", *, origin="decompose"):
     return store, row, [watch], SimpleNamespace(since=NOW - timedelta(minutes=10), until=NOW)
 
 
+@pytest.mark.parametrize("dated_event", [False, True])
 @pytest.mark.parametrize("status,action", [("partial", "續查"), ("awaiting_named_disclosure", "等事件"),
                                             ("partial", "受阻")])
-def test_decompose_followup_delivery(tmp_path, status, action):
+def test_decompose_followup_delivery(tmp_path, status, action, dated_event):
     from crons import brief_research
     from scripts.phase10_daily import reading
     from webapp.materialize import materialize_daily
     from webapp.store import StateArtifactStore
 
-    s, row, w, period = split_question(status, action)
+    s, row, w, period = split_question(status, action, dated_event=dated_event)
     verified = brief_research.verify_early(s, w, NOW)
     assert not brief_research.project(s, NOW - timedelta(days=1), NOW, watches=w, verified=verified)["rows"]
     bundle = cards.project(s, w, {}, period, verified=verified)
@@ -459,10 +463,18 @@ def test_decompose_followup_delivery(tmp_path, status, action):
     [app] = payload["early_cards"]["cards"]
     [mobile] = reading(tmp_path, str(day))["early_updates"]
     for c in (app, mobile):
+        assert c["date_label"] == "回查日" and c["date"] == w[0]["until"]
         assert c["evidence"] == URL and c["checked"] == "第 3 頁只到模組" and c["next"] == "追公開招標"
         assert "買方點名模組廠" not in str(c) and "decompose:" not in str(c)
     later = SimpleNamespace(since=NOW, until=NOW + timedelta(days=1))
     assert not cards.project(s, w, {}, later)["cards"][0]["fresh"]
+    tasks, _ = er.tasks(s, w, later.until)
+    if action == "等事件":
+        assert not tasks
+    else:
+        [again] = tasks
+        assert again["due"] == app["date"] and again["next"] == app["next"]
+        assert again["previous"]["result"] == app["checked"]
 
 
 @pytest.mark.parametrize("issue", ["no_receipt", "directed", "missing_origin", "missing_wait",
