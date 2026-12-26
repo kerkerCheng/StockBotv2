@@ -1175,6 +1175,47 @@ def test_parking_is_not_a_manual_research_fallback(delivery_case, restricted):
     assert set(project(parked, lead("checked"))["rows"]) == {"checked"}
 
 
+def test_local_handoff_keeps_rejection_reasons_separate_without_reusing_results(delivery_case, monkeypatch):
+    from copy import deepcopy
+    from crons import research_delivery
+    from engine_b import lead_state, leads
+
+    board, store, _ = delivery_case
+    monkeypatch.setattr(research_delivery, "coverage", lambda day: ["既有覆蓋提醒"])
+    batch = store["leads"] = {}
+    for key in ("updated", "status_only", "private", "old", "ready"):
+        row = batch[key] = lead(key, NOTE if key == "ready" else "不能重印的舊結論", trace_status="partial")
+        end = row["transitions"][-1]
+        if key == "old":
+            end["at"] = START.isoformat()
+        if key == "private":
+            row["refs"]["trace_storage_permission"] = "local_only"
+        end["research_evidence_version"] = lead_state.research_version(row)
+    leads.annotate_refs(store, "updated", refs={"research_change": "不能直接交付的新稿"})
+    leads.annotate_refs(store, "status_only", refs={"trace_status": "original_obtained"})
+    batch["old"]["title"] += "換版"
+    delta = additions.Additions(START, NOW, candidate_board=board)
+    original = deepcopy(store)
+    local = "\n".join(research_delivery.collect(delta, store=store, full=True))
+    preview = "\n".join(research_delivery.collect(delta, store=store))
+    handoff = {}
+    brief = "\n".join(research_delivery.collect(delta, store=store, handoff=handoff))
+    assert local.splitlines()[:3] == [
+        "交付待核｜版本或時間未核（2 則）｜updated、status_only",
+        "交付待核｜公開條件未核（1 則）｜private",
+        "既有覆蓋提醒",
+    ]
+    assert preview.startswith("既有覆蓋提醒") and brief.startswith("既有覆蓋提醒")
+    assert "old" not in local
+    assert "交付待核｜" not in preview + brief
+    assert "另有 3 則已結案" in preview
+    assert set(handoff["rows"]) == {"ready"}
+    assert handoff["skipped"] == {"版本或時間未核": 2, "公開條件未核": 1}
+    assert "不能重印" not in local + preview + brief + str(handoff)
+    assert "不能直接交付" not in local + preview + brief + str(handoff)
+    assert NOTE in local and store == original
+
+
 def test_link_boundary_has_no_whitespace_requirement():
     from engine_b import early_research as er
     for leaf in ("(1)/日報（早上）.pdf", "表一，表二.pdf", "IR?stocks=台灣，韓國", "IR?ids=A,+B"):

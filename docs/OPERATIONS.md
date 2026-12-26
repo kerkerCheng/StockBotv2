@@ -63,6 +63,8 @@ Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json    # 每步 st
 
 核對真實交接時，在每日候選板更新後讀 `python -m crons.focus packet --page 0`。會後問題與 `python -m engine_b.cli drain --supplements --limit 12 --json` 共用原線索和回覆版本。補查暫無餘額時，晨查仍會帶出自己名單上的問題。比對原文、前版與判斷，核對收尾與 APP 實際顯示。查到一份簡報不代表所有場次都有新結論。
 
+手動或排程研究在當輪收尾讀 `python -m crons.research_delivery`。開頭若有「交付待核」，按原因及線索識別核對本輪的原件、時間、版本與公開條件。更正註記不會替舊結論重新背書。不能核對就交代缺口與原有接手方式，不得為了出現在 Daily 重開線索或更改取用限制。提示只涵蓋本次讀取時窗，前日已寄版本須回該日收據核對。見 [12/26 重試與更正對照](plans/2026-12-25-phase10f-offline-check.md#retry-handoff)。
+
 | 改到哪裡 | 當天追加驗證 | 下次自然輪才驗得到 |
 |---|---|---|
 | 觸發、模型、開工或交接 | 用下方指令核設定、跑相關檔案及失敗對照。開工成功和首個操作沒有完成都要測 | 真排程身分、登入、服務用量與時限，核第一個操作有完成、身分相符及收尾歸還寫入權 |

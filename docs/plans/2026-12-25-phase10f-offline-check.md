@@ -199,3 +199,63 @@ for arrivals in (0, 1, 3, 5, 6):
 | Blocking findings | 試算無阻塞。現行規則不能保證持續滿載時重核輪得到 |
 | Non-blocking debt | 原帳無完整嘗試歷史。沒有假定相同公司、相同主題或日曆到期就是有效新入口 |
 | Suggested next Step | 討論短查輪轉與有依據時借格，先不改模型、額度與工作時段 |
+
+<a id="retry-handoff"></a>
+
+## 12/26　公開原件重試的結果與交付
+
+**INTAKE**　10C 交付與 10F 量能，Z1／R1。實例為 12/24 Nebius 和 12/26 Dover。只把研究者本機已有的未核清單依原判因分列，放在長清單開頭，補齊既有查核的操作指引。交付認定、等待、研究寫入、取用權限和名額不變。與另待決定的補查派題收據無關。
+
+### 取件改善和研究結論分開看
+
+[七日重排](2026-12-25-phase10b-wait-handoff.md)的 64 次中，16 次是公開原件重試，與轉述補查的六格分開。核 12/20–26 台北晨間七份備份的清單與雜湊，以 `requeued.trigger=public_document_retry` 逐次找前一筆及下一筆實際轉移，核重排當日晨間副本、停放後下一份晨間副本。12/26 停放後用當日 11 時線索帳。每次都能對回前後兩筆，12/22 兩則到 12/23 白天才停放。以下只描述當次研究紀錄，沒有重新查證市場消息。
+
+| 從原先取件失敗轉到 | 次數 | 實際核到的範圍 |
+|---|---:|---|
+| 未揭露 | 5 | 工商時報短鏈、東威、Nebius、海光、SK hynix。補到主體或文件內容，未答的條件仍須查 |
+| 等未來事件 | 2 | ERCOT、S.6088。法案處置仍要等，不因改類就認定簽署 |
+| 取用受限 | 1 | 不沿公開重試路徑處理，不列內容 |
+| 仍取不到 | 8 | 一詮、雷科、HD Hyundai Electric、兩則光互連、三個短鏈或展示。雷科已找到官網原片並更正簡報日期，仍缺原音查核 |
+
+12/20–21 的收據未附可核的整批查核明細，實寄文字能找到雲端核查及一詮的片段。雷科的進展無法從該期實寄短版核實送達。12/24 東威、12/26 海光及 SK hynix 可對回同批明細，不在短版舉例。12/25 四則及 12/26 三則只有處置，不能由停放理由補出公開研究。上述 16 次不能直接相加當作解決數，也無逐件時間證明其中幾分鐘可以省掉。
+
+### 為何有新發現卻交不出去
+
+- **Nebius**　12/24 06:45:05 停放，06:46:18 更正說明與交付條件。舊結論被撤，新稿尚無對應的終局收據。4989 仍在追最低承諾、交付位置與啟用。
+- **Dover**　12/26 06:14:45 停放，06:29:43 更正追源狀態，原句相同也要重新核版本。5273 仍有效，薄卡保留問題與期限。此案來自雷達，未算進上述 16 次。
+- **修正和反例**　研究者原本只看到未核識別合列。收尾沿用同一次查核的原因，提醒在終局轉移前一起對齊來源、狀態和結論。用兩題記憶體副本模擬重新查核後的完整交付，兩題都能進明細，Dover 卡片同步見到結果。兩份等待、原有初篩與既有轉移均保留。再換原件日期，兩題都不再顯示結論。只驗交付條件，未代做研究、未重開或改寫正式資料。
+- **重驗**　在 `early_cards_日期.json` 取研究時窗，12/24 用 12/25 研究前備份，12/26 用晨後現值。用同批資料呼叫 `verify_early`、`brief_research.project` 和 `research_delivery.render`，隔離個股板。可讀識別逐筆等於原凍結名單的 114、60 則。短版研究段與 `a38ebfea` 逐行相同。兩筆錯版均在本機完整模式指出，未輸出失效結論。12/26 以空候選板重播本機完整輸出，提示由第 49 行移至首行。此項不還原當天整張候選板，也不倒填已寄版。
+
+### 逐筆落盤的實際記憶體代價
+
+12/26 晨後線索帳 8,233 則，32,775,500 bytes。在同磁碟暫存目錄，採 `tests/test_writer_sessions.py` 的隔離主樹與鎖。六個獨立 Python 行程按舊、新、新、舊、舊、新各讀寫一次同一副本。舊版只還原 `73109669` 前的 `json.dump`。從讀取前至提交後分段計時，用 Windows `K32GetProcessMemoryInfo` 讀行程尖峰。每次寫回與原檔雜湊一致。試前試後正式線索與等待帳雜湊未變。
+
+| 三次中位數 | 讀取秒 | 寫回秒 | 尖峰工作集 MiB | 尖峰認可記憶體 MiB |
+|---|---:|---:|---:|---:|
+| 逐片寫出 | 0.270 | 1.346 | 225.43 | 235.26 |
+| 現行逐筆組字串 | 0.276 | 0.493 | 330.40 | 395.18 |
+
+單次寫入中位數差 0.853 秒，尖峰工作集多約 105 MiB。測的是一次 Python 讀寫，不能視為整輪尖峰或把秒數乘件數當作晨報提早量。保留逐次提交與版本檢查，沒有把整批寫入延到最後。
+
+### 排程權限及重驗
+
+1. 仍由研究者讀本機交付摘要。只有原本可見的識別與查核原因，沒有原文、帳號、網址或新外送。
+2. 手動與排程同一份研究指引，使用既有 `python -m crons.research_delivery`。未改排程啟動、時限、模型、核准與最後回報格式。
+3. 無新增命令、固定許可、網路、寫入、背景服務或委派。還原提示與指引即可回退，不需資料遷移。
+4. 執行 `python scripts/sync_agent_skills.py --check`、`python -m crons.daily_task --dry-run` 及下列測試。含原件換版、追源狀態異動、限制取用、閱讀時窗和正常交付。
+5. `python -m scripts.codex_daily_acceptance --date 2026-12-26` 實寄 9 段與文字已核，整體仍為 `review`，未取得實際模型回報。沒有啟動額外研究或重寄。下輪驗研究者是否在時窗內核回異動。
+
+```powershell
+python -B -X utf8 -m pytest -q --tb=short tests/test_phase10_brief_research.py tests/test_research_delivery.py tests/test_research_review.py tests/test_phase10_maintenance.py tests/test_phase10_discovery.py tests/test_phase10_requeued_files.py tests/test_agent_workflow.py tests/test_roadmap_refs.py tests/test_phase_status_hint.py tests/test_phase10_thin.py tests/test_scheduled_drain.py -rs '@tests/daily_smoke.txt' tests/test_daily_task.py tests/test_codex_daily_permissions.py tests/test_codex_drain_executor.py tests/test_codex_daily_acceptance.py tests/test_brief_send.py
+```
+
+| 欄位 | 結果 |
+|---|---|
+| Current Phase | 10 |
+| Current Step | 10C 研究交付與 10F 公開原件重試、逐筆輸出實測 |
+| Zoom / Review | Z1／R1 自驗。沿用既有判因及時窗，不改授權、時點判定或寫入 |
+| Verdict | GO 限本機提示及指引，Phase 未結案 |
+| Acceptance status | 兩次實際更正均能在本機指出待核原因，核到原等待及失效邊界。含 Daily 快測 2,080 項通過 |
+| Blocking findings | 本機提示無阻塞。未改補查批次收據，該項仍未放行 |
+| Non-blocking debt | 尚待自然輪核實交付前是否減少更正後缺席。未量整輪行程尖峰或逐題重試耗時 |
+| Suggested next Step | 對下次重試核前次途徑、新原件及原題，查交付前是否還有本輪更正漏核 |

@@ -60,7 +60,7 @@ def _recent(store, add, *, withheld=None, visible=None, verified=None, details=N
         refs = r.get("refs") or {}
         if _layer_result(r) and not public_research(refs):
             if withheld is not None:
-                withheld.append(lid)
+                withheld.setdefault("公開條件未核", []).append(lid)
             continue
         if visible is not None:
             if lid not in visible:
@@ -70,7 +70,7 @@ def _recent(store, add, *, withheld=None, visible=None, verified=None, details=N
             result, problem = reference(lid, r, end, verified=verified)
             if problem:
                 if withheld is not None:
-                    withheld.append(lid)
+                    withheld.setdefault(problem, []).append(lid)
                 continue
         else:
             # 停放理由是處置說明，沒有當時的研究結論。不可用它補充原文或網址。
@@ -424,7 +424,8 @@ def maintenance_questions(rows, pages):
             yield f"故事維護｜{t} 檢查短故事、長頁與等待的差異，按 story-page gaps 逐項處理"
 
 
-def render(add, *, board, store, pages, cards, excluded, conn=None, full=False, thin=False, visible=None, verified=None):
+def render(add, *, board, store, pages, cards, excluded, conn=None, full=False, thin=False, visible=None,
+           verified=None, earlier=()):
     from alpha.candidates import page_done
     from webapp.contracts import board_rows
 
@@ -502,15 +503,21 @@ def render(add, *, board, store, pages, cards, excluded, conn=None, full=False, 
         lines.append(f"另有 {local_count} 則舊案限本機核對")
     for _, lid, text in sorted(recalls)[:None if full else 1]:
         lines.append("**舊案待核原件** " + _short(text, 95) + (f" · {lid}" if full else ""))
-    withheld, dispositions, details = [], [], {}
+    withheld, dispositions, details = {}, [], {}
     recent = list(_recent(store, add, withheld=withheld, visible=visible, verified=verified,
                           details=details, dispositions=dispositions))
     if dispositions:
         lines.append(f"另有 {len(dispositions)} 則只有處置紀錄，未列為查核結論"
                      + ("｜" + "、".join(dispositions) if full else ""))
+    alerts = []
     if withheld:
-        lines.append(f"另有 {len(withheld)} 則已結案、版本或公開條件待核，不沿用舊問題"
-                     + ("｜" + "、".join(withheld) if full else ""))
+        if full:
+            # 本機長清單容易截斷。將同次核對的原因置前，不重印失效結論。
+            for reason, ids in withheld.items():
+                alerts.append(f"交付待核｜{reason}（{len(ids)} 則）｜" + "、".join(ids))
+        else:
+            count = sum(map(len, withheld.values()))
+            lines.append(f"另有 {count} 則已結案、版本或公開條件待核，不沿用舊問題")
     for _, _, ids, _ in recent:
         events.update(ids)
     # 實寄短版在同批交接集中列出。其餘入口保留原本的本機研究摘要。
@@ -593,7 +600,7 @@ def render(add, *, board, store, pages, cards, excluded, conn=None, full=False, 
             lines.append(f"**自動做深尚未交齊** {prefix}{t}｜本版故事與三條線卡尚未齊備")
     if pending_markets:
         lines.append(f"**自動做深交付待核** {len(pending_markets)} 檔｜候選板或市場分區未核實")
-    return lines
+    return [*alerts, *earlier, *lines]
 
 
 STEPS = {"01_harvest": "來源擷取", "01b_radar_prepare": "新聞整理", "01c_radar_propose": "新聞提案",
@@ -686,8 +693,8 @@ def collect(add, *, full=False, early_out=None, store=None, handoff=None):
                                          visible=visible, verified=verified, printed=printed, repeats=repeats))
             except Exception as exc:
                 out.append(f"⚠ 研究回看未完成（{type(exc).__name__}）")
-        out.extend(render(add, board=board, store=store, pages=pages, cards=cards, conn=conn, full=full,
-                          excluded=excluded, thin=True, visible=visible, verified=verified))
+        out = render(add, board=board, store=store, pages=pages, cards=cards, conn=conn, full=full,
+                     excluded=excluded, thin=True, visible=visible, verified=verified, earlier=out)
     finally:
         if conn is not None:
             conn.close()
