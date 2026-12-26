@@ -126,3 +126,94 @@ print("回閱日期初核", anchor, counts, "寫完後改題", changed)
 ```
 
 </details>
+
+## 12/26　APP 說「接著看」的問題，下一輪看得到嗎
+
+**INTAKE**　10B 收件到重問，Z1／R1，唯讀驗收。以 `f6ea792c` 與 12/26 上午的本機紀錄為準。用現有研究與等待重播，未增加等待、研究輪次或名額。
+
+**最容易漏的是同一件事的第二問。** 天承擬收購慧科，APP 和寄出短版都提到要看「交割與重疊客戶」。12/31 的等待 5257 有決議、過戶、付款與併表，未核到客戶重疊。即使準時重問交割，也不能把兩問都算完成。
+
+### 從讀者看到的文字回到原案
+
+台北 05:56:22–07:27:16 的研究有 69 則轉為停放，其中 53 則有直接有效等待，16 則無直接等待且標為無再觸發條件。另從讀者端核，60 則研究明細逐則以網址與研究變化原句對回這批線索，另 9 則不在這組明細。以本機 Edge、390 × 844 視窗讀 `/#/daily`，移除空白與句號後，60 則原文都能在網頁可見文字找到。12 則另見於寄出短版。此處沒有把固定 Codex 對話當成寄出短版，也沒有驗手機原生捲動。
+
+| 研究明細 | 有直接等待 | 需核同案或其他接手者 |
+|---|---:|---:|
+| 同時見於寄出短版 | 10 | 2 |
+| 其餘 APP 明細 | 36 | 12 |
+
+人工核右欄的 14 則，以原問、同案和等待條件比對。下列為當時能核到的範圍，不能直接當成漏追率。
+
+- **7 則有同案接手線索。** 美國 S.6088 三則共同指向 5282，台積電設備指向 5260，Precision Wires 指向 5286，天承全年營收與毛利有 3367、3368。Circe 的延期等待 1715 不能回答實際上電，但同站的 5296 有問上電及機型。
+- **5 則只能核到部分或相近的問題。** 除天承併購外，Liberty 各站機型及交期、Oracle 園區驗收、飛凱回購與產品分項、三安產品拆分，都不能只靠供應變化、延期或產品占比門檻認定會完整重問。
+- **2 則未找到同題等待。** 尼得科 `2d91f5d8` 的航空機型採購與 `8efbaf8f` 的年末淨資產，不能用同公司的減速機問題 4249、4250 代替。
+
+左欄也要核問題範圍。以 ASTA 為例，5256 有拉美交付和客戶承諾，未核到「合約負債」已由這個等待接手。建議先讓研究者在收尾核對原問與接手範圍，沿用既有名冊。只對「可追且還要追」的問題補查。是否要求擋寫仍待討論。
+
+### 到期會回來，交接內容還須讀完整
+
+53 則裡，44 個等待早已建立，9 個本輪建立。30 個含文件訊號與期限，23 個定日。沒有新文件時，分別在各自期限前一天、當天、晚一天的 06:00 從相同起點重播。提前一天沒有一則醒來，當天或晚一天均有 53 則回到各自原件的 `triaged_go`。三次各用新副本，沒有重複派工的含意。
+
+- 逐題核 `poll.query_hint` 和 `lead.refs.trace_next_trigger`，53 則都相同。到日後 `research_handoff.requeued_files` 和 `cli._previous_conclusion` 能指出回查日期，後者只節錄前 90 字停放理由，53 則均未逐字包含完整等待問句。台積電委外 `febbe58b` 和立敏達 `275ca0e4` 的前段已有多個等待編號。完整問句仍可從 `cli._queue_lead` 的 JSON 取回。文字未完整出現，不足以證明研究者已漏問。
+- 12/26 自然輪確有兩次到日後重查。S.6088 的 5130 接到 5282，12/29 回查。另一題 5221 接到 5284，12/30 再找工商時報原件。另有 5 則公開原件重試，海光與 SK hynix 兩則從取不到改為未揭露，三則仍受阻。
+- 只用這 69 則模擬 12/27 06:00，1 則原等待到日，剩餘 9 則取件失敗中有 7 則可重試、2 則已試過。兩路不重疊。它們回到例行研究，不占[轉述補查的六格](2026-12-25-phase10f-offline-check.md)。這只驗能否回到佇列。隔天的全部工作量、是否讀完及判斷有沒有改變，都要看自然輪。
+
+<details>
+<summary>唯讀重驗晨後名冊、兩種回查與 APP 文字來源</summary>
+
+以專案 Python 執行 `python -B -m scripts.phase10_daily --date 2026-12-26 --reading` 核短版，另從本機 APP 讀當日明細。下段只驗資料對應和重排，不代替瀏覽器驗收或語意核對。會讀執行當下的線索和等待，後續換版或到期會改變結果。
+
+```python
+from collections import Counter
+from copy import deepcopy
+from datetime import date, datetime, timedelta, timezone
+import json
+from pathlib import Path
+from unittest.mock import patch
+from engine_b import leads, event_watch
+from engine_b.discovery import retry_public
+from scripts.phase10_daily import reading
+
+root = Path("library/private/heartbeat")
+run = json.loads((root / "drain_run_2026-12-26.json").read_text(encoding="utf-8-sig"))
+dt = datetime.fromisoformat
+p = {k: r for k, r in leads.load()["leads"].items()
+     if any(t["to"] == "parked" and dt(run["started_at"]) <= dt(t["at"]) <= dt(run["finished_at"])
+            for t in r.get("transitions", []))}
+w = [x for x in event_watch.load_watches()["watches"]
+     if x["status"] == "active" and x.get("wake_lead") in p]
+keys = {x["wake_lead"] for x in w}
+assert len(keys) == len(w), "同一線索多份等待，須逐問核對"
+print(len(p), len(w), Counter(x["kind"] for x in w))
+notes = [a for g in reading(root, "2026-12-26")["research"] for a in g]
+print(Counter((k in keys, a["shown"]) for a in notes for k, r in p.items()
+              if a["source"] == r.get("url") and a["note"] == r["refs"].get("research_change")))
+
+def replay(rows, watches, day, retry=False):
+    a, b = {"leads": deepcopy(rows)}, {"watches": deepcopy(watches)}
+    at = datetime(day.year, day.month, day.day, 6, tzinfo=timezone(timedelta(hours=8))).isoformat()
+    with patch.object(event_watch, "_today", return_value=day), \
+         patch.object(event_watch, "_now", return_value=at), patch.object(leads, "_now", return_value=at):
+        event_watch.check_watches(b, leads=a["leads"], today=day)
+        due = set(leads.consume_fired_lead_watches(a, b, at=at)["requeued"])
+        public = set(retry_public(a, b, today=day)["requeued"]) if retry else set()
+        return len(due), len(public), len(due & public)
+
+for delta in (-1, 0, 1):
+    print(delta, Counter(replay({x["wake_lead"]: p[x["wake_lead"]]}, [x],
+                                date.fromisoformat(x["until"]) + timedelta(days=delta)) for x in w))
+print(replay(p, w, date(2026, 12, 27), True))
+```
+
+</details>
+
+| 欄位 | 結果 |
+|---|---|
+| Current Phase | 10 |
+| Current Step | 10B 停放回查與實際交付 |
+| Zoom / Review | Z1／R1 自驗，未獨立覆核 |
+| Verdict | GO 限唯讀重播，未結案 |
+| Acceptance status | APP 明細與短版已對原問，原件到日行為已重播。相關回歸 `python -B -m pytest -q tests/test_roadmap_refs.py tests/test_agent_workflow.py tests/test_phase_status_hint.py tests/test_phase10_discovery.py tests/test_phase10_feed_handoff.py tests/test_phase10_capacity.py tests/test_phase10_requeued_files.py`，598 項通過 |
+| Blocking findings | 仍不能逐問證明同案接手，未驗隔日研究實際回答 |
+| Non-blocking debt | 預設節錄未含完整原問，須回 JSON 對照 |
+| Suggested next Step | 核隔日原件與原問、未答部分的去向，再決定收尾提示的範圍 |
