@@ -112,3 +112,26 @@ Daily 和 Drain 的執行器均為 Codex，沒有回退。06:44 短版寄出一�
 3. 沒有新增放行、修改規則檔、開啟新權限、重註冊工作或更換正式 Drain。沒有自動回退。舊設定可供到期前手動回復。
 4. 離線驗證見 `python -m pytest -q tests/test_codex_daily_acceptance.py tests/test_codex_drain_probe.py tests/test_codex_interactive.py tests/test_codex_daily_probe.py tests/test_codex_app_probe.py tests/test_codex_daily_permissions.py tests/test_scheduled_drain.py tests/test_daily_task.py tests/test_triage_catchup.py tests/test_llm_quota.py`。
 5. 12-16 合成回放與隔離副本驗證完成。本次外層沙盒無法查詢官方 Windows 套件，Drain 合成題尚未經真實 CLI，未觸發正式排程。需在原 Windows 使用者環境重驗。12-17 的核對按上節執行。
+
+## 12/26　10A 交付驗收的複查理由
+
+**INTAKE**　Z1／R1。12/18、19 研究有異常，12/26 語意預篩批次為空，三天驗收同樣顯示 review。讓原唯讀指令列出觸發該狀態的所有原因。保持驗收條件、優先順序、結束碼、正式執行和手機內容不變。實際重播 12/18–26，另驗逾時、空批、取件受阻與拒絕並存，保留真故障和未寄送的反例。不從空批推論沒有漏件。
+
+**實際結果**　`python -B -m scripts.codex_daily_acceptance --date 2026-12-26` 回傳 3。當天唯一複查原因是語意預篩沒有配對可驗模型。三種取件阻塞均為零，研究到時交接、沒有命令遭拒。07:28 短版分九段寄出且文字核對通過。12/18、19 另可看到研究錯誤及命令遭拒。驗收列出原因不代表已經補做研究。
+
+- 從當日 Daily 開始至預篩交接，12/26 新收 53 筆，14 筆 X、39 筆網搜，都是二手線索。以 `daily_run` 指向的 05:42 備份驗清單與雜湊，核對 `prescreen_batch`、等待及原件配對，未見漏派給預篩的配對。備份晚於預篩，只能交叉核對。對照 12/25 同窗口有 28 筆新一手線索，預篩 282 對。兩天都不能由此推出市場已搜全。
+- 53 筆中 50 筆進初篩批次。另三筆加前日 Dover 共四筆只有標題，列在組批略過清單。以原 ID 對回同輪研究時段的判讀與查核紀錄，三筆有承接、一筆已核原文。Dover 承接至 SWEP 的問題，買方採用仍待查。此處的「有承接」不能當作「已證實」。
+- 以 Danfoss 的同一來源與查核文字對回研究明細、`scripts.phase10_daily.reading` 早期更新及 390 像素 APP 每日頁。展開「本期補到的證據與問題」可讀原件連結、反證與下一查，無橫向溢出。短版主文沒有點名。今早凍結的卡寫「等待到期日」3/31，登記是 2027/03/31 回查、04/30 到期。用上午已交付的 `89ddf0e2` 核同一等待，回傳「回查日」。保留原卡，待下一輪驗新卡。
+
+**回歸與影響**　重播 12/18–26，去除新增的 `review_reasons` 後逐日與 `03290c1b` 的完整報告相等。`python -B -m pytest -q --tb=short -p no:cacheprovider '@tests/daily_smoke.txt' tests/test_codex_daily_acceptance.py tests/test_agent_workflow.py tests/test_phase_status_hint.py tests/test_roadmap_refs.py`。僅調整手動唯讀驗收及快測，不改無人值守命令、權限、研究帳或輸出內容。回退可還原驗收器及相應測試。
+
+| 欄位 | 結果 |
+|---|---|
+| Current Phase | 10 |
+| Current Step | 10A 交付複查與實際收件去向 |
+| Zoom / Review | Z1／R1 |
+| Verdict | GO 限唯讀診斷 |
+| Acceptance status | 九日舊欄位與結果保持一致。回歸 365 項通過，停用測試快取有設定警告 |
+| Blocking findings | 本次診斷無阻塞。空批仍無法驗到該步模型呼叫 |
+| Non-blocking debt | 實寄和 APP 不足以推定固定對話首屏也有提到同一題。當日舊卡的標籤保留原狀 |
+| Suggested next Step | 用下一輪自然交付對照更新薄卡、原題補查與固定對話 |

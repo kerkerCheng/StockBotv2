@@ -317,6 +317,33 @@ def _delivery(folder, stamp, send, run_id, errors):
     return result
 
 
+def _review_reasons(report):
+    """沿用原收據標明待複查之處。空批不能證明上游沒有漏件。"""
+    reasons = [f"{key} 狀態為 {status}" for key, status in report["other_steps"].items()]
+    if report["brief_send"] != "sent":
+        reasons.append("短版未核到成功送達")
+    if report["drain_trigger"] != "triggered":
+        reasons.append("未核到排程研究已觸發")
+    if report["drain_run"] not in ("ok", "running"):
+        reasons.append("研究執行紀錄未通過")
+    if report.get("drain_stopped_why") == "error":
+        reasons.append("研究回報因錯誤停止")
+    if report.get("drain_declined"):
+        reasons.append(f"研究有 {report['drain_declined']} 次命令遭拒")
+    for step in DAILY_STEPS:
+        task = report["tasks"].get(step.llm_task, {})
+        if not task.get("empty"):
+            continue
+        detail = f"{step.label} 批次為空，本輪未驗到模型呼叫"
+        if step.llm_task == "prescreen":
+            for key, name in (("no_fetcher", "無取件方法"), ("no_text", "未取到全文"),
+                              ("fetch_time_limit", "超過取件時間")):
+                if count := task["apply"].get(key):
+                    detail += f"，{name} {count}"
+        reasons.append(detail)
+    return reasons
+
+
 def inspect_day(day: date, folder: Path = OUT_DIR, *, leads_path: Path | None = None) -> dict:
     stamp = day.isoformat()
     report = {"date": stamp, "status": "pending", "tasks": {}, "errors": [], "other_steps": {}}
@@ -420,11 +447,9 @@ def inspect_day(day: date, folder: Path = OUT_DIR, *, leads_path: Path | None = 
         report["status"] = "failed"
     elif waiting or report["brief_send"] in ("pending", "sending"):
         report["status"] = "pending"
-    elif (report["other_steps"] or report["brief_send"] != "sent" or report["drain_trigger"] != "triggered"
-          or report["drain_run"] not in ("ok", "running") or report.get("drain_stopped_why") == "error"
-          or report.get("drain_declined")
-          or any(t.get("empty") for t in report["tasks"].values())):
+    elif reasons := _review_reasons(report):
         report["status"] = "review"
+        report["review_reasons"] = reasons
     else:
         report["status"] = "ok"
     return report

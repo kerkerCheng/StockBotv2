@@ -350,6 +350,7 @@ def test_declined_command_needs_review_even_after_successful_reads(run, command)
     _save(path, dict(record, status="ok", stopped_why="clear", commands=commands))
     result = check(run)
     assert result["status"] == "review"
+    assert result["review_reasons"] == ["研究有 1 次命令遭拒"]
     assert result["drain_declined"] == 1
     assert result["drain_brief_declined"] == int(command == "alpha brief")
     _save(path, dict(record, status="ok", stopped_why="clear", commands=commands[1:]))
@@ -362,6 +363,37 @@ def test_clean_process_exit_does_not_hide_a_research_error(run):
     _save(path, dict(record, status="ok", stopped_why="error"))
     result = check(run)
     assert result["status"] == "review" and result["drain_stopped_why"] == "error"
+    assert result["review_reasons"] == ["研究回報因錯誤停止"]
+
+
+def test_empty_prescreen_explains_review_without_claiming_no_work(run):
+    rows = {s["key"]: s for s in run.record["steps"]}
+    task = run._llm_task("prescreen")
+    for key, changes in (("batch", {"items": []}), ("result", {"flags": [], "sessions": []})):
+        path = task[key]
+        _save(path, dict(json.loads(path.read_text(encoding="utf8")), **changes))
+    rows["10b_prescreen_propose"].update(batch=0, proposed=0, calls=[])
+    run.save_record()
+    result = check(run)
+    assert result["status"] == "review" and result["brief_send"] == "sent"
+    [reason] = result["review_reasons"]
+    assert "語意預篩" in reason and "批次為空" in reason and "未驗到模型呼叫" in reason
+    assert "未取到全文" not in reason
+
+    rows["10c_prescreen_apply"]["summary"].update(no_fetcher=1, no_text=2, fetch_time_limit=3)
+    rows["07c_classification_health"]["status"] = "failed"
+    run.save_record()
+    result = check(run)
+    assert result["status"] == "review"
+    other, empty = result["review_reasons"]
+    assert "07c_classification_health" in other
+    assert "無取件方法 1，未取到全文 2，超過取件時間 3" in empty
+
+    (run.out_dir / f"brief_send_{run.date}.json").unlink()
+    assert check(run)["status"] == "pending"
+    rows["10b_prescreen_propose"]["not_run_batches"] = 1
+    run.save_record()
+    assert check(run)["status"] == "failed"
 
 
 @pytest.mark.parametrize("damage", ["integrity", "usage", "executor", "duplicate", "dropped", "stale",
