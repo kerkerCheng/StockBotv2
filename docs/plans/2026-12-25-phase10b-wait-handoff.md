@@ -155,8 +155,18 @@ print("回閱日期初核", anchor, counts, "寫完後改題", changed)
 53 則裡，44 個等待早已建立，9 個本輪建立。30 個含文件訊號與期限，23 個定日。沒有新文件時，分別在各自期限前一天、當天、晚一天的 06:00 從相同起點重播。提前一天沒有一則醒來，當天或晚一天均有 53 則回到各自原件的 `triaged_go`。三次各用新副本，沒有重複派工的含意。
 
 - 逐題核 `poll.query_hint` 和 `lead.refs.trace_next_trigger`，53 則都相同。到日後 `research_handoff.requeued_files` 和 `cli._previous_conclusion` 能指出回查日期，後者只節錄前 90 字停放理由，53 則均未逐字包含完整等待問句。台積電委外 `febbe58b` 和立敏達 `275ca0e4` 的前段已有多個等待編號。完整問句仍可從 `cli._queue_lead` 的 JSON 取回。文字未完整出現，不足以證明研究者已漏問。
-- 12/26 自然輪確有兩次到日後重查。S.6088 的 5130 接到 5282，12/29 回查。另一題 5221 接到 5284，12/30 再找工商時報原件。另有 5 則公開原件重試，海光與 SK hynix 兩則從取不到改為未揭露，三則仍受阻。
+- 12/26 自然輪有 5 則到日重排，其中 2 則各自接到下一份等待。S.6088 的 5130 接到 5282，12/29 回查。5221 接到 5284，12/30 再找工商時報原件。另 3 則是同一法案的 5217、5222、5223，均交還原案，未再分別設日期。當天另有 5 則公開原件重試，海光與 SK hynix 兩則從取不到改為未揭露，三則仍受阻。
 - 只用這 69 則模擬 12/27 06:00，1 則原等待到日，剩餘 9 則取件失敗中有 7 則可重試、2 則已試過。兩路不重疊。它們回到例行研究，不占[轉述補查的六格](2026-12-25-phase10f-offline-check.md)。這只驗能否回到佇列。隔天的全部工作量、是否讀完及判斷有沒有改變，都要看自然輪。
+
+### 七日實際重排，從哪裡回來與誰接手
+
+按每次重排去找下一次離開待查的紀錄。12/20–26 共 56 則線索、64 次重排，48 次來自等待、16 次來自公開原件重試。64 次都有不同的後續停放紀錄。47 次落在當天或後續晨間研究的執行時段內，另 17 次在 12/23 晨間執行結束後才停放，其中 7 次從 12/22 留下來。時間對上只能確認處理時段，不單憑此認定是誰完成、更不能把停放算成回答了原問。
+
+**12/26 重排的 10 則有 7 則在 12/25 就重排過。** 三則屬同一法案，有正式進度可核或可交還同案等待。另四則仍取不到原件。工商時報是連兩次定日，另外三則先到日、再由公開原件重試喚回。兩個入口同一天不重複，跨日仍會碰到同一題。
+
+以 `51cb252b` 的短鏈為例，12/24、25 分別由 4981、5156 叫醒，查過文章識別、作者及公開轉引。12/26 改查本機附件與來源索引，仍無標題與主體。原先設在 12/27 的 5240 還在，問首發摘要與後續引文。**「公開原件只重試一次」只限制一個入口。** 下一次先看與上次相比多了哪份材料或新途徑，再決定怎麼查。不能認定連續三次都白做，也不能只靠日期變更斷定有新材料。原期限與自動觸發照舊。
+
+上例對照台北 12/24–26 研究前的本機備份 `20261223T215903Z`、`20261224T215248Z`、`20261225T214227Z`。逐份核 `engine_b_state.zip` 與 `manifest.json` 的 SHA-256，從 `library/leads/pending_leads.json` 取原件失敗原因、上次嘗試與下次條件，再對照 12/26 晨後同列。備份已包含當日研究前的重排，不能用今天的理由倒推過去。
 
 <details>
 <summary>唯讀重驗晨後名冊、兩種回查與 APP 文字來源</summary>
@@ -203,6 +213,23 @@ for delta in (-1, 0, 1):
     print(delta, Counter(replay({x["wake_lead"]: p[x["wake_lead"]]}, [x],
                                 date.fromisoformat(x["until"]) + timedelta(days=delta)) for x in w))
 print(replay(p, w, date(2026, 12, 27), True))
+
+local = timezone(timedelta(hours=8))
+history = []
+for key, row in leads.load()["leads"].items():
+    for item in row.get("requeued", []):
+        t = dt(item["at"]).astimezone(local)
+        if not date(2026, 12, 20) <= t.date() <= date(2026, 12, 26):
+            continue
+        end, outcome = min((dt(r["at"]).astimezone(local), r["to"]) for r in row["transitions"]
+                           if dt(r["at"]) > t and r["to"] != "triaged_go")
+        receipt = json.loads((root / f"drain_run_{end.date()}.json").read_text(encoding="utf-8-sig"))
+        inside = dt(receipt["started_at"]) <= end <= dt(receipt["finished_at"])
+        history.append((key, t.day, item["trigger"].split(":")[0], end, outcome, inside))
+print(len(history), len({x[0] for x in history}), len({(x[0], x[3]) for x in history}))
+print(Counter((x[2], x[4], x[5]) for x in history))
+print(Counter(x[2] for x in history if x[1] == 26))
+print(len({k for k, d, *_ in history if d == 25} & {k for k, d, *_ in history if d == 26}))
 ```
 
 </details>
