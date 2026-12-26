@@ -718,9 +718,12 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
         _save(path, record)
         try:
             if executor == "codex":
+                # 已取得本輪寫鎖且二次檢查完成。啟動前的盤點不能沿用。
+                dispatch_start = max(started, datetime.fromisoformat(lease["acquired_at"]), datetime.now(_tz()))
                 outcome = _stream_cli(argv, prompt=prompt, env=native_env, cwd=root, codex=codex.Receipt(lease["lease_id"]),
                                       stderr_path=Path(record["stderr_log"]), kill=_kill_tree,
                                       timeout_minutes=float(cfg["timeout_minutes"]))
+                dispatch_end = datetime.now(_tz())
                 record.update(commands=outcome.get("commands"), searches=outcome.get("searches"),
                               timed_out=outcome.get("timed_out", False),
                               guard_issue=outcome.get("guard_issue"), stream_issue=outcome.get("stream_issue"),
@@ -786,6 +789,10 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
                                reported=verdict.get("stop_reported"))
         from engine_b import research_handoff
         record["question_audit"] = research_handoff.summary(day, out_dir)
+        if record.get("supplements"):
+            from engine_b import supplement_audit
+            supplement_audit.reconcile(record["supplements"], start=dispatch_start, end=dispatch_end,
+                                       path=root / "library/leads/pending_leads.json")
         from crons.focus import capture, closing_context
         detail = _marked_line(result.get("result") or "", "未完卡點：")
         blocker = detail.removeprefix("未完卡點：").strip() if detail else None
@@ -1034,18 +1041,25 @@ def status_line(*, today: date, out_dir: Path = OUT_DIR, load: Callable[[], Mapp
 
 
 def supplement_summary(scans):
-    """只報派工，不推定已完成。開場或被新件占用的查詢不消耗補查批次。"""
+    """核同批收據，不推定已完成。開場或被新件占用的查詢不消耗補查批次。"""
+    from engine_b import supplement_audit
+
     if not isinstance(scans, list) or not scans:
         return "｜做深前補查未盤點"
+    if any(not isinstance(s, dict) or s.get("state") not in ("待新件", "可接手") for s in scans):
+        return "｜補查派工未核"
     batches = [s for s in scans if isinstance(s, dict) and s.get("state") == "可接手"]
     if not batches:
         return "｜補查未派，先處理新件或等待"
     if len(batches) != 1:
-        return "｜補查盤點重複，待核"
-    counts = [batches[0].get(k) for k in ("early", "relay", "cross", "history")]
+        return "｜補查盤點重複，逐題未核"
+    counts = [batches[0].get(k) for k in supplement_audit.COUNTS]
     if not all(type(n) is int and n >= 0 for n in counts) or sum(counts) > 12:
         return "｜補查派工未核"
-    return "｜補查列件（未計完成）早期 %d、轉述 %d、跨題 %d、歷史 %d" % tuple(counts)
+    if note := supplement_audit.summary(batches[0]):
+        return note
+    detail = "｜補查列件（未計完成）早期 %d、轉述 %d、跨題 %d、歷史 %d" % tuple(counts)
+    return detail + ("，逐題未核" if sum(counts) else "")
 
 
 def _round_done(day: date, out_dir: Path) -> bool:

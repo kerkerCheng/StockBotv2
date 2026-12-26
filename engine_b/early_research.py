@@ -299,6 +299,10 @@ def _event_basis(row, version, watch):
                               lead_state.research_wait_version(watch)])
 
 
+def response_token(basis, attempt):
+    return f"{basis[:24]}-{attempt}"
+
+
 def active(store, watches, now, *, include_questions=False):
     """研究仍須原結論一致。交付可另保留未改、仍公開且有有效等待的問題。"""
     from . import event_watch, lead_state, leads
@@ -382,7 +386,7 @@ def active(store, watches, now, *, include_questions=False):
         bound = last if last and last.get("basis") == basis else None
         rows.append(dict(lid=lid, question=q, end=end, watch=watch, due=due.isoformat(),
                          last=bound, attempt=attempt, todo=todo and not changed, version=version, basis=basis,
-                         token=f"{basis[:24]}-{len(checks)}", order=previous))
+                         token=response_token(basis, len(checks)), order=previous))
     return sorted(rows, key=lambda x: (x["order"], x["lid"])), skipped
 
 
@@ -391,7 +395,7 @@ def confirmation(question):
     return question.get("early_confirm") or "哪份買方原件能指名供應商、用途及放量條件？只有認證或示範時，還缺哪筆採購？"
 
 
-def tasks(store, watches, now):
+def tasks(store, watches, now, *, audit_versions=None):
     from .research_evidence import verify_early
 
     cases, skipped = verify_early(store, watches, now, include_questions=False)
@@ -399,6 +403,9 @@ def tasks(store, watches, now):
     for x, _ in cases.values():
         if not x["todo"]:
             continue
+        if audit_versions is not None:
+            # 只在列件當下交給核帳程式，完整版本不進題文、JSON 或排程紀錄。
+            audit_versions[x["lid"]] = (x["version"], x["basis"])
         q = x["question"]
         item = dict(lead_id=x["lid"], token=x["token"], question=q["early_question"],
                     confirm=confirmation(q), source=q["early_source"], disproof=q["early_disproof"],

@@ -493,12 +493,13 @@ def _cmd_drain(args: argparse.Namespace) -> int:
     blocked = bool(blockers)
     room = 0 if blocked else max(0, limit - len(lead_batch))
     probes, skipped = [], {}
+    early_versions = {} if supplements and not preview else None
     if fired.get("unknown"):
         unknown.extend(("早期", "跨題"))
     elif is_default_store and (room or preview):
         from . import early_research
         try:
-            probes, skipped = early_research.tasks(store, watches, current)
+            probes, skipped = early_research.tasks(store, watches, current, audit_versions=early_versions)
             if skipped:
                 print(f"早期追查另核 {dict(skipped)}", file=sys.stderr)
         except (OSError, ValueError, KeyError, TypeError) as exc:
@@ -554,6 +555,14 @@ def _cmd_drain(args: argparse.Namespace) -> int:
             print(f"           暫緩舊案有 {len(matches)} 則同公司或同供應層，僅供比對。"
                   f"最近 {matches[0]['lead_id']}，全表見 related {k}")
 
+    def show_dispatch(body):
+        # 正式補查只在完整題文送出後開始計時。JSON 的核對行留在 stderr。
+        print(body, flush=True)
+        if supplements and is_default_store and any(batch):
+            from . import supplement_audit
+            print(supplement_audit.marker(batch, store, entries, body, early_versions),
+                  file=sys.stderr if args.json else sys.stdout)
+
     if args.json:
         rows = [
             {"kind": "lead", "priority": rank.label, "lead": _queue_lead(lead)}
@@ -584,7 +593,7 @@ def _cmd_drain(args: argparse.Namespace) -> int:
                 item["requeued_files"] = files[k]
             if matches := context.get(k):
                 item["deferred_context"] = dict(count=len(matches), latest=matches[0])
-        print(json.dumps(rows, ensure_ascii=False, indent=2))
+        show_dispatch(json.dumps(rows, ensure_ascii=False, indent=2))
         return 0
     if issuer_gaps:
         print(f"申報舊題有 {issuer_gaps} 份待核主體、期間或題目，未計為已讀")
@@ -635,26 +644,37 @@ def _cmd_drain(args: argparse.Namespace) -> int:
         if previous:
             print(f"           ↩ {previous}")
     _print_classification_gaps(classification_gaps)
-    for index, p in enumerate(probe_batch, 1):
-        print(f"早期主動追查 {index}/{len(probes)}（當日收件先做，優先查買方與供應層） {p['lead_id']}")
-        show_overlap(p["lead_id"])
-        if prev := p.get("previous"):
-            print(f"  上次{prev['action']} {prev['at']} {prev.get('source', '')}｜"
-                  f"{prev.get('result') or '原件或等待版本未核，須重新核對'}")
-        print(f"  {p['question']}｜查核方向 {p['next']}｜原等待 {p['due']}")
-        print(f"  轉回公司研究前核對 {p['confirm']}")
-        print(f"  原件 {p['source']}｜反證 {p['disproof']}｜回覆版本 {p['token']}")
-    for task in check_batch:
-        print(f"漏件補查 {task['topic']} {task['lead_id']} {task['date']} {task['url']}")
-        show_overlap(task["lead_id"])
-        print(f"  {task['question']}｜回覆版本 {task['token']}")
-        show_filing(task.get("filing_review"))
-    if overdue:
-        print(f"歷史回閱另有 {len(overdue)} 則待對原件，先處理當日收件")
-        for row in review_batch:
-            print(f"  {row['lead_id']}  {row['source']}  {row['follow']}")
-            show_overlap(row["lead_id"])
-            show_context(row["lead_id"])
+
+    def write_tasks():
+        for index, p in enumerate(probe_batch, 1):
+            print(f"早期主動追查 {index}/{len(probes)}（當日收件先做，優先查買方與供應層） {p['lead_id']}")
+            show_overlap(p["lead_id"])
+            if prev := p.get("previous"):
+                print(f"  上次{prev['action']} {prev['at']} {prev.get('source', '')}｜"
+                      f"{prev.get('result') or '原件或等待版本未核，須重新核對'}")
+            print(f"  {p['question']}｜查核方向 {p['next']}｜原等待 {p['due']}")
+            print(f"  轉回公司研究前核對 {p['confirm']}")
+            print(f"  原件 {p['source']}｜反證 {p['disproof']}｜回覆版本 {p['token']}")
+        for task in check_batch:
+            print(f"漏件補查 {task['topic']} {task['lead_id']} {task['date']} {task['url']}")
+            show_overlap(task["lead_id"])
+            print(f"  {task['question']}｜回覆版本 {task['token']}")
+            show_filing(task.get("filing_review"))
+        if overdue:
+            print(f"歷史回閱另有 {len(overdue)} 則待對原件，先處理當日收件")
+            for row in review_batch:
+                print(f"  {row['lead_id']}  {row['source']}  {row['follow']}")
+                show_overlap(row["lead_id"])
+                show_context(row["lead_id"])
+
+    if supplements and is_default_store and any(batch):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        with redirect_stdout(StringIO()) as output:
+            write_tasks()
+        show_dispatch(output.getvalue().removesuffix("\n"))
+    else:
+        write_tasks()
     return 0
 
 
@@ -1469,7 +1489,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_reconcile.add_argument("--json", action="store_true")
     p_reconcile.set_defaults(func=_cmd_reconcile_action_leads)
 
-    p_drain = sub.add_parser("drain", help="列出 pq1 接下來該處理的 leads（依 priority）")
+    # 補查只接受明確參數，避免縮寫發出一批題目卻無法從執行收據辨認。
+    p_drain = sub.add_parser("drain", allow_abbrev=False, help="列出 pq1 接下來該處理的 leads（依 priority）")
     p_drain.add_argument("--limit", type=int, default=None,
                          help="本輪上限；省略時讀 config/daily_routine.json")
     p_drain.add_argument("--tracked", default=None,

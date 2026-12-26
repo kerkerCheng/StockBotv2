@@ -43,8 +43,8 @@ def _label(command: str) -> str:
     return "scripts.writer_guard check" if path == "scripts/writer_guard.py" and script[2] == "check" else path
 
 
-def _guard_signature(command: str) -> str | None:
-    """只驗獨立檢查，不從任意 PowerShell 片段推測第一件工作或預覽範圍。"""
+def _python_command(command: str, arguments: str) -> str | None:
+    """只接受一條獨立的 Python 命令，不解析複合 shell。"""
     if not isinstance(command, str):
         return None
     cmd = command.strip()
@@ -53,16 +53,26 @@ def _guard_signature(command: str) -> str | None:
         r'''(?:\s+-NoProfile)?\s+-Command\s+"([^"\r\n]+)"''', cmd, re.I)
     if shell:
         # Codex 將 PowerShell 的雙引號參數顯示為雙反斜線。只還原這一層，
-        # 不解其他跳脫、不執行字串，整條仍須是下方的獨立 Step 0。
+        # 不解其他跳脫、不執行字串，整條仍須符合指定的參數。
         cmd = shell[1].strip().replace("\\\\", "\\")
     normalized = cmd.replace("/", "\\")
     if not re.fullmatch(
         r"""(?:&[ \t]+)?(?P<q>['"]?)(?:(?:\.\\)?\.venv\\Scripts\\)?python(?:\.exe)?(?P=q)"""
-        r"""(?:[ \t]+(?:-B|-u|-X[ \t]*utf8))*[ \t]+(?P<s>['"]?)(?:\.\\)?scripts\\writer_guard\.py(?P=s)"""
-        r"""[ \t]+check(?:[ \t]+--minutes[ \t]+[1-9][0-9]*)?""", normalized, re.I):
+        r"""(?:[ \t]+(?:-B|-u|-X[ \t]*utf8))*[ \t]+""" + arguments, normalized, re.I):
         return None
     # 只有顯示方式不同的路徑可配成同一對，參數和執行程式必須相同。
     return re.sub(r"[ \t]+", " ", normalized)
+
+
+def _guard_signature(command: str) -> str | None:
+    return _python_command(command, r"""(?P<s>['"]?)(?:\.\\)?scripts\\writer_guard\.py(?P=s)"""
+                           r"""[ \t]+check(?:[ \t]+--minutes[ \t]+[1-9][0-9]*)?""")
+
+
+def _supplement_only(command: str) -> bool:
+    cmd = _python_command(command, r"-m[ \t]+engine_b\.cli[ \t]+drain"
+                          r"(?:[ \t]+(?:--supplements|--limit(?:[ \t]+|=)12|--json)){2,3}")
+    return bool(cmd and cmd.count("--supplements") == cmd.count("--limit") == 1 and cmd.count("--json") <= 1)
 
 
 def _guard_only(command: str) -> bool:
@@ -291,6 +301,7 @@ class Receipt:
         self.checked_ids = set()
         self.work_exec = set()
         self.supplements = []
+        self.open_supplements = {}
         self.commands = []
         self.searches = self.calls = self.messages = 0
 
@@ -455,7 +466,16 @@ class Receipt:
         if self.refused:
             return
         self.activity.observe(event)
-        if kind == "thread.started":
+        if kind == "item.started" and event["item"].get("type") == "command_execution":
+            item = event["item"]
+            command = item.get("command") or ""
+            if "--supplements" in command.lower():
+                key = item.get("id")
+                if not key or key in self.open_supplements:
+                    self.supplements.append({"state": "未核"})
+                else:
+                    self.open_supplements[key] = command
+        elif kind == "thread.started":
             if self.session or not event.get("thread_id"):
                 raise ValueError("thread")
             self.session = event["thread_id"]
@@ -493,15 +513,17 @@ class Receipt:
                         entry["safe"] = False
                     else:
                         self._check_writer(entry, item.get("aggregated_output"))
-                elif (label == "engine_b.cli drain" and not preview and _zero(entry["exit"])
-                      and entry["status"] == "completed" and "--supplements" in command):
-                    matched = re.findall(r"^補查盤點 (待新件|可接手) (\d+) (\d+) (\d+) (\d+)\s*$",
-                                         item.get("aggregated_output") or "", re.MULTILINE)
-                    if len(matched) == 1:
-                        state, *counts = matched[0]
-                        if all(len(n) <= 2 for n in counts) and sum(map(int, counts)) <= 12:
-                            self.supplements.append(dict(state=state, **dict(zip(
-                                ("early", "relay", "cross", "history"), map(int, counts)))))
+                # 第一個命令可能是 counts。只要看見補查就記一筆，不能讓不明批次被下一批蓋掉。
+                opened = self.open_supplements.pop(item.get("id"), None)
+                output = item.get("aggregated_output") or ""
+                if (opened or "--supplements" in command.lower()
+                        or isinstance(output, str) and re.search(r"^補查(?:核對|盤點) ", output, re.M)):
+                    from engine_b import supplement_audit
+                    valid = (opened in (None, command) and _supplement_only(command)
+                             and _zero(entry["exit"]) and entry["status"] == "completed"
+                             and not any(source.get(k) for source in (event, item)
+                                         for k in ("truncated", "output_truncated", "aggregated_output_truncated")))
+                    self.supplements.append(supplement_audit.capture(output) if valid else {"state": "未核"})
                 self.commands.append(entry)
             elif category == "web_search":
                 self.searches += 1
@@ -530,7 +552,7 @@ class Receipt:
         # 這是要求的啟動參數。exec 的 thread.started 只回 session，不能當成模型回報。
         from crons.focus import capture
         return {"init": {"session_id": self.session, "interface": "codex exec", "approval": "--approve-for-me"},
-                "supplements": self.supplements,
+                "supplements": self.supplements + ([{"state": "未核"}] if self.open_supplements else []),
                 "unverified_focus": capture(self.answer.replace(token, "[redacted]")) if error and self.answer else [],
                 "commands": self.commands, "searches": self.searches,
                 "activity": self.activity.report(),
