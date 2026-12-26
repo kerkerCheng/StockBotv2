@@ -425,6 +425,22 @@ def test_wake_reading_on_a_node_without_a_current_reading_is_an_orphan(world) ->
 # ---------------------------------------------------------------------------
 
 
+def test_liveness_summary_separates_checked_records_from_research_progress(world) -> None:
+    world["items"] = [_item(1), _item(2, resolution="done")]
+    world["watches"] = [_watch("ew_now"), _watch("ew_old", status="consumed")]
+    world["leads"] = {
+        "pass": {"status": "triaged_go", "first_seen": _ago(days=1)},
+        "cross": {"status": "parked", "first_seen": _ago(days=38), "title": "法說會"},
+        "relay": {"status": "triaged_no_go", "first_seen": _ago(days=32)},
+    }
+    result = checks.check_queue_liveness()
+    assert result.status.name == "PASS" and result.examined == 4
+    assert "未結待辦 1、初篩通過待查 1、等待登記 2（含已結）" in result.summary
+    assert "補查進度另核" in result.summary and "全部在" not in result.summary
+    world["leads"]["pass"]["first_seen"] = _ago(days=40)
+    assert checks.check_queue_liveness().status.name == "FAIL"
+
+
 def test_fired_semantic_watch_left_unjudged_is_stalled(world) -> None:
     world["watches"] = [_thesis_watch("ew_t", status="fired", woken_by={"at": _ago(days=20)})]
     result = checks.check_queue_liveness()

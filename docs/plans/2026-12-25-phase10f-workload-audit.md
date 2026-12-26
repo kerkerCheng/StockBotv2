@@ -227,3 +227,20 @@ assert hashlib.sha256(path.read_bytes()).digest() == original
 | Blocking findings | 顯示改動無阻塞。三輪僅能看到轉述減少，早期及跨題仍淨增，歷史量受白天工作影響 |
 | Non-blocking debt | 尚未量到新提示能節省多少時間。既有派題件數無法還原每輪的實際名單，查核紀錄不得當作新版逐題收據 |
 | Suggested next Step | 以新版首次自然派題與原帳核實未核、續查與截止前後的承接，觀察最老未查與新增，維持每天一輪 |
+
+### 12/26　稽核涵蓋範圍
+
+**INTAKE**　Z1／R1，L17 當下修。上表仍有 11 月首見的待補查，執行期稽核卻稱 5,299 項進行中工作全在 14 天內有進展。以 `python -B -m audit invariants --only QueueLiveness` 核到當中有 3 筆未結待辦、0 筆初篩通過待查、5,296 筆等待登記（含已結）。稽核檢查派工停滯、等待與去處等問題，沒有逐題驗證補查進度。
+
+**修法層級**　直接移除超出證據的成功敘述，按同一份受檢母體分列數量，保留未能查核的警告。只改驗收工具文字，無新檢查、權限、資料讀寫、時限或排程。以已結等待與未處理的轉述並存重現，再把待查線索改為逾期，仍須報失聯。
+
+| 欄位 | 結果 |
+|---|---|
+| Current Phase | 10 |
+| Current Step | 10F 驗收範圍說明 |
+| Zoom / Review | Z1／R1 |
+| Verdict | GO 限稽核摘要 |
+| Acceptance status | 原測例先在舊摘要失敗。修後 `python -B -m pytest -q tests/test_audit.py tests/test_audit_config_boundaries.py tests/test_audit_waiting.py` 82 項通過。可連本機圖服務的環境下 `python -B -m audit invariants` 前後均 15 項通過、0 跳項，檢查 34,827 筆 |
+| Blocking findings | 摘要無阻塞。受限環境拒絕本機圖連線時有 4 項跳過，不能只看退出碼 |
+| Non-blocking debt | 稽核仍有原有資料限制，包含 32 份來源未定日，依原規則從歷史查詢排除。未改來源日期 |
+| Suggested next Step | 補查積壓與時效以原題及真實排程收據驗收，結案仍須另做獨立覆核 |

@@ -1116,8 +1116,8 @@ def check_queue_liveness() -> AuditResult:
                     f"[{item.get('n')}] watch_decision 指向不存在的 watch {watch_id_of(item)}"
                     "——go／drop／續等都沒有東西可寫")
 
-        examined = len(active) + sum(1 for l in leads.values()
-                                     if l.get("status") == "triaged_go") + len(watches)
+        passed_leads = sum(1 for lead in leads.values() if lead.get("status") == "triaged_go")
+        examined = len(active) + passed_leads + len(watches)
         if findings:
             return fail("QueueLiveness",
                         f"{len(findings)} 項在佇列中失聯"
@@ -1126,7 +1126,8 @@ def check_queue_liveness() -> AuditResult:
         unchecked_note = (f"｜⚠ {len(waiting)} 筆該重寫的敘事 watch 沒檢查候選板是否帶著（{board_note}）"
                           if waiting and board_note else "") + (f"｜⚠ {link_note}" if link_note else "")
         return ok("QueueLiveness",
-                  f"{examined} 項進行中工作全部在 {_STALLED_DAYS} 天內有進展{unchecked_note}", examined)
+                  f"未結待辦 {len(active)}、初篩通過待查 {passed_leads}、等待登記 {len(watches)}（含已結）"
+                  f"。檢查範圍內未見失聯，補查進度另核{unchecked_note}", examined)
 
     return _guard("QueueLiveness", run)
 
