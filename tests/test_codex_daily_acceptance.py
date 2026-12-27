@@ -366,6 +366,29 @@ def test_clean_process_exit_does_not_hide_a_research_error(run):
     assert result["review_reasons"] == ["研究回報因錯誤停止"]
 
 
+@pytest.mark.parametrize("status", ["ok", "failed"])
+@pytest.mark.parametrize("count", [5, 10])
+def test_files_left_at_close_warn_in_both_the_brief_and_acceptance(run, status, count):
+    from crons import scheduled_drain
+
+    path = run.out_dir / f"drain_run_{run.date}.json"
+    record = dict(json.loads(path.read_text(encoding="utf8")), status=status, stopped_why="time",
+                  round_left=[], dirty_after=[f"?? .state/private-name-{i}" for i in range(count)])
+    _save(path, record)
+    result = check(run)
+    line = scheduled_drain.describe_day(date.fromisoformat(run.date), out_dir=run.out_dir)
+    assert result["status"] == "review" and result["drain_run"] == status
+    notice = result["drain_file_warning"]
+    assert notice in result["review_reasons"] and notice in line
+    assert "收尾時" in notice and "可能擋住下一輪自動研究" in notice
+    assert ("至少 10 個檔" if count == 10 else "5 個檔") in notice
+    assert "private-name" not in line + str(result)
+
+    _save(path, dict(record, status="ok", dirty_after=None, parked={"paths": ["old.txt"]}))
+    assert check(run)["status"] == "ok"
+    assert notice not in scheduled_drain.describe_day(date.fromisoformat(run.date), out_dir=run.out_dir)
+
+
 def test_empty_prescreen_explains_review_without_claiming_no_work(run):
     rows = {s["key"]: s for s in run.record["steps"]}
     task = run._llm_task("prescreen")

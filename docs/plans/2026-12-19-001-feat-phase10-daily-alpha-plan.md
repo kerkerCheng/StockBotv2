@@ -1806,6 +1806,34 @@ python -B -m pytest -q --tb=short tests/test_research_delivery.py tests/test_tod
 | Non-blocking debt | 測試跳過分別因參數集空、原案例已退役及本機缺指定個股產物。另有 Starlette 測試客戶端棄用警告。尚無新版自然派工收據 |
 | Suggested next Step | 下一個自然輪逐題對派工、查核、未核和實際短版。續看版本更換或原件受阻的問題是否取得新入口，不能把日期到達算成已重查 |
 
+### 2.55　10A／10F　12/27 第一輪補查核帳與下一輪阻塞
+
+**INTAKE**　Z1／R1。12/23 失敗後有一份殘檔，12/27 研究正常退出卻留下五份。固定手機晨報只說次日預計續接，驗收程式也未列此原因。用原收據同一個提示說清楚阻塞，分開人物決策和研究狀態。沒有新增守門或改派題。
+
+**實際交付**　以台北時間、`b7fcdbbc` 開工及 `63737158` 研究提交為界。Windows 05:10 觸發，備份 804.7／900 秒、驗備份 28.5 秒。研究 05:58–07:21 到時收尾，例行清單空，整輪仍有待續。07:22 實寄 8/8 段，`scripts.codex_daily_acceptance` 核對實寄文字、61 張卡與 65 項題目。語意預篩批次空，這條模型呼叫未經實跑驗證。
+
+- 06:25 唯一補查批。對 `drain_run` 裡的 `supplements` 取記憶體副本，以原寫入鎖起時與收尾時間重核 `supplement_audit.reconcile`。十二筆依原索引、版次、時間、題目與收據核回，逐題比對一致。四筆有承接（轉述二、會後一、跨題一），兩筆歷史回閱，兩筆早期續查，四筆轉述受阻。四筆最早 12/28 可再試。核回是有處理紀錄，不等於已回答原問。
+- 轉述六筆的原查核索引均為零。§2.54 的三筆受阻今日已到重試日，仍未派到。沿用上節方法，晨後本版首查 222、可重查 14。早期待主動查 33、跨題含會後 127、歷史待核 22，彼此可能重疊。凍結原帳只移時鐘至 12/28 06:30，轉述可重查增為 18，分配器在十二格全可用時仍未選到重查。尚未改重試配額。
+- 核固定對話 12/27 交稿、實寄與本機 APP 390 像素版。牧德由會後問答轉述到敘事 `ib_ab362a5121670a84`、長頁 `sp_f4b834eede015680`，Daily 與個股頁均有偏正面、交期延長及出貨尚待認列。固定對話補查四類件數相符，但漏掉收尾留下五份檔案。APP 每日頁與原實寄有列。原寄件與原對話不補寫。
+- 以 `git status --porcelain --untracked-files=all` 核當時五份未追蹤檔，與原收據一致。用原設定及次日時間交給 `writer_guard._parkable`，均不在可停放的摘錄範圍。若仍留在原地，下一輪研究不能開工。即使未有待核准項目，也要交代此風險。
+
+**修正及例行權限**　收尾警示由 `scheduled_drain.unfinished_file_warning` 共用，短版及驗收只報收尾當時的數量與風險，達樣本上限報至少，不列路徑。固定閱讀指引要求保留提示，另核當下狀態。研究指引將下載中間檔留在記憶體或既有系統暫存範圍，用完結束，不改正式存證。沒有開新權限、連線、工具、排程、停放路徑、寫帳或自動清檔。若受限，沿原處置記錄原因。回退還原本次樣式文字、指引及測試即可，既有收據不改。
+
+| 欄位 | 結果 |
+|---|---|
+| Current Phase | 10 |
+| Current Step | 10A／10F 實際補查收據與交付警示 |
+| Zoom / Review | Z1／R1。收尾已記未處理檔，固定對話未交代風險 |
+| Verdict | GO 限逐題核對與開發副本。主線清理及部署另核 |
+| Acceptance status | 新測例先在舊版成功退出卻未警示時失敗。重播 12/23、25、26、27，僅 23、27 列警示。於開發副本執行下方快測 722 項通過，停用快取有一項設定警告。`python -B -m crons.daily_task --dry-run` 及 `python scripts/sync_agent_skills.py --check` 通過 |
+| Blocking findings | 12/27 收尾五檔須依原檔歸屬處理。不能為部署自行收走，不能提前宣告次日可接 |
+| Non-blocking debt | 尚待實際固定對話核警示。不保證受阻原題到了重查日就會被選到 |
+| Suggested next Step | 核主線清潔和下一輪實際開工，按原索引續驗四筆受阻及兩筆早期續查。等額量能取捨仍需討論 |
+
+```powershell
+python -B -m pytest -q --tb=short -rs -p no:cacheprovider '@tests/daily_smoke.txt' tests/test_codex_daily_acceptance.py tests/test_scheduled_drain.py tests/test_codex_drain_executor.py tests/test_supplement_audit.py tests/test_writer_guard.py tests/test_codex_daily_permissions.py tests/test_agent_workflow.py tests/test_phase_status_hint.py tests/test_roadmap_refs.py
+```
+
 ### 3　結案 WORK_REQUEST
 
 由乾淨 context 的唯讀 reviewer 對交付 diff、原件到等待的查證及規則邊界出具 verdict。跑相關 pytest、完整測試、`python -m audit invariants`、[歷史失敗矩陣 §9](../refactor/historical-failure-matrix.md)與 ROADMAP 第九項。查無證據之前不得宣稱跨日成功、沒有漏接或已可寫入。不得代改、提交、授權。NO_GO 停等使用者。結案寫交接後停止，不自開下一 Phase。

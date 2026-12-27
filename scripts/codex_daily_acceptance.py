@@ -10,6 +10,7 @@ from pathlib import Path
 from crons.daily_task import DAILY_STEPS, OUT_DIR
 from crons.codex_step import SEARCH_TASKS
 from crons.llm_step import merge_search_records
+from crons.scheduled_drain import unfinished_file_warning
 from engine_b import intake_review, leads, priority, radar
 from engine_b.history_review import digest
 
@@ -330,6 +331,8 @@ def _review_reasons(report):
         reasons.append("研究回報因錯誤停止")
     if report.get("drain_declined"):
         reasons.append(f"研究有 {report['drain_declined']} 次命令遭拒")
+    if report.get("drain_file_warning"):
+        reasons.append(report["drain_file_warning"])
     for step in DAILY_STEPS:
         task = report["tasks"].get(step.llm_task, {})
         if not task.get("empty"):
@@ -409,6 +412,9 @@ def inspect_day(day: date, folder: Path = OUT_DIR, *, leads_path: Path | None = 
             time_key = {"brief_send": "claimed_at", "drain_trigger": "at", "drain_run": "started_at"}[name]
             if datetime.fromisoformat(rec[time_key]) < datetime.fromisoformat(run["started_at"]):
                 errors.append(name + " 收據早於本輪")
+            elif name == "drain_run" and report[name] not in ("wrong_date", "skipped", "running"):
+                if warning := unfinished_file_warning(rec):
+                    report["drain_file_warning"] = warning
             if name == "brief_send" and report[name] == "sent" and not rec.get("finished_at"):
                 errors.append("寄送缺完成時間")
         except FileNotFoundError:

@@ -56,6 +56,7 @@ OUT_DIR = ROOT / "library" / "private" / "heartbeat"
 PYTHON = ROOT / ".venv" / "Scripts" / "python.exe"
 TRIGGER_SCHEMA = "drain-trigger-v1"
 RUN_SCHEMA = "drain-run-v1"
+_DIRTY_SAMPLE_LIMIT = 10
 #: 與 `scripts/writer_guard.py` 的 `OWNER_ENV` 同一個名字（那邊是讀的一方，這邊是設的一方）。
 OWNER_ENV = "STOCKBOT_WRITER_OWNER"
 #: Windows：子行程不開主控台視窗（工作用 pythonw 跑，自己沒有主控台；不加這個旗標，每個子行程都會閃一個視窗）。
@@ -802,7 +803,8 @@ def _run_drain(*, out_dir: Path = OUT_DIR, now: Callable[[], datetime] | None = 
                       focus=capture(result.get("result")), focus_context=closing_context(day),
                       done_line=verdict.get("done_line"),
                       result_tail=str(result.get("result") or "")[-1500:] or None,
-                      head_after=head_after, commits=commits, dirty_after=dirty[:10] or None, parked=park_report)
+                      head_after=head_after, commits=commits, dirty_after=dirty[:_DIRTY_SAMPLE_LIMIT] or None,
+                      parked=park_report)
     except Exception as exc:  # noqa: BLE001 — pythonw 沒有主控台，例外不寫進紀錄就等於沒發生
         return finish("failed", f"{type(exc).__name__}: {exc}")
     finally:
@@ -880,6 +882,17 @@ def _cost_words(raw: Any) -> str:
     return f"｜{cost:.0f} 美元" if cost >= 1 else "｜不到 1 美元"
 
 
+def unfinished_file_warning(record: dict) -> str:
+    """只說明該輪收尾。dirty_after 最多留十個樣本，不從舊收據判斷現在能否開工。"""
+    files = record.get("dirty_after")
+    if files is None or files == []:
+        return ""
+    if not isinstance(files, list) or not all(isinstance(f, str) and f.strip() for f in files):
+        return "研究收尾時的檔案狀態未核，可能擋住下一輪自動研究"
+    count = f"至少 {_DIRTY_SAMPLE_LIMIT}" if len(files) >= _DIRTY_SAMPLE_LIMIT else str(len(files))
+    return f"研究收尾時工作目錄沒收乾淨，{count} 個檔案未處理，可能擋住下一輪自動研究"
+
+
 def describe_day(day: date, *, out_dir: Path = OUT_DIR, now: datetime | None = None,
                  timeout_minutes: float | None = None) -> str | None:
     """那一天排程 drain 發生了什麼；兩份紀錄都沒有回 None（呼叫端決定那算不算問題）。
@@ -948,8 +961,8 @@ def describe_day(day: date, *, out_dir: Path = OUT_DIR, now: datetime | None = N
                         text += f"｜可核工具最久為{label} {sec/60:.1f} 分"
             if "supplements" in run_rec:
                 text += supplement_summary(run_rec["supplements"])
-            if run_rec.get("dirty_after"):
-                text += f"；**工作目錄沒收乾淨**（{len(run_rec['dirty_after'])} 個檔）"
+            if warning := unfinished_file_warning(run_rec):
+                text += f"；**{warning}**"
             parked = run_rec.get("parked")
             if isinstance(parked, Mapping) and parked.get("paths"):
                 changed, tracked = list(parked.get("changed") or []), list(parked.get("tracked") or [])
@@ -973,8 +986,8 @@ def describe_day(day: date, *, out_dir: Path = OUT_DIR, now: datetime | None = N
         if reason in ("codex_error：error", "codex_error：turn.failed"):
             reason = _UNKNOWN_STREAM
         text = f"**{_FAILED_WORDS.get(str(status), status)}**（{start} 開跑）：{reason}"
-        if run_rec.get("dirty_after"):
-            text += f"｜收尾時有 {len(run_rec['dirty_after'])} 個檔案未處理，可能影響下次研究"
+        if warning := unfinished_file_warning(run_rec):
+            text += f"｜{warning}"
         return text
     trig, trig_problem = _load(record_path("trigger", day, out_dir))
     if trig_problem:
