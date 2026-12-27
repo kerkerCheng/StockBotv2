@@ -1,0 +1,14 @@
+SOURCE: IPC APEX EXPO Conference Proceedings，LCOA，Rocky Hilburn、Paul St. John，第 3 頁
+URL: https://www.circuitinsight.com/pdf/novel_conformal_back_up_material_process_drilling_printed_circuit_boards_ipc.pdf
+PUBLISHED: null
+RETRIEVED: 2026-12-28
+NOTE: 同業技術資料，僅核加工機制。
+Typically, a back-up material is used to minimize burrs by supporting the exit side copper.
+
+SOURCE: CN102248202A，說明書背景技術、實施例
+URL: https://patents.google.com/patent/CN102248202A/zh
+PUBLISHED: 2011-11-23
+RETRIEVED: 2026-12-28
+NOTE: 不同材料的代價與試驗尺度。不能拿來驗證當代量產訂單或鉅橡的良率。
+木质纤维垫板，包括复合基木垫板、涂胶木垫板、木纤维垫板等。虽然其平整度较好，钻孔时产生毛刺较少，可回收循环利用；但其散热性较差，对钻头磨损较大。
+取直径为0.8mm未经使用的钻头，以厚度为1.6mm三片覆铜板叠放
