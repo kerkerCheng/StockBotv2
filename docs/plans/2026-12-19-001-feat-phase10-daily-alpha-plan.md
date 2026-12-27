@@ -1840,6 +1840,19 @@ python -B -m pytest -q --tb=short tests/test_research_delivery.py tests/test_tod
 python -B -m pytest -q --tb=short -rs -p no:cacheprovider '@tests/daily_smoke.txt' tests/test_codex_daily_acceptance.py tests/test_scheduled_drain.py tests/test_codex_drain_executor.py tests/test_supplement_audit.py tests/test_writer_guard.py tests/test_codex_daily_permissions.py tests/test_agent_workflow.py tests/test_phase_status_hint.py tests/test_roadmap_refs.py
 ```
 
+#### 12/27 交接後補驗　收件有空格和研究有空格要分開看
+
+**主線開工。** `18174e21` 部署後，APP 健康且無須重啟。放開發鎖後以 `scheduled_drain._guard`、`child_env()` 和原時限查得可開工。唯讀重播 12/28 05:58，當日 Daily 已交接才放行，移去交接標記即由 `daily_window` 攔下。Windows 的 Daily 與截止工作各排 05:10、07:30，Drain 仍由 Daily 觸發。這只驗開工條件，沒有代跑次日研究。
+
+**10E 先看有沒有收進來。** 依 §2.53 的 `validate_round` 逐日核 12/21–27。12/27 前輪候補 28 則都留下，另有一則新候補。市場當日先收 8 則，餘下兩格都給當日標題。兩則 Eaton（`288a5e8d`、`4642c486`）在 06:04 各有標題查核，分別核認證與試點、電壓規格與買方說法。兩則均承接同版公告 `c4e964eb`。依 §2.55 的晨前備份，當時已有該公告和有效等待 `ew_4825_2026-12-21`，兩則尚無查核，網址也都不同於原件。不能倒推收件時就能判為同一題。
+
+- 七天以各日 `run_search_gaps.added` 找回 16 則，按第一筆標題查核分為 9 承接、5 已核原文、1 無新增、1 受阻。受阻的 Dover 次日承接，仍只算一次首查。9 則按 `owner` 與 `owner_version` 對回 5 份原件，含兩則 Eaton、四則意法。可驗合讀，尚無節省時間或可減收件數的證據。
+- Agility 的 `d11e762a` 是 12/28 唯一到期候補。保留 12/27 原帳交接，記憶體副本用 `radar_gaps.supplement` 搭配模擬當日市場用量 7–10、不同新標題 0–3，逐組核入帳或原候補保留，再用 `crons.daily_brief.events_block` 核到期提示。例如先用 8 格且只有 1 則新標題，就能補收這篇。若有 3 則，會留下原期限、12/29 再查，短版提示「1 則已到期仍待查」。16 種情境只測邊界，不推估機率。實際是否獲收、後續有無查到仍待核。
+
+**10F 再看有沒有派到。** 以 12/27 晨後帳凍結至 12/28 06:30，只移時鐘。四筆受阻轉述 `3537c7b0`、`072fc71e`、`2b572fc8`、`1f11e0aa` 都能對回原查核，但排在轉述重查的第 15–18 位，前面另有 222 筆本版首查。依本節的查詢搭配 `coverage_review.allocate` 逐一給 0–12 格，四題都未入選。源杰及 Vera Rubin 兩題仍能從早期佇列找到，滿額也未入選。不得把「已到重試日」寫成「明天會查」。
+
+沿用[等額試算](2026-12-25-phase10f-offline-check.md)，固定其餘類別供給，不加新件，每輪六個轉述名額全用且被派過就退出。現行四題均在第 40 個滿輪才輪到。每輪借一格給最早重查則為第 15–18 個滿輪，首查相應後移。這是派題機會，不能換算成完成日。續核四題有無新取證途徑與早期兩題的實際去向，不改配額、排程或研究方法。
+
 ### 3　結案 WORK_REQUEST
 
 由乾淨 context 的唯讀 reviewer 對交付 diff、原件到等待的查證及規則邊界出具 verdict。跑相關 pytest、完整測試、`python -m audit invariants`、[歷史失敗矩陣 §9](../refactor/historical-failure-matrix.md)與 ROADMAP 第九項。查無證據之前不得宣稱跨日成功、沒有漏接或已可寫入。不得代改、提交、授權。NO_GO 停等使用者。結案寫交接後停止，不自開下一 Phase。
