@@ -410,11 +410,11 @@ def test_drain_keeps_fresh_work_first_and_persists_receipt_once(tmp_path, monkey
     assert len(leads.load(path)["leads"][lid]["early_checks"]) == 1
 
 
-def split_question(status="partial", action="續查", *, origin="decompose", dated_event=False):
+def split_question(status="partial", action="續查", *, origin="decompose", dated_event=False, gap="not_disclosed"):
     from engine_b import lead_state
 
     store = leads.empty_store()
-    lid, watch = subject(store)
+    lid, watch = subject(store, gap=gap)
     row = store["leads"][lid]
     row.update(source=f"{origin}:test", url=f"{origin}://example/internal")
     row["refs"]["trace_status"] = status
@@ -432,14 +432,49 @@ def split_question(status="partial", action="續查", *, origin="decompose", dat
     return store, row, [watch], SimpleNamespace(since=NOW - timedelta(minutes=10), until=NOW)
 
 
+def _deliver_thin(tmp_path, bundle, text):
+    from scripts.phase10_daily import reading
+    from webapp.materialize import materialize_daily
+    from webapp.store import StateArtifactStore
+
+    day = NOW.date()
+    path = tmp_path / f"brief_{day}.md"
+    path.write_text(text, encoding="utf8")
+    cards.freeze(path, day, text, bundle)
+    send = dict(date=str(day), status="sent", early_cards_digest=cards.file_digest(tmp_path, day),
+                receipt=dict(status="sent", total_parts=1, sent_parts=1, brief_digest=cards._digest(text)))
+    (tmp_path / f"brief_send_{day}.json").write_text(json.dumps(send), encoding="utf8")
+    _, payload = materialize_daily(store=StateArtifactStore(tmp_path / "state"), day=day, heartbeat_dir=tmp_path,
+                                   leads={}, decisions_path=tmp_path / "d.jsonl", pool_path=tmp_path / "pool.json")
+    [app] = payload["early_cards"]["cards"]
+    return app, reading(tmp_path, str(day))
+
+
+def test_decompose_first_probe_shows_pending_without_claim_or_scheduled_promise(tmp_path):
+    s, row, w, period = split_question(action=None)
+    period.since = NOW - timedelta(days=1)
+    bundle = cards.project(s, w, {}, period)
+    text = "\n".join(cards.brief(bundle, research_delivery._short))
+    app, packet = _deliver_thin(tmp_path, bundle, text)
+    assert not packet["early_updates"]
+    [mobile] = packet["questions_only"]
+    [probe] = er.tasks(s, w, NOW)[0]
+    assert bundle["pending"] == 1 and "previous" not in probe
+    assert app["status"] == mobile["status"] and app["status"] in text
+    assert "原提問無公開連結 · 待主動追查" in text
+    assert app["next"] == mobile["next"] and "重核本次" not in app["next"]
+    assert app["date"] == mobile["date"] == probe["due"]
+    assert app["question"] == mobile["question"] == probe["question"]
+    assert not any(app[k] for k in ("change", "checked", "evidence", "url", "source"))
+    for val in (text, str(mobile), str(app)):
+        assert "decompose:" not in val and row["refs"]["research_change"] not in val
+
+
 @pytest.mark.parametrize("dated_event", [False, True])
 @pytest.mark.parametrize("status,action", [("partial", "續查"), ("awaiting_named_disclosure", "等事件"),
                                             ("partial", "受阻")])
 def test_decompose_followup_delivery(tmp_path, status, action, dated_event):
     from crons import brief_research
-    from scripts.phase10_daily import reading
-    from webapp.materialize import materialize_daily
-    from webapp.store import StateArtifactStore
 
     s, row, w, period = split_question(status, action, dated_event=dated_event)
     verified = brief_research.verify_early(s, w, NOW)
@@ -451,17 +486,8 @@ def test_decompose_followup_delivery(tmp_path, status, action, dated_event):
     assert not any(card[k] for k in ("change", "source", "url", "context", "conditions"))
     text = "\n".join(cards.brief(bundle, research_delivery._short))
     assert "第 3 頁" in text and card["question"] in text
-    day = NOW.date()
-    path = tmp_path / f"brief_{day}.md"
-    path.write_text(text, encoding="utf8")
-    cards.freeze(path, day, text, bundle)
-    send = dict(date=str(day), status="sent", early_cards_digest=cards.file_digest(tmp_path, day),
-                receipt=dict(status="sent", total_parts=1, sent_parts=1, brief_digest=cards._digest(text)))
-    (tmp_path / f"brief_send_{day}.json").write_text(json.dumps(send), encoding="utf8")
-    _, payload = materialize_daily(store=StateArtifactStore(tmp_path / "state"), day=day, heartbeat_dir=tmp_path,
-                                   leads={}, decisions_path=tmp_path / "d.jsonl", pool_path=tmp_path / "pool.json")
-    [app] = payload["early_cards"]["cards"]
-    [mobile] = reading(tmp_path, str(day))["early_updates"]
+    app, packet = _deliver_thin(tmp_path, bundle, text)
+    [mobile] = packet["early_updates"]
     for c in (app, mobile):
         assert c["date_label"] == "回查日" and c["date"] == w[0]["until"]
         assert c["evidence"] == URL and c["checked"] == "第 3 頁只到模組" and c["next"] == "追公開招標"
@@ -506,6 +532,19 @@ def test_decompose_followup_stays_hidden_when_unverified(issue):
     batch = cards.project(s, w, {}, period)
     assert all(not (c["fresh"] or c["checked"] or c["evidence"] or c["change"]) for c in batch["cards"])
     assert "DEMO" not in str(batch) and "第 3 頁" not in str(batch)
+    if issue in ("no_receipt", "wrong_receipt"):
+        # 其他版本的回答不能代替本版查核。和研究端對齊，題目仍可派，舊結論仍隱藏。
+        [probe] = er.tasks(s, w, NOW)[0]
+        assert "previous" not in probe and "原提問無公開連結 · 待主動追查" in str(batch)
+    else:
+        assert "原提問無公開連結 · 待主動追查" not in str(batch)
+
+
+def test_decompose_without_probe_does_not_promise_active_research():
+    s, _, w, period = split_question(action=None, gap="future_event")
+    assert not er.tasks(s, w, NOW)[0]
+    [card] = cards.project(s, w, {}, period)["cards"]
+    assert "待主動追查" not in card["status"] and not card["checked"]
 
 
 @pytest.mark.parametrize("read", [False, True])

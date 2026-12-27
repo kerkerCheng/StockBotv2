@@ -166,6 +166,10 @@ def project(store, watches, board, add, *, verified=None, mentions=None):
             if followup:
                 blank.update(followup, name=question, status=f"原提問無公開連結 · 僅列追查 · {last['action']}",
                              fresh=additions._inside(last["at"], add.since, add.until))
+            elif x.get("can_follow") and x["todo"] and not x["attempt"]:
+                # 僅說明共用查核確認可追、尚無首查的原題，不推斷何時派到。
+                blank.update(status=f"原提問無公開連結 · 待主動追查 · {label} {x['due']}",
+                             next="查公開原件，核對版本與反證")
             cards.append(blank)
             continue
         headline, _, change = result["note"].partition("｜")
