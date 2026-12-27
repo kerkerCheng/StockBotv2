@@ -39,7 +39,7 @@ status: active
 | 10A／B／C／F 補驗 | 閱讀與核心拆開，薄卡與公司交接，舊案一次性回查 | ◐ 見 §2.20–21。12/21 跨頁同版核對及舊案回查已交付（`0237dccc`）。12/22 已核正式個股提示、長短故事和每日首屏。12/24 三端已對照，見 §2.36。仍待完整研究輪與點名才補到的原件。Claude 十題和三項接續已有交稿（`c4d2c8a4`、`02909348`），分軌留給使用者討論 | 主 session |
 | 10D | 獨立雷達接入判斷 | ◐ [前四日交付對照](2026-12-25-phase10d-radar-check.md)見 §2.46，12/30 比較後再議接入 | 強模型 |
 | 10E | 收件與研究流程一致性 | ◐ 12/20 獨立覆核 GO。12/21–26 已核跨日保留及實收，前輪候補四筆進研究，Dover 受阻後已承接。見 §2.53，續驗到期處理 | 主 session |
-| 10F | 全來源觸發與研究效率，含 9E.9–11 | ◐ 12/21 全來源健檢、逐題重播與首讀盲測見 §2.15–18。10F.4 跨輪與盲判修正通過獨立覆核，12/21 未收尾，12/22 未核到開工，續驗見 §2.13、§2.19。兩項試驗依 §2.14 繼續，沒有自動處置權。交割合讀及試收見 §2.22。12/23 唯讀健檢和一次性分工盲測見 §2.29，12/25 回看舊題承接及補查盤點見 §2.38。[量能重驗](2026-12-20-phase10f3-capacity.md#1225-再驗-待查有沒有往前走)另列早期輪轉與拆解題回覆未顯示的副本結果。同版續查與背景補查離線驗證見 §2.42–43，研究前及收尾對帳見 §2.45。[晨間工量稽核](2026-12-25-phase10f-workload-audit.md)見 §2.47。計時與同版合讀交接見 §2.48。逐筆寫出、誤派修正及續查試算見 §2.49–50。12/26 自然輪與兩項試驗進度見 §2.51。補查逐題核帳通過獨立覆核，實寄及跨日待驗，見 §2.52。每天早上一輪，待核實際研究交付及量能，自動換對話擱置 | 強模型 |
+| 10F | 全來源觸發與研究效率，含 9E.9–11 | ◐ 12/21 全來源健檢、逐題重播與首讀盲測見 §2.15–18。10F.4 跨輪與盲判修正通過獨立覆核，12/21 未收尾，12/22 未核到開工，續驗見 §2.13、§2.19。兩項試驗依 §2.14 繼續，沒有自動處置權。交割合讀及試收見 §2.22。12/23 唯讀健檢和一次性分工盲測見 §2.29，12/25 回看舊題承接及補查盤點見 §2.38。[量能重驗](2026-12-20-phase10f3-capacity.md#1225-再驗-待查有沒有往前走)另列早期輪轉與拆解題回覆未顯示的副本結果。同版續查與背景補查離線驗證見 §2.42–43，研究前及收尾對帳見 §2.45。[晨間工量稽核](2026-12-25-phase10f-workload-audit.md)見 §2.47。計時與同版合讀交接見 §2.48。逐筆寫出、誤派修正及續查試算見 §2.49–50。12/26 自然輪與兩項試驗進度見 §2.51。補查逐題核帳通過獨立覆核，12/27 實寄已核，跨日續查待驗，見 §2.52–55。每天早上一輪，待核實際研究交付及量能，自動換對話擱置 | 強模型 |
 | 10.Z | 交付與 R2 結案 | ○ 收齊自然交付、跨日、10D 對照決定及 10F 兩項驗收結論 | 主 session |
 
 ### 1　觸發、研究與回查
@@ -1830,11 +1830,11 @@ python -B -m pytest -q --tb=short tests/test_research_delivery.py tests/test_tod
 | Current Phase | 10 |
 | Current Step | 10A／10F 實際補查收據與交付警示 |
 | Zoom / Review | Z1／R1。收尾已記未處理檔，固定對話未交代風險 |
-| Verdict | GO 限逐題核對與開發副本。主線清理及部署另核 |
-| Acceptance status | 新測例先在舊版成功退出卻未警示時失敗。重播 12/23、25、26、27，僅 23、27 列警示。於開發副本執行下方快測 722 項通過，停用快取有一項設定警告。`python -B -m crons.daily_task --dry-run` 及 `python scripts/sync_agent_skills.py --check` 通過 |
-| Blocking findings | 12/27 收尾五檔須依原檔歸屬處理。不能為部署自行收走，不能提前宣告次日可接 |
+| Verdict | GO 限逐題核對、收尾提醒與本次檔案交接。次日實際開工另驗 |
+| Acceptance status | 新測例先在舊版成功退出卻未警示時失敗。主線重播 12/23、25、26、27，僅 23、27 列警示。開發副本與主線快測各 722 項通過，主線使用原快取設定。`python -B -m crons.daily_task --dry-run` 及 `python scripts/sync_agent_skills.py --check` 通過 |
+| Blocking findings | 12/27 09:03 依使用者選定的 A，五份下載先逐一與收尾清單、長度和 SHA-256 對上，備份全部核過才隔離。原件與副本再核一致。未動正式摘錄、收據與停放規則。放鎖時 `python scripts/writer_guard.py release` 回報無隔夜阻塞，僅代表查核當時 |
 | Non-blocking debt | 尚待實際固定對話核警示。不保證受阻原題到了重查日就會被選到 |
-| Suggested next Step | 核主線清潔和下一輪實際開工，按原索引續驗四筆受阻及兩筆早期續查。等額量能取捨仍需討論 |
+| Suggested next Step | 核 12/28 自然輪的開工與固定對話，按原索引續驗四筆受阻及兩筆早期續查。等額量能取捨仍需討論 |
 
 ```powershell
 python -B -m pytest -q --tb=short -rs -p no:cacheprovider '@tests/daily_smoke.txt' tests/test_codex_daily_acceptance.py tests/test_scheduled_drain.py tests/test_codex_drain_executor.py tests/test_supplement_audit.py tests/test_writer_guard.py tests/test_codex_daily_permissions.py tests/test_agent_workflow.py tests/test_phase_status_hint.py tests/test_roadmap_refs.py
