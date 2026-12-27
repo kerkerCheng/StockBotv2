@@ -130,7 +130,9 @@ def test_close_matches_original_batch_and_reports_attempts_separately(run, tmp_p
 
 
 @pytest.mark.parametrize("replay", [False, True], ids=["during_lock", "before_lock"])
-def test_scheduled_close_reaches_the_actual_short_status_before_send(run, tmp_path, monkeypatch, capsys, replay):
+@pytest.mark.parametrize("stream_error", [False, True], ids=["clean", "error_and_completion"])
+def test_scheduled_close_reaches_the_actual_short_status_before_send(
+        run, tmp_path, monkeypatch, capsys, replay, stream_error):
     from engine_b import routine_config, todo_ledger as tl, writer_lock as wl
 
     _, store, args, text = run
@@ -141,19 +143,20 @@ def test_scheduled_close_reaches_the_actual_short_status_before_send(run, tmp_pa
     path.parent.mkdir(parents=True)
     lock = tmp_path / "lease"
     sent = []
+    events = [{"type": "error", "message": "private-data"}] if stream_error else []
 
     def fixture(*a, **kw):
         assert wl.holder(lock)["owner"] == wl.DRAIN_OWNER
         if replay:
             leads.save(store, path)
-            return dict(observed(text), exit=0)
+            return dict(observed(text, earlier=events), exit=0)
         current = leads.load(args["path"])
         assert cli.main(["--leads", str(args["path"]), "drain", "--limit", "12", "--tracked", "",
                          "--supplements", "--json"]) == 0
         fresh = capsys.readouterr()
         answer(current, json.loads(fresh.out))
         leads.save(current, path)
-        return dict(observed(fresh.err + fresh.out, command=COMMAND + " --json"), exit=0)
+        return dict(observed(fresh.err + fresh.out, command=COMMAND + " --json", earlier=events), exit=0)
 
     def send(day):
         assert wl.holder(lock) is None
@@ -169,8 +172,14 @@ def test_scheduled_close_reaches_the_actual_short_status_before_send(run, tmp_pa
     result = sd.run(out_dir=tmp_path, root=tmp_path, load=lambda: cfg, lock_path=lock,
                     now=lambda: next(starts, datetime.now(timezone.utc)), git=lambda *a: "",
                     guard=lambda *a: {"safe": True}, send_brief=send)
-    assert result["status"] == "ok", result.get("reason")
+    assert result["status"] == ("failed" if stream_error else "ok"), result.get("reason")
     assert len(sent) == 1
+    if stream_error:
+        assert result["stopped_why"] == "error" and not result["focus"]
+        assert "失敗" in sent[0] and "同時收到錯誤與結束訊號" in sent[0]
+        assert not any(x in sent[0] for x in ("跑完", "清完", "private-data", "lead_", "https:"))
+    else:
+        assert "同時收到錯誤與結束訊號" not in sent[0]
     if replay:
         assert "逐題未核" in sent[0] and "回閱 1" not in sent[0]
     else:

@@ -1880,6 +1880,33 @@ python -B -m pytest -q --tb=short -rs -p no:cacheprovider '@tests/daily_smoke.tx
 
 `python -B -m pytest -q -rs --tb=short '@tests/daily_smoke.txt' tests/test_phase10_thin.py tests/test_phase10_brief_research.py tests/test_phase10_capacity.py tests/test_research_delivery.py tests/test_codex_daily_acceptance.py tests/test_webapp_request_path.py tests/test_codex_daily_permissions.py tests/test_agent_workflow.py tests/test_phase_status_hint.py tests/test_roadmap_refs.py`
 
+### 2.57　12/28 自動開工、到期補收與失敗時的交付
+
+**INTAKE**　10A／10C／10E／10F 自然輪。Z1／R1。05:53 研究開工未受昨日五份檔案阻擋。07:27 排程判失敗，07:28 寄出七段。實寄頂端只說執行中斷，漏了可以逐題核的十二題及同輪結束訊號。本次限共用狀態顯示，研究未通過的判定及逐檔影響的使用條件照舊。
+
+**收件到等待。** 依 §2.55 以 12/27、28 兩份雷達收據和研究前備份核對。到期的 Agility、HBM4 週報和 Innoviz 三件 05:19 補收，原候補其餘 26 件逐件相同。三件 06:02 都有與收件版相符的標題查核，後續三筆研究均進當日查核明細，均未列入短版九則。Agility 原發布案沒有新建等待，擴站與付費驗收另有當日試點案，3/31 回查、4/30 到期。不能據此說新案已證實零件獨供。另兩題分別有 2/28、3/31 回查。
+
+**補查與回閱。** 用研究前備份重播 `coverage_review.allocate`，比對 06:15 補查派件、`supplement_audit.reconcile` 和結帳。十二題同一批，兩題早期續查、兩題承接、一題無新增、五題受阻、兩題回閱。前次列出的四題受阻轉述均未輪到。回閱名冊固定 3,546 件，12/27 晨前 24 待核，當輪回閱 2 件。隔日上午另有 2 件事件喚醒、5 件等待到期改變舊案版本，29 件待核。此次兩件回閱正是到期的 AXT 與 Sivers。能對到既有售價或量產等待，不能推論舊問題全都相同或都可免看。晨後 27 件待核，另 1,796 件按原規則暫緩。
+
+**交付邊界。** `python -B -m scripts.codex_daily_acceptance --date 2026-12-28` 四件補分都有處置，整輪未過。欣興復工同一份文件 56 組均有單筆處置紀錄。以研究前備份及 `semantic_text` 重播 `research_handoff.reconcile`，54 組仍在原等待，2 組原題限制待核。研究後補上原件網址和追源欄位，54 組來源版本不再相符，2 組仍受限。不能報漏掉 56 題或答完 56 題。餘一題新做深公司的會計師查核意見。原執行有錯誤也有結束事件，程序結束碼 0，明細另見一次壓縮失敗，無法證明錯誤事件的成因。不得推論用量耗盡或以完成事件蓋過失敗。
+
+**驗到畫面。** 以 `scripts.phase10_daily.delivery`、`verify_early`、`brief_research.project` 和 APP 狀態檔比內容及未核項。當日實寄、APP 每日正文一致。用本機實際頁面展開查 360、390、1,366 像素，41 則逐題明細均可見，70 張薄卡的狀態和內容對回原批，§2.56 的七題顯示「待主動追查」，無橫向溢出。實寄時的失敗提示不補寫。
+
+**沙盒檢查。** ① 仍由原研究收尾及短版呼叫 `describe_day`。② 只讀既有結果與同批補查計數，不讀錯誤原文、未核逐檔回覆或私有路徑。③ 無新命令、權限、排程、外送通道或寫入，固定入口增量零。④ 白天快測和補查整合測試以實際組稿函式驗同批及前批，不重跑研究。⑤ 回退只還原狀態顯示，不改歷史收據或重寄。
+
+| 欄位 | 結果 |
+|---|---|
+| Current Phase | 10 |
+| Current Step | 10F 收尾異常及 10A／10C／10E 交付驗證 |
+| Zoom / Review | Z1／R1，沿用既有狀態和補查收據 |
+| Verdict | GO 限顯示及離線重播。當日排程研究仍為 failed |
+| Acceptance status | 原版兩個整合測例失敗，修後白天快測及相關回歸 719 通過，補驗八種不應混用的錯誤 8 通過。重播 12/21–28，當日補查可見，原實寄未動。排程預覽和技能同步檢查通過 |
+| Blocking findings | 未能證實串流錯誤成因，逐檔影響不可採用，例行未清。沒有放寬收尾規則 |
+| Non-blocking debt | 逐題等待有處置與能否合讀分開驗。補查舊案仍須觀察有無更適合的重試途徑 |
+| Suggested next Step | 對固定閱讀對話和 10D 第五日，下一自然輪核會計師意見是否接手、錯誤有無重現 |
+
+`python -B -X utf8 -m pytest -q -rs --tb=short '@tests/daily_smoke.txt' tests/test_supplement_audit.py tests/test_scheduled_drain.py tests/test_codex_drain_executor.py tests/test_codex_daily_acceptance.py tests/test_research_delivery.py tests/test_codex_daily_permissions.py tests/test_phase10_daily_reading.py tests/test_agent_workflow.py tests/test_phase_status_hint.py tests/test_roadmap_refs.py`
+
 ### 3　結案 WORK_REQUEST
 
 由乾淨 context 的唯讀 reviewer 對交付 diff、原件到等待的查證及規則邊界出具 verdict。跑相關 pytest、完整測試、`python -m audit invariants`、[歷史失敗矩陣 §9](../refactor/historical-failure-matrix.md)與 ROADMAP 第九項。查無證據之前不得宣稱跨日成功、沒有漏接或已可寫入。不得代改、提交、授權。NO_GO 停等使用者。結案寫交接後停止，不自開下一 Phase。

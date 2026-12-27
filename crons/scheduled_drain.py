@@ -985,7 +985,15 @@ def describe_day(day: date, *, out_dir: Path = OUT_DIR, now: datetime | None = N
         reason = run_rec.get("reason")
         if reason in ("codex_error：error", "codex_error：turn.failed"):
             reason = _UNKNOWN_STREAM
+        # 結束訊號不能抵銷前面的錯誤。逐題收據仍可獨立核對，不從最後一段回覆補判。
+        if (status == "failed" and reason == _UNKNOWN_STREAM and run_rec.get("executor") == "codex"
+                and run_rec.get("stream_issue") == "error" and not run_rec.get("guard_issue")
+                and type(run_rec.get("exit")) is int and run_rec["exit"] == 0
+                and type(run_rec.get("stream_turns")) is int and run_rec["stream_turns"] == 1):
+            reason = "同時收到錯誤與結束訊號，原因未明，整輪未通過驗收"
         text = f"**{_FAILED_WORDS.get(str(status), status)}**（{start} 開跑）：{reason}"
+        if status == "failed" and run_rec.get("supplements"):
+            text += supplement_summary(run_rec["supplements"])
         if warning := unfinished_file_warning(run_rec):
             text += f"｜{warning}"
         return text

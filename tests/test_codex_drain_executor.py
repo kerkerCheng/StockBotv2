@@ -41,6 +41,21 @@ def test_codex_error_evidence(event, expected):
     assert sd.stop_reason("failed", verdict["reason"], finished=datetime.now(), cfg={}) == expected
 
 
+@pytest.mark.parametrize("change", [
+    dict(stream_turns=0), dict(stream_turns=True), dict(exit=False), dict(exit=1),
+    dict(stream_issue="turn.failed"), dict(guard_issue="output"), dict(executor="claude"),
+    dict(reason=sd._USAGE_LIMIT),
+])
+def test_failed_drain_does_not_infer_two_signals_from_an_exit_code(tmp_path, change):
+    day = datetime(2026, 12, 28).date()
+    run = dict(status="failed", started_at="2026-12-28T05:53:15+08:00", reason=sd._UNKNOWN_STREAM,
+               executor="codex", stream_turns=1, exit=0, stream_issue="error")
+    run.update(change)
+    sd.record_path("run", day, tmp_path).write_text(json.dumps(run), encoding="utf8")
+    line = sd.describe_day(day, out_dir=tmp_path)
+    assert run["reason"] in line and "同時收到錯誤" not in line and "補查" not in line
+
+
 def test_failed_drain_shows_unfinished_files_without_paths(tmp_path):
     at = datetime(2026, 12, 23, 6, 14, tzinfo=sd._tz())
     path = sd.record_path("run", at.date(), tmp_path)
