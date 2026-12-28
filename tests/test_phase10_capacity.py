@@ -157,11 +157,34 @@ def test_elapsed_interval_has_disjoint_categories_and_unknowns():
 def test_health_marks_incomplete_separately(tmp_path):
     day = datetime.now().date()
     rec = {"status": "ok", "round_left": [{}], "stopped_why": "early", "reported_blocker": "取件",
-           "question_audit": {"pairs": 9, "counts": {"同鍵有紀錄": 7}, "receipts": {"single": 7}},
+           "question_audit": {"pairs": 9, "counts": {"同鍵有紀錄": 7, "仍在原等待": 2},
+                              "receipts": {"single": 7, "absent": 2}},
            "activity": {"seconds": {"web_search": 120, "unattributed": 500}, "unmatched": 0}}
     scheduled_drain._save(scheduled_drain.record_path("run", day, tmp_path), rec)
     line = scheduled_drain.describe_day(day, out_dir=tmp_path)
-    assert all(s in line for s in ["早於收工", "另核交接 2", "卡在取件", "網搜 2.0 分"])
+    assert all(s in line for s in ["早於收工", "交接共 9 組", "2 組無逐筆紀錄", "卡在取件", "網搜 2.0 分"])
+
+
+def test_one_document_many_questions_in_status(tmp_path):
+    day = datetime.now().date()
+    audit = {"pairs": 241, "document_count": 10, "counts": {"題文或來源已變": 196, "原題限制待核": 45},
+             "receipts": {"single": 207, "absent": 34}}
+
+    def render():
+        rec = {"status": "ok", "round_left": [{}], "stopped_why": "time", "question_audit": audit}
+        scheduled_drain._save(scheduled_drain.record_path("run", day, tmp_path), rec)
+        return scheduled_drain.describe_day(day, out_dir=tmp_path)
+
+    assert "交接 10 份文件共 241 組｜34 組無逐筆紀錄（合讀另核）｜207 組有紀錄，版本或限制待核" in render()
+    audit.update(pairs=4, document_count=1, counts={"同鍵有紀錄": 2, "重複待核": 1, "仍在原等待": 1},
+                 receipts={"single": 2, "multiple": 1, "absent": 1})
+    assert "1 組無逐筆紀錄（合讀另核）｜1 組紀錄重複待核" in render()
+    audit["receipts"].pop("multiple")
+    assert "逐題交接未核" in render() and "組無逐筆紀錄" not in render()
+    audit.update(counts={"同鍵有紀錄": 4}, receipts={"single": 4})
+    assert "交接" not in render() and "尚有未完" in render()
+    audit["document_count"] = 5
+    assert "逐題交接未核" in render()
 
 
 @pytest.mark.parametrize("mode", ["open", "pending", "watch", "missing", "zero", "history_unknown"])

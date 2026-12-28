@@ -77,7 +77,10 @@ def test_batch_is_lossless_once_per_document(cases, monkeypatch, capsys):
     assert docs[KEY]["missing_receipts"] == ["ew_1"]
     assert set(docs[OTHER]["missing_receipts"]) == {"ew_0", "ew_1"}
     assert saved == (batch, live, watches)
-    assert "missing_receipts" not in rh.summary(day, folder)
+    monkeypatch.setattr(rh, "current", original)  # 收尾與 CLI 不同，會明傳資料夾。
+    summary = rh.summary(day, folder)
+    assert "missing_receipts" not in summary and "documents" not in summary
+    assert summary["document_count"] == len(docs)
 
 
 @pytest.mark.parametrize("issue", ["private", "changed", "body", "segment", "repeated", "unknown"])

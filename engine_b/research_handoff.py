@@ -535,7 +535,7 @@ def summary(day, folder):
     """與正式結帳分離。缺席不能當作沒有題目，錯誤不阻擋原來的寄送。"""
     try:
         result = current(day, folder)
-        result.pop("documents")
+        result["document_count"] = len(result.pop("documents"))
         result.pop("also_pending")
         result.pop("missing_receipts")
         return result

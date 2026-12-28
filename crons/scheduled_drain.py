@@ -893,6 +893,35 @@ def unfinished_file_warning(record: dict) -> str:
     return f"研究收尾時工作目錄沒收乾淨，{count} 個檔案未處理，可能擋住下一輪自動研究"
 
 
+def _question_handoff_text(audit) -> str:
+    """一組是文件與等候問題的配對。只說明本輪的紀錄，不另算研究待辦。"""
+    if audit is None:  # 尚未記錄逐題交接的舊版
+        return ""
+    unknown = "逐題交接未核"
+    if not isinstance(audit, dict) or audit.get("problem"):
+        return unknown
+    total, docs = audit.get("pairs"), audit.get("document_count")
+    receipts, counts = audit.get("receipts"), audit.get("counts")
+    if not isinstance(receipts, dict) or not isinstance(counts, dict):
+        return unknown
+    single, absent, multiple = (receipts.get(k, 0) for k in ("single", "absent", "multiple"))
+    checked = counts.get("同鍵有紀錄", 0)
+    if (any(type(n) is not int or n < 0 for n in (total, *receipts.values(), *counts.values()))
+            or single + absent + multiple != total or sum(counts.values()) != total or checked > single
+            or (docs is not None and (type(docs) is not int or not 0 <= docs <= total or bool(docs) != bool(total)))):
+        return unknown
+    if checked == total:
+        return ""
+    parts = [f"交接 {docs} 份文件共 {total} 組" if docs is not None else f"交接共 {total} 組"]
+    if absent:
+        parts.append(f"{absent} 組無逐筆紀錄（合讀另核）")
+    if multiple:
+        parts.append(f"{multiple} 組紀錄重複待核")
+    if single > checked:
+        parts.append(f"{single - checked} 組有紀錄，版本或限制待核")
+    return "｜".join(parts)
+
+
 def describe_day(day: date, *, out_dir: Path = OUT_DIR, now: datetime | None = None,
                  timeout_minutes: float | None = None) -> str | None:
     """那一天排程 drain 發生了什麼；兩份紀錄都沒有回 None（呼叫端決定那算不算問題）。
@@ -916,12 +945,8 @@ def describe_day(day: date, *, out_dir: Path = OUT_DIR, now: datetime | None = N
                 label = "已收尾，尚有未完"
             elif "round_left" in run_rec and run_rec["round_left"] is None:
                 label = "已退出，結帳未確認"
-            audit = run_rec.get("question_audit")
-            if label == "跑完" and isinstance(audit, dict) and (
-                    audit.get("problem") or type(audit.get("pairs")) is not int
-                    or not isinstance(audit.get("counts"), dict) or not isinstance(audit.get("receipts"), dict)
-                    or audit["pairs"] != audit["counts"].get("同鍵有紀錄", 0)
-                    or audit["pairs"] != audit["receipts"].get("single", 0)):
+            handoff = _question_handoff_text(run_rec.get("question_audit"))
+            if label == "跑完" and handoff:
                 label = "已收尾，逐題交接待核"
             text = f"{label} {start}–{_hm(run_rec.get('finished_at'))}"
             if run_rec.get("commits"):
@@ -931,18 +956,8 @@ def describe_day(day: date, *, out_dir: Path = OUT_DIR, now: datetime | None = N
             text += (f"：{str(done).split('：', 1)[-1].split('｜', 1)[0].strip()}" if done
                      else "，**最後沒有「drain 完成」那一行**")
             text += _cost_words(run_rec.get("cost_usd"))
-            if isinstance(audit, dict):
-                if audit.get("problem"):
-                    if label != "已收尾，逐題交接待核":
-                        text += "｜逐題交接未核"
-                elif isinstance(audit.get("receipts"), dict) and type(audit.get("pairs")) is int:
-                    direct = audit["receipts"].get("single", 0)
-                    if type(direct) is int and direct < audit["pairs"]:
-                        text += f"｜另核交接 {audit['pairs'] - direct} 組（含合讀）"
-                    if isinstance(audit.get("counts"), dict) and type(direct) is int:
-                        checked = audit["counts"].get("同鍵有紀錄", 0)
-                        if type(checked) is int and direct > checked:
-                            text += f"｜另有 {direct - checked} 組有紀錄，版本或限制待核"
+            if handoff and not (handoff == "逐題交接未核" and label == "已收尾，逐題交接待核"):
+                text += f"｜{handoff}"
             if run_rec.get("round_left"):
                 if stop == "early":
                     text += "｜自報時間不足，早於收工"
