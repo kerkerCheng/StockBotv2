@@ -1,0 +1,11 @@
+SOURCE: 公開買方、對手及相關公司原件，節錄按文件分列，無統一發布日
+RETRIEVED: 2026-12-28
+全新 12 月 16 日法說採用之 245520261215M001.pdf，檔名 12 月 15 日，實際上傳時點不明。https://mopsov.twse.com.tw/nas/STR/245520261215M001.pdf
+p.8 "VPEC is a Pure Epi Provider"。p.11「2027 Outlook」「PD for 800G」。NOTE: 圖列資料中心用途，無具名量產買方。
+聯亞 12 月 7 日採用 11 月 6 日版 https://mopsov.twse.com.tw/nas/STR/308120261106M001.pdf p.3 "Epi-wafer for photo-detector (PD)"，p.4 "InGaAs PD/ C-PD & APD / C-APD"。
+環宇 2025 年報，2026-06-03 股東會版 https://doc.twse.com.tw/server-java/t57sb01?step=9&kind=F&co_id=4991&filename=2025_4991_20260603F04.pdf
+PDF p.103 印刷 p.102 進貨廠商 2024、2025 仟元「1 N公司 142,809 35.23 無 N 公司 207,606 35.41 無」「2 V公司 94,089 23.21 無 V 公司 146,646 25.01 無」。NOTE: 無法憑金額認定或排除交易對象。
+Lumentum 2026-12-22 https://www.sec.gov/Archives/edgar/data/1633978/000110465926140133/tm2632407-1_defm14a.htm （DEFM14A，封面 "Definitive Proxy Statement"）。NOTE: Marvell 併購案，搜尋 IntelliEPI、Intelligent Epitaxy、photodiode、epitaxial 未命中。另兩份 Form 4 為持股異動。
+MACOM、Coherent、Lumentum，SEC recent（查詢日非公告日）https://data.sec.gov/submissions/CIK0001493594.json https://data.sec.gov/submissions/CIK0000820318.json https://data.sec.gov/submissions/CIK0001633978.json
+NOTE: 前兩者可見最後申報分別為 11/30、12/17。IQE 官網 https://www.iqep.com/media/press-releases/ 及 https://www.investegate.co.uk/company/iqe （RNS 索引 12/10 最近），未見 12/21 後長約產品更新。住友化學 https://www.sumitomo-chem.co.jp/news/detail/20260831.html 8/31 原稿「InPエピウエハ（４インチ品）」未指明 PD 買方。
+觀測站 https://mopsov.twse.com.tw/mops/web/ajax_t05st01 115 年 12 月歷史重訊，4971/4991/3081/2455/6442 分別 2/0/2/1/4 則。聯亞 12/21 14:37:15 第 1 則揭露 11 月單月營收 636 百萬元。光聖 12/24 16:11:21 第 1 則「擬向金融監督管理委員會提出撤銷本次現金增資發行新股參與發行海外存託憑證案」（合併換行）。NOTE: 未見英特磊處分光聖持股的證據。

@@ -1,0 +1,12 @@
+SOURCE: U.S. Department of Commerce / NIST，IntelliEPI (Texas)
+URL: https://www.nist.gov/chips/intelliepi-texas-allen
+URL: https://www.nist.gov/news-events/news/2025/01/department-commerce-announces-preliminary-terms-analog-devices-coherent
+PUBLISHED: 2025-01-16（新聞稿，專案頁列同一簽署日）
+RETRIEVED: 2026-12-28
+Project page: "non-binding preliminary memorandum of terms (PMT)" / "up to $10.3 million in proposed funding"
+Press release: "subject to due diligence and negotiation of award documents"
+NOTE: Allen, Texas 擴建的聯邦直接補助初步條款，未從此兩頁驗得最終協議或已收現金。
+URL: https://gov.texas.gov/uploads/files/business/Announced_TSIF_Public_Listing.pdf （截至 2026-01-16，未標發布日）IntelliEPI / Allen / TSIF Award Offer $ 4,120,000.00
+NOTE: 州補助另計，與 4971 第三季附註六（二十八）2 相符。
+URL: https://api.usaspending.gov/api/v2/search/spending_by_award/
+NOTE: 2026-12-28 查 2025-01-01 至 2026-12-27，award_type_codes 02/03/04/05，recipient_search_text 依次用 INTELLIEPI 及 INTELLIGENT EPITAXY，皆回 0。不能排除其他登記名稱、類別或登錄時差，不當作未核准的證明。
