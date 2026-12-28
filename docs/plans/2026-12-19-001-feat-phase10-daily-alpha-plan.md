@@ -1907,6 +1907,25 @@ python -B -m pytest -q --tb=short -rs -p no:cacheprovider '@tests/daily_smoke.tx
 
 `python -B -X utf8 -m pytest -q -rs --tb=short '@tests/daily_smoke.txt' tests/test_supplement_audit.py tests/test_scheduled_drain.py tests/test_codex_drain_executor.py tests/test_codex_daily_acceptance.py tests/test_research_delivery.py tests/test_codex_daily_permissions.py tests/test_phase10_daily_reading.py tests/test_agent_workflow.py tests/test_phase_status_hint.py tests/test_roadmap_refs.py`
 
+### 2.58　12/28 固定閱讀與 10D 第五日
+
+**10A／10C**　固定對話 07:45:37–07:50:09。交稿引用原實寄，未改成稍後重播版。比對方向圖的公司清單，12 核心及 10 觀察均無可核方向，與短版兩組交集相符。正文保留研究失敗、會計師意見、補查 12 題及當時的核准項目。以鼎芯劃裂與測試設備交付瓶頸和 4/30 查核，另指向 APP 四類同批薄卡，未宣稱每張都讀過。未驗本人裝置操作。
+
+用 §2.57 同一晨前備份，比對當日首見與當日實寄封存的 `early_cards.research.rows`。34 件首見逐件有明細。以當日 07:27 後、08:18 互動研究前讀取的帳和 `early_research.tasks` 比對，35 題移出兩件、新增五件，餘 38。新增五題均在本批更新卡，兩筆續查有回答和下一查。此為一次觀察，沒有把其後的互動研究算入。下一輪要驗負荷和最老等待，不將 34 則視為全部證實。
+
+**10D**　見[三路交付對照第五日](2026-12-25-phase10d-radar-check.md#day-five)。核到同題晚到、同文件已知、文件有增量和共同未見。延續原樣本。未將任何一路結論回填。
+
+| 欄位 | 結果 |
+|---|---|
+| Current Phase | 10 |
+| Current Step | 10A／10C 固定閱讀與 10D 第五日 |
+| Zoom / Review | Z1／R1，唯讀查核與文件紀錄 |
+| Verdict | GO 限本次紀錄，不判正式接入 |
+| Acceptance status | 方向圖核 22 檔，逐題核新增早期問題、承接及三路來源時間。未覆寫原稿 |
+| Blocking findings | 正式研究仍失敗，未核方向不得自其他對話補入 |
+| Non-blocking debt | 韓國申報原站未讀到正文，時刻不明的公告不比較分鐘 |
+| Suggested next Step | 12/29–30 續驗同一問題、接手與實際交付，七日後再決定是否納入 |
+
 ### 3　結案 WORK_REQUEST
 
 由乾淨 context 的唯讀 reviewer 對交付 diff、原件到等待的查證及規則邊界出具 verdict。跑相關 pytest、完整測試、`python -m audit invariants`、[歷史失敗矩陣 §9](../refactor/historical-failure-matrix.md)與 ROADMAP 第九項。查無證據之前不得宣稱跨日成功、沒有漏接或已可寫入。不得代改、提交、授權。NO_GO 停等使用者。結案寫交接後停止，不自開下一 Phase。
