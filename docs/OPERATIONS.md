@@ -2936,7 +2936,8 @@ manifest 住 `loader/manifests/identity-cleanup-20261003.json`（宣告式：每
 物理隔離於圖外（`library/leads/hypotheses.json`，模組 `engine_b/hypotheses.py`）：
 
 ```powershell
-& '.venv\Scripts\python.exe' -m engine_b.hypotheses list
+& '.venv\Scripts\python.exe' -m engine_b.hypotheses question <watch_id>  # 唯讀，查已喚醒的單題
+& '.venv\Scripts\python.exe' -m engine_b.hypotheses list                 # 會寫回過期狀態，勿作唯讀查詢
 & '.venv\Scripts\python.exe' -m engine_b.hypotheses add <payload.json>    # 欄位見 add_hypothesis docstring
 & '.venv\Scripts\python.exe' -m engine_b.hypotheses verify <hy_id> --outcome hit|miss --receipt "doc:<一手 doc_id>"
 & '.venv\Scripts\python.exe' -m query.bottleneck --what-if               # 全部 active 假設疊加，輸出純結構排序 diff
@@ -2948,8 +2949,10 @@ manifest 住 `loader/manifests/identity-cleanup-20261003.json`（宣告式：每
 - 假設**永不**進 evidence 分級、L8 計數、assessment refs、預設排序；入圖唯一路徑仍是
   一手 admission。`verify --outcome` 同步記帳號級 credibility（`source_credibility`
   ledger）——匿名帳號連續命中會浮出來，連續失敗自動降權。
-- watch 可用 `--hypothesis-ref` 級欄位鏈假設（fact_verification 喚醒時 woken_by 自帶
-  fact＋hypothesis_ref，醒來直接對照，不必回頭翻）。
+- `event_watch add --wake-hypothesis` 以 `hypothesis_ref` 連回假設。研究待辦列出等待編號後，用 `question` 讀原題。
+  事實查核另看觸發文件和 `fact`。日期提醒可以沒有這兩樣，照原題查一手。題文留在本機。
+  假設到期和等待回查是兩件事。查詢顯示原登記狀態及假設期限，不歸檔、不代判、不收掉等待。
+  等待未醒、指向其他工作、原題缺失或不唯一時，回原等待核對，未核留待辦。
 
 ### Addendum extraction 的 edge id 陷阱（2026-08-30 實測）
 

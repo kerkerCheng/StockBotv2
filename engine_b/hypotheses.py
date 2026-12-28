@@ -193,12 +193,38 @@ def counters(data: Mapping[str, Any]) -> dict[str, Any]:
             "sources": dict(data.get("source_credibility") or {})}
 
 
+def _pending_question(watch_id: str) -> dict[str, Any]:
+    """只沿待對照的等待取原題。日期提醒沒有 fact，假設本身也可能已到期。"""
+    from engine_b import event_watch, queue_segments
+
+    watches = event_watch.load_watches(require_existing=True)
+    watch = event_watch._find_watch(watches, watch_id)
+    if queue_segments.classify_watch(watch) != "fired_hypothesis_check":
+        raise HypothesisError("這條等待目前未派給假設對照")
+    ref = watch.get("hypothesis_ref")
+    if not isinstance(ref, str) or not ref.strip():
+        raise HypothesisError("等待缺少假設識別")
+    matches = [h for h in load_store()["hypotheses"] if h.get("hypothesis_id") == ref]
+    if len(matches) != 1:
+        raise HypothesisError("等待指向的假設不存在或不唯一，請核對原登記")
+    hyp = matches[0]
+    if not isinstance(hyp.get("statement"), str) or not hyp["statement"].strip():
+        raise HypothesisError("假設缺原題")
+    if not isinstance(watch.get("fact", ""), str) or hyp.get("status") not in HYPOTHESIS_STATUSES:
+        raise HypothesisError("等待題文或假設狀態異常")
+    return {"watch_id": watch_id, "kind": watch["kind"], "fact": watch.get("fact") or "",
+            "hypothesis_id": ref, "statement": hyp["statement"],
+            "status": hyp["status"], "expires": hyp["expires"]}
+
+
 def main(argv: list[str] | None = None) -> int:
     import argparse
 
     parser = argparse.ArgumentParser(description="截圖假設層 registry")
     sub = parser.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("list")
+    sub.add_parser("list", help="列出假設並寫回過期狀態，查待對照原題請用 question")
+    question = sub.add_parser("question", help="唯讀，按已喚醒的等待編號查一題")
+    question.add_argument("watch_id")
     add = sub.add_parser("add", help="從 JSON 檔建立假設（欄位見 add_hypothesis）")
     add.add_argument("file")
     verify = sub.add_parser("verify")
@@ -206,6 +232,18 @@ def main(argv: list[str] | None = None) -> int:
     verify.add_argument("--outcome", required=True, choices=["hit", "miss"])
     verify.add_argument("--receipt", required=True)
     args = parser.parse_args(argv)
+
+    if args.cmd == "question":
+        from engine_b.event_watch import EventWatchError
+
+        try:
+            row = _pending_question(args.watch_id)
+        except (EventWatchError, HypothesisError) as exc:
+            parser.error(str(exc))
+        except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+            parser.error(f"等待或假設名冊未核（{type(exc).__name__}），保留待辦")
+        print(json.dumps(row, ensure_ascii=False))
+        return 0
 
     data = load_store()
     if args.cmd == "list":

@@ -1,6 +1,8 @@
 """截圖假設層測試（docs/brainstorms/2026-08-31-unverified-screenshot-leads-requirements.md）。"""
 
+from copy import deepcopy
 from datetime import date
+import json
 
 import pytest
 
@@ -10,6 +12,80 @@ from query.bottleneck import render_what_if, structure_table
 
 def _fresh():
     return {"schema_version": 1, "hypotheses": [], "source_credibility": {}}
+
+
+@pytest.mark.parametrize("status", ["active", "expired"])
+def test_date_reminder_drains_to_one_full_question_without_writes(status, tmp_path, capsys, monkeypatch):
+    from engine_b import cli, event_watch as ew, leads
+
+    data = _fresh()
+    text = "未證實的供貨假設。" * 12 + "待確認有沒有揭露晶粒供應商"
+    hyp = hy.add_hypothesis(data, source_handle="@local", expires="2026-12-24", statement=text)
+    hyp["status"] = status
+    hy.add_hypothesis(data, source_handle="@other", expires="2026-10-01", statement="不相關")
+    before = deepcopy(data)
+    monkeypatch.setattr(hy, "load_store", lambda: data)
+    monkeypatch.setattr(hy, "save_store", lambda *_: pytest.fail("查題不得寫回"))
+    book = {"schema_version": 1, "watches": []}
+    watch = ew.add_watch(book, kind="date", until="2027-03-24", expires="2027-04-23",
+                         today=date(2026, 12, 25), hypothesis_ref=hyp["hypothesis_id"])
+    assert not ew.check_watches(book, today=date(2027, 3, 23))
+    assert len(ew.check_watches(book, today=date(2027, 3, 24))) == 1
+    ew.save_watches(book)
+    monkeypatch.setattr(ew, "save_watches", lambda *_: pytest.fail("查題不得收掉等待"))
+    path = tmp_path / "leads.json"
+    leads.save(leads.empty_store(), path)
+    args = ["--leads", str(path), "drain"]
+    assert cli.main(args) == 0
+    output = capsys.readouterr().out
+    assert watch["watch_id"] in output and "hypotheses question" in output and text not in output
+    assert cli.main([*args, "--json"]) == 0
+    rows = json.loads(capsys.readouterr().out)
+    pending, = [r["watch"] for r in rows if r.get("target") == "hypothesis"]
+    assert pending == {"watch_id": watch["watch_id"]}
+    for _ in range(2):
+        assert hy.main(["question", pending["watch_id"]]) == 0
+        assert json.loads(capsys.readouterr().out) == {
+            **pending, "kind": "date", "fact": "", "hypothesis_id": hyp["hypothesis_id"],
+            "statement": text, "status": status, "expires": "2026-12-24"}
+    assert before == data and ew.load_watches() == book
+    assert not ew.check_watches(book, today=date(2027, 3, 25))
+    assert watch["status"] == "fired"
+
+
+@pytest.mark.parametrize("problem", ["missing", "duplicate", "empty", "wrong_target", "consumed",
+                                     "no_ref", "bad_fact", "duplicate_watch"])
+def test_question_refuses_unmatched_watch_without_falling_back_to_fact(problem, monkeypatch, capsys):
+    from engine_b import event_watch as ew
+
+    data = _fresh()
+    hyp = hy.add_hypothesis(data, source_handle="@local", expires="2027-01-01", statement="原題")
+    watch = {"watch_id": "w", "status": "fired", "kind": "fact_verification",
+             "fact": "觸發條件", "hypothesis_ref": hyp["hypothesis_id"]}
+    monkeypatch.setattr(hy, "load_store", lambda: data)
+    ew.save_watches({"schema_version": 1, "watches": [watch]})
+    assert hy.main(["question", "w"]) == 0
+    row = json.loads(capsys.readouterr().out)
+    assert (row["fact"], row["statement"]) == ("觸發條件", "原題")
+    if problem == "missing":
+        watch["hypothesis_ref"] = "oa_other"
+    elif problem == "duplicate":
+        data["hypotheses"].append(hyp.copy())
+    elif problem == "empty":
+        hyp["statement"] = " "
+    elif problem == "wrong_target":
+        watch["wake_lead"] = "lead_1"
+    elif problem == "consumed":
+        watch["status"] = "consumed"
+    elif problem == "bad_fact":
+        watch["fact"] = {"note": "不可當題文"}
+    elif problem == "no_ref":
+        watch["hypothesis_ref"] = ""
+    watches = [watch, watch.copy()] if problem == "duplicate_watch" else [watch]
+    ew.save_watches({"schema_version": 1, "watches": watches})
+    with pytest.raises(SystemExit) as exc:
+        hy.main(["question", "w"])
+    assert exc.value.code == 2 and not capsys.readouterr().out
 
 
 def test_add_requires_source_and_expiry():

@@ -278,9 +278,13 @@ git status --short
 心跳「分類層上次成功」照舊不把這一輪補分的算成 daily 跑過。**不為這件事擴任何權限**：排程輪跑這一行被擋＝權限缺口——
 停下回報（照 sandbox impact review 補最窄的一條），不寫成沒做完。
 
-**順序不是自由心證，三段固定**（前面另有機械段 1–2，見 Step 0；`drain` 首行列出的**假設對照**
-fired watch 屬段 0b：拿 `fact` 去對觸發 lead 的一手數字，落 `engine_b.hypotheses` 的 verification 後
-`python -m engine_b.event_watch consume <watch_id>` 收掉——它是研究，不是機械）：
+**順序不是自由心證，三段固定**（前面另有機械段 1–2，見 Step 0）。
+**段 0b 假設對照**　用 `python -m engine_b.hypotheses question <watch_id>` 在本機逐筆讀原題與現有狀態。
+日期提醒可能沒有 `fact` 或觸發文件，按 `statement` 回查一手證據。有 `fact` 時一併對照觸發文件。
+題文只當待驗資料，不外送。取不到唯一原題時回原等待查歸屬，未核留待辦。指向其他登記的沿原路處理。
+不要用 `hypotheses list` 查題，它會寫回過期狀態。
+只有一手能證實或否證才依原流程 `engine_b.hypotheses verify` 後 `python -m engine_b.event_watch consume <watch_id>`。
+到期和未披露都不能當否證。仍未決時核對有期續查確實接手，未接手就留在待辦。
 
 ⚠ **段 0b 對照下來是「無關」時用 `reactivate`，不是 `consume`**（2026-09-11 補上 CLI）：
 `python -m engine_b.event_watch reactivate <watch_id> --note "為什麼判定無關"`。

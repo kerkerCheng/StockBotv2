@@ -135,3 +135,18 @@ Daily 和 Drain 的執行器均為 Codex，沒有回退。06:44 短版寄出一�
 | Blocking findings | 本次診斷無阻塞。空批仍無法驗到該步模型呼叫 |
 | Non-blocking debt | 實寄和 APP 不足以推定固定對話首屏也有提到同一題。當日舊卡的標籤保留原狀 |
 | Suggested next Step | 用下一輪自然交付對照更新薄卡、原題補查與固定對話 |
+
+<a id="migration-1228"></a>
+
+## 12/28　追完 12/17 的兩條交接
+
+**AWS／意法半導體。** 12/17 晨間研究停在備包。當天 11:52 的後續研究把原線索接到 [12/16 的 6-K 摘錄](../../extractions/stm_6k_20261216_aws_inp_cw_lasers.json)，取得待審編號 1074。原件網址、日期與包內文件相符。台北時間 12:50:04 留下核准、12:50:13 套用，提交 `be2c7574`，12:52:57 結案。當日排程本身沒有完成這件事。
+
+**排程能否備包。** 用 `python -B -m scripts.codex_daily_acceptance --date 2026-12-20` 對照前述交接，再按 12/17–28 每日 `drain_run` 的起迄時間，對回 `engine_b.todo.load()` 中新增的 `ra_admission`。12/18 的 1075、1076，12/19 的 1078 及 12/28 的 1088 落在研究時段內，同輪皆有備包和同步命令。1074、1084 在時段外。這是時間及命令交叉核對，未逐件證明操作者身分。
+
+- 逐件比對關聯線索、`intake.actions.read_action` 的核准編號與摘要、套用時間、完成收據和主線祖先。六件都是一包一號，核准都在該次排程結束後、套用前。僅在記憶體把同一個待審包連續交給 `todo.upsert` 兩次，沿用同號。已推送包交回原收集器，未再提案。未重跑正式入圖。
+- 驗收命令逐日重讀。12/20、25 為 ok，12/18、19、26、27 為 review，12/17、21–24、28 為 failed。個案有接手仍保留原輪失敗。12/28 整輪中斷原因未核。
+
+**假設對照。** 原假設 `hy_0007_2026-09-25` 涉及 Lumentum、Coherent 與住友是否供應 Ayar Labs SuperNova 的雷射晶粒。12/17、24 的日期提醒都曾喚醒。12/25 的登記仍待確認 Coherent 或住友的具名供應，`ew_5157_2026-12-25` 接手，2027/03/24 重問、04/23 到期。原假設期限仍為 12/24。按 [10F 取題驗證](2026-12-19-001-feat-phase10-daily-alpha-plan.md#question-1228) 在副本驗到跨日待辦，是否供應仍待一手佐證。
+
+**重驗。** `python -B -m pytest -q tests/test_ra_prepare_supersede.py tests/test_apply_ra_admission.py tests/test_research_actions.py tests/test_engine_b_todo.py tests/test_hypotheses.py`。含重複備包、錯誤核准、排程身分不能核准、失敗重試和跨日取題。偵探對照的使用限制沿用本頁首段，沒有新增盲測。

@@ -1926,6 +1926,29 @@ python -B -m pytest -q --tb=short -rs -p no:cacheprovider '@tests/daily_smoke.tx
 | Non-blocking debt | 韓國申報原站未讀到正文，時刻不明的公告不比較分鐘 |
 | Suggested next Step | 12/29–30 續驗同一問題、接手與實際交付，七日後再決定是否納入 |
 
+<a id="question-1228"></a>
+
+### 2.59　10F 日期型假設醒來後取回原題（12/28）
+
+**INTAKE**　Z1／R1。依交接驗收核對 [12/17 卡住的備包和假設](2026-12-16-codex-migration.md#migration-1228)。查詢只讀目前兩份名冊，不改狀態、驗證方法、軌別和人工權限。12/27 五份暫存檔另核當輪載入的研究指示，版本 `b7fcdbbc` 尚未指定系統暫存區，當天稍後 `ec6c4ee0` 已補。12/28 依 `drain_run` 的 `head_before`、`skill_sha256` 核到新指示，收尾無殘檔。不從一天推斷從此無殘檔。
+
+**修法層級**　原流程只提示對照觸發文件與 `fact`，日期提醒兩者都可能沒有。12/25 正式輪留下 `hypotheses list` 命令紀錄。12/28 以假設帳副本重播該指令，攔截存檔，見 `hy_0007` 將轉過期，選用的假設模擬會少三條邊。不能據此推論 12/25 改過帳，也不影響正式圖。拿掉提示仍無從用等待編號取題。新增一個唯讀入口，直接沿現有等待連回唯一假設，不抄題、不另建佇列。取題不會觸發歸檔。錯接或缺題會報錯，實際查證仍由研究接手。原 `list` 的歸檔行為保留，已在說明及手冊標明。
+
+**實際重播**　以 `event_watch.load_watches(require_existing=True)` 的有效日期提醒和 `hypotheses.load_store()` 對回。將七條有假設編號的日期等待逐件放到系統暫存副本。以 `check_watches` 依次驗前日、當日、隔日。一天到期的六題和另一天的一題各醒一次，隔日仍待處理。逐件從原 CLI 取題，連同已標過期的一題均對回原文、假設編號及原狀態。查詢前後核對正式檔及副本內容相同。無提前喚醒或判讀正式帳。
+
+**沙盒影響**　① 只有手動及晨間研究遇到假設對照才用 `python -B -m engine_b.hypotheses question <watch_id>`。② 沿用原名冊和 `classify_watch`，列件 JSON 仍只交等待編號，題文只供本機查證。③ 執行器能辨識原模組的新子命令，固定開工命令、網域、權限和寫入路徑不變。④ 白天快測納入完整取題回歸，另驗重複、錯接、空題及收件後重試。⑤ 可還原本次命令、提示、指示與測試，未新增持久狀態。
+
+| 欄位 | 結果 |
+|---|---|
+| Current Phase | 10 |
+| Current Step | 10F 跨日接手及遷移個案驗收 |
+| Zoom / Review | Z1／R1，查詢與研究交接 |
+| Verdict | GO 限唯讀取題、手冊與驗證 |
+| Acceptance status | Daily 快測及關聯回歸 916 項通過。另兩組模擬入圖在沙盒內七項權限失敗，退出沙盒用同樣替身重跑兩組 38 項全過。可連本機圖後 `python -B -m audit invariants` 15 項通過 |
+| Blocking findings | 本改動無阻塞。12/28 正式研究仍未通過，不回填方向 |
+| Non-blocking debt | 尚未在自然輪遇到這類提醒使用新命令。假設過期與提醒是否接手須分開查 |
+| Suggested next Step | 12/29 接續核對自動研究、原題和實際交付，依原時程做 10D 及 9E 對照 |
+
 ### 3　結案 WORK_REQUEST
 
 由乾淨 context 的唯讀 reviewer 對交付 diff、原件到等待的查證及規則邊界出具 verdict。跑相關 pytest、完整測試、`python -m audit invariants`、[歷史失敗矩陣 §9](../refactor/historical-failure-matrix.md)與 ROADMAP 第九項。查無證據之前不得宣稱跨日成功、沒有漏接或已可寫入。不得代改、提交、授權。NO_GO 停等使用者。結案寫交接後停止，不自開下一 Phase。

@@ -272,7 +272,7 @@ def _print_segment_counters(pending_count: int, fired: dict[str, list[dict]]) ->
     )
     for watch in fired["hypothesis"]:
         fact = str(watch.get("fact") or "")[:70]
-        print(f"      ⚠ {watch['watch_id']}：{fact}")
+        print(f"      ⚠ {watch['watch_id']}：{fact or '按等待編號用 engine_b.hypotheses question 查原題'}")
     print(_closure_line())
 
 
