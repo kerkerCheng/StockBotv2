@@ -1,0 +1,12 @@
+SOURCE: TWSE STOCK_DAY、FMTQIK 與櫃買個股歷史行情 2026 年 12 月
+URL: https://www.twse.com.tw/exchangeReport/STOCK_DAY?response=json&date=20261201&stockNo=3563
+URL: https://www.twse.com.tw/exchangeReport/STOCK_DAY?response=json&date=20261201&stockNo=4958
+URL: https://www.twse.com.tw/exchangeReport/FMTQIK?response=json&date=20261201
+URL: https://www.tpex.org.tw/www/zh-tw/afterTrading/tradingStock?code=3455&date=2026/12/01&response=json
+RETRIEVED: 2026-12-28 上午
+STORAGE: repo_excerpt
+NOTE: 交易日及收盤，未還原，非公告時間。
+115年12月 3563 牧德             各日成交資訊[('115/12/18', '592.00'), ('115/12/22', '597.00'), ('115/12/23', '556.00'), ('115/12/24', '566.00')]
+115年12月 4958 臻鼎-KY          各日成交資訊[('115/12/18', '294.00'), ('115/12/22', '278.50'), ('115/12/23', '260.50'), ('115/12/24', '262.50')]
+3455 個股日成交資訊[('115/12/18', '137.00'), ('115/12/22', '136.00'), ('115/12/23', '124.00'), ('115/12/24', '127.50')]
+115年12月市場成交資訊[('115/12/18', '38,437.38'), ('115/12/22', '38,667.49'), ('115/12/23', '37,271.13'), ('115/12/24', '38,040.02')]
