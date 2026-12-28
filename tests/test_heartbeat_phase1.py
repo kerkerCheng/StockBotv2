@@ -291,7 +291,7 @@ def test_woken_today_counts_wakes_that_were_requeued_in_the_same_run(monkeypatch
          "reactivations": [{"at": today, "woken_by": {"at": yesterday}}]},
         {"watch_id": "idle", "status": "active", "woken_by": None},
     ]
-    monkeypatch.setattr(ew, "load_watches", lambda: {"watches": watches})
+    monkeypatch.setattr(ew, "load_watches", lambda **_: {"watches": watches})
     monkeypatch.setattr(ew, "counters", lambda _d: {"fired_unconsumed": 0, "semantic_flagged": 0,
                                                     "semantic_pending_check": 0})
     _no_trace_backlog(monkeypatch)
@@ -302,8 +302,8 @@ def _no_trace_backlog(monkeypatch, rows=()) -> None:
     """watch 那一行也數追源 backlog（2026-10-28）——測試不讀真實的 leads store。"""
     from engine_b import leads
 
-    monkeypatch.setattr(leads, "load", lambda: {})
-    monkeypatch.setattr(leads, "trace_backlog", lambda _store: [dict(r) for r in rows])
+    monkeypatch.setattr(leads, "load", lambda **_: {})
+    monkeypatch.setattr(leads, "trace_backlog", lambda _store, **_: [dict(r) for r in rows])
 
 
 def test_watch_line_prints_stalled_and_trace_needing_attention(monkeypatch) -> None:
@@ -314,17 +314,18 @@ def test_watch_line_prints_stalled_and_trace_needing_attention(monkeypatch) -> N
     from engine_b import leads
 
     base = {"fired_unconsumed": 0, "semantic_flagged": 0, "semantic_pending_check": 0}
-    monkeypatch.setattr(ew, "load_watches", lambda: {"watches": []})
+    monkeypatch.setattr(ew, "load_watches", lambda **_: {"watches": []})
     monkeypatch.setattr(ew, "counters", lambda _d: {**base, "stalled": 3})
     _no_trace_backlog(monkeypatch, [{"wake_state": s} for s in ("stalled", "expired", "unwatched", "watching", "pq2_manual")])
     assert "｜停滯 3｜追源需處置 3" in hb._watch_today_line(now=NOW)
     assert daily_brief.watch_short_line(now=NOW).endswith("｜停滯 3｜追源需處置 3")
 
-    def gone():
+    def gone(**_):
         raise OSError("leads store gone")
 
     monkeypatch.setattr(leads, "load", gone)
     assert "｜追源需處置 讀不到" in hb._watch_today_line(now=NOW)
+    assert "｜追源需處置 讀不到" in daily_brief.watch_short_line(now=NOW)
 
     monkeypatch.setattr(ew, "counters", lambda _d: {**base, "stalled": 0})
     _no_trace_backlog(monkeypatch, [{"wake_state": "watching"}])

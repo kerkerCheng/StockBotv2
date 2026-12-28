@@ -199,11 +199,13 @@ def empty_store() -> dict[str, Any]:
     }
 
 
-def load(path: Path | str = DEFAULT_LEADS_PATH) -> dict[str, Any]:
-    """讀 leads store；不存在回空骨架。"""
+def load(path: Path | str = DEFAULT_LEADS_PATH, *, require_existing: bool = False) -> dict[str, Any]:
+    """登記第一筆可從空帳開始。交付盤點時缺帳不能算零。"""
     p = Path(path)
     from engine_b.registry_io import load as load_snapshot
-    data = load_snapshot(p, empty_store())
+    data = load_snapshot(p, {} if require_existing else empty_store())
+    if require_existing and (not isinstance(data, dict) or not isinstance(data.get("leads"), dict)):
+        raise ValueError("線索帳缺失或格式錯誤")
     if not isinstance(data, dict) or "leads" not in data:
         raise ValueError(f"leads store 格式非法：{p}")
     version = str(data.get("schema_version") or "1")
@@ -1251,7 +1253,7 @@ def trace_needs_attention(rows: Any) -> list[dict[str, Any]]:
     return [dict(row) for row in rows or () if str(row.get("wake_state")) in TRACE_NEEDS_ATTENTION_STATES]
 
 
-def trace_backlog(store: dict[str, Any]) -> list[dict[str, Any]]:
+def trace_backlog(store: dict[str, Any], *, watch_data: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     """列出 parked 的追源未果項目，避免規則書中的 backlog 變成黑洞。
 
     舊資料若只有 ``parked_reason`` 含 trace，也會列為 ``unstructured``；這讓
@@ -1264,7 +1266,8 @@ def trace_backlog(store: dict[str, Any]) -> list[dict[str, Any]]:
     from engine_b import event_watch as ew_mod
 
     # 等待狀態的單一 authority（[321]）：每筆 backlog 的「還會不會醒」只由這裡回答。
-    watch_data = ew_mod.load_watches()
+    if watch_data is None:
+        watch_data = ew_mod.load_watches()
     watch_by_lead: dict[str, dict[str, Any]] = {}
     for watch in watch_data.get("watches", []):
         lead_ref = str(watch.get("wake_lead") or "")
@@ -1354,7 +1357,7 @@ def trace_backlog(store: dict[str, Any]) -> list[dict[str, Any]]:
     return sorted(rows, key=lambda row: (not row["requires_user"], row["lead_id"]))
 
 
-def parked_without_expiry(store: dict[str, Any]) -> list[dict[str, Any]]:
+def parked_without_expiry(store: dict[str, Any], *, watch_data: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     """所有 parked lead 裡，**沒有任何機制會讓它回來**的那些（INV-2 的黑洞）。
 
     ⚠ 這不是 `trace_backlog` 的子集，而是它看不到的那一塊。`trace_backlog` 的入口條件是
@@ -1385,7 +1388,8 @@ def parked_without_expiry(store: dict[str, Any]) -> list[dict[str, Any]]:
 
     from engine_b import event_watch as ew_mod
 
-    watch_data = ew_mod.load_watches()
+    if watch_data is None:
+        watch_data = ew_mod.load_watches()
     # 「在等」＝active／fired，或已到期但還沒處置（下一輪 daily ⑨ 會結案）。已處置的到期不算在等——
     # lead 在路上時到期、之後再 park 的那一型曾因此從所有計數器消失（R2-b NB-1）。
     watched = {

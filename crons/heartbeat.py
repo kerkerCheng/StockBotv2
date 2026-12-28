@@ -1690,17 +1690,18 @@ def _watch_today_line(*, now: datetime, hint: bool = True) -> str:
             + ("（判定只在互動：`python -m engine_b.event_watch semantic-queue`）" if hint else ""))
 
 
-def watch_today_counts(*, now: datetime) -> dict[str, int | None]:
+def watch_today_counts(*, now: datetime, load_watches=None, load_store=None) -> dict[str, int | None]:
     """watch 今日醒／今日到期＋registry 計數器（心跳段 2 與 Discord 短版 ④ 共用——L16）。"""
     from engine_b import event_watch as ew
 
-    data = ew.load_watches()
+    data = load_watches() if load_watches is not None else ew.load_watches(require_existing=True)
     watches = data.get("watches") or []
     today = now.astimezone().date()
     try:                                       # 追源 backlog 要有人當場處置的筆數（判準住 engine_b.leads，APP 同一份）
         from engine_b import leads as leads_mod
 
-        trace = len(leads_mod.trace_needs_attention(leads_mod.trace_backlog(leads_mod.load())))
+        store = load_store() if load_store is not None else leads_mod.load(require_existing=True)
+        trace = len(leads_mod.trace_needs_attention(leads_mod.trace_backlog(store, watch_data=data)))
     except Exception:  # noqa: BLE001 — 讀不到印「讀不到」，不印 0
         trace = None
     return {"woken": sum(1 for w in watches if _woke_on(w, today)),

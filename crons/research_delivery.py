@@ -620,7 +620,7 @@ def coverage(day, folder=tl.ROUND_DIR):
     return ["⚠ Daily 未確認完成｜" + "、".join(gaps)] if gaps else []
 
 
-def collect(add, *, full=False, early_out=None, store=None, handoff=None):
+def collect(add, *, full=False, early_out=None, store=None, handoff=None, load_watches=None):
     from alpha.providers import edge, story_pages, three_lines
 
     day = add.until.astimezone(auto_deep.TPE).date()
@@ -647,14 +647,14 @@ def collect(add, *, full=False, early_out=None, store=None, handoff=None):
         conn = None
     try:
         if store is None:
-            store = leads.load()
+            store = leads.load(require_existing=True)
         from crons import brief_research, early_cards
-        from engine_b import event_watch
         from collections import Counter
         visible, printed, mentions = None, {}, []
         watches, verified = [], ({}, Counter())
         try:
-            watches = event_watch.load_watches()["watches"]
+            read = load_watches if load_watches is not None else additions.watch_reader()
+            watches = read()["watches"]
             verified = brief_research.verify_early(store, watches, add.until)
         except Exception as exc:
             out.append(f"⚠ 研究回看未完成｜等待未核（{type(exc).__name__}），只列可核的查證")
@@ -711,5 +711,6 @@ def collect(add, *, full=False, early_out=None, store=None, handoff=None):
 
 if __name__ == "__main__":
     now = datetime.now(auto_deep.TPE)
-    delta = additions.collect(today=now.date(), now=now)
-    print("\n".join(collect(delta, full=True) + additions.lines(delta)))
+    read = additions.watch_reader()
+    delta = additions.collect(today=now.date(), now=now, load_watches=read)
+    print("\n".join(collect(delta, full=True, load_watches=read) + additions.lines(delta)))

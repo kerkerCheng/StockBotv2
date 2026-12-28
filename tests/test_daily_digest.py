@@ -598,6 +598,74 @@ def test_the_disproof_line_always_prints_watching_touched_and_unwatched() -> Non
                                  "｜**到期待複查 未讀到**｜**加碼條件觸及 未讀到**")     # 讀不到不是 0（INV-3）
 
 
+def test_one_wait_registry_per_brief_including_failures(tmp_path, monkeypatch):
+    """觸及、早期問題、追源和無到期四處共用同一版。新一則才會讀到換版。"""
+    from crons import additions, daily_brief, research_delivery
+    from engine_b import event_watch as ew, leads, todo
+    from alpha.providers import briefs
+    from tests.test_webapp_candidates import fake_candidates_payload
+    from webapp.store import StateArtifactStore
+
+    now = datetime(2026, 12, 28, 1, 0, tzinfo=timezone.utc)
+    StateArtifactStore(tmp_path).write(fake_candidates_payload())
+    monkeypatch.setattr(briefs, "BRIEF_DIR", tmp_path)
+    monkeypatch.setattr(ew, "WATCHES_PATH", tmp_path / "watches.json")
+    leads_path = tmp_path / "leads.json"
+    key = "lead:single"
+    row = dict(lead_id=key, status="parked", refs={"parked_reason": "trace"})
+    leads_path.write_text(json.dumps({"leads": {key: row}}), encoding="utf8")
+    watch = dict(watch_id="w", wake_lead=key, kind="date", status="active", until="2027-01-05",
+                 expires="2027-01-10", woken_by={"at": now.isoformat()},
+                 judgment={"touches": "yes", "at": now.isoformat()})
+    monkeypatch.setattr(todo, "load", lambda: {"items": []})
+    monkeypatch.setattr(additions, "_load_briefs", lambda: {})
+    monkeypatch.setattr(additions, "_candidate_board", lambda day: {})
+    monkeypatch.setattr(research_delivery, "coverage", lambda day: [])
+    reads = []
+    read_waits, read_leads = ew.load_watches, leads.load
+
+    def read_registry(**kw):
+        reads.append("wait")
+        return read_waits(**kw)
+
+    def read_store(path, **kw):
+        reads.append(path)
+        return read_leads(path, **kw)
+
+    monkeypatch.setattr(ew, "load_watches", read_registry)
+    monkeypatch.setattr(leads, "load", read_store)
+
+    def compose():
+        reads.clear()
+        text = daily_brief.compose_brief(now=now, summary="Daily", snapshot={"disproof.watching": 5},
+                                         leads_path=leads_path, run_record_path=None, heartbeat_dir=tmp_path,
+                                         state_dir=tmp_path)
+        assert reads.count(leads_path) == reads.count("wait") == 1
+        assert "反證：在盯 5" in text
+        return text
+
+    for invalid in (None, [watch, watch]):
+        if invalid is not None:
+            ew.WATCHES_PATH.write_text(json.dumps({"watches": invalid}), encoding="utf8")
+        text = compose()
+        assert "等待觸及 未讀到" in text and "研究回看未完成｜等待未核" in text
+        assert "watch：讀不到" in text and "無到期的等待：讀不到" in text
+        assert "候選板依賴比對：讀不到" in text
+        assert "watch：今日醒 0" not in text
+
+    ew.WATCHES_PATH.write_text(json.dumps({"watches": [watch]}), encoding="utf8")
+    text = compose()
+    assert "等待觸及 1" in text and "watch：今日醒 1" in text and "無到期的等待 0" in text
+    assert "追源需處置" not in text and "等待未核" not in text
+    ew.WATCHES_PATH.write_text('{"watches": []}', encoding="utf8")
+    text = compose()
+    assert "watch：今日醒 0" in text and "追源需處置 1" in text and "無到期的等待 1" in text
+    leads_path = tmp_path / "missing.json"
+    text = compose()
+    assert str(tmp_path) not in text
+    assert "watch：今日醒 0" in text and "追源需處置 讀不到" in text and "無到期的等待：讀不到" in text
+
+
 def test_the_brief_prints_the_status_block_and_each_line_degrades_alone(tmp_path, monkeypatch) -> None:
     """compose_brief 的 ④：標題固定是「狀態與健康度」；候選板讀不到時只有那一行說讀不到，watch／反證照印（各自降級）。
     較昨變動與新點名不進短版（2026-10-28：一行塞 47 項；完整心跳段 2 照印）。"""
@@ -609,6 +677,8 @@ def test_the_brief_prints_the_status_block_and_each_line_degrades_alone(tmp_path
 
     monkeypatch.setattr(hb, "_load_state", broken)
     monkeypatch.setattr(hb, "watch_today_counts", lambda **_kw: {"woken": 1, "expired": 0, "semantic_flagged": 2})
+    from engine_b import event_watch
+    monkeypatch.setattr(event_watch, "load_watches", lambda **_: {"watches": []})
     monkeypatch.setattr(hb, "quota_entries", lambda rows, now: [])
     leads_path = tmp_path / "pending_leads.json"
     leads_path.write_text(json.dumps({"leads": {}, "harvest_log": []}), encoding="utf-8")

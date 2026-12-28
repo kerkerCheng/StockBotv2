@@ -21,7 +21,7 @@ import json
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Iterable, Mapping, Sequence
+from typing import Any, Callable, Iterable, Mapping, Sequence
 
 ROOT = Path(__file__).resolve().parents[1]
 SEND_DIR = ROOT / "library" / "private" / "heartbeat"
@@ -228,7 +228,28 @@ def _load_briefs() -> dict[str, list[Any]]:
     return out
 
 
-def collect(*, today: date, now: datetime, send_dir: Path = SEND_DIR) -> Additions:
+def report_reader(read: Callable[[], dict]) -> Callable[[], dict]:
+    """同一則報告共用一次讀取，連失敗也共用。下一則重新讀。"""
+    try:
+        data = read()
+    except Exception as exc:
+        # 各區塊在自己的降級邊界處理，避免重讀後半份報告變成另一版。
+        error = exc
+
+        def unavailable():
+            raise error.with_traceback(None)
+
+        return unavailable
+    return lambda: data
+
+
+def watch_reader() -> Callable[[], dict]:
+    from engine_b import event_watch
+
+    return report_reader(lambda: event_watch.load_watches(require_existing=True))
+
+
+def collect(*, today: date, now: datetime, send_dir: Path = SEND_DIR, load_watches=None) -> Additions:
     """讀帳數一次（待辦池、等待帳、敘事帳）；每一本帳讀不到各自記下，不帶走其他格。"""
     from webapp.contracts import board_rows
 
@@ -241,9 +262,8 @@ def collect(*, today: date, now: datetime, send_dir: Path = SEND_DIR) -> Additio
     except Exception as exc:  # noqa: BLE001
         out.unread.append(f"入圖包（待辦池 {type(exc).__name__}）")
     try:
-        from engine_b import event_watch as ew
-
-        out.touched = touched_in(ew.load_watches().get("watches") or [], since, now)
+        read = load_watches if load_watches is not None else watch_reader()
+        out.touched = touched_in(read()["watches"], since, now)
     except Exception as exc:  # noqa: BLE001
         out.unread.append(f"等待觸及（等待帳 {type(exc).__name__}）")
     out.unread_briefs = set()

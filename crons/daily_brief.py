@@ -163,7 +163,7 @@ def brief_header(summary: str) -> list[str]:
 
 
 def drain_head_line(*, today: date, now: datetime, send_dir: Path | None = None, early_out=None,
-                    load_store=None, handoff=None) -> list[str]:
+                    load_store=None, handoff=None, load_watches=None) -> list[str]:
     """短版頂端的 drain 那一行（2026-12-10 讀②修正；使用者：「我要怎麼知道 drain 完沒？」）：短版改在 drain 收尾或照寄時刻
     才組、才寄，這一行講**今天**這一輪跑完幾點到幾點、還在跑或沒觸發（`crons.scheduled_drain.status_line`）。原本在 ④、講昨天。
     關閉時不印；組不出來就說組不出來，不讓整則消失。
@@ -179,14 +179,16 @@ def drain_head_line(*, today: date, now: datetime, send_dir: Path | None = None,
     try:
         from crons import additions
 
-        delta = additions.collect(today=today, now=now,
+        if load_watches is None:
+            load_watches = additions.watch_reader()
+        delta = additions.collect(today=today, now=now, load_watches=load_watches,
                                   **({"send_dir": send_dir} if send_dir is not None else {}))
         try:
             from crons import research_delivery
             options = {"early_out": early_out} if early_out is not None else {}
             if handoff is not None:
                 options.update(store=load_store(), handoff=handoff)
-            head += research_delivery.collect(delta, **options)
+            head += research_delivery.collect(delta, load_watches=load_watches, **options)
         except Exception as exc:
             head.append(f"⚠ 研究摘要未讀到（{type(exc).__name__}）")
         # 分區與起始門由上方研究摘要核對，這裡不再繞過分區重印一次名單。
@@ -969,7 +971,7 @@ def captured_problems(*, now: datetime, capture_dir: Path | None) -> tuple[list[
     return fails, reds
 
 
-def candidate_short_lines(state_dir: Path | None) -> list[str]:
+def candidate_short_lines(state_dir: Path | None, *, load_watches=None) -> list[str]:
     """④ 的候選兩行：四個狀態（封閉字彙，0 也印、有檔印最老滯留）＋覆蓋（邊緣無法量、邊緣卻沒敘事每天印；舊版、
     量不到卻沒敘事不是 0 才印；不可開〔起始門沒過〕在四個狀態那一行，修訂 A10）。數字與心跳段 2 同一個函式（`heartbeat.candidate_counts`）。"""
     from crons import heartbeat as hb
@@ -1001,7 +1003,10 @@ def candidate_short_lines(state_dir: Path | None) -> list[str]:
     lines = [f"- 候選：{hb.candidate_states_text(c)}", cover, f"- {deadline_line(board)}"]
     # 板子比它讀的事件舊（failure log #108 第 2 次）：只在舊的、或比不了的時候印，排在數字前面；完整心跳每天印比對結果
     try:
-        stale = hb.board_staleness_text(hb.candidate_board_staleness(board), short=True)
+        from alpha.providers.candidates import board_input_events
+
+        events = board_input_events(watches=load_watches()["watches"]) if load_watches is not None else None
+        stale = hb.board_staleness_text(hb.candidate_board_staleness(board, events=events), short=True)
     except Exception as exc:  # noqa: BLE001 — 比不了就說比不了（不是「沒變」，INV-3）
         stale = f"候選板依賴比對：讀不到（{type(exc).__name__}）"
     if stale:
@@ -1012,15 +1017,17 @@ def candidate_short_lines(state_dir: Path | None) -> list[str]:
     return lines
 
 
-def watch_short_line(*, now: datetime) -> str:
+def watch_short_line(*, now: datetime, load_watches=None, load_store=None) -> str:
     from crons import heartbeat as hb
 
-    c = hb.watch_today_counts(now=now)
+    c = hb.watch_today_counts(now=now, load_watches=load_watches, load_store=load_store)
     line = f"watch：今日醒 {c['woken']}｜到期 {c['expired']}｜語意標旗 {c['semantic_flagged']}"
     # 2026-10-28：APP「在等什麼」頁併進首頁——停滯與追源需處置改在這裡現形（短版只在不是 0 時印；完整心跳每天都印）
     if c.get("stalled"):
         line += f"｜停滯 {c['stalled']}"
-    if c.get("trace_needs_attention"):
+    if c.get("trace_needs_attention") is None:
+        line += "｜追源需處置 讀不到"
+    elif c["trace_needs_attention"]:
         line += f"｜追源需處置 {c['trace_needs_attention']}"
     return line
 
@@ -1125,21 +1132,23 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
     from engine_b import digest as digest_mod
 
     del diff_lines  # 2026-10-28 起短版不印較昨變動（一行塞 47 項、手機上讀不完）；完整心跳段 2 照印
-    from functools import cache
-    from crons import brief_research
+    from crons import additions, brief_research
+    from engine_b import leads as leads_mod
     from engine_b.early_research import TPE
 
     today: date = now.astimezone(TPE).date()
 
-    @cache
-    def load_store() -> Mapping[str, Any]:
-        from engine_b import leads as leads_mod
-        return leads_mod.load(leads_path) if leads_path else leads_mod.load()
+    def read_store():
+        if leads_path is not None:
+            return leads_mod.load(leads_path, require_existing=True)
+        return leads_mod.load(require_existing=True)
 
+    load_store = additions.report_reader(read_store)
+    load_watches = additions.watch_reader()
     handoff, market_mentions, lead_mentions = {}, {}, {}
     blocks: list[list[str]] = [brief_header(summary) + drain_head_line(
         today=today, now=now, send_dir=heartbeat_dir, load_store=load_store, handoff=handoff,
-        early_out=early_out)]
+        early_out=early_out, load_watches=load_watches)]
     digest = digest_mod.load_digest(today, out_dir=heartbeat_dir)
     impact = digest_mod.load_impact(today, out_dir=heartbeat_dir)
     record, record_problem = hb._load_run_record(run_record_path, now=now)
@@ -1304,9 +1313,7 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
         return [out] if isinstance(out, str) else list(out)
 
     def waits_line() -> str:
-        from engine_b import leads as leads_mod
-
-        holes = leads_mod.parked_without_expiry(load_store())
+        holes = leads_mod.parked_without_expiry(load_store(), watch_data=load_watches())
         return f"- **無到期的等待 {len(holes)}**（每個等待都要有到期）" if holes else "- 無到期的等待 0"
 
     def status_part() -> list[str]:
@@ -1339,9 +1346,10 @@ def compose_brief(*, now: datetime, summary: str, snapshot: Mapping[str, Any], r
         # 找帳號「還沒有去向」那一行 2026-12-14 搬進 ⑤（待做清單的一格，研究的一輪清）
 
         return ["### ④ 狀態與健康度", *health, *quota_line,
-                *line(lambda: candidate_short_lines(state_dir), "候選"),
+                *line(lambda: candidate_short_lines(state_dir, load_watches=load_watches), "候選"),
                 *line(lambda: "- " + decision_line(today=today), "你的決定"),
-                *line(lambda: "- " + watch_short_line(now=now), "watch"),
+                *line(lambda: "- " + watch_short_line(now=now, load_watches=load_watches,
+                                                      load_store=load_store), "watch"),
                 *line(lambda: "- " + disproof_line(snapshot), "反證"),
                 *line(waits_line, "無到期的等待"),
                 *line(lambda: "- " + admission_line(today=today), "入圖包抽查"),

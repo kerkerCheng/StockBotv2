@@ -56,7 +56,7 @@ def delivery_case(monkeypatch):
 
     now = delivery.NOW
     monkeypatch.setattr(tasks, "load", lambda: {"items": []})
-    monkeypatch.setattr(event_watch, "load_watches", lambda: {"watches": []})
+    monkeypatch.setattr(event_watch, "load_watches", lambda **_: {"watches": []})
     board = delivery.review_board()
     row = board["groups"]["pass"].pop()
     row.update(group=None, side="gate_blocked", gate_blocked_at="舊卡點文字", reason_story="舊判斷文字")
@@ -70,7 +70,7 @@ def delivery_case(monkeypatch):
     reg = SimpleNamespace(research_ticker=codes.get, company_id_for_ticker={t: c for c, t in codes.items()}.get)
     monkeypatch.setattr(registry, "get_registry", lambda: reg)
     monkeypatch.setattr(heartbeat, "_load_state", lambda *a: (board, None))
-    monkeypatch.setattr(leads, "load", lambda: store)
+    monkeypatch.setattr(leads, "load", lambda **_: store)
     monkeypatch.setattr(research_delivery, "coverage", lambda day: [])
     monkeypatch.setattr(research_delivery, "coverage_lines", lambda *a: [])
     monkeypatch.setattr(focus, "lines", lambda *a, **kw: [])
@@ -168,7 +168,7 @@ def test_unknown_version_is_not_unchanged_and_does_not_suppress_verified_rows(
              expires="2026-12-31", wake_brief=delivery.CID)
     issuer.update(group="held", declared="missing", reason_story="舊缺口", watch=w)
     board["groups"]["held"].append(issuer)
-    monkeypatch.setattr(event_watch, "load_watches", lambda: {"watches": [w]})
+    monkeypatch.setattr(event_watch, "load_watches", lambda **_: {"watches": [w]})
     auto_deep._register(store, "ZZZZ", "應已失效的做深問題與舊判斷", now - timedelta(days=1), "old")
     delta = additions.collect(today=now.date(), now=now, send_dir=tmp_path)
     for full in (False, True):

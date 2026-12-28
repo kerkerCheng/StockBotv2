@@ -663,7 +663,7 @@ def test_compose_and_replay_never_resurrect_a_withdrawn_result(delivery_case, tm
     if issue == "private":
         row["refs"]["trace_storage_permission"] = "local_only"
     store["leads"] = test["leads"]
-    monkeypatch.setattr(event_watch, "load_watches", lambda: {"watches": watches})
+    monkeypatch.setattr(event_watch, "load_watches", lambda **_: {"watches": watches})
     delta = additions.Additions(START, NOW, candidate_board=board)
     monkeypatch.setattr(additions, "collect", lambda **_: delta)
     monkeypatch.setattr(heartbeat, "watch_today_counts", lambda **_: {})
@@ -828,7 +828,8 @@ def test_one_read_for_questions_detail_and_summary(delivery_case, tmp_path, monk
     monkeypatch.setattr(heartbeat, "watch_today_counts", lambda **_: {})
     reads = []
 
-    def load():
+    def load(*, require_existing):
+        assert require_existing
         reads.append(True)
         if case == "error":
             raise OSError
@@ -842,6 +843,7 @@ def test_one_read_for_questions_detail_and_summary(delivery_case, tmp_path, monk
     text = daily_brief.compose_brief(now=NOW, summary="Daily", snapshot={}, heartbeat_dir=tmp_path,
                                      run_record_path=None, early_out=bundle)
     sent(tmp_path, text, bundle)
+    assert len(reads) == 2  # 研究收尾與整則短報各讀一次，失敗也不重讀。
     valid = case == "review_ok"
     assert ("短版逐題列 1 則" in text) == valid
     assert bool(handoff["rows"]) == valid
@@ -874,7 +876,7 @@ def test_only_whole_notes_really_printed_are_counted(delivery_case, tmp_path, mo
         row["transitions"][-1]["at"] = (NOW - timedelta(hours=1, minutes=3-i)).isoformat()
         row["transitions"][-1]["research_change"] = row["refs"]["research_change"] = note
     monkeypatch.setattr(additions, "collect", lambda **_: additions.Additions(START, NOW, candidate_board=board))
-    monkeypatch.setattr(event_watch, "load_watches", lambda: {"watches": watches})
+    monkeypatch.setattr(event_watch, "load_watches", lambda **_: {"watches": watches})
     monkeypatch.setattr(heartbeat, "watch_today_counts", lambda **_: {})
     bundle = {}
     text = daily_brief.compose_brief(now=NOW, summary="Daily", snapshot={}, heartbeat_dir=tmp_path,
@@ -1292,7 +1294,7 @@ def test_same_directed_source_keeps_its_caveat_in_all_reading_modes(
     row["refs"]["early_source"] = end["early"]["early_source"] = file.format(url=url)
     end["research_evidence_version"] = lead_state.research_version(row)
     store["leads"] = test["leads"]
-    monkeypatch.setattr(event_watch, "load_watches", lambda: {"watches": watches})
+    monkeypatch.setattr(event_watch, "load_watches", lambda **_: {"watches": watches})
     delta = additions.Additions(START, NOW, candidate_board=board)
     monkeypatch.setattr(additions, "collect", lambda **_: delta)
     monkeypatch.setattr(heartbeat, "watch_today_counts", lambda **_: {})
@@ -1446,7 +1448,7 @@ def test_reader_can_see_a_qualification_inside_or_after_citation(
     end["research_evidence_version"] = lead_state.research_version(row)
     store["leads"] = example["leads"]
     delta = additions.Additions(START, NOW, candidate_board=board)
-    monkeypatch.setattr(event_watch, "load_watches", lambda: {"watches": watches})
+    monkeypatch.setattr(event_watch, "load_watches", lambda **_: {"watches": watches})
     monkeypatch.setattr(additions, "collect", lambda **_: delta)
     monkeypatch.setattr(heartbeat, "watch_today_counts", lambda **_: {})
     bundle = {}

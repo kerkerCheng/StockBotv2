@@ -138,7 +138,7 @@ def test_original_disproof_is_frozen_with_verified_brief(tmp_path, monkeypatch, 
     monkeypatch.setattr(additions, "_load_briefs", lambda: {t: [future, past]})
     monkeypatch.setattr(additions, "_candidate_board", lambda _: board)
     monkeypatch.setattr(todo, "load", lambda: {})
-    monkeypatch.setattr(event_watch, "load_watches", lambda: {})
+    monkeypatch.setattr(event_watch, "load_watches", lambda **_: {"watches": []})
     def project():
         add = additions.collect(today=day, now=NOW, send_dir=tmp_path)
         assert not add.unread

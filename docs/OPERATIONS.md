@@ -55,7 +55,7 @@ Get-Content library\private\heartbeat\daily_run_<YYYY-MM-DD>.json    # 每步 st
 & '.venv/Scripts/python.exe' -B -X utf8 -m pytest -q -rs --tb=short '@tests/daily_smoke.txt'
 ```
 
-先核提議與初篩、同件多題及公司歸屬，再驗開工、命令中斷、研究失敗仍交短版、防重寄與同批閱讀。另驗會後原件、追源日期碰上逐件初篩、反證待核時的晨查名單。檢查跳過項目，未執行的路徑列為未驗。清單內的案例改名時同步更新，測試找不到須排查，不能刪掉案例當作通過。
+先核提議與初篩、同件多題及公司歸屬，再驗開工、命令中斷、研究失敗仍交短版、防重寄與同批閱讀。另驗會後原件、追源日期碰上逐件初篩、反證待核時的晨查名單。短報用同一版名冊核等待觸及、早期題、候選板時效、追源及無到期數。缺檔或等待編號重複時，確認相關欄明示未核，下一則能讀到修復版。檢查跳過項目，未執行的路徑列為未驗。清單內的案例改名時同步更新，測試找不到須排查，不能刪掉案例當作通過。
 
 查 `python -B -m scripts.codex_daily_acceptance --date YYYY-MM-DD`。先看 `brief_send` 的寄件回報，再看 `delivery.text_verified` 和 `parts` 是否已核實際寄出的文字及段數。研究晚到時用保留的實寄版。薄卡 `cards` 和可讀的同批查核題數 `research` 依封存明細顯示，`null` 表示未提供或未核實，錯誤另看 `errors`。零題不能推論該輪沒做事。另核 `drain_run` 和實際收尾，開固定對話與 APP 核對內容。這個指令不驗手機是否送達。
 

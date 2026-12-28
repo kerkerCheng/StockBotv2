@@ -197,8 +197,8 @@ def test_review_reaches_brief_without_writing_or_starting_automatic_research(mon
     monkeypatch.setattr(additions, "collect", lambda **kw: additions.Additions(NOW - timedelta(days=1), NOW))
     monkeypatch.setattr(heartbeat, "_load_state", lambda *a: (b, None))
     monkeypatch.setattr(sd, "status_line", lambda **kw: "")
-    monkeypatch.setattr(event_watch, "load_watches", lambda: {"watches": []})
-    monkeypatch.setattr(leads, "load", lambda: s)
+    monkeypatch.setattr(event_watch, "load_watches", lambda **_: {"watches": []})
+    monkeypatch.setattr(leads, "load", lambda **_: s)
     monkeypatch.setattr(delivery, "coverage", lambda day: [])
     monkeypatch.setattr(focus, "lines", lambda *a, **kw: ["原核心交付"])
     monkeypatch.setattr(story_pages, "current_pages", lambda: ({}, []))
@@ -210,7 +210,7 @@ def test_review_reaches_brief_without_writing_or_starting_automatic_research(mon
     lines = daily_brief.drain_head_line(today=NOW.date(), now=NOW)
     assert any("研究回看" in line and "擴產新證據" in line for line in lines)
     assert "原核心交付" in lines and before == json.dumps([b, s])
-    monkeypatch.setattr(event_watch, "load_watches", lambda: {})
+    monkeypatch.setattr(event_watch, "load_watches", lambda **_: {})
     lines = daily_brief.drain_head_line(today=NOW.date(), now=NOW)
     assert "原核心交付" in lines and any("研究回看未完成" in line for line in lines)
 
@@ -275,7 +275,7 @@ def scheduled(monkeypatch):
     monkeypatch.setattr(heartbeat, "_load_state", lambda *a: (board(), None))
     monkeypatch.setattr(story_pages, "current_brief", lambda t: SimpleNamespace(brief_id="ib"))
     monkeypatch.setattr(story_pages, "current_pages", lambda **kw: ({}, []))
-    monkeypatch.setattr(leads, "load", lambda: s)
+    monkeypatch.setattr(leads, "load", lambda **_: s)
     monkeypatch.setattr(leads, "save", lambda value: None)
     ledger = [tl.LedgerCount(k, k, 0) for k in tl.ROUND_KEYS]
     monkeypatch.setattr(sd, "collect_round_ledger", lambda now: ledger)

@@ -112,7 +112,7 @@ def test_the_top_of_the_brief_carries_the_additions_and_survives_when_they_break
     from crons import daily_brief as db
 
     from crons import research_delivery
-    monkeypatch.setattr(research_delivery, "collect", lambda delta: ["這次的研究變化"])
+    monkeypatch.setattr(research_delivery, "collect", lambda delta, **_: ["這次的研究變化"])
     monkeypatch.setattr(sd, "status_line", lambda **kw: "排程 drain：今天 06:01–06:57 跑完")
     monkeypatch.setattr(ad, "collect", lambda **kw: ad.Additions(since=SINCE, until=UNTIL))
     head = db.drain_head_line(today=date(2026, 12, 11), now=UNTIL)
