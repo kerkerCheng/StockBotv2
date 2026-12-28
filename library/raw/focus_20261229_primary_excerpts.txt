@@ -1,0 +1,96 @@
+公開文件有限節錄，查閱日 2026-12-29。各段列公告日或會期。引文保留原文，合併排版空白。
+
+亞泰金屬（6727），2026-12-28 凱基場，簡報第 7、15、17 頁
+https://mopsov.twse.com.tw/nas/STR/672720261228M002.pdf
+THAILAND 泰國據點 銷售與售後服務
+合約負債－流動 5,216,721
+摘記　第 7 頁桃園列研發、設計、生產與組裝。第 15 頁合約負債為 9 月 30 日流動項目，單位新台幣仟元。第 17 頁第三季毛利率列 31%。對照 mops_6727_20261215_chonburi_excerpt.txt 第 23、31 項，授權購買、過戶及生產應分開核。
+
+經濟部產業技術司，2026-12-28 矽光子成果，封裝設備與光源段
+https://www.moea.gov.tw/MNS/POPULACE/news/News.aspx?kind=1&menu_id=40&news_id=124962
+穩懋半導體亦建立四吋晶圓量產平台，以400毫瓦雷射參考設計，與合聖科技完成外接雷射模組驗證
+摘記　光纖輸出為 200 毫瓦以上。參考設計、模組驗證與客戶認可量產分開。未列聯亞或光環分單。另核記者會簡報第 6 頁研發名單 https://www.moea.gov.tw/MNS/populace/news/wHandNews_File.ashx?file_id=129796
+
+臻鼎代禮鼎深圳，2026-12-28 機器設備公告第 1、5、6 項
+https://mopsov.twse.com.tw/mops/web/ajax_t05st01（POST step=2&seq_no=1&spoke_time=183850&spoke_date=20261228&co_id=4958&TYPEK=sii）
+交易相對人:SHINBU CORPORATION
+代子公司禮鼎半導體科技(深圳)股份有限公司公告取得機器設備
+摘記　買方是禮鼎深圳，金額新台幣 1,582,014,120 元。未揭露原廠、機型與工站，無法判定與淮安廠屬同一設備。
+
+日月光投控代矽品，2026-12-28 取得廠務工程，第 1、5、6 項
+https://mopsov.twse.com.tw/mops/web/ajax_t05st01（POST step=2&seq_no=1&spoke_time=142910&spoke_date=20261228&co_id=3711&TYPEK=sii）
+1.契約種類:廠務工程
+聯純科技股份有限公司
+摘記　對手聯純科技。總額新台幣 524,709,500 元。未指向弘塑或牧德機台。
+
+台達電泰國子公司，2026-12-28 設備公告第 1、5、6 項
+https://mopsov.twse.com.tw/mops/web/ajax_t05st01（POST step=2&seq_no=5&spoke_time=174404&spoke_date=20261228&co_id=2308&TYPEK=sii）
+交易相對人：CHROMA ATE INC.
+摘記　金額是 8 月 29 日至 12 月 28 日累計，未拆電源架構或氮化鎵料號。
+
+金像電代 Goldex Holding Limited，2026-12-28 董事會決議，第 2 項
+https://mopsov.twse.com.tw/mops/web/ajax_t05st01（POST step=2&seq_no=1&spoke_time=163549&spoke_date=20261228&co_id=2368&TYPEK=sii）
+發放股利種類及金額:配發現金股利美金28,444,849.35元
+摘記　公告事項為分派，沒有供應商選型、設備採購、交期或替代的陳述。
+
+Inspec（6656），2026-12-11 決算短信第 4、5 頁
+https://www2.jpx.co.jp/disc/66560/140120261211595415.pdf
+当中間会計期間末における受注残高は1,249百万円
+11月末現在の受注高は1,235百万円、受注残高は1,548百万円
+摘記　同一半年度接單年減 12.8%，在手年減 41.1%。11 月底是往後一個月的餘額，與十月底不可相加。12 月 25 日法說轉錄 SX7000 問答指首台收入在下半期。 https://minkabu.jp/news/4692405
+
+惠特（6706），2026-12-28 法說第 14 頁，圖中單位為每月百萬顆
+https://mopsov.twse.com.tw/nas/STR/670620261228M001.pdf
+光通訊測試廠產能擴充規劃
+摘記　圖列現有 12，2027 年第四季規劃 38。公開轉錄摘要 14:43 寫 34，未按轉錄改寫原圖。與整片晶圓燒機的訂單分開核。
+
+富喬（1815），2026-11-30 法說，玻纖紗布應用表
+https://mopsov.twse.com.tw/nas/STR/181520261130M001.pdf
+FLD2細紗 / 薄布
+摘記　高階伺服器與交換器為所列用途。無法把台商電路板產值預測當作第二代布出貨面積。
+
+光環（3234），2026-12-17 法說，第 14 頁
+https://mopsov.twse.com.tw/nas/STR/323420261217M001.pdf
+400mW高功率技術
+已進入NRE階段
+摘記　同頁區分 70 及 100 毫瓦持續量產、400 毫瓦進入開發及預計量產年度。
+
+Munters，2026-12-28 資料中心設備訂單，首二段
+https://www.munters.com/en-us/news-media/press-releases/2026/munters-wins-record-orders-for-data-center-equipment-with-a-total-value-of-bsek-4.7
+cover CRAHs, CDUs and chillers
+摘記　美國多站點空調與液冷合單。2028 年首季至 2029 年第二季是整單預計交付期間，未拆分歧管。
+
+NVIDIA，2026-06-16 Sherman 廠，交換器外接光源段
+https://blogs.nvidia.com/blog/coherent-texas-ai-optical/
+Coherent supplies the external laser module that plugs into the switch’s front plate.
+摘記　兩款交換器有外接光源，未列上游基板分單。
+
+Sivers，2026-12-22 WT 採購公告首段
+https://www.sivers-semiconductors.com/press/sivers-semiconductors-announces-5-8m-initial-inp-laser-purchase-order-from-wt-microelectronics/
+100mW continuous-wave (CW) distributed feedback (DFB) lasers
+摘記　經銷商訂單，未核出 Ayar 或 O-Net 的終端配額。
+
+Aehr，2026-12-01 OpenLight 首單，安裝排程段
+https://www.aehr.com/2026/12/aehr-test-systems-receives-first-fox-xp-production-wafer-level-burn-in-order-from-openlight-photonics/
+scheduled for installation at OpenLight’s facilities in the second calendar quarter of 2027
+摘記　安裝期與實際驗收分開。
+
+Amkor，2026-09-08 亞利桑那州擴建公告首段
+https://ir.amkor.com/news-releases/news-release-details/amkor-technology-announces-phase-2-arizona-advanced-packaging
+phase 2 of its Arizona Advanced packaging and test campus
+摘記　廠區擴建沒有回答運算客戶的個別提貨量。
+
+AXT，2026-07-29 與 Lumentum 簽約公告首段
+https://investors.axt.com/Investors/news/news-details/2026/AXT-Inc--Announces-Long-Term-Supplier-Agreement-with-Lumentum/default.aspx
+supply and capacity reservation of indium phosphide wafer substrates
+摘記　供應與預留約定。不能從另一家光源廠的擴產反推本約尺寸或出貨。
+
+IQE 與 Tower，2026-06-15 合作新聞稿第一年承諾段
+https://www.iqep.com/media/press-releases/2026/iqe-and-tower-semiconductor-announce-multi-year-inp-epiwafer-supply-agreement/
+a minimum purchase commitment by Tower in the first year
+摘記　沒有用最低採購承諾推算實際出貨或分配比例。
+
+NVIDIA 與 AWS，2026-12-01 EC2 上線訊息首段
+https://blogs.nvidia.com/blog/aws-vera-rubin-general-availability-amazon-ec2-agentic-physical-ai/?trk=public_post_comment-text
+Amazon EC2 P7 UltraServers and instances powered by NVIDIA Vera Rubin become generally available
+摘記　只能核一般平台可用，不證 CPX 交期，也不能還原全年各世代出貨比重。
