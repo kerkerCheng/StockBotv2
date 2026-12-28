@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from datetime import datetime, timezone
 import hashlib
 import json
 import re
@@ -297,6 +298,7 @@ class Receipt:
         self.lease_id = lease_id
         self.guard_seen = False
         self.guard_issue = self.stream_issue = self.pending_guard = None
+        self.first_native_error = None
         self.open_exec = self.verified_entry = None
         self.checked_ids = set()
         self.work_exec = set()
@@ -459,6 +461,10 @@ class Receipt:
     def observe(self, event):
         kind = event.get("type")
         if kind in ("turn.failed", "error"):
+            # 只記父程序首次收到原生錯誤的時刻和先後。拒收後的管線殘留不作診斷。
+            if not self.refused and self.first_native_error is None:
+                self.first_native_error = {"received_at": datetime.now(timezone.utc).isoformat(),
+                                           "completion_seen": self.completed}
             return self.stream_error(kind, code=_failure_code(event))
         if self.refused:
             return
@@ -549,13 +555,16 @@ class Receipt:
         elif not any(succeeded(c) and _project_command(c["command"])
                      for c in self.commands[guard + 1:]):
             error = error or "no_research_command"
+        activity = self.activity.report()
+        if self.first_native_error is not None:
+            activity["first_native_error"] = self.first_native_error
         # 這是要求的啟動參數。exec 的 thread.started 只回 session，不能當成模型回報。
         from crons.focus import capture
         return {"init": {"session_id": self.session, "interface": "codex exec", "approval": "--approve-for-me"},
                 "supplements": self.supplements + ([{"state": "未核"}] if self.open_supplements else []),
                 "unverified_focus": capture(self.answer.replace(token, "[redacted]")) if error and self.answer else [],
                 "commands": self.commands, "searches": self.searches,
-                "activity": self.activity.report(),
+                "activity": activity,
                 "usage": self.usage, "tool_calls": self.calls + self.searches, "stream_turns": int(self.completed),
                 "agent_messages": self.messages, "guard_issue": self.guard_issue, "stream_issue": self.stream_issue,
                 "result": {"subtype": "codex_error" if error else "success", "is_error": bool(error),

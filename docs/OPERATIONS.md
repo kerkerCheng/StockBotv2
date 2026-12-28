@@ -394,6 +394,7 @@ Get-Content library\private\heartbeat\daily_task.log -Tail 30
 
 - `gap_seconds` 只拆原有 `unattributed`，分開回合前後、外層 exec、其他外層、外層重疊及回合內事件間隔。工具只有完成事件就保留未量次數。工具與時間對不攏、串流異常就報未核。
 - `between_events` 按相鄰事件列次數、總秒數、最久一次，報告列總時間最多的五組。只表示間隔，無從區分模型、服務或其他等待。`operations` 為各工具起迄，平行會交疊。重試限開工時已見相同命令失敗，不能當作重複研究量。
+- 同輪同時有錯誤和結束訊號時，從原收據讀 `activity.first_native_error`。例如 `(Get-Content -Raw -Encoding UTF8 library/private/heartbeat/drain_run_2026-12-29.json | ConvertFrom-Json).activity.first_native_error`，日期換成待查日。`received_at` 是父程序第一次接到原生錯誤的 UTC 時刻，`completion_seen` 表示此前是否已收到有效的結束事件。可與同輪日誌對時，時間接近不能證明成因。舊版、未收到原生錯誤或拒收後才到達的事件沒有此欄，缺欄不能推定成功。串流異常仍不得以 `--timing` 出具完整工時。
 
 **sandbox impact review 五步**
 

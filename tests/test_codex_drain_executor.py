@@ -405,7 +405,11 @@ def stream(case, lease="test"):
         return
     if case == "error":
         yield {"type": "turn.failed", "error": {"message": "private-data"}}
+    if case == "before_completion":
+        yield {"type": "error", "message": "private-data"}
     yield {"type": "turn.completed", "usage": {"input_tokens": 91}}
+    if case in ("before_completion", "after_completion"):
+        yield {"type": "error", "message": "private-data"}
 
 
 # 兩層事件有時成對，有時只有直接命令。用同一份開工、工作和結帳測試各種抵達順序。
@@ -488,7 +492,7 @@ CONFLICTS += ["rejected_direct_status", "rejected_direct_error", "rejected_exec_
                                   "deny_pipe", "deny_timeout", "deny_no_command",
                                   "timeout", "missing_kill", "kill_timeout",
                                   "unknown", "noexit", "nonzero", "bad_summary", "interrupted", "error", "empty",
-                                  "quota", "throttle", "disconnect"])
+                                  "quota", "throttle", "disconnect", "before_completion", "after_completion"])
 def test_scheduled_native_cli(tmp_path, monkeypatch, case):
     from engine_b import todo_ledger as tl
 
@@ -589,6 +593,20 @@ def test_scheduled_native_cli(tmp_path, monkeypatch, case):
                 "ok": "ok", "wrapped": "ok", "direct": "ok", "open_failed": "ok",
                 "skip": "skipped", "timeout": "timeout"}
     assert result["status"] == expected.get(case, "failed"), result.get("reason")
+    if case in ("before_completion", "after_completion"):
+        # 12/28 只知道兩種信號都出現。兩種順序都得留下失敗，後到的錯誤不能改寫先後。
+        saved = json.loads(sd.record_path("run", at.date(), tmp_path).read_text(encoding="utf-8"))
+        assert saved["exit"] == 0 and saved["stream_turns"] == 1 and saved["stream_issue"] == "error"
+        assert saved["status"] == "failed" and saved["reason"] == sd._UNKNOWN_STREAM
+        marker = saved["activity"]["first_native_error"]
+        assert set(marker) == {"received_at", "completion_seen"}
+        assert datetime.fromisoformat(marker["received_at"]).utcoffset().total_seconds() == 0
+        assert marker["completion_seen"] is (case == "after_completion")
+        assert "private-data" not in str(saved) and marker["received_at"] not in visible[0]
+        with pytest.raises(ValueError, match="工具計時缺漏"):
+            sd.timing_report(at.date(), out_dir=tmp_path)
+    if case == "ok" or case.startswith("late_"):
+        assert "first_native_error" not in result["activity"]
     if case in ("quota", "throttle", "disconnect", "error"):
         expected_text = {"quota": "用量已達上限", "throttle": "請求頻率受限",
                          "disconnect": "連線中斷", "error": "原因未明"}[case]

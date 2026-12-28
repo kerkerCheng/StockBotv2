@@ -22,6 +22,8 @@ tests/test_codex_drain_executor.py::test_failed_drain_shows_unfinished_files_wit
 tests/test_codex_drain_executor.py::test_scheduled_native_cli[quota]
 tests/test_codex_drain_executor.py::test_scheduled_native_cli[throttle]
 tests/test_codex_drain_executor.py::test_scheduled_native_cli[disconnect]
+tests/test_codex_drain_executor.py::test_scheduled_native_cli[before_completion]
+tests/test_codex_drain_executor.py::test_scheduled_native_cli[after_completion]
 tests/test_codex_drain_executor.py::test_scheduled_native_cli[false_work]
 tests/test_codex_drain_executor.py::test_scheduled_native_cli[late_declined]
 tests/test_codex_drain_executor.py::test_scheduled_native_cli[missing_guard]

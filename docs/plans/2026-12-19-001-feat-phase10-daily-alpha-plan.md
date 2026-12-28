@@ -1977,6 +1977,23 @@ python -B -m pytest -q --tb=short -rs -p no:cacheprovider '@tests/daily_smoke.tx
 | Non-blocking debt | 未在本人手機驗收。畫面檢查不證明研究內容完整或未物化的公司已有故事 |
 | Suggested next Step | 下一個自然輪對照未完研究與真正交付，10D 依原計畫比較 |
 
+### 2.61　10F 同輪錯誤與結束訊號的觀測（12/28）
+
+**INTAKE**　Z1／R1，限 §2.48 的執行計時。核對 `drain_run_2026-12-{23,28}.json`。兩輪都收到一般 `error`。12/23 沒有完整結束事件、退出碼 1，12/28 另有結束事件、退出碼 0。後者無法從原收據排定兩個事件的先後。其餘日誌記載的檔案與壓縮問題不能代替這個觀測。兩天均保留失敗。
+
+**修法與沙盒檢查**　① 沿用排程原生事件及既有 `activity`，不增入口。② 只記父程序首次收到 `error` 或 `turn.failed` 的 UTC 時刻、當時是否已見有效結束事件。拒收後不新增，無原文及參數。③ 既有收據、執行身分與權限不變，沒有新增命令、網路或服務。④ 模擬同輪兩種順序、重複報錯、拒收和正常完成，核到落檔與實際短版入口。沒有用時間猜成因、重跑或採用未核結果。⑤ 可單獨移除此診斷與測試，不需遷移或重寫舊收據。查法見[操作手冊](../OPERATIONS.md#timing-10f)。
+
+| 欄位 | 結果 |
+|---|---|
+| Current Phase | 10 |
+| Current Step | 10F 自動研究失敗時的查核 |
+| Zoom / Review | Z1／R1，限計時觀測，不碰開工和收尾的判準 |
+| Verdict | GO 限診斷 |
+| Acceptance status | 兩種順序先重現無從核對，修後均保留失敗且可分先後。Daily 快測及關聯測試 731 項通過 |
+| Blocking findings | 12/28 舊收據仍無法追溯確切原因，逐檔方向仍未核 |
+| Non-blocking debt | 事件到達父程序的時間可能晚於源頭發生時間，不能用來推定耗時或歸因 |
+| Suggested next Step | 依原排程核下輪的研究、接手與晨報。只有再出現原生錯誤時才核正式診斷欄 |
+
 ### 3　結案 WORK_REQUEST
 
 由乾淨 context 的唯讀 reviewer 對交付 diff、原件到等待的查證及規則邊界出具 verdict。跑相關 pytest、完整測試、`python -m audit invariants`、[歷史失敗矩陣 §9](../refactor/historical-failure-matrix.md)與 ROADMAP 第九項。查無證據之前不得宣稱跨日成功、沒有漏接或已可寫入。不得代改、提交、授權。NO_GO 停等使用者。結案寫交接後停止，不自開下一 Phase。
