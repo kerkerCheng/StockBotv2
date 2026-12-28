@@ -1,0 +1,14 @@
+Source URL: https://www.sec.gov/Archives/edgar/data/1807794/000162828026076748/crdo-20261031.htm
+
+Excerpt:
+SOURCE: Credo Technology Group Holding Ltd Form 10-Q, Part I Item 2, Overview
+URL: https://www.sec.gov/Archives/edgar/data/1807794/000162828026076748/crdo-20261031.htm
+PUBLISHED: 2026-12-02
+RETRIEVED: 2026-12-28
+STORAGE: repo_excerpt
+
+[Part I Item 2, Overview, opening]
+At Credo, our mission is to transform connectivity at scale
+
+[Part I Item 2, Overview, Our connectivity solutions, last sentence]
+Our intellectual property (IP) solutions consist primarily of SerDes IP licensing.

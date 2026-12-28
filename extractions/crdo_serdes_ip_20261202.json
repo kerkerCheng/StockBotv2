@@ -1,0 +1,93 @@
+{
+  "claims": [
+    {
+      "confidence": 0.45,
+      "demand_proof_level": "confirmed",
+      "disproof_condition": "每季核對 Credo 的 10-Q、10-K 及授權產品公告。若公司更正原申報、明示已停止提供 SerDes 授權或限於內用，48 小時內查清生效日期、重核授權範圍並提報修正供應關係。",
+      "id": "crdo_serdes_ip_20261202_cl1",
+      "source_ids": [
+        "crdo_serdes_ip_20261202_s1",
+        "crdo_serdes_ip_20261202_s2"
+      ],
+      "statement": "Credo 自述其智慧財產權業務主要提供 SerDes 設計授權。",
+      "subject_id": "e1"
+    }
+  ],
+  "edges": [
+    {
+      "attributes": {},
+      "confidence": 0.45,
+      "dst_id": "tech:serdes",
+      "id": "e1",
+      "relation": "supplies_to",
+      "source_ids": [
+        "crdo_serdes_ip_20261202_s1",
+        "crdo_serdes_ip_20261202_s2"
+      ],
+      "src_id": "co:credo"
+    }
+  ],
+  "nodes": [
+    {
+      "abstraction_level": "device_chip",
+      "aliases": [
+        "Credo",
+        "Credo Technology Group Holding Ltd",
+        "Credo Semiconductor",
+        "CRDO"
+      ],
+      "attributes": {
+        "ticker": "CRDO"
+      },
+      "confidence": 0.9,
+      "id": "co:credo",
+      "name": "Credo Technology",
+      "role": null,
+      "source_ids": [
+        "crdo_serdes_ip_20261202_s1"
+      ],
+      "type": "Company"
+    },
+    {
+      "abstraction_level": "device_chip",
+      "aliases": [
+        "Serializer/Deserializer"
+      ],
+      "attributes": {},
+      "confidence": 0.9,
+      "id": "tech:serdes",
+      "name": "SerDes",
+      "role": null,
+      "source_ids": [
+        "crdo_serdes_ip_20261202_s2"
+      ],
+      "type": "TechNode"
+    }
+  ],
+  "schema_version": "0.1",
+  "source_doc": {
+    "doc_id": "crdo_serdes_ip_20261202",
+    "evidence_tier": 1,
+    "origin_entity": "Credo Technology Group Holding Ltd",
+    "permission_basis": "美國證券交易委員會公開季報，只節錄管理層討論能識別主詞與授權業務的兩處原句片段。",
+    "published_at": "2026-12-02",
+    "publisher": "SEC EDGAR",
+    "retrieved_at": "2026-12-28",
+    "source_type": "filing",
+    "storage_permission": "repo_excerpt",
+    "title": "Credo Technology Group Holding Ltd Form 10-Q, Part I Item 2, Overview",
+    "url": "https://www.sec.gov/Archives/edgar/data/1807794/000162828026076748/crdo-20261031.htm"
+  },
+  "sources": [
+    {
+      "id": "crdo_serdes_ip_20261202_s1",
+      "locator": "10-Q 0001628280-26-076748，Part I Item 2，Overview 首段起句，辨認發言主體。",
+      "quote": "At Credo, our mission is to transform connectivity at scale"
+    },
+    {
+      "id": "crdo_serdes_ip_20261202_s2",
+      "locator": "同一份 10-Q，Part I Item 2，Overview，以 Our connectivity solutions 起首段落的最後一句。",
+      "quote": "Our intellectual property (IP) solutions consist primarily of SerDes IP licensing."
+    }
+  ]
+}
