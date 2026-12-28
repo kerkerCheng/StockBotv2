@@ -174,7 +174,8 @@
 .story-page ul.qs .zh { display: block; color: var(--sp-ink2); font-size: 13px; }
 
 /* 圖裡的字與記號（發布版的 class；選擇器多帶 svg 一層，才蓋得過上面 svg text 的預設） */
-.story-page svg .mt { font-size: 11px; fill: var(--sp-ink); }
+/* 舊版供應鏈圖相鄰基線只隔 14 個單位。用圖內座標排字，避免縮放後逐字取整。 */
+.story-page svg .mt { font-size: 10.5px; fill: var(--sp-ink); text-rendering: geometricPrecision; }
 .story-page svg .mtt { font-size: 12.5px; font-weight: 700; fill: var(--sp-ink); }
 .story-page svg .ml { font-size: 10px; fill: var(--sp-ink2); }
 .story-page svg .bx { fill: var(--sp-surface); stroke: var(--sp-axis); stroke-width: 1; }
@@ -192,7 +193,10 @@
 .story-page svg .r3 { fill: var(--sp-ramp3); }
 .story-page svg .gl { stroke: var(--sp-grid); stroke-width: 1; }
 .story-page svg .bl { stroke: var(--sp-axis); stroke-width: 1; }
-.story-page svg .ax { font-size: 10.5px; fill: var(--sp-ink2); font-variant-numeric: tabular-nums; }
+.story-page svg .ax { font-size: 10.5px; fill: var(--sp-ink2); font-variant-numeric: tabular-nums; text-rendering: geometricPrecision; }
+/* 早期股價圖把單位和最高刻度、月份和低點排在一起。只移軸標，資料位置不動。 */
+.story-page #sp-px-svg text.ax:first-of-type { transform: translateX(36px); }
+.story-page #sp-px-svg text.ax[text-anchor="middle"] { transform: translateY(6px); }
 .story-page svg .lb { font-size: 11px; fill: var(--sp-ink); }
 .story-page svg .lbm { font-size: 11px; fill: var(--sp-ink2); }
 .story-page svg .lbb { font-size: 11px; font-weight: 700; fill: var(--sp-ink); }
@@ -216,13 +220,15 @@
 .story-page svg .tube { fill: none; stroke: var(--sp-axis); stroke-width: 1.2; }
 .story-page svg.sch .lb, .story-page svg.sch .lbm, .story-page svg.sch .lbb { font-size: 13px; }
 .story-page svg.sch .mt { font-size: 12.5px; }
-.story-page svg.sch .ml { font-size: 11.5px; }
+.story-page svg.sch .ml { font-size: 11px; text-rendering: geometricPrecision; }
 
 /* alpha/story_kit.py 畫的三種圖（誰賣給誰、時間長條、對數股價）；主角同樣用紫色 */
 .story-page svg .tier { fill: var(--surface-2); stroke: var(--border); }
 .story-page svg .focus { fill: color-mix(in srgb, var(--viz-s7) 22%, transparent); stroke: var(--viz-s7); }
 .story-page svg .mark { fill: color-mix(in srgb, var(--viz-s7) 22%, var(--sp-surface)); }   /* 股價圖的編號圈不透明：線不從數字上穿過（2026-11-28 COHR） */
 .story-page svg .muted { fill: var(--muted); stroke: var(--muted); }
+.story-page svg:has(.bar-alt) text { text-rendering: geometricPrecision; }
+.story-page svg text.muted[font-size="11"] { font-size: 11px; }
 .story-page svg text.muted { stroke: none; }   /* 字不描邊（描了看起來是粗體、小字糊掉；2026-11-27 畫圖工具試跑） */
 .story-page svg .line { stroke: currentColor; fill: none; }
 .story-page svg .series-1 { stroke: var(--viz-s7); fill: none; }
@@ -337,8 +343,16 @@
   .story-page figure > :not(svg) { margin-left: 16px; margin-right: 16px; }
   .story-page figure > svg { padding: 0 6px; }
   .story-page svg .lb, .story-page svg .lbm, .story-page svg .lbb { font-size: 12px; }
-  .story-page svg .ax { font-size: 11px; }
   .story-page table { font-size: 13px; }
+  /* 原稿的 th 可以在 tbody。讓欄名、日期和等待換行，保留每格數值及其單位。 */
+  .story-page table:not(:where(.tl-card *)) :is(th, td.when, .wait-badge),
+  .story-page table.t3 td.n .sub:not(.nb) { white-space: normal; }
+  .story-page table th, .story-page table.num td:first-child { text-wrap: balance; }
+  .story-page table:not(:where(.tl-card *)) td.when { min-width: 7em; }
+  .story-page table .wait-badge { border-radius: 6px; margin-left: 0; }
+  .story-page table.t3 td:first-child { min-width: 0; }
+  .story-page table.num :is(td, th, td.r) { padding-right: 6px; }
+  .story-page table:not(:where(.tl-card *)) tr > :last-child { padding-right: 0; }
   /* 灰框裡的圖不貼齊螢幕兩邊（上面那條給故事的圖卡；灰框有自己的邊） */
   .story-page .sys-live figure { margin-left: 0; margin-right: 0; }
   .sys-live { padding: 9px 10px; }

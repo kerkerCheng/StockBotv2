@@ -1733,11 +1733,11 @@ function waitBadge(sp, key) {
   const wait = (sp.waits || []).find((w) => w.key === key);
   const labels = ((VOCAB && VOCAB.story_page) || {}).wait_status_labels || {};
   if (!wait) return el('span', 'wait-badge wait-warn', '宣告裡沒有這一條');
-  const bits = [labels[wait.status] || wait.status || '—'];
-  if (wait.wake_on) bits.push(`${dayLabel(wait.wake_on)} 醒來重看`);
-  else if (wait.expires) bits.push(`最晚 ${dayLabel(wait.expires)} 到期`);
   const tone = wait.status === 'active' ? 'wait-on' : (wait.status === 'consumed' ? 'wait-done' : 'wait-warn');
-  const badge = el('span', 'wait-badge ' + tone, bits.join('・'));
+  const badge = el('span', 'wait-badge ' + tone, labels[wait.status] || wait.status || '—');
+  // 窄欄可換行，日期本身保持完整。
+  if (wait.wake_on) badge.append('・', el('span', 'nb', dayLabel(wait.wake_on)), ' 醒來重看');
+  else if (wait.expires) badge.append('・最晚 ', el('span', 'nb', dayLabel(wait.expires)), ' 到期');
   if (wait.watch_id) badge.title = `watch ${wait.watch_id}${wait.expires ? `；最晚 ${wait.expires} 到期重問` : ''}`;
   return badge;
 }

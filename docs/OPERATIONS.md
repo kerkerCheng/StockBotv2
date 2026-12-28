@@ -2453,11 +2453,20 @@ materialize 用**，不動 `discover_tracked_tickers`——那會連帶擴大 ED
 & '.venv\Scripts\python.exe' -m alpha story-page add <資料夾>         # 先 check、沒有 ERROR 才收：片段複製成 <page_id>.html（寫入後不改）、帳追加一列
 & '.venv\Scripts\python.exe' -m webapp materialize <代號>             # 個股物化檔多一格 story_page（片段再檢查一次；讀不到時只有故事那一塊印原因）
 #   然後重啟 serve（/api/v1/health 的 code.stale 要是 false），手機寬打開 #/<代號> 看一次；
-#   機械量：headless 瀏覽器開 http://127.0.0.1:8790/?selfcheck=1&w=390#/<代號>，讀 DOM 裡 #selfcheck 的溢出與疊字（0 才算過）
+#   單檔用裝置模擬開 http://127.0.0.1:8790/?selfcheck=1&w=390&open=1#/<代號>，以同寬視窗讀 #selfcheck
 & '.venv\Scripts\python.exe' -m alpha story-page text <資料夾｜代號>  # 印看得到的字（量字數、冷讀、W 類檢查同一個函式）
 & '.venv\Scripts\python.exe' -m alpha story-page list                 # 每家的現行頁、對不對著現行敘事
 & '.venv\Scripts\python.exe' -m alpha story-page show <代號>          # 一家的版本史
 ```
+
+**一次驗已物化的長版故事。** 改共用版面或發現手機表格不完整時，開著本機 APP 執行 `node scripts/check_story_layout.cjs`。需可用的 Edge、Node.js 和能用 `require('playwright')` 載入的 Playwright。若使用這台電腦隨附的套件，可在單獨的 PowerShell 視窗執行以下兩行。
+
+```powershell
+$env:NODE_PATH = Join-Path $env:USERPROFILE '.cache\codex-runtimes\codex-primary-runtime\dependencies\node\node_modules'
+node scripts/check_story_layout.cjs
+```
+
+這是白天手動測試，不掛排程。瀏覽器只對本機 APP 發 GET。從 `library/private/app/analyst_view` 逐檔對回版本與內文，每檔重載，在 320、360、390、1366 像素視窗展開後讀 APP 的同一份量測。退出碼 0 表示未見頁面超寬、圖中文字框相交、表格需左右捲動。1 列出有問題的代號與寬度，2 表示無可驗故事、版本錯位或畫面未核。只有已物化長版在分母內，不能用來判斷誰缺頁。另目視收合首屏、文字與數字是否對得上。
 
 **對版**（敘事換版之後；research-drain 的 ⑤「故事頁該對版」那一格數的是同一份判定）：
 
