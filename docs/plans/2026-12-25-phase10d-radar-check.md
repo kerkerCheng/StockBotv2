@@ -85,6 +85,10 @@
 
 **複核範圍。** 比對 12/28–29 搜尋提議、雷達和摘要、12/29 研究前已核對的本機備份 `20261228T220836Z`、研究後等待、實寄、固定對話和其圖卡。泰達電、惠特、Munters 的線索短號分別為 `6369b11f`、`1153bbb9`、`408ac9df`，等待分別為 `ew_5402`、`ew_5422`、`ew_5408` 開頭，台塑舊訊為 `a71023a3`。按名稱、網址、公告號與同題內容核對。未見限於可查材料。未以研究後的判讀回填當日收件，未把比較結果餵給三路。
 
+**補查一個跨公司例子。** 問「誰先看到盤管」要分三層。10/31 ChatGPT 先提到 [Trane 法說](https://www.fool.com/earnings/call-transcripts/2026/10/29/trane-tt-q3-2026-earnings-call-transcript/)點名盤管供應壓力，[Trane 後續完成收購 Cancoil](https://ir.tranetechnologies.com/news-and-events/news-releases/news-release-details/2026/Trane-Technologies-Completes-Acquisition-of-Cancoil/default.aspx)。11/12 專案依資本市場日回看 Munters，已把七年綁量及「另找買方確認交期或配額」寫入[當輪研究紀錄](../reports/phase7/research-log.md#L734)，明記尚未起題。相對 12/29 這則 ChatGPT 提醒早 47 個日曆日。12/28 的新訂單則到 12/29 兩路才並列討論，不能提前算。樣本外日期只用來核先後。
+
+以 12/29 06:08 的 `neo4j_export.json` 核對，並唯讀查本機圖 `MATCH (n {id:'co:munters'})-[r]-(m) RETURN type(r),m.id`。供應關係接到 CDU，另有兩條引文。圖中未見 Lordan 或盤管，當日等待也未明列。整機端鎖供應的動機值得交叉查，但還不能斷定同一規格短缺、取得配額、或推到其他板式熱交換器廠。對照沒有入圖、立題或更改等待。
+
 ## 查證與界線
 
 1. 讀本機原比較口徑 `library/private/research_notes/market-radar-20261221/criteria.md`。Codex 讀 Market Radar 逐輪開始、完成、公開搜尋及正式訊息。ChatGPT 讀 AI CapEx 瓶頸追蹤對話逐則標題，另以任務執行紀錄對時間。一輪可含兩個日期的貼文，不用該輪結束時間代替每則時間。
