@@ -3451,3 +3451,35 @@ AXTI、3081.TWO、COHR 三份故事頁已對版。3105.TWO、688313.SS、LITE、
 **故事與交接**　亞泰局部維護完成，長頁 sp_9bb7e00f3add1520、短故事與原三條線卡同頁，等待標記 13 處。冷讀只讀頁面文字，提出五個題內問題，已釐清品項推測、三年平均與採購上限，舊圖標明截止點。交稿檢查無錯誤，仍有重複數字警告。長引文核回，無原文的撤下。原版與新稿可見文字約一萬一千餘字。亞泰及鉅橡長頁均對到現行敘事。四種寬度共驗 32 頁、128 個畫面，未報版面異常。鉅橡正式交付狀態另受未判等待影響，未代為結案。十二核心與十觀察逐一對照 69 則線索，六家公司累積比較含亞泰換版後兩頁重核。未更改任何個人選擇。
 
 **未完**　等候處置未通過，補查未派，無新增做深。早期轉述的舊日期與公開資格問題沿原線索接手，含 lead_ed05f4388b12eaf92ca2e8b0aadafe3d、lead_49a32ace293a8c57c36c3623c14c6dc1 及 lead_8f282c4617003192f1256d1aac328fae。歷史價格增量逾時、公司公告輪查權限與後續相依步驟、備份逾時留給原排程。
+
+## 一百零一、2026-12-29（互動）改機、擴產與客戶驗收要分開核對
+
+**發現**
+
+- [亞泰金屬法說原音](https://irconference.twse.com.tw/6727_9_20261228_ch.mp4)第 1、4、5 題。接單能見度約二至三年，收入看逐案驗收。M9 新材料更薄，客戶會先檢查原設備的張力、平整與乾燥能力，再決定改機或新建。未列兩者占比。觀測站與官網的 12 月 28 日中文檔相同，前一場第 5 頁與這場第 7 頁都列泰國銷售及售服｜不能把每次材料升級都當成新增整線。原音核對了兩項投資計畫，仍缺完工及可交付年產，核年底預收與實際驗收｜lead_1ed32522e36821714cf3311cbd65444b
+- [奇鋐第三季簡報](https://mopsov.twse.com.tw/nas/STR/301720261110M002.pdf)第 3、10 至 14 頁只拆到散熱與伺服器等分類。兩場中文檔相同。[公開轉錄](https://statementdog.com/analysis/3017/earnings-calls/256)第 43 分鐘解釋以液冷模組代表擴產幅度，尚未定下半年機台。雙面冷板已採用和金剛石銅在驗證是兩個進度，未回聽原音｜不能把逾五成各算給分歧管和冷板，仍缺品項收入與客戶認證｜lead_3fc7732137e07f97c84acbb000acca35
+- [聯想 Rubin 機櫃](https://lenovopress.lenovo.com/lp2527-lenovo-nvidia-vera-rubin-nvl72)表 1 與配置表，CFXU 和 CGVB 分別對應上進水與下進水｜兩種配置不能證明兩家通過認證。原題按同一配置核維修替換表與復驗要求｜lead_7234e0f4de77d436345497c8c08214e5
+- [美國陸軍](https://www.sbir.gov/awards/215376)與[空軍](https://www.sbir.gov/awards/216134)分別支持 IntelliEPI IR 的崩潰光電二極體與三色紅外焦平面陣列二期研發。英特磊簡報第 9 頁合計銻化鎵與勞務，第 10 頁另按應用分｜兩件研究經費不能相加當成同客戶回購。原題按合約編號核後續生產、驗收與獨立出貨額｜lead_a7cd82c5795bdbcd2400357ea12f9269
+- [台積電 12 月 17 日申報](https://www.sec.gov/Archives/edgar/data/1046179/000104617926000878/a20261217.htm)德州建廠新聞稿前三段明列購地已啟動及客製設備下訂，226 億美元是整案估計｜未拆到供應商、份額或交期，沿用同一份申報｜lead_38856df59ab685561c5b0cedabb185c2
+- [12 月 17 日答問](https://www.mofcom.gov.cn/xwfbzt/2026/swbzklxxwfbh2026n12y17r/index.html)說將落實延期，[24 日公告](https://www.mofcom.gov.cn/xwfb/xwfyrth/art/2026/art_ea05399281f4491ca83e45098ee11663.html)才明定延至 2027 年 7 月 10 日｜不能回填給 18 日貼文，也未列各晶片或稀土項目｜lead_a56c4437a3452ab1e82d6e964c734380
+- [經濟日報 8 月 24 日原文](https://money.udn.com/money/amp/story/11162/9709528)的兩萬台與六、七十萬組是推估。[輝達合作名單](https://investor.nvidia.com/news/press-release-details/2025/NVIDIA-Announces-Spectrum-X-Photonics-Co-Packaged-Optics-Networking-Switches-to-Scale-AI-Factories-to-Millions-of-GPUs/)列天孚，沒有對應到 FAU 品項。圖中已有上詮與 Coherent 供應層，不能沿用早期缺層說法｜上詮的採用問題對到 ew_3440_2026-11-15，回閱收據已追加更正建立日，原追源到期未重啟｜lead_3a4468d30e6a22eb826a8c8157682b64
+- [台積電研究頁](https://research.tsmc.com/page/on-chip-interconnect/14.html)與 [Hot Chips 第 43、44 頁](https://hc33.hotchips.org/assets/program/tutorials/2021%20HotChips%20TSMC%20Packaging%20Technologies%20for%20Chiplets%20and%203D_0819%20publish_public.pdf#page=44)可對兩種光路與插損。[IEEE 講義第 68 頁](https://events.vtools.ieee.org/event_media/download/89230#page=68)才有嵌入微透鏡與反射層示意，版面引用 [ECTC 2025 論文](https://ectc.net/wp-content/uploads/2025/06/75-ECTCFinal-Web.pdf#page=10)｜設計圖不能證明外購或指定供應商，原等待已到期，不從圖推估市占｜lead_13b62234a2ec38a45eaa9c8bedcbc6f8
+- [路透報導](https://www.taipeitimes.com/News/biz/archives/2026/11/27/2003868457)主體是智譜和月之暗面，舊理由卻指向三星。兩則相反說法都沒附公開發布承諾｜重核匿名消息與公司版本紀錄，未改原處置｜failure log #222
+
+**研究回看**
+
+- 回看｜經驗｜沿用前輪把投資計畫與實物交付分開核的做法。亞泰問答把替代路徑再往前推到改機，先查客戶既有設備能否滿足製程，再對交機和驗收。奇鋐則先查擴產分母才問單一零件能放大多少。
+- 回看｜品質異常｜11 月 27 日一則模型時程的舊篩選理由寫成三星，須核回該文與相鄰的採購軼事有無混用及漏掉公開採購訊息。
+- 回看｜已核｜品質異常-一百零一｜兩則 11 月 27 日原案，對[路透同文](https://www.taipeitimes.com/News/biz/archives/2026/11/27/2003868457)中 GLM-5.5、Kimi K4 段及[京鄉新聞](https://www.khan.co.kr/article/202611262008001/)引述六月會議段｜兩筆舊理由逐字相同，只有三星那一筆符合主體。智譜與月之暗面的估計各有前提，沒有查到公司正式延期表，也未核到萬卡集群或採購。保留原紀錄，兩題分開補查。這是第一個已核案例，沒有證據可推定是哪一步複用了理由，未推成開發提案。
+
+**補查交接**　開場待補搜尋標題 0。按首次取得的十二件，早期兩件均續查，會後一件和跨題一件都對到發行人文件，六件轉述有兩件接到原件，未用「無新增」排除。四件留在原補查，12 月 30 日換入口。
+
+- 智譜發布時程、月之暗面海外算力限制須有雙方版本紀錄；另一則智譜否認延期與華為集群說法要核投資人問答及聯合訓練案例。lead_398d6966fd617a618b0f04e55ad91c7b、lead_76d6392743729aa12636bafda5f3dc7f。
+- 三星與特斯拉軼事只到會議轉述，缺長約或擔保文件。lead_5d3a18d8cf39d94830b23c88020f5144。
+- [PJM 意見調查](https://www.pjm.com/-/media/DotCom/committees-groups/committees/mc/2026/20261216/20261216-may-2027-bra-poll-results---informational-posting-only.pdf)問的是 2030–31 交付年拍賣要不要延後，不能充當取消命令。[高盛公開稿](https://www.goldmansachs.com/insights/articles/how-fast-will-power-capacity-for-us-data-centers-grow?agp=aat&chl=og&cid=cb&cre=powercap&plc=feed&plt=tw)、[德州場址](https://openai.com/index/five-new-stargate-sites/)、[Bloom](https://investor.bloomenergy.com/press-releases/press-release-details/2026/Bloom-Energy-Reports-Record-Third-Quarter-2026-Financial-Results-and-Raises-Full-Year-2026-Guidance/default.aspx) 及 [Vertiv](https://investors.vertiv.com/news/news-details/2026/Vertiv-Reports-Strong-Third-Quarter-2026-with-Net-Sales-Growth-of-61-Organic-Orders-Growth-over-100-and-Diluted-EPS-Growth-of-91-Adjusted-Diluted-EPS-Growth-of-78-Raises-Full-Year-2026-Guidance-Across-All-Key-Metrics/) 的營收都不能證明整串推論。需分核監管案號、土地決標、單站金額、渦輪交付與預測年份。lead_d6362442531c5dd6fc0ce14817b340d1。
+
+**執行面**　本輪由主對話自行核原件與寫入，未分派助手。台北 13:07 取鎖，總用量與各工具成本未量。針對 Goldex 同一筆股利補判 34 組，均未觸及。其餘 207 組沿用原判。10 份文件共 241 組各有一筆紀錄，交接仍標 196 組題文或來源已變、45 組原題限制待核，依本機原問比對，沒有解除限制。另查場址主管離職、庫藏股、台達子公司同筆股利四次公告、泰國累計購置設備與兩筆不同主體的設備及廠務公告，未見足以改判的指定產品或替代證據。新增五件原件均已停放，影響對照未交代 0 組。
+
+**揭露**　舊交付有三件未重放。量化基金轉述與面板封裝件的版本對不上，後者[原文](https://www.etnews.com/20261223000320)刊登日是 12 月 27 日。士電[原文](https://money.udn.com/money/amp/story/5710/9958683)標 12 月 23 日，原追源取件失敗，不符合早期交付條件。沿用 ew_5375、ew_5416、ew_5409，分別在 1 月 4、14、8 日查。歷史回閱本批 2 則完成，另有 37 則未派。
+
+**收尾驗證**　新五件能從交付清單逐一讀回。活躍個股頁 39 檔，四個產業都有完成頁，鉅橡長版與三條線卡已對到，故事對版缺口為零。檔案驗證 49 件通過。七組共識序列內部矛盾、十二檔營收基期不符仍在，本輪不用這些成長率，未改財務判讀。

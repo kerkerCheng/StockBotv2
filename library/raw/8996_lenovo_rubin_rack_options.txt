@@ -1,0 +1,7 @@
+SOURCE: Lenovo Press LP2527，Lenovo NVIDIA Vera Rubin NVL72 Product Guide
+URL: https://lenovopress.lenovo.com/lp2527-lenovo-nvidia-vera-rubin-nvl72
+UPDATED: 2026-12-10（本版更新日）
+RETRIEVED: 2026-12-29
+Table 1 後選項說明
+Customer can choose either Top‑Feed Manifold (CFXU) or Bottom‑Feed Manifold (CGVB)
+摘記：Table 4 後的兩種左右分歧管配置與上列選配碼對應。未列分歧管製造商、同規格備援或換廠重驗要求，不能據以認定高力供貨。
