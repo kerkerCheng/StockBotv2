@@ -65,6 +65,26 @@
 
 70 個網址有 64 種完整標題，其中六種各出現兩次。光是意法／AWS 雷射及 Sivers 同額雷射訂單兩組就各有十個網址。這是按標題聚集，可能夾帶不同的第二項主張，不能據此刪掉。也有把監理命令當作採購單的歧義。**暫不建議加一串關鍵詞或直接灌入全部結果。** 先驗原件與現有問題合讀，重複轉述可省去重找原文，新增客戶、交付條件及反例仍逐題核。
 
+<a id="day-six"></a>
+
+## 第六個共同日　12/29
+
+**讀原件能改正兩路都引用的數字，串舊資料能打開另一個問題。** 兩者對研究的價值不同。今天另有兩則獨立雷達提到、正式收件未對到的訂單，不能靠重跑同一份研究佇列發現。
+
+台北時間，獨立雷達 04:31:51–04:36:41。Windows 05:10 起跑，自動研究 06:23:34–07:22:15，短版 07:23:15 寄完，固定 Daily 07:48:52–07:55:18。ChatGPT 任務 08:18:35–08:20:48，晚於兩個正式出口。以下按事實公開時間另核。
+
+| 研究問題 | 到哪一步 | 尚缺什麼 |
+|---|---|---|
+| 惠特光通訊測試擴多少？ | 獨立雷達與本機 05:20 收到的[轉錄](https://www.alphamemo.ai/free-transcripts/40c6b752-6d95-4a54-b152-c415e418a3e9)都寫每月 3,400 萬顆。[公司簡報第 14 頁](https://mopsov.twse.com.tw/nas/STR/670620261228M001.pdf#page=14)圖示由 1,200 萬、首季 2,100 萬到 2027 年底 3,800 萬。實寄查核和固定對話均採 3,800 萬，實寄另列原訊並註明以查核為準 | 4/15 查首季實績與委外比重。產能規劃不等於訂單 |
+| Munters 鎖的是哪個零件？ | [整套冷卻設備訂單](https://www.munters.com/en-us/news-media/press-releases/2026/munters-wins-record-orders-for-data-center-equipment-with-a-total-value-of-bsek-4.7)台北 00:20 公布，05:20 收件，實寄和固定對話都讀到。ChatGPT 連到 [11 月 Lordan 合資](https://www.munters.com/en-gb/news-media/press-releases/2026/munters-announces-investments-to-strengthen-data-center-supply-chain-and-capacity/)，[專案 11/12 已有節錄](../../library/raw/mtrs_cmd_2026_11_11_dct_product_mix_coil_jv_excerpt.txt) | 2/26 的等待只列訂單分項與交期。讀者看得到板式熱交換器未具名，本次等待未問翅片管盤管是否因合資而縮短交期。兩種零件不能互相作證，沒有盤管全產業短缺的結論 |
+| [泰達電向致茂取得設備](https://news.cnyes.com/news/id/6706879)能否指向某產品？ | 獨立雷達另連到[泰國擴產計畫](https://thestandard.co/delta-invests-13-billion-baht-ai/)。本機 05:11 已收重訊。固定圖卡點明未列 Navitas 料號 | 3/31 核設備用途與後續採購。兩案不能直接相加或指定用途 |
+| 哪些訂單在正式收件前就分岔？ | 獨立雷達的 [One Stop Systems](https://www.globenewswire.com/news-release/2026/12/28/3427685/0/en/one-stop-systems-receives-2-8-million-order-for-next-generation-expansion-systems-from-tier-1-global-computing-platform-provider.html) 百台訂單於台北 12/28 21:00 已公開。韓國 VM 對 SK 海力士的設備案有[申報節錄](https://thefactindex.com/?tfi_disclosure=20261228900282)，[韓媒轉載](https://www.specialtimes.co.kr/news/articleView.html?idxno=503111)標 12/28 14:31，原站公告時刻未核。兩件都未在本機同輪對到 | 前者追量產複購，後者缺原站全文及機型，不能推定用於 HBM。這是對照建議，未建立等待 |
+| 有沒有反向證據？ | ChatGPT 提到眾達，12/28 17:37 已有[法說報導](https://udn.com/news/story/7252/9966776)。既有可插拔產品延長使用可能拖慢 CPO 切換。正式收件未見這則，固定對話有另一件外接雷射模組驗證 | 驗證與整體切換時程可以同時成立。[時程報導](https://news.cnyes.com/news/id/6707012)仍是公司看法。牧德與雍智較早已有材料，不按公司名算新發現 |
+
+**續問及共同盲點。** 獨立雷達續查 Duos 與 New Era 資金、Wolfspeed 償債及韓電決標，未核到完成。三路交稿外另查[台塑 12/28 報導](https://www.ttv.com.tw/finance/view/?from=587&i=122026281215917AC003EAF24E0A8A915EB457358540FCD4)。德州構想本機 10/13 就有線索。台灣電子級氫氣與氨水的不同投產和驗證節點在 [12/23 法說整理](https://statementdog.com/analysis/1301/earnings-calls/683)已有材料，三路 12/29 成品均未見。屬較早材料，未核公司原件，不計當日新增。不能從單一例子推估漏接率。
+
+**複核範圍。** 比對 12/28–29 搜尋提議、雷達和摘要、12/29 研究前已核對的本機備份 `20261228T220836Z`、研究後等待、實寄、固定對話和其圖卡。泰達電、惠特、Munters 的線索短號分別為 `6369b11f`、`1153bbb9`、`408ac9df`，等待分別為 `ew_5402`、`ew_5422`、`ew_5408` 開頭，台塑舊訊為 `a71023a3`。按名稱、網址、公告號與同題內容核對。未見限於可查材料。未以研究後的判讀回填當日收件，未把比較結果餵給三路。
+
 ## 查證與界線
 
 1. 讀本機原比較口徑 `library/private/research_notes/market-radar-20261221/criteria.md`。Codex 讀 Market Radar 逐輪開始、完成、公開搜尋及正式訊息。ChatGPT 讀 AI CapEx 瓶頸追蹤對話逐則標題，另以任務執行紀錄對時間。一輪可含兩個日期的貼文，不用該輪結束時間代替每則時間。
