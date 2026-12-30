@@ -2115,6 +2115,25 @@ python -B -m pytest -q --tb=short -rs -p no:cacheprovider '@tests/daily_smoke.tx
 | Non-blocking debt | 鎖定舊題後若先排回再中斷，卡片直到重新停放前不再列入，續查設計須驗接手 |
 | Suggested next Step | 先討論正式來源和舊題處理範圍。另核下一次自然輪，保留 10F 原試驗條件 |
 
+### 2.67　10C／10F　缺項被叫醒後的敘事換版
+
+**HUMAN SUMMARY**　12/30 以 `read_brief_records`、`select_brief` 取現行敘事，按 `candidate_state.watch_id` 比對等待，副本先跑 `settle_due`。15 份宣告缺項，14 份仍有本公司有效主等待，只有奇鋐沒有。越南法人公告喚醒了原題，追查設備驗收的線索仍在，但它不負責接續客戶是否點名奇鋐這一問。今日沒有嘗試另登等待的命令紀錄，不能推定被沙盒拒絕。
+
+對照 12/20 金居排程換版，舊等待有處置收據，敘事另指有效等待。Sivers 同時有四個重問日，不能只按公司挑一條。手動與排程共用的 [研究指引](../../skills/research-drain/SKILL.md) 補上核題順序。既有寫入檢查核歸屬、狀態、類型和期限，是否同題仍須研究者核原文。沒有替奇鋐改判或補寫。
+
+**Sandbox impact review**　① 沿用現行敘事、研究包與等待原帳，沒有增加命令、檔案或網路能力。② 原身分及寫入範圍不變，指引不授予額外登記權。③ 不改前綴或規則。④ `tests/test_narrative_v2.py -k missing_after_filing` 在暫存目錄驗拒收及成功換版。⑤ 依 [Daily 白天快測](../OPERATIONS.md#daily-smoke) 及排程測試驗交接，正式開工、拒絕或寫入仍須核下一輪收據。
+
+| 欄位 | 結果 |
+|---|---|
+| Current Phase | 10 |
+| Current Step | 10C 敘事維護及 10F 研究續查 |
+| Zoom / Review | Z1／R1，現有換版前提和隔離測試 |
+| Verdict | GO 限研究指引與回歸，實際換版待驗 |
+| Acceptance status | 已醒舊題、同公司線索及漏列舊題處置均拒收。暫存帳重讀可見兩版、舊收據、一條有效主等待及原線索 |
+| Blocking findings | 奇鋐原題待續。無法核明原題或原權限不允許登記時仍須交接 |
+| Non-blocking debt | 指引無法證明執行者已逐題核過原文 |
+| Suggested next Step | 下次自然輪比對原題、敘事、等待、固定閱讀與 APP。若仍未完成，按實際停點查，不以排程結束碼結案 |
+
 ### 3　結案 WORK_REQUEST
 
 由乾淨 context 的唯讀 reviewer 對交付 diff、原件到等待的查證及規則邊界出具 verdict。跑相關 pytest、完整測試、`python -m audit invariants`、[歷史失敗矩陣 §9](../refactor/historical-failure-matrix.md)與 ROADMAP 第九項。查無證據之前不得宣稱跨日成功、沒有漏接或已可寫入。不得代改、提交、授權。NO_GO 停等使用者。結案寫交接後停止，不自開下一 Phase。

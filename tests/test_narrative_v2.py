@@ -363,6 +363,46 @@ def test_missing_must_point_at_this_companys_active_wake_brief_watch(tmp_path: P
     _write(tmp_path, _record(state="missing", watch_id=fresh["watch_id"]), ctx)
 
 
+def test_missing_after_filing_needs_a_live_brief_watch_and_an_ack_for_the_old_one(tmp_path: Path) -> None:
+    """奇鋐 12/30：新公告叫醒舊問，同公司的線索等待不能接手敘事。"""
+    ctx = _ctx()
+    old = _wake_brief(ctx, kind="entity_filing_signal")
+    first = _write(tmp_path, _record(state="missing", watch_id=old["watch_id"]), ctx)
+    old.update(status="fired", consumed_leads=["lead_filing"])
+    lead = ew.add_watch(ctx.watches, kind="entity_filing_signal", wake_lead="lead_filing",
+                        expires=FAR, entities=[CO])
+    ack = {"watch_id": old["watch_id"], "disposition": "still_holds",
+           "note": "公告僅證實法人設立，客戶仍未具名。"}
+
+    def revision(watch, acks):
+        return _record(supersedes=first["brief_id"], state="missing", watch_id=watch["watch_id"], acks=acks)
+
+    before = copy.deepcopy(ctx.watches)
+    for watch, message in ((old, "不是 active"), (lead, f"wake_brief={CO}")):
+        with pytest.raises(ContractViolation, match=message):
+            _write(tmp_path, revision(watch, [ack]), ctx)
+    assert ctx.watches == before
+
+    fresh = _wake_brief(ctx, kind="entity_filing_signal")
+    with pytest.raises(ContractViolation, match="acknowledged_touched 沒處置"):
+        _write(tmp_path, revision(fresh, []), ctx)
+    records, errors = read_brief_records(T, directory=tmp_path / "briefs")
+    assert not errors and [b.brief_id for b in records] == [first["brief_id"]]
+    assert old["status"] == "fired" and fresh["status"] == "active"
+
+    result = _write(tmp_path, revision(fresh, [ack]), ctx)
+    records, errors = read_brief_records(T, directory=tmp_path / "briefs")
+    assert not errors and [b.brief_id for b in records] == [first["brief_id"], result["brief_id"]]
+    assert records[-1].candidate_state.watch_id == fresh["watch_id"]
+    saved = {w["watch_id"]: w for w in ew.load_watches(tmp_path / "w.json")["watches"]}
+    closed = saved[old["watch_id"]]
+    assert closed["status"] == "consumed" and closed["closed"]["brief_id"] == result["brief_id"]
+    assert closed["closed"]["disposition"] == ack["disposition"]
+    assert saved[lead["watch_id"]]["status"] == "active"
+    assert [wid for wid, w in saved.items() if w.get("wake_brief") == CO and w["status"] == "active"] == [
+        fresh["watch_id"]]
+
+
 def test_a_condition_already_watched_is_linked_not_registered_twice(tmp_path: Path) -> None:
     ctx = _ctx()
     cond = "若客戶在 2026-12-31 前改用第二家基板供應商則單一來源的論點不成立並需要重讀"
