@@ -1,6 +1,6 @@
 # StockBotv2 開發路線
 
-**先看 [Phase 10 主計畫](plans/2026-12-19-001-feat-phase10-daily-alpha-plan.md) 的進度表與 §2.40–67。** 現在核對「系統自己找到的問題，有沒有查到、接下去、在值得看時提醒人」。[晨間研究稽核](plans/2026-12-25-phase10f-workload-audit.md)已完成。[分段計時與同版合讀](OPERATIONS.md#timing-10f)已通過離線對照。維持每天早上一輪，核原題是否逐件接手、重要發現有無漏追，再驗無人手補跑的量能。同步核對 07:45 實際交付與下一輪接手。[執行入口](plans/README.md)只有 10，進度以主計畫為準。查證 `python -c "from crons.phase_status_hint import active_step_text; print(active_step_text())"`。
+**先看 [Phase 10 主計畫](plans/2026-12-19-001-feat-phase10-daily-alpha-plan.md) 的進度表與 §2.40–68。** 現在核對「系統自己找到的問題，有沒有查到、接下去、在值得看時提醒人」。[晨間研究稽核](plans/2026-12-25-phase10f-workload-audit.md)已完成。[分段計時與同版合讀](OPERATIONS.md#timing-10f)已通過離線對照。維持每天早上一輪，核原題是否逐件接手、重要發現有無漏追，再驗無人手補跑的量能。同步核對 07:45 實際交付與下一輪接手。[執行入口](plans/README.md)只有 10，進度以主計畫為準。查證 `python -c "from crons.phase_status_hint import active_step_text; print(active_step_text())"`。
 
 ## North Star
 
@@ -29,7 +29,7 @@
 | **排程叫醒 research-drain** ◐ | Daily 觸發獨立研究，守門完成且時間額度足夠才可有限度自動做深。依[排程設定](../config/daily_routine.json)與[研究指示](../skills/research-drain/SKILL.md) | 追查不應等人開視窗，短版也得看得出失敗 | 2027/01/11 回顧觸發、完成、未觸發與跳過原因、未完與最老滯留、手動補跑、拒絕和暫放檔保護。對照 `drain_run_*`、`drain_trigger_*` 及[起始記錄](brainstorms/2026-12-09-drain-automation-fanout-trial.md) | 2027/01/10 到期。使用者決定續、改或停，不自動續期 |
 | **9D SNS 發現地圖、找帳號、缺層閉環與大掃除** ⏸ 第二段 | [原案](plans/2026-12-12-001-feat-phase9d-sns-discovery-map-plan.md) .0–10 已交付。保留 .11–13 帳號季檢、舊層休眠、Reddit／股癌調查 | 要驗出誰早一步指出哪一層，試用來源與正式來源分開 | 線索、等待、缺層決定和追蹤表可回溯，休眠不丟等待。來源、汰換、休眠由使用者決定，保留原預算、獨立覆核及人工檢查 | 9E.10 在 10F 確認完成後才解鎖，最早 2027/01/09。不可改影子母體或僅按日期啟動 |
 
-10F 已有[全來源健檢](plans/2026-12-20-phase10f1-source-audit.md)、[逐題重播](plans/2026-12-20-phase10f2-replay.md)、[成本與量能](plans/2026-12-20-phase10f3-capacity.md)與[首讀分工](plans/2026-12-21-phase10f4-adoption.md)。[同版續查與背景補查](plans/2026-12-20-phase10f3-capacity.md#1225-背景補查離線驗證)已離線對照。額外研究輪次、備份並行及自動換對話均未啟用。量能按原問及版本分開核新增、重啟、確實解決、有期限等待、受阻與最老未查時間。
+10F 已有[全來源健檢](plans/2026-12-20-phase10f1-source-audit.md)、[公司公告從收件到交付](plans/2026-12-20-phase10f1-source-audit.md#issuer-dec30)、[逐題重播](plans/2026-12-20-phase10f2-replay.md)、[成本與量能](plans/2026-12-20-phase10f3-capacity.md)與[首讀分工](plans/2026-12-21-phase10f4-adoption.md)。[同版續查與背景補查](plans/2026-12-20-phase10f3-capacity.md#1225-背景補查離線驗證)已離線對照。額外研究輪次、備份並行及自動換對話均未啟用。量能按原問及版本分開核新增、重啟、確實解決、有期限等待、受阻與最老未查時間。
 
 ### 研究並行（不是 Phase）
 

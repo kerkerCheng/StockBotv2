@@ -2134,6 +2134,21 @@ python -B -m pytest -q --tb=short -rs -p no:cacheprovider '@tests/daily_smoke.tx
 | Non-blocking debt | 指引無法證明執行者已逐題核過原文 |
 | Suggested next Step | 下次自然輪比對原題、敘事、等待、固定閱讀與 APP。若仍未完成，按實際停點查，不以排程結束碼結案 |
 
+### 2.68　10B／10F　公司公告輪查到固定 Daily 及 APP
+
+**HUMAN SUMMARY**　[12/30 逐題交付與重驗方法](2026-12-20-phase10f1-source-audit.md#issuer-dec30)。當日名冊 73 家都實查過。新增 98 則、85 則有接手等待，其中 80 則在副本按回查日逐一排回。舊網址另外核到三份申報的新段落，未找到同題查核收據。下一步和 §2.66 的「新原件遇舊問題」合併討論，沒有新增來源、調整初篩、修改研究或回填晨報。
+
+| 欄位 | 結果 |
+|---|---|
+| Current Phase | 10 |
+| Current Step | 10B.2 公司公告跨日實收及 10F.1 交付驗收 |
+| Zoom / Review | Z1／R1，既有收據、公開原件與隔離重播 |
+| Verdict | GO 限核對結果，未結案 |
+| Acceptance status | 對回 114 個收件鍵、97 則停放及 1 則無關。七天累計 72 次同批明細在兩種寬度核回文字及原訊網址，固定對話另有七處同日具體引用 |
+| Blocking findings | 16 個既有網址未因輪查新增其他問題。新段落是否值得再查仍需核對，不能按網址直接判定 |
+| Non-blocking debt | 七則閱讀提示未能證明已有同題等待。另 21 則有處置但未填研究變化。沒有一律重開 |
+| Suggested next Step | 12/31 按實查收據比對前次八家、天承表決及奇鋐敘事，保留正式來源及接手範圍的使用者決定 |
+
 ### 3　結案 WORK_REQUEST
 
 由乾淨 context 的唯讀 reviewer 對交付 diff、原件到等待的查證及規則邊界出具 verdict。跑相關 pytest、完整測試、`python -m audit invariants`、[歷史失敗矩陣 §9](../refactor/historical-failure-matrix.md)與 ROADMAP 第九項。查無證據之前不得宣稱跨日成功、沒有漏接或已可寫入。不得代改、提交、授權。NO_GO 停等使用者。結案寫交接後停止，不自開下一 Phase。
