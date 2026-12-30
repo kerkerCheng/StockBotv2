@@ -1,0 +1,62 @@
+晨間查核公開原件節錄，查閱日 2026-12-31（台北）。事件日與查閱日分列。
+
+日月光投控代矽品公告取得營業用設備，2026-12-30，第 5、6、23 項
+https://openapi.twse.com.tw/v1/opendata/t187ap04_L?co_id=3711&spoke=2026-12-30T16:49:40&ref=83d5457a351f
+取得15批，
+交易總金額：NTD 1,098,336,070元。
+交易相對人：迪思科高科技股份有限公司；
+營業用途
+摘記　公告的批數與交易對象不足以辨認工站、設備型號、產能增量或驗收日。
+
+奇鋐代越南興安公司公告取得土地使用權，2026-12-30，第 1、5、23 項
+https://openapi.twse.com.tw/v1/opendata/t187ap04_L?co_id=3017&spoke=2026-12-30T15:34:45&ref=a9a9a225abee
+興安省春竹社土黃工業區第CN-16號地塊土地使用權
+數量460,000平方米，每平方米單價USD106
+交易總金額美金4,876萬元(未稅)（約NTD 16.07億元）
+因應本公司營運所需
+摘記　法人設立見 12 月 29 日補充公告第 5、10 項。土地案未列冷板型號、機櫃客戶或完工日。
+
+Navitas，2026-11-03 第三季法說，公司逐字稿第 5 頁，初期產品進度
+https://ir.navitassemi.com/static-files/6470d1c3-dce4-4da5-9fa9-e99e4d2bb480#page=5
+Following shipments of the first wafers in September
+we expect to have strategic customers sample very soon.
+摘記　與格芯 2026-09-01 發布的規劃分開。首批晶圓已出，尚無客戶就該批次量產驗收的原文。
+https://gf.com/news-and-events/news/navitas-delivers-latest-gen-5-ganfast-manufactured-in-the-u-s-through-globalfoundries-partnership-to-accelerate-ai-infrastructure/
+
+IQE，2026-09-07 半年業績，光子業務收入段
+https://www.iqep.com/media/press-releases/2026/2026-interim-results/
+Photonics revenue of £38.5m (H1 2025: £26.6m) increased 45% year-on-year
+摘記　含美國國防與資料中心。11 月 17 日更新仍是全年預期，未由總額推算磷化銦分單。
+https://www.iqep.com/media/press-releases/2026/trading-update-2/
+
+Fermi，2026-12-30 申報兩份 8-K，各取第 1.01 項
+https://www.sec.gov/Archives/edgar/data/2071778/000121390026133866/ea0316765-8k_fermi.htm
+to repay any uncredited amounts under its previously announced prepayment agreement.
+https://www.sec.gov/Archives/edgar/data/2071778/000121390026134036/ea0316902-8k_fermi.htm
+Customer Agreement (as defined in the Loan Agreement) from December 31, 2026 to January 31, 2027
+摘記　前者是轉租終止時可能退回預付的條款，後者是與客戶協議相關的強制提前還款期限。
+
+華為，2026-09-17 昇騰 960 超節點發布，互連設計段
+https://www.huawei.com/cn/news/2026/9/hc-ascend960-supernode
+并采用近铜远光的互连
+摘記　Hi-ONE 內置光源，未披露每卡光埠及基板供應份額。
+
+英特磊第三季法說，2026-11-12，產品頁 9、應用頁 10 及營運策略頁 12
+https://www.intelliepi.com/tw/doc/mediaConf/PresesConfPresentation20261112.pdf
+https://mopsov.twse.com.tw/nas/STR/497120261112M001.pdf
+摘記　兩份 PDF 同為 1,427,906 位元組，逐位元比對相同，14 頁抽字一致。公司投資資訊頁把第三季也列 8 月 27 日，檔內封面為 11 月 12 日。會期對檔沿用 mops_4971_dec_investor_meetings_20261222_23.txt 第 7、8 行。12 月 22、23 日不是兩份新預測。第 13 頁只有問答標題。
+https://www.intelliepi.com/tw/investor_informations.html
+
+國金證券關於春暉智控收購春暉儀表的獨立財務顧問報告（註冊稿），2026-12-07
+https://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?CompanyCode=80332344&gather=1&id=12743875
+主要產品銷售單價表，依序為 2026 年上半年、2025 全年及 2024 全年
+温度传感器（元/个） 85.92 100.30 106.65
+摘記　註冊稿將均價下降歸因於對美國 BE 及相關主體的銷售占比提高，這類產品耗料較少。這是混合均價，不能當作同型號降價。核對的是公告轉錄版的同名表，未核到 PDF 第 78 頁的排版。
+
+NVIDIA，2024-06-02，AI factories 夥伴段
+https://nvidianews.nvidia.com/news/computer-industry-ai-factories-data-centers
+Asia Vital Components (AVC)
+NVIDIA，2026-09-21，DSX Ready，CDU 產品資格與選型段
+https://blogs.nvidia.com/blog/dsx-ready-ai-factories-power-cooling/
+the builder still evaluates how it will fit the planned facility
+摘記　產品資格與場址採用分開查。未取得 Marketplace 機型表，不引搜尋片段。
