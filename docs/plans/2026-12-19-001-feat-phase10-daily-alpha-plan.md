@@ -2100,6 +2100,21 @@ python -B -m pytest -q --tb=short -rs -p no:cacheprovider '@tests/daily_smoke.tx
 | Non-blocking debt | 短鏈與別名要靠查核後紀錄辨認，不能倒填原始訊息。圖卡的檢視範圍與全體等待不同 |
 | Suggested next Step | 討論雷達接入，核下一輪能否接住奇鋐和未輪查公司。10F 兩項試驗及結案覆核照原條件 |
 
+### 2.66　10B／10D　12/30 新原件接回舊問的副本測試
+
+[原件、日期等待與兩端交付重播](2026-12-25-phase10d-radar-check.md#wait-replay)。新件即使初篩通過，仍可能和舊卡分開。以 Digi Power X 為例，測試者核回同一問題並在副本更新後，薄卡能保留回查日期和未解條件。這只證明交付可行，不能當作自動搭配成功。沒有動到正式來源或研究帳。
+
+| 欄位 | 結果 |
+|---|---|
+| Current Phase | 10 |
+| Current Step | 10B 舊問題交接與 10D 來源比較 |
+| Zoom / Review | Z1／R1，隔離重播及驗收紀錄 |
+| Verdict | GO 限副本。接入決定及實際研究交接未完成 |
+| Acceptance status | 日期等待、同網址重送、南茂兩個問題、惠特澄清及首款部分更新。比對固定閱讀資料和 APP 兩種寬度，重驗換版及限制 |
+| Blocking findings | 首款公告無法自行叫醒日期等待。跨網址轉述不能僅靠現有同文比對判定 |
+| Non-blocking debt | 鎖定舊題後若先排回再中斷，卡片直到重新停放前不再列入，續查設計須驗接手 |
+| Suggested next Step | 先討論正式來源和舊題處理範圍。另核下一次自然輪，保留 10F 原試驗條件 |
+
 ### 3　結案 WORK_REQUEST
 
 由乾淨 context 的唯讀 reviewer 對交付 diff、原件到等待的查證及規則邊界出具 verdict。跑相關 pytest、完整測試、`python -m audit invariants`、[歷史失敗矩陣 §9](../refactor/historical-failure-matrix.md)與 ROADMAP 第九項。查無證據之前不得宣稱跨日成功、沒有漏接或已可寫入。不得代改、提交、授權。NO_GO 停等使用者。結案寫交接後停止，不自開下一 Phase。

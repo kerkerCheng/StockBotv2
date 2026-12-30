@@ -133,6 +133,93 @@
 - **也可維持三路分開。** 不增加自動研究負荷。代價是晚到的公告和次要段落仍靠原流程再遇到，無法承諾補到。
 - **不建議全文直送。** 會把已核結果、轉述及建議混在一起。既有研究流程仍負責追原件、判讀及登記等待，使用者保留原授權。試驗的建議日期均未轉成正式排程。
 
+<a id="wait-replay"></a>
+
+## 新原件能否提前接回舊卡　12/30 隔離重播
+
+**僅讓新公告進站並通過初篩，仍無法保證舊卡會更新。** 首筆押金已披露的例子卡在研究交接。人工對回原題後，現有等待、Daily 閱讀材料和 APP 可以保留同一個新答案與剩餘問題。這一步是副本驗證，沒有接入新來源，也沒有讓舊卡在正式帳改判。
+
+### 先辨認哪些題目有這個風險
+
+用本日研究前快照讀回 83 筆可列問題，其中 72 筆同時有可用原判，另 9 筆公開條件未核、2 筆版本或時間未核。另有 5 筆限制或原件異動、2 筆等待已醒或未核，未納入這 83 筆。
+
+| 原等待如何觸發 | 可列入主動追查 | 此時等事件 | 兩者合計 |
+|---|---:|---:|---:|
+| 到約定日期 | 47 | 9 | 56 |
+| 具名公司的新文件 | 21 | 6 | 27 |
+
+列入追查清單不代表已派查。9 筆只等日期的原件都通過當時的公開及版本核對，沒有啟用輪查。盟立另有跨題補查，沒有一筆在歷史回閱清單。這 9 題在開工和收尾時相同。**不能推論有 9 件新證據漏接。** 這批原問與下一查合計 633 字，可先在既有研究讀到新文件時對照，無須為此對 56 張卡逐張重搜。這個數字只量這批題文，不含來源與實際判讀成本。
+
+### 同一份新文件，先試現況，再測有人核對後能否交付
+
+副本假設於 08:22 取得上述公開文件，使用實際網址及改寫摘要，固定讓初篩放行以隔離後續問題。試驗只測交接，未把模擬收件計入正式帳或估算模型挑中機率。上一節附可核來源。
+
+| 案例 | 只新增文件 | 再對回原題或檢查既有處置 |
+|---|---|---|
+| Digi Power X | 重送同網址只收一次。新件已放行，原卡仍列首款待核。提前送主動追查答案會因尚非待查而被拒。獨立重播 6/29 未醒、6/30 醒一次 | 副本明確指定舊題走原有重查與再次停放。保留原處置與同一筆 6/30 等待，新版顯示紐約案首款已收，仍追餘款、最低用量和驗收。另一站延誤未寫入此卡。重排到再次停放之間，舊卡暫不在可列清單，若中斷不能當作更新完成 |
+| 惠特 | 仍列 4/15，原題本來就在主動追查清單，與上一列不同 | 用該題有效版本追加澄清的查核結果。新查核與原簡報 3,800 萬的規劃並列，沒有改寫成公司財測或覆蓋為 3,400 萬 |
+| 南茂 | SEC 直連與兩則社群收件的網址、標題均不同。研究後用原本的同文比對，也無法機械判定兩題已完整承接新公告 | 以收尾後兩筆等待的副本逐一核對。新件未提前叫醒，3/31 兩筆都能醒。保留驗收與服務量兩個問題。沒有證明能自動合併跨網址轉述，亦無法只按公司名稱刪題 |
+
+核對用 `leads.register`、`triage`、`event_watch.check_watches` 和 `early_research.record`。正向對照由測試者指定 `requeue_trace` 與 `advance` 的舊題和新原件，沒有讓模型選題。對照使用記憶體等待、暫存目錄及模擬投遞收據。兩張卡經 `brief_research.project`、`early_cards.project` 和凍結讀回，再比 `scripts.phase10_daily.reading` 與 APP 每日頁。瀏覽器以 320、390 像素寬讀實際前端，網路全攔截，注入同一副本。兩個寬度都能讀到更新與下一查，無橫向溢出，原訊和追查原件分列。只驗呈現與連結目標，沒有測外站可用性。更動原件網址、日期或改為需使用者提供時，兩端都未沿用首款結論。替換封存檔後，固定閱讀入口拒用混版卡片。正式實寄仍是原來那份。
+
+**建議先處理的交接。** 讓處理新件的研究者核對已收到的原件與尚未到期的早期問題。日期與事件仍由原名冊保管，題文相似不能代替公司、專案、文件及條件核對。另須驗未配對、無關、受限、重跑與中斷時的行為。連同正式來源能否取得該公告、晚到資料如何接手，均未在此副本證明。
+
+<details>
+<summary>重現研究前分母與 Digi Power X 日期等待，用當日快照，只在記憶體放行一則</summary>
+
+使用專案 Python 在根目錄執行。當日程式基準 `49cb698e`。記錄的日期為模擬查核時點，未產生正式喚醒收據。
+
+```python
+from collections import Counter
+from copy import deepcopy
+from datetime import date, datetime
+from hashlib import sha256
+import json
+from pathlib import Path
+from zipfile import ZipFile
+from engine_b import coverage_review, early_research, event_watch, leads
+from engine_b.research_evidence import verify_early
+
+p = Path("library/private/backups/20261229T215057Z/engine_b_state.zip")
+manifest = json.loads(p.with_name("manifest.json").read_text(encoding="utf-8-sig"))
+digest = sha256(p.read_bytes()).hexdigest()
+assert digest.startswith("5140fb9a95c4908c") and digest == manifest["files"][p.name]["sha256"]
+with ZipFile(p) as z:
+    def member(name):
+        item, = [i for i in z.namelist() if i.split("/")[-1] == name]
+        return json.loads(z.read(item).decode("utf-8-sig"))
+    store = member("pending_leads.json")
+    watches = member("event_watches.json")["watches"]
+start = datetime.fromisoformat("2026-12-30T06:06:08.317528+08:00")
+cases, skipped = verify_early(store, watches, start)
+print(Counter((x["watch"]["kind"], x["todo"], problem) for x, (_, problem) in cases.values()), skipped)
+waiting = {k for k, (x, _) in cases.items() if x["watch"]["kind"] == "date" and not x["todo"]}
+groups, _ = coverage_review.tasks(store, start, watches=watches)
+print(len(waiting), {name: len(waiting & {row["lead_id"] for row in rows}) for name, rows in groups.items()})
+print("原問及下次查核總字數", sum(len(cases[k][0]["question"][f]) for k in waiting for f in ("early_question", "next")))
+
+# 只測已通過初篩之後的等待。所有輸入都在記憶體，未呼叫正式寫入命令。
+key, = [k for k in waiting if k.startswith("lead_417b7bf2")]
+case = cases[key][0]
+url = "https://www.digipowerx.com/press-releases/digi-power-x-receives-214-million-customer-deposit-for-1716-million-16-mw-ai-compute-contract-nsyu5yj3m9idfdyytjha6tud"
+now = "2026-12-30T08:22:00+08:00"
+args = dict(source="offline:10D", url=url, title="Digi Power X 紐約首筆押金到帳",
+            seen_at=now, published_at="2026-12-29", source_class="primary")
+lid, new = leads.register(store, **args)
+assert new and leads.register(store, **args) == (lid, False)
+from unittest.mock import patch
+with patch.object(event_watch, "load_watches", return_value={"watches": [deepcopy(case["watch"])]}), \
+     patch.object(event_watch, "save_watches"), patch.object(event_watch, "_today", return_value=start.date()):
+    row = leads.triage(store, lid, go=True, tier=1, reason="離線指定放行，只驗後續", decided_at=now)
+    assert not row["triage"].get("related_trace_requeues")
+for day in ("2026-12-30", "2027-06-29", "2027-06-30"):
+    only = {"watches": [deepcopy(case["watch"])]}
+    print(day, len(event_watch.check_watches(only, leads={lid: row}, today=date.fromisoformat(day))))
+print("原題在主動追查清單", any(t["lead_id"] == key for t in early_research.tasks(store, watches, datetime.fromisoformat(now))[0]))
+```
+
+</details>
+
 ## 查證與界線
 
 1. 讀本機原比較口徑 `library/private/research_notes/market-radar-20261221/criteria.md`。Codex 讀 Market Radar 逐輪開始、完成、公開搜尋及正式訊息。ChatGPT 讀 AI CapEx 瓶頸追蹤對話逐則標題，另以任務執行紀錄對時間。一輪可含兩個日期的貼文，不用該輪結束時間代替每則時間。
