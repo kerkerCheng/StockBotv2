@@ -1,0 +1,45 @@
+晨間原文有限節錄。查閱日 2027-01-01 台北，公告日及欄位分列。
+
+公開資訊觀測站 2026-12-31 弘塑，第 4、6 項
+https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap04_O?co_id=3131&spoke=2026-12-31T14:56:23&ref=4f47ea4ddba1
+4.新任者姓名、級職及簡歷:遺缺待補。
+6.異動原因:辭職。
+
+公開資訊觀測站 2026-12-31 大量，第 1 項
+https://openapi.twse.com.tw/v1/opendata/t187ap04_L?co_id=3167&spoke=2026-12-31T16:55:20&ref=be649b479f15
+1.召開法人說明會之日期：116/01/07 ~ 116/01/08
+
+公開資訊觀測站 2026-12-31 日月光半導體，第 6 項
+https://openapi.twse.com.tw/v1/opendata/t187ap04_L?co_id=3711&spoke=2026-12-31T16:14:20&ref=c76a60ba12a3
+交易相對人：Onto Innovation, Inc.
+
+公開資訊觀測站 2026-12-31 矽品，第 5、6 項
+https://openapi.twse.com.tw/v1/opendata/t187ap04_L?co_id=3711&spoke=2026-12-31T15:06:57&ref=fd7709c525d9
+取得16批，
+交易相對人：印能科技股份有限公司；
+
+公開資訊觀測站 2026-12-31 矽品，第 5、6 項
+https://openapi.twse.com.tw/v1/opendata/t187ap04_L?co_id=3711&spoke=2026-12-31T15:06:37&ref=e1b60133453f
+取得3批，
+交易相對人：香港商先進太平洋股份有限公司台灣分公司；
+
+公開資訊觀測站 2026-12-31 凱崴，第 9、15、16 項
+https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap04_O?co_id=5498&spoke=2026-12-31T14:05:36&ref=972e6422aef0
+9.發行價格:實際發行價格俟訂定後另行公告。
+15.本次增資資金用途:廠房裝修工程
+16.現金增資認股基準日:116/01/30
+
+OIF 2026-12-01，第四季會員會議新增項目
+https://www.oiforum.com/oif-launches-seven-new-technical-projects-at-q4-member-meeting-reflecting-accelerating-demand-for-next-generation-connectivity/
+Type-3 Elongated ELSFP to support Electrical Power Class 8 High Power Mode (40W)
+說明　立案支援的電功率等級，非雷射出光量或量產認證。
+
+Munters 2026-12-28，新聞稿首段
+https://www.munters.com/sv-se/nyheter-media/pressmeddelanden/2026/munters-vinner-rekordordrar-pa-utrustning-till-datacenter-till-ett-sammanlagt-varde-av-bsek-47/
+CDU:er (Coolant distribution units) och högeffektiva luftkylda chillers till ett totalt värde av cirka BSEK 4,7.
+說明　包括機房空氣處理、液冷分配和冰水主機，未拆金額。
+
+TrendForce 2026-12-31，InP laser 段，研究機構原稿，非廠商合約
+https://www.trendforce.com/presscenter/news/20261231-13382.html
+lasers with output power of 100 mW or higher face greater technological barriers and relatively limited supply
+說明　只能作為供應緊張的調查，未列特定代工廠實收價格。

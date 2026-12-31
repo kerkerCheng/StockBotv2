@@ -1,0 +1,11 @@
+AXT 通美交割與南京鐳芯買方核對。RETRIEVED: 2027-01-01 台北清晨（美東 2026-12-31，尚未過午夜）。
+https://data.sec.gov/submissions/CIK0001051627.json
+filings.recent 的最近三件是 2026-12-15 Form 4，往前為 12-08 Form 144。
+https://investors.axt.com/feed/PressRelease.svc/GetPressReleaseList?languageId=1&bodyType=0&pageSize=10&pageNumber=0&year=2026&includeTags=true&pressReleaseDateFilter=3&excludeSelection=1&includeSelection=0&publisherId=0
+最新 11/30/2026 16:05:00 AXT, Inc. Announces Upcoming Financial Conference Participation
+兩處未核到交割、修約或終止。這是查閱時可見範圍，不能據此判定交易結果。
+https://www.sec.gov/Archives/edgar/data/1051627/000121390026113058/ea0309774-8k_axt.htm
+2026-10-28 Item 1.01，最低額與延期條件見 axti_8k_2026_10_28_tongmei_financing_excerpt.txt。母公司另有相當於四億美元認購承諾，完成與款源未核，不能把私募款當現金。
+https://static.cninfo.com.cn/finalpage/2026-12-26/1225746225.PDF
+豪威集團 2026-107，2026-12-26，第 1 頁，再次申請延期，未列鐳芯向通美採購金額。
+公司将再次延期回复《问询函》，延期时间不超过5个交易日。

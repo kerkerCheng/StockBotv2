@@ -1,0 +1,10 @@
+SOURCE: Powell Industries Inc. FY2026 10-K, Item 8, Report of Independent Registered Public Accounting Firm, Opinions and Critical Audit Matters
+URL: https://www.sec.gov/Archives/edgar/data/80420/000008042026000143/powl-20260930.htm
+PUBLISHED: 2026-11-17
+RETRIEVED: 2027-01-01
+STORAGE: repo_excerpt
+present fairly, in all material respects
+revenue recognized over time utilizing the cost-to-cost method
+/s/ PricewaterhouseCoopers LLP
+November 17, 2026
+核對說明：查核意見及關鍵查核事項重讀至簽名處，未見繼續經營重大疑慮段落。成本投入進度的收入認列涉及重大判斷。
