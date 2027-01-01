@@ -1,0 +1,36 @@
+晨間原文有限節錄。2027-01-02 台北核對。
+
+日本電產集團，2026-12-25 發布，NX-AISIS 產品說明第 2 頁
+https://www.nidec.com/files/user/www-nidec-com/corporate/news/2026/1225-01/261225-01jp.pdf#page=2
+独自のプラナーCT技術により、バックドリル加工後のスタブ長・ドリル深さ・穴径を非破壊で自動測定する、インライン
+摘記　原稿描述背鑽後工站，未列採購者及撤換原設備。
+
+公開資訊觀測站，由田新技 2026-12-30 法說，簡報第 10 頁
+https://mopsov.twse.com.tw/nas/STR/345520261229M001.pdf
+客戶需求評估 產品料片測試 導入量產驗證
+摘記　簡報名稱以會議清單為準。第 10 頁分期描述先進封裝的客戶進度。
+
+IQE，2026-11-17 交易更新，首段
+https://www.iqep.com/media/press-releases/2026/trading-update-2/
+Further uplift of FY 2026 revenue guidance to in excess of 40% growth year-on-year
+摘記　整體指引，未列三吋同規格磊晶成交價。
+
+Navitas，2026-11-03 公司提供的電話會逐字稿，NVIDIA 合作段
+https://ir.navitassemi.com/static-files/6470d1c3-dce4-4da5-9fa9-e99e4d2bb480
+announced our collaboration with NVIDIA on a 800 volt to 12 volt power delivery board
+摘記　合作設計未提供量產客戶採購數。
+
+Amkor，2026-12-31 申報，Form 4，交易附註節錄
+https://www.sec.gov/Archives/edgar/data/1047127/000162828026081607/wk-form4_1798753540.xml
+Represents dividend equivalent units ("DEUs") accrued upon the payment of a dividend on December 29, 2026
+摘記　另對同日尾號 081589、081591、081595、081598、081600、081602、081604 七份交易附註。同為股息等值單位，沒有提供運算客戶提貨量。
+
+Lenovo Press，LP2018，2024-09-13 發布，Solution 1，Figure 4 前
+https://lenovopress.lenovo.com/lp2018-lenovo-neptune-direct-water-cooling-standards
+Vertiv FS1350 CDU: 16 Racks
+Figure 4. Solution 1: Generative AI Solution using SR780a V3 for H200: 100% Heat Extraction
+
+Lenovo Press，LP2527，2026-12-10 更新，Vera Rubin NVL72 機櫃組件表
+https://lenovopress.lenovo.com/lp2527-lenovo-nvidia-vera-rubin-nvl72
+CDU 1 Various CDU Options
+摘記　上列文字按欄順序攤平。LP2018 的 H200 配置示例未給 Rubin 的選配供應商名單。
