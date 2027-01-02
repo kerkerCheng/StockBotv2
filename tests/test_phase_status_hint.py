@@ -45,6 +45,14 @@ def test_no_active_row_points_to_phase_plan(tmp_path, monkeypatch, capsys):
     assert "沒有 active plan" in msg and "Phase 5 量測" in msg
 
 
+def test_paused_plan_has_no_resume_hint(tmp_path, monkeypatch, capsys):
+    msg = _run(tmp_path, monkeypatch, capsys,
+               "| 10 晨報 | [x](x.md) | paused（部分交付，未結案） |\n")
+    assert hint.active_step_text() is None
+    assert "/phase-run" not in msg and "執行中" not in msg
+    assert "研究面" in msg
+
+
 def test_two_active_rows_is_flagged(tmp_path, monkeypatch, capsys):
     msg = _run(tmp_path, monkeypatch, capsys,
                "| 4 | [y](y.md) | active |\n| 5 | [z](z.md) | active（註記） |\n")
@@ -63,7 +71,7 @@ def test_real_readme_status_cells_start_with_a_known_word():
     """對照表每一列的狀態欄都要以封閉字彙開頭——否則 hook 判不出來（不綁今天哪一份是 active）。"""
     rows = hint._phase_rows((ROOT / "docs" / "plans" / "README.md").read_text(encoding="utf-8"))
     assert rows, "對照表解析不到任何一列"
-    known = re.compile(r"^(active|completed|superseded)(?![A-Za-z_])|^—$")
+    known = re.compile(r"^(active|paused|completed|superseded)(?![A-Za-z_])|^—$")
     bad = [r for r in rows if not known.match(r["status"].strip())]
     assert not bad, bad
     assert sum(1 for r in rows if hint._is_active(r["status"])) <= 1

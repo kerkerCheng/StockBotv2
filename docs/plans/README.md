@@ -6,6 +6,7 @@
 每份 plan 的 frontmatter 帶 `status`；狀態語意：
 
 - `active` — 尚未完成、仍是有效工作依據。
+- `paused` — 保留已交付成果與未完項，暫停開發，未結案。
 - `completed` — 產出已落地，僅留作歷史紀錄。
 - `superseded` — 被後續 plan 取代（見該檔 `superseded_by`），不要再依它開工。
 
@@ -36,7 +37,7 @@
 | 9A 憲法校準與止血退役 | [2026-12-06-001](2026-12-06-001-refactor-phase9a-foundation-cleanup-plan.md) | completed（2026-12-07；closeout `docs/reports/2026-12-07-phase9a-closeout.md`；結案 R2 C1–C5 修畢覆核 GO） |
 | 9B 三條線賠率卡引擎與跨模型防呆 | [2026-12-07-001](2026-12-07-001-feat-phase9b-three-lines-card-plan.md) | completed（2026-12-08；closeout `docs/reports/2026-12-08-phase9b-closeout.md`；結案 R2 CONDITIONAL_GO → 條件修正 → 窄範圍覆核 GO） |
 | 9C APP 去蕪存菁大改版 | [2026-12-09-001](2026-12-09-001-feat-phase9c-app-declutter-plan.md) | completed（2026-12-11；closeout `docs/reports/2026-12-10-phase9c-closeout.md`；結案 R2 CONDITIONAL_GO → 條件修正 → 窄範圍覆核 GO；12-11 真排程一格四項都過） |
-| 10 Daily 第一眼與 Alpha 早期發現 | [2026-12-19-001](2026-12-19-001-feat-phase10-daily-alpha-plan.md) | active（先讀 §0.5 進度表、§2.38–40。主動追查與選讀分開驗，10D 獨立比較，9E 驗收併入 10F，10.Z 結案後停。其餘前置見 [ROADMAP](../ROADMAP.md#phase-表)） |
+| 10 Daily 第一眼與 Alpha 早期發現 | [2026-12-19-001](2026-12-19-001-feat-phase10-daily-alpha-plan.md) | paused（2027/01/02 部分交付，其餘凍結。保留日常研究與固定 Daily，未做 10.Z 結案覆核） |
 
 ---
 
@@ -90,6 +91,6 @@
 **Phase 8 個股故事頁進 APP 已結案（2026-11-27）**——plan `2026-11-26-001-feat-phase8-story-page-app-plan.md`、closeout `docs/reports/2026-11-27-phase8-closeout.md`
 （五題使用者 11-27 已答，見 §5）；登記在上面第二張表，不在「Phase ↔ plan」那張表，因為那張表的 active 只能有一份。
 
-**開發主線**　使用者 2026-12-19 指定 [Phase 10](2026-12-19-001-feat-phase10-daily-alpha-plan.md)，10A 與 10B 可同時取得證據，進度只看該份計畫。Claude 互動做深依原研究流程，不必為開發另跑 drain，不與其他正式 writer 搶寫。
+**開發主線**　[Phase 10 凍結交接](2026-12-19-001-feat-phase10-daily-alpha-plan.md#pause-10)保留初衷、案例與重啟條件。找不到 active 開發計畫時不自行接續。日常研究與 Claude 互動做深仍走原流程。
 
-**9E 併入 10F**　從 Phase 10 §2.14 續辦。9D.11–13 只在 10F 明記 9E.10 ✅ 後用 `/phase-run docs/plans/2026-12-12-001-feat-phase9d-sns-discovery-map-plan.md` 續做。9E.1–9E.8 ✅；9E.9 需同一部署分流影子滿 14 天且受保護樣本 ≥ 20，9E.10 歸位影子另計 28 天。原 12-26、2027-01-09 看進度，心跳全期值不能單獨放行，見[量測修訂](2026-12-16-001-fix-writer-safety-9e-measurement.md)。12/26、1/9 是進度點。排程研究 1/10 到期、1/11 回顧，不能自動續期。排程現況見 [OPERATIONS](../OPERATIONS.md)。
+**9E 併入 10F**　原量測依據見 Phase 10 §2.14，驗收隨 10F 暫停。9D.11–13 只在 10F 明記 9E.10 ✅ 後用 `/phase-run docs/plans/2026-12-12-001-feat-phase9d-sns-discovery-map-plan.md` 續做。9E.1–9E.8 ✅；9E.9 需同一部署分流影子滿 14 天且受保護樣本 ≥ 20，9E.10 歸位影子另計 28 天。原 12-26、2027-01-09 看進度，心跳全期值不能單獨放行，見[量測修訂](2026-12-16-001-fix-writer-safety-9e-measurement.md)。原進度點不會觸發開發續工。排程研究 1/10 到期，原訂 1/11 回顧，不能自動續期。排程現況見 [OPERATIONS](../OPERATIONS.md)。
